@@ -1,0 +1,49 @@
+--Start Turn Button
+function onLoad()
+    self.createButton({
+      click_function="turnStart",
+      tooltip="Start Turn",
+      height=1600,
+      width=1600,
+      })
+end
+
+--Cleanup phase
+function onLoad()
+    self.createButton({
+      click_function="cleanup",
+      tooltip="Cleanup",
+      height=1600,
+      width=1600,
+      })
+end
+
+--Shuffle discard into deck Button
+function onLoad()
+    self.createButton({
+      click_function="shuffleDiscardIntoDeckButton",
+      tooltip="Shuffle Discard into Deck",
+      height=1600,
+      width=1600,
+      })
+end
+
+--Reset after combat
+function onLoad()
+    self.createButton({
+      click_function="resetPlayerArea",
+      tooltip="Reset",
+      height=1600,
+      width=1600,
+      })
+end
+
+--Gain Curse
+function onLoad()
+    self.createButton({
+      click_function="gainCurse",
+      tooltip="Gain Curse",
+      height=1600,
+      width=1600,
+      })
+end
