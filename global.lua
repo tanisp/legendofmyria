@@ -859,6 +859,7 @@ MA_BAG_GUID = "2ae49c"
 UW_BAG_GUID = "de1654"
 CR_BAG_GUID = "4309b7"
 regions = {}
+isFirstTime = false
 
 function setUpHexMap(params)
 
@@ -904,11 +905,12 @@ function setUpHexMap(params)
         regionCount = 2
         regions[1] = {HEX_2_2}
         regions[2] = {HEX_1_1, HEX_2_1, HEX_3_1}
+        isFirstTime = true
     end
 
     success = populateActiveRegions()
     if success==true then
-        if (params.cardLetter == "FT") then
+        if (isFirstTime) then
             currentRegion=BG_BAG_GUID
             table.sort(ACTIVE_REGIONS)
             setUpRegion(2)
@@ -970,7 +972,9 @@ function setUpLocations(bag, regionIndex)
             HEXES = bag.takeObject({
                 guid = j.guid,
             })
-            HEXES.randomize()
+            if (not isFirstTime) then 
+                HEXES.randomize()
+            end
         
             for location in pairs(regions[regionIndex]) do
                     hex = HEXES.takeObject({
@@ -989,13 +993,17 @@ end
 
 function setUpQuests(bag, regionIndex)
 
-    REWARDS = {}
+    QUESTS = {}
     for _,j in ipairs(bag.getObjects()) do
         if j.name == "Quests" then
             QUESTS = bag.takeObject({
                 guid = j.guid,
             })
             QUESTS.randomize()
+
+            if (isFirstTime) then
+                regions[2] = {HEX_2_1}
+            end
 
             for location in pairs(regions[regionIndex]) do
                 quest = QUESTS.takeObject({
@@ -1038,7 +1046,10 @@ function setUpEncounters(bag, regionIndex)
             ENCOUNTERS = bag.takeObject({
                 guid = j.guid,
             })
-            ENCOUNTERS.randomize()
+            
+            if (not isFirstTime) then 
+                ENCOUNTERS.randomize()
+            end
             
             for location in pairs(regions[regionIndex]) do
                 if ((not compareVectors(regions[regionIndex][location], HEX_1_1) and not compareVectors(regions[regionIndex][location], HEX_1_2))) then
