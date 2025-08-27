@@ -119,7 +119,7 @@ gameDecks = {
         DECK_GUID = ""
     },
     Relics = {
-        DECK_GUID = ""
+        DECK_GUID = "b93bdd"
     },
     Events = {
         DECK_GUID = "",
@@ -628,7 +628,7 @@ end
           }
        end
 
-        if name == "Starter Deck" then
+        if name == "Starter Deck" and not isFirstTime then
           bagContent.startAbi = {
              guid = j.guid,
              pos = {posMat.x + 9.37, posMat.y + 0.17, posMat.z + 0.72 },
@@ -636,7 +636,23 @@ end
           }
        end
 
-        if name == "Energy Deck"  then
+        if name == "Starter Deck FT" and isFirstTime then
+          bagContent.startAbi = {
+             guid = j.guid,
+             pos = {posMat.x + 9.37, posMat.y + 0.17, posMat.z + 0.72 },
+             rot = {0,180,180},
+          }
+       end
+
+        if name == "Energy Deck"  and not isFirstTime then
+        bagContent.energy = {
+           guid = j.guid,
+           pos = {posMat.x + 9.37, posMat.y + .14, posMat.z - 4.44},
+           rot = {0,180,180},
+        }
+        end
+
+        if name == "Energy Deck FT"  and isFirstTime then
         bagContent.energy = {
            guid = j.guid,
            pos = {posMat.x + 9.37, posMat.y + .14, posMat.z - 4.44},
@@ -860,6 +876,8 @@ UW_BAG_GUID = "de1654"
 CR_BAG_GUID = "4309b7"
 regions = {}
 isFirstTime = false
+FT_MAIN_GUID = "0063c7"
+FT_ENERGY_GUID = "a44989"
 
 function setUpHexMap(params)
 
@@ -906,6 +924,18 @@ function setUpHexMap(params)
         regions[1] = {HEX_2_2}
         regions[2] = {HEX_1_1, HEX_2_1, HEX_3_1}
         isFirstTime = true
+    end
+
+    if not isFirstTime then
+        ftMainDeck = getObjectFromGUID(FT_MAIN_GUID).getObjects()
+        for _,obj in ipairs(ftMainDeck) do
+            obj.setPosition(getObjectFromGUID(gameDecks["MainDeck"].DECK_GUID).getPosition())
+        end
+
+        ftEnergyDeck = getObjectFromGUID(FT_ENERGY_GUID).getObjects()
+        for _,obj in ipairs(ftEnergyDeck) do
+            obj.setPosition(getObjectFromGUID(gameDecks["Relics"].DECK_GUID).getPosition())
+        end 
     end
 
     success = populateActiveRegions()
