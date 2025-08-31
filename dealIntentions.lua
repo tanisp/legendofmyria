@@ -17,7 +17,7 @@ end
 function dealIntentions()
 
     returnIntentions() 
-    Wait.time(function()
+    Wait.frames(function()
 
         Enemy_Ranks = 
         {
@@ -50,8 +50,8 @@ function dealIntentions()
                     local intentionPosition = getObjectFromGUID(rank).getPosition() + Vector(0,0.1,-6)
                     if(INTENTION_DECK[1].type == 'Card') then
                         
-                        INTENTION_DECK[1].setPositionSmooth(intentionPosition)
-                        INTENTION_DECK[1].setRotationSmooth({0,180,0})
+                        INTENTION_DECK[1].setPosition(intentionPosition)
+                        INTENTION_DECK[1].setRotation({0,180,0})
 
                     else 
 
@@ -62,155 +62,7 @@ function dealIntentions()
             end
         end
 
-        dealCompanionCards()
-    end,2)
-end
-
-function dealCompanionCards()
-    HERO_RANK_GUID = 
-    {
-        "4eaa2b",
-        "822917",
-        "6bb2ac",
-        "13f627"
-    }
-
-    R1_GUID = "4eaa2b"
-    R2_GUID = "822917"
-    R3_GUID = "6bb2ac"
-    R4_GUID = "13f627"
-
-    COMPANION_DECK_GUID = "fce35d"
-    COMPANION_DISCARD_GUID = "c1b59a"
-
-    deck = getObjectFromGUID(COMPANION_DECK_GUID).getObjects()
-    discard = getObjectFromGUID(COMPANION_DISCARD_GUID).getObjects()
-
-    deckPosition = getObjectFromGUID(COMPANION_DECK_GUID).getPosition()
-
-    r1 = getObjectFromGUID(R1_GUID).getObjects()
-    r2 = getObjectFromGUID(R2_GUID).getObjects()
-    r3 = getObjectFromGUID(R3_GUID).getObjects()
-    r4 = getObjectFromGUID(R4_GUID).getObjects()
-
-    r1Companion = nil
-    r2Companion = nil
-    r3Companion = nil
-    r4Companion = nil
-
-    companions = 0
-    if deck[1] then
-        deckSize = deck[1].getQuantity()
-    end
-
-    for _,obj in pairs(r1) do
-        if obj.hasTag("Companion") then
-            cardPos1 = obj.getPosition() + Vector(0,0.3,-6)
-            companions = companions + 1
-            r1Companion = true
-        end
-    end
-
-    for _,obj in pairs(r2) do
-        if obj.hasTag("Companion") then
-            cardPos2 = obj.getPosition() + Vector(0,0.3,-6)
-            companions = companions + 1
-            r2Companion = true
-        end
-    end
-
-    for _,obj in pairs(r3) do
-        if obj.hasTag("Companion") then
-            cardPos3 = obj.getPosition() + Vector(0,0.3,-6)
-            companions = companions + 1
-            r3Companion = true
-        end
-    end
-
-    for _,obj in pairs(r4) do
-        if obj.hasTag("Companion") then
-            cardPos4 = obj.getPosition() + Vector(0,0.3,-6)
-            companions = companions + 1
-            r4Companion = true
-        end
-    end
-
-    if r1Companion then
-        if deck[1] then
-            if (deck[1].type == 'Card') then
-                deck[1].setPositionSmooth(cardPos1)
-                deck[1].setRotationSmooth({0,180,0})
-            else
-                deck[1].takeObject({position=cardPos1, flip = true})
-            end
-        else
-            shuffleDiscardIntoDeck(COMPANION_DECK_GUID,COMPANION_DISCARD_GUID)
-            Wait.time(function()
-                local newDeck = getObjectFromGUID(COMPANION_DECK_GUID).getObjects()
-                newDeck[1].takeObject({position=cardPos1, flip = true})
-            end,1)
-        end
-    end
-
-    Wait.time(function()
-        deck = getObjectFromGUID(COMPANION_DECK_GUID).getObjects()
-    if r2Companion then
-        if deck[1] then
-            if (deck[1].type == 'Card') then
-                deck[1].setPositionSmooth(cardPos2)
-                deck[1].setRotationSmooth({0,180,0})
-            else
-                deck[1].takeObject({position=cardPos2, flip = true})
-            end
-        else
-            shuffleDiscardIntoDeck(COMPANION_DECK_GUID,COMPANION_DISCARD_GUID)
-            Wait.time(function()
-                local newDeck = getObjectFromGUID(COMPANION_DECK_GUID).getObjects()
-                newDeck[1].takeObject({position=cardPos2, flip = true})
-            end,1)
-        end
-    end
-    end,1.5)
-
-    Wait.time(function()
-        deck = getObjectFromGUID(COMPANION_DECK_GUID).getObjects()
-    if r3Companion then
-        if deck[1] then
-            if (deck[1].type == 'Card') then
-                deck[1].setPositionSmooth(cardPos3)
-                deck[1].setRotationSmooth({0,180,0})
-            else
-                deck[1].takeObject({position=cardPos3, flip = true})
-            end
-        else
-            shuffleDiscardIntoDeck(COMPANION_DECK_GUID,COMPANION_DISCARD_GUID)
-            Wait.time(function()
-                local newDeck = getObjectFromGUID(COMPANION_DECK_GUID).getObjects()
-                newDeck[1].takeObject({position=cardPos3, flip = true})
-            end,1)
-        end
-    end
-    end,3)
-
-    Wait.time(function()
-        deck = getObjectFromGUID(COMPANION_DECK_GUID).getObjects()
-    if r4Companion then
-        if deck[1] then
-            if (deck[1].type == 'Card') then
-                deck[1].setPositionSmooth(cardPos4)
-                deck[1].setRotationSmooth({0,180,0})
-            else
-                deck[1].takeObject({position=cardPos4, flip = true})
-            end
-        else
-            shuffleDiscardIntoDeck(COMPANION_DECK_GUID,COMPANION_DISCARD_GUID)
-            Wait.time(function()
-                local newDeck = getObjectFromGUID(COMPANION_DECK_GUID).getObjects()
-                newDeck[1].takeObject({position=cardPos4, flip = true})
-            end,1)
-        end
-    end
-    end,4.5)
+    end,15)
 end
 
 function shuffleDiscardIntoDeck(DECK_GUID,DISCARD_GUID)
@@ -221,13 +73,13 @@ function shuffleDiscardIntoDeck(DECK_GUID,DISCARD_GUID)
 
     --Checks the discard to see if there is one and shuffles it into the deck
     if  discard[1] then
-        discard[1].setPositionSmooth(deckPosition)
-        discard[1].setRotationSmooth({0,180,180})
-        Wait.time(
+        discard[1].setPosition(deckPosition)
+        discard[1].setRotation({0,180,180})
+        Wait.frames(
             function()
             local newDeck = getObjectFromGUID(DECK_GUID).getObjects()
             newDeck[1].randomize()
-        end,1)
+        end,15)
     else 
         return nil
     end
@@ -240,40 +92,7 @@ function returnIntentions()
     intentionPosition = intentionDeck.getPosition()
     intentionCards = getObjectsWithTag("Intention")
     for _,obj in ipairs(intentionCards) do
-        obj.setPositionSmooth(intentionPosition)
-        obj.setRotationSmooth({0,180,180})
-    end
-
-    Hero_Ranks = 
-    {
-        "4eaa2b",
-        "822917",
-        "6bb2ac",
-        "13f627"
-    }
-
-    COMPANION_DISCARD_SCRIPTING_ZONE_GUID = "c1b59a"
-    companionDiscard = getObjectFromGUID(COMPANION_DISCARD_SCRIPTING_ZONE_GUID)
-    companionPosition = companionDiscard.getPosition()
-    --companionCards = getObjectsWithTag("Card Companion")
-    --for _,obj in ipairs(companionCards) do
-        --obj.setPositionSmooth(companionPosition)
-        --obj.setRotationSmooth({0,180,0})
-    --end
---end
-
-    for _,rank in ipairs(Hero_Ranks) do
-        
-        local thisZoneObjects = getObjectFromGUID(rank).getObjects()
-        for _,obj in ipairs(thisZoneObjects) do
-
-            if obj.hasTag("Card Companion") then
-
-                obj.setPositionSmooth(companionPosition)
-                obj.setRotationSmooth({0,180,0})
-
-                --break
-            end
-        end
+        obj.setPosition(intentionPosition)
+        obj.setRotation({0,180,180})
     end
 end

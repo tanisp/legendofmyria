@@ -1,7 +1,6 @@
 MIN_VALUE = 1
 MAX_VALUE = 4
-VALUE = 1
-REWARD_COUNT = 0
+VALUE = 4
 
 function onLoad()
     
@@ -106,12 +105,12 @@ function dealRewardPhase()
         virtueCards = getObjectsWithTag("Virtue")
         for _,obj in ipairs(virtueCards) do
             obj.setPosition(VIRTUE_DECK_POSITION)
-            obj.setRotationSmooth({0,180,180})
+            obj.setRotation({0,180,180})
         end
         for _,obj in ipairs(VIRTUE_RELIC_ZONE) do
             if ((obj.type == "Card" or obj.type == "Deck") and obj.hasTag("Relic")) then
                 obj.setPosition(RELIC_DISCARD_POSITION)
-                obj.setRotationSmooth({0,180,0})
+                obj.setRotation({0,180,0})
             end
         end
     end
@@ -143,19 +142,13 @@ function dealRewardPhase()
             VIRTUE_DECK[1].takeObject({
                 position = Vector(7.43,1.08,8.83)
             })
-            if (REWARD_COUNT % 2 == 0) then
-                VIRTUE_DECK[1].takeObject({
-                    position = Vector(7.43,1.08,-4.56)
-                })
-            else 
-                RELIC_DECK[1].takeObject({
-                    position = Vector(7.43,1.08,-4.56)
-                })
-            end
+            VIRTUE_DECK[1].takeObject({
+                position = Vector(7.43,1.08,-4.56)
+            })
             index = index + 1
         end
         
-        Wait.time(function() 
+        Wait.frames(function() 
             REVEAL_DECK_1 = getObjectFromGUID(VIRTUE_ZONE_TOP_GUID).getObjects()
             REVEAL_DECK_1[1].spread(SPREAD_DISTANCE)
             REVEAL_DECK_2 = getObjectFromGUID(REVEAL_ZONE_TOP_GUID).getObjects()
@@ -164,9 +157,7 @@ function dealRewardPhase()
             REVEAL_DECK_3[1].spread(SPREAD_DISTANCE)
             REVEAL_DECK_4 = getObjectFromGUID(VIRTUE_RELIC_ZONE_GUID).getObjects()
             REVEAL_DECK_4[1].spread(SPREAD_DISTANCE)
-        end,2)
-
-        REWARD_COUNT = REWARD_COUNT + 1
+        end,180)
     end
 end
 
