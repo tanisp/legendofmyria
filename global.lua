@@ -165,6 +165,9 @@ function globalTurnStart()
     end
     broadcastToAll("Start of round "..roundCounter)
     roundCounter = roundCounter + 1
+    
+    dealIntentionsButton = getObjectFromGUID("5a4614")
+    dealIntentionsButton.call('dealIntentions')
 end
 
 --player button enabled
