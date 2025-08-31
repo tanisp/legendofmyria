@@ -14,7 +14,6 @@ function onLoad()
       --color={0,0,0,0}
       })
 end
-
 function removeEnemy() 
     
     RANK_1_GUID = "b76336"
@@ -28,15 +27,15 @@ function removeEnemy()
 
     INTENTIONS_ZONE = "8da5c9"
 
-    LEFT_RANK = ""
-    THIS_RANK = "b76336"
-    RIGHT_RANK = "6952af"
+    LEFT_RANK = "91d265"
+    THIS_RANK = "7420ee"
+    RIGHT_RANK = ""
 
     --local enemyObjects = getEnemyObjects()
     isLarge = false
     returnIntentionCard()
-    Wait.time(function() killEnemy() end, 0.25)
-    Wait.time(function() moveEverythingUp() end, 0.5)
+    Wait.frames(function() killEnemy() end, 15)
+
 
 end
 
@@ -49,20 +48,7 @@ end
 
 function moveEverythingUp()
     local allObjectsToMove = {}
-
-    local rankTwoObjects = getObjectFromGUID(RANK_2_GUID).getObjects()
-    for _,obj in ipairs(rankTwoObjects) do
-        local isUnique = true
-        for _,obj2 in ipairs(allObjectsToMove) do
-            if obj2.guid == obj.guid then isUnique = false
-            end
-
-        end
-        if isUnique then 
-            table.insert(allObjectsToMove,obj)
-        end
-        
-    end    
+    
     local rankThreeObjects = getObjectFromGUID(RANK_3_GUID).getObjects()
     for _,obj in ipairs(rankThreeObjects) do
         local isUnique = true
@@ -153,6 +139,7 @@ function moveEverythingUp()
             
         end
     end
+    
 end
 
 function returnIntentionCard()
@@ -186,31 +173,25 @@ function getEnemyObjects()
     
         if(thisZoneEnemy[1].hasTag("EnemyLarge")) then
             isLarge = true
-            local rightZoneEnemy =  {} 
-            local rightZoneObjects = getObjectFromGUID(RIGHT_RANK).getObjects()
 
-            for _,obj in ipairs(rightZoneObjects) do
-                if(obj.hasTag("Enemy")) then table.insert(rightZoneEnemy,obj)
+            local leftZoneEnemy =  {} 
+            local leftZoneObjects = getObjectFromGUID(LEFT_RANK).getObjects()
+
+            for _,obj in ipairs(leftZoneObjects) do
+                if(obj.hasTag("Enemy")) then table.insert(leftZoneEnemy,obj)
                 end
             end
             
-            local rightZoneEnemyCount = 0
-            for _,obj in ipairs(rightZoneEnemy) do rightZoneEnemyCount = rightZoneEnemyCount + 1 end
-
+            local leftZoneEnemyCount = 0
+            for _,obj in ipairs(leftZoneEnemy) do leftZoneEnemyCount = leftZoneEnemyCount + 1 end
             
-            --if not next(rightZoneEnemy)== nil then
-                if (not rightZoneEnemyCount == 0 and rightZoneEnemy[1].guid == thisZoneEnemy[1].guid) then
-                    local largeEnemyObjects = getObjectFromGUID(RIGHT_RANK).getObjects()
+
+
+            --if not next(leftZoneEnemy)== nil then
+                if (leftZoneEnemyCount > 0 and leftZoneEnemy[1].guid == thisZoneEnemy[1].guid) then
+                    local largeEnemyObjects = getObjectFromGUID(LEFT_RANK).getObjects()
                     for _,obj in ipairs(thisZoneObjects) do
-                        local isUnique = true
-                        for _,obj2 in ipairs(largeEnemyObjects) do
-                            if obj2.guid == obj.guid then isUnique = false
-                            end
-    
-                        end
-                        if isUnique then 
                             table.insert(largeEnemyObjects,obj)
-                        end
                     end
                     return largeEnemyObjects
                 end

@@ -40,6 +40,7 @@ bgAvailable = true
 maAvailable = true
 uwAvailable = true
 crAvailable = true
+waitFrameCount = 15
 
 colorToPlayer = {
     Purple = {
@@ -147,7 +148,7 @@ function turnStart(buttonClicked, color)
     
     if (deck[1] == nil) then
         if shuffleDiscardIntoDeck(DECK_GUID, DISCARD_GUID) then
-            Wait.time(function() drawHand(color,DECK_GUID,DISCARD_GUID) end,1)
+            Wait.frames(function() drawHand(color,DECK_GUID,DISCARD_GUID) end,waitFrameCount)
         end
     else
         drawHand(color, DECK_GUID, DISCARD_GUID)
@@ -175,13 +176,13 @@ function shuffleDiscardIntoDeck(DECK_GUID,DISCARD_GUID)
 
     --Checks the discard to see if there is one and shuffles it into the deck
     if  discard[1] then
-        discard[1].setPositionSmooth(deckPosition)
-        discard[1].setRotationSmooth({0,180,180})
-        Wait.time(
+        discard[1].setPosition(deckPosition)
+        discard[1].setRotation({0,180,180})
+        Wait.frames(
             function()
             local newDeck = getObjectFromGUID(DECK_GUID).getObjects()
             newDeck[1].randomize()
-        end,1)
+        end,waitFrameCount)
         return true
     else 
         return nil
@@ -198,13 +199,13 @@ function shuffleDiscardIntoDeckButton(buttonGuid, color)
 
     --Checks the discard to see if there is one and shuffles it into the deck
     if  discard[1] then
-        discard[1].setPositionSmooth(deckPosition)
-        discard[1].setRotationSmooth({0,180,180})
-        Wait.time(
+        discard[1].setPosition(deckPosition)
+        discard[1].setRotation({0,180,180})
+        Wait.frames(
             function()
             local newDeck = getObjectFromGUID(DECK_GUID).getObjects()
             newDeck[1].randomize()
-        end,1)
+        end,waitFrameCount)
     else 
         return nil
     end
@@ -228,13 +229,13 @@ function drawHand(color, DECK_GUID, DISCARD_GUID)
         deck[1].deal(1,color)
         local cardsLeftToDraw = cardsToDraw - 1
         shuffleDiscardIntoDeck(colorToPlayer[color].DECK_GUID, colorToPlayer[color].DISCARD_GUID)
-        Wait.time(
+        Wait.frames(
             function()
             local newDeck = getObjectFromGUID(colorToPlayer[color].DECK_GUID).getObjects()
             if newDeck[1] then
                 newDeck[1].deal(cardsLeftToDraw,color)
             end
-        end,1)
+        end,waitFrameCount)
 
     --If deck has 2 to 4 cards then draw that many, then shuffle and draw the rest
     else
@@ -242,11 +243,11 @@ function drawHand(color, DECK_GUID, DISCARD_GUID)
         local cardsLeftToDraw = cardsToDraw - deckSize
         shuffleDiscardIntoDeck(DECK_GUID, DISCARD_GUID)
         --Wait for discard to shuffle into the new deck
-        Wait.time(
+        Wait.frames(
             function()
             local newDeck = getObjectFromGUID(DECK_GUID).getObjects()
             newDeck[1].deal(cardsLeftToDraw,color)
-        end,1)
+        end,waitFrameCount)
     end
 end
 
@@ -395,7 +396,7 @@ function resetPlayerArea(buttonClicked,color)
     energyDeckPosition = getObjectFromGUID(ENERGY_DECK_GUID).getPosition()
 
     sendToDeck(PLAY_AREA_GUID,ONGOING_AREA_GUID,LOSS_GUID,color)
-    Wait.time(function() returnCurses(colorToPlayer[color].DECK_GUID) end, 1.5)
+    Wait.frames(function() returnCurses(colorToPlayer[color].DECK_GUID) end, waitFrameCount)
     remakeEnergyDeck(ENERGY_AREA_GUID, ENERGY_DECK_GUID)
 
     if classEnergy[1] then
@@ -426,7 +427,7 @@ function returnCurses(DECK_GUID)
     for _,obj in ipairs(getObjectFromGUID(DECK_GUID).getObjects()) do
         if obj.hasTag("Curse") then
             obj.setPosition(CURSE_DECK_POSITION)
-            obj.setRotationSmooth({0,180,0})
+            obj.setRotation({0,180,0})
         end
 
         if obj.type == "Deck" then
@@ -435,7 +436,7 @@ function returnCurses(DECK_GUID)
                 local card = obj.takeObject({position = obj.getPosition()})
                 if card.hasTag("Curse") then
                     card.setPosition(CURSE_DECK_POSITION)
-                    card.setRotationSmooth({0,180,0})
+                    card.setRotation({0,180,0})
                 end
             end
         end
@@ -450,19 +451,19 @@ function remakeEnergyDeck(ENERGY_AREA_GUID, ENERGY_DECK_GUID)
     local energy = 1
     if energyInPlay then
         for _,obj in ipairs(energyInPlay) do 
-            energyInPlay[energy].setPositionSmooth(energyDeckPosition)
-            energyInPlay[energy].setRotationSmooth({0,180,180})
+            energyInPlay[energy].setPosition(energyDeckPosition)
+            energyInPlay[energy].setRotation({0,180,180})
             energy = energy + 1
         end
     end
 
     --shuffle the energy deck
     if energyDeck then
-        Wait.time(
+        Wait.frames(
             function()
             energyDeck = getObjectFromGUID(ENERGY_DECK_GUID).getObjects()
             energyDeck[1].randomize()
-        end,1.5)
+        end,waitFrameCount)
     end
 end
 
@@ -474,20 +475,20 @@ function sendToDeck(PLAY_AREA_GUID,ONGOING_AREA_GUID,LOSS_GUID,color)
 
     --send discard to deck
     if discard[1] then
-        discard[1].setPositionSmooth(deckPosition)
-        discard[1].setRotationSmooth({0,180,180})
+        discard[1].setPosition(deckPosition)
+        discard[1].setRotation({0,180,180})
     end
 
     if loss[1] then
-        loss[1].setPositionSmooth(deckPosition)
-        loss[1].setRotationSmooth({0,180,180})
+        loss[1].setPosition(deckPosition)
+        loss[1].setRotation({0,180,180})
     end
 
     --send cards in play area to deck
     local cardPlay = 1
     for _, obj in ipairs(cardsInPlay) do
         if cardsInPlay ~= nil then
-            cardsInPlay[cardPlay].setPositionSmooth(deckPosition)
+            cardsInPlay[cardPlay].setPosition(deckPosition)
             cardsInPlay[cardPlay].setRotation({0,180,180})
             cardPlay = cardPlay + 1
         end
@@ -497,7 +498,7 @@ function sendToDeck(PLAY_AREA_GUID,ONGOING_AREA_GUID,LOSS_GUID,color)
     local cardOngoing = 1
     for _, obj in ipairs(cardsInOngoing) do
         if cardsInOngoing ~= nil then
-            cardsInOngoing[cardOngoing].setPositionSmooth(deckPosition)
+            cardsInOngoing[cardOngoing].setPosition(deckPosition)
             cardsInOngoing[cardOngoing].setRotation({0,180,180})
             cardOngoing = cardOngoing + 1
         end
@@ -510,11 +511,11 @@ function sendToDeck(PLAY_AREA_GUID,ONGOING_AREA_GUID,LOSS_GUID,color)
     end
 
     --shuffle deck AFTER moving everything to it
-    Wait.time(
+    Wait.frames(
         function()
         deck = getObjectFromGUID(DECK_GUID).getObjects()
         deck[1].randomize()
-    end,1.5)
+    end,waitFrameCount)
 
 end
 
@@ -542,7 +543,7 @@ function cleanArea(params)
     selfObject.setPosition(bagPos)
     selfObject.setRotation({0, 180, 0})
  
-    Wait.frames(function() checkInside({name, pos, selfObject, color}) end, 5)
+    Wait.frames(function() checkInside({name, pos, selfObject, color}) end, waitFrameCount)
  
     params[1].destruct()
  end                                                        
@@ -563,7 +564,7 @@ function unExhaustIndividual(rank)
         if obj.hasTag("Hero") then
             obj.setRotation({0,180,0})
             obj.locked = false
-            Wait.time(function() obj.locked = true end,.5)
+            Wait.frames(function() obj.locked = true end,waitFrameCount)
         end
     end
 end
@@ -703,7 +704,7 @@ end
           
           if v.draw then
              local player = ""
-             Wait.frames(function() content.deal(25, 'Purple') end, 5)
+             Wait.frames(function() content.deal(25, 'Purple') end, waitFrameCount)
           end
        else
           if u == "attMod" then
@@ -805,8 +806,8 @@ function setUpEncounter(params)
     if (locationEnemies == true) then
         dealIntentionsButton = getObjectFromGUID("5a4614")
         dealIntentionsButton.call('dealIntentions')
-        Wait.time(function() globalReset() end,1)
-        Wait.time(function() globalTurnStart() end,4)
+        Wait.frames(function() globalReset() end,waitFrameCount)
+        Wait.frames(function() globalTurnStart() end,waitFrameCount)
     end
 end
 
