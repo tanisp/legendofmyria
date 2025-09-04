@@ -1,11 +1,11 @@
 {
   "SaveName": "Legend of Myria CURRENT",
-  "EpochTime": 1756592346,
-  "Date": "8/30/2025 6:19:06 PM",
+  "EpochTime": 1756998393,
+  "Date": "9/4/2025 11:06:33 AM",
   "VersionNumber": "v13.3",
   "GameMode": "Legend of Myria",
   "GameType": "Game",
-  "GameComplexity": "Medium Complexity",
+  "GameComplexity": "Low Complexity",
   "PlayingTime": [
     0,
     120
@@ -371,7 +371,7 @@
     "TurnColor": ""
   },
   "DecalPallet": [],
-  "LuaScript": "Enemy_Ranks = \r\n{\r\n    \"b76336\",\r\n    \"6952af\",\r\n    \"4c35b5\",\r\n    \"e5859f\",\r\n    \"c108be\",\r\n    \"b6288c\",\r\n    \"91d265\",\r\n    \"7420ee\"\r\n}\r\n--enemy ranks\r\nRANK_1_GUID = \"b76336\"\r\nRANK_2_GUID = \"6952af\"\r\nRANK_3_GUID = \"4c35b5\"\r\nRANK_4_GUID = \"e5859f\"\r\nRANK_5_GUID = \"c108be\"\r\nRANK_6_GUID = \"b6288c\"\r\nRANK_7_GUID = \"91d265\"\r\nRANK_8_GUID = \"7420ee\"\r\n\r\nCOMPANION_DECK_SCRIPTING_ZONE_GUID = \"fce35d\"\r\nCOMPANION_DISCARD_SCRIPTING_ZONE_GUID = \"c1b59a\"\r\nINTENTION_DECK_SCRIPTING_ZONE_GUID = \"8da5c9\"\r\n\r\nmaindeck = \"faff91\"\r\ncurses = \"fd79ca\"\r\n\r\n--hero ranks\r\nr1 = \"4eaa2b\"\r\nr2 = \"822917\"\r\nr3 = \"6bb2ac\"\r\nr4 = \"13f627\"\r\n\r\nroundCounter = 1\r\nstartingEnergy = 2\r\nmoveOnKill = true\r\nfreeze = false\r\nbgAvailable = true\r\nmaAvailable = true\r\nuwAvailable = true\r\ncrAvailable = true\r\nwaitFrameCount = 15\r\n\r\ncolorToPlayer = {\r\n    Purple = {\r\n        DECK_GUID = \"0c9010\",\r\n        DISCARD_GUID = \"e08cd2\",\r\n        LOSS_GUID = \"57cb00\",\r\n        ENERGY_DECK_GUID = \"32ad21\",\r\n\r\n        PLAY_AREA_GUID = \"bd7589\",\r\n        ONGOING_AREA_GUID = \"573fcc\",\r\n        ENERGY_AREA_GUID = \"ea867b\",\r\n        CLASS_ENERGY_GUID = \"c8caa2\",\r\n\r\n        BUTTON_GUID = \"fd3328\",\r\n\r\n        STARTING_ENERGY = 2,\r\n    },\r\n    White = {\r\n        DECK_GUID = \"5154ee\",\r\n        DISCARD_GUID = \"d45871\",\r\n        LOSS_GUID = \"e58246\",\r\n        ENERGY_DECK_GUID = \"d56b09\",\r\n\r\n        PLAY_AREA_GUID = \"b58096\",\r\n        ONGOING_AREA_GUID = \"d5c7b1\",\r\n        ENERGY_AREA_GUID = \"12ab60\",\r\n        CLASS_ENERGY_GUID = \"5fac44\",\r\n\r\n        BUTTON_GUID = \"87404f\",\r\n\r\n        STARTING_ENERGY = 2,\r\n    },\r\n    Green = {\r\n        DECK_GUID = \"214ccb\",\r\n        DISCARD_GUID = \"488641\",\r\n        LOSS_GUID = \"6339e3\",\r\n        ENERGY_DECK_GUID = \"327b5d\",\r\n\r\n        PLAY_AREA_GUID = \"d3fb55\",\r\n        ONGOING_AREA_GUID = \"3cc607\",\r\n        ENERGY_AREA_GUID = \"83da60\",\r\n        CLASS_ENERGY_GUID = \"a1870f\",\r\n\r\n        BUTTON_GUID = \"7b6644\",\r\n\r\n        STARTING_ENERGY = 2,\r\n    },\r\n    Red = {\r\n        DECK_GUID = \"e9bcb5\",\r\n        DISCARD_GUID = \"10c26c\",\r\n        LOSS_GUID = \"2f3e2e\",\r\n        ENERGY_DECK_GUID = \"e7133e\",\r\n\r\n        PLAY_AREA_GUID = \"0abc60\",\r\n        ONGOING_AREA_GUID = \"672f91\",\r\n        ENERGY_AREA_GUID = \"0d7885\",\r\n        CLASS_ENERGY_GUID = \"5dd5f9\",\r\n\r\n        BUTTON_GUID = \"f13eb1\",\r\n\r\n        STARTING_ENERGY = 2,\r\n    },\r\n}\r\ngameDecks = {\r\n    MainDeck = {\r\n        DECK_GUID = \"faff91\",\r\n        DISCARD_GUID = \"\"\r\n    },\r\n    CompanionDeck = {\r\n        DECK_GUID = \"\",\r\n        DISCARD_GUID = \"\"\r\n    },\r\n    Intentions = {\r\n        DECK_GUID = \"\"\r\n    },\r\n    Virtues = {\r\n        DECK_GUID = \"\"\r\n    },\r\n    Relics = {\r\n        DECK_GUID = \"b93bdd\"\r\n    },\r\n    Events = {\r\n        DECK_GUID = \"\",\r\n        DISCARD_GUID = \"\"\r\n    },\r\n    Curses = {\r\n        DECK_GUID = \"fd79ca\"\r\n    }\r\n}\r\n\r\nfunction turnStart(buttonClicked, color)\r\n    \r\n    DECK_GUID =  colorToPlayer[color].DECK_GUID\r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n    ENERGY_DECK_GUID = colorToPlayer[color].ENERGY_DECK_GUID\r\n\r\n    ONGOING_AREA_GUID = colorToPlayer[color].ONGOING_AREA_GUID\r\n    ENERGY_AREA_GUID = colorToPlayer[color].ENERGY_AREA_GUID\r\n\r\n    STARTING_ENERGY = colorToPlayer[color].STARTING_ENERGY\r\n    \r\n    deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n    discard = getObjectFromGUID(DISCARD_GUID).getObjects()\r\n    deckPosition = getObjectFromGUID(DECK_GUID).getPosition()\r\n    \r\n    if (deck[1] == nil) then\r\n        if shuffleDiscardIntoDeck(DECK_GUID, DISCARD_GUID) then\r\n            Wait.frames(function() drawHand(color,DECK_GUID,DISCARD_GUID) end,waitFrameCount)\r\n        end\r\n    else\r\n        drawHand(color, DECK_GUID, DISCARD_GUID)\r\n    end\r\n    unTap(ONGOING_AREA_GUID, ENERGY_AREA_GUID)\r\n    playEnergy(ENERGY_DECK_GUID, ENERGY_AREA_GUID, STARTING_ENERGY)\r\nend\r\n\r\nfunction globalTurnStart()\r\n    for _,player in ipairs(Player.getPlayers()) do\r\n        if (player.color==\"Purple\" or player.color==\"White\" or player.color==\"Green\" or player.color==\"Red\") then\r\n            turnStart(false, player.color)\r\n        end\r\n    end\r\n    broadcastToAll(\"Start of round \"..roundCounter)\r\n    roundCounter = roundCounter + 1\r\n    \r\n    dealIntentionsButton = getObjectFromGUID(\"5a4614\")\r\n    dealIntentionsButton.call('dealIntentions')\r\nend\r\n\r\n--player button enabled\r\nfunction shuffleDiscardIntoDeck(DECK_GUID,DISCARD_GUID)\r\n    \r\n    --deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n    discard = getObjectFromGUID(DISCARD_GUID).getObjects()\r\n    deckPosition = getObjectFromGUID(DECK_GUID).getPosition()\r\n\r\n    --Checks the discard to see if there is one and shuffles it into the deck\r\n    if  discard[1] then\r\n        discard[1].setPosition(deckPosition)\r\n        discard[1].setRotation({0,180,180})\r\n        Wait.frames(\r\n            function()\r\n            local newDeck = getObjectFromGUID(DECK_GUID).getObjects()\r\n            newDeck[1].randomize()\r\n        end,waitFrameCount)\r\n        return true\r\n    else \r\n        return nil\r\n    end\r\nend\r\n\r\nfunction shuffleDiscardIntoDeckButton(buttonGuid, color)\r\n    DECK_GUID =  colorToPlayer[color].DECK_GUID\r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n\r\n    deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n    discard = getObjectFromGUID(DISCARD_GUID).getObjects()\r\n    deckPosition = getObjectFromGUID(DECK_GUID).getPosition()\r\n\r\n    --Checks the discard to see if there is one and shuffles it into the deck\r\n    if  discard[1] then\r\n        discard[1].setPosition(deckPosition)\r\n        discard[1].setRotation({0,180,180})\r\n        Wait.frames(\r\n            function()\r\n            local newDeck = getObjectFromGUID(DECK_GUID).getObjects()\r\n            newDeck[1].randomize()\r\n        end,waitFrameCount)\r\n    else \r\n        return nil\r\n    end\r\nend\r\n\r\n--Draw new hand of 5\r\nfunction drawHand(color, DECK_GUID, DISCARD_GUID)\r\n    --Get hand size to see how many new cards to draw\r\n    cardsToDraw = 5\r\n    for _, obj in ipairs(Player[color].getHandObjects()) do cardsToDraw = cardsToDraw - 1 end\r\n\r\n    --Draw cards based on deck size\r\n    --If deck has 5 or more cards then draw 5\r\n    deck = getObjectFromGUID(colorToPlayer[color].DECK_GUID).getObjects()\r\n    deckSize = deck[1].getQuantity()\r\n    if deckSize >= cardsToDraw then\r\n        deck[1].deal(cardsToDraw,color)\r\n\r\n    --If deck has exactly 1 card then draw 1, then shuffle and draw 4\r\n    elseif (deck[1].type == 'Card') then\r\n        deck[1].deal(1,color)\r\n        local cardsLeftToDraw = cardsToDraw - 1\r\n        shuffleDiscardIntoDeck(colorToPlayer[color].DECK_GUID, colorToPlayer[color].DISCARD_GUID)\r\n        Wait.frames(\r\n            function()\r\n            local newDeck = getObjectFromGUID(colorToPlayer[color].DECK_GUID).getObjects()\r\n            if newDeck[1] then\r\n                newDeck[1].deal(cardsLeftToDraw,color)\r\n            end\r\n        end,waitFrameCount)\r\n\r\n    --If deck has 2 to 4 cards then draw that many, then shuffle and draw the rest\r\n    else\r\n        deck[1].deal(deckSize,color)\r\n        local cardsLeftToDraw = cardsToDraw - deckSize\r\n        shuffleDiscardIntoDeck(DECK_GUID, DISCARD_GUID)\r\n        --Wait for discard to shuffle into the new deck\r\n        Wait.frames(\r\n            function()\r\n            local newDeck = getObjectFromGUID(DECK_GUID).getObjects()\r\n            newDeck[1].deal(cardsLeftToDraw,color)\r\n        end,waitFrameCount)\r\n    end\r\nend\r\n\r\n--Plays one Energy from the Energy Deck\r\nfunction playEnergy(ENERGY_DECK_GUID, ENERGY_AREA_GUID, STARTING_ENERGY)\r\n    local energyDeck = getObjectFromGUID(ENERGY_DECK_GUID).getObjects()\r\n    local energyInPlay = getObjectFromGUID(ENERGY_AREA_GUID).getObjects()\r\n\r\n    --Check number of energy cards in play\r\n    local energy = 0\r\n    for _,obj in ipairs(energyInPlay) do \r\n        energy = energy + 1\r\n    end\r\n    \r\n    --Position the energy card will be dealt to depending on how many energy in play\r\n    local startingEnergyPosition = -2.86\r\n    local energyPosition = getObjectFromGUID(ENERGY_DECK_GUID).getPosition() + Vector(startingEnergyPosition + energy * -2.25,0,-0.02)\r\n\r\n    --combat start extra energy\r\n    if (energy == 0) and energyDeck[1] then\r\n        startingPosition = energyPosition\r\n        for i=1,STARTING_ENERGY do\r\n            startingPosition = startingPosition - Vector(2.25,0,0)\r\n            energyDeck[1].takeObject({position=startingPosition, flip = true})\r\n        end\r\n    end\r\n\r\n    --play energy if its a deck\r\n    if energyDeck[1] then\r\n        if (energyDeck[1].type == 'Deck') then\r\n            energyDeck[1].takeObject({position=energyPosition, flip = true})\r\n\r\n        --if its a card\r\n        else\r\n            energyDeck[1].setPositionSmooth(energyPosition)\r\n            energyDeck[1].setRotationSmooth({0,180,0})\r\n        end\r\n    end\r\nend\r\n\r\n--unTaps all cards\r\nfunction unTap(ONGOING_AREA_GUID, ENERGY_AREA_GUID)\r\n    local cardsInPlay = getObjectFromGUID(ONGOING_AREA_GUID).getObjects()\r\n    local energyInPlay = getObjectFromGUID(ENERGY_AREA_GUID).getObjects()\r\n\r\n    --If Ongoing has cards, untap them\r\n    local card = 1\r\n    if cardsInPlay then\r\n        for _,obj in ipairs(cardsInPlay) do \r\n            cardsInPlay[card].setRotationSmooth({0,180,0})\r\n            card = card + 1\r\n        end\r\n    end\r\n\r\n    --If Energy has cards, untap them\r\n    local energy = 1\r\n    if energyInPlay then\r\n        for _,obj in ipairs(energyInPlay) do \r\n            energyInPlay[energy].setRotationSmooth({0,180,0})\r\n            energy = energy + 1\r\n        end\r\n    end\r\nend\r\n\r\nfunction cleanup(buttonClicked,color)\r\n    \r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n    LOSS_GUID = colorToPlayer[color].LOSS_GUID\r\n    PLAY_AREA_GUID = colorToPlayer[color].PLAY_AREA_GUID\r\n    playAreaCards = getObjectFromGUID(PLAY_AREA_GUID).getObjects()\r\n    discardPos = getObjectFromGUID(DISCARD_GUID).getPosition()\r\n    lossPos = getObjectFromGUID(LOSS_GUID).getPosition()\r\n\r\n    --discardPile = -2.73 .99 -18.21\r\n    cards = 1\r\n    if playAreaCards ~= nill then\r\n        for _, obj in ipairs(playAreaCards) do\r\n            if obj.hasTag(\"Loss\") then\r\n                obj.setPositionSmooth(lossPos)\r\n                obj.setRotation({0, 180, 0})\r\n            end\r\n        end\r\n    end\r\n    for _, obj in ipairs(playAreaCards) do\r\n        if playAreaCards ~= nil then\r\n            if (playAreaCards[cards].hasTag(\"Loss\") ~= true) then\r\n                playAreaCards[cards].setPositionSmooth(discardPos)\r\n                playAreaCards[cards].setRotation({0,180,0})\r\n            end\r\n            cards = cards + 1\r\n        end\r\n    end\r\n\r\n    for _, obj in ipairs(Player[color].getHandObjects()) do\r\n        if (not obj.hasTag(\"Curse\") or freeze==false) then\r\n            obj.setPosition(discardPos)\r\n            obj.setRotation({0,180,0})\r\n        end\r\n    end\r\nend\r\n\r\nfunction globalCleanup()\r\n    for _,player in ipairs(Player.getPlayers()) do\r\n        if (player.color==\"Purple\" or player.color==\"White\" or player.color==\"Green\" or player.color==\"Red\") then\r\n            cleanup(false, player.color)\r\n        end\r\n    end\r\nend\r\n\r\nfunction gainCurse(buttonClicked,color)\r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n    CURSE_DECK_GUID = gameDecks[\"Curses\"].DECK_GUID\r\n\r\n    curseDeck = getObjectFromGUID(CURSE_DECK_GUID).getObjects()\r\n    discardPosition = getObjectFromGUID(DISCARD_GUID).getPosition()\r\n\r\n    if (curseDeck[1].type == \"Card\") then\r\n        curseDeck[1].setPosition(discardPosition + Vector(0,0.2,0))\r\n    end\r\n\r\n    if (curseDeck[1].type == \"Deck\") then\r\n        curseDeck[1].takeObject({position=discardPosition + Vector(0,0.2,0)})\r\n    end\r\nend\r\n\r\nfunction resetPlayerArea(buttonClicked,color)\r\n    \r\n    DECK_GUID =  colorToPlayer[color].DECK_GUID\r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n    ENERGY_DECK_GUID = colorToPlayer[color].ENERGY_DECK_GUID\r\n    LOSS_GUID =  colorToPlayer[color].LOSS_GUID\r\n\r\n    PLAY_AREA_GUID = colorToPlayer[color].PLAY_AREA_GUID\r\n    ONGOING_AREA_GUID = colorToPlayer[color].ONGOING_AREA_GUID\r\n    ENERGY_AREA_GUID = colorToPlayer[color].ENERGY_AREA_GUID\r\n    CLASS_ENERGY_GUID = colorToPlayer[color].CLASS_ENERGY_GUID\r\n    BUTTON_GUID = colorToPlayer[color].BUTTON_GUID\r\n    \r\n    buttons = getObjectFromGUID(BUTTON_GUID).getObjects()\r\n    deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n    discard = getObjectFromGUID(DISCARD_GUID).getObjects()\r\n    loss = getObjectFromGUID(LOSS_GUID).getObjects()\r\n    classEnergy = getObjectFromGUID(CLASS_ENERGY_GUID).getObjects()\r\n    --discardPosition = getObjectFromGUID(DISCARD_GUID).getPosition()\r\n    deckPosition = getObjectFromGUID(DECK_GUID).getPosition()\r\n    energyDeckPosition = getObjectFromGUID(ENERGY_DECK_GUID).getPosition()\r\n\r\n    sendToDeck(PLAY_AREA_GUID,ONGOING_AREA_GUID,LOSS_GUID,color)\r\n    Wait.frames(function() returnCurses(colorToPlayer[color].DECK_GUID) end, waitFrameCount)\r\n    remakeEnergyDeck(ENERGY_AREA_GUID, ENERGY_DECK_GUID)\r\n\r\n    if classEnergy[1] then\r\n        currentRotation = classEnergy[1].getRotation()\r\n        classEnergy[1].setRotationSmooth({0,180,currentRotation.z})\r\n    end\r\n\r\n    for _,obj in ipairs(buttons) do\r\n        obj.call('setToZero')\r\n    end\r\nend\r\n\r\nfunction globalReset()\r\n    for _,player in ipairs(Player.getPlayers()) do\r\n        if (player.color==\"Purple\" or player.color==\"White\" or player.color==\"Green\" or player.color==\"Red\") then\r\n            resetPlayerArea(false, player.color)\r\n        end\r\n    end\r\n    roundCounter = 1\r\n    unExhaust()\r\nend\r\n\r\nfunction returnCurses(DECK_GUID)\r\n    CURSE_DECK_GUID = \"fd79ca\"\r\n    CURSE_DECK = getObjectFromGUID(CURSE_DECK_GUID)\r\n    CURSE_DECK_POSITION = CURSE_DECK.getPosition() \r\n    curseCards = getObjectsWithTag(\"Curse\")\r\n    for _,obj in ipairs(getObjectFromGUID(DECK_GUID).getObjects()) do\r\n        if obj.hasTag(\"Curse\") then\r\n            obj.setPosition(CURSE_DECK_POSITION)\r\n            obj.setRotation({0,180,0})\r\n        end\r\n\r\n        if obj.type == \"Deck\" then\r\n            local deckSize = obj.getQuantity()\r\n            for i=1, deckSize do\r\n                local card = obj.takeObject({position = obj.getPosition()})\r\n                if card.hasTag(\"Curse\") then\r\n                    card.setPosition(CURSE_DECK_POSITION)\r\n                    card.setRotation({0,180,0})\r\n                end\r\n            end\r\n        end\r\n    end\r\nend\r\n\r\n--Remakes the energy deck\r\nfunction remakeEnergyDeck(ENERGY_AREA_GUID, ENERGY_DECK_GUID)\r\n    energyInPlay = getObjectFromGUID(ENERGY_AREA_GUID).getObjects()\r\n    energyDeck = getObjectFromGUID(ENERGY_DECK_GUID).getObjects()\r\n    --If energy in play, place them in energy deck\r\n    local energy = 1\r\n    if energyInPlay then\r\n        for _,obj in ipairs(energyInPlay) do \r\n            energyInPlay[energy].setPosition(energyDeckPosition)\r\n            energyInPlay[energy].setRotation({0,180,180})\r\n            energy = energy + 1\r\n        end\r\n    end\r\n\r\n    --shuffle the energy deck\r\n    if energyDeck then\r\n        Wait.frames(\r\n            function()\r\n            energyDeck = getObjectFromGUID(ENERGY_DECK_GUID).getObjects()\r\n            energyDeck[1].randomize()\r\n        end,waitFrameCount)\r\n    end\r\nend\r\n\r\n--sends ALL played cards to the deck\r\nfunction sendToDeck(PLAY_AREA_GUID,ONGOING_AREA_GUID,LOSS_GUID,color)\r\n\r\n    cardsInPlay = getObjectFromGUID(PLAY_AREA_GUID).getObjects()\r\n    cardsInOngoing = getObjectFromGUID(ONGOING_AREA_GUID).getObjects()\r\n\r\n    --send discard to deck\r\n    if discard[1] then\r\n        discard[1].setPosition(deckPosition)\r\n        discard[1].setRotation({0,180,180})\r\n    end\r\n\r\n    if loss[1] then\r\n        loss[1].setPosition(deckPosition)\r\n        loss[1].setRotation({0,180,180})\r\n    end\r\n\r\n    --send cards in play area to deck\r\n    local cardPlay = 1\r\n    for _, obj in ipairs(cardsInPlay) do\r\n        if cardsInPlay ~= nil then\r\n            cardsInPlay[cardPlay].setPosition(deckPosition)\r\n            cardsInPlay[cardPlay].setRotation({0,180,180})\r\n            cardPlay = cardPlay + 1\r\n        end\r\n    end\r\n\r\n    --send cards in ongoing area to deck\r\n    local cardOngoing = 1\r\n    for _, obj in ipairs(cardsInOngoing) do\r\n        if cardsInOngoing ~= nil then\r\n            cardsInOngoing[cardOngoing].setPosition(deckPosition)\r\n            cardsInOngoing[cardOngoing].setRotation({0,180,180})\r\n            cardOngoing = cardOngoing + 1\r\n        end\r\n    end\r\n\r\n    --send cards in hand to deck\r\n    for _, obj in ipairs(Player[color].getHandObjects()) do\r\n        obj.setPosition(deckPosition)\r\n        obj.setRotation({0,180,180})\r\n    end\r\n\r\n    --shuffle deck AFTER moving everything to it\r\n    Wait.frames(\r\n        function()\r\n        deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n        deck[1].randomize()\r\n    end,waitFrameCount)\r\n\r\nend\r\n\r\nfunction cleanArea(params)\r\n    local pos = params[1].getPosition()\r\n    local selfObject = params[2]\r\n    local color = params[3]\r\n    selfObject.setPosition({pos.x - 5, pos.y + 1, pos.z + 12})\r\n    local bagPos = {pos.x + 0.62, pos.y + 1, pos.z - 33}\r\n    \r\n    local name = selfObject.getName()\r\n    local hittedBag = false\r\n \r\n    local hitlist = Physics.cast({\r\n       origin = bagPos,\r\n       direction = {0, 1, 0},\r\n       type = 2,\r\n       size = {3, 3, 3},\r\n       max_distance = 0,\r\n       debug = false\r\n    }) -- returns {{Vector point, Vector normal, float distance, Object hit_object}, ...}\r\n \r\n    \r\n \r\n    selfObject.setPosition(bagPos)\r\n    selfObject.setRotation({0, 180, 0})\r\n \r\n    Wait.frames(function() checkInside({name, pos, selfObject, color}) end, waitFrameCount)\r\n \r\n    params[1].destruct()\r\n end                                                        \r\n\r\nfunction unExhaust()\r\n\r\n    unExhaustIndividual(r1)\r\n    unExhaustIndividual(r2)\r\n    unExhaustIndividual(r3)\r\n    unExhaustIndividual(r4)\r\nend\r\n\r\nfunction unExhaustIndividual(rank)\r\n\r\n    hero = getObjectFromGUID(rank).getObjects()\r\n\r\n    for _,obj in pairs(hero) do\r\n        if obj.hasTag(\"Hero\") then\r\n            obj.setRotation({0,180,0})\r\n            obj.locked = false\r\n            Wait.frames(function() obj.locked = true end,waitFrameCount)\r\n        end\r\n    end\r\nend\r\n\r\nfunction tableConcat(t1,t2)\r\n    for i=1, #t2 do\r\n        t1[#t1+i] = t2[i]\r\n    end\r\n    return t1\r\nend\r\n\r\nfunction findColor(pos)\r\n    local c = \"\"\r\n    if (pos < -20) then c = \"Purple\" end\r\n    if (pos < 0 and pos > -20 ) then c = \"White\" end\r\n    if (pos < 20 and pos > 0 ) then c = \"Green\" end\r\n    if ( pos > 20 ) then c = \"Red\" end\r\n        return c\r\nend\r\n\r\n\r\n function checkInside(params)\r\n    \r\n    local bag = params[3]\r\n    local posMat = params[2]\r\n\r\n    local color = findColor(posMat.x)\r\n    local bagContent = {}\r\n    for i, j in pairs(bag.getObjects()) do\r\n       local name = j.name\r\n\r\n        if name:find('Player Mat') then\r\n          bagContent.playerMat = {\r\n             guid = j.guid,\r\n             pos = posMat,\r\n             lock = true,\r\n             hide = true,\r\n             PM = true\r\n          }\r\n       end\r\n\r\n        if name == \"Hero Mat\" then\r\n            local rankPos = {}\r\n            --if color = purple, r4\r\n            if (color == \"Purple\") then rankPos = {-40.25, 1.07, 3.75} end\r\n            if (color == \"White\") then rankPos = {-33.05, 1.07, 3.75} end\r\n            if (color == \"Green\") then rankPos = {-25.85, 1.07, 3.75} end\r\n            if (color == \"Red\") then rankPos = {-18.65, 1.07, 3.75} end\r\n            \r\n          bagContent.charMat = {\r\n             guid = j.guid,\r\n             pos = rankPos,\r\n             lock = true\r\n          }\r\n       end\r\n       \r\n        if name == params[1] then\r\n \r\n          bagContent.figure = {\r\n             guid = j.guid,\r\n             pos = {posMat.x-5, posMat.y + 1, posMat.z-5}\r\n          }\r\n       end\r\n\r\n        if name == \"Starter Deck\" and not isFirstTime then\r\n          bagContent.startAbi = {\r\n             guid = j.guid,\r\n             pos = {posMat.x + 9.37, posMat.y + 0.17, posMat.z + 0.72 },\r\n             rot = {0,180,180},\r\n          }\r\n       end\r\n\r\n        if name == \"Starter Deck FT\" and isFirstTime then\r\n          bagContent.startAbi = {\r\n             guid = j.guid,\r\n             pos = {posMat.x + 9.37, posMat.y + 0.17, posMat.z + 0.72 },\r\n             rot = {0,180,180},\r\n          }\r\n       end\r\n\r\n        if name == \"Energy Deck\"  and not isFirstTime then\r\n        bagContent.energy = {\r\n           guid = j.guid,\r\n           pos = {posMat.x + 9.37, posMat.y + .14, posMat.z - 4.44},\r\n           rot = {0,180,180},\r\n        }\r\n        end\r\n\r\n        if name == \"Energy Deck FT\"  and isFirstTime then\r\n        bagContent.energy = {\r\n           guid = j.guid,\r\n           pos = {posMat.x + 9.37, posMat.y + .14, posMat.z - 4.44},\r\n           rot = {0,180,180},\r\n        }\r\n        end\r\n\r\n        if name == \"Upgrades 1\"  then\r\n          bagContent.advAbi1 = {\r\n             guid = j.guid,\r\n             pos = {posMat.x - 9.69, posMat.y + 1, posMat.z - 16.81},\r\n             rot = {0,180,0},\r\n             spread = true,\r\n          }\r\n       end\r\n\r\n        if name == \"Upgrades 2\"  then\r\n        bagContent.advAbi2 = {\r\n           guid = j.guid,\r\n           pos = {posMat.x - 9.69, posMat.y + 1, posMat.z - 20.31},\r\n           rot = {0,180,0},\r\n           spread = true,\r\n        }\r\n        end\r\n       \r\n       if name == \"Heroic Energy\" then\r\n          bagContent.attMod = {\r\n             guid = j.guid,\r\n             pos = {posMat.x - 9.49, posMat.y + 1, posMat.z - 4.44},\r\n             rot = {0,180,0},\r\n          }\r\n       end\r\n       \r\n    end\r\n \r\n   \r\n    local amDeck = nil\r\n    for u, v in pairs(bagContent) do\r\n       local content = bag.takeObject({\r\n          position = v.pos,\r\n          smooth = false,\r\n          guid = v.guid,\r\n          rotation = v.rot,\r\n       })\r\n       if v.spread==true then content.spread(2.2) end\r\n       if not bag.getDescription():find(\"Repacked\") then\r\n          \r\n          \r\n          if v.draw then\r\n             local player = \"\"\r\n             Wait.frames(function() content.deal(25, 'Purple') end, waitFrameCount)\r\n          end\r\n       else\r\n          if u == \"attMod\" then\r\n             amDeck = {content, v.pos}\r\n          end\r\n       end\r\n       if v.lock then content.lock() end\r\n    end\r\n    bag.destruct()\r\n end\r\n\r\n function setBattlefieldState(state)\r\n    for _, obj in ipairs(getObjects()) do\r\n        if ((obj.guid == \"1d8f82\") or (obj.guid == \"7df530\") or (obj.guid == \"23b490\") or (obj.guid == \"8ac94a\") or (obj.guid == \"5450f4\") or (obj.guid == \"85fd74\")) then\r\n            battlefield = obj\r\n        end\r\n    end\r\n    if (battlefield.getStateId()~=state) then\r\n        battlefield.setState(state)\r\n    end\r\nend\r\n\r\nfunction setUpEncounter(params)\r\n    local RANK_1_GUID = \"b76336\"\r\n    local RANK_1_POS = Vector(-10.5, 1.18, 3.75)\r\n    local distance = Vector(7.2, 0, 0)\r\n    local halfDistance = Vector(3.6, 0, 0)\r\n    local zeroVector = Vector(0,0,0)\r\n    local iter = 0\r\n    --local leftCount = 0\r\n    --local leftZoneObjects = getObjectFromGUID(RANK_1_GUID).getObjects()\r\n    local isLarge = false\r\n    local sizeBonus = zeroVector\r\n    --for _,object in ipairs(leftZoneObjects) do leftCount = leftCount + 1 end\r\n    --if (leftCount>0) then iter = iter + 1 end\r\n    local locationEnemies = false\r\n\r\n    if (params[2].getName()==\"Androminus\" or params[2].getName()==\"Hobgoblin\" or params[2].getName()==\"Twins\" or params[2].getName()==\"Hobgoblin+\" or params[2].getName()==\"Twins+\") then\r\n        setBattlefieldState(1)\r\n    elseif (params[2].getName()==\"Cessario\" or params[2].getName()==\"Disrupter\" or params[2].getName()==\"Baleful Spirit\" or params[2].getName()==\"Disrupter+\" or params[2].getName()==\"Baleful Spirit+\") then\r\n        setBattlefieldState(2)\r\n    elseif (params[2].getName()==\"Mazarak\" or params[2].getName()==\"Living Armor\" or params[2].getName()==\"Dark Phantasm\" or params[2].getName()==\"Living Armor+\" or params[2].getName()==\"Dark Phantasm+\") then\r\n        setBattlefieldState(3)\r\n    elseif (params[2].getName()==\"Fallen Star\" or params[2].getName()==\"Moving Glacier\" or params[2].getName()==\"Infused Ursine\" or params[2].getName()==\"Moving Glacier+\" or params[2].getName()==\"Infused Ursine+\") then\r\n        setBattlefieldState(4)\r\n    elseif (params[2].getName()==\"Heart of Corruption\") then\r\n        setBattlefieldState(5)\r\n    else\r\n        locationEnemies = true\r\n    end\r\n\r\n    local bagSize = 0\r\n    for _,object in ipairs(params[2].getObjects()) do bagSize = bagSize + 1 end\r\n\r\n    if (locationEnemies == false) then \r\n        for i=1, bagSize do \r\n            local obj = params[2].takeObject({index = bagSize-i,position = params[2].getPosition()})\r\n            if (obj.name==\"Card\" or obj.name==\"CardCustom\" or obj.name==\"Bag\" or obj.name==\"Infinite_Bag\" or obj.name==\"Counter\") then\r\n                iter = iter + 1\r\n                if (obj.hasTag(\"EnemyLarge\")) then \r\n                    isLarge = true\r\n                    sizeBonus = halfDistance\r\n                end\r\n                obj.setPositionSmooth(RANK_1_POS + sizeBonus + (distance*iter))\r\n                if (isLarge) then iter = iter + 1 end\r\n                isLarge = false\r\n                sizeBonus = zeroVector\r\n                if (obj.name==\"Infinite_Bag\" or obj.name==\"Counter\") then\r\n                    obj.setRotationSmooth({0,0,0})\r\n                end\r\n            else\r\n                obj.setPositionSmooth(RANK_1_POS + sizeBonus + (distance*iter) + Vector(0, 0.3, 0))\r\n            end\r\n        end\r\n    end\r\n\r\n    if (locationEnemies == true) then\r\n        local obj1 = params[2].takeObject({index = bagSize-1,position = params[2].getPosition()})\r\n        obj1.setPositionSmooth(RANK_1_POS)\r\n\r\n        local obj2 = params[2].takeObject({index = bagSize-2,position = params[2].getPosition()})\r\n        local firstEmptyRank = findEmptyRank()\r\n        obj2.setPositionSmooth(RANK_1_POS + (distance*firstEmptyRank))\r\n\r\n        if (bagSize>2) then\r\n            \r\n            local obj3 = params[2].takeObject({index = bagSize-3,position = params[2].getPosition()})\r\n            obj3.setRotationSmooth({0,0,0})\r\n            obj3.setPositionSmooth(RANK_1_POS + (distance*8))\r\n        end\r\n    end\r\n\r\n    enemies = getObjectsWithTag(\"Enemy\")\r\n    for _,obj in ipairs(enemies) do\r\n        obj.setLock(true)\r\n    end\r\n    \r\n    params[2].destruct()\r\n    if (locationEnemies == true) then\r\n        dealIntentionsButton = getObjectFromGUID(\"5a4614\")\r\n        dealIntentionsButton.call('dealIntentions')\r\n        Wait.frames(function() globalReset() end,waitFrameCount)\r\n        Wait.frames(function() globalTurnStart() end,waitFrameCount)\r\n    end\r\nend\r\n\r\nfunction findEmptyRank()\r\n    if checkIfRankIsEmpty(RANK_4_GUID) then\r\n        return 3\r\n    elseif checkIfRankIsEmpty(RANK_5_GUID) then\r\n        return 4\r\n    elseif checkIfRankIsEmpty(RANK_6_GUID) then\r\n        return 5\r\n    elseif checkIfRankIsEmpty(RANK_7_GUID) then\r\n        return 6\r\n    else \r\n        return 7\r\n    end\r\nend\r\n\r\nfunction checkIfRankIsEmpty(rankGuid)\r\n    local count = 0\r\n    local zoneEnemy = {}\r\n    local rank = getObjectFromGUID(rankGuid).getObjects()\r\n    for _,obj in ipairs(rank) do\r\n        if(obj.hasTag(\"Enemy\")) then\r\n            table.insert(zoneEnemy,obj)\r\n        end\r\n    end\r\n    for _,object in ipairs(zoneEnemy) do count = count + 1 end\r\n    if (count>0) then\r\n        return false\r\n    end\r\n    return true\r\nend\r\n\r\nfunction setStartingEnergy(params)\r\n    colorToPlayer[params.playerColor].STARTING_ENERGY = params.newStartingEnergy\r\nend\r\n\r\nfunction setMoveOnKill(params)\r\n    moveOnKill = params.moveOnKill\r\n    broadcastToAll(\"Move Enemies on Kill = \"..tostring(moveOnKill))\r\nend\r\n\r\nfunction setFreeze(params)\r\n    freeze = params.freezeStatus\r\n    broadcastToAll(\"Freeze = \"..tostring(freeze))\r\nend\r\n\r\nHEX_1_1 = Vector(69.72, 1.17, 12.15)\r\nHEX_1_2 = Vector(80.11, 1.17, 12.15)\r\nHEX_2_1 = Vector(64.54, 1.17, 03.10)\r\nHEX_2_2 = Vector(74.89, 1.17, 03.10)\r\nHEX_2_3 = Vector(85.36, 1.17, 03.10)\r\nHEX_3_1 = Vector(69.77, 1.17, -6.02)\r\nHEX_3_2 = Vector(80.20, 1.17, -6.02)\r\n\r\nQUEST_OFFSET = Vector(0, .3, -1)\r\nZ_OFFSET = Vector(0, 0, 2.7)\r\n\r\nACTIVE_REGIONS = {}\r\nregionCount = 0\r\ncurrentIndex = 0\r\ncurrentRegion = \"\"\r\n\r\nBG_BAG_GUID = \"a69276\"\r\nMA_BAG_GUID = \"2ae49c\"\r\nUW_BAG_GUID = \"de1654\"\r\nCR_BAG_GUID = \"4309b7\"\r\nregions = {}\r\nisFirstTime = false\r\nFT_MAIN_GUID = \"0063c7\"\r\nFT_ENERGY_GUID = \"a44989\"\r\n\r\nfunction setUpHexMap(params)\r\n\r\n    if params.cardLetter == \"A\" then\r\n        regionCount = 3\r\n        regions[1] = {HEX_1_1, HEX_2_1}\r\n        regions[2] = {HEX_1_2, HEX_2_3, HEX_3_2}\r\n        regions[3] = {HEX_2_2, HEX_3_1}\r\n    end\r\n    if params.cardLetter == \"B\" then\r\n        regionCount = 3\r\n        regions[1] = {HEX_1_2, HEX_2_3}\r\n        regions[2] = {HEX_1_1, HEX_2_2, HEX_3_2}\r\n        regions[3] = {HEX_2_1, HEX_3_1}\r\n    end\r\n    if params.cardLetter == \"C\" then\r\n        regionCount = 3\r\n        regions[1] = {HEX_1_1, HEX_2_1, HEX_3_1}\r\n        regions[2] = {HEX_1_2, HEX_2_3, HEX_3_2}\r\n        regions[3] = {HEX_2_2}\r\n    end\r\n    if params.cardLetter == \"D\" then\r\n        regionCount = 4\r\n        regions[1] = {HEX_2_1, HEX_3_1}\r\n        regions[2] = {HEX_2_3, HEX_3_2}\r\n        regions[3] = {HEX_1_1}\r\n        regions[4] = {HEX_1_2, HEX_2_2}\r\n    end\r\n    if params.cardLetter == \"E\" then\r\n        regionCount = 3\r\n        regions[1] = {HEX_1_1, HEX_2_1, HEX_3_1}\r\n        regions[2] = {HEX_1_2, HEX_2_2, HEX_2_3}\r\n        regions[3] = {HEX_3_2}\r\n    end\r\n    if params.cardLetter == \"F\" then\r\n        regionCount = 4\r\n        regions[1] = {HEX_1_1, HEX_2_1}\r\n        regions[2] = {HEX_1_2, HEX_2_3}\r\n        regions[3] = {HEX_2_2}\r\n        regions[4] = {HEX_3_1, HEX_3_2}\r\n    end\r\n    if params.cardLetter == \"FT\" then\r\n        regionCount = 2\r\n        regions[1] = {HEX_2_2}\r\n        regions[2] = {HEX_1_1, HEX_2_1, HEX_3_1}\r\n        isFirstTime = true\r\n    end\r\n\r\n    if not isFirstTime then\r\n        ftMainDeck = getObjectFromGUID(FT_MAIN_GUID).getObjects()\r\n        for _,obj in ipairs(ftMainDeck) do\r\n            obj.setPosition(getObjectFromGUID(gameDecks[\"MainDeck\"].DECK_GUID).getPosition())\r\n        end\r\n\r\n        ftEnergyDeck = getObjectFromGUID(FT_ENERGY_GUID).getObjects()\r\n        for _,obj in ipairs(ftEnergyDeck) do\r\n            obj.setPosition(getObjectFromGUID(gameDecks[\"Relics\"].DECK_GUID).getPosition())\r\n        end \r\n    end\r\n\r\n    success = populateActiveRegions()\r\n    if success==true then\r\n        if (isFirstTime) then\r\n            currentRegion=BG_BAG_GUID\r\n            table.sort(ACTIVE_REGIONS)\r\n            setUpRegion(2)\r\n            currentRegion=ACTIVE_REGIONS[1]\r\n            setUpRegion(1)\r\n        else \r\n            for i=1,regionCount,1 do\r\n                getRegion() \r\n                setUpRegion(i)\r\n            end\r\n        end\r\n    end\r\n    --get active regions\r\n    --randomly choose 1, removing it from the list\r\n    --setup locations from region1 using tiles from the randomly chosen region. Be sure to put the boss only on row 1.\r\n        --this involves taking the tiles out of the bag and placing them, then the encounters (boss only on row 1), and then the rewards\r\n    --repeat for regions 3-4\r\n    --if there are fewer than 4 regions, then region4 will just be empty. Also, the active regions list will be empty by this point. We can just check if it's empty or not\r\nend\r\n\r\nfunction populateActiveRegions()\r\n    if Global.getVar(\"bgAvailable\")==true then table.insert(ACTIVE_REGIONS, BG_BAG_GUID) end\r\n    if Global.getVar(\"maAvailable\")==true then table.insert(ACTIVE_REGIONS, MA_BAG_GUID) end\r\n    if Global.getVar(\"uwAvailable\")==true then table.insert(ACTIVE_REGIONS, UW_BAG_GUID) end\r\n    if Global.getVar(\"crAvailable\")==true then table.insert(ACTIVE_REGIONS, CR_BAG_GUID) end\r\n    if #ACTIVE_REGIONS < regionCount then\r\n        broadcastToAll(\"Not Enough Active Regions!!!\")\r\n        return false\r\n    end\r\n    return true\r\nend\r\n\r\nfunction getRegion()\r\n    currentIndex = math.random(1, #ACTIVE_REGIONS)\r\n    currentRegion = ACTIVE_REGIONS[currentIndex]\r\n    table.remove(ACTIVE_REGIONS, currentIndex)\r\nend\r\n\r\nfunction setUpRegion(regionIndex)\r\n    bag = getObjectFromGUID(currentRegion)\r\n\r\n    --setup hexes       0  \r\n    setUpLocations(bag, regionIndex)\r\n\r\n    --setup boss and encounters     1 and 2\r\n    setUpEncounters(bag, regionIndex)\r\n\r\n    --setup quests     3\r\n    setUpQuests(bag, regionIndex)\r\n    --place the rest?\r\nend\r\n\r\nfunction setUpLocations(bag, regionIndex)\r\n\r\n    HEXES = {}\r\n    for _,j in ipairs(bag.getObjects()) do\r\n        --setup hexes       0\r\n        if j.name == \"Hex_Bot\" then\r\n            HEXES = bag.takeObject({\r\n                guid = j.guid,\r\n            })\r\n            if (not isFirstTime) then \r\n                HEXES.randomize()\r\n            end\r\n        \r\n            for location in pairs(regions[regionIndex]) do\r\n                    hex = HEXES.takeObject({\r\n                        index = 0,\r\n                    })\r\n                    hex.setPosition(regions[regionIndex][location]+(-1)*Z_OFFSET)\r\n                    hex.setRotation(Vector(-180,-180,0))\r\n                    hex.flip()\r\n                    hex.setLock(true)\r\n            end     \r\n            \r\n            HEXES.destruct()\r\n        end\r\n    end\r\nend\r\n\r\nfunction setUpQuests(bag, regionIndex)\r\n\r\n    QUESTS = {}\r\n    for _,j in ipairs(bag.getObjects()) do\r\n        if j.name == \"Quests\" then\r\n            QUESTS = bag.takeObject({\r\n                guid = j.guid,\r\n            })\r\n            QUESTS.randomize()\r\n\r\n            if (isFirstTime) then\r\n                regions[2] = {HEX_2_1}\r\n            end\r\n\r\n            for location in pairs(regions[regionIndex]) do\r\n                quest = QUESTS.takeObject({\r\n                    index = 0,\r\n                })\r\n                quest.setPosition(regions[regionIndex][location] + QUEST_OFFSET)\r\n                quest.setRotation(Vector(0,180,180))\r\n            end     \r\n            \r\n            QUESTS.destruct()\r\n        end\r\n    end\r\nend\r\n\r\nfunction setUpEncounters(bag, regionIndex)\r\n\r\n    ENCOUNTERS = {}\r\n    bossUsed = false\r\n    for _,j in ipairs(bag.getObjects()) do\r\n        --setup boss    1\r\n        if j.name == \"Boss\" then\r\n            boss = bag.takeObject({\r\n                guid = j.guid,\r\n            })\r\n            for location in pairs(regions[regionIndex]) do\r\n                if (bossUsed==false and (compareVectors(regions[regionIndex][location], HEX_1_1) or compareVectors(regions[regionIndex][location], HEX_1_2))) then\r\n                    boss.setPosition(regions[regionIndex][location] + Z_OFFSET)\r\n                    boss.setRotation(Vector(0,180,180))\r\n                    boss.flip()\r\n                    boss.setLock(true)\r\n                    bossUsed=true\r\n                end\r\n            end\r\n    \r\n            if bossUsed == false then boss.destruct() end\r\n        end\r\n\r\n        --setup encounters  2\r\n        if j.name == \"Hex_Top\" then\r\n            ENCOUNTERS = bag.takeObject({\r\n                guid = j.guid,\r\n            })\r\n            \r\n            if (not isFirstTime) then \r\n                ENCOUNTERS.randomize()\r\n            end\r\n            \r\n            for location in pairs(regions[regionIndex]) do\r\n                if ((not compareVectors(regions[regionIndex][location], HEX_1_1) and not compareVectors(regions[regionIndex][location], HEX_1_2))) then\r\n                    encounter = ENCOUNTERS.takeObject({\r\n                        index = 0,\r\n                    })\r\n                    encounter.setPosition(regions[regionIndex][location] + Z_OFFSET)\r\n                    encounter.setRotation(Vector(0,180,180))\r\n                    encounter.flip()\r\n                    encounter.setLock(true)\r\n                end\r\n            end\r\n\r\n            ENCOUNTERS.destruct()\r\n        end\r\n    end\r\nend\r\n\r\nfunction compareVectors(vector1, vector2)\r\n    if (vector1.x==vector2.x and vector1.y==vector2.y and vector1.z==vector2.z) then\r\n        return true\r\n    else\r\n        return false\r\n    end\r\nend",
+  "LuaScript": "Enemy_Ranks = \r\n{\r\n    \"b76336\",\r\n    \"6952af\",\r\n    \"4c35b5\",\r\n    \"e5859f\",\r\n    \"c108be\",\r\n    \"b6288c\",\r\n    \"91d265\",\r\n    \"7420ee\"\r\n}\r\n--enemy ranks\r\nRANK_1_GUID = \"b76336\"\r\nRANK_2_GUID = \"6952af\"\r\nRANK_3_GUID = \"4c35b5\"\r\nRANK_4_GUID = \"e5859f\"\r\nRANK_5_GUID = \"c108be\"\r\nRANK_6_GUID = \"b6288c\"\r\nRANK_7_GUID = \"91d265\"\r\nRANK_8_GUID = \"7420ee\"\r\n\r\nCOMPANION_DECK_SCRIPTING_ZONE_GUID = \"fce35d\"\r\nCOMPANION_DISCARD_SCRIPTING_ZONE_GUID = \"c1b59a\"\r\nINTENTION_DECK_SCRIPTING_ZONE_GUID = \"8da5c9\"\r\n\r\nmaindeck = \"faff91\"\r\ncurses = \"fd79ca\"\r\n\r\n--hero ranks\r\nr1 = \"4eaa2b\"\r\nr2 = \"822917\"\r\nr3 = \"6bb2ac\"\r\nr4 = \"13f627\"\r\n\r\nroundCounter = 1\r\nstartingEnergy = 2\r\nmoveOnKill = true\r\nfreeze = false\r\nbgAvailable = true\r\nmaAvailable = true\r\nuwAvailable = true\r\ncrAvailable = true\r\nwaitFrameCount = 15\r\n\r\ncolorToPlayer = {\r\n    Purple = {\r\n        DECK_GUID = \"0c9010\",\r\n        DISCARD_GUID = \"e08cd2\",\r\n        LOSS_GUID = \"57cb00\",\r\n        ENERGY_DECK_GUID = \"32ad21\",\r\n\r\n        PLAY_AREA_GUID = \"bd7589\",\r\n        ONGOING_AREA_GUID = \"573fcc\",\r\n        ENERGY_AREA_GUID = \"ea867b\",\r\n        CLASS_ENERGY_GUID = \"c8caa2\",\r\n\r\n        BUTTON_GUID = \"fd3328\",\r\n\r\n        STARTING_ENERGY = 2,\r\n    },\r\n    White = {\r\n        DECK_GUID = \"5154ee\",\r\n        DISCARD_GUID = \"d45871\",\r\n        LOSS_GUID = \"e58246\",\r\n        ENERGY_DECK_GUID = \"d56b09\",\r\n\r\n        PLAY_AREA_GUID = \"b58096\",\r\n        ONGOING_AREA_GUID = \"d5c7b1\",\r\n        ENERGY_AREA_GUID = \"12ab60\",\r\n        CLASS_ENERGY_GUID = \"5fac44\",\r\n\r\n        BUTTON_GUID = \"87404f\",\r\n\r\n        STARTING_ENERGY = 2,\r\n    },\r\n    Green = {\r\n        DECK_GUID = \"214ccb\",\r\n        DISCARD_GUID = \"488641\",\r\n        LOSS_GUID = \"6339e3\",\r\n        ENERGY_DECK_GUID = \"327b5d\",\r\n\r\n        PLAY_AREA_GUID = \"d3fb55\",\r\n        ONGOING_AREA_GUID = \"3cc607\",\r\n        ENERGY_AREA_GUID = \"83da60\",\r\n        CLASS_ENERGY_GUID = \"a1870f\",\r\n\r\n        BUTTON_GUID = \"7b6644\",\r\n\r\n        STARTING_ENERGY = 2,\r\n    },\r\n    Red = {\r\n        DECK_GUID = \"e9bcb5\",\r\n        DISCARD_GUID = \"10c26c\",\r\n        LOSS_GUID = \"2f3e2e\",\r\n        ENERGY_DECK_GUID = \"e7133e\",\r\n\r\n        PLAY_AREA_GUID = \"0abc60\",\r\n        ONGOING_AREA_GUID = \"672f91\",\r\n        ENERGY_AREA_GUID = \"0d7885\",\r\n        CLASS_ENERGY_GUID = \"5dd5f9\",\r\n\r\n        BUTTON_GUID = \"f13eb1\",\r\n\r\n        STARTING_ENERGY = 2,\r\n    },\r\n}\r\ngameDecks = {\r\n    MainDeck = {\r\n        DECK_GUID = \"faff91\",\r\n        DISCARD_GUID = \"\"\r\n    },\r\n    CompanionDeck = {\r\n        DECK_GUID = \"\",\r\n        DISCARD_GUID = \"\"\r\n    },\r\n    Intentions = {\r\n        DECK_GUID = \"\"\r\n    },\r\n    Virtues = {\r\n        DECK_GUID = \"\"\r\n    },\r\n    Relics = {\r\n        DECK_GUID = \"b93bdd\"\r\n    },\r\n    Events = {\r\n        DECK_GUID = \"\",\r\n        DISCARD_GUID = \"\"\r\n    },\r\n    Curses = {\r\n        DECK_GUID = \"fd79ca\"\r\n    }\r\n}\r\n\r\nfunction turnStart(buttonClicked, color)\r\n    \r\n    DECK_GUID =  colorToPlayer[color].DECK_GUID\r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n    ENERGY_DECK_GUID = colorToPlayer[color].ENERGY_DECK_GUID\r\n\r\n    ONGOING_AREA_GUID = colorToPlayer[color].ONGOING_AREA_GUID\r\n    ENERGY_AREA_GUID = colorToPlayer[color].ENERGY_AREA_GUID\r\n\r\n    STARTING_ENERGY = colorToPlayer[color].STARTING_ENERGY\r\n    \r\n    deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n    discard = getObjectFromGUID(DISCARD_GUID).getObjects()\r\n    deckPosition = getObjectFromGUID(DECK_GUID).getPosition()\r\n    \r\n    if (deck[1] == nil) then\r\n        if shuffleDiscardIntoDeck(DECK_GUID, DISCARD_GUID) then\r\n            Wait.frames(function() drawHand(color,DECK_GUID,DISCARD_GUID) end,waitFrameCount)\r\n        end\r\n    else\r\n        drawHand(color, DECK_GUID, DISCARD_GUID)\r\n    end\r\n    unTap(ONGOING_AREA_GUID, ENERGY_AREA_GUID)\r\n    playEnergy(ENERGY_DECK_GUID, ENERGY_AREA_GUID, STARTING_ENERGY)\r\nend\r\n\r\nfunction globalTurnStart()\r\n    for _,player in ipairs(Player.getPlayers()) do\r\n        if (player.color==\"Purple\" or player.color==\"White\" or player.color==\"Green\" or player.color==\"Red\") then\r\n            turnStart(false, player.color)\r\n        end\r\n    end\r\n    broadcastToAll(\"Start of round \"..roundCounter)\r\n    roundCounter = roundCounter + 1\r\n    \r\n    dealIntentionsButton = getObjectFromGUID(\"5a4614\")\r\n    dealIntentionsButton.call('dealIntentions')\r\nend\r\n\r\n--player button enabled\r\nfunction shuffleDiscardIntoDeck(DECK_GUID,DISCARD_GUID)\r\n    \r\n    --deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n    discard = getObjectFromGUID(DISCARD_GUID).getObjects()\r\n    deckPosition = getObjectFromGUID(DECK_GUID).getPosition()\r\n\r\n    --Checks the discard to see if there is one and shuffles it into the deck\r\n    if  discard[1] then\r\n        discard[1].setPosition(deckPosition)\r\n        discard[1].setRotation({0,180,180})\r\n        Wait.frames(\r\n            function()\r\n            local newDeck = getObjectFromGUID(DECK_GUID).getObjects()\r\n            newDeck[1].randomize()\r\n        end,waitFrameCount)\r\n        return true\r\n    else \r\n        return nil\r\n    end\r\nend\r\n\r\nfunction shuffleDiscardIntoDeckButton(buttonGuid, color)\r\n    DECK_GUID =  colorToPlayer[color].DECK_GUID\r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n\r\n    deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n    discard = getObjectFromGUID(DISCARD_GUID).getObjects()\r\n    deckPosition = getObjectFromGUID(DECK_GUID).getPosition()\r\n\r\n    --Checks the discard to see if there is one and shuffles it into the deck\r\n    if  discard[1] then\r\n        discard[1].setPosition(deckPosition)\r\n        discard[1].setRotation({0,180,180})\r\n        Wait.frames(\r\n            function()\r\n            local newDeck = getObjectFromGUID(DECK_GUID).getObjects()\r\n            newDeck[1].randomize()\r\n        end,waitFrameCount)\r\n    else \r\n        return nil\r\n    end\r\nend\r\n\r\n--Draw new hand of 5\r\nfunction drawHand(color, DECK_GUID, DISCARD_GUID)\r\n    --Get hand size to see how many new cards to draw\r\n    cardsToDraw = 5\r\n    for _, obj in ipairs(Player[color].getHandObjects()) do cardsToDraw = cardsToDraw - 1 end\r\n\r\n    --Draw cards based on deck size\r\n    --If deck has 5 or more cards then draw 5\r\n    deck = getObjectFromGUID(colorToPlayer[color].DECK_GUID).getObjects()\r\n    deckSize = deck[1].getQuantity()\r\n    if deckSize >= cardsToDraw then\r\n        deck[1].deal(cardsToDraw,color)\r\n\r\n    --If deck has exactly 1 card then draw 1, then shuffle and draw 4\r\n    elseif (deck[1].type == 'Card') then\r\n        deck[1].deal(1,color)\r\n        local cardsLeftToDraw = cardsToDraw - 1\r\n        shuffleDiscardIntoDeck(colorToPlayer[color].DECK_GUID, colorToPlayer[color].DISCARD_GUID)\r\n        Wait.frames(\r\n            function()\r\n            local newDeck = getObjectFromGUID(colorToPlayer[color].DECK_GUID).getObjects()\r\n            if newDeck[1] then\r\n                newDeck[1].deal(cardsLeftToDraw,color)\r\n            end\r\n        end,waitFrameCount)\r\n\r\n    --If deck has 2 to 4 cards then draw that many, then shuffle and draw the rest\r\n    else\r\n        deck[1].deal(deckSize,color)\r\n        local cardsLeftToDraw = cardsToDraw - deckSize\r\n        shuffleDiscardIntoDeck(DECK_GUID, DISCARD_GUID)\r\n        --Wait for discard to shuffle into the new deck\r\n        Wait.frames(\r\n            function()\r\n            local newDeck = getObjectFromGUID(DECK_GUID).getObjects()\r\n            newDeck[1].deal(cardsLeftToDraw,color)\r\n        end,waitFrameCount)\r\n    end\r\nend\r\n\r\n--Plays one Energy from the Energy Deck\r\nfunction playEnergy(ENERGY_DECK_GUID, ENERGY_AREA_GUID, STARTING_ENERGY)\r\n    local energyDeck = getObjectFromGUID(ENERGY_DECK_GUID).getObjects()\r\n    local energyInPlay = getObjectFromGUID(ENERGY_AREA_GUID).getObjects()\r\n\r\n    --Check number of energy cards in play\r\n    local energy = 0\r\n    for _,obj in ipairs(energyInPlay) do \r\n        energy = energy + 1\r\n    end\r\n    \r\n    --Position the energy card will be dealt to depending on how many energy in play\r\n    local startingEnergyPosition = -2.86\r\n    local energyPosition = getObjectFromGUID(ENERGY_DECK_GUID).getPosition() + Vector(startingEnergyPosition + energy * -2.25,0,-0.02)\r\n\r\n    --combat start extra energy\r\n    if (energy == 0) and energyDeck[1] then\r\n        startingPosition = energyPosition\r\n        for i=1,STARTING_ENERGY do\r\n            startingPosition = startingPosition - Vector(2.25,0,0)\r\n            energyDeck[1].takeObject({position=startingPosition, flip = true})\r\n        end\r\n    end\r\n\r\n    --play energy if its a deck\r\n    if energyDeck[1] then\r\n        if (energyDeck[1].type == 'Deck') then\r\n            energyDeck[1].takeObject({position=energyPosition, flip = true})\r\n\r\n        --if its a card\r\n        else\r\n            energyDeck[1].setPositionSmooth(energyPosition)\r\n            energyDeck[1].setRotationSmooth({0,180,0})\r\n        end\r\n    end\r\nend\r\n\r\n--unTaps all cards\r\nfunction unTap(ONGOING_AREA_GUID, ENERGY_AREA_GUID)\r\n    local cardsInPlay = getObjectFromGUID(ONGOING_AREA_GUID).getObjects()\r\n    local energyInPlay = getObjectFromGUID(ENERGY_AREA_GUID).getObjects()\r\n\r\n    --If Ongoing has cards, untap them\r\n    local card = 1\r\n    if cardsInPlay then\r\n        for _,obj in ipairs(cardsInPlay) do \r\n            cardsInPlay[card].setRotationSmooth({0,180,0})\r\n            card = card + 1\r\n        end\r\n    end\r\n\r\n    --If Energy has cards, untap them\r\n    local energy = 1\r\n    if energyInPlay then\r\n        for _,obj in ipairs(energyInPlay) do \r\n            energyInPlay[energy].setRotationSmooth({0,180,0})\r\n            energy = energy + 1\r\n        end\r\n    end\r\nend\r\n\r\nfunction cleanup(buttonClicked,color)\r\n    \r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n    LOSS_GUID = colorToPlayer[color].LOSS_GUID\r\n    PLAY_AREA_GUID = colorToPlayer[color].PLAY_AREA_GUID\r\n    playAreaCards = getObjectFromGUID(PLAY_AREA_GUID).getObjects()\r\n    discardPos = getObjectFromGUID(DISCARD_GUID).getPosition()\r\n    lossPos = getObjectFromGUID(LOSS_GUID).getPosition()\r\n\r\n    --discardPile = -2.73 .99 -18.21\r\n    cards = 1\r\n    if playAreaCards ~= nill then\r\n        for _, obj in ipairs(playAreaCards) do\r\n            if obj.hasTag(\"Loss\") then\r\n                obj.setPositionSmooth(lossPos)\r\n                obj.setRotation({0, 180, 0})\r\n            end\r\n        end\r\n    end\r\n    for _, obj in ipairs(playAreaCards) do\r\n        if playAreaCards ~= nil then\r\n            if (playAreaCards[cards].hasTag(\"Loss\") ~= true) then\r\n                playAreaCards[cards].setPositionSmooth(discardPos)\r\n                playAreaCards[cards].setRotation({0,180,0})\r\n            end\r\n            cards = cards + 1\r\n        end\r\n    end\r\n\r\n    for _, obj in ipairs(Player[color].getHandObjects()) do\r\n        if (not obj.hasTag(\"Curse\") or freeze==false) then\r\n            obj.setPosition(discardPos)\r\n            obj.setRotation({0,180,0})\r\n        end\r\n    end\r\nend\r\n\r\nfunction globalCleanup()\r\n    for _,player in ipairs(Player.getPlayers()) do\r\n        if (player.color==\"Purple\" or player.color==\"White\" or player.color==\"Green\" or player.color==\"Red\") then\r\n            cleanup(false, player.color)\r\n        end\r\n    end\r\nend\r\n\r\nfunction gainCurse(buttonClicked,color)\r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n    CURSE_DECK_GUID = gameDecks[\"Curses\"].DECK_GUID\r\n\r\n    curseDeck = getObjectFromGUID(CURSE_DECK_GUID).getObjects()\r\n    discardPosition = getObjectFromGUID(DISCARD_GUID).getPosition()\r\n\r\n    if (curseDeck[1].type == \"Card\") then\r\n        curseDeck[1].setPosition(discardPosition + Vector(0,0.2,0))\r\n    end\r\n\r\n    if (curseDeck[1].type == \"Deck\") then\r\n        curseDeck[1].takeObject({position=discardPosition + Vector(0,0.2,0)})\r\n    end\r\nend\r\n\r\nfunction resetPlayerArea(buttonClicked,color)\r\n    \r\n    DECK_GUID =  colorToPlayer[color].DECK_GUID\r\n    DISCARD_GUID = colorToPlayer[color].DISCARD_GUID\r\n    ENERGY_DECK_GUID = colorToPlayer[color].ENERGY_DECK_GUID\r\n    LOSS_GUID =  colorToPlayer[color].LOSS_GUID\r\n\r\n    PLAY_AREA_GUID = colorToPlayer[color].PLAY_AREA_GUID\r\n    ONGOING_AREA_GUID = colorToPlayer[color].ONGOING_AREA_GUID\r\n    ENERGY_AREA_GUID = colorToPlayer[color].ENERGY_AREA_GUID\r\n    CLASS_ENERGY_GUID = colorToPlayer[color].CLASS_ENERGY_GUID\r\n    BUTTON_GUID = colorToPlayer[color].BUTTON_GUID\r\n    \r\n    buttons = getObjectFromGUID(BUTTON_GUID).getObjects()\r\n    deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n    discard = getObjectFromGUID(DISCARD_GUID).getObjects()\r\n    loss = getObjectFromGUID(LOSS_GUID).getObjects()\r\n    classEnergy = getObjectFromGUID(CLASS_ENERGY_GUID).getObjects()\r\n    --discardPosition = getObjectFromGUID(DISCARD_GUID).getPosition()\r\n    deckPosition = getObjectFromGUID(DECK_GUID).getPosition()\r\n    energyDeckPosition = getObjectFromGUID(ENERGY_DECK_GUID).getPosition()\r\n\r\n    sendToDeck(PLAY_AREA_GUID,ONGOING_AREA_GUID,LOSS_GUID,color)\r\n    Wait.frames(function() returnCurses(colorToPlayer[color].DECK_GUID) end, waitFrameCount)\r\n    remakeEnergyDeck(ENERGY_AREA_GUID, ENERGY_DECK_GUID)\r\n\r\n    if classEnergy[1] then\r\n        currentRotation = classEnergy[1].getRotation()\r\n        classEnergy[1].setRotationSmooth({0,180,currentRotation.z})\r\n    end\r\n\r\n    for _,obj in ipairs(buttons) do\r\n        obj.call('setToZero')\r\n    end\r\nend\r\n\r\nfunction globalReset()\r\n    for _,player in ipairs(Player.getPlayers()) do\r\n        if (player.color==\"Purple\" or player.color==\"White\" or player.color==\"Green\" or player.color==\"Red\") then\r\n            resetPlayerArea(false, player.color)\r\n        end\r\n    end\r\n    roundCounter = 1\r\n    unExhaust()\r\nend\r\n\r\nfunction returnCurses(DECK_GUID)\r\n    CURSE_DECK_GUID = \"fd79ca\"\r\n    CURSE_DECK = getObjectFromGUID(CURSE_DECK_GUID)\r\n    CURSE_DECK_POSITION = CURSE_DECK.getPosition() \r\n    curseCards = getObjectsWithTag(\"Curse\")\r\n    for _,obj in ipairs(getObjectFromGUID(DECK_GUID).getObjects()) do\r\n        if obj.hasTag(\"Curse\") then\r\n            obj.setPosition(CURSE_DECK_POSITION)\r\n            obj.setRotation({0,180,0})\r\n        end\r\n\r\n        if obj.type == \"Deck\" then\r\n            local deckSize = obj.getQuantity()\r\n            for i=1, deckSize do\r\n                local card = obj.takeObject({position = obj.getPosition()})\r\n                if card.hasTag(\"Curse\") then\r\n                    card.setPosition(CURSE_DECK_POSITION)\r\n                    card.setRotation({0,180,0})\r\n                end\r\n            end\r\n        end\r\n    end\r\nend\r\n\r\n--Remakes the energy deck\r\nfunction remakeEnergyDeck(ENERGY_AREA_GUID, ENERGY_DECK_GUID)\r\n    energyInPlay = getObjectFromGUID(ENERGY_AREA_GUID).getObjects()\r\n    energyDeck = getObjectFromGUID(ENERGY_DECK_GUID).getObjects()\r\n    --If energy in play, place them in energy deck\r\n    local energy = 1\r\n    if energyInPlay then\r\n        for _,obj in ipairs(energyInPlay) do \r\n            energyInPlay[energy].setPosition(energyDeckPosition)\r\n            energyInPlay[energy].setRotation({0,180,180})\r\n            energy = energy + 1\r\n        end\r\n    end\r\n\r\n    --shuffle the energy deck\r\n    if energyDeck then\r\n        Wait.frames(\r\n            function()\r\n            energyDeck = getObjectFromGUID(ENERGY_DECK_GUID).getObjects()\r\n            energyDeck[1].randomize()\r\n        end,waitFrameCount)\r\n    end\r\nend\r\n\r\n--sends ALL played cards to the deck\r\nfunction sendToDeck(PLAY_AREA_GUID,ONGOING_AREA_GUID,LOSS_GUID,color)\r\n\r\n    cardsInPlay = getObjectFromGUID(PLAY_AREA_GUID).getObjects()\r\n    cardsInOngoing = getObjectFromGUID(ONGOING_AREA_GUID).getObjects()\r\n\r\n    --send discard to deck\r\n    if discard[1] then\r\n        discard[1].setPosition(deckPosition)\r\n        discard[1].setRotation({0,180,180})\r\n    end\r\n\r\n    if loss[1] then\r\n        loss[1].setPosition(deckPosition)\r\n        loss[1].setRotation({0,180,180})\r\n    end\r\n\r\n    --send cards in play area to deck\r\n    local cardPlay = 1\r\n    for _, obj in ipairs(cardsInPlay) do\r\n        if cardsInPlay ~= nil then\r\n            cardsInPlay[cardPlay].setPosition(deckPosition)\r\n            cardsInPlay[cardPlay].setRotation({0,180,180})\r\n            cardPlay = cardPlay + 1\r\n        end\r\n    end\r\n\r\n    --send cards in ongoing area to deck\r\n    local cardOngoing = 1\r\n    for _, obj in ipairs(cardsInOngoing) do\r\n        if cardsInOngoing ~= nil then\r\n            cardsInOngoing[cardOngoing].setPosition(deckPosition)\r\n            cardsInOngoing[cardOngoing].setRotation({0,180,180})\r\n            cardOngoing = cardOngoing + 1\r\n        end\r\n    end\r\n\r\n    --send cards in hand to deck\r\n    for _, obj in ipairs(Player[color].getHandObjects()) do\r\n        obj.setPosition(deckPosition)\r\n        obj.setRotation({0,180,180})\r\n    end\r\n\r\n    --shuffle deck AFTER moving everything to it\r\n    Wait.frames(\r\n        function()\r\n        deck = getObjectFromGUID(DECK_GUID).getObjects()\r\n        deck[1].randomize()\r\n    end,waitFrameCount)\r\n\r\nend\r\n\r\nfunction cleanArea(params)\r\n    local pos = params[1].getPosition()\r\n    local selfObject = params[2]\r\n    local color = params[3]\r\n    selfObject.setPosition({pos.x - 5, pos.y + 1, pos.z + 12})\r\n    local bagPos = {pos.x + 0.62, pos.y + 1, pos.z - 33}\r\n    \r\n    local name = selfObject.getName()\r\n    local hittedBag = false\r\n \r\n    local hitlist = Physics.cast({\r\n       origin = bagPos,\r\n       direction = {0, 1, 0},\r\n       type = 2,\r\n       size = {3, 3, 3},\r\n       max_distance = 0,\r\n       debug = false\r\n    }) -- returns {{Vector point, Vector normal, float distance, Object hit_object}, ...}\r\n \r\n    \r\n \r\n    selfObject.setPosition(bagPos)\r\n    selfObject.setRotation({0, 180, 0})\r\n \r\n    Wait.frames(function() checkInside({name, pos, selfObject, color}) end, waitFrameCount)\r\n \r\n    params[1].destruct()\r\n end                                                        \r\n\r\nfunction unExhaust()\r\n\r\n    unExhaustIndividual(r1)\r\n    unExhaustIndividual(r2)\r\n    unExhaustIndividual(r3)\r\n    unExhaustIndividual(r4)\r\nend\r\n\r\nfunction unExhaustIndividual(rank)\r\n\r\n    hero = getObjectFromGUID(rank).getObjects()\r\n\r\n    for _,obj in pairs(hero) do\r\n        if obj.hasTag(\"Hero\") then\r\n            obj.setRotation({0,180,0})\r\n            obj.locked = false\r\n            Wait.frames(function() obj.locked = true end,waitFrameCount)\r\n        end\r\n    end\r\nend\r\n\r\nfunction tableConcat(t1,t2)\r\n    for i=1, #t2 do\r\n        t1[#t1+i] = t2[i]\r\n    end\r\n    return t1\r\nend\r\n\r\nfunction findColor(pos)\r\n    local c = \"\"\r\n    if (pos < -20) then c = \"Purple\" end\r\n    if (pos < 0 and pos > -20 ) then c = \"White\" end\r\n    if (pos < 20 and pos > 0 ) then c = \"Green\" end\r\n    if ( pos > 20 ) then c = \"Red\" end\r\n        return c\r\nend\r\n\r\n\r\n function checkInside(params)\r\n    \r\n    local bag = params[3]\r\n    local posMat = params[2]\r\n\r\n    local color = findColor(posMat.x)\r\n    local bagContent = {}\r\n    for i, j in pairs(bag.getObjects()) do\r\n       local name = j.name\r\n\r\n        if name:find('Player Mat') then\r\n          bagContent.playerMat = {\r\n             guid = j.guid,\r\n             pos = posMat,\r\n             lock = true,\r\n             hide = true,\r\n             PM = true\r\n          }\r\n       end\r\n\r\n        if name == \"Hero Mat\" then\r\n            local rankPos = {}\r\n            --if color = purple, r4\r\n            if (color == \"Purple\") then rankPos = {-40.25, 1.07, 3.75} end\r\n            if (color == \"White\") then rankPos = {-33.05, 1.07, 3.75} end\r\n            if (color == \"Green\") then rankPos = {-25.85, 1.07, 3.75} end\r\n            if (color == \"Red\") then rankPos = {-18.65, 1.07, 3.75} end\r\n            \r\n          bagContent.charMat = {\r\n             guid = j.guid,\r\n             pos = rankPos,\r\n             lock = true\r\n          }\r\n       end\r\n       \r\n        if name == params[1] then\r\n \r\n          bagContent.figure = {\r\n             guid = j.guid,\r\n             pos = {posMat.x-5, posMat.y + 1, posMat.z-5}\r\n          }\r\n       end\r\n\r\n        if name == \"Starter Deck\" and not isFirstTime then\r\n          bagContent.startAbi = {\r\n             guid = j.guid,\r\n             pos = {posMat.x + 9.37, posMat.y + 0.17, posMat.z + 0.72 },\r\n             rot = {0,180,180},\r\n          }\r\n       end\r\n\r\n        if name == \"Starter Deck FT\" and isFirstTime then\r\n          bagContent.startAbi = {\r\n             guid = j.guid,\r\n             pos = {posMat.x + 9.37, posMat.y + 0.17, posMat.z + 0.72 },\r\n             rot = {0,180,180},\r\n          }\r\n       end\r\n\r\n        if name == \"Energy Deck\"  and not isFirstTime then\r\n        bagContent.energy = {\r\n           guid = j.guid,\r\n           pos = {posMat.x + 9.37, posMat.y + .14, posMat.z - 4.44},\r\n           rot = {0,180,180},\r\n        }\r\n        end\r\n\r\n        if name == \"Energy Deck FT\"  and isFirstTime then\r\n        bagContent.energy = {\r\n           guid = j.guid,\r\n           pos = {posMat.x + 9.37, posMat.y + .14, posMat.z - 4.44},\r\n           rot = {0,180,180},\r\n        }\r\n        end\r\n\r\n        if name == \"Upgrades 1\"  then\r\n          bagContent.advAbi1 = {\r\n             guid = j.guid,\r\n             pos = {posMat.x - 9.69, posMat.y + 1, posMat.z - 16.81},\r\n             rot = {0,180,0},\r\n             spread = true,\r\n          }\r\n       end\r\n\r\n        if name == \"Upgrades 2\"  then\r\n        bagContent.advAbi2 = {\r\n           guid = j.guid,\r\n           pos = {posMat.x - 9.69, posMat.y + 1, posMat.z - 20.31},\r\n           rot = {0,180,0},\r\n           spread = true,\r\n        }\r\n        end\r\n       \r\n       if name == \"Heroic Energy\" then\r\n          bagContent.attMod = {\r\n             guid = j.guid,\r\n             pos = {posMat.x - 9.49, posMat.y + 1, posMat.z - 4.44},\r\n             rot = {0,180,0},\r\n          }\r\n       end\r\n       \r\n    end\r\n \r\n   \r\n    local amDeck = nil\r\n    for u, v in pairs(bagContent) do\r\n       local content = bag.takeObject({\r\n          position = v.pos,\r\n          smooth = false,\r\n          guid = v.guid,\r\n          rotation = v.rot,\r\n       })\r\n       if v.spread==true then content.spread(2.2) end\r\n       if not bag.getDescription():find(\"Repacked\") then\r\n          \r\n          \r\n          if v.draw then\r\n             local player = \"\"\r\n             Wait.frames(function() content.deal(25, 'Purple') end, waitFrameCount)\r\n          end\r\n       else\r\n          if u == \"attMod\" then\r\n             amDeck = {content, v.pos}\r\n          end\r\n       end\r\n       if v.lock then content.lock() end\r\n    end\r\n    bag.destruct()\r\n end\r\n\r\n function setBattlefieldState(state)\r\n    for _, obj in ipairs(getObjects()) do\r\n        if ((obj.guid == \"1d8f82\") or (obj.guid == \"7df530\") or (obj.guid == \"23b490\") or (obj.guid == \"8ac94a\") or (obj.guid == \"5450f4\") or (obj.guid == \"85fd74\")) then\r\n            battlefield = obj\r\n        end\r\n    end\r\n    if (battlefield.getStateId()~=state) then\r\n        battlefield.setState(state)\r\n    end\r\nend\r\n\r\nfunction setUpEncounter(params)\r\n    local RANK_1_GUID = \"b76336\"\r\n    local RANK_1_POS = Vector(-10.5, 1.18, 3.75)\r\n    local distance = Vector(7.2, 0, 0)\r\n    local halfDistance = Vector(3.6, 0, 0)\r\n    local zeroVector = Vector(0,0,0)\r\n    local iter = 0\r\n    --local leftCount = 0\r\n    --local leftZoneObjects = getObjectFromGUID(RANK_1_GUID).getObjects()\r\n    local isLarge = false\r\n    local sizeBonus = zeroVector\r\n    --for _,object in ipairs(leftZoneObjects) do leftCount = leftCount + 1 end\r\n    --if (leftCount>0) then iter = iter + 1 end\r\n    local locationEnemies = false\r\n\r\n    if (params[2].getName()==\"Androminus\" or params[2].getName()==\"Hobgoblin\" or params[2].getName()==\"Twins\" or params[2].getName()==\"Hobgoblin+\" or params[2].getName()==\"Twins+\") then\r\n        setBattlefieldState(1)\r\n    elseif (params[2].getName()==\"Cessario\" or params[2].getName()==\"Disrupter\" or params[2].getName()==\"Baleful Spirit\" or params[2].getName()==\"Disrupter+\" or params[2].getName()==\"Baleful Spirit+\") then\r\n        setBattlefieldState(2)\r\n    elseif (params[2].getName()==\"Mazarak\" or params[2].getName()==\"Living Armor\" or params[2].getName()==\"Dark Phantasm\" or params[2].getName()==\"Living Armor+\" or params[2].getName()==\"Dark Phantasm+\") then\r\n        setBattlefieldState(3)\r\n    elseif (params[2].getName()==\"Fallen Star\" or params[2].getName()==\"Moving Glacier\" or params[2].getName()==\"Infused Ursine\" or params[2].getName()==\"Moving Glacier+\" or params[2].getName()==\"Infused Ursine+\") then\r\n        setBattlefieldState(4)\r\n    elseif (params[2].getName()==\"Heart of Corruption\") then\r\n        setBattlefieldState(5)\r\n    else\r\n        locationEnemies = true\r\n    end\r\n\r\n    local bagSize = 0\r\n    for _,object in ipairs(params[2].getObjects()) do bagSize = bagSize + 1 end\r\n\r\n    if (locationEnemies == false) then \r\n        for i=1, bagSize do \r\n            local obj = params[2].takeObject({index = bagSize-i,position = params[2].getPosition()})\r\n            if (obj.name==\"Card\" or obj.name==\"CardCustom\" or obj.name==\"Bag\" or obj.name==\"Infinite_Bag\" or obj.name==\"Counter\") then\r\n                iter = iter + 1\r\n                if (obj.hasTag(\"EnemyLarge\")) then \r\n                    isLarge = true\r\n                    sizeBonus = halfDistance\r\n                end\r\n                obj.setPositionSmooth(RANK_1_POS + sizeBonus + (distance*iter))\r\n                if (isLarge) then iter = iter + 1 end\r\n                isLarge = false\r\n                sizeBonus = zeroVector\r\n                if (obj.name==\"Infinite_Bag\" or obj.name==\"Counter\") then\r\n                    obj.setRotationSmooth({0,0,0})\r\n                end\r\n            else\r\n                obj.setPositionSmooth(RANK_1_POS + sizeBonus + (distance*iter) + Vector(0, 0.3, 0))\r\n            end\r\n        end\r\n    end\r\n\r\n    if (locationEnemies == true) then\r\n        local obj1 = params[2].takeObject({index = bagSize-1,position = params[2].getPosition()})\r\n        obj1.setPositionSmooth(RANK_1_POS)\r\n\r\n        local obj2 = params[2].takeObject({index = bagSize-2,position = params[2].getPosition()})\r\n        local firstEmptyRank = findEmptyRank()\r\n        obj2.setPositionSmooth(RANK_1_POS + (distance*firstEmptyRank))\r\n\r\n        if (bagSize>2) then\r\n            \r\n            local obj3 = params[2].takeObject({index = bagSize-3,position = params[2].getPosition()})\r\n            obj3.setRotationSmooth({0,0,0})\r\n            obj3.setPositionSmooth(RANK_1_POS + (distance*8))\r\n        end\r\n    end\r\n\r\n    enemies = getObjectsWithTag(\"Enemy\")\r\n    for _,obj in ipairs(enemies) do\r\n        obj.setLock(true)\r\n    end\r\n    \r\n    params[2].destruct()\r\n    if (locationEnemies == true) then\r\n        dealIntentionsButton = getObjectFromGUID(\"5a4614\")\r\n        --dealIntentionsButton.call('dealIntentions')\r\n        Wait.frames(function() globalReset() end,120)\r\n        Wait.frames(function() globalTurnStart() end,120)\r\n    end\r\nend\r\n\r\nfunction findEmptyRank()\r\n    if checkIfRankIsEmpty(RANK_4_GUID) then\r\n        return 3\r\n    elseif checkIfRankIsEmpty(RANK_5_GUID) then\r\n        return 4\r\n    elseif checkIfRankIsEmpty(RANK_6_GUID) then\r\n        return 5\r\n    elseif checkIfRankIsEmpty(RANK_7_GUID) then\r\n        return 6\r\n    else \r\n        return 7\r\n    end\r\nend\r\n\r\nfunction checkIfRankIsEmpty(rankGuid)\r\n    local count = 0\r\n    local zoneEnemy = {}\r\n    local rank = getObjectFromGUID(rankGuid).getObjects()\r\n    for _,obj in ipairs(rank) do\r\n        if(obj.hasTag(\"Enemy\")) then\r\n            table.insert(zoneEnemy,obj)\r\n        end\r\n    end\r\n    for _,object in ipairs(zoneEnemy) do count = count + 1 end\r\n    if (count>0) then\r\n        return false\r\n    end\r\n    return true\r\nend\r\n\r\nfunction setStartingEnergy(params)\r\n    colorToPlayer[params.playerColor].STARTING_ENERGY = params.newStartingEnergy\r\nend\r\n\r\nfunction setMoveOnKill(params)\r\n    moveOnKill = params.moveOnKill\r\n    broadcastToAll(\"Move Enemies on Kill = \"..tostring(moveOnKill))\r\nend\r\n\r\nfunction setFreeze(params)\r\n    freeze = params.freezeStatus\r\n    broadcastToAll(\"Freeze = \"..tostring(freeze))\r\nend\r\n\r\nHEX_1_1 = Vector(69.72, 1.17, 12.15)\r\nHEX_1_2 = Vector(80.11, 1.17, 12.15)\r\nHEX_2_1 = Vector(64.54, 1.17, 03.10)\r\nHEX_2_2 = Vector(74.89, 1.17, 03.10)\r\nHEX_2_3 = Vector(85.36, 1.17, 03.10)\r\nHEX_3_1 = Vector(69.77, 1.17, -6.02)\r\nHEX_3_2 = Vector(80.20, 1.17, -6.02)\r\n\r\nQUEST_OFFSET = Vector(0, .3, -1)\r\nZ_OFFSET = Vector(0, 0, 2.7)\r\n\r\nACTIVE_REGIONS = {}\r\nregionCount = 0\r\ncurrentIndex = 0\r\ncurrentRegion = \"\"\r\n\r\nBG_BAG_GUID = \"a69276\"\r\nMA_BAG_GUID = \"2ae49c\"\r\nUW_BAG_GUID = \"de1654\"\r\nCR_BAG_GUID = \"4309b7\"\r\nregions = {}\r\nisFirstTime = false\r\nFT_MAIN_GUID = \"0063c7\"\r\nFT_ENERGY_GUID = \"a44989\"\r\n\r\nfunction setUpHexMap(params)\r\n\r\n    if params.cardLetter == \"A\" then\r\n        regionCount = 3\r\n        regions[1] = {HEX_1_1, HEX_2_1}\r\n        regions[2] = {HEX_1_2, HEX_2_3, HEX_3_2}\r\n        regions[3] = {HEX_2_2, HEX_3_1}\r\n    end\r\n    if params.cardLetter == \"B\" then\r\n        regionCount = 3\r\n        regions[1] = {HEX_1_2, HEX_2_3}\r\n        regions[2] = {HEX_1_1, HEX_2_2, HEX_3_2}\r\n        regions[3] = {HEX_2_1, HEX_3_1}\r\n    end\r\n    if params.cardLetter == \"C\" then\r\n        regionCount = 3\r\n        regions[1] = {HEX_1_1, HEX_2_1, HEX_3_1}\r\n        regions[2] = {HEX_1_2, HEX_2_3, HEX_3_2}\r\n        regions[3] = {HEX_2_2}\r\n    end\r\n    if params.cardLetter == \"D\" then\r\n        regionCount = 4\r\n        regions[1] = {HEX_2_1, HEX_3_1}\r\n        regions[2] = {HEX_2_3, HEX_3_2}\r\n        regions[3] = {HEX_1_1}\r\n        regions[4] = {HEX_1_2, HEX_2_2}\r\n    end\r\n    if params.cardLetter == \"E\" then\r\n        regionCount = 3\r\n        regions[1] = {HEX_1_1, HEX_2_1, HEX_3_1}\r\n        regions[2] = {HEX_1_2, HEX_2_2, HEX_2_3}\r\n        regions[3] = {HEX_3_2}\r\n    end\r\n    if params.cardLetter == \"F\" then\r\n        regionCount = 4\r\n        regions[1] = {HEX_1_1, HEX_2_1}\r\n        regions[2] = {HEX_1_2, HEX_2_3}\r\n        regions[3] = {HEX_2_2}\r\n        regions[4] = {HEX_3_1, HEX_3_2}\r\n    end\r\n    if params.cardLetter == \"FT\" then\r\n        regionCount = 2\r\n        regions[1] = {HEX_2_2}\r\n        regions[2] = {HEX_1_1, HEX_2_1, HEX_3_1}\r\n        isFirstTime = true\r\n    end\r\n\r\n    if not isFirstTime then\r\n        ftMainDeck = getObjectFromGUID(FT_MAIN_GUID).getObjects()\r\n        for _,obj in ipairs(ftMainDeck) do\r\n            obj.setPosition(getObjectFromGUID(gameDecks[\"MainDeck\"].DECK_GUID).getPosition())\r\n        end\r\n\r\n        ftEnergyDeck = getObjectFromGUID(FT_ENERGY_GUID).getObjects()\r\n        for _,obj in ipairs(ftEnergyDeck) do\r\n            obj.setPosition(getObjectFromGUID(gameDecks[\"Relics\"].DECK_GUID).getPosition())\r\n        end \r\n    end\r\n\r\n    success = populateActiveRegions()\r\n    if success==true then\r\n        if (isFirstTime) then\r\n            currentRegion=BG_BAG_GUID\r\n            table.sort(ACTIVE_REGIONS)\r\n            setUpRegion(2)\r\n            currentRegion=ACTIVE_REGIONS[1]\r\n            setUpRegion(1)\r\n        else \r\n            for i=1,regionCount,1 do\r\n                getRegion() \r\n                setUpRegion(i)\r\n            end\r\n        end\r\n    end\r\n    --get active regions\r\n    --randomly choose 1, removing it from the list\r\n    --setup locations from region1 using tiles from the randomly chosen region. Be sure to put the boss only on row 1.\r\n        --this involves taking the tiles out of the bag and placing them, then the encounters (boss only on row 1), and then the rewards\r\n    --repeat for regions 3-4\r\n    --if there are fewer than 4 regions, then region4 will just be empty. Also, the active regions list will be empty by this point. We can just check if it's empty or not\r\nend\r\n\r\nfunction populateActiveRegions()\r\n    if Global.getVar(\"bgAvailable\")==true then table.insert(ACTIVE_REGIONS, BG_BAG_GUID) end\r\n    if Global.getVar(\"maAvailable\")==true then table.insert(ACTIVE_REGIONS, MA_BAG_GUID) end\r\n    if Global.getVar(\"uwAvailable\")==true then table.insert(ACTIVE_REGIONS, UW_BAG_GUID) end\r\n    if Global.getVar(\"crAvailable\")==true then table.insert(ACTIVE_REGIONS, CR_BAG_GUID) end\r\n    if #ACTIVE_REGIONS < regionCount then\r\n        broadcastToAll(\"Not Enough Active Regions!!!\")\r\n        return false\r\n    end\r\n    return true\r\nend\r\n\r\nfunction getRegion()\r\n    currentIndex = math.random(1, #ACTIVE_REGIONS)\r\n    currentRegion = ACTIVE_REGIONS[currentIndex]\r\n    table.remove(ACTIVE_REGIONS, currentIndex)\r\nend\r\n\r\nfunction setUpRegion(regionIndex)\r\n    bag = getObjectFromGUID(currentRegion)\r\n\r\n    --setup hexes       0  \r\n    setUpLocations(bag, regionIndex)\r\n\r\n    --setup boss and encounters     1 and 2\r\n    setUpEncounters(bag, regionIndex)\r\n\r\n    --setup quests     3\r\n    setUpQuests(bag, regionIndex)\r\n    --place the rest?\r\nend\r\n\r\nfunction setUpLocations(bag, regionIndex)\r\n\r\n    HEXES = {}\r\n    for _,j in ipairs(bag.getObjects()) do\r\n        --setup hexes       0\r\n        if j.name == \"Hex_Bot\" then\r\n            HEXES = bag.takeObject({\r\n                guid = j.guid,\r\n            })\r\n            if (not isFirstTime) then \r\n                HEXES.randomize()\r\n            end\r\n        \r\n            for location in pairs(regions[regionIndex]) do\r\n                    hex = HEXES.takeObject({\r\n                        index = 0,\r\n                    })\r\n                    hex.setPosition(regions[regionIndex][location]+(-1)*Z_OFFSET)\r\n                    hex.setRotation(Vector(-180,-180,0))\r\n                    hex.flip()\r\n                    hex.setLock(true)\r\n            end     \r\n            \r\n            HEXES.destruct()\r\n        end\r\n    end\r\nend\r\n\r\nfunction setUpQuests(bag, regionIndex)\r\n\r\n    QUESTS = {}\r\n    for _,j in ipairs(bag.getObjects()) do\r\n        if j.name == \"Quests\" then\r\n            QUESTS = bag.takeObject({\r\n                guid = j.guid,\r\n            })\r\n            QUESTS.randomize()\r\n\r\n            if (isFirstTime) then\r\n                regions[2] = {HEX_2_1}\r\n            end\r\n\r\n            for location in pairs(regions[regionIndex]) do\r\n                quest = QUESTS.takeObject({\r\n                    index = 0,\r\n                })\r\n                quest.setPosition(regions[regionIndex][location] + QUEST_OFFSET)\r\n                quest.setRotation(Vector(0,180,180))\r\n            end     \r\n            \r\n            QUESTS.destruct()\r\n        end\r\n    end\r\nend\r\n\r\nfunction setUpEncounters(bag, regionIndex)\r\n\r\n    ENCOUNTERS = {}\r\n    bossUsed = false\r\n    for _,j in ipairs(bag.getObjects()) do\r\n        --setup boss    1\r\n        if j.name == \"Boss\" then\r\n            boss = bag.takeObject({\r\n                guid = j.guid,\r\n            })\r\n            for location in pairs(regions[regionIndex]) do\r\n                if (bossUsed==false and (compareVectors(regions[regionIndex][location], HEX_1_1) or compareVectors(regions[regionIndex][location], HEX_1_2))) then\r\n                    boss.setPosition(regions[regionIndex][location] + Z_OFFSET)\r\n                    boss.setRotation(Vector(0,180,180))\r\n                    boss.flip()\r\n                    boss.setLock(true)\r\n                    bossUsed=true\r\n                end\r\n            end\r\n    \r\n            if bossUsed == false then boss.destruct() end\r\n        end\r\n\r\n        --setup encounters  2\r\n        if j.name == \"Hex_Top\" then\r\n            ENCOUNTERS = bag.takeObject({\r\n                guid = j.guid,\r\n            })\r\n            \r\n            if (not isFirstTime) then \r\n                ENCOUNTERS.randomize()\r\n            end\r\n            \r\n            for location in pairs(regions[regionIndex]) do\r\n                if ((not compareVectors(regions[regionIndex][location], HEX_1_1) and not compareVectors(regions[regionIndex][location], HEX_1_2))) then\r\n                    encounter = ENCOUNTERS.takeObject({\r\n                        index = 0,\r\n                    })\r\n                    encounter.setPosition(regions[regionIndex][location] + Z_OFFSET)\r\n                    encounter.setRotation(Vector(0,180,180))\r\n                    encounter.flip()\r\n                    encounter.setLock(true)\r\n                end\r\n            end\r\n\r\n            ENCOUNTERS.destruct()\r\n        end\r\n    end\r\nend\r\n\r\nfunction compareVectors(vector1, vector2)\r\n    if (vector1.x==vector2.x and vector1.y==vector2.y and vector1.z==vector2.z) then\r\n        return true\r\n    else\r\n        return false\r\n    end\r\nend",
   "LuaScriptState": "",
   "XmlUI": "<!-- Xml UI. See documentation: https://api.tabletopsimulator.com/ui/introUI/ -->",
   "VectorLines": [
@@ -820,11 +820,11 @@
       "GUID": "f8557b",
       "Name": "3DText",
       "Transform": {
-        "posX": 31.0051937,
-        "posY": 0.960743368,
-        "posZ": 36.0011559,
+        "posX": 31.005394,
+        "posY": 0.960741,
+        "posZ": 36.001194,
         "rotX": 90.0,
-        "rotY": -1.14492468E-06,
+        "rotY": -1.14256636E-06,
         "rotZ": 0.0,
         "scaleX": 1.0,
         "scaleY": 1.0,
@@ -1212,7 +1212,7 @@
         "posX": -28.5006981,
         "posY": 1.17162991,
         "posZ": -8.8,
-        "rotX": -0.00337847346,
+        "rotX": -0.00337847625,
         "rotY": 180.031219,
         "rotZ": -0.000605370267,
         "scaleX": 1.866993,
@@ -2483,7 +2483,7 @@
         "posX": -40.999588,
         "posY": 1.1714232,
         "posZ": -8.800053,
-        "rotX": -0.00337815285,
+        "rotX": -0.00337815564,
         "rotY": 179.975,
         "rotZ": -0.0006018874,
         "scaleX": 1.93894577,
@@ -3409,9 +3409,9 @@
         "z": 0.0
       },
       "ColorDiffuse": {
-        "r": 0.3605984,
-        "g": 0.3605984,
-        "b": 0.3605984
+        "r": 0.360598177,
+        "g": 0.360598177,
+        "b": 0.360598177
       },
       "LayoutGroupSortIndex": 0,
       "Value": 0,
@@ -5206,7 +5206,7 @@
         "posX": -30.267952,
         "posY": 0.68659693,
         "posZ": 32.7855339,
-        "rotX": 4.77285766E-06,
+        "rotX": 4.7728613E-06,
         "rotY": 359.969055,
         "rotZ": -4.778753E-06,
         "scaleX": 1.0,
@@ -5222,9 +5222,9 @@
         "z": 0.0
       },
       "ColorDiffuse": {
-        "r": 0.284375936,
-        "g": 0.284375936,
-        "b": 0.284375936
+        "r": 0.284375757,
+        "g": 0.284375757,
+        "b": 0.284375757
       },
       "LayoutGroupSortIndex": 0,
       "Value": 0,
@@ -16267,9 +16267,9 @@
       "Name": "Deck",
       "Transform": {
         "posX": 31.0003052,
-        "posY": 0.9310688,
+        "posY": 0.9310687,
         "posZ": 33.0,
-        "rotX": -4.374131E-06,
+        "rotX": -5.13056739E-06,
         "rotY": 180.0,
         "rotZ": 180.0,
         "scaleX": 1.0,
@@ -16863,11 +16863,11 @@
       "Name": "go_game_piece_white",
       "Transform": {
         "posX": 69.54,
-        "posY": 1.1997261,
+        "posY": 1.19972622,
         "posZ": -16.53446,
-        "rotX": 6.55220265E-06,
+        "rotX": 4.96956E-06,
         "rotY": 359.9866,
-        "rotZ": -8.07928E-06,
+        "rotZ": -6.03365152E-06,
         "scaleX": 0.7000003,
         "scaleY": 0.7000003,
         "scaleZ": 0.7000003
@@ -16882,8 +16882,8 @@
       },
       "ColorDiffuse": {
         "r": 0.976762354,
-        "g": 0.264368176,
-        "b": 0.264368176
+        "g": 0.264368,
+        "b": 0.264368
       },
       "LayoutGroupSortIndex": 0,
       "Value": 0,
@@ -160562,17 +160562,17 @@
           "GUID": "2e61e8",
           "Name": "CardCustom",
           "Transform": {
-            "posX": -99.40012,
-            "posY": 2.964042,
-            "posZ": 61.34043,
-            "rotX": -5.02951752E-06,
-            "rotY": 179.999756,
-            "rotZ": 5.00893157E-06,
+            "posX": -103.378975,
+            "posY": 2.960906,
+            "posZ": 60.53264,
+            "rotX": 0.0201545749,
+            "rotY": 180.008865,
+            "rotZ": 359.972046,
             "scaleX": 5.25,
             "scaleY": 1.0,
             "scaleZ": 5.25
           },
-          "Nickname": "",
+          "Nickname": "Enemy Script Reference",
           "Description": "",
           "GMNotes": "",
           "AltLookAngle": {
@@ -160619,6 +160619,67 @@
           "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
           "LuaScriptState": "",
           "XmlUI": ""
+        },
+        {
+          "GUID": "2125dc",
+          "Name": "CardCustom",
+          "Transform": {
+            "posX": -101.982414,
+            "posY": 2.978482,
+            "posZ": 60.89559,
+            "rotX": -5.04056652E-06,
+            "rotY": 180.005341,
+            "rotZ": 4.893677E-06,
+            "scaleX": 1.0,
+            "scaleY": 1.0,
+            "scaleZ": 1.0
+          },
+          "Nickname": "",
+          "Description": "",
+          "GMNotes": "",
+          "AltLookAngle": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "ColorDiffuse": {
+            "r": 0.713235259,
+            "g": 0.713235259,
+            "b": 0.713235259
+          },
+          "Tags": [
+            "Loss"
+          ],
+          "LayoutGroupSortIndex": 0,
+          "Value": 0,
+          "Locked": false,
+          "Grid": true,
+          "Snap": true,
+          "IgnoreFoW": false,
+          "MeasureMovement": false,
+          "DragSelectable": true,
+          "Autoraise": true,
+          "Sticky": true,
+          "Tooltip": true,
+          "GridProjection": false,
+          "HideWhenFaceDown": true,
+          "Hands": true,
+          "CardID": 379500,
+          "SidewaysCard": false,
+          "CustomDeck": {
+            "3795": {
+              "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11201847042487338670/4B0868846907C6A053795CE8EDDA6769D01C84A2/",
+              "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437217943/5215EA6EB254C3548ABA29B849FF9C8C6ADDDD3A/",
+              "NumWidth": 1,
+              "NumHeight": 1,
+              "BackIsHidden": true,
+              "UniqueBack": false,
+              "Type": 0
+            }
+          },
+          "LuaScript": "",
+          "LuaScriptState": "",
+          "XmlUI": ""
         }
       ]
     },
@@ -160628,9 +160689,9 @@
       "Transform": {
         "posX": 93.35233,
         "posY": 1.11180973,
-        "posZ": 1.16216087,
-        "rotX": -5.21133052E-06,
-        "rotY": 179.999619,
+        "posZ": 1.16216969,
+        "rotX": -5.18572369E-06,
+        "rotY": 179.999191,
         "rotZ": 180.0,
         "scaleX": 1.0,
         "scaleY": 1.0,
@@ -161647,7 +161708,7 @@
         "posZ": 15.0,
         "rotX": -0.003057184,
         "rotY": 180.000137,
-        "rotZ": -0.000463978562,
+        "rotZ": -0.000463977951,
         "scaleX": 0.3,
         "scaleY": 1.0,
         "scaleZ": 0.3
@@ -164262,8 +164323,8 @@
         "posX": -16.3866673,
         "posY": 1.13107073,
         "posZ": -7.87575,
-        "rotX": -0.00337803015,
-        "rotY": 180.011215,
+        "rotX": -0.00337806833,
+        "rotY": 180.010956,
         "rotZ": 179.99939,
         "scaleX": 1.0,
         "scaleY": 1.0,
@@ -166109,9 +166170,9 @@
         "posX": -104.635117,
         "posY": 1.37163508,
         "posZ": 61.8872032,
-        "rotX": 4.07431571E-06,
-        "rotY": 0.000960213365,
-        "rotZ": -3.937811E-06,
+        "rotX": 4.137735E-06,
+        "rotY": 0.0009606478,
+        "rotZ": -3.79841572E-06,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -166211,7 +166272,7 @@
         "posX": 19.0903778,
         "posY": 0.921631,
         "posZ": -14.4974089,
-        "rotX": -6.75233741E-06,
+        "rotX": -6.752343E-06,
         "rotY": 180.0231,
         "rotZ": 7.50350773E-06,
         "scaleX": 0.65,
@@ -166268,9 +166329,9 @@
         "posX": -62.3118324,
         "posY": 0.871636868,
         "posZ": 3.26390314,
-        "rotX": -4.9133273E-06,
+        "rotX": -4.99682528E-06,
         "rotY": 180.012726,
-        "rotZ": 5.01078375E-06,
+        "rotZ": 4.943678E-06,
         "scaleX": 5.877229,
         "scaleY": 1.0,
         "scaleZ": 5.877229
@@ -166290,7 +166351,7 @@
       },
       "LayoutGroupSortIndex": 0,
       "Value": 0,
-      "Locked": true,
+      "Locked": false,
       "Grid": true,
       "Snap": true,
       "IgnoreFoW": false,
@@ -166303,7 +166364,7 @@
       "HideWhenFaceDown": false,
       "Hands": false,
       "CustomPDF": {
-        "PDFUrl": "https://steamusercontent-a.akamaihd.net/ugc/12601114876968586293/C8848E5750D6A586479C848A04F7D7FC8F50C505/",
+        "PDFUrl": "https://steamusercontent-a.akamaihd.net/ugc/16725080765626365302/B4D61B7EA21DC8F00D5341854EA4D0F43E7B981D/",
         "PDFPassword": "",
         "PDFPage": 0,
         "PDFPageOffset": 0
@@ -166319,9 +166380,9 @@
         "posX": 75.1045456,
         "posY": 1.371627,
         "posZ": -14.7162027,
-        "rotX": -5.69183067E-06,
+        "rotX": -5.20627964E-06,
         "rotY": 179.998947,
-        "rotZ": 1.001127E-05,
+        "rotZ": 6.85816531E-06,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -167771,184 +167832,6 @@
           ]
         },
         {
-          "GUID": "d10dae",
-          "Name": "Bag",
-          "Transform": {
-            "posX": 103.100571,
-            "posY": 40.01653,
-            "posZ": 22.9781666,
-            "rotX": -4.269189E-06,
-            "rotY": 180.007538,
-            "rotZ": 4.915585E-06,
-            "scaleX": 1.0,
-            "scaleY": 1.0,
-            "scaleZ": 1.0
-          },
-          "Nickname": "Supply",
-          "Description": "",
-          "GMNotes": "",
-          "AltLookAngle": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          },
-          "ColorDiffuse": {
-            "r": 0.1290006,
-            "g": 0.7019608,
-            "b": 0.0
-          },
-          "LayoutGroupSortIndex": 0,
-          "Value": 0,
-          "Locked": false,
-          "Grid": true,
-          "Snap": true,
-          "IgnoreFoW": false,
-          "MeasureMovement": false,
-          "DragSelectable": true,
-          "Autoraise": true,
-          "Sticky": true,
-          "Tooltip": true,
-          "GridProjection": false,
-          "HideWhenFaceDown": false,
-          "Hands": false,
-          "MaterialIndex": -1,
-          "MeshIndex": -1,
-          "Bag": {
-            "Order": 0
-          },
-          "LuaScript": "function onCollisionEnter(info)\r\n    if info.collision_object.getName():find('Encounter Setup') then\r\n      Global.call(\"setUpEncounter\", {info.collision_object, self})\r\n    end\r\nend",
-          "LuaScriptState": "",
-          "XmlUI": "",
-          "ContainedObjects": [
-            {
-              "GUID": "4e6f9d",
-              "Name": "Card",
-              "Transform": {
-                "posX": 102.683693,
-                "posY": 28.5665855,
-                "posZ": 79.96295,
-                "rotX": -5.01970271E-06,
-                "rotY": 180.005325,
-                "rotZ": 5.035782E-06,
-                "scaleX": 5.5,
-                "scaleY": 1.0,
-                "scaleZ": 5.5
-              },
-              "Nickname": "",
-              "Description": "",
-              "GMNotes": "",
-              "AltLookAngle": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-              },
-              "ColorDiffuse": {
-                "r": 0.713235259,
-                "g": 0.713235259,
-                "b": 0.713235259
-              },
-              "Tags": [
-                "Enemy",
-                "EnemyNoIntention",
-                "EnemySmall"
-              ],
-              "LayoutGroupSortIndex": 0,
-              "Value": 0,
-              "Locked": false,
-              "Grid": true,
-              "Snap": true,
-              "IgnoreFoW": false,
-              "MeasureMovement": false,
-              "DragSelectable": true,
-              "Autoraise": true,
-              "Sticky": true,
-              "Tooltip": true,
-              "GridProjection": false,
-              "HideWhenFaceDown": true,
-              "Hands": false,
-              "CardID": 378101,
-              "SidewaysCard": false,
-              "CustomDeck": {
-                "3781": {
-                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/12243403514804882958/8943F1D354B7DF718BD9BF158602A2048E7B2C69/",
-                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
-                  "NumWidth": 10,
-                  "NumHeight": 5,
-                  "BackIsHidden": true,
-                  "UniqueBack": false,
-                  "Type": 0
-                }
-              },
-              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
-              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":5}",
-              "XmlUI": ""
-            },
-            {
-              "GUID": "9e4bd7",
-              "Name": "Card",
-              "Transform": {
-                "posX": 102.721321,
-                "posY": 28.769537,
-                "posZ": 91.6007462,
-                "rotX": -5.016302E-06,
-                "rotY": 180.006485,
-                "rotZ": 4.999755E-06,
-                "scaleX": 5.5,
-                "scaleY": 1.0,
-                "scaleZ": 5.5
-              },
-              "Nickname": "",
-              "Description": "",
-              "GMNotes": "",
-              "AltLookAngle": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-              },
-              "ColorDiffuse": {
-                "r": 0.713235259,
-                "g": 0.713235259,
-                "b": 0.713235259
-              },
-              "Tags": [
-                "Enemy",
-                "EnemyNoIntention",
-                "EnemySmall"
-              ],
-              "LayoutGroupSortIndex": 0,
-              "Value": 0,
-              "Locked": false,
-              "Grid": true,
-              "Snap": true,
-              "IgnoreFoW": false,
-              "MeasureMovement": false,
-              "DragSelectable": true,
-              "Autoraise": true,
-              "Sticky": true,
-              "Tooltip": true,
-              "GridProjection": false,
-              "HideWhenFaceDown": true,
-              "Hands": false,
-              "CardID": 378100,
-              "SidewaysCard": false,
-              "CustomDeck": {
-                "3781": {
-                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/12243403514804882958/8943F1D354B7DF718BD9BF158602A2048E7B2C69/",
-                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
-                  "NumWidth": 10,
-                  "NumHeight": 5,
-                  "BackIsHidden": true,
-                  "UniqueBack": false,
-                  "Type": 0
-                }
-              },
-              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
-              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":5}",
-              "XmlUI": ""
-            }
-          ]
-        },
-        {
           "GUID": "db8df9",
           "Name": "Bag",
           "Transform": {
@@ -168185,6 +168068,184 @@
               },
               "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
               "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":8}",
+              "XmlUI": ""
+            }
+          ]
+        },
+        {
+          "GUID": "d10dae",
+          "Name": "Bag",
+          "Transform": {
+            "posX": 102.453987,
+            "posY": 38.45149,
+            "posZ": 28.6224,
+            "rotX": -6.8303425E-06,
+            "rotY": 180.004349,
+            "rotZ": 4.085179E-06,
+            "scaleX": 1.0,
+            "scaleY": 1.0,
+            "scaleZ": 1.0
+          },
+          "Nickname": "Supply",
+          "Description": "",
+          "GMNotes": "",
+          "AltLookAngle": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "ColorDiffuse": {
+            "r": 0.129000574,
+            "g": 0.7019608,
+            "b": 0.0
+          },
+          "LayoutGroupSortIndex": 0,
+          "Value": 0,
+          "Locked": false,
+          "Grid": true,
+          "Snap": true,
+          "IgnoreFoW": false,
+          "MeasureMovement": false,
+          "DragSelectable": true,
+          "Autoraise": true,
+          "Sticky": true,
+          "Tooltip": true,
+          "GridProjection": false,
+          "HideWhenFaceDown": false,
+          "Hands": false,
+          "MaterialIndex": -1,
+          "MeshIndex": -1,
+          "Bag": {
+            "Order": 0
+          },
+          "LuaScript": "function onCollisionEnter(info)\r\n    if info.collision_object.getName():find('Encounter Setup') then\r\n      Global.call(\"setUpEncounter\", {info.collision_object, self})\r\n    end\r\nend",
+          "LuaScriptState": "",
+          "XmlUI": "",
+          "ContainedObjects": [
+            {
+              "GUID": "4e6f9d",
+              "Name": "Card",
+              "Transform": {
+                "posX": 102.683693,
+                "posY": 28.5665855,
+                "posZ": 79.96295,
+                "rotX": -5.01970271E-06,
+                "rotY": 180.005325,
+                "rotZ": 5.035782E-06,
+                "scaleX": 5.5,
+                "scaleY": 1.0,
+                "scaleZ": 5.5
+              },
+              "Nickname": "",
+              "Description": "",
+              "GMNotes": "",
+              "AltLookAngle": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "ColorDiffuse": {
+                "r": 0.713235259,
+                "g": 0.713235259,
+                "b": 0.713235259
+              },
+              "Tags": [
+                "Enemy",
+                "EnemyNoIntention",
+                "EnemySmall"
+              ],
+              "LayoutGroupSortIndex": 0,
+              "Value": 0,
+              "Locked": false,
+              "Grid": true,
+              "Snap": true,
+              "IgnoreFoW": false,
+              "MeasureMovement": false,
+              "DragSelectable": true,
+              "Autoraise": true,
+              "Sticky": true,
+              "Tooltip": true,
+              "GridProjection": false,
+              "HideWhenFaceDown": true,
+              "Hands": false,
+              "CardID": 378101,
+              "SidewaysCard": false,
+              "CustomDeck": {
+                "3781": {
+                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/12243403514804882958/8943F1D354B7DF718BD9BF158602A2048E7B2C69/",
+                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
+                  "NumWidth": 10,
+                  "NumHeight": 5,
+                  "BackIsHidden": true,
+                  "UniqueBack": false,
+                  "Type": 0
+                }
+              },
+              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
+              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":5}",
+              "XmlUI": ""
+            },
+            {
+              "GUID": "e786b6",
+              "Name": "Card",
+              "Transform": {
+                "posX": 101.692535,
+                "posY": 2.88124824,
+                "posZ": 45.4173775,
+                "rotX": 2.30986047,
+                "rotY": 179.756638,
+                "rotZ": 353.79303,
+                "scaleX": 5.25,
+                "scaleY": 1.0,
+                "scaleZ": 5.25
+              },
+              "Nickname": "",
+              "Description": "",
+              "GMNotes": "",
+              "AltLookAngle": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "ColorDiffuse": {
+                "r": 0.713235259,
+                "g": 0.713235259,
+                "b": 0.713235259
+              },
+              "Tags": [
+                "Enemy",
+                "EnemyNoIntention",
+                "EnemySmall"
+              ],
+              "LayoutGroupSortIndex": 0,
+              "Value": 0,
+              "Locked": false,
+              "Grid": true,
+              "Snap": true,
+              "IgnoreFoW": false,
+              "MeasureMovement": false,
+              "DragSelectable": true,
+              "Autoraise": true,
+              "Sticky": true,
+              "Tooltip": true,
+              "GridProjection": false,
+              "HideWhenFaceDown": true,
+              "Hands": false,
+              "CardID": 380600,
+              "SidewaysCard": false,
+              "CustomDeck": {
+                "3806": {
+                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11343911828896242514/0E9A0AA62E5BA58CB24DCF7B4FBA8769C0A6BB59/",
+                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
+                  "NumWidth": 10,
+                  "NumHeight": 5,
+                  "BackIsHidden": false,
+                  "UniqueBack": false,
+                  "Type": 0
+                }
+              },
+              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
+              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":5}",
               "XmlUI": ""
             }
           ]
@@ -172726,12 +172787,12 @@
           "GUID": "951f89",
           "Name": "Bag",
           "Transform": {
-            "posX": 102.476959,
-            "posY": 26.4524422,
-            "posZ": 45.3115349,
-            "rotX": -4.696094E-06,
-            "rotY": 180.00824,
-            "rotZ": 4.73877026E-06,
+            "posX": 101.6472,
+            "posY": 37.992878,
+            "posZ": 31.7615185,
+            "rotX": -4.696085E-06,
+            "rotY": 180.008209,
+            "rotZ": 4.66706661E-06,
             "scaleX": 1.0,
             "scaleY": 1.0,
             "scaleZ": 1.0
@@ -172745,9 +172806,9 @@
             "z": 0.0
           },
           "ColorDiffuse": {
-            "r": 0.070452176,
+            "r": 0.07045212,
             "g": 0.89895463,
-            "b": 0.0579461381
+            "b": 0.0579460934
           },
           "LayoutGroupSortIndex": 0,
           "Value": 0,
@@ -172773,18 +172834,18 @@
           "XmlUI": "",
           "ContainedObjects": [
             {
-              "GUID": "de9d4b",
+              "GUID": "1d9966",
               "Name": "Card",
               "Transform": {
-                "posX": 90.89404,
-                "posY": 3.003789,
-                "posZ": 52.0028648,
-                "rotX": -4.984533E-06,
-                "rotY": 180.003647,
-                "rotZ": 5.00278156E-06,
-                "scaleX": 5.5,
+                "posX": 96.25105,
+                "posY": 2.96085286,
+                "posZ": 46.1807137,
+                "rotX": 0.013628792,
+                "rotY": 180.007385,
+                "rotZ": 0.06685867,
+                "scaleX": 5.25,
                 "scaleY": 1.0,
-                "scaleZ": 5.5
+                "scaleZ": 5.25
               },
               "Nickname": "",
               "Description": "",
@@ -172818,15 +172879,15 @@
               "GridProjection": false,
               "HideWhenFaceDown": true,
               "Hands": false,
-              "CardID": 380410,
+              "CardID": 380610,
               "SidewaysCard": false,
               "CustomDeck": {
-                "3804": {
-                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11533372415828498661/5857908A642D65BF11AE37CEB09DC5FBFC9E674B/",
+                "3806": {
+                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11343911828896242514/0E9A0AA62E5BA58CB24DCF7B4FBA8769C0A6BB59/",
                   "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
                   "NumWidth": 10,
                   "NumHeight": 5,
-                  "BackIsHidden": true,
+                  "BackIsHidden": false,
                   "UniqueBack": false,
                   "Type": 0
                 }
@@ -172839,12 +172900,12 @@
               "GUID": "d1557c",
               "Name": "Card",
               "Transform": {
-                "posX": 91.90527,
-                "posY": 2.980927,
-                "posZ": 50.5491867,
-                "rotX": -5.049646E-06,
-                "rotY": 180.006439,
-                "rotZ": 4.96490838E-06,
+                "posX": 97.57491,
+                "posY": 2.98979139,
+                "posZ": 50.10063,
+                "rotX": -3.93882829E-07,
+                "rotY": 180.000137,
+                "rotZ": 0.009060914,
                 "scaleX": 5.5,
                 "scaleY": 1.0,
                 "scaleZ": 5.5
@@ -172896,6 +172957,184 @@
               },
               "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
               "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":4}",
+              "XmlUI": ""
+            }
+          ]
+        },
+        {
+          "GUID": "a84aef",
+          "Name": "Bag",
+          "Transform": {
+            "posX": 102.121704,
+            "posY": 38.26171,
+            "posZ": 32.7059822,
+            "rotX": -4.26984661E-06,
+            "rotY": 180.02269,
+            "rotZ": 4.948371E-06,
+            "scaleX": 1.0,
+            "scaleY": 1.0,
+            "scaleZ": 1.0
+          },
+          "Nickname": "Frosthold",
+          "Description": "",
+          "GMNotes": "",
+          "AltLookAngle": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "ColorDiffuse": {
+            "r": 0.0704522058,
+            "g": 0.89895463,
+            "b": 0.0579461679
+          },
+          "LayoutGroupSortIndex": 0,
+          "Value": 0,
+          "Locked": false,
+          "Grid": true,
+          "Snap": true,
+          "IgnoreFoW": false,
+          "MeasureMovement": false,
+          "DragSelectable": true,
+          "Autoraise": true,
+          "Sticky": true,
+          "Tooltip": true,
+          "GridProjection": false,
+          "HideWhenFaceDown": false,
+          "Hands": false,
+          "MaterialIndex": -1,
+          "MeshIndex": -1,
+          "Bag": {
+            "Order": 0
+          },
+          "LuaScript": "function onCollisionEnter(info)\r\n    if info.collision_object.getName():find('Encounter Setup') then\r\n      Global.call(\"setUpEncounter\", {info.collision_object, self})\r\n    end\r\nend",
+          "LuaScriptState": "",
+          "XmlUI": "",
+          "ContainedObjects": [
+            {
+              "GUID": "179474",
+              "Name": "Card",
+              "Transform": {
+                "posX": 90.9796143,
+                "posY": 2.97012329,
+                "posZ": 45.5834579,
+                "rotX": -5.01518E-06,
+                "rotY": 179.9961,
+                "rotZ": 4.968493E-06,
+                "scaleX": 5.25,
+                "scaleY": 1.0,
+                "scaleZ": 5.25
+              },
+              "Nickname": "",
+              "Description": "",
+              "GMNotes": "",
+              "AltLookAngle": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "ColorDiffuse": {
+                "r": 0.713235259,
+                "g": 0.713235259,
+                "b": 0.713235259
+              },
+              "Tags": [
+                "Enemy",
+                "EnemyNoIntention",
+                "EnemySmall"
+              ],
+              "LayoutGroupSortIndex": 0,
+              "Value": 0,
+              "Locked": false,
+              "Grid": true,
+              "Snap": true,
+              "IgnoreFoW": false,
+              "MeasureMovement": false,
+              "DragSelectable": true,
+              "Autoraise": true,
+              "Sticky": true,
+              "Tooltip": true,
+              "GridProjection": false,
+              "HideWhenFaceDown": true,
+              "Hands": false,
+              "CardID": 380606,
+              "SidewaysCard": false,
+              "CustomDeck": {
+                "3806": {
+                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11343911828896242514/0E9A0AA62E5BA58CB24DCF7B4FBA8769C0A6BB59/",
+                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
+                  "NumWidth": 10,
+                  "NumHeight": 5,
+                  "BackIsHidden": false,
+                  "UniqueBack": false,
+                  "Type": 0
+                }
+              },
+              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
+              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":6}",
+              "XmlUI": ""
+            },
+            {
+              "GUID": "e1da59",
+              "Name": "Card",
+              "Transform": {
+                "posX": 90.937645,
+                "posY": 2.96988821,
+                "posZ": 47.68004,
+                "rotX": -4.930514E-06,
+                "rotY": 180.01651,
+                "rotZ": 4.991213E-06,
+                "scaleX": 5.25,
+                "scaleY": 1.0,
+                "scaleZ": 5.25
+              },
+              "Nickname": "",
+              "Description": "",
+              "GMNotes": "",
+              "AltLookAngle": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "ColorDiffuse": {
+                "r": 0.713235259,
+                "g": 0.713235259,
+                "b": 0.713235259
+              },
+              "Tags": [
+                "Enemy",
+                "EnemyNoIntention",
+                "EnemySmall"
+              ],
+              "LayoutGroupSortIndex": 0,
+              "Value": 0,
+              "Locked": false,
+              "Grid": true,
+              "Snap": true,
+              "IgnoreFoW": false,
+              "MeasureMovement": false,
+              "DragSelectable": true,
+              "Autoraise": true,
+              "Sticky": true,
+              "Tooltip": true,
+              "GridProjection": false,
+              "HideWhenFaceDown": true,
+              "Hands": false,
+              "CardID": 380605,
+              "SidewaysCard": false,
+              "CustomDeck": {
+                "3806": {
+                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11343911828896242514/0E9A0AA62E5BA58CB24DCF7B4FBA8769C0A6BB59/",
+                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
+                  "NumWidth": 10,
+                  "NumHeight": 5,
+                  "BackIsHidden": false,
+                  "UniqueBack": false,
+                  "Type": 0
+                }
+              },
+              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
+              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":6}",
               "XmlUI": ""
             }
           ]
@@ -173064,184 +173303,6 @@
               "CustomDeck": {
                 "3781": {
                   "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/12243403514804882958/8943F1D354B7DF718BD9BF158602A2048E7B2C69/",
-                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
-                  "NumWidth": 10,
-                  "NumHeight": 5,
-                  "BackIsHidden": true,
-                  "UniqueBack": false,
-                  "Type": 0
-                }
-              },
-              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
-              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":6}",
-              "XmlUI": ""
-            }
-          ]
-        },
-        {
-          "GUID": "a84aef",
-          "Name": "Bag",
-          "Transform": {
-            "posX": 102.735527,
-            "posY": 21.964365,
-            "posZ": 53.9383736,
-            "rotX": -4.269914E-06,
-            "rotY": 180.02269,
-            "rotZ": 5.280212E-06,
-            "scaleX": 1.0,
-            "scaleY": 1.0,
-            "scaleZ": 1.0
-          },
-          "Nickname": "Frosthold",
-          "Description": "",
-          "GMNotes": "",
-          "AltLookAngle": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          },
-          "ColorDiffuse": {
-            "r": 0.0704522356,
-            "g": 0.89895463,
-            "b": 0.05794619
-          },
-          "LayoutGroupSortIndex": 0,
-          "Value": 0,
-          "Locked": false,
-          "Grid": true,
-          "Snap": true,
-          "IgnoreFoW": false,
-          "MeasureMovement": false,
-          "DragSelectable": true,
-          "Autoraise": true,
-          "Sticky": true,
-          "Tooltip": true,
-          "GridProjection": false,
-          "HideWhenFaceDown": false,
-          "Hands": false,
-          "MaterialIndex": -1,
-          "MeshIndex": -1,
-          "Bag": {
-            "Order": 0
-          },
-          "LuaScript": "function onCollisionEnter(info)\r\n    if info.collision_object.getName():find('Encounter Setup') then\r\n      Global.call(\"setUpEncounter\", {info.collision_object, self})\r\n    end\r\nend",
-          "LuaScriptState": "",
-          "XmlUI": "",
-          "ContainedObjects": [
-            {
-              "GUID": "9b25c3",
-              "Name": "Card",
-              "Transform": {
-                "posX": 60.4549751,
-                "posY": 2.96235824,
-                "posZ": 51.7573357,
-                "rotX": 0.00151015271,
-                "rotY": 180.003647,
-                "rotZ": 0.00132718857,
-                "scaleX": 5.5,
-                "scaleY": 1.0,
-                "scaleZ": 5.5
-              },
-              "Nickname": "",
-              "Description": "",
-              "GMNotes": "",
-              "AltLookAngle": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-              },
-              "ColorDiffuse": {
-                "r": 0.713235259,
-                "g": 0.713235259,
-                "b": 0.713235259
-              },
-              "Tags": [
-                "Enemy",
-                "EnemyNoIntention",
-                "EnemySmall"
-              ],
-              "LayoutGroupSortIndex": 0,
-              "Value": 0,
-              "Locked": false,
-              "Grid": true,
-              "Snap": true,
-              "IgnoreFoW": false,
-              "MeasureMovement": false,
-              "DragSelectable": true,
-              "Autoraise": true,
-              "Sticky": true,
-              "Tooltip": true,
-              "GridProjection": false,
-              "HideWhenFaceDown": true,
-              "Hands": false,
-              "CardID": 380406,
-              "SidewaysCard": false,
-              "CustomDeck": {
-                "3804": {
-                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11533372415828498661/5857908A642D65BF11AE37CEB09DC5FBFC9E674B/",
-                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
-                  "NumWidth": 10,
-                  "NumHeight": 5,
-                  "BackIsHidden": true,
-                  "UniqueBack": false,
-                  "Type": 0
-                }
-              },
-              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
-              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":6}",
-              "XmlUI": ""
-            },
-            {
-              "GUID": "75ff5b",
-              "Name": "Card",
-              "Transform": {
-                "posX": 60.85138,
-                "posY": 2.96035957,
-                "posZ": 51.04531,
-                "rotX": 0.0214117728,
-                "rotY": 180.010345,
-                "rotZ": 0.0605920367,
-                "scaleX": 5.5,
-                "scaleY": 1.0,
-                "scaleZ": 5.5
-              },
-              "Nickname": "",
-              "Description": "",
-              "GMNotes": "",
-              "AltLookAngle": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-              },
-              "ColorDiffuse": {
-                "r": 0.713235259,
-                "g": 0.713235259,
-                "b": 0.713235259
-              },
-              "Tags": [
-                "Enemy",
-                "EnemyNoIntention",
-                "EnemySmall"
-              ],
-              "LayoutGroupSortIndex": 0,
-              "Value": 0,
-              "Locked": false,
-              "Grid": true,
-              "Snap": true,
-              "IgnoreFoW": false,
-              "MeasureMovement": false,
-              "DragSelectable": true,
-              "Autoraise": true,
-              "Sticky": true,
-              "Tooltip": true,
-              "GridProjection": false,
-              "HideWhenFaceDown": true,
-              "Hands": false,
-              "CardID": 380405,
-              "SidewaysCard": false,
-              "CustomDeck": {
-                "3804": {
-                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11533372415828498661/5857908A642D65BF11AE37CEB09DC5FBFC9E674B/",
                   "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
                   "NumWidth": 10,
                   "NumHeight": 5,
@@ -177815,6 +177876,184 @@
           ]
         },
         {
+          "GUID": "7c0423",
+          "Name": "Bag",
+          "Transform": {
+            "posX": 102.040581,
+            "posY": 30.9900761,
+            "posZ": 34.5039063,
+            "rotX": -5.12406541E-06,
+            "rotY": 180.034027,
+            "rotZ": 4.80262042E-06,
+            "scaleX": 1.0,
+            "scaleY": 1.0,
+            "scaleZ": 1.0
+          },
+          "Nickname": "Asylum",
+          "Description": "",
+          "GMNotes": "",
+          "AltLookAngle": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "ColorDiffuse": {
+            "r": 0.070452176,
+            "g": 0.89895463,
+            "b": 0.0579461381
+          },
+          "LayoutGroupSortIndex": 0,
+          "Value": 0,
+          "Locked": false,
+          "Grid": true,
+          "Snap": true,
+          "IgnoreFoW": false,
+          "MeasureMovement": false,
+          "DragSelectable": true,
+          "Autoraise": true,
+          "Sticky": true,
+          "Tooltip": true,
+          "GridProjection": false,
+          "HideWhenFaceDown": false,
+          "Hands": false,
+          "MaterialIndex": -1,
+          "MeshIndex": -1,
+          "Bag": {
+            "Order": 0
+          },
+          "LuaScript": "function onCollisionEnter(info)\r\n    if info.collision_object.getName():find('Encounter Setup') then\r\n      Global.call(\"setUpEncounter\", {info.collision_object, self})\r\n    end\r\nend",
+          "LuaScriptState": "",
+          "XmlUI": "",
+          "ContainedObjects": [
+            {
+              "GUID": "be82e7",
+              "Name": "Card",
+              "Transform": {
+                "posX": 86.96883,
+                "posY": 2.964837,
+                "posZ": 48.3792343,
+                "rotX": -5.060219E-06,
+                "rotY": 180.000488,
+                "rotZ": 5.001353E-06,
+                "scaleX": 5.25,
+                "scaleY": 1.0,
+                "scaleZ": 5.25
+              },
+              "Nickname": "",
+              "Description": "",
+              "GMNotes": "",
+              "AltLookAngle": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "ColorDiffuse": {
+                "r": 0.713235259,
+                "g": 0.713235259,
+                "b": 0.713235259
+              },
+              "Tags": [
+                "Enemy",
+                "EnemyNoIntention",
+                "EnemySmall"
+              ],
+              "LayoutGroupSortIndex": 0,
+              "Value": 0,
+              "Locked": false,
+              "Grid": true,
+              "Snap": true,
+              "IgnoreFoW": false,
+              "MeasureMovement": false,
+              "DragSelectable": true,
+              "Autoraise": true,
+              "Sticky": true,
+              "Tooltip": true,
+              "GridProjection": false,
+              "HideWhenFaceDown": true,
+              "Hands": false,
+              "CardID": 380620,
+              "SidewaysCard": false,
+              "CustomDeck": {
+                "3806": {
+                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11343911828896242514/0E9A0AA62E5BA58CB24DCF7B4FBA8769C0A6BB59/",
+                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
+                  "NumWidth": 10,
+                  "NumHeight": 5,
+                  "BackIsHidden": false,
+                  "UniqueBack": false,
+                  "Type": 0
+                }
+              },
+              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
+              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":4}",
+              "XmlUI": ""
+            },
+            {
+              "GUID": "114568",
+              "Name": "Card",
+              "Transform": {
+                "posX": 87.38648,
+                "posY": 3.010581,
+                "posZ": 47.923912,
+                "rotX": -5.01988643E-06,
+                "rotY": 180.004852,
+                "rotZ": 5.049693E-06,
+                "scaleX": 5.5,
+                "scaleY": 1.0,
+                "scaleZ": 5.5
+              },
+              "Nickname": "",
+              "Description": "",
+              "GMNotes": "",
+              "AltLookAngle": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              },
+              "ColorDiffuse": {
+                "r": 0.713235259,
+                "g": 0.713235259,
+                "b": 0.713235259
+              },
+              "Tags": [
+                "Enemy",
+                "EnemyNoIntention",
+                "EnemySmall"
+              ],
+              "LayoutGroupSortIndex": 0,
+              "Value": 0,
+              "Locked": false,
+              "Grid": true,
+              "Snap": true,
+              "IgnoreFoW": false,
+              "MeasureMovement": false,
+              "DragSelectable": true,
+              "Autoraise": true,
+              "Sticky": true,
+              "Tooltip": true,
+              "GridProjection": false,
+              "HideWhenFaceDown": true,
+              "Hands": false,
+              "CardID": 378119,
+              "SidewaysCard": false,
+              "CustomDeck": {
+                "3781": {
+                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/12243403514804882958/8943F1D354B7DF718BD9BF158602A2048E7B2C69/",
+                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
+                  "NumWidth": 10,
+                  "NumHeight": 5,
+                  "BackIsHidden": true,
+                  "UniqueBack": false,
+                  "Type": 0
+                }
+              },
+              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
+              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":8}",
+              "XmlUI": ""
+            }
+          ]
+        },
+        {
           "GUID": "29a22b",
           "Name": "Bag",
           "Transform": {
@@ -178166,184 +178405,6 @@
               },
               "LuaScript": "",
               "LuaScriptState": "",
-              "XmlUI": ""
-            }
-          ]
-        },
-        {
-          "GUID": "7c0423",
-          "Name": "Bag",
-          "Transform": {
-            "posX": 102.220322,
-            "posY": 25.3580971,
-            "posZ": 36.26181,
-            "rotX": -4.69727138E-06,
-            "rotY": 180.034027,
-            "rotZ": 5.10957352E-06,
-            "scaleX": 1.0,
-            "scaleY": 1.0,
-            "scaleZ": 1.0
-          },
-          "Nickname": "Asylum",
-          "Description": "",
-          "GMNotes": "",
-          "AltLookAngle": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          },
-          "ColorDiffuse": {
-            "r": 0.0704522058,
-            "g": 0.89895463,
-            "b": 0.0579461679
-          },
-          "LayoutGroupSortIndex": 0,
-          "Value": 0,
-          "Locked": false,
-          "Grid": true,
-          "Snap": true,
-          "IgnoreFoW": false,
-          "MeasureMovement": false,
-          "DragSelectable": true,
-          "Autoraise": true,
-          "Sticky": true,
-          "Tooltip": true,
-          "GridProjection": false,
-          "HideWhenFaceDown": false,
-          "Hands": false,
-          "MaterialIndex": -1,
-          "MeshIndex": -1,
-          "Bag": {
-            "Order": 0
-          },
-          "LuaScript": "function onCollisionEnter(info)\r\n    if info.collision_object.getName():find('Encounter Setup') then\r\n      Global.call(\"setUpEncounter\", {info.collision_object, self})\r\n    end\r\nend",
-          "LuaScriptState": "",
-          "XmlUI": "",
-          "ContainedObjects": [
-            {
-              "GUID": "f6701e",
-              "Name": "Card",
-              "Transform": {
-                "posX": 88.4967346,
-                "posY": 2.98113084,
-                "posZ": 50.41854,
-                "rotX": -5.01505974E-06,
-                "rotY": 180.00351,
-                "rotZ": 4.919909E-06,
-                "scaleX": 5.5,
-                "scaleY": 1.0,
-                "scaleZ": 5.5
-              },
-              "Nickname": "",
-              "Description": "",
-              "GMNotes": "",
-              "AltLookAngle": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-              },
-              "ColorDiffuse": {
-                "r": 0.713235259,
-                "g": 0.713235259,
-                "b": 0.713235259
-              },
-              "Tags": [
-                "Enemy",
-                "EnemyNoIntention",
-                "EnemySmall"
-              ],
-              "LayoutGroupSortIndex": 0,
-              "Value": 0,
-              "Locked": false,
-              "Grid": true,
-              "Snap": true,
-              "IgnoreFoW": false,
-              "MeasureMovement": false,
-              "DragSelectable": true,
-              "Autoraise": true,
-              "Sticky": true,
-              "Tooltip": true,
-              "GridProjection": false,
-              "HideWhenFaceDown": true,
-              "Hands": false,
-              "CardID": 380420,
-              "SidewaysCard": false,
-              "CustomDeck": {
-                "3804": {
-                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11533372415828498661/5857908A642D65BF11AE37CEB09DC5FBFC9E674B/",
-                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
-                  "NumWidth": 10,
-                  "NumHeight": 5,
-                  "BackIsHidden": true,
-                  "UniqueBack": false,
-                  "Type": 0
-                }
-              },
-              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
-              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":4}",
-              "XmlUI": ""
-            },
-            {
-              "GUID": "114568",
-              "Name": "Card",
-              "Transform": {
-                "posX": 87.57848,
-                "posY": 2.963273,
-                "posZ": 50.2376328,
-                "rotX": -5.00629267E-06,
-                "rotY": 180.005081,
-                "rotZ": 4.84015163E-06,
-                "scaleX": 5.5,
-                "scaleY": 1.0,
-                "scaleZ": 5.5
-              },
-              "Nickname": "",
-              "Description": "",
-              "GMNotes": "",
-              "AltLookAngle": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-              },
-              "ColorDiffuse": {
-                "r": 0.713235259,
-                "g": 0.713235259,
-                "b": 0.713235259
-              },
-              "Tags": [
-                "Enemy",
-                "EnemyNoIntention",
-                "EnemySmall"
-              ],
-              "LayoutGroupSortIndex": 0,
-              "Value": 0,
-              "Locked": false,
-              "Grid": true,
-              "Snap": true,
-              "IgnoreFoW": false,
-              "MeasureMovement": false,
-              "DragSelectable": true,
-              "Autoraise": true,
-              "Sticky": true,
-              "Tooltip": true,
-              "GridProjection": false,
-              "HideWhenFaceDown": true,
-              "Hands": false,
-              "CardID": 378119,
-              "SidewaysCard": false,
-              "CustomDeck": {
-                "3781": {
-                  "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/12243403514804882958/8943F1D354B7DF718BD9BF158602A2048E7B2C69/",
-                  "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437169036/21D5E732B584C33B3CB3713F3AAF2D4BB4950EC2/",
-                  "NumWidth": 10,
-                  "NumHeight": 5,
-                  "BackIsHidden": true,
-                  "UniqueBack": false,
-                  "Type": 0
-                }
-              },
-              "LuaScript": "X_SCALE= 0.75\r\nCONFIG = {\r\n    MIN_VALUE = 0,\r\n    MAX_VALUE = 999,\r\n    FONT_COLOR = {100,100,100,100},\r\n    FONT_SIZE = 200,\r\n    COLOR_HEX = \"#000000\",\r\n    TOOLTIP_SHOW = true,\r\n    VALUE = 0,\r\n    NUMBER_TYPED = true,\r\n}\r\n\r\nfunction onload(saved_data)\r\n    if saved_data ~= \"\" then\r\n        local loaded_data = JSON.decode(saved_data)\r\n        CONFIG = loaded_data\r\n    end\r\n    if CONFIG.NUMBER_TYPED then\r\n        self.max_typed_number = CONFIG.MAX_VALUE\r\n    end\r\n\r\n    if self.hasTag(\"EnemySmall\") then\r\n        X_SCALE = 1.5\r\n    end\r\n\r\n    self.createButton({\r\n        label=tostring(CONFIG.VALUE),\r\n        click_function=\"add_subtract\",\r\n        function_owner=self,\r\n        position={0, 0.5,-1.3},\r\n        height=205,\r\n        scale = {X_SCALE, 1, 1},\r\n        width=395,\r\n        font_size=CONFIG.FONT_SIZE,\r\n        font_color=CONFIG.FONT_COLOR,\r\n        color={0,0,0,0}\r\n    })\r\nend\r\n\r\nfunction onNumberTyped(player_color, number_typed)\r\n    updateNumber(number_typed)\r\n    updateSave()\r\nend\r\n\r\nfunction add_subtract(_obj, _color, alt_click)\r\n    mod = alt_click and -1 or 1\r\n    updateNumber(CONFIG.VALUE + mod)\r\n    updateSave()\r\nend\r\n\r\nfunction updateNumber(number)\r\n    new_value = math.min(math.max(number, CONFIG.MIN_VALUE), CONFIG.MAX_VALUE)\r\n    if CONFIG.VALUE ~= new_value then\r\n        CONFIG.VALUE = new_value\r\n        updateVal()\r\n    end\r\nend\r\n\r\nfunction updateVal()\r\n    self.editButton({\r\n        index = 0,\r\n        label = tostring(CONFIG.VALUE)\r\n        })\r\nend\r\n\r\nfunction updateSave()\r\n    saved_data = JSON.encode(CONFIG)\r\n    self.script_state = saved_data\r\nend",
-              "LuaScriptState": "{\"COLOR_HEX\":\"#000000\",\"FONT_COLOR\":[100,100,100,100],\"FONT_SIZE\":200,\"MAX_VALUE\":999,\"MIN_VALUE\":0,\"NUMBER_TYPED\":true,\"TOOLTIP_SHOW\":true,\"VALUE\":8}",
               "XmlUI": ""
             }
           ]
@@ -182046,9 +182107,9 @@
         "posX": 69.54011,
         "posY": 1.1997261,
         "posZ": -15.6410084,
-        "rotX": 5.78467734E-06,
-        "rotY": -0.00475644739,
-        "rotZ": -7.246162E-06,
+        "rotX": 5.58284046E-06,
+        "rotY": -0.004756629,
+        "rotZ": -7.16958857E-06,
         "scaleX": 0.7000003,
         "scaleY": 0.7000003,
         "scaleZ": 0.7000003
@@ -182062,9 +182123,9 @@
         "z": 0.0
       },
       "ColorDiffuse": {
-        "r": 0.356144845,
+        "r": 0.356144667,
         "g": 0.752967238,
-        "b": 0.145869315
+        "b": 0.145869136
       },
       "LayoutGroupSortIndex": 0,
       "Value": 0,
@@ -182091,9 +182152,9 @@
         "posX": 69.54,
         "posY": 1.1997261,
         "posZ": -14.7463417,
-        "rotX": 6.04081151E-06,
+        "rotX": 6.0467014E-06,
         "rotY": 359.988983,
-        "rotZ": -6.56216E-06,
+        "rotZ": -6.535831E-06,
         "scaleX": 0.7000003,
         "scaleY": 0.7000003,
         "scaleZ": 0.7000003
@@ -182136,9 +182197,9 @@
         "posX": 69.54,
         "posY": 1.199726,
         "posZ": -13.8448334,
-        "rotX": 5.73690659E-06,
+        "rotX": 5.48342132E-06,
         "rotY": 359.9926,
-        "rotZ": -6.710041E-06,
+        "rotZ": -7.56965755E-06,
         "scaleX": 0.7000003,
         "scaleY": 0.7000003,
         "scaleZ": 0.7000003
@@ -182961,7 +183022,7 @@
         "posX": -4.74692869,
         "posY": 0.9216332,
         "posZ": -14.49919,
-        "rotX": -6.6692287E-06,
+        "rotX": -6.669234E-06,
         "rotY": 180.023087,
         "rotZ": 1.0154663E-05,
         "scaleX": 0.65,
@@ -183075,9 +183136,9 @@
         "posX": -28.6966934,
         "posY": 0.9216352,
         "posZ": -14.53,
-        "rotX": -3.330796E-06,
+        "rotX": -3.33079879E-06,
         "rotY": 180.023117,
-        "rotZ": 6.23184E-06,
+        "rotZ": 6.23184542E-06,
         "scaleX": 0.65,
         "scaleY": 1.0,
         "scaleZ": 0.65
@@ -189530,9 +189591,9 @@
         "posX": 24.500103,
         "posY": 1.37162638,
         "posZ": 32.9998665,
-        "rotX": -5.00781925E-06,
+        "rotX": -5.08822768E-06,
         "rotY": 179.943237,
-        "rotZ": 5.201734E-06,
+        "rotZ": 5.18768366E-06,
         "scaleX": 4.98031759,
         "scaleY": 1.0,
         "scaleZ": 4.98031855
@@ -191495,9 +191556,9 @@
         "posX": 17.5,
         "posY": 1.371627,
         "posZ": 33.0,
-        "rotX": -5.07192226E-06,
+        "rotX": -5.07645836E-06,
         "rotY": 179.959183,
-        "rotZ": 5.161021E-06,
+        "rotZ": 5.047023E-06,
         "scaleX": 4.980315,
         "scaleY": 1.0,
         "scaleZ": 4.98031664
@@ -192115,15 +192176,15 @@
           ]
         },
         {
-          "GUID": "ea8384",
-          "Name": "Card",
+          "GUID": "d322d8",
+          "Name": "CardCustom",
           "Transform": {
-            "posX": 17.2950115,
-            "posY": 1.89716506,
-            "posZ": 33.50303,
-            "rotX": -4.508374E-06,
-            "rotY": 180.000061,
-            "rotZ": 180.0,
+            "posX": 56.2641945,
+            "posY": 1.07620358,
+            "posZ": 53.1714668,
+            "rotX": -5.00274064E-06,
+            "rotY": 179.961243,
+            "rotZ": 5.12096449E-06,
             "scaleX": 1.0,
             "scaleY": 1.0,
             "scaleZ": 1.0
@@ -192153,18 +192214,18 @@
           "Sticky": true,
           "Tooltip": true,
           "GridProjection": false,
-          "HideWhenFaceDown": false,
+          "HideWhenFaceDown": true,
           "Hands": true,
-          "CardID": 377903,
+          "CardID": 380400,
           "SidewaysCard": false,
           "CustomDeck": {
-            "3779": {
-              "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/15313562467930556918/E3A3906BC3EE358C406A9EB12C407B443F037DB0/",
-              "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/13842866889477327250/210495F29050C00EBFD83BB313C441AF7C004B8F/",
-              "NumWidth": 10,
-              "NumHeight": 6,
+            "3804": {
+              "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/9235601738047626667/5C1E9F56672EBEB966182774E123E7B92144EC4B/",
+              "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/17570331335433922351/DB4C69EE211FD5A8FE7DD5C82ED3F7BC333F499E/",
+              "NumWidth": 1,
+              "NumHeight": 1,
               "BackIsHidden": true,
-              "UniqueBack": true,
+              "UniqueBack": false,
               "Type": 0
             }
           },
@@ -193456,9 +193517,9 @@
         "posX": 10.4999981,
         "posY": 1.37162757,
         "posZ": 32.9999924,
-        "rotX": -5.08571475E-06,
+        "rotX": -5.10361861E-06,
         "rotY": 179.996353,
-        "rotZ": 5.001888E-06,
+        "rotZ": 4.909147E-06,
         "scaleX": 4.980315,
         "scaleY": 1.0,
         "scaleZ": 4.98031664
@@ -195421,9 +195482,9 @@
         "posX": 3.49999952,
         "posY": 1.37162817,
         "posZ": 33.0,
-        "rotX": -5.05373055E-06,
+        "rotX": -5.06608376E-06,
         "rotY": 180.008987,
-        "rotZ": 5.01082832E-06,
+        "rotZ": 5.047546E-06,
         "scaleX": 4.98031664,
         "scaleY": 1.0,
         "scaleZ": 4.980316
@@ -197384,11 +197445,11 @@
       "Name": "Custom_Model_Bag",
       "Transform": {
         "posX": -3.49999881,
-        "posY": 1.37162936,
+        "posY": 1.37162912,
         "posZ": 33.0,
-        "rotX": 5.374978E-07,
+        "rotX": -1.00985017E-05,
         "rotY": 180.057251,
-        "rotZ": -1.25751376E-06,
+        "rotZ": 5.54185772E-06,
         "scaleX": 4.98031664,
         "scaleY": 1.0,
         "scaleZ": 4.98031664
@@ -200707,9 +200768,9 @@
         "posX": -10.5,
         "posY": 1.37162948,
         "posZ": 33.0,
-        "rotX": -5.06220977E-06,
+        "rotX": -5.01123077E-06,
         "rotY": 179.986847,
-        "rotZ": 4.86704266E-06,
+        "rotZ": 4.880046E-06,
         "scaleX": 4.98031855,
         "scaleY": 1.0,
         "scaleZ": 4.98031759
@@ -203026,15 +203087,15 @@
           ]
         },
         {
-          "GUID": "2f5898",
-          "Name": "Card",
+          "GUID": "af4727",
+          "Name": "CardCustom",
           "Transform": {
-            "posX": 19.3618011,
+            "posX": 28.5095,
             "posY": 1.07620358,
-            "posZ": 45.0021133,
-            "rotX": -5.115314E-06,
-            "rotY": 179.995178,
-            "rotZ": 5.02382227E-06,
+            "posZ": 53.0427971,
+            "rotX": -5.031247E-06,
+            "rotY": 180.000168,
+            "rotZ": 4.93958E-06,
             "scaleX": 1.0,
             "scaleY": 1.0,
             "scaleZ": 1.0
@@ -203052,10 +203113,6 @@
             "g": 0.713235259,
             "b": 0.713235259
           },
-          "Tags": [
-            "Loss",
-            "MainDeckCard"
-          ],
           "LayoutGroupSortIndex": 0,
           "Value": 0,
           "Locked": false,
@@ -203068,18 +203125,18 @@
           "Sticky": true,
           "Tooltip": true,
           "GridProjection": false,
-          "HideWhenFaceDown": false,
+          "HideWhenFaceDown": true,
           "Hands": true,
-          "CardID": 380207,
+          "CardID": 380500,
           "SidewaysCard": false,
           "CustomDeck": {
-            "3802": {
-              "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/10241427575199908422/8E60CBE20E4D12FE5EFAACF727776C66EB9E533A/",
-              "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/14314839346231525761/C9C97502A86F5DF39552F8E1633107842F8CDEDD/",
-              "NumWidth": 10,
-              "NumHeight": 6,
+            "3805": {
+              "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/17790445936460085804/BAA22B394157901260DBA949062B01D660D6A1F4/",
+              "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/10479766267017811718/20A91349CBFA112C7556AB2CECBB4AF75A724B2B/",
+              "NumWidth": 1,
+              "NumHeight": 1,
               "BackIsHidden": true,
-              "UniqueBack": true,
+              "UniqueBack": false,
               "Type": 0
             }
           },
@@ -203954,11 +204011,11 @@
       "Name": "Custom_Model_Bag",
       "Transform": {
         "posX": -17.5,
-        "posY": 1.37163031,
+        "posY": 1.37163019,
         "posZ": 33.0,
-        "rotX": -5.079265E-06,
+        "rotX": -5.07841651E-06,
         "rotY": 179.968369,
-        "rotZ": 5.01343266E-06,
+        "rotZ": 5.096852E-06,
         "scaleX": 4.98,
         "scaleY": 1.0,
         "scaleZ": 4.98
@@ -207494,9 +207551,9 @@
         "posX": -24.4997463,
         "posY": 1.37163067,
         "posZ": 33.0000534,
-        "rotX": -5.1652496E-06,
+        "rotX": -5.15471356E-06,
         "rotY": 180.000931,
-        "rotZ": 5.04526452E-06,
+        "rotZ": 5.041156E-06,
         "scaleX": 4.980317,
         "scaleY": 1.0,
         "scaleZ": 4.98031855
@@ -211023,7 +211080,7 @@
         "posX": -32.4608154,
         "posY": 0.921632469,
         "posZ": 21.0955353,
-        "rotX": 6.90241166E-07,
+        "rotX": 6.90241848E-07,
         "rotY": 179.978882,
         "rotZ": 4.645614E-06,
         "scaleX": 2.5,
@@ -211440,10 +211497,10 @@
       "Transform": {
         "posX": 93.28223,
         "posY": 1.08522725,
-        "posZ": 8.61684,
-        "rotX": -5.16521E-06,
-        "rotY": 180.00264,
-        "rotZ": 6.76278341E-06,
+        "posZ": 8.616809,
+        "rotX": -5.1426664E-06,
+        "rotY": 180.0039,
+        "rotZ": 6.76883064E-06,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -211546,67 +211603,6 @@
           "MergeDistancePixels": 15.0,
           "StandUp": false,
           "Stackable": false
-        }
-      },
-      "LuaScript": "",
-      "LuaScriptState": "",
-      "XmlUI": ""
-    },
-    {
-      "GUID": "2125dc",
-      "Name": "CardCustom",
-      "Transform": {
-        "posX": -45.2272644,
-        "posY": 0.985238433,
-        "posZ": 20.8550034,
-        "rotX": -5.08112E-06,
-        "rotY": 180.005341,
-        "rotZ": 4.93432162E-06,
-        "scaleX": 1.0,
-        "scaleY": 1.0,
-        "scaleZ": 1.0
-      },
-      "Nickname": "",
-      "Description": "",
-      "GMNotes": "",
-      "AltLookAngle": {
-        "x": 0.0,
-        "y": 0.0,
-        "z": 0.0
-      },
-      "ColorDiffuse": {
-        "r": 0.713235259,
-        "g": 0.713235259,
-        "b": 0.713235259
-      },
-      "Tags": [
-        "Loss"
-      ],
-      "LayoutGroupSortIndex": 0,
-      "Value": 0,
-      "Locked": false,
-      "Grid": true,
-      "Snap": true,
-      "IgnoreFoW": false,
-      "MeasureMovement": false,
-      "DragSelectable": true,
-      "Autoraise": true,
-      "Sticky": true,
-      "Tooltip": true,
-      "GridProjection": false,
-      "HideWhenFaceDown": true,
-      "Hands": true,
-      "CardID": 379500,
-      "SidewaysCard": false,
-      "CustomDeck": {
-        "3795": {
-          "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/11201847042487338670/4B0868846907C6A053795CE8EDDA6769D01C84A2/",
-          "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437217943/5215EA6EB254C3548ABA29B849FF9C8C6ADDDD3A/",
-          "NumWidth": 1,
-          "NumHeight": 1,
-          "BackIsHidden": true,
-          "UniqueBack": false,
-          "Type": 0
         }
       },
       "LuaScript": "",
@@ -211964,9 +211960,9 @@
         "posX": -27.9772682,
         "posY": 1.13698411,
         "posZ": 20.8021545,
-        "rotX": 8.84172948E-07,
+        "rotX": 5.10337657E-07,
         "rotY": 179.926178,
-        "rotZ": 4.50487823E-06,
+        "rotZ": 4.473572E-06,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -213917,16 +213913,16 @@
       "Name": "Deck",
       "Transform": {
         "posX": -47.9335327,
-        "posY": 1.03107667,
+        "posY": 1.02626264,
         "posZ": 20.8639011,
-        "rotX": -5.07293225E-06,
+        "rotX": -5.04118771E-06,
         "rotY": 180.0051,
-        "rotZ": 4.877566E-06,
+        "rotZ": 4.886639E-06,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
       },
-      "Nickname": "",
+      "Nickname": "Corruption",
       "Description": "",
       "GMNotes": "",
       "AltLookAngle": {
@@ -213958,7 +213954,6 @@
       "Hands": false,
       "SidewaysCard": false,
       "DeckIDs": [
-        379300,
         379300,
         379300,
         379300,
@@ -214408,67 +214403,6 @@
           "LuaScript": "",
           "LuaScriptState": "",
           "XmlUI": ""
-        },
-        {
-          "GUID": "7bbb40",
-          "Name": "CardCustom",
-          "Transform": {
-            "posX": -48.24118,
-            "posY": 1.10613036,
-            "posZ": 21.4766064,
-            "rotX": -5.04709169E-06,
-            "rotY": 180.0051,
-            "rotZ": 4.8607244E-06,
-            "scaleX": 1.0,
-            "scaleY": 1.0,
-            "scaleZ": 1.0
-          },
-          "Nickname": "",
-          "Description": "",
-          "GMNotes": "",
-          "AltLookAngle": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          },
-          "ColorDiffuse": {
-            "r": 0.713235259,
-            "g": 0.713235259,
-            "b": 0.713235259
-          },
-          "Tags": [
-            "Loss"
-          ],
-          "LayoutGroupSortIndex": 0,
-          "Value": 0,
-          "Locked": false,
-          "Grid": true,
-          "Snap": true,
-          "IgnoreFoW": false,
-          "MeasureMovement": false,
-          "DragSelectable": true,
-          "Autoraise": true,
-          "Sticky": true,
-          "Tooltip": true,
-          "GridProjection": false,
-          "HideWhenFaceDown": true,
-          "Hands": true,
-          "CardID": 379300,
-          "SidewaysCard": false,
-          "CustomDeck": {
-            "3793": {
-              "FaceURL": "https://steamusercontent-a.akamaihd.net/ugc/10103228368518205583/311CD242A4C6224DDEC1733E0EF6B3438C41A02F/",
-              "BackURL": "https://steamusercontent-a.akamaihd.net/ugc/2462978868437217943/5215EA6EB254C3548ABA29B849FF9C8C6ADDDD3A/",
-              "NumWidth": 1,
-              "NumHeight": 1,
-              "BackIsHidden": true,
-              "UniqueBack": false,
-              "Type": 0
-            }
-          },
-          "LuaScript": "",
-          "LuaScriptState": "",
-          "XmlUI": ""
         }
       ]
     },
@@ -214479,7 +214413,7 @@
         "posX": 93.35514,
         "posY": 1.12143743,
         "posZ": 4.97585249,
-        "rotX": -5.129153E-06,
+        "rotX": -5.190433E-06,
         "rotY": 180.012756,
         "rotZ": 180.0,
         "scaleX": 1.0,
@@ -214900,12 +214834,12 @@
       "GUID": "7ef87a",
       "Name": "go_game_piece_black",
       "Transform": {
-        "posX": -44.6080933,
+        "posX": -44.6080971,
         "posY": 1.05463481,
-        "posZ": -15.0341368,
-        "rotX": 5.42070256E-06,
-        "rotY": 0.009819493,
-        "rotZ": -4.283952E-06,
+        "posZ": -15.0341406,
+        "rotX": 2.46282571E-06,
+        "rotY": 0.009835604,
+        "rotZ": -4.318425E-07,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -215040,9 +214974,9 @@
         "posX": 3.505469,
         "posY": 1.05463064,
         "posZ": -14.8420982,
-        "rotX": 5.660066E-06,
-        "rotY": -5.802603E-05,
-        "rotZ": -5.49868037E-06,
+        "rotX": 9.755686E-06,
+        "rotY": -5.65180744E-05,
+        "rotZ": -8.488577E-06,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -215056,7 +214990,7 @@
         "z": 0.0
       },
       "ColorDiffuse": {
-        "r": 0.226765543,
+        "r": 0.226765364,
         "g": 1.0,
         "b": 0.0
       },
@@ -215177,11 +215111,11 @@
       "Name": "go_game_piece_black",
       "Transform": {
         "posX": -20.6000652,
-        "posY": 1.05463278,
+        "posY": 1.05463266,
         "posZ": -14.9546013,
-        "rotX": 7.03271144E-06,
-        "rotY": -6.959847E-05,
-        "rotZ": -6.29549049E-06,
+        "rotX": 1.05132485E-05,
+        "rotY": -7.85995362E-05,
+        "rotZ": -1.04650671E-05,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -215315,12 +215249,12 @@
       "GUID": "302d87",
       "Name": "go_game_piece_black",
       "Transform": {
-        "posX": 27.6648369,
-        "posY": 1.05462849,
+        "posX": 27.664835,
+        "posY": 1.05462861,
         "posZ": -14.90206,
-        "rotX": 5.90739637E-06,
-        "rotY": -3.19425781E-05,
-        "rotZ": -5.905099E-06,
+        "rotX": 7.786695E-06,
+        "rotY": 1.355075E-05,
+        "rotZ": -1.05835516E-05,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -215455,11 +215389,11 @@
       "Name": "go_game_piece_black",
       "Transform": {
         "posX": 26.5540543,
-        "posY": 1.05462861,
+        "posY": 1.05462873,
         "posZ": -14.9181175,
-        "rotX": 5.293661E-06,
-        "rotY": 0.00315829925,
-        "rotZ": -7.40972746E-06,
+        "rotX": 4.83258736E-06,
+        "rotY": 0.00315820612,
+        "rotZ": -5.595665E-06,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -215594,11 +215528,11 @@
       "Name": "go_game_piece_black",
       "Transform": {
         "posX": -21.9006138,
-        "posY": 1.0546329,
+        "posY": 1.05463278,
         "posZ": -14.983923,
-        "rotX": 5.842213E-06,
-        "rotY": -0.00105764,
-        "rotZ": 8.256283E-06,
+        "rotX": 4.57265969E-06,
+        "rotY": -0.00106384966,
+        "rotZ": 1.25636652E-05,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -215732,12 +215666,12 @@
       "GUID": "4e3d59",
       "Name": "go_game_piece_black",
       "Transform": {
-        "posX": 2.219156,
-        "posY": 1.05463076,
-        "posZ": -14.8407345,
-        "rotX": 4.28295243E-06,
+        "posX": 2.2191565,
+        "posY": 1.05463064,
+        "posZ": -14.8407516,
+        "rotX": 7.333286E-06,
         "rotY": 359.980835,
-        "rotZ": -6.58406663E-08,
+        "rotZ": 7.28400073E-06,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -215751,7 +215685,7 @@
         "z": 0.0
       },
       "ColorDiffuse": {
-        "r": 0.226765513,
+        "r": 0.226765335,
         "g": 1.0,
         "b": 0.0
       },
@@ -215871,12 +215805,12 @@
       "GUID": "537d74",
       "Name": "go_game_piece_black",
       "Transform": {
-        "posX": -45.82411,
-        "posY": 1.05463493,
-        "posZ": -15.0072622,
-        "rotX": 5.63591038E-06,
+        "posX": -45.8241119,
+        "posY": 1.054635,
+        "posZ": -15.0072641,
+        "rotX": 4.08626374E-06,
         "rotY": 359.968079,
-        "rotZ": -1.10370038E-05,
+        "rotZ": -1.09809525E-05,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
@@ -216011,7 +215945,7 @@
         "posX": -23.6432266,
         "posY": 1.064773,
         "posZ": 20.8688316,
-        "rotX": 6.068787E-07,
+        "rotX": 6.63307048E-07,
         "rotY": 179.993866,
         "rotZ": 180.0,
         "scaleX": 1.0,
@@ -217808,7 +217742,7 @@
         "posX": 33.9499969,
         "posY": 0.9406965,
         "posZ": 33.0162735,
-        "rotX": -5.037782E-06,
+        "rotX": -5.15327247E-06,
         "rotY": 180.0,
         "rotZ": 180.0,
         "scaleX": 0.7362917,
@@ -218739,9 +218673,9 @@
         "posX": 75.0,
         "posY": 1.17162335,
         "posZ": 21.2500038,
-        "rotX": -6.05792229E-06,
+        "rotX": -6.05792775E-06,
         "rotY": 180.023071,
-        "rotZ": 6.448476E-06,
+        "rotZ": 6.4484816E-06,
         "scaleX": 2.7,
         "scaleY": 1.0,
         "scaleZ": 2.7
@@ -221188,9 +221122,9 @@
       "Name": "Deck",
       "Transform": {
         "posX": -97.9263153,
-        "posY": 0.9888458,
+        "posY": 0.9888459,
         "posZ": 62.4413452,
-        "rotX": -4.1299E-06,
+        "rotX": -5.15617239E-06,
         "rotY": 179.999985,
         "rotZ": 180.0,
         "scaleX": 1.0,
@@ -222520,9 +222454,9 @@
       "Name": "Deck",
       "Transform": {
         "posX": -94.11095,
-        "posY": 0.911820948,
+        "posY": 0.9118209,
         "posZ": 62.6371765,
-        "rotX": -4.97742531E-06,
+        "rotX": -4.91943729E-06,
         "rotY": 179.999985,
         "rotZ": 180.0,
         "scaleX": 1.0,
@@ -222926,14 +222860,14 @@
         "posX": -41.37406,
         "posY": 1.66652918,
         "posZ": 20.72417,
-        "rotX": 6.181421E-07,
+        "rotX": 7.342562E-07,
         "rotY": 179.999954,
         "rotZ": 180.0,
         "scaleX": 1.0,
         "scaleY": 1.0,
         "scaleZ": 1.0
       },
-      "Nickname": "",
+      "Nickname": "Main Deck",
       "Description": "",
       "GMNotes": "",
       "AltLookAngle": {
@@ -231734,7 +231668,7 @@
         "posX": -35.19034,
         "posY": 1.14661252,
         "posZ": 20.8298569,
-        "rotX": 7.3861213E-07,
+        "rotX": 7.121873E-07,
         "rotY": 179.999969,
         "rotZ": 180.0,
         "scaleX": 1.0,
@@ -233506,6 +233440,111 @@
           "XmlUI": ""
         }
       ]
+    },
+    {
+      "GUID": "57ab21",
+      "Name": "Custom_PDF",
+      "Transform": {
+        "posX": -82.7191544,
+        "posY": 0.871638656,
+        "posZ": 3.26000023,
+        "rotX": -5.01398472E-06,
+        "rotY": 180.012726,
+        "rotZ": 5.02244575E-06,
+        "scaleX": 5.877229,
+        "scaleY": 1.0,
+        "scaleZ": 5.877229
+      },
+      "Nickname": "",
+      "Description": "",
+      "GMNotes": "",
+      "AltLookAngle": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "ColorDiffuse": {
+        "r": 0.0,
+        "g": 0.0,
+        "b": 0.0
+      },
+      "LayoutGroupSortIndex": 0,
+      "Value": 0,
+      "Locked": true,
+      "Grid": true,
+      "Snap": true,
+      "IgnoreFoW": false,
+      "MeasureMovement": false,
+      "DragSelectable": true,
+      "Autoraise": true,
+      "Sticky": true,
+      "Tooltip": true,
+      "GridProjection": false,
+      "HideWhenFaceDown": false,
+      "Hands": false,
+      "CustomPDF": {
+        "PDFUrl": "https://steamusercontent-a.akamaihd.net/ugc/16566848052154660872/EAF989875483DD1733D2219A90D0035EF648A9F8/",
+        "PDFPassword": "",
+        "PDFPage": 0,
+        "PDFPageOffset": 0
+      },
+      "LuaScript": "",
+      "LuaScriptState": "",
+      "XmlUI": ""
+    },
+    {
+      "GUID": "d649d9",
+      "Name": "3DText",
+      "Transform": {
+        "posX": -0.196960449,
+        "posY": 0.961148143,
+        "posZ": 45.49771,
+        "rotX": 90.0,
+        "rotY": 4.716477E-09,
+        "rotZ": 0.0,
+        "scaleX": 1.0,
+        "scaleY": 1.0,
+        "scaleZ": 1.0
+      },
+      "Nickname": "",
+      "Description": "",
+      "GMNotes": "",
+      "AltLookAngle": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "ColorDiffuse": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0
+      },
+      "LayoutGroupSortIndex": 0,
+      "Value": 0,
+      "Locked": true,
+      "Grid": true,
+      "Snap": true,
+      "IgnoreFoW": false,
+      "MeasureMovement": false,
+      "DragSelectable": true,
+      "Autoraise": true,
+      "Sticky": true,
+      "Tooltip": true,
+      "GridProjection": false,
+      "HideWhenFaceDown": false,
+      "Hands": false,
+      "Text": {
+        "Text": "JOIN THE DISCORD!\nhttps://discord.gg/gpaZykubCJ",
+        "colorstate": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0
+        },
+        "fontSize": 150
+      },
+      "LuaScript": "",
+      "LuaScriptState": "",
+      "XmlUI": ""
     }
   ]
 }

@@ -808,9 +808,9 @@ function setUpEncounter(params)
     params[2].destruct()
     if (locationEnemies == true) then
         dealIntentionsButton = getObjectFromGUID("5a4614")
-        dealIntentionsButton.call('dealIntentions')
-        Wait.frames(function() globalReset() end,waitFrameCount)
-        Wait.frames(function() globalTurnStart() end,waitFrameCount)
+        --dealIntentionsButton.call('dealIntentions')
+        Wait.frames(function() globalReset() end,120)
+        Wait.frames(function() globalTurnStart() end,120)
     end
 end
 
