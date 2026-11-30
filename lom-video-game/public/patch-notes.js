@@ -1,4 +1,11 @@
 export const patchNotes = [
+  {version:'1.49', notes:[
+    'Hover or focus a rank’s damage badge to see the attackers and modifiers. Dragging a hero forecasts damage in the new rank.',
+    'Routine events appear on the board. Transformations and new Relics still show card art in the center.',
+    'Virtues show eligible deck sections and let you preview upgrades and permanent removals.',
+    'Use Ping to mark an enemy, rank, or reward pair in solo and co-op.',
+    'Enter an optional adventure seed. Run History keeps a recap with your route, rewards, final decks, and seed.'
+  ]},
   {version:'1.48', notes:['Relics with a Lose action show Inspect, Activate, and Lose in thirds on the card. Combat card action overlays let the artwork show through.']},
   {version:'1.47', notes:['Hero selection and reward highlights use colors matched to the 2027 card frames, including Pathfinder brown and Crow teal.']},
   {version:'1.46', notes:['Main Deck and Relic Deck previews are available from the top bar during adventure setup and in the online lobby.']},

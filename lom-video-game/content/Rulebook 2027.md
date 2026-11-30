@@ -449,6 +449,8 @@ Claim your two paired cards first. Resolve these effects and the region bonus in
 | **Improve** | Upgrade an upgradeable card to its next tier, or flip your Heroic Energy to upgrade it. Core tiers advance I → II → III → IV. |
 | **Refine** | Permanently remove a card from your deck. |
 
+Core cards can be upgraded with Improve. They cannot be permanently removed with Refine or replaced with Alter.
+
 Set permanently removed starter cards aside. Put removed or unchosen Main Deck and Relic cards in their respective discard piles. Losses during combat return when combat ends. A card permanently removed by a Virtue stays out of the hero’s deck.
 
 **Add example.** In a six-player game, the region bonus gives each hero one Add. One hero also selected Add in Rewards, so the party gains seven cards. Choose together who receives the six revealed cards and who draws the seventh card blind.

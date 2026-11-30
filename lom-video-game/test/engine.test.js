@@ -714,7 +714,7 @@ test('incoming damage totals attacks by rank without consuming tokens or changin
   const state = encounterFixture('thetwins','UWL3');
   const [first,second] = state.combat.enemies;
   first.intentions = [0,0];
-  first.tokens = {keen:1,strength:1};
+  first.tokens = {keen:1,strength:1,blind:1};
   second.intentions = [1,1];
   second.tokens = {weak:1};
   state.combat.location.intentions = [2];
@@ -724,6 +724,12 @@ test('incoming damage totals attacks by rank without consuming tokens or changin
   assert.deepEqual(intentionAttackValues(state,second),[1,3]);
   assert.deepEqual(intentionAttackValues(state,state.combat.location),[3]);
   assert.deepEqual(incomingDamage(state),[{attacks:2,damage:6},{attacks:2,damage:4},{attacks:1,damage:3}]);
+  const [front,middle,back]=incomingDamage(state,{details:true,move:{hero:0,slot:1}});
+  assert.equal(front.sources[0].blind,true);
+  assert.equal(front.sources[1].blind,false);
+  assert.equal(middle.sources[0].block,true);
+  assert.equal(middle.damage,2);
+  assert.equal(back.sources[0].id,'location');
   assert.deepEqual(state,original);
 });
 

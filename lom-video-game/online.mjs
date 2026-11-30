@@ -1,8 +1,9 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRun, dispatch, curseCardsRemaining } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
+import { parseSeed, summarizeRun } from './public/run-history.js';
 
 const cookieName = 'myria_session';
 const guestCookie = 'myria_guest';
@@ -35,7 +36,7 @@ async function readBody(request) {
 function project(run,seat,developer) {
   if (!run) return null;
   const view=structuredClone(run);
-  delete view.seed;
+  if (!terminal.has(run.phase)) delete view.seed;
   delete view.random;
   view.curseCount=curseCardsRemaining(run);
   if (!developer) {
@@ -256,7 +257,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       rooms:Object.values(data.rooms).filter(candidate=>!isClosed(candidate)&&candidate.seats.some(player=>player.user===user))
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
       room:room&&{
-        id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,undoAvailable:developer&&Boolean(room.previous),
+        id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,
+        ping:room.ping,undoAvailable:developer&&Boolean(room.previous),
         players:room.seats.map(player=>{
           const {user:owner,username,...visible}=player;
           const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?
@@ -265,6 +267,32 @@ export function createOnlineService({directory,origin,developers='',developerPas
         }),run:project(room.run,seat,developer)
       }
     };
+  }
+  function runHistory(user) {
+    const results=[];
+    const add=(run,seats)=>{
+      const seat=seats.findIndex(player=>player.user===user);
+      if (seat!==-1 && terminal.has(run?.phase)) results.push(summarizeRun(run,'online',run.phase,seat));
+    };
+    for (const room of Object.values(data.rooms)) add(room.run,room.seats);
+    const completed=resolve(directory,'completed');
+    for (const file of existsSync(completed)?readdirSync(completed):[]) {
+      if (!/^[\w-]{12}-\d+\.json$/.test(file)) continue;
+      const archive=JSON.parse(readFileSync(resolve(completed,file),'utf8'));
+      add(archive.run,archive.players);
+    }
+    return results.sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,50);
+  }
+  function ping(room,seat,target) {
+    const run=room.run;
+    const destination=typeof target==='string'&&target;
+    const rank=/^rank:([0-5])$/.exec(destination);
+    const reward=/^reward:([01]),([0-5])$/.exec(destination);
+    const combat=run?.phase==='combat';
+    const enemy=combat&&destination&&run.combat.enemies.some(foe=>foe.hp!==0&&destination==='target:'+foe.id);
+    check(enemy || combat&&rank&&Number(rank[1])<Math.max(3,room.seats.length) ||
+      run?.phase==='rewards'&&!run.reward.locked&&reward,400,'Choose a visible enemy, rank, or reward pair.');
+    room.ping={id:(room.ping?.id??0)+1,seat,target,phase:run.phase,depth:run.depth,round:run.combat?.round,at:Date.now()};
   }
   function act(room,seat,developer,input) {
     check(obj(input)&&typeof input.type==='string',400,'Choose a game action.');
@@ -397,7 +425,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           commit();
           return send(hosted?200:201,answer(login,room));
         }
-        const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|close|action)$/.exec(path);
+        const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|close|action|ping)$/.exec(path);
         check(match,404,'Room endpoint not found.');
         const [,id,operation]=match;
         let member=login??guestSession(request);
@@ -424,6 +452,12 @@ export function createOnlineService({directory,origin,developers='',developerPas
         } else {
           check(seat!==-1,403,'Join the room first.');
           check(payload.revision===room.revision,409,'The room has updated. Try that action again.');
+          if (operation==='ping') {
+            check(!room.ping||room.ping.seat!==seat||Date.now()-room.ping.at>=500,429,'Wait a moment before pinging again.');
+            ping(room,seat,payload.target);
+            commit();
+            return send(200,answer(member,room));
+          }
           if (operation==='close') {
             check(seat===0,403,'Only the host can close the lobby.');
             check(!room.run,409,'This adventure has already started.');
@@ -458,7 +492,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
             check(seat===0,403,'Only the host can begin the adventure.');
             check(!room.run,409,'This adventure has already started.');
             check(room.seats.every(player=>lobbySeatReady(room,player)),409,'Wait for every player to confirm their hero.');
-            room.run=createRun(room.seats,randomBytes(4).readUInt32LE());
+            let seed;
+            try { seed=parseSeed(payload.seed); } catch (error) { fail(400,error.message); }
+            room.run=createRun(room.seats,seed??randomBytes(4).readUInt32LE());
             room.run.elapsedMs=0;
             room.run.startedAt=Date.now();
             room.capacity=room.seats.length;
@@ -477,6 +513,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const login=session(request);
       const member=login??guestSession(request);
       if (path==='/session') return send(200,member?answer(member):{user:null,rooms:[]});
+      if (path==='/history') return send(200,{runs:member?runHistory(member.user):[]});
       if (path==='/accounts') {
         check(login,401,'Sign in to manage your account.');
         check(isDeveloper(login),403,'Developer access is required.');
@@ -488,7 +525,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(room,404,'That invite room could not be found.');
       check(room.seats.some(player=>player.user===member.user),403,'Join the room first.');
       check(!isClosed(room),410,'The host closed this lobby.');
-      if (url.searchParams.get('revision')===String(room.revision)) return response.writeHead(204).end();
+      if (url.searchParams.get('revision')===String(room.revision)&&
+        (!url.searchParams.has('ping')||url.searchParams.get('ping')===String(room.ping?.id??0))) return response.writeHead(204).end();
       return send(200,answer(member,room));
     } catch (error) {
       if (error.status) return send(error.status,{error:error.message});

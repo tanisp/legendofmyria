@@ -14,8 +14,11 @@ export function energyArt(id, upgraded = false) {
 export const actorArt = (state, actor) => actor.kind ? enemyArt(actor.kind) :
   actor.id === 'location' ? printed(locations[state.node.location]) : {name:heroes[actor.id].name,image:'/assets/hero-mat/'+actor.id};
 export const tokenArt = token => ({name:token,image:'/assets/token/'+token});
-export function visual(state, label, art, kind = 'action') {
+export function visual(state, label, art, kind = 'action', anchor) {
   state.visualSerial = (state.visualSerial ?? 0) + 1;
-  (state.visualEvents ??= []).push({id:state.visualSerial, phase:state.phase, label, art:art.filter(Boolean), kind});
+  (state.visualEvents ??= []).push({
+    id:state.visualSerial, phase:state.phase, label, art:art.filter(Boolean), kind, ...(anchor?{anchor}:{})
+  });
+  if (state.log[0]?.replace(/\.$/,'')!==label) state.log.unshift(label+'.');
   if (state.visualEvents.length > 80) state.visualEvents.shift();
 }

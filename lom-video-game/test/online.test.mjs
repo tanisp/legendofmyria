@@ -61,9 +61,18 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal((await outsider(path)).room.players[2].confirmed,true);
     await post(outsider,'leave',{});
     assert.equal((await host(path)).room.players.length,2);
-    room=await post(host,'start',{});
+    await post(host,'start',{seed:'4294967296'},400);
+    room=await post(host,'start',{seed:'42'});
     await outsider(path+'/join',{},409);
     assert.equal(room.run.phase,'rewards');
+    assert.equal(room.run.seed,undefined);
+    const pinged=await post(guest,'ping',{target:'reward:0,5'});
+    assert.equal(pinged.revision,room.revision);
+    assert.deepEqual(pinged.run.reward.picks,room.run.reward.picks);
+    assert.equal((await host(path+`?revision=${room.revision}&ping=0`)).room.ping.seat,1);
+    await host(path+`?revision=${room.revision}&ping=${pinged.ping.id}`,undefined,204);
+    await post(host,'ping',{target:'rank:0'},400);
+    await outsider(path+'/ping',{revision:room.revision,target:'reward:0,0'},403);
     await act(host,{type:'debug',action:'reroll-rewards'},403);
     await act(host,{type:'undo'},403);
     assert.equal(room.run.route[0][0].encounter,undefined);
@@ -145,7 +154,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     }
     await devRoom(guest,'hero',{id:'adept',mentor:'tidecaller'});
     await devRoom(developer,'hero',{id:'shifter',mentor:'lightbringer'});
-    await devRoom(guest,'start');
+    await devRoom(guest,'start',{seed:'0'});
     const edited=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'reroll-rewards'}});
     assert.equal(edited.undoAvailable,true);
     assert.equal(edited.run.log[0],'Rerolled Rewards.');
@@ -157,11 +166,19 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     });
     const finished=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'win'}});
     assert.equal(finished.run.phase,'victory');
+    assert.equal(finished.run.seed,0);
+    const completed=(await guest('/history')).runs;
+    assert.equal(completed[0].seed,0);
+    assert.equal(completed[0].outcome,'victory');
+    assert.ok(completed[0].party[0].abilities.length);
+    assert.equal(completed[0].party[1].abilities,undefined);
+    assert.deepEqual((await host('/history')).runs,[]);
     const fresh=(await guest('/rooms',{capacity:2})).room;
     assert.equal(fresh.id,elevated.id);
     assert.equal(fresh.run,null);
     const archive=JSON.parse(await readFile(join(directory,'completed',fresh.id+'-'+finished.revision+'.json'),'utf8'));
     assert.equal(archive.run.phase,'victory');
+    assert.deepEqual((await guest('/history')).runs,completed);
     const managed=client(), newPassword='new-fixture-password';
     await host('/accounts',undefined,403);
     await host('/accounts',{action:'create',kind:'player',username:'managed',displayName:'',password},403);

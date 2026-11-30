@@ -107,7 +107,7 @@ export function createEffects(api) {
       const recipient = battle.heroes[who], previous = tokenCount(recipient,token);
       addToken(recipient,token,amount);
       const added = tokenCount(recipient,token) - previous;
-      if (added>0) visual(state, `${heroes[state.party[who].id].name} gained ${added} ${token}`, [tokenArt(token)]);
+      if (added>0) visual(state, `${heroes[state.party[who].id].name} gained ${added} ${token}`, [tokenArt(token)],'action','hero:'+who);
       if (token==='stealth'&&amount&&battle.heroes[who].played.some(entry=>entry.id==='SH02')) addToken(battle.heroes[who],'keen',1);
     };
     const pay=(resource)=>{
@@ -132,7 +132,7 @@ export function createEffects(api) {
         break;
       case 'pay':
         if (pay(a)) {
-          visual(state, `${heroes[hero.id].name} spent ${a}`, [tokenArt(a)]);
+          visual(state, `${heroes[hero.id].name} spent ${a}`, [tokenArt(a)],'action','hero:'+context.hero);
           if ((a==='power'||a==='mark') && actor.played.some(entry=>entry.id==='LB02')) more([['heal',1]]);
         }
         break;
@@ -144,7 +144,7 @@ export function createEffects(api) {
           const previous = tokenCount(foe,a);
           addToken(foe,a,val(b));
           const added = tokenCount(foe,a) - previous;
-          if (added>0) visual(state, `${namedTarget(foe)} gained ${added} ${a}`, [actorArt(state,foe),tokenArt(a)]);
+          if (added>0) visual(state, `${namedTarget(foe)} gained ${added} ${a}`, [actorArt(state,foe),tokenArt(a)],'action','target:'+foe.id);
         }
         break;
       }
@@ -162,7 +162,7 @@ export function createEffects(api) {
         for(const who of friendlyScope(state,context,b)) if(state.party[who].hp>0) {
           const recipient = state.party[who], previous = recipient.hp;
           recipient.hp=Math.min(10,recipient.hp+val(a));
-          if (recipient.hp>previous) visual(state, `${heroes[recipient.id].name} recovered ${recipient.hp-previous} HP`, [actorArt(state,recipient)]);
+          if (recipient.hp>previous) visual(state, `${heroes[recipient.id].name} recovered ${recipient.hp-previous} HP`, [actorArt(state,recipient)],'action','hero:'+state.party.indexOf(recipient));
         }
         if(val(a)>0) {
           actor.healed=true;
