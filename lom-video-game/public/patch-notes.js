@@ -1,4 +1,9 @@
 export const patchNotes = [
+  {version:'1.51', notes:[
+    'Stats & History replaces Run History with a dedicated screen and illustrated run recaps.',
+    'New adventures record draft offers and passes, Virtue changes, fight damage, card and Relic use, campfire timing, and difficulty results.',
+    'Filter and sort aggregate stats or export a run or filtered sample as JSON for playtesting.'
+  ]},
   {version:'1.50', notes:[
     'Press Tab to enter Ping mode. Change the shortcut in Settings under Keybinds.',
     'The GitHub release includes a downloadable offline game with its card art, maps, boards, and 2027 rulebook.'

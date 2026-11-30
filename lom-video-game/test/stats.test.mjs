@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability } from '../public/engine.js';
+import { summarizeRun } from '../public/run-history.js';
+
+test('run stats preserve draft passes, Virtue targets, fight results, and actual damage', () => {
+  let run=createRun([{id:'reaver',mentor:'shifter'}],20271130,'1.51');
+  const act=(type,data={},elapsedMs=0)=>{
+    run=dispatch(run,{type,hero:0,...data},{allowDebug:true,elapsedMs});
+  };
+  const data=()=>run.stats.detail;
+  act('pick',{row:0,col:5}); act('pick',{row:1,col:2}); act('claim');
+  const draft=data().drafts[0];
+  assert.equal(draft.pairs.flat().filter(pair=>pair.seat===0).length,2);
+  assert.equal(draft.pairs.flat().filter(pair=>pair.seat===null).length,10);
+  act('resolve-reward',{task:0,option:'e-0'});
+  act('resolve-reward',{task:0,option:'e-1'});
+  assert.deepEqual(data().virtues[0].before,{type:'heroic',id:'reaver'});
+  assert.deepEqual(data().virtues[0].after,{type:'heroic',id:'reaver',upgraded:true});
+  act('continue'); act('confirm-formation'); act('reveal-map');
+  const node=availableNodes(run)[0];
+  act('travel',{id:node.id},4000);
+  const play=run.combat.heroes[0].hand.find(card=>card.id==='strike'&&!playability(run,0,card));
+  const target=combatTargets(run,0,describeCard(play),play.id)[0];
+  act('play',{key:play.key,target},6000);
+  assert.equal(data().fights[0].cards.find(card=>card.id==='strike').played,1);
+  assert.equal(data().fights[0].cards.find(card=>card.id==='strike').damage,1);
+  run.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
+  act('end',{},9500);
+  while (run.combat?.prompt) {
+    const skip=run.combat.prompt.choices.findIndex(choice=>choice[0]==='Skip');
+    act('choose-effect',{option:Math.max(0,skip)},9500);
+  }
+  assert.ok(data().fights[0].sources.some(source=>source.type==='enemy'&&source.damage>0));
+  assert.equal(data().fights[0].sources.reduce((sum,source)=>sum+source.damage,0),data().fights[0].party[0].damage);
+  act('debug',{action:'win'},15000);
+  assert.equal(data().fights[0].result,'won');
+  assert.equal(data().fights[0].durationMs,11000);
+  assert.equal(data().assisted,true);
+  act('campfire',{},15500);
+  assert.deepEqual(data().campfires[0].after,[10]);
+  assert.equal(data().campfires[0].encounter,node.encounter);
+  const summary=summarizeRun(run,'offline','abandoned');
+  assert.equal(summary.detail.build,'1.51');
+  assert.equal(summary.detail.fights[0].alternatives.length,2);
+  assert.deepEqual(summary.detail.virtues,data().virtues);
+});

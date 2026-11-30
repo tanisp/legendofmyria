@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFile
 import { resolve } from 'node:path';
 import { createRun, dispatch, curseCardsRemaining } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
-import { parseSeed, summarizeRun } from './public/run-history.js';
+import { historyDetail, parseSeed, summarizeRun } from './public/run-history.js';
+import { patchNotes } from './public/patch-notes.js';
 
 const cookieName = 'myria_session';
 const guestCookie = 'myria_guest';
@@ -37,6 +38,10 @@ function project(run,seat,developer) {
   if (!run) return null;
   const view=structuredClone(run);
   if (!terminal.has(run.phase)) delete view.seed;
+  if (view.stats?.detail) {
+    if (terminal.has(run.phase)) view.stats.detail=historyDetail(run,seat);
+    else delete view.stats.detail;
+  }
   delete view.random;
   view.curseCount=curseCardsRemaining(run);
   if (!developer) {
@@ -268,7 +273,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       }
     };
   }
-  function runHistory(user) {
+  function runHistory(user,offset) {
     const results=[];
     const add=(run,seats)=>{
       const seat=seats.findIndex(player=>player.user===user);
@@ -281,7 +286,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const archive=JSON.parse(readFileSync(resolve(completed,file),'utf8'));
       add(archive.run,archive.players);
     }
-    return results.sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,50);
+    results.sort((a,b)=>b.finishedAt-a.finishedAt||a.id.localeCompare(b.id));
+    return {runs:results.slice(offset,offset+50),next:results.length>offset+50?offset+50:null};
   }
   function ping(room,seat,target) {
     const run=room.run;
@@ -310,10 +316,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const required=combat?state.party.map((hero,index)=>hero.hp>0?index:-1).filter(index=>index!==-1):[];
     let ready=[...room.ready];
     let next=state;
+    const elapsedMs=state.startedAt?Math.max(0,Date.now()-state.startedAt):undefined;
     if (type==='end') {
       check(combat&&!state.combat.prompt&&required.includes(seat),409,'That hero cannot ready right now.');
       ready=ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat];
-      if (required.every(index=>ready.includes(index))) next=dispatch(state,{type:'end'});
+      if (required.every(index=>ready.includes(index))) next=dispatch(state,{type:'end'},{elapsedMs});
     } else if (type==='undo') {
       check(room.previous,409,'There is no action to undo.');
       next=room.previous;
@@ -321,7 +328,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     } else {
       check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');
       if (combat&&seatActions.has(type)) check(!ready.includes(seat),409,'Unready your hero before acting.');
-      next=dispatch(state,admin ? input : {...input,hero:seat},{allowDebug:developer});
+      next=dispatch(state,admin ? input : {...input,hero:seat},{allowDebug:developer,elapsedMs});
     }
     if (next!==state) {
       if (type==='end'||type==='undo'||next.phase!==state.phase||next.combat?.round!==state.combat?.round) ready=[];
@@ -494,7 +501,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
             check(room.seats.every(player=>lobbySeatReady(room,player)),409,'Wait for every player to confirm their hero.');
             let seed;
             try { seed=parseSeed(payload.seed); } catch (error) { fail(400,error.message); }
-            room.run=createRun(room.seats,seed??randomBytes(4).readUInt32LE());
+            room.run=createRun(room.seats,seed??randomBytes(4).readUInt32LE(),patchNotes[0].version);
             room.run.elapsedMs=0;
             room.run.startedAt=Date.now();
             room.capacity=room.seats.length;
@@ -513,7 +520,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const login=session(request);
       const member=login??guestSession(request);
       if (path==='/session') return send(200,member?answer(member):{user:null,rooms:[]});
-      if (path==='/history') return send(200,{runs:member?runHistory(member.user):[]});
+      if (path==='/history') {
+        const offset=Number(url.searchParams.get('offset')??0);
+        check(Number.isSafeInteger(offset)&&offset>=0,400,'Invalid history offset.');
+        return send(200,member?runHistory(member.user,offset):{runs:[],next:null});
+      }
       if (path==='/accounts') {
         check(login,401,'Sign in to manage your account.');
         check(isDeveloper(login),403,'Developer access is required.');

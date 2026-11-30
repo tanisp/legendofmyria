@@ -1,16 +1,18 @@
 import { debugPanel } from './debug-panel.js';
 import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.50';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.50';
-import { patchNotes } from './patch-notes.js?v=1.50';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.50';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.51';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.51';
+import { patchNotes } from './patch-notes.js?v=1.51';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.51';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.51';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.51';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.50';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.51';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.50';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.51';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -64,8 +66,15 @@ let playerCount = 1;
 let adventureMode=null;
 let adventureSeed='';
 let remoteRuns=[];
+let localRuns=[];
 let historyLoading=false;
 let historyError='';
+let historyRequest=0;
+let historyTab='runs';
+let selectedRun=null;
+let currentRunRecap=null;
+let statsOrder={sortKind:'',sort:'',ascending:false};
+let statsFilter={sample:'all'};
 let setupSeat = 0;
 let deckHero = 0;
 let sharedDeck = 'main';
@@ -172,7 +181,7 @@ function menu() {
           ${resume ? button(`Continue${offlineDownload?'':' Offline'} <small>${escape(place)} · ${screenName(state.phase)}</small>`, 'resume') : ''}
           ${onlineSave?button('Continue Online '+more,'online-resume'):''}
           ${offlineDownload?'':button('Join Adventure '+more,'online-enter',{css:'online-entry'})}
-          ${button('Run History','run-history')}
+          ${button('Stats &amp; History','stats-history')}
           ${button('Rulebook', 'rulebook')}
           ${button('Settings', 'settings')}
         </div>
@@ -354,7 +363,7 @@ function top() {
   return `<header class="top ${screen==='run'?'top-run':''}"><div class="top-inner">
     <div class="top-brand">
       ${button('<span class="brand-gem">◆</span><span>Legend of Myria</span>', 'menu', {css:'brand',label:'Return to Main Menu',tooltip:'Main Menu'})}
-      ${screen==='run'?versionButton(false,'Patch Notes'):''}
+      ${screen==='run'||screen==='stats'?versionButton(false,'Patch Notes'):''}
     </div>
     ${battle?`<div class="phase-title">
       <h1 tabindex="-1">${escape(encounter.name)}</h1>
@@ -363,8 +372,8 @@ function top() {
         <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':'Choose one top pair and one bottom pair.'}</p></div>`:
       formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
-      `<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
-    ${sharedDeckTrackers()}
+      screen==='stats'?'':`<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
+    ${screen==='stats'?'':sharedDeckTrackers()}
     <div class="tools">
       ${screen==='run'?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
       ${screen==='run'?toolbarButton('decks','deck','Decks'):''}
@@ -1049,8 +1058,12 @@ const historyKey = () => `${offlineSaveKey(offlineOwner)}:history`;
 const savedRuns = () => read(historyKey()) ?? [];
 function recordOfflineRun(run,outcome=run.phase) {
   const entry=summarizeRun(run,'offline',outcome);
-  const saved=savedRuns();
-  localStorage.setItem(historyKey(),JSON.stringify([entry,...saved.filter(old=>old.id!==entry.id)].slice(0,50)));
+  const key=historyKey(), owner=offlineOwner;
+  return storeRun(owner,entry).catch(()=>{
+    const saved=read(key)??[];
+    try { localStorage.setItem(key,JSON.stringify([entry,...saved.filter(old=>old.id!==entry.id)])); }
+    catch { historyError='Browser storage could not save this recap.'; }
+  });
 }
 
 function recap(entry,expanded=false) {
@@ -1068,25 +1081,76 @@ function recap(entry,expanded=false) {
       <p><b>Cleared</b> · ${escape(entry.route.join(' → ')||'No encounters')}${entry.lastEncounter&&entry.outcome!=='victory'?` · Last encounter: ${escape(entry.lastEncounter)}`:''}</p>
       ${entry.party.map(hero=>`<section><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
         <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Normal'}</p>
-        ${deck('Heroic Energy',hero.heroic)}${deck('Ability Deck',hero.abilities)}${deck('Energy Deck',hero.energy)}</section>`).join('')}
-      ${entry.rewards.length?`<h3>Rewards</h3><ul>${entry.rewards.map(line=>`<li>${escape(line)}</li>`).join('')}</ul>`:''}
+        ${entry.detail?'':deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</section>`).join('')}
+      ${!entry.detail&&entry.rewards.length?`<h3>Rewards</h3><ul>${entry.rewards.map(line=>`<li>${escape(line)}</li>`).join('')}</ul>`:''}
     </div></details>`;
 }
 
-async function openRunHistory() {
-  if (!inRoom()&&terminalRun(state)) {
-    try { recordOfflineRun(state); } catch {}
+function historyRuns() {
+  const records=new Map([...savedRuns(),...localRuns,...remoteRuns,...(currentRunRecap?[currentRunRecap]:[])]
+    .map(run=>[run.mode+':'+run.id,run]));
+  return [...records.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
+}
+
+function statsScreen() {
+  const runs=historyRuns();
+  return statsView({runs,filter:statsFilter,tab:historyTab,selected:runs.find(run=>run.mode+':'+run.id===selectedRun),
+    recap,loading:historyLoading,error:historyError,...statsOrder,button,escape,
+    preview:(art,css)=>artButton(art,'inspect-art',{label:'Inspect '+art.name,css,lazy:true})});
+}
+
+async function openStatsHistory({keepSelection=false,fromResult=false}={}) {
+  const request=++historyRequest;
+  const onlineRun=inRoom();
+  const completed=terminalRun(state)?state:null;
+  if (fromResult&&completed) {
+    currentRunRecap=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?activeHero:null);
+    selectedRun=currentRunRecap.mode+':'+currentRunRecap.id;
+  } else if (!keepSelection) {
+    currentRunRecap=null;
+    selectedRun=null;
+    historyTab='runs';
   }
-  panel='run-history';
+  const pendingSave=!onlineRun&&completed?recordOfflineRun(completed):null;
+  if (onlineRun) leaveRoomView();
+  screen='stats';
+  panel=null;
   historyError='';
+  localRuns=[];
   remoteRuns=[];
-  historyLoading=!offlineDownload;
-  render();
-  if (offlineDownload) return;
-  try { remoteRuns=(await onlineRequest('history')).runs; }
-  catch { historyError='Online run history is unavailable.'; }
+  historyLoading=true;
+  render({focusHeading:!keepSelection});
+  const getRemote=async()=>{
+    const runs=[];
+    if (!offlineDownload) {
+      let offset=0;
+      do {
+        const page=await onlineRequest('history?offset='+offset);
+        runs.push(...page.runs);
+        offset=page.next??null;
+      } while (offset!==null&&request===historyRequest&&screen==='stats');
+    }
+    return runs;
+  };
+  await pendingSave;
+  const [offline,online]=await Promise.allSettled([loadStoredRuns(offlineOwner),getRemote()]);
+  if (request!==historyRequest||screen!=='stats') return;
+  if (offline.status==='fulfilled') localRuns=offline.value;
+  if (online.status==='fulfilled') remoteRuns=online.value;
+  else historyError='Online history is unavailable. Local records are still shown.';
   historyLoading=false;
-  if (panel==='run-history') render();
+  render();
+}
+
+function exportStats() {
+  const records=historyRuns();
+  const runs=selectedRun?records.filter(run=>run.mode+':'+run.id===selectedRun):filterRuns(records,statsFilter);
+  const blob=new Blob([JSON.stringify({schema:1,exportedAt:new Date().toISOString(),runs},null,2)],{type:'application/json'});
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download='Myria-'+(selectedRun?'run-'+(runs[0]?.seed??'recap'):'stats')+'.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 
 function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
@@ -1135,7 +1199,6 @@ function closePanel() {
   if (action==='pile') root.querySelector(`[data-act="view-pile"][data-val="${pileView}:${pileHero}"]`)?.focus({preventScroll:true});
   if (action==='travel') root.querySelector(`[data-act="prompt-travel"][data-val="${focusedNode}"]`)?.focus({preventScroll:true});
   if (action==='rulebook') root.querySelector('[data-act="rulebook"]')?.focus({preventScroll:true});
-  if (['run-history','run-recap'].includes(action)) root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
   if (action==='account') {
     const opener=online.user?'online-settings':accountMode==='register'?'online-register':'online-account';
     root.querySelector(`[data-act="${opener}"]`)?.focus({preventScroll:true});
@@ -1164,16 +1227,6 @@ function dialog() {
     title = '2027 Rulebook';
     panelClass = 'large-dialog rulebook-panel';
     body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}?v=${betaVersion}" title="Legend of Myria 2027 Rulebook"></iframe>`;
-  } else if (panel==='run-history'||panel==='run-recap') {
-    const current=panel==='run-recap';
-    title=current?'Run Recap':'Run History';
-    panelClass='large-dialog history-panel';
-    const runs=current?[summarizeRun(state,inRoom()?'online':'offline',state.phase,inRoom()?activeHero:null)]:
-      [...savedRuns(),...(remoteRuns??[])].sort((a,b)=>b.finishedAt-a.finishedAt);
-    body=runs.map(entry=>recap(entry,current)).join('')+
-      (!current&&historyLoading?'<p role="status">Loading online runs…</p>':'')+
-      (!current&&historyError?`<p class="sub">${escape(historyError)}</p>`:'')+
-      (!runs.length&&!historyLoading?'<p>Completed runs and replaced offline runs appear here.</p>':'');
   } else if (panel === 'patch-notes') {
     title = 'Patch Notes';
     panelClass = 'large-dialog patch-notes-panel';
@@ -1276,7 +1329,7 @@ function render(options = {}) {
   if (heroId) root.style.setProperty('--hero-color',heroColors[heroId]);
   else root.style.removeProperty('--hero-color');
   root.classList.toggle('title-backdrop',screen==='menu');
-  const body = screen === 'menu' ? menu() : screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
+  const body = screen === 'menu' ? menu() : screen==='stats'?statsScreen(): screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
     : state.phase === 'rewards' ? rewardScreen() : state.phase === 'map' ? routeScreen() : state.phase === 'formation' ? formationScreen()
     : state.phase === 'combat' ? battlefield() : resultScreen();
   root.innerHTML = `${screen !== 'menu' ? top() : ''}
@@ -1368,7 +1421,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode
+      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,selectedRun,statsFilter,statsOrder
     }));
   } catch {}
 }
@@ -1380,6 +1433,14 @@ function restoreView() {
     return;
   }
   adventureSeed=typeof view.adventureSeed==='string'?view.adventureSeed:'';
+  if (view.screen==='stats'||view.panel==='run-history') {
+    screen='stats';
+    historyTab=Object.hasOwn(statsTabs,view.historyTab)?view.historyTab:'runs';
+    selectedRun=typeof view.selectedRun==='string'?view.selectedRun:null;
+    statsFilter=view.statsFilter??statsFilter;
+    statsOrder=view.statsOrder??statsOrder;
+    return;
+  }
   if (view.room) return;
   if (['players','setup'].includes(view.screen)) {
     screen = view.screen;
@@ -1414,8 +1475,6 @@ function restoreView() {
   if (state.reward?.locked && state.reward.tasks[activeHero]?.[view.selectedTask]) selectedTask = view.selectedTask;
   if (view.panel==='deck') {
     deckHero = Number.isInteger(view.deckHero) && state.party[view.deckHero] ? view.deckHero : activeHero;
-    panel = view.panel;
-  } else if (view.panel==='run-recap'&&terminalRun(state)) {
     panel = view.panel;
   } else if (view.panel==='pile' && state.combat?.heroes[view.pileHero] && Object.hasOwn(combatPiles,view.pileView)) {
     pileView = view.pileView;
@@ -1639,6 +1698,7 @@ function outsideDialog(event, dialog) {
 
 function apply(command) {
   if (inRoom()) return changeRoom('action',{command});
+  checkpointRunClock();
   const before = state.phase;
   const jumping = command.type==='debug' && command.action==='jump-encounter';
   const previous = state;
@@ -1692,6 +1752,7 @@ function undo() {
   const elapsedMs = state.elapsedMs;
   if (terminalRun(state)) {
     const id=summarizeRun(state,'offline').id;
+    removeStoredRun(offlineOwner,id).catch(()=>{});
     try { localStorage.setItem(historyKey(),JSON.stringify(savedRuns().filter(entry=>entry.id!==id))); } catch {}
   }
   state = undoHistory.pop();
@@ -1745,8 +1806,22 @@ root.addEventListener('click', event => {
       panel=null;
       return render({focusHeading:true});
     }
-    if (act==='run-history') return openRunHistory();
-    if (act==='run-recap') { panel='run-recap'; return render(); }
+    if (act==='stats-history') return openStatsHistory();
+    if (act==='run-recap') return openStatsHistory({fromResult:true});
+    if (act==='stats-all'||act==='stats-run') {
+      selectedRun=act==='stats-run'?val:null;
+      return render({focusHeading:true});
+    }
+    if (act==='stats-tab') {
+      historyTab=val;
+      return render();
+    }
+    if (act==='stats-sort') {
+      const [sortKind,sort]=val.split(':');
+      statsOrder={sortKind,sort,ascending:control.closest('th')?.getAttribute('aria-sort')==='descending'};
+      return render();
+    }
+    if (act==='stats-export') return exportStats();
     if (act==='reuse-seed') {
       if (online.room) leaveRoomView();
       setup=[]; playerCount=1; setupSeat=0;
@@ -1896,7 +1971,7 @@ root.addEventListener('click', event => {
     }
     if (act === 'begin') {
       const seed=parseSeed(adventureSeed);
-      const next=createRun(setup,seed??crypto.getRandomValues(new Uint32Array(1))[0]);
+      const next=createRun(setup,seed??crypto.getRandomValues(new Uint32Array(1))[0],betaVersion);
       if (state) {
         try { recordOfflineRun(state,terminalRun(state)?state.phase:'abandoned'); } catch {}
       }
@@ -2243,7 +2318,12 @@ root.addEventListener('input', event => {
 });
 root.addEventListener('change', event => {
   const control = event.target;
-  if (control.dataset.debugField || control.hasAttribute('data-debug-token')) {
+  if (control.dataset.statsFilter) {
+    const key=control.dataset.statsFilter;
+    statsFilter[key]=control.value;
+    render();
+    root.querySelector(`[data-stats-filter="${key}"]`)?.focus({preventScroll:true});
+  } else if (control.dataset.debugField || control.hasAttribute('data-debug-token')) {
     const field = control.dataset.debugField ?? 'token';
     debugView[field] = field==='hero' ? Number(control.value) : control.value;
     if (field==='zone') debugView.filter = '';
@@ -2603,12 +2683,13 @@ async function initializeOnline(restoreRoom) {
 }
 
 const restoreRoom=read(viewKey,'sessionStorage')?.room;
-const reopenHistory=read(viewKey,'sessionStorage')?.panel==='run-history';
 restoreView();
 if (!offlineDownload&&(online.invite||online.hosting||onlineQuery.get('online')==='1')) {
   screen='online';
   panel=null;
 }
 render();
-if (!offlineDownload) initializeOnline(restoreRoom);
-if (reopenHistory&&screen==='menu') openRunHistory();
+if (!offlineDownload) initializeOnline(restoreRoom).finally(()=>{
+  if (screen==='stats') openStatsHistory({keepSelection:true});
+});
+else if (screen==='stats') openStatsHistory({keepSelection:true});

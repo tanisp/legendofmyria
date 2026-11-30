@@ -1,6 +1,7 @@
 import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js';
 import { abilityArt, actorArt, energyArt, tokenArt, visual } from './visual-events.js';
 import { programs, stanceTriggers } from './effects-2027.js';
+import { recordHealing, recordUse } from './run-stats.js';
 
 export function createEffects(api) {
   const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, resolveDeaths,
@@ -74,6 +75,7 @@ export function createEffects(api) {
   }
   function start(state, raw, steps) {
     const battle=state.combat, id=String(state.nextKey++);
+    if (raw.replayDepth) recordUse(state,'cards',raw.card,raw.hero,'replayed');
     battle.contexts[id]=raw;
     append(state,id,steps);
     return id;
@@ -100,6 +102,8 @@ export function createEffects(api) {
 
   function run(state,id,[op,a,b,c]) {
     const battle=state.combat, context=battle.contexts[id], actor=actorFor(state,context), hero=state.party[context.hero];
+    const source=context.relic?{type:'relics',id:context.relic,seat:context.hero}:
+      context.card?{type:'cards',id:context.card,seat:context.hero}:undefined;
     const target=enemyFor(state,context), more=steps=>prepend(state,id,steps);
     const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
     const prompt=(label,choices)=>option(state,id,label,choices);
@@ -162,6 +166,7 @@ export function createEffects(api) {
         for(const who of friendlyScope(state,context,b)) if(state.party[who].hp>0) {
           const recipient = state.party[who], previous = recipient.hp;
           recipient.hp=Math.min(10,recipient.hp+val(a));
+          recordHealing(state,who,recipient.hp-previous);
           if (recipient.hp>previous) visual(state, `${heroes[recipient.id].name} recovered ${recipient.hp-previous} HP`, [actorArt(state,recipient)],'action','hero:'+state.party.indexOf(recipient));
         }
         if(val(a)>0) {
@@ -324,14 +329,14 @@ export function createEffects(api) {
         if(foe) more([['set','target',foe.id],['push',a]]);
         break;
       }
-      case 'damage': for(const foe of enemyScope(state,context,b)) damage(state,foe,val(a));checkDeaths();break;
+      case 'damage': for(const foe of enemyScope(state,context,b)) damage(state,foe,val(a),false,source);checkDeaths();break;
       case 'execute':
-        if(target?.hp!==null&&target?.hp<=val(a)) damage(state,target,target.hp);
+        if(target?.hp!==null&&target?.hp<=val(a)) damage(state,target,target.hp,false,source);
         checkDeaths();break;
       case 'optional-hp':
         if(hero.hp>0) prompt('Lose '+a+' HP?', [['Lose '+a+' HP',['lose-hp',a],...b],['Skip']]);
         break;
-      case 'lose-hp': damage(state,hero,a);checkDeaths();break;
+      case 'lose-hp': damage(state,hero,a,false,source);checkDeaths();break;
       case 'erode':
         if(target) prompt('Choose a defense to turn into Weak',['block','tough'].flatMap(token=>target.tokens[token]?[
           [token,['convert-defense',token]]]:[]));
@@ -429,7 +434,7 @@ export function createEffects(api) {
         context.flags ??= {strength:take(actor,'strength')};
         const power=val(a)+(specification.paid?(specification.spend?.[1]??0):0);
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
-          card:context.card,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,targetBonuses:specification.targetBonuses});
+          card:context.card,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,targetBonuses:specification.targetBonuses});
         const effects=[];
         for(const result of results) {
           if(!result.hit||result.target.hp===0)continue;

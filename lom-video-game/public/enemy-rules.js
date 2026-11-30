@@ -1,5 +1,6 @@
 import { enemies } from './content.js';
 import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js';
+import { recordEnemy } from './run-stats.js';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const hits = {
@@ -24,6 +25,7 @@ export function createEnemyRules(api) {
   };
 
   function makeEnemy(state, kind, slot, hp = enemies[kind].hp) {
+    recordEnemy(state,kind,'seen');
     const definition = enemies[kind];
     const actor = {id:'enemy-'+state.nextKey++,kind,slot,max:hp,hp,tokens:{},intentions:[],dead:false};
     for (const token of definition.innate) addToken(actor,token,1);
@@ -62,6 +64,7 @@ export function createEnemyRules(api) {
     if (!next) return;
     const previous = enemyArt(foe.kind);
     foe.kind = next;
+    recordEnemy(state,next,'seen');
     if (enemies[next].hp === null) foe.hp = null;
     for (const token of enemies[next].innate) addToken(foe,token,1);
     log(state,`${enemies[next].name} flipped.`);

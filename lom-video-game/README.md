@@ -25,6 +25,12 @@ On the Battlefield, click a hero’s board piece or party button to switch to th
 
 This build uses the 160-card Main Deck, 64 Core tiers, four starter ability designs, 18 Relics, eight heroes, 13 mashes, and 13 Locations from the tabletop content. The Zenith uses the 99-HP Heart and the current Corrupted Heroes.
 
+## Stats & History
+
+Open Stats & History from the main menu or open the recap after a run. Select a run to inspect its draft, fights, Virtues, and decks. Filter by mode, party size, hero, difficulty, game version, or Debug usage. Export one run or the filtered sample as JSON for playtesting. Offline results stay in the browser and online results appear for participants in those runs. Older summaries remain available with the fields they originally recorded.
+
+Rates show completed wins over completed samples. Use the Standard sample and a consistent version, difficulty, and party size when comparing results. Card and Relic win rates group runs in which the item was owned or used. They measure association with those runs. Unclaimed cards count as passed once the draft or Add reveal is finished.
+
 ## Web staging
 
 The local server also serves the landing page at `/lom/` and the game at `/lom/game/`. The root and mounted game URLs share the same browser save on a given origin. For an Apache staging build, run `node tools/package-web.mjs /tmp/myria-web-staging` with a new output directory. The generated `lom/` directory contains the landing page, game, rendered rulebook, and public assets. Stage those two routes alongside the existing Studio route. Deploying the game does not require copying the Studio checkout, its accounts, or its artwork library.

@@ -4,6 +4,8 @@ import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, re
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js';
 import { createEffects } from './effect-runtime.js';
 import { createEnemyRules } from './enemy-rules.js';
+import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
+  openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue } from './run-stats.js';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual } from './visual-events.js';
 
@@ -60,7 +62,7 @@ export function startingLoadout(hero,partySize=1) {
   };
 }
 
-export function createRun(setup, seed = Date.now()) {
+export function createRun(setup, seed = Date.now(), build) {
   require(Array.isArray(setup) && setup.length >= 1 && setup.length <= 6, 'Choose one to six heroes.');
   const selected = new Set(setup.map(hero => hero.id));
   require(selected.size === setup.length, 'Choose distinct heroes.');
@@ -70,7 +72,7 @@ export function createRun(setup, seed = Date.now()) {
   const state = {
     version: saveVersion, seed: Number(seed) >>> 0, random: Number(seed) >>> 0, nextKey: 1, revision: 0,
     phase: 'rewards', depth: -1, node: null, history: [], revealedNodes: [], campfire: false, log: [], combat: null, reward: null,
-    main: [], mainDiscard: [], virtueDeck: [], relicDeck: [], party: [], route: [], stats:{turns:0}
+    main: [], mainDiscard: [], virtueDeck: [], relicDeck: [], party: [], route: [], stats:{turns:0,detail:freshRunStats()}
   };
   for (const entry of setup) {
     require(Object.hasOwn(heroes,entry.id),'Choose a hero.');
@@ -89,6 +91,8 @@ export function createRun(setup, seed = Date.now()) {
     const difficulty = modifiers.length ? modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(', ') : 'Normal';
     note(state,`Started with ${heroes[entry.id].name} in ${ranks[slots[slot]]}${secondEnergy?' and '+heroes[entry.mentor].name+' Heroic Energy':''}. Difficulty · ${difficulty}.`);
   }
+  state.stats.detail.decks=state.party.map(deckStats);
+  if (build) state.stats.detail.build=build;
   const map = generateRoute(() => rng(state));
   state.route = map.route;
   state.mapLetter = map.letter;
@@ -113,6 +117,7 @@ function openRewards(state, bonus = null) {
     rows: dealRewardRows(state), picks: state.party.map(() => [null, null]), locked: false, bonus, add: null,
     tasks: state.party.map(() => [])
   };
+  openDraftStats(state);
   note(state,state.node?'Opened Rewards.':'Opened the opening draft.');
 }
 
@@ -126,6 +131,8 @@ function rerollRewards(state) {
   shuffle(state,state.virtueDeck);
   reward.rows = dealRewardRows(state);
   reward.picks = state.party.map(() => [null, null]);
+  discardDraftStats(state,true);
+  openDraftStats(state);
   note(state,'Rerolled Rewards.');
 }
 
@@ -154,9 +161,10 @@ function resolveReward(state, { hero: heroIndex, task, option }) {
   const hero = state.party[heroIndex];
   const virtue = reward.tasks[heroIndex][task];
   const heroName = heroes[hero.id].name;
-  let detail;
+  let detail,beforeCard,afterCard;
   if (virtue === 'Add') {
     reward.add ??= Array.from({ length: 6 }, () => drawMain(state)).filter(Boolean);
+    openAddStats(state);
     let extra;
     if (reward.add.some(Boolean)) {
       require(choice(reward.add, option) && reward.add[option], 'Choose one available card from the Add reveal.');
@@ -169,6 +177,7 @@ function resolveReward(state, { hero: heroIndex, task, option }) {
       hero.deck.push(cardInstance(state, extra.id, extra.hit));
       visual(state, `${heroName} added a card`, [abilityArt(extra.id)]);
       detail = describeCard(extra).name;
+      afterCard={type:'card',id:extra.id};
     }
   }
   if (virtue === 'Discover' || virtue === 'Hone') {
@@ -178,6 +187,8 @@ function resolveReward(state, { hero: heroIndex, task, option }) {
       const relic = state.relicDeck.pop();
       hero.energy.push(relic);
       detail = relics[relic].name;
+      if (virtue==='Hone') beforeCard={type:'energy',id:'basic'};
+      afterCard={type:'energy',id:relic};
       visual(state, virtue === 'Hone' ? `${heroName} honed Energy into a Relic` : `${heroName} discovered a Relic`,
         virtue === 'Hone' ? [energyArt('basic'),energyArt(relic)] : [energyArt(relic)], virtue === 'Hone' ? 'transform' : 'relic');
     }
@@ -190,20 +201,26 @@ function resolveReward(state, { hero: heroIndex, task, option }) {
       detail = chosen.label;
       const [type, id] = option.split('-');
       if (type === 'e') {
-        upgradeEnergy(state,hero.heroic[Number(id)]);
+        const energy=hero.heroic[Number(id)];
+        beforeCard={type:'heroic',id:energy.id};
+        upgradeEnergy(state,energy);
+        afterCard={type:'heroic',id:energy.id,upgraded:true};
       } else {
         let before, after;
         if (type === 'r') {
           const [removed] = hero.energy.splice(Number(id),1);
           before = energyArt(removed);
+          beforeCard={type:'energy',id:removed};
           if (relics[removed]) state.relicDiscard.push(removed);
         } else {
           const index = hero.deck.findIndex(card => card.key === Number(id));
           const entry = hero.deck[index];
           before = abilityArt(entry.id);
+          beforeCard={type:'card',id:entry.id};
           if (virtue === 'Improve') {
             entry.id = cards[entry.id].next;
             after = abilityArt(entry.id);
+            afterCard={type:'card',id:entry.id};
           } else {
             hero.deck.splice(index,1);
             if (cards[entry.id].hit) state.mainDiscard.push({id:entry.id,hit:entry.hit ?? 'Hit'});
@@ -214,6 +231,7 @@ function resolveReward(state, { hero: heroIndex, task, option }) {
           if (replacement) {
             hero.deck.push(cardInstance(state,replacement.id,replacement.hit));
             after = abilityArt(replacement.id);
+            afterCard={type:'card',id:replacement.id};
           }
         }
         const action = virtue === 'Improve' ? 'improved a card' : after ? 'altered a card' : 'removed a card';
@@ -221,6 +239,7 @@ function resolveReward(state, { hero: heroIndex, task, option }) {
       }
     }
   }
+  recordVirtue(state,heroIndex,task,virtue,{before:beforeCard,after:afterCard,addIndex:option});
   reward.tasks[heroIndex].splice(task, 1);
   note(state, `${heroName} resolved ${virtue}${detail?` · ${detail}`:''}.`);
 }
@@ -249,10 +268,11 @@ function energySource(state,id,item={}) {
     name:item.type==='heroic'?heroes[id].name+' Energy':relics[id]?.name??'Basic Energy',...item};
 }
 function startCombat(state,id) {
-  const node=availableNodes(state).find(node=>node.id===id);
+  const options=availableNodes(state);
+  const node=options.find(node=>node.id===id);
   require(node,'That encounter is out of reach.');
   revealReachable(state);
-  enterCombat(state,node);
+  enterCombat(state,node,options);
 }
 
 function jumpToEncounter(state,id,location) {
@@ -279,8 +299,10 @@ function jumpToEncounter(state,id,location) {
   enterCombat(state,node);
 }
 
-function enterCombat(state,node) {
+function enterCombat(state,node,alternatives) {
+  if (state.combat) closeFightStats(state,'interrupted');
   state.depth=node.depth;state.node=node;state.phase='combat';
+  openFightStats(state,alternatives);
   const encounter=encounters[node.encounter], location=locations[node.location];
   let slot=0;
   state.combat={
@@ -375,10 +397,19 @@ function pushEnemy(state,id,direction) {
     `${enemies[target.kind].name} moved to ${ranges[Math.floor(target.slot/2)]}`, [enemyArt(target.kind)]);
   return true;
 }
-function damage(state,target,amount,fromAttack=false) {
+function damage(state,target,amount,fromAttack=false,source) {
   if(target.hp===null||target.hp<=0||!amount||enemyRules.damageImmune(state,target))return 0;
   const real=Math.min(target.hp,amount);
   target.hp-=real;
+  if (Array.isArray(source)) {
+    let remaining=real;
+    for (const part of source) {
+      const loss=Math.min(remaining,part.amount);
+      remaining-=loss;
+      recordDamage(state,target,loss,part.target,target.hp===0&&remaining===0);
+      if (!remaining) break;
+    }
+  } else recordDamage(state,target,real,source,target.hp===0);
   if (!fromAttack) visual(state, `${actorArt(state,target).name} lost ${real} HP`, [actorArt(state,target)],'action',target.id==='location'||target.kind?'target:'+target.id:'hero:'+state.party.indexOf(target));
   if(target.hp===0&&state.party.includes(target)) {
     const actor=state.combat.heroes[state.party.indexOf(target)];
@@ -394,6 +425,7 @@ function resolveDeaths(state) {
     const dead=battle.enemies.find(foe=>foe.hp===0&&!foe.dead);
     if(!dead)break;
     dead.dead=true;
+    recordEnemy(state,dead.kind,'defeated');
     note(state,`${enemies[dead.kind].name} was defeated.`);
     visual(state, `${enemies[dead.kind].name} defeated`, [enemyArt(dead.kind)]);
     enemyRules.onDeath(state,dead);
@@ -407,6 +439,7 @@ function finishIfNeeded(state) {
 
 function completeCombat(state, won) {
   const encounter=encounters[state.node.encounter];
+  closeFightStats(state,won?'won':'lost');
   if(won) for(const [index,hero] of state.party.entries()) {
     for(const energy of hero.heroic) {
       const source=state.combat.heroes[index].energy.find(item=>item.type==='heroic'&&item.id===energy.id);
@@ -482,6 +515,10 @@ function playEnergy(state,index,count) {
   const dealt=actor.energyDeck.splice(0,count);
   for(const id of dealt){
     actor.energy.push(energySource(state,id));
+    if (relics[id]) {
+      recordUse(state,'relics',id,index,'dealt');
+      if (relics[id].played?.length) recordUse(state,'relics',id,index,'triggered');
+    }
     for(const [,token,amount] of relics[id]?.played??[])addToken(actor,token,amount);
   }
   if (dealt.length) visual(state, `${heroes[state.party[index].id].name} drew Energy`, dealt.map(id=>energyArt(id)),'action','hero:'+index);
@@ -492,9 +529,14 @@ function startEffects(state,target,actor,isHero=false) {
   const extra=active(state.combat).length&&state.combat.heroes.reduce((sum,h)=>sum+
     h.played.filter(card=>card.id==='SH03'||card.id==='SH08').length,0);
   if(poison+bleed){
-    damage(state,target,poison*(isHero?1:1+extra)+2*bleed);
+    const poisonAmount=poison*(isHero?1:1+extra);
+    const origins=(actor.bleedOrigins??[]).slice(-bleed);
+    const parts=[{amount:poisonAmount,target:{type:'status',id:'Poison'}}];
+    for (let i=0;i<bleed;i++) parts.push({amount:2,target:origins[i]??{type:'status',id:'Bleed'}});
+    damage(state,target,poisonAmount+2*bleed,false,parts);
     if(bleed&&isHero)enemyRules.onHeroBleed(state);
     if(bleed)actor.tokens.bleed=Math.floor(bleed/2);
+    if (isHero&&bleed) actor.bleedOrigins=actor.tokens.bleed?origins.slice(-actor.tokens.bleed):[];
     if(bleed&&!isHero&&state.combat.heroes.some(h=>h.played.some(card=>card.id==='RV18')))actor.tokens.bleed=bleed;
   }
 }
@@ -617,6 +659,8 @@ function attack(state,attacker,from,targets,base,flags={}) {
   const check=needsCheck?drawMain(state):null;
   const source = flags.card ? abilityArt(flags.card) : attacker.kind || attacker.id === 'location' ? actorArt(state,attacker) : undefined;
   const attackArt = [source, flags.intention === undefined ? undefined : intentionArt(flags.intention)];
+  const statsSource=attacker.kind?{type:'enemy',id:attacker.kind}:attacker.id==='location'?
+    {type:'location',id:state.node.location}:flags.statsSource;
   if(check){
     state.mainDiscard.push(check);
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
@@ -637,18 +681,26 @@ function attack(state,attacker,from,targets,base,flags={}) {
       return {target,hit:false,damage:0};
     }
     const modified=base+(flags.targetBonuses?.[target.id]??0)+(attacker.tokens.keen??0)+(actor.tokens.blind?(flags.blindBonus??0):0);
-    const lost=damage(state,target,damageOnHit(modified,strong,weak,actor),true);
+    const lost=damage(state,target,damageOnHit(modified,strong,weak,actor),true,statsSource);
     if(index!==undefined){
       if(flags.status==='curse')curseHero(state,index);
       else if(flags.status) {
         const previous = actor.tokens[flags.status] ?? 0;
         addToken(actor,flags.status,1);
+        if (flags.status==='bleed'&&actor.tokens.bleed>previous&&statsSource) {
+          actor.bleedOrigins=(actor.bleedOrigins??[]).slice(0,previous);
+          actor.bleedOrigins.push(statsSource);
+        }
         if (actor.tokens[flags.status]>previous) visual(state, `${name} gained ${flags.status}`, [actorArt(state,target),tokenArt(flags.status)],'action','hero:'+index);
       }
       if(attacker.kind&&actor.played.some(card=>card.id==='TC10'&&!card.done))addToken(attacker,'bleed',1);
       if(lost&&actor.played.some(card=>card.id==='CW07'&&!card.done)){
         const armor=actor.played.find(card=>card.id==='CW07'&&!card.done);
-        if(target.hp>0)target.hp=Math.min(heroHP,target.hp+actor.mana);
+        if (target.hp>0) {
+          const previous=target.hp;
+          target.hp=Math.min(heroHP,target.hp+actor.mana);
+          recordHealing(state,index,target.hp-previous);
+        }
         armor.done=true;
       }
     }
@@ -699,9 +751,9 @@ function enemyTurn(state) {
 }
 function completeHeroTurn(state) {
   if (state.stats) state.stats.turns++;
-  const phantasm=active(state.combat).some(foe=>foe.kind.startsWith('MA03'));
+  const phantasm=active(state.combat).find(foe=>foe.kind.startsWith('MA03'));
   for(const [index,actor] of state.combat.heroes.entries()){
-    if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].trait==='Curse').length);
+    if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].trait==='Curse').length,false,{type:'enemy',id:phantasm.kind});
     actor.discard.push(...actor.hand.splice(0));
     actor.played=actor.played.filter(entry=>{
       const {subtype}=cards[entry.id];
@@ -758,9 +810,10 @@ export function playability(state,heroIndex,entry) {
 function activate(state,index,source,automatic=false) {
   source.ready=false;state.combat.heroes[index].floating++;
   const relic=relics[source.id];
+  if (relic) recordUse(state,'relics',source.id,index,'activated');
   if (!automatic || relic?.activate) visual(state, `${source.name} activated`, [energyArt(source.id,source.upgraded)]);
   if(relic?.activate) {
-    effects.start(state,{hero:index},relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
+    effects.start(state,{hero:index,relic:source.id},relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
   }
 }
 function playCard(state,{hero:index,key,target,x}) {
@@ -790,6 +843,8 @@ function playCard(state,{hero:index,key,target,x}) {
   }
   actor.hand.splice(position,1);
   enterPlay(actor,entry);
+  recordUse(state,'cards',entry.id,index,'played');
+  recordUse(state,'cards',entry.id,index,'energy',cost);
   note(state,`${heroes[hero.id].name} played ${definition.name}.`);
   visual(state, `${heroes[hero.id].name} played ${definition.name}`, [abilityArt(entry.id)]);
   effects.start(state,{hero:index,card:entry.id,key,target,x},[...definition.effects,['after-play'],['finish']]);
@@ -799,12 +854,14 @@ function useRelicLoss(state,index,offset) {
   const relic=relics[source?.id];
   require(relic?.loss,'This Energy has no loss action.');
   actor.energy.splice(offset,1);
+  recordUse(state,'relics',source.id,index,'lost');
   visual(state, `${relic.name} lost to activate its effect`, [energyArt(source.id)]);
-  effects.start(state,{hero:index},[...(relic.range===undefined?relic.loss:[['choose-target',relic.range,relic.loss]]),['finish']]);
+  effects.start(state,{hero:index,relic:source.id},[...(relic.range===undefined?relic.loss:[['choose-target',relic.range,relic.loss]]),['finish']]);
 }
 function activateAbility(state,index,key) {
   const actor=state.combat.heroes[index], entry=actor.played.find(card=>card.key===key);
   require(entry?.ready&&!entry.done&&abilitiesOnActivate[entry.id],'This ability cannot be activated.');
+  recordUse(state,'cards',entry.id,index,'activated');
   visual(state, `${cards[entry.id].name} activated`, [abilityArt(entry.id)]);
   const {subtype}=cards[entry.id], steps=abilitiesOnActivate[entry.id];
   const spend=subtype.includes('Sustain') ? [['spend-sustain']] : [];
@@ -821,6 +878,7 @@ function openMap(state) {
 
 function closeRewards(state, chooseFormation=false) {
   const reward = state.reward;
+  discardDraftStats(state);
   for (const pair of reward.rows.flat()) {
     if (!pair.taken) state.mainDiscard.push(pair.card);
     state.virtueDeck.push(pair.virtue);
@@ -855,21 +913,23 @@ function killEnemies(state, target) {
   if (!finishIfNeeded(state)) compact(state);
 }
 
-export function dispatch(previous, command, {allowDebug=developerTools}={}) {
+export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs}={}) {
   if (command.type==='cancel-card') {
     require(previous.phase==='combat'&&previous.combat.prompt&&previous.cardCheckpoint,'No unfinished card action to cancel.');
     const restored=structuredClone(previous.cardCheckpoint);
     restoreLocationHealth(restored);
     restored.revision=previous.revision+1;
-    restored.elapsedMs=previous.elapsedMs;
+    restored.elapsedMs=elapsedMs??previous.elapsedMs;
     return restored;
   }
   const state = structuredClone(previous);
+  if (elapsedMs!==undefined) state.elapsedMs=elapsedMs;
   restoreLocationHealth(state);
   for(const hero of state.party) hero.modifiers??=[];
   const { phase } = state;
   if (command.type==='debug') {
     require(allowDebug,'Debug commands require developer access.');
+    if (state.stats?.detail) state.stats.detail.assisted=true;
     dispatchDebug(state,command,{
       cardInstance,energySource,moveHero:(run,index,rank)=>moveHero(run,index,heroSlots(run.party.length).indexOf(rank)),
       draw,pump:effects.pump,makeEnemy:enemyRules.makeEnemy,
@@ -879,7 +939,9 @@ export function dispatch(previous, command, {allowDebug=developerTools}={}) {
     require(['rewards', 'map'].includes(phase) && !state.campfire, 'The campfire is unavailable.');
     require(state.party.some(hero => hero.hp < heroHP), 'Everyone is already at full HP.');
     state.campfire = true;
+    const before=state.party.map(hero=>hero.hp);
     state.party.forEach(hero=>{hero.hp=hero.modifiers.includes('heroic')?Math.min(10,hero.hp+5):heroHP;});
+    recordCampfire(state,before);
     note(state,'The party recovered at the campfire.');
   } else if (phase === 'rewards') {
     const reward = state.reward;
@@ -894,6 +956,7 @@ export function dispatch(previous, command, {allowDebug=developerTools}={}) {
     } else if (command.type === 'claim') {
       require(!reward.locked && reward.picks.every(picks => picks.every(index => index !== null)), 'Each hero needs both reward pairs.');
       reward.locked = true;
+      claimDraftStats(state);
       reward.picks.forEach((picks, hero) => {
         reward.tasks[hero] = picks.map((col, row) => {
           const pair = reward.rows[row][col];
@@ -909,6 +972,7 @@ export function dispatch(previous, command, {allowDebug=developerTools}={}) {
       const { hero, task } = command;
       require(reward.locked && choice(state.party, hero) && reward.tasks[hero][task] === 'Add', 'Choose an Add reward.');
       reward.add ??= Array.from({ length: 6 }, () => drawMain(state)).filter(Boolean);
+      openAddStats(state);
       note(state,`${heroes[state.party[hero].id].name} revealed cards for Add.`);
     } else if (command.type === 'resolve-reward') resolveReward(state, command);
     else if (command.type === 'continue') {
