@@ -131,7 +131,7 @@ Start with **RED** in this order:
 2. **Energy.** Put the top two Energy cards in play on turn one on Normal, or one if using Legendary. On later turns, play one. If you run out of Energy cards in the deck, play what you can.
 3. **Draw** five ability cards. If you run out, shuffle your discard pile into a new draw pile and continue drawing.
 
-**Exhausted with Legendary.** Skip Refresh and Energy. Move one Energy card from play to your loss pile, then draw five cards.
+**Exhausted with Legendary.** Refresh as usual. In the Energy step, move one Energy card from play to your loss pile instead of playing one. Then draw five cards.
 
 After your starting steps, resolve the other start-of-turn effects.
 
@@ -467,7 +467,7 @@ Each player chooses which optional modifiers apply to their own hero. Start with
 | --- | --- | --- |
 | **Normal** | Start with 3 Basic Energy. Play 2 Energy cards on the first turn of each combat. | After a fight in which you exhausted, recover to half maximum HP. Campfire healing restores you to full HP. |
 | **Heroic** | | After a fight in which you exhausted, recover to 1 HP. When using the campfire, heal an amount equal to half your maximum HP. |
-| **Legendary** | Start with 2 Basic Energy. Play 1 Energy card on the first turn of each combat. | While exhausted, skip Refresh and Energy. Move one Energy card from play to your loss pile, then draw five cards. |
+| **Legendary** | Start with 2 Basic Energy. Play 1 Energy card on the first turn of each combat. | While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one. Then draw five cards. |
 | **Corrupted** | Add one Corruption to your starting ability deck. | After a fight in which you exhausted, gain a Curse for the next combat after clearing Curses from the fight that just ended. |
 
 The number of Basic Energy in the starting Energy deck is the first-turn Energy card count plus one. First-game heroes add Prime Energy to that deck. Heroes have 10 maximum HP, so Normal exhaustion recovery brings you **to 5 HP** and a Heroic campfire **heals 5 HP**. Round up if halving maximum HP gives a fraction.
@@ -522,7 +522,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Hone | A Virtue that permanently replaces one Basic Energy with the top card of the Relic Deck. | [§13](#13-rewards-travel-and-difficulty) |
 | Improve | A Virtue that upgrades an upgradeable card to its next tier or flips your Heroic Energy to upgrade it. | [§10](#10-cards-zones-and-energy), [§13](#13-rewards-travel-and-difficulty) |
 | Intention | An indication of the rank an enemy attack targets. The attack hits every hero in that rank when it resolves. | [§4](#4-play-a-combat-round), [§5](#5-resolve-the-shared-enemy-turn), [§9](#9-ranks-movement-range-and-intentions) |
-| Legendary | An optional difficulty modifier that reduces starting Energy and replaces Refresh and Energy with the loss of one in-play Energy card while exhausted. | [§13](#13-rewards-travel-and-difficulty) |
+| Legendary | An optional difficulty modifier that reduces starting Energy and requires losing one in-play Energy card instead of playing one during the Energy step while exhausted. | [§13](#13-rewards-travel-and-difficulty) |
 | Location | The site of a fight. Place it below the battlefield. A Location with grey HP counts as an enemy for targeting at its printed range. Locations act after enemies in each applicable phase of the Enemy Turn. | [§3](#3-set-up-an-encounter), [Targeting](#hero-targeting), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Loss | A card subtype. A Loss card goes to the loss pile during cleanup and returns after combat. | [§10](#10-cards-zones-and-energy) |
 
@@ -585,7 +585,7 @@ Legend of Myria began as a tabletop prototype Tanis playtested with friends. Tan
 | --- | --- |
 | **Set up** | Build the map first. Choose difficulty, then prepare heroes, decks, slots, and Intentions. In the first game, add Prime cards and go straight to combat. In the full adventure, take opening Rewards at Start. |
 | **Round start** | Deal Intentions to attacking enemies, two per attacking Large Enemy. Resolve start-of-round effects. |
-| **Hero Turn** | **RED** — Refresh cards and Energy, play Energy, draw five. If exhausted with Legendary, move one in-play Energy card to your loss pile in place of Refresh and Energy. Resolve other start-of-turn effects, play cards and abilities, then resolve end effects and clean up. |
+| **Hero Turn** | **RED** — Refresh cards and Energy, play Energy, draw five. If exhausted with Legendary, refresh as usual and lose one in-play Energy card instead of playing one in the Energy step. Resolve other start-of-turn effects, play cards and abilities, then resolve end effects and clean up. |
 | **Enemy Turn** | **Tokens → other start effects → Aggressive → Tactical → end effects.** Go front to back among enemies in each step. In Aggressive and Tactical, finish all enemy actions before the Location actions of that phase. |
 | **Round end** | Return and shuffle Intentions. Resolve end-of-round effects. |
 | **Victory** | Resolve On Death if the last enemy with non-grey HP has one. If no enemy with non-grey HP remains, stop immediately and reset. |

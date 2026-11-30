@@ -507,12 +507,12 @@ function nextRound(state) {
     actor.floating=0;actor.aggressive=0;actor.sustains=0;actor.brilliance=false;
     actor.healed=false;actor.discounts={};
     actor.tokens.tough=0;actor.tokens.keen=0;
+    for(const source of actor.energy)source.ready=true;
+    for(const card of actor.played)if(!card.done)card.ready=true;
     const legendary=hero.modifiers.includes('legendary');
     if(legendary&&hero.hp===0){
       if(actor.energy.length)effects.start(state,{hero:index},[['choose-energy-loss']]);
     }else{
-      for(const source of actor.energy)source.ready=true;
-      for(const card of actor.played)if(!card.done)card.ready=true;
       playEnergy(state,index,battle.round===1&&!legendary?2:1);
     }
     effects.start(state,{hero:index},[['draw',5]]);

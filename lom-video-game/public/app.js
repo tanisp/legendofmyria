@@ -1,15 +1,15 @@
 import { debugPanel } from './debug-panel.js';
 import { developerTools } from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.43';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.43';
-import { patchNotes } from './patch-notes.js?v=1.43';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.44';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.44';
+import { patchNotes } from './patch-notes.js?v=1.44';
 import { debugPile } from './debug-rules.js';
 import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.44';
 
 const root = document.querySelector('#app');
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
@@ -192,7 +192,7 @@ function playerCountScreen() {
 const difficultyRules = [
   ['Normal','Start with 3 Basic Energy and play 2 Energy cards on the first turn of each combat. After a fight in which you exhausted, recover to 5 HP. The campfire heals you to full HP.'],
   ['Heroic','After a fight in which you exhausted, recover to 1 HP. The campfire heals 5 HP.'],
-  ['Legendary','Start with 2 Basic Energy and play 1 Energy card on the first turn of each combat. While exhausted, skip Refresh and Energy, move one Energy card from play to your loss pile, then draw five cards.'],
+  ['Legendary','Start with 2 Basic Energy and play 1 Energy card on the first turn of each combat. While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one, then draw five cards.'],
   ['Corrupted','Add one Corruption to your starting ability deck. After a fight in which you exhausted, clear Curses from that fight, then gain a Curse for the next combat.']
 ];
 function lobbyRoster(room) {
@@ -960,7 +960,7 @@ function dialog() {
   } else if (panel === 'rulebook') {
     title = '2027 Rulebook';
     panelClass = 'large-dialog rulebook-panel';
-    body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}" title="Legend of Myria 2027 Rulebook"></iframe>`;
+    body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}?v=${betaVersion}" title="Legend of Myria 2027 Rulebook"></iframe>`;
   } else if (panel === 'patch-notes') {
     title = 'Patch Notes';
     panelClass = 'large-dialog patch-notes-panel';

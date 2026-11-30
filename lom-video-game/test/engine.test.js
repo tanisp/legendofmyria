@@ -479,6 +479,37 @@ test('difficulty modifiers control Basic Energy, starting Corruption, and campfi
   assert.equal(state.combat.heroes[0].energy.length,3);
 });
 
+test('exhausted Legendary heroes refresh, lose one Energy instead of playing one, then draw five', () => {
+  const setup=[
+    {id:'spellslinger',mentor:'adept',modifiers:['legendary']},
+    {id:'pathfinder',mentor:'shifter'}
+  ];
+  const state=encounterFixture('hobgoblin','BGL2',setup);
+  state.party[0].hp=0;
+  const actor=state.combat.heroes[0];
+  actor.energy.forEach(source=>{source.ready=false;});
+  const enhancement={id:'SS03',key:state.nextKey++,ready:false};
+  actor.played.push(enhancement);
+  const energyDeck=[...actor.energyDeck];
+  const lostKey=actor.energy[2].key;
+
+  const pending=dispatch(state,{type:'end'});
+  const refreshed=pending.combat.heroes[0];
+  assert.equal(pending.combat.round,2);
+  assert.equal(pending.combat.prompt?.label,'Choose an Energy card to lose');
+  assert.ok(refreshed.energy.every(source=>source.ready));
+  assert.equal(refreshed.played.find(card=>card.key===enhancement.key).ready,true);
+  assert.deepEqual(refreshed.energyDeck,energyDeck);
+  assert.equal(refreshed.hand.length,0);
+
+  const resolved=dispatch(pending,{type:'choose-effect',option:2});
+  const next=resolved.combat.heroes[0];
+  assert.equal(next.energy.length,refreshed.energy.length-1);
+  assert.ok(next.energy.every(source=>source.key!==lostKey&&source.ready));
+  assert.deepEqual(next.energyDeck,energyDeck);
+  assert.equal(next.hand.length,5);
+});
+
 test('a generated route reaches the Zenith through opening and post-combat Rewards', () => {
   let state=createRun(solo,242);
   for(let depth=0;depth<4;depth++){
