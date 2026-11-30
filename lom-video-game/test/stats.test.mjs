@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
-import { filterRuns } from '../public/stats-view.js';
+import { filterRuns, runDetail } from '../public/stats-view.js';
 
 test('abandoned runs enter the stats sample only when included explicitly', () => {
   const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
@@ -32,6 +32,16 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   act('play',{key:play.key,target},6000);
   assert.equal(data().fights[0].cards.find(card=>card.id==='strike').played,1);
   assert.equal(data().fights[0].cards.find(card=>card.id==='strike').damage,1);
+  assert.equal(data().fights[0].damageDealt,1);
+  assert.equal(data().fights[0].biggestHit.amount,1);
+  const actor=run.combat.heroes[0];
+  actor.infiniteEnergy=true;
+  actor.tokens.strength=1;
+  const impale={id:'RV18',key:run.nextKey++};
+  actor.hand=[impale];
+  act('play',{key:impale.key,target},6200);
+  assert.equal(data().fights[0].tokensConsumed.strength,1);
+  assert.equal(data().fights[0].tokensApplied.bleed,1);
   run.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
   act('end',{},9500);
   while (run.combat?.prompt) {
@@ -51,4 +61,9 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   assert.equal(summary.detail.build,'1.51');
   assert.equal(summary.detail.fights[0].alternatives.length,2);
   assert.deepEqual(summary.detail.virtues,data().virtues);
+  const recap=runDetail(summary,{button:label=>label,escape:String,preview:art=>art.name});
+  assert.match(recap,/Biggest hit/);
+  assert.match(recap,/Damage dealt/);
+  assert.match(recap,/Tokens applied/);
+  assert.doesNotMatch(recap,/<details/);
 });

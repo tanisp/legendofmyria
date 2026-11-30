@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=1.60';
 import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=1.60';
 
-export const statsTabs = {runs:'Runs',cards:'Cards',fights:'Fights',enemies:'Enemies',virtues:'Virtues',relics:'Relics',heroes:'Heroes & Difficulty'};
+export const statsTabs = {runs:'Runs',cards:'Cards',fights:'Fights',enemies:'Enemies',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
 const outcomes = {victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
 const finished = run => run.outcome==='victory'||run.outcome==='defeat';
 const difficulty = hero => [...(hero.modifiers??[])].sort().join('+')||'normal';
@@ -27,7 +27,6 @@ const artFor = (type,id) => {
 };
 const cardRef = ref => ref?.type==='card'?artFor('cards',ref.id):
   ref?energyArt(ref.id,ref.upgraded):null;
-const damageSource = row => artFor({enemy:'enemies',location:'locations'}[row.type]??row.type,row.id).name;
 const encounterName = id => encounters[id]?.name??'Start';
 const locationName = id => locations[id]?.name??id;
 
@@ -206,56 +205,112 @@ function table(type,entries,options) {
 }
 
 const section = (title,body) => `<section class="stats-section"><h2>${title}</h2>${body}</section>`;
-export function runDetail(run,{button,escape,preview}) {
-  if (!run.detail) return '<p class="stats-empty">This run predates detailed tracking. Its original recap is above.</p>';
-  const detail=run.detail;
-  const show = (art,css='stats-thumb') => art?.image?preview(art,css):'';
-  const label = (art,css) => `<span class="stats-entity">${show(art,css)}${escape(art?.name??'')}</span>`;
-  const hero = seat => run.party[seat]?.name??'Hero';
+function recapMetrics(items) {
+  return `<dl class="stats-metrics recap-metrics">${items.map(([name,value])=>`<div><dt>${name}</dt><dd>${number(value)}</dd></div>`).join('')}</dl>`;
+}
+
+function countAcross(fights,field) {
+  const counts=new Map();
+  for(const fight of fights) for(const [id,count] of Object.entries(fight[field]??{})) counts.set(id,(counts.get(id)??0)+count);
+  return counts;
+}
+
+const damageDealt = fight => fight.damageDealt??total(fight.cards,'damage')+total(fight.relics,'damage');
+
+function tokenStats(fights,{escape,preview}) {
+  const fields=['tokenGains','tokensApplied','tokensConsumed'];
+  const columns=fields.map(field=>countAcross(fights,field));
+  const ids=[...new Set(columns.flatMap(counts=>[...counts.keys()]))].sort();
+  const tracked=fights.filter(fight=>fight.tokenGains!==undefined).length;
+  return `<p class="stats-note">${tracked} of ${fights.length} fights have token tracking.</p>${ids.length?`
+    <div class="stats-table-wrap"><table class="stats-table"><thead><tr>
+      <th scope="col">Token</th><th scope="col">Gained by heroes</th><th scope="col">Applied by heroes</th><th scope="col">Consumed</th>
+    </tr></thead><tbody>${ids.map(id=>`<tr><th scope="row"><span class="stats-entity">${preview({name:id,image:'/assets/token/'+id},'recap-token')}${escape(id)}</span></th>
+      ${columns.map(counts=>`<td>${counts.get(id)??0}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+    :'<p class="stats-empty">No token changes recorded.</p>'}`;
+}
+
+function actionStats(fights,{escape,preview}) {
+  const counts=countAcross(fights,'actions');
+  const biggest=fights.map(fight=>fight.biggestHit).filter(Boolean).sort((a,b)=>b.amount-a.amount)[0];
+  const card=biggest&&artFor(biggest.source.type,biggest.source.id);
+  return `${biggest?`<div class="recap-highlight">${card.image?preview(card,'stats-thumb'):''}
+    <div><h3>Biggest hit · ${number(biggest.amount)} HP</h3><p>${escape(card.name)} → ${escape(enemies[biggest.target]?.name??locationName(biggest.target))}</p></div></div>`
+    :'<p class="stats-note">No biggest hit recorded for this sample.</p>'}
+    ${recapMetrics([
+      ['Cards played',fights.reduce((sum,fight)=>sum+total(fight.cards,'played'),0)],
+      ['Relic activations',fights.reduce((sum,fight)=>sum+total(fight.relics,'activated'),0)],
+      ...['Energy activations','Hits landed','Hits missed'].map(name=>[name,counts.get(name)]),
+      ...[['Tokens gained','tokenGains'],['Tokens applied','tokensApplied'],['Tokens consumed','tokensConsumed']].map(([name,field])=>[
+        name,fights.some(fight=>fight[field])?[...countAcross(fights,field).values()].reduce((sum,count)=>sum+count,0):null
+      ])
+    ])}`;
+}
+
+export function runDetail(run, options) {
+  if (!run.detail) return '<p class="stats-empty">Detailed tracking is unavailable for this run.</p>';
+  const {button,escape,preview}=options;
+  const {fights,virtues,drafts,campfires,deckChanges=[]}=run.detail;
+  const show=(art,css='stats-thumb')=>art?.image?preview(art,css):'';
+  const hero=seat=>run.party[seat]?.name??'Hero';
+  const sourceArt=row=>artFor({enemy:'enemies',location:'locations'}[row.type]??row.type,row.id);
+  const picked=drafts.filter(draft=>draft.status==='claimed').flatMap(draft=>draft.pairs.flat().filter(pair=>pair.seat!==null));
+  const passed=drafts.filter(draft=>draft.status==='claimed').flatMap(draft=>draft.pairs.flat()).filter(pair=>pair.seat===null).length;
+  const added=virtues.filter(use=>use.name==='Add'&&use.after);
+  const removed=virtues.filter(use=>use.before&&!use.after);
+  const replacements=virtues.filter(use=>use.before&&use.after);
+  const kills=new Map();
+  for(const fight of fights) for(const [id,item] of Object.entries(fight.enemies)) {
+    if(item.defeated) kills.set(id,(kills.get(id)??0)+item.defeated);
+  }
+  const defeats=fights.flatMap(fight=>fight.sources.filter(source=>source.kills));
+  const maxDamage=Math.max(1,...fights.flatMap(fight=>[total(fight.party,'damage'),damageDealt(fight)]));
+  const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
+  const changeArt=ref=>ref?show(cardRef(ref),'stats-card'):'';
   return `
-    ${section('Run details',`<p>${escape(detail.build?'Beta '+detail.build:'Version unavailable')} · ${detail.assisted?'Debug used':'Standard run'} ·
-      ${detail.fights.length} fights taken · ${detail.fights.filter(fight=>fight.result==='won').length} won ·
-      ${detail.fights.reduce((sum,fight)=>sum+total(fight.party,'damage'),0)} HP lost in combat</p>
-      <p>${detail.campfires.map(item=>`Campfire · ${escape(encounterName(item.encounter))} · ${time(item.elapsedMs)} ·
-        ${item.after.map((hp,seat)=>escape(hero(seat))+' '+item.before[seat]+' → '+hp+' HP').join(' · ')}`).join('')||'Campfire unused'}</p>
-      ${button('Export Run JSON','stats-export',{css:'quiet'})}`)}
-    ${section('Final decks',run.party.filter(member=>member.deckIds).map(member=>`<details class="run-recap">
-      <summary>${escape(member.name)} · ${member.deckIds.length} Ability / ${member.energyIds.length} Energy</summary>
-      <div class="recap-details"><h3>Ability Deck</h3>
-      <div class="stats-art-deck">${member.deckIds.map(id=>show(artFor('cards',id),'stats-card')).join('')}</div>
-      <h3>Energy Deck</h3><div class="stats-art-deck">${member.energyIds.map(id=>show(energyArt(id),'stats-card')).join('')}</div>
-      <h3>Heroic Energy</h3><div class="stats-art-deck">${member.heroicIds.map(source=>show(energyArt(source.id,source.upgraded),'stats-card')).join('')}</div>
-      </div></details>`).join(''))}
-    ${section('Fights',detail.fights.map(fight=>`<details class="run-recap"><summary>${escape(encounterName(fight.encounter))} ·
-      ${escape(locationName(fight.location))} · ${escape(fight.result)} · ${fight.rounds} rounds · ${total(fight.party,'damage')} HP lost</summary>
-      <div class="recap-details"><p>${time(fight.durationMs)} ${run.mode==='online'?'elapsed':'active'}</p>
-      ${fight.alternatives.length>1?`<p>Other routes · ${escape(fight.alternatives.filter(node=>node.id!==fight.id)
-        .map(node=>encounterName(node.encounter)+' / '+locationName(node.location)).join(' · '))}</p>`:''}
-      ${fight.party.map((member,seat)=>`<p><b>${escape(hero(seat))}</b> · ${member.startHp} → ${member.endHp??'—'} HP ·
-        ${member.damage} lost · ${member.healed} healed · ${member.cards?.length??member.cardCount??'—'} ability cards ·
-        ${member.energy?.length??member.energyCount??'—'} Energy cards</p>`).join('')}
-      ${fight.sources.length?`<h3>Damage sources</h3><ul>${fight.sources.map(source=>`<li>${escape(damageSource(source))} → ${escape(hero(source.seat))} · ${source.damage} HP${source.kills?' · KO':''}</li>`).join('')}</ul>`:''}
-      ${Object.keys(fight.enemies).length?`<h3>Enemies</h3><div class="stats-use-grid">${Object.entries(fight.enemies).map(([id,count])=>
-        `<span>${label(artFor('enemies',id))}<small>${count.seen} seen · ${count.defeated} defeated</small></span>`).join('')}</div>`:''}
-      ${['cards','relics'].map(type=>fight[type].length?`<h3>${type==='cards'?'Abilities played':'Relic use'}</h3>
-        <div class="stats-use-grid">${fight[type].map(use=>`<span>${label(artFor(type,use.id))}<small>${escape(hero(use.seat))} ·
-          ${['played','replayed','dealt','triggered','activated','lost','damage','kills'].filter(field=>use[field])
-            .map(field=>use[field]+' '+(field==='damage'?'HP dealt':field)).join(' · ')}</small></span>`).join('')}</div>`:'').join('')}
-      </div></details>`).join('')||'<p>No fights taken.</p>')}
-    ${section('Drafts and Virtues',detail.drafts.map((draft,index)=>{
-      const option = (pair,closed) => `<div class="stats-draft-option">${show(artFor('cards',pair.id),'stats-card')}
-        ${pair.virtue?show(artFor('virtues',pair.virtue)) : ''}
-        <small>${pair.seat!==null?'Picked by '+escape(hero(pair.seat)):closed?'Passed':'Unclaimed'}</small></div>`;
-      return `<details class="run-recap"><summary>${escape(encounterName(draft.encounter))} · ${index+1} ·
-        ${escape(draft.status)}${draft.bonus?' · '+escape(draft.bonus)+' region bonus':''}</summary><div class="recap-details">
-        ${draft.pairs.map((row,i)=>`<h3>${i===0?'Top row':'Bottom row'}</h3><div class="stats-draft-grid">${row.map(pair=>option(pair,draft.status==='claimed')).join('')}</div>`).join('')}
-        ${draft.adds.length?`<h3>Add reveal</h3><div class="stats-draft-grid">${draft.adds.map(pair=>option(pair,draft.addClosed)).join('')}</div>`:''}
-        <h3>Virtues applied</h3><div class="stats-use-grid">${detail.virtues.filter(use=>use.draft===index).map(use=>`<span>
-          ${label(artFor('virtues',use.name))}<small>${escape(hero(use.seat))} · ${escape(use.origin)}</small>
-          <span class="stats-before-after">${use.before?label(cardRef(use.before)):''}${use.before&&use.after?' → ':''}
-            ${use.after?label(cardRef(use.after)):use.before?'Removed':'No eligible result'}</span></span>`).join('')}</div>
-        </div></details>`;
-    }).join(''))}`;
+    ${section('Run summary',`${recapMetrics([
+      ['Damage dealt',fights.reduce((sum,fight)=>sum+damageDealt(fight),0)],
+      ['Damage taken',fights.reduce((sum,fight)=>sum+total(fight.party,'damage'),0)],
+      ['Fights won',fights.filter(fight=>fight.result==='won').length],
+      ['Fights lost',fights.filter(fight=>fight.result==='lost').length],
+      ['Enemies defeated',[...kills.values()].reduce((sum,count)=>sum+count,0)],
+      ['Hero exhaustions',total(defeats,'kills')],
+      ['Ability cards added',picked.length+added.length+deckChanges.length],
+      ['Cards removed',removed.length]
+    ])}
+    ${fights.some(fight=>fight.damageDealt===undefined)?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}
+    <div>${button('Export Run JSON','stats-export',{css:'quiet'})}</div>`)}
+    ${section('Fight route',fights.length?`<div class="recap-fights">${fights.map(fight=>`<article class="recap-fight" data-result="${escape(fight.result)}">
+      <header>${show(artFor('fights',fight.encounter),'recap-hex')}<div><h3>${escape(encounterName(fight.encounter))}</h3>
+        <p>${escape(locationName(fight.location))}</p><p><b>${escape({won:'Won',lost:'Lost',ongoing:'Unfinished'}[fight.result]??fight.result)}</b>
+         · ${fight.rounds} rounds · ${time(fight.durationMs)}</p></div></header>
+      <div class="recap-bars">${[['Dealt',damageDealt(fight)],['Taken',total(fight.party,'damage')]].map(([name,value])=>
+        `<div><span>${name}</span><meter min="0" max="${maxDamage}" value="${value}" aria-label="Damage ${name.toLowerCase()}"></meter><b>${number(value)}</b></div>`).join('')}</div>
+      <ul class="recap-hp">${fight.party.map((member,seat)=>`<li><b>${escape(hero(seat))}</b> ${member.startHp} → ${member.endHp??'—'} HP
+        <small>${member.damage} lost · ${member.healed} healed</small></li>`).join('')}</ul>
+      </article>`).join('')}</div>`:'<p>No fights taken.</p>')}
+    ${section('Enemies defeated',`<div class="recap-chips">${[...kills].sort((a,b)=>b[1]-a[1]).map(([id,count])=>chip(artFor('enemies',id),count+' defeated')).join('')||'<p>No recorded defeats.</p>'}</div>`)}
+    ${section('What exhausted the heroes',`<div class="recap-chips">${defeats.map(row=>chip(sourceArt(row),hero(row.seat)+' · '+row.kills+' KO'+(row.kills===1?'':'s'))).join('')||'<p>No recorded exhaustions.</p>'}</div>`)}
+    ${section('Actions',actionStats(fights,options))}
+    ${section('Tokens',tokenStats(fights,options))}
+    ${section('Deck changes',`
+      <p>${picked.length} draft picks · ${passed} passed · ${added.length} Add Virtues · ${deckChanges.length} combat additions · ${removed.length} removed · ${replacements.length} upgraded or replaced</p>
+      ${run.party.map((member,seat)=>`<article class="recap-deck"><h3>${escape(member.name)}</h3><div class="recap-changes">
+        ${picked.filter(pair=>pair.seat===seat).map(pair=>`<div>${changeArt({type:'card',id:pair.id})}<small>Draft pick</small></div>`).join('')}
+        ${deckChanges.filter(change=>change.seat===seat).map(change=>`<div>${changeArt({type:'card',id:change.id})}
+          <small>Added in combat${change.source?' · '+escape(artFor('cards',change.source).name):''}</small></div>`).join('')}
+        ${virtues.filter(use=>use.seat===seat&&(use.before||use.after)).map(use=>`<div>
+          <span class="stats-before-after">${changeArt(use.before)}${use.before&&use.after?' → ':''}${changeArt(use.after)}</span>
+          <small>${escape(use.name)}${use.before&&!use.after?' · Removed':''}</small></div>`).join('')}
+      </div></article>`).join('')}`)}
+    ${section('Final decks',`<div class="recap-fights">${run.party.filter(member=>member.deckIds).map(member=>`<article class="recap-deck">
+      <h3>${escape(member.name)}</h3><h4>Ability Deck · ${member.deckIds.length}</h4>
+      <div class="stats-art-deck">${member.deckIds.map(id=>show(artFor('cards',id))).join('')}</div>
+      <h4>Energy Deck · ${member.energyIds.length+(member.heroicIds?.length??0)}</h4>
+      <div class="stats-art-deck">${member.energyIds.map(id=>show(energyArt(id))).join('')}${(member.heroicIds??[]).map(source=>show(energyArt(source.id,source.upgraded))).join('')}</div>
+      </article>`).join('')}</div>`)}
+    ${section('Campfire',campfires.map(item=>`<p>${escape(encounterName(item.encounter))} · ${time(item.elapsedMs)} ·
+      ${item.after.map((hp,seat)=>escape(hero(seat))+' '+item.before[seat]+' → '+hp+' HP').join(' · ')}</p>`).join('')||'<p>Campfire unused.</p>')}`;
 }
 
 function filterSelect(label,key,values,filter,escape) {
@@ -267,7 +322,7 @@ function filterSelect(label,key,values,filter,escape) {
 export function statsView({runs,filter,tab,selected,recap,loading,error,...options}) {
   const {button,escape,preview}=options;
   if (selected) return `<main class="stats-screen">
-    <div class="stats-heading"><h1 tabindex="-1">Run details</h1>${button('← All runs','stats-all',{css:'quiet'})}</div>
+    <div class="stats-heading"><h1 tabindex="-1">Run recap</h1>${button('← All runs','stats-all',{css:'quiet'})}</div>
     ${recap(selected,true)}${runDetail(selected,options)}</main>`;
   const matching=filterRuns(runs,filter);
   const includeAbandoned=filter.abandoned==='include';
@@ -302,6 +357,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,...optio
       <small>${escape(new Date(run.finishedAt).toLocaleDateString())} · ${run.mode==='online'?'Online':'Offline'} · ${run.route.length} cleared ·
         ${time(run.durationMs)}${run.seed===undefined?'':' · Seed '+escape(run.seed)}${run.detail?.assisted?' · Debug':''}</small>`,
       'stats-run',{value:run.mode+':'+run.id,css:'quiet'})}</div>`).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
+  else if (tab==='tokens'||tab==='actions') body=section(statsTabs[tab],tab==='tokens'?tokenStats(fights,options):actionStats(fights,options));
   else {
     const data=aggregates(matching,includeAbandoned);
     const types=tab==='fights'?['fights','locations','matchups','campfires']:tab==='heroes'?['heroes','difficulty']:[tab];

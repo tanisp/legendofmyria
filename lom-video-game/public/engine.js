@@ -2,10 +2,10 @@ import { dispatchDebug } from './debug-rules.js?v=1.60';
 import { developerTools } from './access.js?v=1.60';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.65';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.60';
-import { createEffects } from './effect-runtime.js?v=1.65';
-import { createEnemyRules } from './enemy-rules.js?v=1.65';
+import { createEffects } from './effect-runtime.js?v=1.66';
+import { createEnemyRules } from './enemy-rules.js?v=1.66';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
-  openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue } from './run-stats.js?v=1.60';
+  openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.66';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual } from './visual-events.js?v=1.65';
 
@@ -351,9 +351,14 @@ function targetsInRange(state,range) {
   return [...active(battle).filter(foe=>foe.hp!==null),...(battle.location.hp>0?[battle.location]:[])]
     .filter(foe=>Math.floor(foe.slot/2)<=range).sort((a,b)=>a.slot-b.slot);
 }
-function addToken(actor,name,amount) {
+function addToken(state,actor,name,amount,applied=false) {
   if(!amount||!actor||enemies[actor.kind]?.immunity?.includes(name))return;
-  if(name==='focus'||name==='mana'){actor[name]=Math.min(10,actor[name]+amount);return;}
+  if(name==='focus'||name==='mana'){
+    const before=actor[name];
+    actor[name]=Math.min(10,before+amount);
+    recordToken(state,actor,name,actor[name]-before,applied);
+    return;
+  }
   if(negativeTokens.includes(name)&&actor.tokens.ward) {
     const cancelled=Math.min(amount,actor.tokens.ward);
     actor.tokens.ward-=cancelled;amount-=cancelled;
@@ -361,11 +366,14 @@ function addToken(actor,name,amount) {
   const opposite={strength:'weak',weak:'strength',block:'vulnerable',vulnerable:'block'}[name];
   const cancelled=Math.min(amount,actor.tokens[opposite]??0);
   if(cancelled)actor.tokens[opposite]-=cancelled;
-  if(amount>cancelled)actor.tokens[name]=(actor.tokens[name]??0)+amount-cancelled;
+  if(amount>cancelled){
+    actor.tokens[name]=(actor.tokens[name]??0)+amount-cancelled;
+    recordToken(state,actor,name,amount-cancelled,applied);
+  }
 }
-function take(actor,token) {
+function take(state,actor,token,consumed=false) {
   if(!actor?.tokens[token])return false;
-  actor.tokens[token]--;return true;
+  actor.tokens[token]--;recordConsumed(state,actor,token,consumed);return true;
 }
 export function canMoveHero(state,index,slot) {
   const battle = state.combat;
@@ -503,7 +511,7 @@ function curseHero(state,index,zone='shuffle',count=1) {
   stopForecast(state,'A Curse may be added');
   let remaining = curseCardsRemaining(state);
   for(let i=0;i<count&&remaining>0;i++){
-    if(take(actor,'ward'))continue;
+    if(take(state,actor,'ward'))continue;
     const entry=cardInstance(state,'curse');
     remaining--;
     if(zone==='discard')actor.discard.push(entry);
@@ -547,7 +555,7 @@ function playEnergy(state,index,count) {
       recordUse(state,'relics',id,index,'dealt');
       if (relics[id].played?.length) recordUse(state,'relics',id,index,'triggered');
     }
-    for(const [,token,amount] of relics[id]?.played??[])addToken(actor,token,amount);
+    for(const [,token,amount] of relics[id]?.played??[])addToken(state,actor,token,amount);
   }
   if (dealt.length) visual(state, `${heroes[state.party[index].id].name} drew Energy`, dealt.map(id=>energyArt(id)),'action','hero:'+index);
 }
@@ -623,24 +631,24 @@ function modifiedAttack(power,strong,weak) {
   return strong ? power*2 : weak ? Math.floor(power/2) : power;
 }
 
-function forecastAttacks(actor,base,count) {
+function forecastAttacks(state,actor,base,count) {
   const attacker = {tokens:{...actor.tokens}};
   const power = base+(attacker.tokens.keen??0);
   return Array.from({length:count},()=>({
-    power,strong:take(attacker,'strength'),weak:take(attacker,'weak'),blind:take(attacker,'blind')
+    power,strong:take(state,attacker,'strength'),weak:take(state,attacker,'weak'),blind:take(state,attacker,'blind')
   }));
 }
 
 export function intentionAttackValues(state,actor) {
   const base = actor.kind ? enemyRules.attackValue(state,actor) : 3;
-  return forecastAttacks(actor,base,actor.intentions.length).map(({power,strong,weak})=>modifiedAttack(power,strong,weak));
+  return forecastAttacks(state,actor,base,actor.intentions.length).map(({power,strong,weak})=>modifiedAttack(power,strong,weak));
 }
 
-function damageOnHit(modified,strong,weak,defender) {
+function damageOnHit(state,modified,strong,weak,defender) {
   const value=modifiedAttack(modified,strong,weak);
   let final=value;
-  if(take(defender,'block'))final=weak&&value>3?1:Math.floor(value/2);
-  if(take(defender,'vulnerable'))final=strong?modified*3:value*2;
+  if(take(state,defender,'block'))final=weak&&value>3?1:Math.floor(value/2);
+  if(take(state,defender,'vulnerable'))final=strong?modified*3:value*2;
   return Math.max(0,final-(defender.tokens.tough??0));
 }
 
@@ -657,14 +665,14 @@ export function incomingDamage(state, {details=false,move}={}) {
     return {tokens:{...battle.heroes[index]?.tokens}};
   });
   const forecast = (attackRanks,actor,base) => {
-    for (const [index,{power,strong,weak,blind}] of forecastAttacks(actor,base,attackRanks.length).entries()) {
+    for (const [index,{power,strong,weak,blind}] of forecastAttacks(state,actor,base,attackRanks.length).entries()) {
       slots.forEach((rank,slot)=>{
         if (!attackRanks[index].includes(rank)) return;
         totals[slot].attacks++;
         const defender = defending[slot];
-        const stealth=take(defender,'stealth');
+        const stealth=take(state,defender,'stealth');
         const block=defender.tokens.block>0, vulnerable=defender.tokens.vulnerable>0, tough=defender.tokens.tough??0;
-        const damage=damageOnHit(power,strong,weak,defender);
+        const damage=damageOnHit(state,power,strong,weak,defender);
         totals[slot].damage += damage;
         if (details) totals[slot].sources.push({
           id:actor.id,name:actorArt(state,actor).name,base,attack:modifiedAttack(power,strong,weak),
@@ -681,8 +689,8 @@ export function incomingDamage(state, {details=false,move}={}) {
 }
 
 function attack(state,attacker,from,targets,base,flags={}) {
-  const strong=flags.strength??take(attacker,'strength'), weak=take(attacker,'weak');
-  const blind=take(attacker,'blind');
+  const strong=flags.strength??take(state,attacker,'strength'), weak=take(state,attacker,'weak');
+  const blind=take(state,attacker,'blind');
   const needsCheck=!flags.guaranteed&&targets.some(({actor})=>blind||actor.tokens.stealth);
   const forecast=forecasts.get(state);
   if (forecast && needsCheck) forecast.check=true;
@@ -701,29 +709,30 @@ function attack(state,attacker,from,targets,base,flags={}) {
     visual(state, `${from} attacked an empty rank`, attackArt);
   }
   return targets.map(({target,actor,name,index})=>{
-    const stealth=take(actor,'stealth');
+    const stealth=take(state,actor,'stealth');
     const hit=flags.guaranteed||(!blind&&!stealth)||(forecast && needsCheck)||check?.hit==='Crit'||(check?.hit==='Hit'&&!(blind&&stealth));
     if(!hit){
+      if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits missed');
       note(state,`${from} missed ${name}.`);
       visual(state, `${from} missed ${name}`, [...attackArt,actorArt(state,target)],'action',index===undefined?'target:'+target.id:'hero:'+index);
-      if(index!==undefined&&actor.played.some(card=>card.id==='LB10'&&!card.done))addToken(actor,'stealth',1);
-      if(index!==undefined&&actor.played.some(card=>card.id==='PF01'))addToken(actor,'focus',1);
+      if(index!==undefined&&actor.played.some(card=>card.id==='LB10'&&!card.done))addToken(state,actor,'stealth',1);
+      if(index!==undefined&&actor.played.some(card=>card.id==='PF01'))addToken(state,actor,'focus',1);
       return {target,hit:false,damage:0};
     }
     const modified=base+(flags.targetBonuses?.[target.id]??0)+(attacker.tokens.keen??0)+(actor.tokens.blind?(flags.blindBonus??0):0);
-    const lost=damage(state,target,damageOnHit(modified,strong,weak,actor),true,statsSource);
+    const lost=damage(state,target,damageOnHit(state,modified,strong,weak,actor),true,statsSource);
     if(index!==undefined){
       if(flags.status==='curse')curseHero(state,index);
       else if(flags.status) {
         const previous = actor.tokens[flags.status] ?? 0;
-        addToken(actor,flags.status,1);
+        addToken(state,actor,flags.status,1);
         if (flags.status==='bleed'&&actor.tokens.bleed>previous&&statsSource) {
           actor.bleedOrigins=(actor.bleedOrigins??[]).slice(0,previous);
           actor.bleedOrigins.push(statsSource);
         }
         if (actor.tokens[flags.status]>previous) visual(state, `${name} gained ${flags.status}`, [actorArt(state,target),tokenArt(flags.status)],'action','hero:'+index);
       }
-      if(attacker.kind&&actor.played.some(card=>card.id==='TC10'&&!card.done))addToken(attacker,'bleed',1);
+      if(attacker.kind&&actor.played.some(card=>card.id==='TC10'&&!card.done))addToken(state,attacker,'bleed',1,true);
       if(lost&&actor.played.some(card=>card.id==='CW07'&&!card.done)){
         const armor=actor.played.find(card=>card.id==='CW07'&&!card.done);
         if (target.hp>0) {
@@ -735,6 +744,8 @@ function attack(state,attacker,from,targets,base,flags={}) {
       }
     }
     note(state,`${from} hit ${name} for ${lost}.`);
+    recordHit(state,lost,statsSource,target);
+    if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits landed');
     visual(state, `${from} hit ${name} for ${lost}`, [...attackArt,actorArt(state,target)],'action',index===undefined?'target:'+target.id:'hero:'+index);
     return {target,hit:true,damage:lost};
   });
@@ -841,6 +852,7 @@ export function playability(state,heroIndex,entry) {
 }
 function activate(state,index,source,automatic=false) {
   source.ready=false;state.combat.heroes[index].floating++;
+  recordAction(state,'Energy activations');
   const relic=relics[source.id];
   if (relic) recordUse(state,'relics',source.id,index,'activated');
   if (!automatic || relic?.activate) visual(state, `${source.name} activated`, [energyArt(source.id,source.upgraded)]);
@@ -1093,7 +1105,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
         if(command.type==='move'){
           const slot=command.slot??command.rank;
           require(canMoveHero(state,index,slot),'Gain a Move and choose an adjacent slot.');
-          take(actor,'move');
+          take(state,actor,'move');
           moveHero(state,index,slot);
         }else if(command.type==='activate'){
           const source=actor.energy[command.index];
@@ -1108,8 +1120,8 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
           source.upgraded=false;actor.floating++;
           visual(state, `${source.name} downgraded`, [energyArt(source.id,true),energyArt(source.id)], 'transform');
         }else if(command.type==='hallway'){
-          require(state.node.location==='MAL2'&&state.combat.location.hp>0&&take(actor,'move'),'Spend a Move to damage the Hallway.');
-          damage(state,state.combat.location,3);
+          require(state.node.location==='MAL2'&&state.combat.location.hp>0&&take(state,actor,'move'),'Spend a Move to damage the Hallway.');
+          damage(state,state.combat.location,3,false,{type:'hero',id:'Move',seat:index});
         }else require(false,'That action is unavailable during Combat.');
       }
       effects.pump(state);

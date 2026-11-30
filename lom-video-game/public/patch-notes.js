@@ -1,4 +1,8 @@
 export const patchNotes = [
+  {version:'1.66', notes:[
+    'Redesigned the run recap with visible fight cards, damage bars, enemy defeats, hero exhaustions, and illustrated deck changes.',
+    'Stats & History has Tokens and Actions tabs. New fights track token changes, biggest hits, and Energy activations.'
+  ]},
   {version:'1.65', notes:[
     'Local Ready switches to the next unready hero. The In Play heading shows the card count.',
     'Adjacent and consecutive effects prefer enemies unless you select a Location or no other target is available.',

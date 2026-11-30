@@ -2,17 +2,17 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.65';
+import { patchNotes } from './patch-notes.js?v=1.66';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.60';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
 import { debugPile } from './debug-rules.js?v=1.60';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.65';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.65';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.60';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.65';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.66';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -1118,24 +1118,24 @@ function recordOfflineRun(run,outcome=run.phase) {
   });
 }
 
-function recap(entry,expanded=false) {
+function recap(entry) {
   const result={victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'}[entry.outcome];
   const duration=Math.floor((entry.durationMs??0)/1000);
   const time=entry.durationMs==null?'':` · ${Math.floor(duration/60)}m ${duration%60}s ${entry.mode==='online'?'elapsed':'played'}`;
   const deck=(label,cards)=>cards?.length?`<p><b>${label}</b> · ${escape(cards.join(', '))}</p>`:'';
-  return `<details class="run-recap" ${expanded?'open':''}>
-    <summary><strong>${result} · ${escape(entry.party.map(hero=>hero.name).join(', '))}</strong>
-      <span>${entry.mode==='online'?'Online':'Offline'} · ${entry.route.length} cleared${time}</span></summary>
+  return `<article class="run-recap recap-header">
+    <header><strong>${result} · ${escape(entry.party.map(hero=>hero.name).join(', '))}</strong>
+      <span>${entry.mode==='online'?'Online':'Offline'} · ${entry.route.length} cleared${time}${entry.detail?.build?' · Beta '+escape(entry.detail.build):''}${entry.detail?.assisted?' · Debug used':''}</span></header>
     <div class="recap-details">
       <p>${escape(new Date(entry.finishedAt).toLocaleString())}
         ${entry.seed===undefined?'':` · Seed <b>${entry.seed}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}`}
         ${entry.turns===undefined?'':` · ${entry.turns} turns completed`} · Campfire ${entry.campfire?'used':'unused'}</p>
       <p><b>Cleared</b> · ${escape(entry.route.join(' → ')||'No encounters')}${entry.lastEncounter&&entry.outcome!=='victory'?` · Last encounter: ${escape(entry.lastEncounter)}`:''}</p>
-      ${entry.party.map(hero=>`<section><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
+      ${entry.detail?'<div class="recap-roster">':''}${entry.party.map(hero=>`<section>${entry.detail&&heroes[hero.id]?heroPortrait(hero.id):''}<div><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
         <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Normal'}</p>
-        ${entry.detail?'':deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</section>`).join('')}
+        ${entry.detail?'':deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</div></section>`).join('')}${entry.detail?'</div>':''}
       ${!entry.detail&&entry.rewards.length?`<h3>Rewards</h3><ul>${entry.rewards.map(line=>`<li>${escape(line)}</li>`).join('')}</ul>`:''}
-    </div></details>`;
+    </div></article>`;
 }
 
 function historyRuns() {

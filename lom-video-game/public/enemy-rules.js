@@ -1,6 +1,6 @@
 import { enemies } from './content.js?v=1.65';
 import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js?v=1.65';
-import { recordEnemy } from './run-stats.js?v=1.60';
+import { recordEnemy } from './run-stats.js?v=1.66';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const hits = {
@@ -28,7 +28,7 @@ export function createEnemyRules(api) {
     recordEnemy(state,kind,'seen');
     const definition = enemies[kind];
     const actor = {id:'enemy-'+state.nextKey++,kind,slot,max:hp,hp,tokens:{},intentions:[],dead:false};
-    for (const token of definition.innate) addToken(actor,token,1);
+    for (const token of definition.innate) addToken(state,actor,token,1);
     return actor;
   }
   function summon(state, kind, {count=1, hp=enemies[kind].hp, repeatable=false, location='front'} = {}) {
@@ -66,7 +66,7 @@ export function createEnemyRules(api) {
     foe.kind = next;
     recordEnemy(state,next,'seen');
     if (enemies[next].hp === null) foe.hp = null;
-    for (const token of enemies[next].innate) addToken(foe,token,1);
+    for (const token of enemies[next].innate) addToken(state,foe,token,1);
     log(state,`${enemies[next].name} flipped.`);
     visual(state, `${previous.name} flipped to ${enemies[next].name}`, [previous,enemyArt(next)], 'transform');
     if (applies(state,'UWL2')) curse(state,'discard');
@@ -86,29 +86,29 @@ export function createEnemyRules(api) {
     const foes = active(state.combat);
     if (kind==='BG06'&&!state.combat.enemyTurn) {
       for (const hobgoblin of foes.filter(enemy=>enemy.kind==='BG07'||enemy.kind==='BG07+')) {
-        for (const enemy of foes) addToken(enemy,'tough',1);
+        for (const enemy of foes) addToken(state,enemy,'tough',1);
         visual(state, `${enemies[hobgoblin.kind].name} granted Tough to all enemies`, [enemyArt(hobgoblin.kind),tokenArt('tough')]);
       }
     }
     for (const enemy of foes) {
-      if (kind==='BG06'&&enemy.kind==='BG01+') { take(enemy,'strength');addToken(enemy,'tough',1); }
-      if (defeated.tokens.weak && ['MA05','MA05+'].includes(enemy.kind)) addToken(enemy,'block',1);
+      if (kind==='BG06'&&enemy.kind==='BG01+') { take(state,enemy,'strength');addToken(state,enemy,'tough',1); }
+      if (defeated.tokens.weak && ['MA05','MA05+'].includes(enemy.kind)) addToken(state,enemy,'block',1);
       if (kind==='MA09'&&enemy.kind==='MA07') flip(state,enemy);
-      if (kind==='CR01'&&enemy.kind==='CR02+') addToken(enemy,'strength',1);
-      if (kind==='CR05+') addToken(enemy,'keen',1);
+      if (kind==='CR01'&&enemy.kind==='CR02+') addToken(state,enemy,'strength',1);
+      if (kind==='CR05+') addToken(state,enemy,'keen',1);
     }
     if (vampires.has(kind) && (kind==='MA09'||matches(state,'MA09').length)) summon(state,'MA02',{location:'back'});
   }
 
   function onDamage(state, target, damage, fromAttack) {
     if (!target.kind || !fromAttack || !damage) return;
-    if (target.kind==='MA01') addToken(target,'weak',1);
-    if (target.kind.startsWith('UW07')) addToken(target,'tough',1);
+    if (target.kind==='MA01') addToken(state,target,'weak',1);
+    if (target.kind.startsWith('UW07')) addToken(state,target,'tough',1);
   }
   function afterDealingDamage(state, actor) {
     if (actor.kind==='CR04') loseHP(state,actor,actor.hp);
     if (actor.kind==='UW03+') matches(state,'UW04+').forEach(foe=>healFoe(state,foe,10));
-    if (actor.kind==='CR04') matches(state,'CR07+').forEach(foe=>addToken(foe,'ward',1));
+    if (actor.kind==='CR04') matches(state,'CR07+').forEach(foe=>addToken(state,foe,'ward',1));
   }
   function onHeroBleed(state) {
     for (const ignored of matches(state,'MA09')) for(const foe of active(state.combat)) healFoe(state,foe,2);
@@ -119,21 +119,21 @@ export function createEnemyRules(api) {
     const battle = state.combat;
     switch(foe.kind) {
       case 'BG01': {
-        addToken(foe,'keen',2);
+        addToken(state,foe,'keen',2);
         if(summon(state,'BG06',{count:foe.tokens.keen}) < foe.tokens.keen) flip(state,foe);
         break;
       }
       case 'BG02': case 'BG02+': case 'BG04': case 'BG04+':
         if (battle.round % 2 === (foe.kind.startsWith('BG02')?1:0)) {
-          addToken(foe,'keen',1);addToken(foe,'tough',1);
+          addToken(state,foe,'keen',1);addToken(state,foe,'tough',1);
         }
         break;
-      case 'BG06': addToken(foe,'keen',1);break;
+      case 'BG06': addToken(state,foe,'keen',1);break;
       case 'MA03': case 'MA03+': curse(state,'top');break;
-      case 'MA05+': addToken(foe,'keen',foe.tokens.block??0);break;
+      case 'MA05+': addToken(state,foe,'keen',foe.tokens.block??0);break;
       case 'MA07':
         curse(state,'shuffle',active(battle).filter(enemy=>vampires.has(enemy.kind)).length);
-        if (take(foe,'power')) summon(state,'MA09');
+        if (take(state,foe,'power')) summon(state,'MA09');
         break;
       case 'UW01': case 'UW01+':
         if (summon(state,'UW05',{count:foe.kind==='UW01+'?2:1})) loseHP(state,foe,5);
@@ -154,22 +154,22 @@ export function createEnemyRules(api) {
         break;
       }
       case 'CR03': curse(state);break;
-      case 'CR05': case 'CR05+': addToken(foe,'strength',1);break;
+      case 'CR05': case 'CR05+': addToken(state,foe,'strength',1);break;
       case 'CR07': case 'CR07+': summon(state,'CR04',{count:Math.floor((foe.max-foe.hp)/10)});break;
       case 'Z01':
-        addToken(foe,'keen',2);
-        active(battle).filter(enemy=>enemy.kind.startsWith('Z18')).forEach(enemy=>addToken(enemy,'tough',1));
+        addToken(state,foe,'keen',2);
+        active(battle).filter(enemy=>enemy.kind.startsWith('Z18')).forEach(enemy=>addToken(state,enemy,'tough',1));
         break;
       case 'Z18':
-        addToken(foe,'keen',2);
+        addToken(state,foe,'keen',2);
         if (foe.tokens.keen>=8) { foe.tokens={};flip(state,foe); }
-        else if (take(foe,'power')) {
+        else if (take(state,foe,'power')) {
           summon(state,'Z01',{location:'short'});
           summon(state,'Z01',{location:'long'});
         }
         break;
       case 'Z18+':
-        addToken(foe,'ward',1);
+        addToken(state,foe,'ward',1);
         for(const kind of shuffle(state,battle.summons.filter(kind=>['Z06','Z08','Z09','Z14'].includes(kind)))) summon(state,kind);
         break;
     }
@@ -179,15 +179,15 @@ export function createEnemyRules(api) {
     if (battle.location.hp===0) return;
     const foes = active(battle);
     switch(state.node.location) {
-      case 'BGL2': for(const enemy of inRange(state,1)) {addToken(enemy,'keen',1);addToken(enemy,'tough',1);} break;
+      case 'BGL2': for(const enemy of inRange(state,1)) {addToken(state,enemy,'keen',1);addToken(state,enemy,'tough',1);} break;
       case 'BGL3':
         if (summon(state,'BG06',{hp:4,repeatable:true,location:'back'})) loseHP(state,battle.location,1);
         break;
-      case 'UWL1': inRange(state,0).forEach(foe=>addToken(foe,'stealth',1));break;
+      case 'UWL1': inRange(state,0).forEach(foe=>addToken(state,foe,'stealth',1));break;
       case 'ZL01': curse(state);break;
-      case 'MAL1': foes.filter(foe=>foe.hp!==null&&foe.hp<=8).forEach(foe=>addToken(foe,'ward',1));break;
+      case 'MAL1': foes.filter(foe=>foe.hp!==null&&foe.hp<=8).forEach(foe=>addToken(state,foe,'ward',1));break;
       case 'CRL2':
-        if (foes.length) {addToken(foes[0],'block',1);addToken(foes.at(-1),'strength',1);}
+        if (foes.length) {addToken(state,foes[0],'block',1);addToken(state,foes.at(-1),'strength',1);}
         break;
     }
   }

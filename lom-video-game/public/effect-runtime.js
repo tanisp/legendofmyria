@@ -1,7 +1,7 @@
 import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.65';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual } from './visual-events.js?v=1.65';
 import { programs, stanceTriggers } from './effects-2027.js?v=1.60';
-import { recordHealing, recordUse } from './run-stats.js?v=1.60';
+import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.66';
 
 export function createEffects(api) {
   const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, resolveDeaths,
@@ -116,15 +116,20 @@ export function createEffects(api) {
     const prompt=(label,choices,source)=>option(state,id,label,choices,source);
     const gain=(who,token,amount)=>{
       const recipient = battle.heroes[who], previous = tokenCount(recipient,token);
-      addToken(recipient,token,amount);
+      addToken(state,recipient,token,amount);
       const added = tokenCount(recipient,token) - previous;
       if (added>0) visual(state, `${heroes[state.party[who].id].name} gained ${added} ${token}`, [tokenArt(token)],'action','hero:'+who);
-      if (token==='stealth'&&amount&&battle.heroes[who].played.some(entry=>entry.id==='SH02')) addToken(battle.heroes[who],'keen',1);
+      if (token==='stealth'&&amount&&battle.heroes[who].played.some(entry=>entry.id==='SH02')) addToken(state,battle.heroes[who],'keen',1);
     };
     const pay=(resource)=>{
-      if(resource==='mark') return target&&take(target,'mark');
-      if(resource==='focus'||resource==='mana') return actor[resource]>0&&Boolean(actor[resource]--);
-      return take(actor,resource);
+      if(resource==='mark') return target&&take(state,target,'mark',true);
+      if(resource==='focus'||resource==='mana') {
+        if (actor[resource]<=0) return false;
+        actor[resource]--;
+        recordConsumed(state,actor,resource);
+        return true;
+      }
+      return take(state,actor,resource);
     };
     const canSpend=resource=>resource==='mark'?target?.tokens.mark:tokenCount(actor,resource);
     const namedTarget=foe=>foe.kind?enemies[foe.kind].name:locations[state.node.location].name;
@@ -153,7 +158,7 @@ export function createEffects(api) {
         if(c==='neighbor-choice') prompt('Choose an adjacent enemy',foes.map(foe=>[namedTarget(foe),['set','target',foe.id],['apply',a,b],['set','target',context.target]]));
         else for(const foe of foes) {
           const previous = tokenCount(foe,a);
-          addToken(foe,a,val(b));
+          addToken(state,foe,a,val(b),true);
           const added = tokenCount(foe,a) - previous;
           if (added>0) visual(state, `${namedTarget(foe)} gained ${added} ${a}`, [actorArt(state,foe),tokenArt(a)],'action','target:'+foe.id);
         }
@@ -294,7 +299,7 @@ export function createEffects(api) {
       case 'discount': actor.discounts[a]=b;break;
       case 'gain-main': {
         const card=drawMain(state);
-        if(card) {const entry=cardInstance(state,card.id,card.hit);hero.deck.push(entry);actor.hand.push(entry);}
+        if(card) {const entry=cardInstance(state,card.id,card.hit);hero.deck.push(entry);actor.hand.push(entry);recordDeckChange(state,context.hero,entry.id,context.card);}
         break;
       }
       case 'fly': {
@@ -348,7 +353,7 @@ export function createEffects(api) {
         if(target) prompt('Choose a defense to turn into Weak',['block','tough'].flatMap(token=>target.tokens[token]?[
           [token,['convert-defense',token]]]:[]));
         break;
-      case 'convert-defense': if(take(target,a)) addToken(target,'weak',1);break;
+      case 'convert-defense': if(take(state,target,a)) addToken(state,target,'weak',1,true);break;
       case 'copy-negative': {
         const neighbors=enemyScope(state,context,'neighbors');
         if(a==='out') {
@@ -438,7 +443,7 @@ export function createEffects(api) {
             break;
           }
         }
-        context.flags ??= {strength:take(actor,'strength')};
+        context.flags ??= {strength:take(state,actor,'strength')};
         const power=val(a)+(specification.paid?(specification.spend?.[1]??0):0);
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
           card:context.card,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,targetBonuses:specification.targetBonuses});
@@ -448,17 +453,17 @@ export function createEffects(api) {
           const foe=result.target;
           if(specification.apply?.length) {
             // A second string is another token; an expression is a stack count.
-            if(typeof specification.apply[1]==='string'&&specification.apply[1]!=='X') specification.apply.forEach(token=>addToken(foe,token,1));
-            else addToken(foe,specification.apply[0],specification.apply[1]===undefined?1:val(specification.apply[1]));
+            if(typeof specification.apply[1]==='string'&&specification.apply[1]!=='X') specification.apply.forEach(token=>addToken(state,foe,token,1,true));
+            else addToken(state,foe,specification.apply[0],specification.apply[1]===undefined?1:val(specification.apply[1]),true);
           }
-          if(specification.conditionalApply&&evaluate(state,context,specification.conditionalApply[1])) addToken(foe,specification.conditionalApply[0],1);
-          if(specification.bleedDamage&&result.damage) addToken(foe,'bleed',1);
-          if(actor.played.some(entry=>entry.id==='TC03')&&result.damage) addToken(foe,'bleed',1);
+          if(specification.conditionalApply&&evaluate(state,context,specification.conditionalApply[1])) addToken(state,foe,specification.conditionalApply[0],1,true);
+          if(specification.bleedDamage&&result.damage) addToken(state,foe,'bleed',1,true);
+          if(actor.played.some(entry=>entry.id==='TC03')&&result.damage) addToken(state,foe,'bleed',1,true);
           if(specification.focusPerDamage&&!specification.focusOnce&&result.damage) gain(context.hero,'focus',Math.floor(result.damage/specification.focusPerDamage));
           const pushCount=(specification.push??0)+(specification.paid?(specification.bonusPush??0):0);
           if(pushCount) effects.push(['set','target',foe.id],['push',pushCount],['set','target',context.target]);
           if(specification.paid) {
-            if(specification.powerApply||specification.markApply) addToken(foe,specification.powerApply??specification.markApply,1);
+            if(specification.powerApply||specification.markApply) addToken(state,foe,specification.powerApply??specification.markApply,1,true);
             if(specification.markSteps) effects.push(...specification.markSteps);
             if(specification.markDamage) effects.push(['adjacent-damage',specification.markDamage]);
             if(specification.markReplay) effects.push(['neighbor-replay',context.card]);
