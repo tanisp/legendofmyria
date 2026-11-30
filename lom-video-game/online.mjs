@@ -83,6 +83,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
   catch (error) { if (error.code!=='ENOENT') throw error; }
   const developerNames=new Set(developers.split(',').map(accountName).filter(Boolean));
   data.attempts??={};
+  data.hostLobbies??={};
   function limit(key,count,window) {
     const now=Date.now();
     for (const [name,entry] of Object.entries(data.attempts)) if (entry.until<=now) delete data.attempts[name];
@@ -141,13 +142,26 @@ export function createOnlineService({directory,origin,developers='',developerPas
   function isDeveloper(login) {
     return login.studio ? login.developer===true : developerNames.has(login.user)&&data.users[login.user]?.developer===true;
   }
+  function hostLobby(user) {
+    const saved=Object.hasOwn(data.hostLobbies,user)&&data.rooms[data.hostLobbies[user]];
+    if (saved) return saved;
+    const hosted=Object.values(data.rooms).filter(room=>room.seats[0].user===user).reverse();
+    return hosted.find(room=>room.run&&!terminal.has(room.run.phase)) ??
+      hosted.find(room=>!room.run&&!room.closedAt) ?? hosted[0];
+  }
+  const isClosed = room => Boolean(room.closedAt || !room.run && hostLobby(room.seats[0].user)?.id!==room.id);
   const playerName=player=>player.name??player.user;
   function answer(login,room=null) {
     const {user}=login, developer=isDeveloper(login);
     const seat=room?.seats.findIndex(player=>player.user===user);
+    const hosted=hostLobby(user);
     return {
       user:{name:login.name??user,developer,studio:Boolean(login.studio)},
-      rooms:Object.values(data.rooms).filter(candidate=>candidate.seats.some(player=>player.user===user))
+      hostLobby:hosted ? {
+        id:hosted.id,open:!isClosed(hosted)&&!terminal.has(hosted.run?.phase),
+        running:Boolean(hosted.run&&!terminal.has(hosted.run.phase))
+      } : null,
+      rooms:Object.values(data.rooms).filter(candidate=>!isClosed(candidate)&&candidate.seats.some(player=>player.user===user))
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.capacity,ready:room.ready,undoAvailable:developer&&Boolean(room.previous),
@@ -244,19 +258,38 @@ export function createOnlineService({directory,origin,developers='',developerPas
         const player=login.studio?{user,name:login.name}:{user};
         if (path==='/rooms') {
           check(Number.isInteger(payload.capacity)&&payload.capacity>=2&&payload.capacity<=6,400,'Choose two to six players.');
-          check(Object.values(data.rooms).filter(room=>room.seats[0].user===user&&!terminal.has(room.run?.phase)).length<8,409,'You already have eight unfinished rooms.');
-          const id=randomBytes(9).toString('base64url');
-          const room={id,capacity:payload.capacity,seats:[player],revision:0,ready:[],run:null};
+          const hosted=hostLobby(user);
+          const id=hosted?.id??randomBytes(9).toString('base64url');
+          data.hostLobbies[user]=id;
+          for (const room of Object.values(data.rooms)) {
+            if (room.id!==id&&room.seats[0].user===user&&!room.run&&!room.closedAt) {
+              room.closedAt=Date.now();
+              room.revision++;
+            }
+          }
+          if (hosted&&!isClosed(hosted)&&!terminal.has(hosted.run?.phase)) {
+            commit();
+            return send(200,answer(login,hosted));
+          }
+          if (hosted?.run) {
+            const completed=resolve(directory,'completed');
+            mkdirSync(completed,{recursive:true,mode:0o700});
+            const archive=resolve(completed,`${id}-${hosted.revision}.json`);
+            writeFileSync(archive+'.new',JSON.stringify({players:hosted.seats,run:hosted.run}),{mode:0o600});
+            renameSync(archive+'.new',archive);
+          }
+          const room={id,capacity:payload.capacity,seats:[player],revision:hosted?hosted.revision+1:0,ready:[],run:null};
           data.rooms[id]=room;
           commit();
-          return send(201,answer(login,room));
+          return send(hosted?200:201,answer(login,room));
         }
-        const match=/^\/rooms\/([\w-]{12})\/(join|hero|start|action)$/.exec(path);
+        const match=/^\/rooms\/([\w-]{12})\/(join|hero|start|close|action)$/.exec(path);
         check(match,404,'Room endpoint not found.');
         const [,id,operation]=match;
         if (operation==='join') limit('join:'+user,20,60000);
         const room=data.rooms[id];
         check(room,404,'That invite room could not be found.');
+        check(!isClosed(room),410,'The host closed this lobby.');
         const seat=room.seats.findIndex(player=>player.user===user);
         if (operation==='join') {
           if (seat!==-1) return send(200,answer(login,room));
@@ -265,6 +298,15 @@ export function createOnlineService({directory,origin,developers='',developerPas
         } else {
           check(seat!==-1,403,'Join the room first.');
           check(payload.revision===room.revision,409,'The room has updated. Try that action again.');
+          if (operation==='close') {
+            check(seat===0,403,'Only the host can close the lobby.');
+            check(!room.run,409,'This adventure has already started.');
+            data.hostLobbies[user]=room.id;
+            room.closedAt=Date.now();
+            room.revision++;
+            commit();
+            return send(200,answer(login));
+          }
           if (operation==='hero') {
             check(!room.run&&typeof payload.id==='string'&&Object.hasOwn(heroes,payload.id),400,'Choose an available hero.');
             const others=room.seats.filter((_,index)=>index!==seat);
@@ -299,6 +341,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const room=match&&data.rooms[match[1]];
       check(room,404,'That invite room could not be found.');
       check(room.seats.some(player=>player.user===login.user),403,'Join the room first.');
+      check(!isClosed(room),410,'The host closed this lobby.');
       if (url.searchParams.get('revision')===String(room.revision)) return response.writeHead(204).end();
       return send(200,answer(login,room));
     } catch (error) {

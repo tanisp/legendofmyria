@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -39,6 +39,10 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal((await developer('/session',{username:'test-dev',password})).user.developer,true);
     let {room}=await host('/rooms',{capacity:2},201);
     const path='/rooms/'+room.id;
+    const reused=await host('/rooms',{capacity:6});
+    assert.equal(reused.room.id,room.id);
+    assert.equal(reused.room.capacity,2);
+    assert.equal(reused.hostLobby.id,room.id);
     await outsider(path,undefined,403);
     await guest(path+'/join',{});
     const post=async (client,operation,payload,code=200)=>{
@@ -103,22 +107,53 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(restored.run.combat.heroes[0].hand,undefined);
     await guest(path+'?revision='+restored.revision,undefined,204);
 
-    const elevated=(await host('/rooms',{capacity:2},201)).room;
+    await post(host,'close',{},409);
+    assert.equal((await host('/rooms',{capacity:3})).room.run.phase,'combat');
+
+    const abandoned=(await outsider('/rooms',{capacity:2},201)).room;
+    const abandonedPath='/rooms/'+abandoned.id;
+    await guest(abandonedPath+'/join',{});
+    const revision=(await outsider(abandonedPath)).room.revision;
+    await guest(abandonedPath+'/close',{revision},403);
+    const remaining=await outsider(abandonedPath+'/close',{revision});
+    assert.ok(remaining.rooms.every(room=>room.id!==abandoned.id));
+    await guest(abandonedPath+'?revision='+revision,undefined,410);
+    await host(abandonedPath+'/join',{},410);
+    assert.ok((await guest('/session')).rooms.every(room=>room.id!==abandoned.id));
+
+    const reopened=(await outsider('/rooms',{capacity:3})).room;
+    assert.equal(reopened.id,abandoned.id);
+    assert.equal(reopened.capacity,3);
+    assert.ok(reopened.revision>revision);
+    assert.deepEqual(reopened.players,[{user:'outsider'}]);
+    await guest(abandonedPath,undefined,403);
+    await guest(abandonedPath+'/join',{});
+    const elevated=(await guest('/rooms',{capacity:2},201)).room;
     const devPath='/rooms/'+elevated.id;
     await developer(devPath+'/join',{});
     async function devRoom(client,operation,payload={}) {
       const {room}=await client(devPath);
       return (await client(devPath+'/'+operation,{revision:room.revision,...payload})).room;
     }
-    await devRoom(host,'hero',{id:'adept',mentor:'tidecaller'});
+    await devRoom(guest,'hero',{id:'adept',mentor:'tidecaller'});
     await devRoom(developer,'hero',{id:'shifter',mentor:'lightbringer'});
-    await devRoom(host,'start');
+    await devRoom(guest,'start');
     const edited=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'reroll-rewards'}});
     assert.equal(edited.undoAvailable,true);
     assert.equal(edited.run.log[0],'Rerolled Rewards.');
     const undone=await devRoom(developer,'action',{command:{type:'undo'}});
     assert.equal(undone.undoAvailable,false);
     assert.equal(undone.run.log[0],'Opened the opening draft.');
+    await devRoom(developer,'action',{
+      command:{type:'debug',hero:1,action:'jump-encounter',encounter:'theheartofcorruption'}
+    });
+    const finished=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'win'}});
+    assert.equal(finished.run.phase,'victory');
+    const fresh=(await guest('/rooms',{capacity:2})).room;
+    assert.equal(fresh.id,elevated.id);
+    assert.equal(fresh.run,null);
+    const archive=JSON.parse(await readFile(join(directory,'completed',fresh.id+'-'+finished.revision+'.json'),'utf8'));
+    assert.equal(archive.run.phase,'victory');
   } finally {
     await new Promise(resolve=>server.close(resolve));
     await rm(directory,{recursive:true,force:true});

@@ -1,7 +1,7 @@
 import { debugPanel } from './debug-panel.js';
 import { developerTools } from './access.js';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.38';
-import { patchNotes } from './patch-notes.js?v=1.38';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.39';
+import { patchNotes } from './patch-notes.js?v=1.39';
 import { debugPile } from './debug-rules.js';
 import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
@@ -22,7 +22,7 @@ function read(key, storage = 'localStorage') {
 }
 let state = read(saveKey);
 const onlineQuery = new URLSearchParams(location.search);
-const online = {connection:'checking',user:null,rooms:[],room:null,invite:onlineQuery.get('room')??'',busy:false};
+const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,invite:onlineQuery.get('room')??'',busy:false};
 let onlineSessionRequest;
 const inRoom = () => Boolean(online.room?.run);
 const canDevelop = () => inRoom() ? online.user?.developer===true : developerTools;
@@ -884,6 +884,7 @@ function closePanel() {
   if (action==='travel') root.querySelector(`[data-act="prompt-travel"][data-val="${focusedNode}"]`)?.focus({preventScroll:true});
   if (action==='rulebook') root.querySelector('[data-act="rulebook"]')?.focus({preventScroll:true});
   if (action==='account') root.querySelector('.title-account button')?.focus({preventScroll:true});
+  if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
   if (['map-view','deck','debug','log'].includes(action)) root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
 }
@@ -893,7 +894,12 @@ function dialog() {
   let body = '';
   let title;
   let panelClass = '';
-  if (panel === 'account') {
+  if (panel === 'lobby-close') {
+    title = 'Close this lobby?';
+    panelClass = 'close-lobby-dialog';
+    body = `<p>Everyone will return to the room list. Your invite link will work again when you reopen the lobby.</p>
+      ${button('Close Lobby','online-close',{css:'primary'})}`;
+  } else if (panel === 'account') {
     title = 'Legend of Myria Account';
     panelClass = 'account-dialog';
     body = online.connection==='ready'?signInForm(true):onlineConnection({...online,button,escape});
@@ -1882,6 +1888,7 @@ function leaveRoomView() {
 function receiveRoom(snapshot,{force=false}={}) {
   online.user=snapshot.user;
   online.rooms=snapshot.rooms??[];
+  online.hostLobby=snapshot.hostLobby??null;
   if (!snapshot.room) return;
   const old=online.room;
   const phase=old?.run?.phase;
@@ -1929,6 +1936,16 @@ function receiveRoom(snapshot,{force=false}={}) {
   render({focusHeading:jump});
 }
 
+function showClosedLobby(message) {
+  const id=online.room.id;
+  leaveRoomView();
+  online.rooms=online.rooms.filter(room=>room.id!==id);
+  screen='online';
+  panel=null;
+  error=message;
+  render({focusHeading:true});
+}
+
 function scheduleRoomPoll() {
   clearTimeout(roomPollTimer);
   if (!online.room) return;
@@ -1940,7 +1957,9 @@ function scheduleRoomPoll() {
         if (snapshot&&online.room?.id===id&&!online.busy) receiveRoom(snapshot);
       }
     } catch (problem) {
-      if (problem.status===401 && online.room?.id===id) {
+      if ([403,410].includes(problem.status)&&online.room?.id===id) {
+        showClosedLobby(problem.status===410?problem.message:'This lobby was reset. Join again to play.');
+      } else if (problem.status===401 && online.room?.id===id) {
         leaveRoomView();
         online.user=null;
         online.invite=id;
@@ -1998,6 +2017,10 @@ function changeRoom(operation,payload={}) {
       next=await submit(current.revision);
     }
     if (online.room?.id!==id) return;
+    if (operation==='close') {
+      receiveRoom(next);
+      return showClosedLobby('Lobby closed.');
+    }
     if (payload.command?.type==='play') {
       chosenX.delete(payload.command.key);
       selectedCard=null;
@@ -2005,7 +2028,7 @@ function changeRoom(operation,payload={}) {
     if (['cancel-card','undo'].includes(payload.command?.type)) clearPopup();
     if (payload.command?.type==='travel') panel=null;
     receiveRoom(next,{force:operation!=='action'});
-  });
+  },{preserve:operation==='close'});
 }
 
 function refreshOnlineSession() {
@@ -2044,6 +2067,7 @@ function onlineClick(action,id) {
     await onlineRequest('logout',{});
     online.user=null;
     online.rooms=[];
+    online.hostLobby=null;
     render();
     root.querySelector('.title-account button')?.focus({preventScroll:true});
   });
@@ -2063,6 +2087,8 @@ function onlineClick(action,id) {
   }
   if (action==='online-confirm-hero') return changeRoom('hero',setup[setupSeat]);
   if (action==='online-start') return changeRoom('start');
+  if (action==='online-confirm-close') { panel='lobby-close'; return render(); }
+  if (action==='online-close') return changeRoom('close');
   if (action==='online-invite') return onlineOperation(async()=>{
     const url=new URL(location.href);
     url.searchParams.set('room',online.room.id);
@@ -2083,7 +2109,7 @@ root.addEventListener('submit',event=>{
       if (panel==='account') closePanel();
       else render();
     } else if (kind==='rooms') {
-      receiveRoom(await onlineRequest('rooms',{capacity:Number(values.get('capacity'))}),{force:true});
+      receiveRoom(await onlineRequest('rooms',{capacity:Number(values.get('capacity')??2)}),{force:true});
     } else {
       const code=String(values.get('code')).trim();
       if (!/^[\w-]{12}$/.test(code)) throw Error('Enter the 12-character invite code.');

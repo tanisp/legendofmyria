@@ -38,7 +38,7 @@ export function signInForm(autofocus=false) {
   </form>`;
 }
 
-export function lobbyMarkup({connection,user,room,rooms,invite,button,escape,heroes,heroPortrait}) {
+export function lobbyMarkup({connection,user,room,rooms,hostLobby,invite,button,escape,heroes,heroPortrait}) {
   const title=room?'Online Room':'Online Co-op';
   const header=`<h1 tabindex="-1">${title}</h1>`;
   if (connection!=='ready') return `<main class="shell online-lobby"><section class="online-panel">${header}
@@ -46,21 +46,21 @@ export function lobbyMarkup({connection,user,room,rooms,invite,button,escape,her
     ${button('Back','menu',{css:'quiet'})}
   </section></main>`;
   if (!user) return `<main class="shell online-lobby"><section class="online-panel">${header}
-    <p class="sub">${invite?'Sign in to join the invited room.':'Sign in to create or join a room for 2–6 players.'}</p>
+    <p class="sub">${invite?'Sign in to join the invited room.':'Sign in to host or join a room for 2–6 players.'}</p>
     ${signInForm()}
     ${button('Back','menu',{css:'quiet'})}
   </section></main>`;
   if (!room) return `<main class="shell online-lobby"><section class="online-panel">${header}
     <p class="sub">Signed in as ${escape(user.name)}</p>
     <form data-online-form="rooms">
-      <label>Players <select name="capacity">${[2,3,4,5,6].map(count=>`<option>${count}</option>`).join('')}</select></label>
-      <button class="btn primary">Create Room</button>
+      ${hostLobby?.open?'':`<label>Players <select name="capacity">${[2,3,4,5,6].map(count=>`<option>${count}</option>`).join('')}</select></label>`}
+      <button class="btn primary">${hostLobby?.running?'Resume My Run':'Open My Lobby'}</button>
     </form>
     <form data-online-form="join">
       <label>Invite code <input name="code" value="${escape(invite)}" required></label>
       <button class="btn">Join Room</button>
     </form>
-    ${rooms.length?`<h2>Your Rooms</h2><ul class="online-rooms">${rooms.map(item=>`<li>${button(
+    ${rooms.some(item=>item.id!==hostLobby?.id)?`<h2>Your Rooms</h2><ul class="online-rooms">${rooms.filter(item=>item.id!==hostLobby?.id).map(item=>`<li>${button(
       `${escape(item.host)} · ${escape(item.phase)} · ${escape(item.id)}`,'online-open',{value:item.id})}</li>`).join('')}</ul>`:''}
     <div class="online-actions">${button('Back','menu',{css:'quiet'})}${button('Sign Out','online-logout',{css:'quiet'})}</div>
   </section></main>`;
@@ -76,6 +76,7 @@ export function lobbyMarkup({connection,user,room,rooms,invite,button,escape,her
     }).join('')}</ol>
     <div class="online-actions">${button(chosen?'Change Hero':'Choose Hero','online-hero',{css:'primary'})}
       ${room.seat===0?button('Start Run','online-start',{disabled:!ready,proceed:ready}):''}
-      ${button('All Rooms','online-rooms',{css:'quiet'})}</div>
+      ${button('All Rooms','online-rooms',{css:'quiet'})}
+      ${room.seat===0?button('Close Lobby','online-confirm-close',{css:'quiet'}):''}</div>
   </section></main>`;
 }
