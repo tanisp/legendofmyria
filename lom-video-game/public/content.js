@@ -64,10 +64,10 @@ export const heroes = {
   pathfinder:{name:'Pathfinder',role:'Scout',rank:1,prefix:'PF',face:317,energyName:'Pathfinder’s Perception',passive:'Upgrade after a turn with zero Aggressive plays. Upgraded: draw 1 when your opening hand is entirely Tactical.'},
   lightbringer:{name:'Lightbringer',role:'Protector',rank:2,prefix:'LB',face:319,energyName:'Lightbringer’s Zeal',passive:'At end of turn, heal yourself or an adjacent ally for 1.'}
 };
-// Hero colors from the Studio palette.
+// Selection accents matched to the 2027 card frames.
 export const heroColors = {
-  reaver:'#b75d4c', shifter:'#82a874', tidecaller:'#60aabb', spellslinger:'#a280ba',
-  adept:'#e48638', lightbringer:'#e5d798', pathfinder:'#88ab81', crow:'#949bb7'
+  reaver:'#b64f48', shifter:'#559447', spellslinger:'#8758b3', tidecaller:'#4e83b7',
+  lightbringer:'#c2aa44', adept:'#ce7838', pathfinder:'#98734e', crow:'#448579'
 };
 export const regions = {
   battlegrounds: {name:'Battlegrounds', color:'#ba7557', locations:['BGL1','BGL2','BGL3']},

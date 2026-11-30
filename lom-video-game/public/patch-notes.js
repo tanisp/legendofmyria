@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.47', notes:['Hero selection and reward highlights use colors matched to the 2027 card frames, including Pathfinder brown and Crow teal.']},
   {version:'1.46', notes:['Main Deck and Relic Deck previews are available from the top bar during adventure setup and in the online lobby.']},
   {version:'1.45', notes:['Hero tabs show the player’s account on hover and name the second Heroic Energy in one- and two-player games. Signed-in developers have Debug and Undo in offline and online runs.']},
   {version:'1.44', notes:['Exhausted Legendary heroes refresh during RED. During the Energy step they lose one in-play Energy card in place of playing one, then draw five. Hero selection and the 2027 rulebook show the corrected rule.']},
