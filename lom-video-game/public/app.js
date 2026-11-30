@@ -1,18 +1,18 @@
 import { debugPanel } from './debug-panel.js';
 import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.54';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.54';
-import { patchNotes } from './patch-notes.js?v=1.54';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.54';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.54';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.54';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.55';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.55';
+import { patchNotes } from './patch-notes.js?v=1.55';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.55';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.55';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.55';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.54';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.55';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.54';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.55';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -764,6 +764,15 @@ function mapPosition() {
   return state.node ? encounters[state.node.encounter].name : 'Start';
 }
 
+function mapHexFaces(node, visible) {
+  const encounter = encounters[node.encounter] ?? node;
+  const back = `/assets/hex-back/${encounter.region}`;
+  if (encounter.final && visible) return `<img src="${gamePath(encounter.hex)}" alt="${escape(encounter.name)}">`;
+  const location = visible ? locations[node.location] : null;
+  return `<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss&&!encounter.final?'boss':'combat'}`)}" alt="${visible?escape(encounter.name):''}">
+    <img ${!visible&&!encounter.final?'class="location-back"':''} src="${gamePath(location?faceURL(location.face):`${back}/location`)}" alt="${location?escape(location.name):''}">`;
+}
+
 function mapTable(preview = false) {
   const options=preview||!canLead()?[]:availableNodes(state);
   const reachable=new Set(options.map(node=>node.id));
@@ -774,14 +783,10 @@ function mapTable(preview = false) {
     const visible=revealed.has(node.id);
     const canTravel=reachable.has(node.id);
     const action=!canTravel?'inspect-hex':visible?'prompt-travel':'reveal-hex';
-    const back=`/assets/hex-back/${encounter.region}`;
     const name=visible?encounter.name:regions[encounter.region].name+' · Unrevealed';
-    const imageMarkup=encounter.final&&visible?`<img src="${gamePath(encounter.hex)}" alt="">`:
-      `<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss&&!encounter.final?'boss':'combat'}`)}" alt="">
-       <img ${!visible&&!encounter.final?'class="location-back"':''} src="${gamePath(visible?faceURL(locations[node.location].face):`${back}/location`)}" alt="">`;
     return `<button type="button" class="board-piece map-hex ${canTravel?'map-reachable':''} ${cleared.has(node.id)?'map-cleared':''}" style="${point(mapHex(node.id))}"
       data-act="${action}" data-val="${node.id}" aria-label="${escape(name+(canTravel?', reachable':cleared.has(node.id)?', cleared':''))}"
-      ${!visible&&!canTravel?'disabled':''}>${imageMarkup}</button>`;
+      ${!visible&&!canTravel?'disabled':''}>${mapHexFaces(node,visible)}</button>`;
   }).join('');
   const currentHex = state.node?.id ?? 'Start';
   const focusHex = mapHex(currentHex);
@@ -1281,7 +1286,10 @@ function dialog() {
   } else if (panel === 'travel') {
     const node = availableNodes(state).find(candidate=>candidate.id===focusedNode);
     title = `Travel to ${escape(encounters[node.encounter].name)}?`;
-    body = button('Travel '+more,'travel',{value:node.id,css:'primary',proceed:true});
+    body = `<div class="travel-confirmation">
+      <div class="map-hex travel-hex">${mapHexFaces(node,true)}</div>
+      ${button('Travel '+more,'travel',{value:node.id,css:'primary',proceed:true})}
+    </div>`;
   } else if (panel === 'log') {
     title = 'Adventure Log';
     panelClass = 'large-dialog adventure-log';
@@ -1296,6 +1304,7 @@ function dialog() {
 }
 
 function render(options = {}) {
+  if (activeDrag) endBoardDrag();
   keyboardReward=null;
   const { focusHeading = false } = options;
   if (state && !Number.isFinite(state.elapsedMs)) {
@@ -1651,6 +1660,70 @@ function dropDestination(drag,event) {
   const hit = document.elementFromPoint(event.clientX,event.clientY);
   if (drag.untargeted) return hit?.closest('[data-card-play-zone]');
   return hit?.closest('.board-drop-legal');
+}
+
+function updateTargetArrow(drag,event) {
+  const source = drag.control.getBoundingClientRect();
+  const target = drag.hover?.getBoundingClientRect();
+  const x = source.left+source.width/2, y = source.top+source.height/2;
+  let dx = event.clientX-x, dy = event.clientY-y;
+  if (target) {
+    dx = target.left+target.width/2-x;
+    dy = target.top+target.height/2-y;
+  }
+  const scaleToEdge = rect=>Math.min(rect.width/2/(Math.abs(dx)||1e-6),rect.height/2/(Math.abs(dy)||1e-6));
+  const start = Math.min(1,scaleToEdge(source));
+  const end = target ? Math.max(start,1-scaleToEdge(target)) : 1;
+  Object.assign(drag.ghost.style,{
+    left:x+dx*start+'px',top:y+dy*start+'px',width:Math.hypot(dx,dy)*(end-start)+'px',
+    rotate:Math.atan2(dy,dx)+'rad'
+  });
+  drag.ghost.classList.toggle('target-arrow-locked',Boolean(target));
+}
+
+function updateCardForecast(drag, changed) {
+  if (changed) {
+    drag.forecast?.remove();
+    drag.forecast = null;
+    if (!drag.hover) return;
+    const target = drag.hover.dataset.cardTarget;
+    const name = target==='location' ? locations[state.node.location].name : drag.hover.dataset.pingName;
+    const preview = document.createElement('div');
+    preview.className = 'card-forecast';
+    preview.setAttribute('role','status');
+    const title = `<strong>${escape(name)}</strong>`;
+    try {
+      const {changes,check,followUp} = forecastCard(state,{...drag.card,target});
+      const outcomes = changes.map(({name,damage,healing,tokens,defeated,target,transformed})=>{
+        const effects = [
+          damage!==undefined?`${damage} damage`:'',healing?`+${healing} HP`:'',
+          ...tokens.map(({id,amount})=>`<span class="forecast-token"><img src="${gamePath(tokenArt(id).image)}" alt="">${amount>0?'+':''}${amount} ${escape(id)}</span>`),
+          defeated?'Defeated':'',transformed?`Flips to ${escape(transformed)}`:''
+        ].filter(Boolean);
+        return `<li>${target?'':`<b>${escape(name)}</b>`}${effects.map(effect=>`<span>${effect}</span>`).join('')}</li>`;
+      }).join('');
+      preview.innerHTML = title
+        + (check?'<small>If the attacks hit · Hit check required</small>':'')
+        + (outcomes?`<ul>${outcomes}</ul>`:'')
+        + (followUp?`<small>${escape(followUp)}</small>`:outcomes?'':'<small>No immediate change</small>');
+    } catch {
+      preview.innerHTML = title+'<small>Effects resolve on play</small>';
+    }
+    root.append(preview);
+    drag.forecast = preview;
+  }
+  if (!drag.forecast) return;
+  const target = drag.hover.getBoundingClientRect();
+  const preview = drag.forecast.getBoundingClientRect();
+  const below = innerHeight-target.bottom-12;
+  const above = target.top-12;
+  const useBelow = below>=preview.height || below>=above;
+  const height = useBelow?below:above;
+  Object.assign(drag.forecast.style,{
+    maxHeight:Math.max(0,height)+'px',
+    left:Math.max(6,Math.min(target.left+(target.width-preview.width)/2,innerWidth-preview.width-6))+'px',
+    top:(useBelow?target.bottom+6:target.top-Math.min(preview.height,height)-6)+'px'
+  });
 }
 
 function positionCardPreview(preview) {
@@ -2140,25 +2213,31 @@ root.addEventListener('pointermove',event=>{
       drag.destinations = [...drag.zone.querySelectorAll('[data-card-target]')].filter(tile=>drag.card.targets.includes(tile.dataset.cardTarget));
     }
     const sourceImage = drag.control.querySelector('img');
+    drag.targeted = Boolean(drag.card && !drag.untargeted);
     if (reward) {
       drag.ghost=document.createElement('div');
       drag.ghost.append(...[...drag.control.querySelectorAll('img')].map(img=>img.cloneNode()));
-    } else drag.ghost = sourceImage.cloneNode();
-    drag.ghost.className = reward?'dragged-piece dragged-reward':'dragged-piece';
-    drag.ghost.alt = '';
+    } else if (drag.targeted) drag.ghost = document.createElement('div');
+    else drag.ghost = sourceImage.cloneNode();
+    drag.ghost.className = drag.targeted?'target-arrow':reward?'dragged-piece dragged-reward':'dragged-piece';
     drag.ghost.setAttribute('aria-hidden','true');
-    drag.ghost.style.width = Math.min(sourceImage.getBoundingClientRect().width*(reward?2:1),140)+'px';
+    if (!drag.targeted) drag.ghost.style.width = Math.min(sourceImage.getBoundingClientRect().width*(reward?2:1),140)+'px';
     root.append(drag.ghost);
     root.setPointerCapture(event.pointerId);
     if (drag.untargeted) drag.zone.classList.add('card-drop-untargeted');
     for (const tile of drag.destinations) tile.classList.add('board-drop-legal');
   }
-  drag.ghost.style.left = event.clientX+'px';
-  drag.ghost.style.top = event.clientY+'px';
   const previous=drag.hover;
   drag.hover?.classList.remove('board-drop-hover');
   drag.hover = dropDestination(drag,event);
   drag.hover?.classList.add('board-drop-hover');
+  if (drag.targeted) {
+    updateTargetArrow(drag,event);
+    updateCardForecast(drag,drag.hover!==previous);
+  } else {
+    drag.ghost.style.left = event.clientX+'px';
+    drag.ghost.style.top = event.clientY+'px';
+  }
   if (drag.hero!==null&&state.phase==='combat'&&drag.hover!==previous) {
     drag.forecast?.remove();
     if (drag.hover) {

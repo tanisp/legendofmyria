@@ -1,4 +1,8 @@
 export const patchNotes = [
+  {version:'1.55', notes:[
+    'Targeted card drags use an arrow from the hand and preview damage, token changes, and follow-up effects.',
+    'Travel confirmation shows the selected map hex with its encounter and Location art.'
+  ]},
   {version:'1.54', notes:[
     'Portrait Rewards shows all six pairs in each row without sideways scrolling. Drag a pair into the wide center gap to select or deselect it.'
   ]},

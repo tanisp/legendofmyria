@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, incomingDamage, intentionAttackValues, curseCardsRemaining } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, incomingDamage, intentionAttackValues, curseCardsRemaining, forecastCard } from '../public/engine.js';
 import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 
@@ -154,6 +154,33 @@ function encounterFixture(mash, location, setup=solo) {
   node.encounter=mash;node.location=location;
   return dispatch(state,{type:'travel',id:node.id});
 }
+
+test('a targeted card forecast uses combat modifiers and leaves the live state intact', () => {
+  const state = encounterFixture('thetwins','BGL2');
+  const actor = state.combat.heroes[0];
+  actor.infiniteEnergy = true;
+  actor.tokens.strength = 1;
+  const entry = {id:'RV18',key:state.nextKey++};
+  actor.hand.push(entry);
+  const enemy = state.combat.enemies[0];
+  enemy.tokens = {vulnerable:1};
+  const command = {type:'play',hero:0,key:entry.key,target:enemy.id};
+  const before = structuredClone(state);
+  const forecast = forecastCard(state,command);
+  const actual = dispatch(state,command);
+  const target = forecast.changes.find(change=>change.target);
+  assert.deepEqual(state,before);
+  assert.equal(target.damage,enemy.hp-actual.combat.enemies[0].hp);
+  assert.ok(target.damage>0);
+  assert.deepEqual(target.tokens,[{id:'vulnerable',amount:-1},{id:'bleed',amount:1}]);
+  assert.equal(forecast.followUp,actual.combat.prompt.label);
+  actor.tokens.blind = 1;
+  delete state.random;
+  const conditional = forecastCard(state,command);
+  state.main.reverse();
+  assert.equal(conditional.check,true);
+  assert.deepEqual(forecastCard(state,command),conditional);
+});
 
 test('the shared Curse supply stops at 30 and is restored after combat', () => {
   let state = encounterFixture('darkphantasm','BGL2');

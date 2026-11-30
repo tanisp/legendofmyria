@@ -502,6 +502,10 @@ dialog::backdrop { background:#080a10b3; }
 }
 .map-hex img { width:100%; height:50%; }
 .map-hex img:only-child { height:100%; }
+.travel-confirmation { display:grid; justify-items:center; gap:.85rem; }
+.travel-hex { width:min(100%,340px,45dvh); aspect-ratio:152/175; }
+.travel-hex img { object-fit:contain; }
+.travel-confirmation .btn { width:min(100%,340px,45dvh); }
 .map-hex:disabled { opacity:1; }
 .map-hex .location-back { transform:rotate(180deg); }
 .map-hex.map-reachable { filter:brightness(1.16); }
@@ -824,6 +828,27 @@ body:has(.combat-viewport) { overflow:hidden; }
   position:fixed; z-index:8; translate:-50% -46%; pointer-events:none;
   max-width:25vw; height:auto; opacity:.92; filter:drop-shadow(0 8px 11px #000a);
 }
+.target-arrow {
+  position:fixed; z-index:8; height:4px; translate:0 -50%; transform-origin:left center;
+  pointer-events:none; color:var(--accent-light); background:currentColor;
+  filter:drop-shadow(0 1px 2px #000);
+}
+.target-arrow::after {
+  content:''; position:absolute; right:-1px; top:50%; translate:0 -50%; width:12px; height:16px;
+  background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%);
+}
+.target-arrow-locked { color:#fff1ba; }
+.card-forecast {
+  position:fixed; z-index:9; pointer-events:none; max-width:min(20rem,calc(100vw - 12px));
+  overflow:hidden; display:grid; gap:.2rem; padding:.35rem .55rem;
+  color:var(--ink); background:var(--surface-dark); border:1px solid var(--accent-light); border-radius:6px;
+  box-shadow:0 3px 14px #000a; font-size:clamp(.68rem,1.6vw,.86rem); line-height:1.2;
+}
+.card-forecast small { font-size:.9em; color:var(--accent-light); }
+.card-forecast ul { display:grid; gap:.2rem; margin:0; padding:0; list-style:none; }
+.card-forecast li { display:flex; flex-wrap:wrap; gap:.2rem .45rem; align-items:center; }
+.forecast-token { display:inline-flex; gap:.15rem; align-items:center; white-space:nowrap; }
+.forecast-token img { width:1em; height:1em; object-fit:contain; }
 .combat-board-cell.card-drop-untargeted { outline:2px dashed var(--accent); outline-offset:-2px; }
 .combat-board-cell.card-drop-untargeted.board-drop-hover { outline:3px solid var(--accent-light); }
 .draggable-hero { touch-action:none; user-select:none; }

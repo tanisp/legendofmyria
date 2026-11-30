@@ -23,8 +23,19 @@ const starter = ['defend', 'defend', 'mend', 'dash'];
 const copies = (items, count) => Array.from({ length: count }, () => items).flat();
 const choice = (items, index) => Number.isInteger(index) && index >= 0 && index < items.length;
 const require = (ok, message) => { if (!ok) throw new Error(message); };
+const forecasts = new WeakMap();
+const forecastBoundary = Symbol('forecast boundary');
+
+function stopForecast(state, label) {
+  const forecast = forecasts.get(state);
+  if (forecast) {
+    forecast.followUp = label;
+    throw forecastBoundary;
+  }
+}
 
 function rng(state) {
+  stopForecast(state,'Random effect follows');
   state.random = (Math.imul(1664525, state.random) + 1013904223) >>> 0;
   return state.random / 4294967296;
 }
@@ -36,6 +47,7 @@ function shuffle(state, array) {
   return array;
 }
 function drawMain(state) {
+  stopForecast(state,'Draw from the Main Deck');
   if (!state.main.length) state.main = shuffle(state, state.mainDiscard.splice(0));
   return state.main.pop();
 }
@@ -398,9 +410,13 @@ function pushEnemy(state,id,direction) {
   return true;
 }
 function damage(state,target,amount,fromAttack=false,source) {
+  const forecast = forecasts.get(state);
+  const previous = forecast?.damage.get(target)??0;
+  if (forecast) forecast.damage.set(target,previous);
   if(target.hp===null||target.hp<=0||!amount||enemyRules.damageImmune(state,target))return 0;
   const real=Math.min(target.hp,amount);
   target.hp-=real;
+  if (forecast) forecast.damage.set(target,previous+real);
   if (Array.isArray(source)) {
     let remaining=real;
     for (const part of source) {
@@ -432,8 +448,11 @@ function resolveDeaths(state) {
   }
 }
 function finishIfNeeded(state) {
-  if(state.party.every(hero=>hero.hp<=0)) return completeCombat(state,false);
-  if(!active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) return completeCombat(state,true);
+  const exhausted = state.party.every(hero=>hero.hp<=0);
+  if (exhausted || !active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) {
+    stopForecast(state,exhausted?'Party exhausted':'Combat won');
+    return completeCombat(state,!exhausted);
+  }
   return false;
 }
 
@@ -477,6 +496,7 @@ export function curseCardsRemaining(state) {
 
 function curseHero(state,index,zone='shuffle',count=1) {
   const actor=state.combat.heroes[index];
+  stopForecast(state,'A Curse may be added');
   let remaining = curseCardsRemaining(state);
   for(let i=0;i<count&&remaining>0;i++){
     if(take(actor,'ward'))continue;
@@ -493,6 +513,9 @@ function curse(state,zone,count=1) {
 }
 function draw(state,index,count) {
   const actor=state.combat.heroes[index], keys=[], drawn=[];
+  if (count>0 && (actor.draw?.length || actor.discard?.length || actor.infiniteDraw || !actor.draw)) {
+    stopForecast(state,`Draw up to ${count} ${count===1?'card':'cards'}`);
+  }
   for(let i=0;i<count;i++){
     if(!actor.draw.length&&actor.discard.length){
       actor.draw=shuffle(state,actor.discard.splice(0));
@@ -512,6 +535,7 @@ function draw(state,index,count) {
 }
 function playEnergy(state,index,count) {
   const actor=state.combat.heroes[index];
+  if (count>0 && (actor.energyDeck?.length || !actor.energyDeck)) stopForecast(state,'Play Energy from the Energy Deck');
   const dealt=actor.energyDeck.splice(0,count);
   for(const id of dealt){
     actor.energy.push(energySource(state,id));
@@ -656,7 +680,9 @@ function attack(state,attacker,from,targets,base,flags={}) {
   const strong=flags.strength??take(attacker,'strength'), weak=take(attacker,'weak');
   const blind=take(attacker,'blind');
   const needsCheck=!flags.guaranteed&&targets.some(({actor})=>blind||actor.tokens.stealth);
-  const check=needsCheck?drawMain(state):null;
+  const forecast=forecasts.get(state);
+  if (forecast && needsCheck) forecast.check=true;
+  const check=needsCheck&&!forecast?drawMain(state):null;
   const source = flags.card ? abilityArt(flags.card) : attacker.kind || attacker.id === 'location' ? actorArt(state,attacker) : undefined;
   const attackArt = [source, flags.intention === undefined ? undefined : intentionArt(flags.intention)];
   const statsSource=attacker.kind?{type:'enemy',id:attacker.kind}:attacker.id==='location'?
@@ -672,7 +698,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
   }
   return targets.map(({target,actor,name,index})=>{
     const stealth=take(actor,'stealth');
-    const hit=flags.guaranteed||(!blind&&!stealth)||check?.hit==='Crit'||(check?.hit==='Hit'&&!(blind&&stealth));
+    const hit=flags.guaranteed||(!blind&&!stealth)||(forecast && needsCheck)||check?.hit==='Crit'||(check?.hit==='Hit'&&!(blind&&stealth));
     if(!hit){
       note(state,`${from} missed ${name}.`);
       visual(state, `${from} missed ${name}`, [...attackArt,actorArt(state,target)],'action',index===undefined?'target:'+target.id:'hero:'+index);
@@ -911,6 +937,43 @@ function killEnemies(state, target) {
   for (const foe of foes) foe.hp = 0;
   resolveDeaths(state);
   if (!finishIfNeeded(state)) compact(state);
+}
+
+// Resolve against a copy without consuming hidden draws or making choices on the player's behalf.
+export function forecastCard(state, command) {
+  const simulated = structuredClone(state);
+  const forecast = {check:false,changes:[],damage:new Map()};
+  forecasts.set(simulated,forecast);
+  restoreLocationHealth(simulated);
+  const battle = simulated.combat;
+  battle.queue ??= [];
+  try {
+    playCard(simulated,command);
+    effects.pump(simulated);
+  } catch (error) {
+    if (error!==forecastBoundary) throw error;
+  }
+  forecast.followUp ??= battle.prompt?.label;
+  const compare = (name,before,after,oldHP,newHP,damage,target=false,transformed) => {
+    const tokens = [...new Set([...Object.keys(before.tokens),...Object.keys(after.tokens),'focus','mana'])]
+      .map(id=>({id,amount:(after[id]??after.tokens[id]??0)-(before[id]??before.tokens[id]??0)}))
+      .filter(({amount})=>amount!==0);
+    const hp = newHP-oldHP;
+    const healing = transformed?0:Math.max(0,hp+(damage??0));
+    const defeated = oldHP>0 && newHP===0;
+    if (damage!==undefined || healing || tokens.length || defeated || transformed) {
+      forecast.changes.push({name,damage,healing,tokens,defeated,target,transformed});
+    }
+  };
+  for (const foe of [...state.combat.enemies,state.combat.location]) {
+    const after = foe.id==='location'?battle.location:battle.enemies.find(enemy=>enemy.id===foe.id);
+    if (after) compare(foeName(state,foe),foe,after,foe.hp,after.hp,forecast.damage.get(after),foe.id===command.target,
+      foe.kind!==after.kind?foeName(simulated,after):undefined);
+  }
+  state.party.forEach((hero,index)=>compare(heroes[hero.id].name,state.combat.heroes[index],battle.heroes[index],
+    hero.hp,simulated.party[index].hp,forecast.damage.get(simulated.party[index])));
+  forecast.changes.sort((a,b)=>Number(b.target)-Number(a.target));
+  return {changes:forecast.changes,check:forecast.check,followUp:forecast.followUp};
 }
 
 export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs}={}) {
