@@ -133,7 +133,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(reopened.id,abandoned.id);
     assert.equal(reopened.capacity,6);
     assert.ok(reopened.revision>revision);
-    assert.deepEqual(reopened.players,[{user:'outsider',confirmed:false}]);
+    assert.deepEqual(reopened.players,[{user:'outsider',accountName:'outsider',confirmed:false}]);
     await guest(abandonedPath,undefined,403);
     await guest(abandonedPath+'/join',{});
     const elevated=(await guest('/rooms',{capacity:2},201)).room;
@@ -203,6 +203,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(guestJoin.user,null);
     assert.equal(guestJoin.room.seat,1);
     assert.equal(guestJoin.room.players[1].user,'Guest 1');
+    assert.equal(guestJoin.room.players[1].accountName,null);
     assert.equal((await anonymous(invitePath+'/join',{})).room.players.length,2);
     assert.equal((await anonymous('/session')).rooms[0].id,publicInvite.id);
     await stranger(invitePath,undefined,401);
@@ -220,6 +221,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(resumedGuest.room.run.phase,'rewards');
     assert.equal(resumedGuest.room.run.party[0].deck.length,0);
     assert.ok(resumedGuest.room.run.party[1].deck.length);
+    assert.equal(resumedGuest.room.players[0].accountName,'test-dev');
+    assert.equal(resumedGuest.room.players[0].mentor,'tidecaller');
     await inGuestRoom(anonymous,'action',{command:{type:'undo'}},403);
     await stranger(invitePath+'/join',{},409);
 

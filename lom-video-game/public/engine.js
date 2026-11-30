@@ -835,7 +835,7 @@ function killEnemies(state, target) {
   if (!finishIfNeeded(state)) compact(state);
 }
 
-export function dispatch(previous, command) {
+export function dispatch(previous, command, {allowDebug=developerTools}={}) {
   if (command.type==='cancel-card') {
     require(previous.phase==='combat'&&previous.combat.prompt&&previous.cardCheckpoint,'No unfinished card action to cancel.');
     const restored=structuredClone(previous.cardCheckpoint);
@@ -849,7 +849,7 @@ export function dispatch(previous, command) {
   for(const hero of state.party) hero.modifiers??=[];
   const { phase } = state;
   if (command.type==='debug') {
-    require(developerTools,'Debug commands are unavailable in the public beta.');
+    require(allowDebug,'Debug commands require developer access.');
     dispatchDebug(state,command,{
       cardInstance,energySource,moveHero:(run,index,rank)=>moveHero(run,index,heroSlots(run.party.length).indexOf(rank)),
       draw,pump:effects.pump,makeEnemy:enemyRules.makeEnemy,

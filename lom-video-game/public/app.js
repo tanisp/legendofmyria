@@ -1,15 +1,15 @@
 import { debugPanel } from './debug-panel.js';
 import { developerTools } from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.44';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.44';
-import { patchNotes } from './patch-notes.js?v=1.44';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.45';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.45';
+import { patchNotes } from './patch-notes.js?v=1.45';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js';
+import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.45';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.44';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.45';
 
 const root = document.querySelector('#app');
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
@@ -38,7 +38,7 @@ let accountMode='login';
 const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',joining:false,busy:false};
 let onlineSessionRequest;
 const inRoom = () => Boolean(online.room?.run);
-const canDevelop = () => inRoom() ? online.user?.developer===true : developerTools;
+const canDevelop = () => online.user?.developer===true || (!inRoom()&&developerTools);
 const canLead = () => !inRoom() || online.room.seat===0;
 const isReady = () => inRoom() && online.room.ready.includes(activeHero);
 const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
@@ -118,9 +118,9 @@ function sceneArt() {
 
 const heroPortrait = id => `<img src="${gamePath(`/assets/hero/${id}`)}" alt="">`;
 const button = (text, action, options = {}) => {
-  const { value, css = '', disabled = false, pressed, label, tooltip, proceed, keyshortcuts=proceed?settings.proceedKey:undefined } = options;
+  const { value, css = '', disabled = false, pressed, label, tooltip, nativeTitle, ariaDisabled, proceed, keyshortcuts=proceed?settings.proceedKey:undefined } = options;
   return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
-    ${disabled ? 'disabled' : ''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
+    ${disabled ? 'disabled' : ''} ${ariaDisabled?'aria-disabled="true"':''} ${nativeTitle?`title="${escape(nativeTitle)}"`:''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
 };
 const more = '<span aria-hidden="true">→</span>';
 const heading = (title, subtitle = '', eyebrow = '') => `<div class="page-heading">${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}<h1 tabindex="-1">${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>`;
@@ -355,10 +355,23 @@ function top() {
   </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt))}</div>`:''}</header>`;
 }
 function partyPills(current=activeHero,locked=false) {
-  return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="${inRoom()?'Party status':'Switch hero'}">${state.party.map((hero, index) => button(
-    `${heroPortrait(hero.id)}<span><strong>${heroes[hero.id].name}</strong><small>${hero.hp} / 10 HP${inRoom()&&state.phase==='combat'?online.room.ready.includes(index)?' · Ready':hero.hp<=0?' · Exhausted':' · Playing':''}</small></span>`,
-    'active', {value:index, css:'party-pill', pressed:current===index,disabled:locked||inRoom()}
-  )).join('')}</div>`;
+  const room=inRoom()?online.room:null;
+  return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="${room?'Party status':'Switch hero'}">${state.party.map((hero,index)=>{
+    const player=room?.players[index];
+    const account=player?.accountName??player?.user??online.user?.name??
+      (state.party.length===1?'Local player':`Local player ${index+1}`);
+    const mentor=state.party.length<=2 ? (room?player?.mentor:hero.heroic?.[1]?.id) : null;
+    const secondEnergy=mentor&&heroes[mentor]?.energyName;
+    const status=room&&state.phase==='combat'?
+      (room.ready.includes(index)?' · Ready':hero.hp<=0?' · Exhausted':' · Playing'):'';
+    const name=heroes[hero.id].name;
+    const hp=`${hero.hp} / 10 HP${status}`;
+    const details=`${account}${secondEnergy?' · Second Heroic Energy: '+secondEnergy:''}`;
+    return button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small>${hp}</small>
+      ${secondEnergy?`<small class="party-mentor">${escape(secondEnergy)}</small>`:''}</span>`,
+    'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked||Boolean(room),
+      nativeTitle:details,label:`${name} · ${hp} · ${details}`});
+  }).join('')}</div>`;
 }
 function heroPieces(battle=null,heroOptions=new Map()) {
   const threats = battle ? incomingDamage(state) : null;
@@ -1402,7 +1415,7 @@ function apply(command) {
   const jumping = command.type==='debug' && command.action==='jump-encounter';
   const last = state.visualSerial ?? 0;
   const previous = state;
-  state = dispatch(previous, command);
+  state = dispatch(previous,command,{allowDebug:canDevelop()});
   if (['victory','defeat'].includes(state.phase)) {
     pauseRunClock();
     state.finishedAt ??= Date.now();
@@ -1415,7 +1428,7 @@ function apply(command) {
   if (command.type==='cancel-card') {
     while (undoHistory.at(-1)?.revision>=previous.cardCheckpoint.revision) undoHistory.pop();
     visualId = null;
-  } else if (developerTools) {
+  } else if (canDevelop()) {
     undoHistory.push(previous);
     if (undoHistory.length>40) undoHistory.shift();
   }
@@ -1449,7 +1462,7 @@ function cancelCard() {
 }
 function undo() {
   if (inRoom()) return canDevelop()&&online.room.undoAvailable?apply({type:'undo'}):undefined;
-  if (!developerTools || !undoHistory.length) return;
+  if (!canDevelop() || !undoHistory.length) return;
   pauseRunClock();
   const elapsedMs = state.elapsedMs;
   state = undoHistory.pop();
@@ -2260,7 +2273,7 @@ async function initializeOnline(restoreRoom) {
       return onlineOperation(()=>enterInvite(id));
     }
   }
-  if (screen==='menu'||screen==='online') render();
+  if (screen==='menu'||screen==='online'||screen==='run'&&!inRoom()) render();
   if (screen==='online'&&online.hosting&&online.user&&!id) await onlineOperation(openOnlineLobby);
 }
 

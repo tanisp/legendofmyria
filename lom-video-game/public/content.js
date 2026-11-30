@@ -55,14 +55,14 @@ export const encounters = Object.fromEntries(Object.entries(data.mashes).map(([i
 }]));
 
 export const heroes = {
-  reaver:{name:'Reaver', role:'Vanguard',rank:0,prefix:'RV',face:305,passive:'At end of turn, you may lose a card in your hand.'},
-  shifter:{name:'Shifter',role:'Skirmisher',rank:0,prefix:'SH',face:307,passive:'Draw 2 after your first Aggressive card each turn. Upgraded: after every two.'},
-  tidecaller:{name:'Tidecaller',role:'Warden',rank:2,prefix:'TC',face:309,passive:'When you reshuffle your draw pile, Push 2 and deal 2 damage.'},
-  spellslinger:{name:'Spellslinger',role:'Arcanist',rank:2,prefix:'SS',face:311,passive:'Upgrade at start of turn with 2 cards in play. Upgraded: draw 1 with 3 in play.'},
-  adept:{name:'Adept',role:'Disciple',rank:0,prefix:'AD',face:313,passive:'After playing your first Sustain each turn, gain 1 Focus or 1 Mana.'},
-  crow:{name:'Crow',role:'Hexer',rank:1,prefix:'CW',face:315,passive:'At start of turn, draw 1 for each enemy with 2 or more negative tokens.'},
-  pathfinder:{name:'Pathfinder',role:'Scout',rank:1,prefix:'PF',face:317,passive:'Upgrade after a turn with zero Aggressive plays. Upgraded: draw 1 when your opening hand is entirely Tactical.'},
-  lightbringer:{name:'Lightbringer',role:'Protector',rank:2,prefix:'LB',face:319,passive:'At end of turn, heal yourself or an adjacent ally for 1.'}
+  reaver:{name:'Reaver', role:'Vanguard',rank:0,prefix:'RV',face:305,energyName:'Reaver’s Fervor',passive:'At end of turn, you may lose a card in your hand.'},
+  shifter:{name:'Shifter',role:'Skirmisher',rank:0,prefix:'SH',face:307,energyName:'Shifter’s Cunning',passive:'Draw 2 after your first Aggressive card each turn. Upgraded: after every two.'},
+  tidecaller:{name:'Tidecaller',role:'Warden',rank:2,prefix:'TC',face:309,energyName:'Tidecaller’s Ease',passive:'When you reshuffle your draw pile, Push 2 and deal 2 damage.'},
+  spellslinger:{name:'Spellslinger',role:'Arcanist',rank:2,prefix:'SS',face:311,energyName:'Spellslinger’s Mastery',passive:'Upgrade at start of turn with 2 cards in play. Upgraded: draw 1 with 3 in play.'},
+  adept:{name:'Adept',role:'Disciple',rank:0,prefix:'AD',face:313,energyName:'Adept’s Concentration',passive:'After playing your first Sustain each turn, gain 1 Focus or 1 Mana.'},
+  crow:{name:'Crow',role:'Hexer',rank:1,prefix:'CW',face:315,energyName:'Crow’s Acuity',passive:'At start of turn, draw 1 for each enemy with 2 or more negative tokens.'},
+  pathfinder:{name:'Pathfinder',role:'Scout',rank:1,prefix:'PF',face:317,energyName:'Pathfinder’s Perception',passive:'Upgrade after a turn with zero Aggressive plays. Upgraded: draw 1 when your opening hand is entirely Tactical.'},
+  lightbringer:{name:'Lightbringer',role:'Protector',rank:2,prefix:'LB',face:319,energyName:'Lightbringer’s Zeal',passive:'At end of turn, heal yourself or an adjacent ally for 1.'}
 };
 // Hero colors from the Studio palette.
 export const heroColors = {

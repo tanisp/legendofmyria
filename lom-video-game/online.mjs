@@ -257,7 +257,12 @@ export function createOnlineService({directory,origin,developers='',developerPas
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,undoAvailable:developer&&Boolean(room.previous),
-        players:room.seats.map(player=>({...player,user:playerName(player),confirmed:lobbySeatReady(room,player)})),run:project(room.run,seat,developer)
+        players:room.seats.map(player=>{
+          const {user:owner,username,...visible}=player;
+          const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?
+            (owner===user?login.name:username??player.name):owner;
+          return {...visible,user:playerName(player),accountName,confirmed:lobbySeatReady(room,player)};
+        }),run:project(room.run,seat,developer)
       }
     };
   }
@@ -288,7 +293,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     } else {
       check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');
       if (combat&&seatActions.has(type)) check(!ready.includes(seat),409,'Unready your hero before acting.');
-      next=dispatch(state,admin ? input : {...input,hero:seat});
+      next=dispatch(state,admin ? input : {...input,hero:seat},{allowDebug:developer});
     }
     if (next!==state) {
       if (type==='end'||type==='undo'||next.phase!==state.phase||next.combat?.round!==state.combat?.round) ready=[];
@@ -366,7 +371,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           return send(200,{accounts:[...playerDirectory(),...studio?.accounts??[]]});
         }
         if (path==='/rooms') {
-          const player=login.studio?{user,name:login.displayName||login.name}:{user};
+          const player=login.studio?{user,name:login.displayName||login.name,username:login.name}:{user};
           const hosted=hostLobby(user);
           const id=hosted?.id??randomBytes(9).toString('base64url');
           data.hostLobbies[user]=id;
@@ -411,7 +416,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
           if (member.guest) {
             room.guestNumber=(room.guestNumber??0)+1;
             player.name='Guest '+room.guestNumber;
-          } else if (member.studio) player.name=member.displayName||member.name;
+          } else if (member.studio) {
+            player.name=member.displayName||member.name;
+            player.username=member.name;
+          }
           room.seats.push(player);
         } else {
           check(seat!==-1,403,'Join the room first.');
