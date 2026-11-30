@@ -1200,8 +1200,11 @@ body:has(.adventure-viewport) { overflow:hidden; }
   text-align:center; font-size:clamp(.57rem,1.05vw,.78rem); border-radius:5px; pointer-events:none;
 }
 .virtue-option:has(.virtue-choice:is(:hover,:focus-visible)) .virtue-comparison { display:grid; gap:.18rem; }
-.virtue-before-after { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:.18rem; }
-.virtue-before-after img { display:block; width:100%; max-height:85px; object-fit:contain; border-radius:4px; }
+.virtue-upgrade-face {
+  position:absolute; inset:0; object-fit:contain; border-radius:var(--card-radius);
+  visibility:hidden; pointer-events:none;
+}
+.virtue-option:has(.virtue-choice:is(:hover,:focus-visible)) .virtue-upgrade-face { visibility:visible; }
 
 .run-recap { border:1px solid var(--control-edge); border-radius:6px; padding:.55rem .65rem; }
 .run-recap summary { cursor:pointer; }
@@ -1333,4 +1336,15 @@ body:has(.adventure-viewport) { overflow:hidden; }
   .battlefield .combat-cards .resource-stack,.battlefield .combat-cards .card-stack {
     width:clamp(60px,66cqh,110px); min-width:0;
   }
+}
+
+
+.in-play-preview-trigger {
+  padding:0; border:0; color:inherit; font:inherit; background:none; cursor:pointer;
+}
+.in-play-preview-trigger:is(:hover,:focus-visible) { text-decoration:underline; }
+.map-ready {
+  position:absolute; z-index:3; bottom:.7rem; left:50%; translate:-50%; max-width:calc(100% - 1rem);
+  display:flex; align-items:center; gap:.55rem; padding:.35rem .5rem;
+  border:1px solid var(--control-edge); border-radius:6px; background:var(--surface-dark);
 }

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreLocationHealth } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreLocationHealth, canReady, isProceed, readinessVote } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, parseSeed, summarizeRun } from './public/run-history.js';
 import { patchNotes } from './public/patch-notes.js';
@@ -10,7 +10,7 @@ const cookieName = 'myria_session';
 const guestCookie = 'myria_guest';
 const sessionLife = 30 * 24 * 60 * 60 * 1000;
 const terminal = new Set(['victory','defeat']);
-const globalActions = new Set(['claim','continue','confirm-formation','reveal-map','travel','campfire']);
+const globalActions = new Set(['reveal-map','campfire']);
 const seatActions = new Set(['pick','reveal-add','resolve-reward','formation-move','play','move','activate','enhancement','downgrade','lose-relic','hallway']);
 const digest = value => createHash('sha256').update(value).digest('hex');
 const secret = () => randomBytes(24).toString('base64url');
@@ -277,7 +277,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       rooms:Object.values(data.rooms).filter(candidate=>!isClosed(candidate)&&candidate.seats.some(player=>player.user===user))
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
       room:room&&{
-        id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,
+        id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,undoAvailable:developer&&Boolean(room.previous),teammateViews:teammateViews(room.run,seat),
         players:room.seats.map(player=>{
           const {user:owner,username,...visible}=player;
@@ -326,16 +326,19 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const owners=state.combat?.contexts;
     const promptSeat=owners?.[state.combat.prompt?.context]?.hero;
     if (type==='choose-effect'||type==='cancel-card') check(promptSeat===seat,403,'That choice belongs to another hero.');
-    if (type==='travel') check(state.revealedNodes.includes(input.id),409,'Reveal the encounter first.');
     const combat=state.phase==='combat';
-    const required=combat?state.party.map((hero,index)=>hero.hp>0?index:-1).filter(index=>index!==-1):[];
+    let travel=room.travelProposal??null;
     let ready=[...room.ready];
     let next=state;
     const elapsedMs=state.startedAt?Math.max(0,Date.now()-state.startedAt):undefined;
-    if (type==='end') {
-      check(combat&&!state.combat.prompt&&required.includes(seat),409,'That hero cannot ready right now.');
-      ready=ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat];
-      if (required.every(index=>ready.includes(index))) next=dispatch(state,{type:'end'},{elapsedMs});
+    if (isProceed(input)) {
+      check(canReady(state,seat,input),409,'That hero cannot ready for this step yet.');
+      ({ready,travel}=readinessVote({ready,travel},input,seat));
+      if (ready.length===state.party.length) {
+        next=dispatch(state,input,{elapsedMs});
+        ready=[];
+        travel=null;
+      }
     } else if (type==='undo') {
       check(room.previous,409,'There is no action to undo.');
       next=room.previous;
@@ -346,7 +349,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       next=dispatch(state,admin ? input : {...input,hero:seat},{allowDebug:developer,elapsedMs});
     }
     if (next!==state) {
-      if (type==='end'||type==='undo'||next.phase!==state.phase||next.combat?.round!==state.combat?.round) ready=[];
+      if (admin||type==='formation-move'||type==='campfire'||next.phase!==state.phase||next.combat?.round!==state.combat?.round||next.combat?.prompt) { ready=[]; travel=null; }
+      else if (!isProceed(input)) ready=ready.filter(index=>index!==seat);
       if (type==='undo') room.previous=null;
       else {
         room.previous=structuredClone(state);
@@ -355,6 +359,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       room.run=next;
     }
     room.ready=ready;
+    room.travelProposal=ready.length?travel:null;
   }
   return async function handle(request,response,url,path) {
     response.setHeader('Cache-Control','no-store');

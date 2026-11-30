@@ -1,4 +1,9 @@
 export const patchNotes = [
+  {version:'1.64', notes:[
+    'Hover or tap In Play to see every card played. Resolved cards are dimmed in the hero preview.',
+    'Local and online co-op advance turns and shared adventure steps when every hero is Ready.',
+    'Improve swaps in the full-size upgraded card on hover or keyboard focus.'
+  ]},
   {version:'1.63', notes:['Narrower combat hero counters with a divider between C and E.']},
   {version:'1.62', notes:['Hero previews hide the In Play section when it is empty.']},
   {version:'1.61', notes:['Combat hero tabs abbreviate their card and Energy counts as C and E.']},

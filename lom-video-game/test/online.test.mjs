@@ -89,7 +89,10 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     room=await act(host,{type:'pick',row:1,col:0});
     assert.deepEqual(room.run.reward.picks,[[0,0],[1,1]]);
     await host(path+'/action',{revision:obsolete,command:{type:'claim'}},409);
-    await act(host,{type:'claim'});
+    const pendingClaim=await act(host,{type:'claim'});
+    assert.deepEqual(pendingClaim.ready,[0]);
+    assert.equal(pendingClaim.run.reward.locked,false);
+    await act(guest,{type:'claim'});
     for (const [seat,player] of [host,guest].entries()) {
       let run=(await player(path)).room.run;
       while (run.reward.tasks[seat].length) {
@@ -99,12 +102,18 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
         run=(await act(player,{type:'resolve-reward',task:0,option})).run;
       }
     }
-    assert.equal((await act(host,{type:'continue'})).run.phase,'formation');
-    await act(host,{type:'confirm-formation'});
+    assert.equal((await act(host,{type:'continue'})).run.phase,'rewards');
+    assert.equal((await act(guest,{type:'continue'})).run.phase,'formation');
+    assert.equal((await act(host,{type:'confirm-formation'})).run.phase,'formation');
+    await act(guest,{type:'confirm-formation'});
     const first=availableNodes((await host(path)).room.run)[0].id;
     await act(host,{type:'travel',id:first},409);
     await act(host,{type:'reveal-map'});
     room=await act(host,{type:'travel',id:first});
+    assert.equal(room.run.phase,'map');
+    assert.equal(room.travelProposal,first);
+    await act(guest,{type:'travel',id:first});
+    room=(await host(path)).room;
     assert.equal(room.run.phase,'combat');
     const firstRound=room.run.combat.round;
     assert.ok(room.run.combat.heroes[0].hand.length);

@@ -980,6 +980,24 @@ export function forecastCard(state, command) {
   return {changes:forecast.changes,check:forecast.check,followUp:forecast.followUp,source:battle.prompt?.source};
 }
 
+export function canReady(state, seat, command) {
+  switch (command.type) {
+    case 'end': return state.phase==='combat'&&!state.combat.prompt;
+    case 'claim': return state.phase==='rewards'&&!state.reward.locked&&state.reward.picks[seat].every(pick=>pick!==null);
+    case 'continue': return state.phase==='rewards'&&state.reward.locked&&!state.reward.tasks[seat].length;
+    case 'confirm-formation': return state.phase==='formation';
+    case 'travel': return state.phase==='map'&&state.revealedNodes.includes(command.id)&&availableNodes(state).some(node=>node.id===command.id);
+    default: return false;
+  }
+}
+
+export const isProceed = command => ['end','claim','continue','confirm-formation','travel'].includes(command.type);
+export function readinessVote(votes, command, seat) {
+  const travel=command.type==='travel'?command.id:null;
+  const ready=votes.travel===travel?votes.ready:[];
+  return {travel,ready:ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat]};
+}
+
 export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs}={}) {
   if (command.type==='cancel-card') {
     require(previous.phase==='combat'&&previous.combat.prompt&&previous.cardCheckpoint,'No unfinished card action to cancel.');
