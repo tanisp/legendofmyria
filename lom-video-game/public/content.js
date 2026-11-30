@@ -10,7 +10,7 @@ export function heroSlotLabel(slots,slot) {
   return ranks[rank]+(slots[slot+1]===rank?' · Forward':slots[slot-1]===rank?' · Rear':'');
 }
 export const ranges = ['Short', 'Medium', 'Long'];
-export const faceURL = face => '/assets/face/' + face + (face===329?'?v=2':'');
+export const faceURL = face => '/assets/face/' + face + ([265,266,329].includes(face)?'?v=2':'');
 export const virtues = {
   Add: 'Choose an extra card from the shared reveal.', Alter: 'Remove a non-Core card and draw a replacement.',
   Discover: 'Add a Relic to your Energy deck.', Hone: 'Replace one Basic Energy with a Relic.',

@@ -1,4 +1,9 @@
 export const patchNotes = [
+  {version:'1.65', notes:[
+    'Local Ready switches to the next unready hero. The In Play heading shows the card count.',
+    'Adjacent and consecutive effects prefer enemies unless you select a Location or no other target is available.',
+    'Updated Hobgoblin artwork and limited its Grunt-death Tough trigger to the Hero Turn.'
+  ]},
   {version:'1.64', notes:[
     'Hover or tap In Play to see every card played. Resolved cards are dimmed in the hero preview.',
     'Local and online co-op advance turns and shared adventure steps when every hero is Ready.',

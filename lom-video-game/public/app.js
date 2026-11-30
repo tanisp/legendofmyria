@@ -2,17 +2,17 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.64';
+import { patchNotes } from './patch-notes.js?v=1.65';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.60';
 import { debugPile } from './debug-rules.js?v=1.60';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.60';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.65';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
-import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.60';
+import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.65';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.60';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.64';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.65';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -882,7 +882,7 @@ function combatBoard(battle,targets,boardOptions) {
     return `<div data-card-target="${enemy.id}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
       <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'inspect'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
         aria-label="${escape((effect?'Choose ':targetable?'Target ':'Inspect ')+foe.name)}">
-        <img class="enemy-tray-art" src="${gamePath(`/assets/enemy-tray/${foe.face}`)}" alt="">
+        <img class="enemy-tray-art" src="${gamePath(`/assets/enemy-tray/${foe.face}${[265,266].includes(foe.face)?'?v=2':''}`)}" alt="">
         <img class="enemy-card-art" src="${gamePath(faceURL(foe.face))}" alt="">
       </button>
       ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
@@ -1076,7 +1076,7 @@ function battlefield() {
         </section>
         ${actor.played.length?`<section class="combat-resources play-area" style="${stripWeight(Math.min(3,inPlay.length))}" aria-label="In Play">
           <h3><button type="button" class="in-play-preview-trigger" data-act="in-play-preview" data-party-hero="${handIndex}"
-            aria-expanded="false" aria-controls="party-preview">In Play</button></h3>
+            aria-expanded="false" aria-controls="party-preview">In Play · ${actor.played.length}</button></h3>
           <div class="resource-cards" data-combat-scroll="in-play">
             ${inPlay.map(entry=>{
               const item=entryArt(entry);
@@ -2002,6 +2002,11 @@ function apply(command) {
     if (command.type==='travel') panel=null;
     if (next.ready.length<state.party.length) {
       localVotes=next.ready.length?next:{ready:[],travel:null};
+      if (next.ready.includes(activeHero)) {
+        const nextHero=state.party.map((_,offset)=>(activeHero+offset+1)%state.party.length)
+          .find(index=>!next.ready.includes(index));
+        return selectActiveHero(nextHero);
+      }
       return render();
     }
   }

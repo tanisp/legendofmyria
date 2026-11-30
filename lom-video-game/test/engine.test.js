@@ -183,6 +183,33 @@ test('a targeted card forecast uses combat modifiers and leaves the live state i
   assert.deepEqual(forecastCard(state,command),conditional);
 });
 
+test('Dragonrend skips the Location with multiple enemy targets, and includes it when selected', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  actor.infiniteEnergy=true;
+  const card={id:'AD18',key:state.nextKey++};
+  actor.hand.push(card);
+  state.combat.enemies.forEach(foe=>{foe.tokens={};});
+  const [first,second]=state.combat.enemies;
+  const preview=target=>forecastCard(state,{hero:0,key:card.key,target}).changes.map(change=>change.id);
+  assert.ok(!preview(first.id).includes('target:location'));
+  assert.ok(preview('location').includes('target:location'));
+  second.hp=0;
+  second.dead=true;
+  assert.ok(preview(first.id).includes('target:location'));
+});
+
+test('Hobgoblin does not grant Tough when a Grunt dies on the Enemy Turn', () => {
+  const state=encounterFixture('hobgoblin','BGL2');
+  const grunt=state.combat.enemies.find(foe=>foe.kind==='BG06');
+  grunt.hp=1;
+  grunt.tokens.bleed=1;
+  state.combat.enemies.forEach(foe=>{foe.intentions=[];});
+  const next=resolveChoices(dispatch(state,{type:'end'}));
+  assert.ok(next.combat.enemies.find(foe=>foe.id===grunt.id).dead);
+  assert.ok(!next.log.some(line=>line.includes('Hobgoblin granted Tough')));
+});
+
 test('the shared Curse supply stops at 30 and is restored after combat', () => {
   let state = encounterFixture('darkphantasm','BGL2');
   assert.equal(curseCardsRemaining(state),30);

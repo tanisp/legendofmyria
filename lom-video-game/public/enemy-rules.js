@@ -1,5 +1,5 @@
-import { enemies } from './content.js?v=1.60';
-import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js?v=1.60';
+import { enemies } from './content.js?v=1.65';
+import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js?v=1.65';
 import { recordEnemy } from './run-stats.js?v=1.60';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
@@ -84,7 +84,7 @@ export function createEnemyRules(api) {
       visual(state, `The Graveyard returned ${enemies[kind].name} at 5 HP`, [actorArt(state,state.combat.location),enemyArt(kind)]);
     }
     const foes = active(state.combat);
-    if (kind==='BG06') {
+    if (kind==='BG06'&&!state.combat.enemyTurn) {
       for (const hobgoblin of foes.filter(enemy=>enemy.kind==='BG07'||enemy.kind==='BG07+')) {
         for (const enemy of foes) addToken(enemy,'tough',1);
         visual(state, `${enemies[hobgoblin.kind].name} granted Tough to all enemies`, [enemyArt(hobgoblin.kind),tokenArt('tough')]);

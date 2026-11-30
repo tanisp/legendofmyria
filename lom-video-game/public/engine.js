@@ -1,13 +1,13 @@
 import { dispatchDebug } from './debug-rules.js?v=1.60';
 import { developerTools } from './access.js?v=1.60';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.60';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.65';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.60';
-import { createEffects } from './effect-runtime.js?v=1.60';
-import { createEnemyRules } from './enemy-rules.js?v=1.60';
+import { createEffects } from './effect-runtime.js?v=1.65';
+import { createEnemyRules } from './enemy-rules.js?v=1.65';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue } from './run-stats.js?v=1.60';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual } from './visual-events.js?v=1.60';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual } from './visual-events.js?v=1.65';
 
 export const saveVersion = 2;
 export function restoreLocationHealth(state) {
@@ -746,6 +746,7 @@ function foeAttack(state,actor,name,foes,amount,flags) {
 }
 function enemyTurn(state) {
   const battle=state.combat;
+  battle.enemyTurn=true;
   const wrap=(rank)=>state.party.flatMap((hero,index)=>hero.rank===rank||rank===null?
     [{target:hero,actor:battle.heroes[index],name:heroes[hero.id].name,index}]:[]);
   for(const foe of active(battle)){
@@ -777,6 +778,7 @@ function enemyTurn(state) {
   }
   enemyRules.locationTactical(state);
   resolveDeaths(state);
+  delete battle.enemyTurn;
   if(!finishIfNeeded(state))nextRound(state);
 }
 function completeHeroTurn(state) {

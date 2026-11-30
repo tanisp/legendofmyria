@@ -1,5 +1,5 @@
-import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.60';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual } from './visual-events.js?v=1.60';
+import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.65';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual } from './visual-events.js?v=1.65';
 import { programs, stanceTriggers } from './effects-2027.js?v=1.60';
 import { recordHealing, recordUse } from './run-stats.js?v=1.60';
 
@@ -47,10 +47,17 @@ export function createEffects(api) {
     if (scope==='highest-hp') return foes.filter(foe=>foe.hp!==null).sort((a,b)=>b.hp-a.hp).slice(0,1);
     if (scope==='trap') return foes.filter(foe=>Math.floor(foe.slot/2)===context.trap).slice(0,1);
     if (scope==='poisoned') return targetsInRange(state,2).filter(foe=>foe.tokens.poison);
-    if (scope==='neighbors'||scope==='neighbor-choice') return foes.filter(foe=>foe!==target&&
-      (foe.slot===target?.slot+(enemies[target.kind]?.large?2:1)||target?.slot===foe.slot+(enemies[foe.kind].large?2:1)));
+    if (scope==='neighbors'||scope==='neighbor-choice') {
+      if (!target) return [];
+      const adjacent=foe=>foe!==target&&(foe.slot===target.slot+(enemies[target.kind]?.large?2:1)
+        || target.slot===foe.slot+(enemies[foe.kind]?.large?2:1));
+      const neighbors=foes.filter(adjacent);
+      return neighbors.length || battle.location.hp<=0 || !adjacent(battle.location)?neighbors:[battle.location];
+    }
     if (Array.isArray(scope)&&scope[0]==='consecutive') {
-      const ranked=targetsInRange(state,cards[context.card]?.range??2);
+      const candidates=targetsInRange(state,cards[context.card]?.range??2);
+      const ranked=target?.id==='location'||!candidates.some(foe=>foe.kind&&foe!==target)
+        ?candidates:candidates.filter(foe=>foe.kind);
       const offset=ranked.indexOf(target);
       const length=Math.min(ranked.length,evaluate(state,context,scope[1]));
       const start=Math.min(offset,ranked.length-length);
