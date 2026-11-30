@@ -187,7 +187,7 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 .party-member { display:flex; flex:none; border-radius:6px; }
 .party-member:has(.party-counts) .party-pill { border-start-end-radius:0; border-end-end-radius:0; }
 .party-counts {
-  display:grid; align-content:center; gap:.08rem; min-width:3.65rem; padding:.14rem .32rem;
+  display:grid; align-content:center; gap:.08rem; min-width:2.55rem; padding:.14rem .32rem;
   border:1px solid var(--control-edge); border-left:0; border-radius:0 5px 5px 0;
   background:var(--control); color:var(--muted); font-size:.63rem; line-height:1.12;
   text-align:left; white-space:nowrap; cursor:pointer;

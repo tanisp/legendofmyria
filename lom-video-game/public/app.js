@@ -2,7 +2,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.60';
+import { patchNotes } from './patch-notes.js?v=1.61';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.60';
@@ -429,8 +429,8 @@ function partyPills(current=activeHero,locked=false) {
     const energy=battle?energyLeft(battle.heroes[index]):0;
     return `<div class="party-member" data-party-hero="${index}" data-party-info="${escape(details)}">
       ${tab}${battle?`<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
-        aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${count} cards in hand · ${energy} Energy available · View cards">
-        <span><b>${count}</b> ${count===1?'card':'cards'}</span><span><b>${energy}</b> Energy</span>
+        aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${count} ${count===1?'card':'cards'} in hand · ${energy} Energy available · View cards">
+        <span><b>${count}</b> C</span><span><b>${energy}</b> E</span>
       </button>`:''}</div>`;
   }).join('')}</div>`;
 }
