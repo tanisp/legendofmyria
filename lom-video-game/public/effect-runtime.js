@@ -1,7 +1,7 @@
-import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual } from './visual-events.js';
-import { programs, stanceTriggers } from './effects-2027.js';
-import { recordHealing, recordUse } from './run-stats.js';
+import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.60';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual } from './visual-events.js?v=1.60';
+import { programs, stanceTriggers } from './effects-2027.js?v=1.60';
+import { recordHealing, recordUse } from './run-stats.js?v=1.60';
 
 export function createEffects(api) {
   const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, resolveDeaths,

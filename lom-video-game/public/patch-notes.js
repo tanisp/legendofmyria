@@ -1,4 +1,8 @@
 export const patchNotes = [
+  {version:'1.60', notes:[
+    'Fix a blank screen when the browser has older game modules cached.',
+    'Hero tabs show the deck preview without a separate Decks label outside combat.'
+  ]},
   {version:'1.59', notes:[
     'Outside combat, hover a hero tab or tap Decks to preview their Ability Deck and Energy Deck.'
   ]},

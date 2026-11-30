@@ -1,5 +1,5 @@
-import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js';
-import { abilityArt, enemyArt, energyArt } from './visual-events.js';
+import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=1.60';
+import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=1.60';
 
 export const statsTabs = {runs:'Runs',cards:'Cards',fights:'Fights',enemies:'Enemies',virtues:'Virtues',relics:'Relics',heroes:'Heroes & Difficulty'};
 const outcomes = {victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};

@@ -1,18 +1,18 @@
-import { debugPanel } from './debug-panel.js';
-import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.59';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.59';
-import { patchNotes } from './patch-notes.js?v=1.59';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.59';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.59';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.59';
-import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.59';
-import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
-import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js';
-import { abilitiesOnActivate } from './effects-2027.js';
+import { debugPanel } from './debug-panel.js?v=1.60';
+import * as access from './access.js?v=1.60';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
+import { patchNotes } from './patch-notes.js?v=1.60';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.60';
+import { debugPile } from './debug-rules.js?v=1.60';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.60';
+import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
+import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.60';
+import { abilitiesOnActivate } from './effects-2027.js?v=1.60';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.59';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.60';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -424,15 +424,14 @@ function partyPills(current=activeHero,locked=false) {
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small>${hp}</small>
       ${secondEnergy?`<small class="party-mentor">${escape(secondEnergy)}</small>`:''}</span>`,
     'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked||Boolean(room),
-      label:`${name} · ${hp} · ${details}`});
+      label:`${name} · ${hp} · ${details}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?combatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
-    const label=battle?`${count} cards in hand · ${energy} Energy available · View cards`:'View decks';
     return `<div class="party-member" data-party-hero="${index}" data-party-info="${escape(details)}">
-      ${tab}<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
-        aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${label}">
-        ${battle?`<span><b>${count}</b> ${count===1?'card':'cards'}</span><span><b>${energy}</b> Energy</span>`:'Decks'}
-      </button></div>`;
+      ${tab}${battle?`<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
+        aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${count} cards in hand · ${energy} Energy available · View cards">
+        <span><b>${count}</b> ${count===1?'card':'cards'}</span><span><b>${energy}</b> Energy</span>
+      </button>`:''}</div>`;
   }).join('')}</div>`;
 }
 function threatBadge(incoming,name,occupied) {
@@ -1837,7 +1836,8 @@ function closePartyPreview(restoreFocus=false) {
   clearTimeout(partyPreviewTimer);
   const preview=root.querySelector('#party-preview:popover-open');
   if (!preview) return;
-  const trigger=root.querySelector(`[data-act="party-preview"][data-val="${preview.dataset.hero}"]`);
+  const member=root.querySelector(`[data-party-hero="${preview.dataset.hero}"]`);
+  const trigger=member?.querySelector('.party-counts')??member?.querySelector('.party-pill');
   preview.hidePopover();
   trigger?.setAttribute('aria-expanded','false');
   if (restoreFocus) trigger?.focus({preventScroll:true});
@@ -1887,7 +1887,9 @@ function openPartyPreview(member,pinned=false,focus=false) {
     :partyDeckPreview(hero,inRoom()?online.room.teammateViews?.[index]:null,section,card)}`;
   preview.showPopover();
   positionPartyPreview(preview);
-  member.querySelector('[data-act="party-preview"]').setAttribute('aria-expanded','true');
+  const trigger=member.querySelector('.party-counts')??member.querySelector('.party-pill');
+  trigger.setAttribute('aria-controls','party-preview');
+  trigger.setAttribute('aria-expanded','true');
   if (focus) preview.querySelector('[data-act="close-party-preview"]').focus({preventScroll:true});
 }
 
@@ -1913,7 +1915,7 @@ root.addEventListener('pointerout',event=>{
   partyPreviewTimer=setTimeout(()=>closePartyPreview(),130);
 });
 document.addEventListener('pointerdown',event=>{
-  if (!event.target.closest('[data-act="party-preview"], #party-preview')) closePartyPreview();
+  if (!event.target.closest('[data-party-hero], #party-preview')) closePartyPreview();
 },true);
 document.addEventListener('click',event=>{
   const preview=root.querySelector('#card-preview:popover-open');
@@ -2252,7 +2254,14 @@ root.addEventListener('click', event => {
       activeHero = 0; selectedTask = null; selectedCard = null;
       screen = 'run'; persist(); return render({focusHeading:true});
     }
-    if (act === 'active') return selectActiveHero(Number(val));
+    if (act === 'active') {
+      const member=control.closest('[data-party-hero]');
+      const touch=event.pointerType==='touch'||event.detail>0&&matchMedia('(hover:none)').matches;
+      if (member&&state.phase!=='combat'&&touch&&(inRoom()||Number(val)===activeHero)) {
+        return openPartyPreview(member,true);
+      }
+      return selectActiveHero(Number(val));
+    }
     if (act==='reveal-hex') {
       apply({type:'reveal-map'});
       root.querySelector(`[data-act="prompt-travel"][data-val="${val}"]`)?.focus({preventScroll:true});
@@ -2476,6 +2485,12 @@ document.addEventListener('keydown',event=>{
     return;
   }
   const key = event.key.toLowerCase();
+  const partyTab=event.target.closest('.party-pill[data-act="active"]');
+  if (key==='i' && partyTab && !panel && state?.phase!=='combat' && !event.repeat) {
+    event.preventDefault();
+    openPartyPreview(partyTab.closest('[data-party-hero]'),true,true);
+    return;
+  }
   if (key==='escape' && root.querySelector('#party-preview:popover-open')) {
     event.preventDefault();
     closePartyPreview(Boolean(event.target.closest('#party-preview')));

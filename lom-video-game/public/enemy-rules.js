@@ -1,6 +1,6 @@
-import { enemies } from './content.js';
-import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js';
-import { recordEnemy } from './run-stats.js';
+import { enemies } from './content.js?v=1.60';
+import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js?v=1.60';
+import { recordEnemy } from './run-stats.js?v=1.60';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const hits = {

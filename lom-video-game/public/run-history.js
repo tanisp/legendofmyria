@@ -1,4 +1,4 @@
-import { cards, encounters, heroes, relics } from './content.js';
+import { cards, encounters, heroes, relics } from './content.js?v=1.60';
 
 export function parseSeed(value) {
   const seed = String(value ?? '').trim();

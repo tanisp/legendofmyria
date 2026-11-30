@@ -185,7 +185,7 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 .party-pill small { color:var(--muted); font-size:.65rem; }
 .party-pill[aria-pressed=true] { color:var(--accent-light); opacity:1; }
 .party-member { display:flex; flex:none; border-radius:6px; }
-.party-member .party-pill { border-start-end-radius:0; border-end-end-radius:0; }
+.party-member:has(.party-counts) .party-pill { border-start-end-radius:0; border-end-end-radius:0; }
 .party-counts {
   display:grid; align-content:center; gap:.08rem; min-width:3.65rem; padding:.14rem .32rem;
   border:1px solid var(--control-edge); border-left:0; border-radius:0 5px 5px 0;
