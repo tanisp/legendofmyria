@@ -116,6 +116,7 @@ small { font-size: .77rem; }
 .top .brand { padding-left: 0; border: 0; background: transparent; font-family: var(--serif); font-size: 1.18rem; white-space: nowrap; }
 .brand-gem { font: .7rem var(--sans); color: var(--accent); }
 .top-context { border-left:1px solid var(--line); padding-left:1rem; color:var(--muted); font-size:.82rem; }
+.top-controls { display:contents; }
 .tools { display: flex; margin-left: auto; gap: .3rem; }
 .top .toolbar-button { flex:none; width:2rem; min-height:2rem; padding:.25rem; }
 .toolbar-button svg { width:1.13rem; height:1.13rem; }
@@ -1182,8 +1183,9 @@ body:has(.adventure-viewport) { overflow:hidden; }
 /* Rewards share combat's pointer drag, with the destination over the center marker. */
 .board-reward[data-drag-reward] { cursor:grab; touch-action:none; }
 .reward-drop {
-  position:absolute; z-index:6; left:50%; top:50%; transform:translate(-50%,-50%);
-  display:grid; place-items:center; min-height:38px; padding:.38rem .7rem; width:max-content; max-width:95%;
+  /* The printed pair rows leave a 46-unit gap in the 302-unit board crop. */
+  position:absolute; z-index:6; inset:43.7% 3% auto; block-size:13.9%;
+  display:grid; place-items:center; padding:.2rem .7rem;
   border:2px dashed var(--accent-light); border-radius:6px; background:var(--surface-dark);
   color:var(--ink); font-size:clamp(.69rem,1.4vw,.96rem); box-shadow:0 4px 16px #0009;
 }
@@ -1204,6 +1206,39 @@ body:has(.adventure-viewport) { overflow:hidden; }
   .reward-pair-preview { display:none; }
 }
 @media (max-width:850px) and (orientation:portrait) {
+  .top .top-inner {
+    display:grid; grid-template:"brand controls controls" auto "phase phase timer" auto / auto minmax(0,1fr) auto;
+    align-items:center; justify-content:stretch; gap:0 .25rem; padding:.12rem .3rem;
+  }
+  .top-brand { grid-area:brand; gap:.1rem; }
+  .top .brand {
+    min-height:34px; padding:.15rem .15rem .15rem 0; border:0;
+    max-width:67px; font-size:.76rem; line-height:1; text-align:left;
+  }
+  .top .brand span.brand-name { display:block; white-space:normal; }
+  .top .brand .brand-gem,.top-brand .version-prefix { display:none; }
+  .top-brand .version-entry { padding-inline:.1rem; font-size:.62rem; }
+  .top-controls {
+    grid-area:controls; display:flex; align-items:center; min-width:0; gap:.15rem;
+    overflow:auto hidden; scrollbar-width:none;
+  }
+  .top .tools { flex:none; flex-wrap:nowrap; justify-content:flex-end; min-width:max-content; gap:.06rem; }
+  .top .toolbar-button { width:25px; min-height:34px; padding:.13rem; }
+  .top .toolbar-button svg { width:1rem; height:1rem; }
+  .top .shared-deck-trackers { gap:.12rem; }
+  .top .deck-tracker {
+    display:grid; place-items:center; gap:0; min-height:34px; padding:.08rem .13rem; min-width:22px;
+    font-size:.61rem; line-height:1;
+  }
+  .top .deck-tracker img,.top .deck-tracker svg { width:11px; height:13px; }
+  .top .phase-title {
+    grid-area:phase; display:flex; align-items:baseline; gap:.35rem; min-width:0;
+    padding:.1rem 0 .2rem; border:0;
+  }
+  .top .phase-title h1 { flex:0 1 auto; font-size:.82rem; }
+  .top .phase-title p { min-width:0; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .top .run-timer { grid-area:timer; padding:.1rem 0; font-size:.65rem; }
+
   .combat-cards {
     display:grid; grid-template:"hand hand" minmax(0,1fr) "energy play" minmax(0,1fr) / minmax(0,3fr) minmax(0,2fr);
     gap:.25rem;

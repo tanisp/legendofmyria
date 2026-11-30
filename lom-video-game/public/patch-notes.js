@@ -1,4 +1,8 @@
 export const patchNotes = [
+  {version:'1.53', notes:[
+    'The portrait toolbar keeps Legend of Myria at the top left with its controls on one row.',
+    'The Rewards drop zone spans nearly the full width and height of the gap between the pairs.'
+  ]},
   {version:'1.52', notes:[
     'Abandoned runs are excluded from Stats & History by default. Include them with the Abandoned runs filter.',
     'Cycle through teammates with X in online co-op. Teammate views are read-only.',

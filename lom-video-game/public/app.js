@@ -1,18 +1,18 @@
 import { debugPanel } from './debug-panel.js';
 import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.52';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.52';
-import { patchNotes } from './patch-notes.js?v=1.52';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.52';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.52';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.52';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.53';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.53';
+import { patchNotes } from './patch-notes.js?v=1.53';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.53';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.53';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.53';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.52';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.53';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.52';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.53';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -154,7 +154,7 @@ function tokens(actor) {
 }
 
 function versionButton(menu = false, tooltip) {
-  return button(`${menu?'<span class="diamond" aria-hidden="true"></span>':''}Beta ${betaVersion}`,'patch-notes',{
+  return button(`${menu?'<span class="diamond" aria-hidden="true"></span>':''}<span><span class="version-prefix">Beta </span>${betaVersion}</span>`,'patch-notes',{
     css:`quiet version-entry ${menu?'eyebrow':''}`,label:`Beta ${betaVersion} patch notes`,tooltip
   });
 }
@@ -366,7 +366,7 @@ function top() {
   const rewardContext = reward?.bonus ? `Region Bonus · ${reward.bonus}` : state?.node ? '' : 'Opening Draft';
   return `<header class="top ${screen==='run'?'top-run':''}"><div class="top-inner">
     <div class="top-brand">
-      ${button('<span class="brand-gem">◆</span><span>Legend of Myria</span>', 'menu', {css:'brand',label:'Return to Main Menu',tooltip:'Main Menu'})}
+      ${button('<span class="brand-gem" aria-hidden="true">◆</span><span class="brand-name">Legend of Myria</span>', 'menu', {css:'brand',label:'Legend of Myria · Main Menu',tooltip:'Main Menu'})}
       ${screen==='run'||screen==='stats'?versionButton(false,'Patch Notes'):''}
     </div>
     ${battle?`<div class="phase-title">
@@ -377,20 +377,22 @@ function top() {
       formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
       screen==='stats'?'':`<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
-    ${readOnly?`<span class="teammate-view" role="status">Viewing ${escape(heroes[state.party[displayedHero()].id].name)} · Read only</span>`:screen==='stats'?'':sharedDeckTrackers()}
-    <div class="tools">
-      ${screen==='run'&&!readOnly?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
-      ${screen==='run'&&!readOnly?toolbarButton('decks','deck','Decks'):''}
-      ${screen==='run'&&!readOnly&&(battle||reward&&!reward.locked)?button('◎','ping-mode',{
-        css:'quiet toolbar-button ping-tool',pressed:pingMode,tooltip:`Ping (${settings.pingKey})`,
-        label:'Ping an enemy, rank, or reward pair',keyshortcuts:settings.pingKey
-      }):''}
-      ${screen==='run'&&!readOnly?toolbarButton('log','log','Adventure Log'):''}
-      ${toolbarButton('settings','settings','Settings')}
-      ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{keyshortcuts:settings.undoKey,disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length}):''}
-      ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
-      ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">${elapsedRunTime()}</span>`:''}
+    <div class="top-controls" data-combat-scroll="top-controls">
+      ${readOnly?`<span class="teammate-view" role="status">Viewing ${escape(heroes[state.party[displayedHero()].id].name)} · Read only</span>`:screen==='stats'?'':sharedDeckTrackers()}
+      <div class="tools">
+        ${screen==='run'&&!readOnly?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
+        ${screen==='run'&&!readOnly?toolbarButton('decks','deck','Decks'):''}
+        ${screen==='run'&&!readOnly&&(battle||reward&&!reward.locked)?button('◎','ping-mode',{
+          css:'quiet toolbar-button ping-tool',pressed:pingMode,tooltip:`Ping (${settings.pingKey})`,
+          label:'Ping an enemy, rank, or reward pair',keyshortcuts:settings.pingKey
+        }):''}
+        ${screen==='run'&&!readOnly?toolbarButton('log','log','Adventure Log'):''}
+        ${toolbarButton('settings','settings','Settings')}
+        ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{keyshortcuts:settings.undoKey,disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length}):''}
+        ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
+      </div>
     </div>
+    ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">${elapsedRunTime()}</span>`:''}
   </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt))}</div>`:''}</header>`;
 }
 function partyPills(current=activeHero,locked=false) {
