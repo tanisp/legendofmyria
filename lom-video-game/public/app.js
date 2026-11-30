@@ -1,15 +1,15 @@
 import { debugPanel } from './debug-panel.js';
 import { developerTools } from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.45';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.45';
-import { patchNotes } from './patch-notes.js?v=1.45';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.46';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.46';
+import { patchNotes } from './patch-notes.js?v=1.46';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.45';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.46';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.45';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.46';
 
 const root = document.querySelector('#app');
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
@@ -282,8 +282,8 @@ function setupScreen() {
 }
 
 const sharedDecks = {
-  main:{label:'Main Deck',draw:'main',discard:'mainDiscard'},
-  relic:{label:'Relic Deck',draw:'relicDeck',discard:'relicDiscard'}
+  main:{label:'Main Deck',draw:'main',discard:'mainDiscard',catalog:mainDeck},
+  relic:{label:'Relic Deck',draw:'relicDeck',discard:'relicDiscard',catalog:relicDeck}
 };
 
 const toolbarPaths = {
@@ -300,25 +300,33 @@ const toolbarButton = (icon,action,label,options={}) => button(toolbarIcon(icon)
   ...options,css:'quiet toolbar-button',label,tooltip:label
 });
 
+function sharedDeckCards(deck,zone='draw') {
+  if (screen==='run') return state[sharedDecks[deck][zone]]??[];
+  return zone==='draw'?sharedDecks[deck].catalog:[];
+}
+
 function sharedDeckTrackers() {
-  const draw = state.main.length;
-  const discard = state.mainDiscard.length;
-  const relicCount = state.relicDeck.length;
-  return `<div class="shared-deck-trackers" role="group" aria-label="Shared deck counts">
-    <div class="main-deck-tracker" role="group" aria-label="Main Deck piles">
-      ${button(`<img src="${gamePath('/assets/back/main')}" alt=""><strong>${draw}</strong>`,'shared-deck',{
-        value:'main:draw',css:'deck-tracker',label:`Main Deck draw · ${draw} cards`,tooltip:'Main Deck'
-      })}
+  const running=screen==='run';
+  const draw=sharedDeckCards('main').length;
+  const discard=sharedDeckCards('main','discard').length;
+  const relicCount=sharedDeckCards('relic').length;
+  const main=button(`<img src="${gamePath('/assets/back/main')}" alt=""><strong>${draw}</strong>`,'shared-deck',{
+    value:'main:draw',css:'deck-tracker',label:`Main Deck${running?' draw':''} · ${draw} cards`,tooltip:'Main Deck'
+  });
+  const curseCount=running?(state.curseCount??curseCardsRemaining(state)):null;
+  return `<div class="shared-deck-trackers" role="group" aria-label="Shared decks">
+    ${running?`<div class="main-deck-tracker" role="group" aria-label="Main Deck piles">
+      ${main}
       ${button(`${toolbarIcon('discard')}<strong>${discard}</strong>`,'shared-deck',{
         value:'main:discard',css:'deck-tracker',label:`Main Deck discard · ${discard} cards`,tooltip:'Main Deck discard'
       })}
-    </div>
+    </div>`:main}
     ${button(`<img src="${gamePath('/assets/back/energy')}" alt=""><strong>${relicCount}</strong>`,'shared-deck',{
       value:'relic:draw',css:'deck-tracker',label:`Relic Deck · ${relicCount} cards`,tooltip:'Relic Deck'
     })}
-    <span class="deck-tracker curse-tracker" role="img" aria-label="Curse Deck · ${(state.curseCount??curseCardsRemaining(state))} cards" data-tooltip="Curse Deck">
-      <img src="./art/curse-icon.jpg" alt=""><strong>${(state.curseCount??curseCardsRemaining(state))}</strong>
-    </span>
+    ${running?`<span class="deck-tracker curse-tracker" role="img" aria-label="Curse Deck · ${curseCount} cards" data-tooltip="Curse Deck">
+      <img src="./art/curse-icon.jpg" alt=""><strong>${curseCount}</strong>
+    </span>`:''}
   </div>`;
 }
 
@@ -342,7 +350,7 @@ function top() {
       formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
       `<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
-    ${screen==='run'?sharedDeckTrackers():''}
+    ${sharedDeckTrackers()}
     <div class="tools">
       ${screen==='run'?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
       ${screen==='run'?toolbarButton('decks','deck','Decks'):''}
@@ -742,12 +750,13 @@ function pileGallery() {
 }
 
 function sharedDeckGallery() {
-  const deck = sharedDecks[sharedDeck];
-  return `<div class="deck-switch" role="group" aria-label="Shared deck piles">
-    ${['draw','discard'].map(zone=>button(`${zone==='draw'?'Draw':'Discard'} · ${state[deck[zone]]?.length??0}`,'shared-deck-zone',{
+  const cards=sharedDeckCards(sharedDeck,sharedDeckZone);
+  const tabs=screen==='run'?`<div class="deck-switch" role="group" aria-label="Shared deck piles">
+    ${['draw','discard'].map(zone=>button(`${zone==='draw'?'Draw':'Discard'} · ${sharedDeckCards(sharedDeck,zone).length}`,'shared-deck-zone',{
       value:zone,pressed:sharedDeckZone===zone
     })).join('')}
-  </div>${makePileGallery(state[deck[sharedDeckZone]]??[],'shared',true)}`;
+  </div>`:'';
+  return tabs+makePileGallery(cards,'shared',true);
 }
 function stripWeight(count) {
   return `--strip-weight:${Math.max(1,count)}`;
