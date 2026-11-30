@@ -1,4 +1,7 @@
 export const patchNotes = [
+  {version:'1.57', notes:[
+    'Hero selection and the online lobby scroll as one page on phones, with four heroes per row.'
+  ]},
   {version:'1.56', notes:[
     'Combat previews highlight each affected enemy and show their damage and token changes. The arrow uses the active hero’s color.',
     'Choice prompts name their source card or effect.',

@@ -1,18 +1,18 @@
 import { debugPanel } from './debug-panel.js';
 import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.56';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.56';
-import { patchNotes } from './patch-notes.js?v=1.56';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.56';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.56';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.56';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.57';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.57';
+import { patchNotes } from './patch-notes.js?v=1.57';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.57';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.57';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.57';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.56';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.57';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.56';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.57';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -1320,6 +1320,7 @@ function render(options = {}) {
   }
   previewOrigin = previewed = null;
   const scrolled = window.scrollY;
+  const setupScroll = root.querySelector('main.setup')?.scrollTop ?? 0;
   const oldDialogBody = root.querySelector('.large-dialog-body');
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
   const stripScroll = [...root.querySelectorAll('[data-combat-scroll]')].map(strip=>[strip.dataset.combatScroll,strip.scrollLeft]);
@@ -1438,6 +1439,8 @@ function render(options = {}) {
     window.scrollTo(0, 0);
     if (!panel) document.querySelector('h1')?.focus({preventScroll:true});
   } else {
+    const setupPage = root.querySelector('main.setup');
+    if (setupPage) setupPage.scrollTop = setupScroll;
     window.scrollTo(0, scrolled);
     if (lastAct && !panel) {
       const scope = lastResource?root.querySelector(`[data-resource-card="${CSS.escape(lastResource)}"]`):root;
