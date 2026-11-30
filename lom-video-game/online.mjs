@@ -5,6 +5,7 @@ import { createRun, dispatch, curseCardsRemaining } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 
 const cookieName = 'myria_session';
+const guestCookie = 'myria_guest';
 const sessionLife = 30 * 24 * 60 * 60 * 1000;
 const terminal = new Set(['victory','defeat']);
 const globalActions = new Set(['claim','continue','confirm-formation','reveal-map','travel','campfire']);
@@ -86,6 +87,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
   const developerNames=new Set(developers.split(',').map(accountName).filter(Boolean));
   data.attempts??={};
   data.hostLobbies??={};
+  data.guestSessions??={};
   function limit(key,count,window) {
     const now=Date.now();
     for (const [name,entry] of Object.entries(data.attempts)) if (entry.until<=now) delete data.attempts[name];
@@ -110,8 +112,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
       commit();
     }
   }
+  const requestCookie = (request,name) => request.headers.cookie?.split(/;\s*/)
+    .find(field=>field.startsWith(name+'='))?.slice(name.length+1);
   function playerSession(request) {
-    const token=request.headers.cookie?.split(/;\s*/).find(field=>field.startsWith(cookieName+'='))?.slice(cookieName.length+1);
+    const token=requestCookie(request,cookieName);
     const key=token&&digest(token);
     const record=key&&data.sessions[key];
     return record?.expires>Date.now()&&Object.hasOwn(data.users,record.user)&&data.users[record.user].active!==false ? {user:record.user,key} : null;
@@ -120,6 +124,22 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const studio=request.studio?.identity;
     if (studio) return {user:'studio:'+studio.id,name:studio.name,displayName:studio.displayName,developer:studio.developer,studio:true};
     return playerSession(request);
+  }
+  function guestSession(request) {
+    const token=requestCookie(request,guestCookie);
+    const record=token&&data.guestSessions[digest(token)];
+    return record?.expires>Date.now()?{user:record.user,guest:true}:null;
+  }
+  function createGuestSession(response) {
+    const now=Date.now(), token=secret(), user='guest:'+secret();
+    for (const [key,record] of Object.entries(data.guestSessions)) {
+      if (record.expires<=now) delete data.guestSessions[key];
+    }
+    data.guestSessions[digest(token)]={user,expires:now+sessionLife};
+    const secure=origin?.startsWith('https:');
+    response.setHeader('Set-Cookie',
+      `${guestCookie}=${token}; Path=${secure?'/lom/game/':'/'}; HttpOnly; SameSite=Lax; Max-Age=${sessionLife/1000}${secure?'; Secure':''}`);
+    return {user,guest:true};
   }
   function setSession(response,user) {
     const now=Date.now(),token=secret();
@@ -142,7 +162,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     response.setHeader('Set-Cookie',cookies);
   }
   function isDeveloper(login) {
-    return login.studio ? login.developer===true : developerNames.has(login.user)&&data.users[login.user]?.developer===true;
+    return login.studio ? login.developer===true : !login.guest&&developerNames.has(login.user)&&data.users[login.user]?.developer===true;
   }
   function playerAccount(username) {
     return Object.hasOwn(data.users,username)?data.users[username]:null;
@@ -226,9 +246,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
   function answer(login,room=null) {
     const {user}=login, developer=isDeveloper(login);
     const seat=room?.seats.findIndex(player=>player.user===user);
-    const hosted=hostLobby(user);
+    const hosted=login.guest?null:hostLobby(user);
     return {
-      user:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',developer,studio:Boolean(login.studio)},
+      user:login.guest?null:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',developer,studio:Boolean(login.studio)},
       hostLobby:hosted ? {
         id:hosted.id,open:!isClosed(hosted)&&!terminal.has(hosted.run?.phase),
         running:Boolean(hosted.run&&!terminal.has(hosted.run.phase))
@@ -322,8 +342,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
           expirePlayerSession(response,request,request.studio?.cookie);
           return send(200,{user:null});
         }
-        check(login,401,'Sign in to play online.');
-        const {user}=login;
+        if (!path.startsWith('/rooms/')) {
+          check(login,401,path==='/rooms'?'Sign in to host an online adventure.':'Sign in to manage your account.');
+        }
+        const user=login?.user;
         if (path==='/account'||path==='/accounts') {
           const studio=request.studio;
           if (studio?.status) fail(studio.status,studio.error);
@@ -343,8 +365,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
           else fail(400,'Choose an account type.');
           return send(200,{accounts:[...playerDirectory(),...studio?.accounts??[]]});
         }
-        const player=login.studio?{user,name:login.displayName||login.name}:{user};
         if (path==='/rooms') {
+          const player=login.studio?{user,name:login.displayName||login.name}:{user};
           const hosted=hostLobby(user);
           const id=hosted?.id??randomBytes(9).toString('base64url');
           data.hostLobbies[user]=id;
@@ -373,15 +395,23 @@ export function createOnlineService({directory,origin,developers='',developerPas
         const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|close|action)$/.exec(path);
         check(match,404,'Room endpoint not found.');
         const [,id,operation]=match;
-        if (operation==='join') limit('join:'+user,20,60000);
+        let member=login??guestSession(request);
+        if (operation==='join') limit(login?'join:'+user:'guest-join:'+request.socket.remoteAddress,20,60000);
+        else check(member,401,'Open the invite link to join as a guest.');
         const room=data.rooms[id];
         check(room,404,'That invite room could not be found.');
         check(!isClosed(room),410,'The host closed this lobby.');
-        const seat=room.seats.findIndex(player=>player.user===user);
+        const seat=room.seats.findIndex(player=>player.user===member?.user);
         if (operation==='join') {
-          if (seat!==-1) return send(200,answer(login,room));
+          if (seat!==-1) return send(200,answer(member,room));
           check(!room.run,409,'This adventure has already started.');
           check(room.seats.length<6,409,'This lobby has six players.');
+          member??=createGuestSession(response);
+          const player={user:member.user};
+          if (member.guest) {
+            room.guestNumber=(room.guestNumber??0)+1;
+            player.name='Guest '+room.guestNumber;
+          } else if (member.studio) player.name=member.displayName||member.name;
           room.seats.push(player);
         } else {
           check(seat!==-1,403,'Join the room first.');
@@ -393,7 +423,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
             room.closedAt=Date.now();
             room.revision++;
             commit();
-            return send(200,answer(login));
+            return send(200,answer(member));
           }
           if (operation==='leave') {
             check(seat!==0,403,'The host can close the lobby.');
@@ -401,7 +431,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
             room.seats.splice(seat,1);
             room.revision++;
             commit();
-            return send(200,answer(login));
+            return send(200,answer(member));
           } else if (operation==='hero') {
             check(!room.run&&typeof payload.id==='string'&&Object.hasOwn(heroes,payload.id),400,'Choose an available hero.');
             const others=room.seats.filter((_,index)=>index!==seat);
@@ -426,30 +456,32 @@ export function createOnlineService({directory,origin,developers='',developerPas
             room.capacity=room.seats.length;
           } else {
             const candidate=structuredClone(room);
-            try { act(candidate,seat,isDeveloper(login),payload.command); }
+            try { act(candidate,seat,isDeveloper(member),payload.command); }
             catch (error) { if (error.status) throw error; fail(400,error.message); }
             Object.assign(room,candidate);
           }
         }
         room.revision++;
         commit();
-        return send(200,answer(login,room));
+        return send(200,answer(member,room));
       }
       check(request.method==='GET',405,'That method is unavailable.');
       const login=session(request);
-      if (path==='/session') return send(200,login?answer(login):{user:null,rooms:[]});
-      check(login,401,'Sign in to play online.');
+      const member=login??guestSession(request);
+      if (path==='/session') return send(200,member?answer(member):{user:null,rooms:[]});
       if (path==='/accounts') {
+        check(login,401,'Sign in to manage your account.');
         check(isDeveloper(login),403,'Developer access is required.');
         return send(200,{accounts:[...playerDirectory(),...request.studio?.accounts??[]]});
       }
+      check(member,401,'Open the invite link to join as a guest.');
       const match=/^\/rooms\/([\w-]{12})$/.exec(path);
       const room=match&&data.rooms[match[1]];
       check(room,404,'That invite room could not be found.');
-      check(room.seats.some(player=>player.user===login.user),403,'Join the room first.');
+      check(room.seats.some(player=>player.user===member.user),403,'Join the room first.');
       check(!isClosed(room),410,'The host closed this lobby.');
       if (url.searchParams.get('revision')===String(room.revision)) return response.writeHead(204).end();
-      return send(200,answer(login,room));
+      return send(200,answer(member,room));
     } catch (error) {
       if (error.status) return send(error.status,{error:error.message});
       console.error('Myria online request failed',error);

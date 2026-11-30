@@ -195,6 +195,35 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(soloRun.party.length,1);
     assert.deepEqual(soloRun.party[0].heroic.map(source=>source.id),['crow','tidecaller']);
 
+    const anonymous=client(), stranger=client();
+    await anonymous('/rooms',{},401);
+    const publicInvite=(await developer('/rooms',{},201)).room;
+    const invitePath='/rooms/'+publicInvite.id;
+    const guestJoin=await anonymous(invitePath+'/join',{});
+    assert.equal(guestJoin.user,null);
+    assert.equal(guestJoin.room.seat,1);
+    assert.equal(guestJoin.room.players[1].user,'Guest 1');
+    assert.equal((await anonymous(invitePath+'/join',{})).room.players.length,2);
+    assert.equal((await anonymous('/session')).rooms[0].id,publicInvite.id);
+    await stranger(invitePath,undefined,401);
+    await anonymous('/accounts',undefined,401);
+    await anonymous('/rooms',{},401);
+    async function inGuestRoom(player,operation,payload,expected=200) {
+      const {room}=await player(invitePath);
+      return player(invitePath+'/'+operation,{revision:room.revision,...payload},expected);
+    }
+    await inGuestRoom(anonymous,'start',{},403);
+    await inGuestRoom(developer,'hero',{id:'adept',mentor:'tidecaller'});
+    await inGuestRoom(anonymous,'hero',{id:'crow',mentor:'reaver'});
+    await inGuestRoom(developer,'start',{});
+    const resumedGuest=await anonymous(invitePath);
+    assert.equal(resumedGuest.room.run.phase,'rewards');
+    assert.equal(resumedGuest.room.run.party[0].deck.length,0);
+    assert.ok(resumedGuest.room.run.party[1].deck.length);
+    await inGuestRoom(anonymous,'action',{command:{type:'undo'}},403);
+    await stranger(invitePath+'/join',{},409);
+
+
 
   } finally {
     await new Promise(resolve=>server.close(resolve));

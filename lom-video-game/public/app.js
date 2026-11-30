@@ -1,8 +1,8 @@
 import { debugPanel } from './debug-panel.js';
 import { developerTools } from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.41';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.41';
-import { patchNotes } from './patch-notes.js?v=1.41';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.42';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.42';
+import { patchNotes } from './patch-notes.js?v=1.42';
 import { debugPile } from './debug-rules.js';
 import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
@@ -35,7 +35,7 @@ let state = readOfflineSave();
 const onlineQuery = new URLSearchParams(location.search);
 
 let accountMode='login';
-const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',busy:false};
+const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',joining:false,busy:false};
 let onlineSessionRequest;
 const inRoom = () => Boolean(online.room?.run);
 const canDevelop = () => inRoom() ? online.user?.developer===true : developerTools;
@@ -2151,14 +2151,30 @@ function refreshOnlineSession() {
 const activeOnlineRooms = () => online.rooms.filter(room=>!['victory','defeat'].includes(room.phase));
 const openOnlineLobby = async () => receiveRoom(await onlineRequest('rooms',{}),{force:true});
 
+async function enterInvite(code) {
+  if (!/^[\w-]{12}$/.test(code)) throw Error('Enter a valid 12-character invite code.');
+  online.invite=code;
+  online.joining=true;
+  render({focusHeading:true});
+  try {
+    const path='rooms/'+code;
+    const room=await (online.rooms.some(item=>item.id===code)?onlineRequest(path):onlineRequest(path+'/join',{}));
+    if (screen==='online'&&online.invite===code) receiveRoom(room,{force:true});
+  } finally {
+    online.joining=false;
+    if (screen==='online'&&!online.room) render();
+  }
+}
+
 async function showOnlineConnection() {
   const status=refreshOnlineSession();
   render({focusHeading:true});
   await status;
   if (screen!=='online'&&panel!=='account') return;
   render({focusHeading:true});
-  if (panel||!online.user||online.connection!=='ready') return;
-  if (online.hosting) return onlineOperation(openOnlineLobby);
+  if (panel||online.connection!=='ready') return;
+  if (online.invite&&!online.hosting) return onlineOperation(()=>enterInvite(online.invite));
+  if (online.hosting&&online.user) return onlineOperation(openOnlineLobby);
   const rooms=activeOnlineRooms();
   if (online.resuming&&rooms.length===1) return onlineClick('online-open',rooms[0].id);
 }
@@ -2223,13 +2239,12 @@ root.addEventListener('submit',event=>{
       else {
         render();
         if (online.hosting) await openOnlineLobby();
+        else if (online.invite) await enterInvite(online.invite);
       }
     } else if (kind==='rooms') {
       await openOnlineLobby();
     } else {
-      const code=String(values.get('code')).trim();
-      if (!/^[\w-]{12}$/.test(code)) throw Error('Enter the 12-character invite code.');
-      receiveRoom(await onlineRequest(`rooms/${code}/join`,{}),{force:true});
+      await enterInvite(String(values.get('code')).trim());
     }
   },{preserve:true});
 });
@@ -2239,15 +2254,8 @@ async function initializeOnline(restoreRoom) {
   const id=online.invite||restoreRoom;
   if (id && (screen==='menu'||screen==='online')) {
     screen='online';
-    online.invite=id;
-    if (online.user&&online.rooms.some(room=>room.id===id)) {
-      try {
-        receiveRoom(await onlineRequest('rooms/'+id),{force:true});
-        scheduleRoomPoll();
-        return;
-      } catch (problem) {
-        error=problem.message;
-      }
+    if (online.connection==='ready'&&(online.invite||online.rooms.some(room=>room.id===id))) {
+      return onlineOperation(()=>enterInvite(id));
     }
   }
   if (screen==='menu'||screen==='online') render();

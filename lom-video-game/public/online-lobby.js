@@ -41,7 +41,7 @@ export function signInForm(autofocus=false,mode='both') {
   </form>`;
 }
 
-export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,button,escape}) {
+export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape}) {
   const title=hosting?'Start Online Adventure':resuming?'Continue Online':'Join Adventure';
   const header=`<h1 tabindex="-1">${title}</h1>`;
   const back=button('Back','menu',{css:'quiet'});
@@ -49,12 +49,15 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
   if (connection!=='ready') return `<main class="shell online-lobby"><section class="online-panel">${header}
     ${onlineConnection({connection,invite,hosting,button,escape})}${back}
   </section></main>`;
-  if (!user) return `<main class="shell online-lobby"><section class="online-panel">${header}
-    <p class="sub">${hosting?'Sign in to open your lobby.':resuming?'Sign in to continue online.':'Sign in to join an online adventure.'}</p>
+  if (joining) return `<main class="shell online-lobby"><section class="online-panel">${header}
+    <p class="sub" role="status">Opening the lobby…</p>${back}
+  </section></main>`;
+  if (!user&&hosting) return `<main class="shell online-lobby"><section class="online-panel">${header}
+    <p class="sub">Sign in to host an online adventure.</p>
     ${signInForm()}${back}
   </section></main>`;
   return `<main class="shell online-lobby"><section class="online-panel">${header}
-    <p class="sub">Signed in as ${escape(user.displayName||user.name)}</p>
+    ${user?`<p class="sub">Signed in as ${escape(user.displayName||user.name)}</p>`:''}
     ${hosting?`<form data-online-form="rooms">
       <button class="btn primary">${hostLobby?.running?'Resume My Run':'Open My Lobby'}</button>
     </form>`:resuming?'':`<form data-online-form="join">
@@ -64,6 +67,6 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
     ${choices.length?`<h2>Your Rooms</h2><ul class="online-rooms">${choices.map(item=>`<li>${button(
       `${escape(item.host)} · ${escape(item.phase)} · ${escape(item.id)}`,'online-open',{value:item.id})}</li>`).join('')}</ul>`:
       resuming?'<p>No online adventures to resume.</p>':''}
-    <div class="online-actions">${back}${button('Sign Out','online-logout',{css:'quiet'})}</div>
+    <div class="online-actions">${back}${user?button('Sign Out','online-logout',{css:'quiet'}):''}</div>
   </section></main>`;
 }
