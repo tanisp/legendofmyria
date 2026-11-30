@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.67', notes:['Locations are immune to Poison and Bleed and show their other tokens beside the card.']},
   {version:'1.66', notes:[
     'Redesigned the run recap with visible fight cards, damage bars, enemy defeats, hero exhaustions, and illustrated deck changes.',
     'Stats & History has Tokens and Actions tabs. New fights track token changes, biggest hits, and Energy activations.'

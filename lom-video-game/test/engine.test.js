@@ -210,6 +210,18 @@ test('Hobgoblin does not grant Tough when a Grunt dies on the Enemy Turn', () =>
   assert.ok(!next.log.some(line=>line.includes('Hobgoblin granted Tough')));
 });
 
+test('Locations reject Poison and Bleed while accepting other tokens', () => {
+  let state=encounterFixture('livingarmor','MAL1');
+  state.party[0].rank=1;
+  state=play(state,'CW06',{target:'location'});
+  assert.equal(state.combat.location.tokens.blind,1);
+  assert.equal(state.combat.location.tokens.vulnerable,1);
+  assert.equal(state.combat.location.tokens.poison,undefined);
+  state.party[0].rank=0;
+  state=play(state,'RV18',{target:'location'});
+  assert.equal(state.combat.location.tokens.bleed,undefined);
+});
+
 test('the shared Curse supply stops at 30 and is restored after combat', () => {
   let state = encounterFixture('darkphantasm','BGL2');
   assert.equal(curseCardsRemaining(state),30);

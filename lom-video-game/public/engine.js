@@ -12,6 +12,10 @@ import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visu
 export const saveVersion = 2;
 export function restoreLocationHealth(state) {
   const location = state?.combat?.location;
+  if (location?.tokens) {
+    delete location.tokens.bleed;
+    delete location.tokens.poison;
+  }
   if (location?.max===null && location.hp===null) {
     location.hp=location.max=locations[state.node.location].hp;
   }
@@ -352,7 +356,8 @@ function targetsInRange(state,range) {
     .filter(foe=>Math.floor(foe.slot/2)<=range).sort((a,b)=>a.slot-b.slot);
 }
 function addToken(state,actor,name,amount,applied=false) {
-  if(!amount||!actor||enemies[actor.kind]?.immunity?.includes(name))return;
+  if(!amount||!actor||enemies[actor.kind]?.immunity?.includes(name) ||
+    actor.id==='location'&&['poison','bleed'].includes(name))return;
   if(name==='focus'||name==='mana'){
     const before=actor[name];
     actor[name]=Math.min(10,before+amount);
