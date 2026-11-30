@@ -6,6 +6,7 @@
   <meta name="description" content="Legend of Myria, a cooperative tactical deckbuilding adventure.">
   <meta name="theme-color" content="#241418">
   <title>Legend of Myria</title>
+  <link rel="stylesheet" href="./game/account-settings.css?v=1.40">
   <style>
     :root { color-scheme:dark; font-family:system-ui,sans-serif; background:#241418; color:#fff3eb; }
     * { box-sizing:border-box; }
@@ -17,7 +18,7 @@
         url(./game/assets/hero/reaver) center 35% / cover no-repeat;
     }
     .account-bar { position:absolute; inset:1rem 1.25rem auto; display:flex; justify-content:flex-end; align-items:center; gap:.8rem; flex-wrap:wrap; }
-    .account-bar span { font-size:.9rem; }
+    .account-bar span { font-size:.9rem; overflow-wrap:anywhere; }
     .account-bar button, .account-dialog button {
       background:#383843; border:1px solid #817987; color:inherit; padding:.55rem .85rem; border-radius:8px;
       font:inherit; font-weight:650; cursor:pointer;
@@ -27,8 +28,9 @@
     .account-dialog h2 { margin:0; }
     .account-dialog form, .account-dialog label { display:grid; gap:.5rem; }
     .account-dialog form { gap:.9rem; }
-    .account-dialog input { width:100%; padding:.6rem; background:#171820; color:inherit; border:1px solid #817987; border-radius:6px; font:inherit; }
-    .account-actions { display:flex; gap:.55rem; flex-wrap:wrap; }
+    .account-dialog input,.account-dialog select { width:100%; padding:.6rem; background:#171820; color:inherit; border:1px solid #817987; border-radius:6px; font:inherit; }
+    .account-actions,.online-actions { display:flex; gap:.55rem; flex-wrap:wrap; }
+    #account-close { margin:.55rem 0 .9rem; }
     .account-dialog [role=alert], .account-bar [role=alert] { margin:0; color:#ffd1c5; }
     #account-bar[hidden], .account-bar [hidden] { display:none; }
     h1 { margin:0; width:min(100%,670px); }
@@ -63,6 +65,8 @@
     <p id="account-bar-error" role="alert"></p>
     <span id="account-name" aria-live="polite"></span>
     <button type="button" id="account-open">Sign In</button>
+    <button type="button" id="account-create">Create Account</button>
+    <button type="button" id="account-settings" hidden>Account Settings</button>
     <button type="button" id="account-logout" hidden>Sign Out</button>
   </div>
   <main>
@@ -83,68 +87,79 @@
     </nav>
   </main>
   <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title">
-    <form id="account-form">
-      <h2 id="account-title">Legend of Myria Account</h2>
-      <label>Username <input name="username" autocomplete="username" maxlength="150" required autofocus></label>
-      <label>Password <input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
-      <p id="account-error" role="alert" hidden></p>
-      <div class="account-actions">
-        <button name="mode" value="login">Sign In</button>
-        <button name="mode" value="register">Create Account</button>
-        <button type="button" id="account-close">Cancel</button>
-      </div>
-    </form>
+    <h2 id="account-title"></h2>
+    <button type="button" id="account-close">Close</button>
+    <div id="account-content"></div>
   </dialog>
   <script type="module">
+    import { onlineRequest, signInForm } from './game/online-lobby.js?v=1.40';
+    import { accountSettingsMarkup, wireAccountSettings } from './game/account-settings.js?v=1.40';
     const bar=document.querySelector('#account-bar'), dialog=document.querySelector('#account-dialog');
-    const signIn=document.querySelector('#account-open'), signOut=document.querySelector('#account-logout');
-    const name=document.querySelector('#account-name'), form=document.querySelector('#account-form');
-    const error=document.querySelector('#account-error'), barError=document.querySelector('#account-bar-error');
+    const signIn=document.querySelector('#account-open'), create=document.querySelector('#account-create');
+    const settings=document.querySelector('#account-settings'), signOut=document.querySelector('#account-logout');
+    const name=document.querySelector('#account-name'), title=document.querySelector('#account-title');
+    const content=document.querySelector('#account-content'), barError=document.querySelector('#account-bar-error');
+    let user=null;
+    let opener;
 
-    async function account(route,payload) {
-      const response=await fetch('./game/api/online/'+route,payload===undefined?{}:{
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
-      });
-      if (!response.headers.get('content-type')?.includes('application/json')) throw Error('Account sign-in is unavailable.');
-      const result=await response.json();
-      if (!response.ok) throw Error(result.error);
-      return result;
-    }
-    function show(user) {
+    function show(account) {
+      user=account;
       bar.hidden=false;
-      name.textContent=user?'Signed in as '+user.name:'';
-      signIn.hidden=Boolean(user);
-      signOut.hidden=!user;
+      name.textContent=user?'Signed in as '+(user.displayName||user.name):'Signed out';
+      signIn.hidden=create.hidden=Boolean(user);
+      settings.hidden=signOut.hidden=!user;
     }
-    signIn.onclick=()=>{ error.hidden=true; dialog.showModal(); };
-    document.querySelector('#account-close').onclick=()=>dialog.close();
-    form.onsubmit=async event=>{
-      event.preventDefault();
-      const data=new FormData(form);
-      const buttons=form.querySelectorAll('button:not([type=button])');
-      buttons.forEach(button=>button.disabled=true);
-      error.hidden=true;
-      try {
-        const result=await account('session',{username:data.get('username'),password:data.get('password'),mode:event.submitter?.value??'login'});
-        show(result.user);
-        form.reset();
-        dialog.close();
-        signOut.focus();
-      } catch (problem) {
-        error.textContent=problem.message;
-        error.hidden=false;
-      } finally {
-        buttons.forEach(button=>button.disabled=false);
+    function open(mode, control) {
+      opener=control;
+      title.textContent={login:'Sign In',register:'Create Account',settings:'Account Settings'}[mode];
+      content.innerHTML=mode==='settings'?accountSettingsMarkup(user):signInForm(true,mode);
+      dialog.showModal();
+      if (mode==='settings') {
+        wireAccountSettings(content.querySelector('.account-settings'),user,onlineRequest,result=>{
+          show(result.user);
+          dialog.close();
+        });
+        return;
       }
-    };
+      const form=content.querySelector('form');
+      form.id='account-form';
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();
+        const data=new FormData(form);
+        const button=form.querySelector('button[type=submit], button[name=mode]');
+        if (button.disabled) return;
+        button.disabled=true;
+        try {
+          const result=await onlineRequest('session',{username:data.get('username'),password:data.get('password'),mode});
+          show(result.user);
+          dialog.close();
+        } catch (problem) {
+          let error=form.querySelector('[role=alert]');
+          if (!error) {
+            error=document.createElement('p');
+            error.setAttribute('role','alert');
+            form.prepend(error);
+          }
+          error.textContent=problem.message;
+        } finally { button.disabled=false; }
+      });
+    }
+    signIn.onclick=()=>open('login',signIn);
+    create.onclick=()=>open('register',create);
+    settings.onclick=()=>open('settings',settings);
+    document.querySelector('#account-close').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>{
+      content.replaceChildren();
+      (opener&&!opener.hidden?opener:user?settings:signIn).focus();
+    });
     signOut.onclick=async ()=>{
       signOut.disabled=true;
       barError.textContent='';
-      try { await account('logout',{}); show(null); signIn.focus(); }
+      try { await onlineRequest('logout',{}); show(null); signIn.focus(); }
       catch (problem) { barError.textContent=problem.message; }
       finally { signOut.disabled=false; }
     };
-    try { show((await account('session')).user); }
+    try { show((await onlineRequest('session')).user); }
     catch { bar.hidden=true; }
   </script>
 </body>

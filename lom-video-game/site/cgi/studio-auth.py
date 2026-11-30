@@ -22,6 +22,7 @@ from django.contrib.auth import get_user, get_user_model
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 from team_studio.views import sign_in, sign_out
+from account_admin import AccountError, User, manage_studio, studio_directory, update_profile
 
 
 def auth(packet):
@@ -64,14 +65,42 @@ def auth(packet):
         response = sign_out(incoming)
         status = response.status_code
         incoming.user = get_user(incoming)
+    extra = {}
+    if path in ('/account', '/accounts'):
+        try:
+            if method == 'POST':
+                payload = json.loads(packet['body'])
+                if not isinstance(payload, dict):
+                    raise AccountError(400, 'Choose an account action.')
+                if path == '/account' and incoming.user.is_authenticated:
+                    response = update_profile(incoming, payload)
+                    extra['updated'] = True
+                elif path == '/accounts':
+                    if not incoming.user.is_authenticated or not incoming.user.is_superuser:
+                        raise AccountError(403, 'Developer access is required.')
+                    if payload.get('kind') == 'studio':
+                        manage_studio(incoming, payload, packet.get('playerNames', []))
+                        extra['updated'] = True
+                    elif payload.get('action') == 'create':
+                        username = payload.get('username')
+                        extra['reserved'] = isinstance(username, str) and User.objects.filter(
+                            username__iexact=username.strip()
+                        ).exists()
+            if path == '/accounts' and incoming.user.is_authenticated and incoming.user.is_superuser:
+                extra['accounts'] = studio_directory()
+        except AccountError as problem:
+            return {'status': problem.status, 'error': str(problem)}
+        except ValueError as problem:
+            return {'status': 400, 'error': str(problem)}
     identity = None
     if incoming.user.is_authenticated:
         identity = {
             'id': incoming.user.pk,
             'name': incoming.user.username,
+            'displayName': incoming.user.first_name,
             'developer': incoming.user.is_superuser,
         }
-    result = {'identity': identity}
+    result = {'identity': identity, **extra}
     if response is not None:
         middleware.process_response(incoming, response)
         if SHARED_COOKIE in response.cookies:

@@ -17,11 +17,12 @@ export async function onlineRequest(path, data) {
 
 const hostedGame='https://tanisperez.com/lom/game/';
 
-export function onlineConnection({connection,invite,button,escape}) {
+export function onlineConnection({connection,invite,hostingCapacity,button,escape}) {
   if (connection==='checking') return '<p class="sub" role="status">Connecting to Online Co-op…</p>';
   const onHostedGame=location.origin===new URL(hostedGame).origin;
   const hostedLobby=new URL(hostedGame);
-  if (invite) hostedLobby.searchParams.set('room',invite);
+  if (hostingCapacity) hostedLobby.searchParams.set('host',hostingCapacity);
+  else if (invite) hostedLobby.searchParams.set('room',invite);
   else hostedLobby.searchParams.set('online','1');
   return `<p class="sub" role="status">${onHostedGame?'Online Co-op could not connect.':'This game instance has no online connection.'}</p>
     <div class="online-actions">${onHostedGame
@@ -29,38 +30,39 @@ export function onlineConnection({connection,invite,button,escape}) {
       :`<a class="btn primary" href="${escape(hostedLobby.href)}">Open Online Co-op on tanisperez.com</a>`}</div>`;
 }
 
-export function signInForm(autofocus=false) {
+export function signInForm(autofocus=false,mode='both') {
   return `<form data-online-form="session">
     <label>Username <input name="username" autocomplete="username" maxlength="150" required ${autofocus?'autofocus':''}></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
-    <div class="online-actions"><button class="btn primary" name="mode" value="login">Sign In</button>
-    <button class="btn" name="mode" value="register">Create Account</button></div>
+    <div class="online-actions">
+      ${mode==='register'?'':'<button class="btn primary" name="mode" value="login">Sign In</button>'}
+      ${mode==='login'?'':`<button class="btn ${mode==='register'?'primary':''}" name="mode" value="register">Create Account</button>`}
+    </div>
   </form>`;
 }
 
-export function lobbyMarkup({connection,user,room,rooms,hostLobby,invite,button,escape,heroes,heroPortrait}) {
-  const title=room?'Online Room':'Online Co-op';
+export function lobbyMarkup({connection,user,room,rooms,hostLobby,invite,hostingCapacity,button,escape,heroes,heroPortrait}) {
+  const title=room?'Online Lobby':hostingCapacity?'Start Online Adventure':'Join Adventure';
   const header=`<h1 tabindex="-1">${title}</h1>`;
   if (connection!=='ready') return `<main class="shell online-lobby"><section class="online-panel">${header}
-    ${onlineConnection({connection,invite,button,escape})}
+    ${onlineConnection({connection,invite,hostingCapacity,button,escape})}
     ${button('Back','menu',{css:'quiet'})}
   </section></main>`;
   if (!user) return `<main class="shell online-lobby"><section class="online-panel">${header}
-    <p class="sub">${invite?'Sign in to join the invited room.':'Sign in to host or join a room for 2–6 players.'}</p>
+    <p class="sub">${hostingCapacity?'Sign in to open your lobby.':'Sign in to join an online adventure.'}</p>
     ${signInForm()}
     ${button('Back','menu',{css:'quiet'})}
   </section></main>`;
   if (!room) return `<main class="shell online-lobby"><section class="online-panel">${header}
     <p class="sub">Signed in as ${escape(user.name)}</p>
-    <form data-online-form="rooms">
-      ${hostLobby?.open?'':`<label>Players <select name="capacity">${[2,3,4,5,6].map(count=>`<option>${count}</option>`).join('')}</select></label>`}
+    ${hostingCapacity?`<form data-online-form="rooms">
+      <input type="hidden" name="capacity" value="${hostingCapacity}">
       <button class="btn primary">${hostLobby?.running?'Resume My Run':'Open My Lobby'}</button>
-    </form>
-    <form data-online-form="join">
+    </form>`:`    <form data-online-form="join">
       <label>Invite code <input name="code" value="${escape(invite)}" required></label>
-      <button class="btn">Join Room</button>
-    </form>
-    ${rooms.some(item=>item.id!==hostLobby?.id)?`<h2>Your Rooms</h2><ul class="online-rooms">${rooms.filter(item=>item.id!==hostLobby?.id).map(item=>`<li>${button(
+      <button class="btn">Join Adventure</button>
+    </form>`}
+    ${rooms.length?`<h2>Your Rooms</h2><ul class="online-rooms">${rooms.map(item=>`<li>${button(
       `${escape(item.host)} · ${escape(item.phase)} · ${escape(item.id)}`,'online-open',{value:item.id})}</li>`).join('')}</ul>`:''}
     <div class="online-actions">${button('Back','menu',{css:'quiet'})}${button('Sign Out','online-logout',{css:'quiet'})}</div>
   </section></main>`;

@@ -14,6 +14,8 @@ const secret = () => randomBytes(24).toString('base64url');
 const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };
 const check = (condition,status,message) => { if (!condition) fail(status,message); };
 const accountName = value => typeof value==='string' ? value.trim().toLowerCase() : '';
+const validUsername = value => /^[a-z0-9][a-z0-9_-]{2,23}$/.test(value);
+const validPassword = value => typeof value==='string'&&value.length>=10&&value.length<=128;
 const obj = value => value && typeof value==='object' && !Array.isArray(value);
 
 async function readBody(request) {
@@ -112,11 +114,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const token=request.headers.cookie?.split(/;\s*/).find(field=>field.startsWith(cookieName+'='))?.slice(cookieName.length+1);
     const key=token&&digest(token);
     const record=key&&data.sessions[key];
-    return record?.expires>Date.now() ? {user:record.user,key} : null;
+    return record?.expires>Date.now()&&Object.hasOwn(data.users,record.user)&&data.users[record.user].active!==false ? {user:record.user,key} : null;
   }
   function session(request) {
     const studio=request.studio?.identity;
-    if (studio) return {user:'studio:'+studio.id,name:studio.name,developer:studio.developer,studio:true};
+    if (studio) return {user:'studio:'+studio.id,name:studio.name,displayName:studio.displayName,developer:studio.developer,studio:true};
     return playerSession(request);
   }
   function setSession(response,user) {
@@ -142,6 +144,70 @@ export function createOnlineService({directory,origin,developers='',developerPas
   function isDeveloper(login) {
     return login.studio ? login.developer===true : developerNames.has(login.user)&&data.users[login.user]?.developer===true;
   }
+  function playerAccount(username) {
+    return Object.hasOwn(data.users,username)?data.users[username]:null;
+  }
+  function makePassword(password) {
+    const salt=secret();
+    return {salt,hash:scryptSync(password,salt,64).toString('hex')};
+  }
+  function checksPassword(account,password) {
+    const computed=scryptSync(password,account?.salt??'invalid-salt',64);
+    return timingSafeEqual(computed,account?Buffer.from(account.hash,'hex'):Buffer.alloc(64));
+  }
+  function displayName(value) {
+    check(typeof value==='string'&&value.trim().length<=100,400,'Use a display name of up to 100 characters.');
+    return value.trim();
+  }
+  function revoke(user) {
+    for (const [key,record] of Object.entries(data.sessions)) if (record.user===user) delete data.sessions[key];
+  }
+  function playerDirectory() {
+    return Object.entries(data.users).map(([username,record])=>({
+      id:username,kind:'player',username,displayName:record.displayName??'',active:record.active!==false
+    }));
+  }
+  function updatePlayer(login,response,payload) {
+    const record=playerAccount(login.user);
+    const name=displayName(payload.displayName);
+    if (payload.password) {
+      check(validPassword(payload.password),400,'Use a password of 10–128 characters.');
+      check(typeof payload.currentPassword==='string'&&payload.currentPassword.length<=128
+        &&checksPassword(record,payload.currentPassword),403,'Your current password is incorrect.');
+      Object.assign(record,makePassword(payload.password));
+      revoke(login.user);
+      setSession(response,login.user);
+    }
+    record.displayName=name;
+    commit();
+  }
+  function managePlayer(login,payload,studio) {
+    const username=accountName(payload.action==='create'?payload.username:payload.id);
+    check(validUsername(username),400,'Use 3–24 letters, numbers, underscores or hyphens for the username.');
+    const record=playerAccount(username);
+    if (payload.action==='create') {
+      check(!record&&!developerNames.has(username)&&!studio?.reserved,409,'That username is unavailable.');
+      check(validPassword(payload.password),400,'Use a password of 10–128 characters.');
+      data.users[username]={...makePassword(payload.password),displayName:displayName(payload.displayName)};
+      return commit();
+    }
+    check(record,404,'That player account could not be found.');
+    if (payload.action==='update') {
+      const name=displayName(payload.displayName);
+      if (payload.password) {
+        check(username!==login.user,400,'Use your own Account Settings to change your password.');
+        check(validPassword(payload.password),400,'Use a password of 10–128 characters.');
+        Object.assign(record,makePassword(payload.password));
+        revoke(username);
+      }
+      record.displayName=name;
+    } else if (payload.action==='delete'||payload.action==='restore') {
+      check(username!==login.user,409,'You cannot delete your own account.');
+      record.active=payload.action==='restore';
+      if (!record.active) revoke(username);
+    } else fail(400,'Choose an available account action.');
+    commit();
+  }
   function hostLobby(user) {
     const saved=Object.hasOwn(data.hostLobbies,user)&&data.rooms[data.hostLobbies[user]];
     if (saved) return saved;
@@ -150,13 +216,13 @@ export function createOnlineService({directory,origin,developers='',developerPas
       hosted.find(room=>!room.run&&!room.closedAt) ?? hosted[0];
   }
   const isClosed = room => Boolean(room.closedAt || !room.run && hostLobby(room.seats[0].user)?.id!==room.id);
-  const playerName=player=>player.name??player.user;
+  const playerName=player=>playerAccount(player.user)?.displayName||player.name||player.user;
   function answer(login,room=null) {
     const {user}=login, developer=isDeveloper(login);
     const seat=room?.seats.findIndex(player=>player.user===user);
     const hosted=hostLobby(user);
     return {
-      user:{name:login.name??user,developer,studio:Boolean(login.studio)},
+      user:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',developer,studio:Boolean(login.studio)},
       hostLobby:hosted ? {
         id:hosted.id,open:!isClosed(hosted)&&!terminal.has(hosted.run?.phase),
         running:Boolean(hosted.run&&!terminal.has(hosted.run.phase))
@@ -230,18 +296,15 @@ export function createOnlineService({directory,origin,developers='',developerPas
           const name=accountName(payload.username), password=payload.password;
           const registering=payload.mode==='register';
           limit('auth:'+request.socket.remoteAddress,30,15*60*1000);
-          check(/^[a-z0-9][a-z0-9_-]{2,23}$/.test(name)&&typeof password==='string'&&password.length>=10&&password.length<=128,
+          check(validUsername(name)&&validPassword(password),
             400,'Use a username of 3–24 letters or numbers and a password of 10–128 characters.');
           limit('user:'+name,12,15*60*1000);
-          const existing=Object.hasOwn(data.users,name)?data.users[name]:null;
+          const existing=playerAccount(name);
           if (registering) {
             check(!existing&&!developerNames.has(name),409,'That username is unavailable.');
-            const salt=secret();
-            data.users[name]={salt,hash:scryptSync(password,salt,64).toString('hex')};
+            data.users[name]=makePassword(password);
           } else {
-            const computed=scryptSync(password,existing?.salt??'invalid-salt',64);
-            const expected=existing?Buffer.from(existing.hash,'hex'):Buffer.alloc(64);
-            check(timingSafeEqual(computed,expected)&&existing,401,'The username or password is incorrect.');
+            check(checksPassword(existing,password)&&existing&&existing.active!==false,401,'The username or password is incorrect.');
           }
           if (login?.key) delete data.sessions[login.key];
           setSession(response,name);
@@ -255,7 +318,26 @@ export function createOnlineService({directory,origin,developers='',developerPas
         }
         check(login,401,'Sign in to play online.');
         const {user}=login;
-        const player=login.studio?{user,name:login.name}:{user};
+        if (path==='/account'||path==='/accounts') {
+          const studio=request.studio;
+          if (studio?.status) fail(studio.status,studio.error);
+          if (path==='/account') {
+            if (login.studio) {
+              check(studio?.updated,503,'Studio account settings are unavailable.');
+              if (studio.cookie) response.setHeader('Set-Cookie',studio.cookie);
+            } else {
+              limit('profile:'+user,15,60000);
+              updatePlayer(login,response,payload);
+            }
+            return send(200,answer(login));
+          }
+          check(isDeveloper(login),403,'Developer access is required.');
+          if (payload.kind==='studio') check(studio?.updated,403,'Use a Studio administrator account.');
+          else if (payload.kind==='player') managePlayer(login,payload,studio);
+          else fail(400,'Choose an account type.');
+          return send(200,{accounts:[...playerDirectory(),...studio?.accounts??[]]});
+        }
+        const player=login.studio?{user,name:login.displayName||login.name}:{user};
         if (path==='/rooms') {
           check(Number.isInteger(payload.capacity)&&payload.capacity>=2&&payload.capacity<=6,400,'Choose two to six players.');
           const hosted=hostLobby(user);
@@ -337,6 +419,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const login=session(request);
       if (path==='/session') return send(200,login?answer(login):{user:null,rooms:[]});
       check(login,401,'Sign in to play online.');
+      if (path==='/accounts') {
+        check(isDeveloper(login),403,'Developer access is required.');
+        return send(200,{accounts:[...playerDirectory(),...request.studio?.accounts??[]]});
+      }
       const match=/^\/rooms\/([\w-]{12})$/.exec(path);
       const room=match&&data.rooms[match[1]];
       check(room,404,'That invite room could not be found.');

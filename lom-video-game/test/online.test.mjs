@@ -154,6 +154,25 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(fresh.run,null);
     const archive=JSON.parse(await readFile(join(directory,'completed',fresh.id+'-'+finished.revision+'.json'),'utf8'));
     assert.equal(archive.run.phase,'victory');
+    const managed=client(), newPassword='new-fixture-password';
+    await host('/accounts',undefined,403);
+    await host('/accounts',{action:'create',kind:'player',username:'managed',displayName:'',password},403);
+    await developer('/accounts',{action:'create',kind:'player',username:'managed',displayName:'Player',password});
+    await managed('/session',{mode:'login',username:'managed',password});
+    const account=(await managed('/account',{displayName:'New Name',password:newPassword,currentPassword:password})).user;
+    assert.equal(account.displayName,'New Name');
+    const accountList=(await developer('/accounts')).accounts;
+    assert.deepEqual(accountList.find(record=>record.username==='managed'),{
+      id:'managed',kind:'player',username:'managed',displayName:'New Name',active:true
+    });
+    await developer('/accounts',{action:'update',kind:'player',id:'managed',displayName:'Edited Name',password:''});
+    assert.equal((await managed('/session')).user.displayName,'Edited Name');
+    await developer('/accounts',{action:'delete',kind:'player',id:'managed'});
+    assert.equal((await managed('/session')).user,null);
+    await managed('/session',{mode:'login',username:'managed',password:newPassword},401);
+    await developer('/accounts',{action:'restore',kind:'player',id:'managed'});
+    assert.equal((await managed('/session',{mode:'login',username:'managed',password:newPassword})).user.displayName,'Edited Name');
+
   } finally {
     await new Promise(resolve=>server.close(resolve));
     await rm(directory,{recursive:true,force:true});

@@ -14,7 +14,7 @@ private = Path('/home/tanis_perez/.myria-online')
 public_path = '/lom/game/api/online/'
 origin = 'https://tanisperez.com'
 studio = Path('/home/tanis_perez/lom-studio')
-allowed = re.compile(r'^(?:session|logout|rooms(?:/[\w-]{12}(?:/(?:join|hero|start|close|action))?)?)$', re.ASCII)
+allowed = re.compile(r'^(?:session|logout|accounts?|rooms(?:/[\w-]{12}(?:/(?:join|hero|start|close|action))?)?)$', re.ASCII)
 
 
 def emit(status, headers, body):
@@ -55,16 +55,20 @@ def handle():
         return error(403, 'This request must come from the Legend of Myria website.')
     if packet['method'] == 'POST' and headers['content-type'].split(';')[0] != 'application/json':
         return error(415, 'Use JSON for this request.')
-    if 'lom_studio_account=' in headers['cookie'] or (packet['method'] == 'POST' and packet['path'] == '/session'):
-        result = subprocess.run(
-            [str(studio / '.venv/bin/python'), str(private / 'current/studio-auth.py')],
-            input=json.dumps(packet), text=True, capture_output=True, check=True, timeout=10,
-            env={'MYRIA_STUDIO_ROOT': str(studio), 'MYRIA_STUDIO_DATA': str(studio / '.team-data')}
-        )
-        packet['studio'] = json.loads(result.stdout)
     with (private / 'request.lock').open('a') as lock:
-        mode = fcntl.LOCK_SH if os.environ.get('REQUEST_METHOD') == 'GET' else fcntl.LOCK_EX
+        mode = fcntl.LOCK_SH if packet['method'] == 'GET' else fcntl.LOCK_EX
         fcntl.flock(lock, mode)
+        if 'lom_studio_account=' in headers['cookie'] or (packet['method'] == 'POST' and packet['path'] == '/session'):
+            if packet['method'] == 'POST' and packet['path'] == '/accounts':
+                store = private / 'data/rooms.json'
+                if store.is_file():
+                    packet['playerNames'] = list(json.loads(store.read_text()).get('users', {}))
+            result = subprocess.run(
+                [str(studio / '.venv/bin/python'), str(private / 'current/studio-auth.py')],
+                input=json.dumps(packet), text=True, capture_output=True, check=True, timeout=15,
+                env={'MYRIA_STUDIO_ROOT': str(studio), 'MYRIA_STUDIO_DATA': str(studio / '.team-data')}
+            )
+            packet['studio'] = json.loads(result.stdout)
         config = json.loads((private / 'config.json').read_text())
         result = subprocess.run(
             ['/usr/bin/node', str(private / 'current/online-entry.mjs')],

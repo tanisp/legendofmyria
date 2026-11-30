@@ -1,7 +1,8 @@
 import { debugPanel } from './debug-panel.js';
 import { developerTools } from './access.js';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.39';
-import { patchNotes } from './patch-notes.js?v=1.39';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.40';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.40';
+import { patchNotes } from './patch-notes.js?v=1.40';
 import { debugPile } from './debug-rules.js';
 import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
@@ -22,7 +23,9 @@ function read(key, storage = 'localStorage') {
 }
 let state = read(saveKey);
 const onlineQuery = new URLSearchParams(location.search);
-const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,invite:onlineQuery.get('room')??'',busy:false};
+const initialHostCount=Number(onlineQuery.get('host'));
+let accountMode='login';
+const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,hostingCapacity:initialHostCount>=2&&initialHostCount<=6&&Number.isInteger(initialHostCount)?initialHostCount:0,invite:onlineQuery.get('room')??'',busy:false};
 let onlineSessionRequest;
 const inRoom = () => Boolean(online.room?.run);
 const canDevelop = () => inRoom() ? online.user?.developer===true : developerTools;
@@ -127,12 +130,14 @@ function versionButton(menu = false, tooltip) {
 function menu() {
   const resume = state && !['victory', 'defeat'].includes(state.phase);
   const place = state?.node ? encounters[state.node.encounter].name : 'Start';
-  const identity = online.user ? `Signed in as ${online.user.name}` :
+  const identity = online.user ? `Signed in as ${online.user.displayName||online.user.name}` :
     {ready:'Signed out',checking:'Checking account…',unavailable:'Account unavailable'}[online.connection];
   return `<main class="title-screen">
     <div class="title-account" role="group" aria-label="Account">
       <span role="status">${escape(identity)}</span>
-      ${online.user?button('Sign Out','online-logout'):button(online.connection==='unavailable'?'Account':'Sign In','online-account')}
+      ${online.user?button('Account Settings','online-settings')+button('Sign Out','online-logout'):
+        button(online.connection==='unavailable'?'Account':'Sign In','online-account')+
+        button('Create Account','online-register')}
     </div>
     <div class="title-inner">
       <div class="title-copy">
@@ -142,7 +147,7 @@ function menu() {
         <div class="title-actions">
           ${button('Start Adventure ' + more, 'new', {css:'primary'})}
           ${resume ? button(`Continue <small>${escape(place)} · ${screenName(state.phase)}</small>`, 'resume') : ''}
-          ${button('Online Co-op '+more,'online-enter',{css:'online-entry'})}
+          ${button('Join Adventure '+more,'online-enter',{css:'online-entry'})}
           ${button('Rulebook', 'rulebook')}
           ${button('Settings', 'settings')}
         </div>
@@ -157,11 +162,16 @@ function screenName(phase) {
 
 function playerCountScreen() {
   return `<main class="shell player-count">
-    ${heading('How many players?','Share this device. Each player controls one hero.')}
-    <div class="player-count-options" aria-label="Player count">${Array.from({length:6},(_,i)=>
-      button(String(i+1),'player-count',{value:i+1,proceed:i+1===playerCount,label:i===0?'1 player':`${i+1} players`})
+    ${button('← Back','menu',{css:'quiet setup-back'})}
+    ${heading('How many players?')}
+    <div class="player-count-options" role="group" aria-label="Player count">${Array.from({length:6},(_,i)=>
+      button(String(i+1),'player-count',{value:i+1,pressed:i+1===playerCount,label:i===0?'1 player':`${i+1} players`})
     ).join('')}</div>
-    <div class="setup-footer">${button('Back','menu',{css:'quiet'})}</div>
+    <div class="adventure-mode" role="group" aria-label="Play mode">
+      ${button('Offline','mode-offline',{proceed:true})}
+      ${button('Online','online-host',{disabled:playerCount<2})}
+    </div>
+    ${playerCount<2?'<p class="sub">Online play requires 2–6 players.</p>':''}
   </main>`;
 }
 
@@ -883,7 +893,10 @@ function closePanel() {
   if (action==='pile') root.querySelector(`[data-act="view-pile"][data-val="${pileView}:${pileHero}"]`)?.focus({preventScroll:true});
   if (action==='travel') root.querySelector(`[data-act="prompt-travel"][data-val="${focusedNode}"]`)?.focus({preventScroll:true});
   if (action==='rulebook') root.querySelector('[data-act="rulebook"]')?.focus({preventScroll:true});
-  if (action==='account') root.querySelector('.title-account button')?.focus({preventScroll:true});
+  if (action==='account') {
+    const opener=online.user?'online-settings':accountMode==='register'?'online-register':'online-account';
+    root.querySelector(`[data-act="${opener}"]`)?.focus({preventScroll:true});
+  }
   if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
   if (['map-view','deck','debug','log'].includes(action)) root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
@@ -900,9 +913,10 @@ function dialog() {
     body = `<p>Everyone will return to the room list. Your invite link will work again when you reopen the lobby.</p>
       ${button('Close Lobby','online-close',{css:'primary'})}`;
   } else if (panel === 'account') {
-    title = 'Legend of Myria Account';
+    title = online.user?'Account Settings':accountMode==='register'?'Create Account':'Legend of Myria Account';
     panelClass = 'account-dialog';
-    body = online.connection==='ready'?signInForm(true):onlineConnection({...online,button,escape});
+    body = online.user?accountSettingsMarkup(online.user):
+      online.connection==='ready'?signInForm(true,accountMode):onlineConnection({...online,button,escape});
   } else if (panel === 'rulebook') {
     title = '2027 Rulebook';
     panelClass = 'large-dialog rulebook-panel';
@@ -1060,6 +1074,11 @@ function render(options = {}) {
   const modal = document.querySelector('#panel');
   if (modal) {
     modal.showModal();
+    if (panel==='account'&&online.user) wireAccountSettings(modal,online.user,onlineRequest,result=>{
+      receiveRoom(result);
+      closePanel();
+      document.querySelector('#announcement').textContent='Account settings saved.';
+    });
     if (panel==='debug' && oldDialogBody?.closest('.debug-panel')) {
       modal.querySelector('.large-dialog-body').scrollTop = dialogScroll;
       const field = focusedDebugField && modal.querySelector(`[data-debug-field="${focusedDebugField}"]`);
@@ -1093,7 +1112,7 @@ function render(options = {}) {
 function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
-      screen,room:online.room?.id,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
+      screen,room:online.room?.id,hostingCapacity:online.hostingCapacity,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
       deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode
     }));
   } catch {}
@@ -1118,13 +1137,18 @@ function restoreView() {
     });
   }
   if (view.screen==='run' && state) screen = 'run';
-  if (view.screen==='online') screen = 'online';
+  if (view.screen==='online') {
+    screen = 'online';
+    if (!onlineQuery.has('host')&&Number.isInteger(view.hostingCapacity)&&view.hostingCapacity>=2&&view.hostingCapacity<=6) {
+      online.hostingCapacity=view.hostingCapacity;
+    }
+  }
   if (view.panel==='patch-notes') {
     panel = view.panel;
     patchNotesFromSettings = view.patchNotesFromSettings===true;
   }
   if (view.panel==='settings' || view.panel==='rulebook' && screen==='menu' ||
-    view.panel==='replace' && screen==='menu' && state && !['victory','defeat'].includes(state.phase) ||
+    view.panel==='replace' && screen==='players' && state && !['victory','defeat'].includes(state.phase) ||
     view.panel==='deck' && screen==='setup' && setup[setupSeat]) panel = view.panel;
   if (screen!=='run' || state.seed!==view.seed || state.revision!==view.revision) return;
 
@@ -1416,29 +1440,37 @@ root.addEventListener('click', event => {
       if (online.room) leaveRoomView();
       if (screen==='online') {
         online.invite='';
+        online.hostingCapacity=0;
         const url=new URL(location.href);
         url.searchParams.delete('online');
+        url.searchParams.delete('host');
         url.searchParams.delete('room');
         history.replaceState(null,'',url);
       }
       clearPopup(); screen='menu'; panel=null;
       return render({focusHeading:true});
     }
-    if (act === 'new' || act === 'new-confirm') {
-      if (act === 'new' && state && !['victory', 'defeat'].includes(state.phase)) { panel = 'replace'; return render(); }
-      setup = [];
-      playerCount = 1;
-      setupSeat = 0;
-      screen = 'players'; panel = null; return render({focusHeading:true});
+    if (act==='new') {
+      setup=[];
+      playerCount=1;
+      setupSeat=0;
+      screen='players';
+      panel=null;
+      return render({focusHeading:true});
     }
     if (act==='player-count') {
-      const count=Number(val);
-      if (setup.length!==count) {
-        playerCount=count;
-        setup=Array.from({length:count},()=>null);
-        setupSeat=0;
+      playerCount=Number(val);
+      if (setup.length!==playerCount) { setup=[]; setupSeat=0; }
+      return render();
+    }
+    if (act==='mode-offline'||act==='new-confirm') {
+      if (act==='mode-offline'&&state&&!['victory','defeat'].includes(state.phase)) {
+        panel='replace';
+        return render();
       }
-      screen = 'setup';
+      if (setup.length!==playerCount) setup=Array.from({length:playerCount},()=>null);
+      screen='setup';
+      panel=null;
       return render({focusHeading:true});
     }
     if (act==='setup-seat') {
@@ -1761,7 +1793,7 @@ document.addEventListener('keydown',event=>{
   if (key===settings.proceedKey.toLowerCase()) {
     const surface=panel?root.querySelector('#panel'):root;
     const focusedCount=screen==='players'&&!panel?event.target.closest('[data-act="player-count"]'):null;
-    const next=focusedCount??surface?.querySelector('[data-proceed]:not(:disabled)');
+    const next=(focusedCount?.getAttribute('aria-pressed')==='false'?focusedCount:null)??surface?.querySelector('[data-proceed]:not(:disabled)');
     if (next) {
       event.preventDefault();
       if (!event.repeat) next.click();
@@ -1897,6 +1929,8 @@ function receiveRoom(snapshot,{force=false}={}) {
   online.room=room;
   online.invite='';
   const url=new URL(location.href);
+  url.searchParams.delete('host');
+  url.searchParams.delete('online');
   url.searchParams.set('room',room.id);
   history.replaceState(null,'',url);
   if (!room.run) {
@@ -2051,13 +2085,22 @@ async function showOnlineConnection() {
 }
 
 function onlineClick(action,id) {
-  if (action==='online-account') {
+  if (['online-account','online-register','online-settings'].includes(action)) {
+    accountMode=action==='online-register'?'register':'login';
     panel='account';
     return online.connection==='ready'?render():showOnlineConnection();
+  }
+  if (action==='online-host') {
+    online.hostingCapacity=playerCount;
+    online.invite='';
+    screen='online';
+    panel=null;
+    return showOnlineConnection();
   }
   if (action==='online-retry') return showOnlineConnection();
   if (action==='online-enter'||action==='online-rooms') {
     if (online.room) leaveRoomView();
+    online.hostingCapacity=0;
     screen='online';
     panel=null;
     return showOnlineConnection();
@@ -2139,7 +2182,7 @@ async function initializeOnline(restoreRoom) {
 
 const restoreRoom=read(viewKey,'sessionStorage')?.room;
 restoreView();
-if (online.invite||onlineQuery.get('online')==='1') {
+if (online.invite||online.hostingCapacity||onlineQuery.get('online')==='1') {
   screen='online';
   panel=null;
 }
