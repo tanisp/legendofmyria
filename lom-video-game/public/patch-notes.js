@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.63', notes:['Narrower combat hero counters with a divider between C and E.']},
   {version:'1.62', notes:['Hero previews hide the In Play section when it is empty.']},
   {version:'1.61', notes:['Combat hero tabs abbreviate their card and Energy counts as C and E.']},
   {version:'1.60', notes:[
