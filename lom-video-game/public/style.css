@@ -209,6 +209,11 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 .party-preview-cards { display:flex; gap:.25rem; padding:2px; overflow:auto hidden; }
 .party-preview-cards > div { flex:none; position:relative; width:clamp(46px,12vw,76px); }
 .party-preview-cards .art-button { width:100%; aspect-ratio:5/7; }
+.party-preview-decks .party-preview-cards {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(clamp(46px,12vw,65px),1fr));
+  overflow:visible;
+}
+.party-preview-decks .party-preview-cards > div { width:100%; }
 .party-preview-spent img { opacity:.58; }
 .party-preview-spent span {
   position:absolute; inset:auto 0 0; padding:.12rem; background:#111d; color:#fff;

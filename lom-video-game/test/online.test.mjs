@@ -65,6 +65,10 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     room=await post(host,'start',{seed:'42'});
     await outsider(path+'/join',{},409);
     assert.equal(room.run.phase,'rewards');
+    assert.deepEqual(room.run.party[1].deck,[]);
+    const teammate=room.teammateViews[1];
+    assert.ok(teammate.deck.length>0&&teammate.energy.length>0&&teammate.heroic.length>0);
+    assert.ok(teammate.deck.every(card=>Object.keys(card).join()==='id'));
     assert.equal(room.run.seed,undefined);
     const pinged=await post(guest,'ping',{target:'reward:0,5'});
     assert.equal(pinged.revision,room.revision);

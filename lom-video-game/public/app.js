@@ -1,18 +1,18 @@
 import { debugPanel } from './debug-panel.js';
 import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.58';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.58';
-import { patchNotes } from './patch-notes.js?v=1.58';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.58';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.58';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.58';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.59';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.59';
+import { patchNotes } from './patch-notes.js?v=1.59';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.59';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.59';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.59';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.58';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.59';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.58';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.59';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -424,14 +424,14 @@ function partyPills(current=activeHero,locked=false) {
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small>${hp}</small>
       ${secondEnergy?`<small class="party-mentor">${escape(secondEnergy)}</small>`:''}</span>`,
     'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked||Boolean(room),
-      nativeTitle:battle?undefined:details,label:`${name} · ${hp} · ${details}`});
-    if (!battle) return tab;
-    const count=combatHand(index).length;
-    const energy=energyLeft(battle.heroes[index]);
+      label:`${name} · ${hp} · ${details}`});
+    const count=battle?combatHand(index).length:0;
+    const energy=battle?energyLeft(battle.heroes[index]):0;
+    const label=battle?`${count} cards in hand · ${energy} Energy available · View cards`:'View decks';
     return `<div class="party-member" data-party-hero="${index}" data-party-info="${escape(details)}">
       ${tab}<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
-        aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${count} cards in hand · ${energy} Energy available · View cards">
-        <span><b>${count}</b> ${count===1?'card':'cards'}</span><span><b>${energy}</b> Energy</span>
+        aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${label}">
+        ${battle?`<span><b>${count}</b> ${count===1?'card':'cards'}</span><span><b>${energy}</b> Energy</span>`:'Decks'}
       </button></div>`;
   }).join('')}</div>`;
 }
@@ -1384,7 +1384,7 @@ function render(options = {}) {
     ${error ? `<div class="notice" role="alert">${escape(error)} ${button('Dismiss','dismiss',{css:'quiet'})}</div>` : ''}
     ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}${body}
     ${screen==='run'?'<div data-event-popup></div><div data-board-events aria-hidden="true"></div>':''}${dialog()}
-    ${screen==='run'&&state.phase==='combat'?'<section id="party-preview" popover="manual" aria-labelledby="party-preview-title"></section>':''}
+    ${screen==='run'?'<section id="party-preview" popover="manual" aria-labelledby="party-preview-title"></section>':''}
     <div id="card-preview" popover="manual" role="dialog" aria-label="Inspect card"><img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span></div>`;
   root.toggleAttribute('data-spectating',spectating());
   if (spectating()) {
@@ -1863,7 +1863,8 @@ function openPartyPreview(member,pinned=false,focus=false) {
     closePartyPreview(same && focus);
     if (same) return;
   }
-  const actor=state.combat.heroes[index];
+  const actor=state.phase==='combat'?state.combat.heroes[index]:null;
+  const hero=state.party[index];
   const section=(label,faces,empty)=>`<section><h3>${label}</h3>${
     faces.length?`<div class="party-preview-cards">${faces.join('')}</div>`:`<p class="sub">${empty}</p>`
   }</section>`;
@@ -1873,19 +1874,28 @@ function openPartyPreview(member,pinned=false,focus=false) {
   </div>`;
   preview.dataset.hero=index;
   preview.dataset.pinned=pinned;
+  preview.classList.toggle('party-preview-decks',!actor);
   preview.innerHTML=`<div class="party-preview-head">
-    <div><h2 id="party-preview-title">${heroes[state.party[index].id].name}</h2>
+    <div><h2 id="party-preview-title">${heroes[hero.id].name}</h2>
       <p class="sub">${escape(member.dataset.partyInfo)}</p></div>
     ${button('Close','close-party-preview',{css:'quiet'})}
   </div>
-  ${section('Hand',combatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')}
-  ${section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
-    actor.energy.map(source=>card(energyArt(source.id,source.upgraded),!source.ready)),'No Energy cards in play.')}
-  ${section('In Play',abilitiesInPlay(actor).map(entry=>card(entryArt(entry),abilitySpent(entry))),'No abilities in play.')}`;
+  ${actor?section('Hand',combatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
+    +section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
+      actor.energy.map(source=>card(energyArt(source.id,source.upgraded),!source.ready)),'No Energy cards in play.')
+    +section('In Play',abilitiesInPlay(actor).map(entry=>card(entryArt(entry),abilitySpent(entry))),'No abilities in play.')
+    :partyDeckPreview(hero,inRoom()?online.room.teammateViews?.[index]:null,section,card)}`;
   preview.showPopover();
   positionPartyPreview(preview);
   member.querySelector('[data-act="party-preview"]').setAttribute('aria-expanded','true');
   if (focus) preview.querySelector('[data-act="close-party-preview"]').focus({preventScroll:true});
+}
+
+function partyDeckPreview(hero,teammate,section,card) {
+  const loadout=teammate??hero;
+  const energy=[...loadout.energy.map(id=>energyArt(id)),...loadout.heroic.map(source=>energyArt(source.id,source.upgraded))];
+  return section(`Ability Deck · ${loadout.deck.length} cards`,loadout.deck.map(entry=>card(entryArt(entry))),'No ability cards.')
+    +section(`Energy Deck · ${energy.length} cards`,energy.map(item=>card(item)),'No Energy cards.');
 }
 
 root.addEventListener('pointerover',event=>{

@@ -1,4 +1,7 @@
 export const patchNotes = [
+  {version:'1.59', notes:[
+    'Outside combat, hover a hero tab or tap Decks to preview their Ability Deck and Energy Deck.'
+  ]},
   {version:'1.58', notes:[
     'Combat hero tabs show hand size and available Energy. Hover a hero or tap their counters to preview Hand, Energy, and In Play.'
   ]},

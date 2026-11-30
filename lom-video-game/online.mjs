@@ -95,8 +95,7 @@ function teammateViews(run,seat) {
       hand:actor.hand.map(({id})=>({id})),
       piles:Object.fromEntries(['draw','energyDeck','discard','loss'].map(pile=>[pile,actor[pile].length]))
     };
-    if (run.reward?.locked) return {deck:hero.deck.map(({id})=>({id})),energy:hero.energy,heroic:hero.heroic};
-    return null;
+    return {deck:hero.deck.map(({id})=>({id})),energy:hero.energy,heroic:hero.heroic};
   });
 }
 
