@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.68', notes:['Local co-op enters a revealed encounter on selection without a Ready vote.']},
   {version:'1.67', notes:['Locations are immune to Poison and Bleed and show their other tokens beside the card.']},
   {version:'1.66', notes:[
     'Redesigned the run recap with visible fight cards, damage bars, enemy defeats, hero exhaustions, and illustrated deck changes.',

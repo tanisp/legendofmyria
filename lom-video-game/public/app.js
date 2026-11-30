@@ -2,7 +2,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.67';
+import { patchNotes } from './patch-notes.js?v=1.68';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -48,6 +48,8 @@ let localVotes={ready:[],travel:null};
 const votes=()=>inRoom()?{ready:online.room.ready,travel:online.room.travelProposal}:localVotes;
 const isReady=(index=activeHero)=>votes().ready.includes(index);
 const cooperative=()=>state.party.length>1||inRoom();
+const localParty=()=>state.party.length>1&&!inRoom();
+const usesReady=command=>cooperative()&&!(localParty()&&command.type==='travel');
 const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
 const spectating = () => inRoom()&&spectatedHero!==null;
 
@@ -149,9 +151,10 @@ const button = (text, action, options = {}) => {
     ${disabled ? 'disabled' : ''} ${ariaDisabled?'aria-disabled="true"':''} ${nativeTitle?`title="${escape(nativeTitle)}"`:''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
 };
 function proceedButton(text,action,command,disabled=false) {
-  const ready=cooperative()&&isReady()&&(command.type!=='travel'||votes().travel===command.id);
-  return button(cooperative()?(ready?'Unready':'Ready'):text,action,{
-    value:command.id,css:'primary',proceed:true,disabled:cooperative()?disabled||!canReady(state,activeHero,command):disabled
+  const voting=usesReady(command);
+  const ready=voting&&isReady()&&(command.type!=='travel'||votes().travel===command.id);
+  return button(voting?(ready?'Unready':'Ready'):text,action,{
+    value:command.id,css:'primary',proceed:true,disabled:voting?disabled||!canReady(state,activeHero,command):disabled
   });
 }
 const more = '<span aria-hidden="true">→</span>';
@@ -835,7 +838,7 @@ function mapTable(preview = false) {
 }
 
 function routeScreen() {
-  const proposal=availableNodes(state).find(node=>node.id===votes().travel);
+  const proposal=inRoom()?availableNodes(state).find(node=>node.id===votes().travel):null;
   return `<main class="shell map">${mapTable()}
     ${proposal?`<div class="map-ready"><span>${escape(encounters[proposal.encounter].name)}</span>
       ${proceedButton('Travel','travel',{type:'travel',id:proposal.id})}</div>`:''}</main>`;
@@ -1553,7 +1556,7 @@ function restoreView() {
     sharedDeckZone = view.sharedDeckZone==='discard'?'discard':'draw';
     sharedDeckOpener = [`${sharedDeck}:draw`,`${sharedDeck}:discard`].includes(view.sharedDeckOpener)?view.sharedDeckOpener:`${sharedDeck}:draw`;
     panel = view.panel;
-  } else if (view.panel==='travel' && state.phase==='map' && availableNodes(state).some(node=>node.id===view.focusedNode)) {
+  } else if (view.panel==='travel' && state.phase==='map' && !localParty() && availableNodes(state).some(node=>node.id===view.focusedNode)) {
     focusedNode = view.focusedNode;
     panel = view.panel;
   } else if (['map-view','log'].includes(view.panel) || developerTools&&view.panel==='debug') {
@@ -1996,7 +1999,7 @@ function apply(command) {
   const before = state.phase;
   const jumping = command.type==='debug' && command.action==='jump-encounter';
   const previous = state;
-  const voting=cooperative()&&isProceed(command);
+  const voting=isProceed(command)&&usesReady(command);
   if (voting) {
     if (!canReady(state,activeHero,command)) throw Error('Finish your current choices before readying.');
     const next=readinessVote(localVotes,command,activeHero);
@@ -2316,6 +2319,7 @@ root.addEventListener('click', event => {
       return;
     }
     if (act==='prompt-travel') {
+      if (localParty()) return apply({type:'travel',id:val});
       focusedNode=val;
       panel='travel';
       return render();
