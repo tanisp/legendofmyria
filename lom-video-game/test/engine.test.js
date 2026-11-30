@@ -174,6 +174,7 @@ test('a targeted card forecast uses combat modifiers and leaves the live state i
   assert.ok(target.damage>0);
   assert.deepEqual(target.tokens,[{id:'vulnerable',amount:-1},{id:'bleed',amount:1}]);
   assert.equal(forecast.followUp,actual.combat.prompt.label);
+  assert.equal(forecast.source,'Impale');
   actor.tokens.blind = 1;
   delete state.random;
   const conditional = forecastCard(state,command);
@@ -1037,6 +1038,10 @@ test('Rain of Arrows automatically spends Mark only on the targets it boosts', (
   first.tokens = {mark:2};
   second.tokens = {};
   const result = play(state,'PF18');
+  const forecast = forecastCard(state,{hero:0,key:state.combat.heroes[0].hand[0].key,target:null,x:3});
+  assert.deepEqual(forecast.changes.filter(change=>change.id.startsWith('target:')).map(change=>[
+    change.id,change.damage,change.tokens
+  ]),[['target:'+first.id,4,[{id:'mark',amount:-1}]],['target:'+second.id,2,[]],['target:location',2,[]]]);
   assert.equal(result.combat.prompt,null);
   assert.equal(result.combat.enemies[0].hp,first.hp-4);
   assert.equal(result.combat.enemies[1].hp,second.hp-2);
@@ -1051,10 +1056,29 @@ test('relic token costs with printed may wording can still be skipped', () => {
   actor.energy.push({id:'R013',type:'relic',name:'Refining Glass',ready:true});
   const choice = dispatch(state,{type:'activate',hero:0,index});
   assert.equal(choice.combat.prompt.label,'Spend power?');
+  assert.equal(choice.combat.prompt.source,'Refining Glass');
   const skipped = dispatch(choice,{type:'choose-effect',option:1});
   assert.equal(skipped.combat.heroes[0].tokens.power,1);
   assert.equal(skipped.combat.heroes[0].tokens.keen,0);
   const paid = dispatch(choice,{type:'choose-effect',option:0});
   assert.equal(paid.combat.heroes[0].tokens.power,0);
   assert.equal(paid.combat.heroes[0].tokens.keen,1);
+});
+
+test('the updated Neverending Hallway takes card damage and loses 3 HP per Move', () => {
+  let state = encounterFixture('livingarmor','MAL2');
+  assert.equal(state.combat.location.hp,9);
+  state = play(state,'strike',{target:'location'});
+  assert.equal(state.combat.location.hp,8);
+  state.combat.heroes[0].tokens.move = 1;
+  state = dispatch(state,{type:'hallway',hero:0});
+  assert.equal(state.combat.location.hp,5);
+  assert.equal(state.combat.heroes[0].tokens.move,0);
+
+  const old = encounterFixture('livingarmor','MAL2');
+  Object.assign(old.combat.location,{hp:2,max:3});
+  old.combat.heroes[0].tokens.move = 1;
+  const updated = dispatch(old,{type:'hallway',hero:0});
+  assert.equal(updated.combat.location.max,9);
+  assert.equal(updated.combat.location.hp,5);
 });

@@ -14,12 +14,17 @@ const saveBytes = await readFile(resolve(root, saveFile));
 const save = JSON.parse(saveBytes);
 
 const normalize = name => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
-const faceFiles = (await readdir(resolve(root, packFolder))).filter(name => name.endsWith('.png')).sort();
+const hallwayExport = 'Neverending_Hallway.png';
+const exports = await readdir(resolve(root, packFolder));
+const updatedHallway = exports.includes(hallwayExport);
+const faceFiles = exports.filter(name => /^\d{3}_.+\.png$/.test(name));
+if (updatedHallway && !faceFiles.includes('329_Neverending_Hallway.png')) faceFiles.push('329_Neverending_Hallway.png');
+faceFiles.sort();
 const faces = faceFiles.map((file, index) => {
   const match = /^(\d{3})_(.+)\.png$/.exec(file);
   assert.ok(match && Number(match[1]) === index + 1, `Unexpected face index: ${file}`);
   return {
-    index: Number(match[1]), file: `${packFolder}/${file}`,
+    index: Number(match[1]), file: `${packFolder}/${updatedHallway&&Number(match[1])===329?hallwayExport:file}`,
     name: match[2].replace(/_(Front|Back)$/, '').replaceAll('_', ' '),
     ...(/_(Front|Back)$/.test(match[2]) && { side: match[2].split('_').at(-1).toLowerCase() })
   };

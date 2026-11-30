@@ -17,6 +17,7 @@ if (process.argv.includes('--public')) {
   await writeFile(resolve(game,'access.js'),'export const developerTools = false;\n');
 }
 await copyFile(new URL('../site/index.html',import.meta.url),resolve(landing,'index.html'));
+await copyFile(resolve(game,'favicon.ico'),resolve(landing,'favicon.ico'));
 await writeFile(resolve(game,'rulebook.html'),await renderRulebook());
 
 const assetRoutes = [];

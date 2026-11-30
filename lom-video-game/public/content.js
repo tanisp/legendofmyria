@@ -10,7 +10,7 @@ export function heroSlotLabel(slots,slot) {
   return ranks[rank]+(slots[slot+1]===rank?' · Forward':slots[slot-1]===rank?' · Rear':'');
 }
 export const ranges = ['Short', 'Medium', 'Long'];
-export const faceURL = face => '/assets/face/' + face;
+export const faceURL = face => '/assets/face/' + face + (face===329?'?v=2':'');
 export const virtues = {
   Add: 'Choose an extra card from the shared reveal.', Alter: 'Remove a non-Core card and draw a replacement.',
   Discover: 'Add a Relic to your Energy deck.', Hone: 'Replace one Basic Energy with a Relic.',
@@ -86,7 +86,7 @@ export const locations = {
   UWL3:location('Ghostly Tendrils',326,2,4,'Aggressive · Draw an Intention, Attack 3, and apply a Curse.'),
   ZL01:location('Cursed Pillar',327,1,12,'Tactical · Shuffle a Curse into each hero’s deck.'),
   MAL1:location('The Chapel',328,0,7,'Tactical · Enemies with 8 HP or less gain Ward.'),
-  MAL2:location('Neverending Hallway',329,1,3,'Passive · Enemies cannot move or be pushed. Spend a Move here to remove 1 HP. Immune to damage.'),
+  MAL2:location('Neverending Hallway',329,1,9,'Passive · Enemies cannot move or be pushed until destroyed. Players may spend 1 Move to make the Hallway lose 3 HP.'),
   CRL1:location('Cosmic Stalactite',330,0,5,'Passive · When an enemy moves or is pushed into Short, shuffle two Curses into each hero’s deck.'),
   CRL2:location('Frosthold',331,1,10,'Tactical · Grant Block to the frontmost enemy and Strength to the backmost enemy.'),
   CRL3:location('Vilkatrax, Chill of the Skies',332,2,22,'Aggressive · Attack 1 against all heroes and enemies.'),

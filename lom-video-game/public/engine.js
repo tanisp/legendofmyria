@@ -15,6 +15,10 @@ export function restoreLocationHealth(state) {
   if (location?.max===null && location.hp===null) {
     location.hp=location.max=locations[state.node.location].hp;
   }
+  if (location && state.node.location==='MAL2' && location.max===3) {
+    if (location.hp>0) location.hp+=locations.MAL2.hp-location.max;
+    location.max=locations.MAL2.hp;
+  }
 }
 const heroHP = 10;
 const curseDeckSize = 30;
@@ -519,7 +523,7 @@ function draw(state,index,count) {
   for(let i=0;i<count;i++){
     if(!actor.draw.length&&actor.discard.length){
       actor.draw=shuffle(state,actor.discard.splice(0));
-      if(actor.energy.some(source=>source.type==='heroic'&&source.id==='tidecaller')) effects.start(state,{hero:index},
+      if(actor.energy.some(source=>source.type==='heroic'&&source.id==='tidecaller')) effects.start(state,{hero:index,heroic:'tidecaller'},
         [['choose-target',2,[['push',2],['damage',2]]],['finish']]);
     }
     if (actor.infiniteDraw && !actor.draw.length) {
@@ -582,7 +586,7 @@ function nextRound(state) {
     for(const card of actor.played)if(!card.done)card.ready=true;
     const legendary=hero.modifiers.includes('legendary');
     if(legendary&&hero.hp===0){
-      if(actor.energy.length)effects.start(state,{hero:index},[['choose-energy-loss']]);
+      if(actor.energy.length)effects.start(state,{hero:index,effectName:'Legendary · Refresh'},[['choose-energy-loss']]);
     }else{
       playEnergy(state,index,battle.round===1&&!legendary?2:1);
     }
@@ -796,9 +800,9 @@ function endHeroTurn(state) {
   const battle=state.combat;
   for(const [index,actor] of battle.heroes.entries()){
     for(const source of actor.energy.filter(source=>source.type==='heroic')){
-      if(source.id==='reaver'&&actor.hand.length)effects.start(state,{hero:index},
-        [['choice','Use Reaver’s Fervor?',[['Lose a card',['hand','loss',1]],['Skip']]]]);
-      if(source.id==='lightbringer')effects.start(state,{hero:index},[['ally','self-or-adjacent',[['heal',1]]]]);
+      if(source.id==='reaver'&&actor.hand.length)effects.start(state,{hero:index,heroic:'reaver'},
+        [['choice','Lose a card from your hand?',[['Lose a card',['hand','loss',1]],['Skip']]]]);
+      if(source.id==='lightbringer')effects.start(state,{hero:index,heroic:'lightbringer'},[['ally','self-or-adjacent',[['heal',1]]]]);
       if(source.id==='pathfinder'&&!actor.aggressive)upgradeEnergy(state,source);
     }
     for(const entry of actor.played)if(entry.id==='PF17')entry.done=true;
@@ -954,7 +958,7 @@ export function forecastCard(state, command) {
     if (error!==forecastBoundary) throw error;
   }
   forecast.followUp ??= battle.prompt?.label;
-  const compare = (name,before,after,oldHP,newHP,damage,target=false,transformed) => {
+  const compare = (id,name,before,after,oldHP,newHP,damage,target=false,transformed) => {
     const tokens = [...new Set([...Object.keys(before.tokens),...Object.keys(after.tokens),'focus','mana'])]
       .map(id=>({id,amount:(after[id]??after.tokens[id]??0)-(before[id]??before.tokens[id]??0)}))
       .filter(({amount})=>amount!==0);
@@ -962,18 +966,18 @@ export function forecastCard(state, command) {
     const healing = transformed?0:Math.max(0,hp+(damage??0));
     const defeated = oldHP>0 && newHP===0;
     if (damage!==undefined || healing || tokens.length || defeated || transformed) {
-      forecast.changes.push({name,damage,healing,tokens,defeated,target,transformed});
+      forecast.changes.push({id,name,damage,healing,tokens,defeated,target,transformed});
     }
   };
   for (const foe of [...state.combat.enemies,state.combat.location]) {
     const after = foe.id==='location'?battle.location:battle.enemies.find(enemy=>enemy.id===foe.id);
-    if (after) compare(foeName(state,foe),foe,after,foe.hp,after.hp,forecast.damage.get(after),foe.id===command.target,
+    if (after) compare('target:'+foe.id,foeName(state,foe),foe,after,foe.hp,after.hp,forecast.damage.get(after),foe.id===command.target,
       foe.kind!==after.kind?foeName(simulated,after):undefined);
   }
-  state.party.forEach((hero,index)=>compare(heroes[hero.id].name,state.combat.heroes[index],battle.heroes[index],
+  state.party.forEach((hero,index)=>compare('hero:'+index,heroes[hero.id].name,state.combat.heroes[index],battle.heroes[index],
     hero.hp,simulated.party[index].hp,forecast.damage.get(simulated.party[index])));
   forecast.changes.sort((a,b)=>Number(b.target)-Number(a.target));
-  return {changes:forecast.changes,check:forecast.check,followUp:forecast.followUp};
+  return {changes:forecast.changes,check:forecast.check,followUp:forecast.followUp,source:battle.prompt?.source};
 }
 
 export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs}={}) {
@@ -1085,8 +1089,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
           visual(state, `${source.name} downgraded`, [energyArt(source.id,true),energyArt(source.id)], 'transform');
         }else if(command.type==='hallway'){
           require(state.node.location==='MAL2'&&state.combat.location.hp>0&&take(actor,'move'),'Spend a Move to damage the Hallway.');
-          state.combat.location.hp--;
-          visual(state, 'The Hallway lost 1 HP', [actorArt(state,state.combat.location)]);
+          damage(state,state.combat.location,3);
         }else require(false,'That action is unavailable during Combat.');
       }
       effects.pump(state);

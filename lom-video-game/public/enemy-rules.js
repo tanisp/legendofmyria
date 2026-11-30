@@ -200,8 +200,7 @@ export function createEnemyRules(api) {
   return {
     makeEnemy, onDeath, onDamage, afterDealingDamage, onHeroBleed, onMoveIntoShort, tactical,
     locationTactical, attackValue, attackToken:kind=>hits[kind],
-    damageImmune:(state,target)=>applies(state,'MAL2')&&target.id==='location' ||
-      applies(state,'BGL1')&&target.kind&&hasSlot(target,0),
+    damageImmune:(state,target)=>applies(state,'BGL1')&&target.kind&&hasSlot(target,0),
     movementBlocked:state=>applies(state,'MAL2')
   };
 }

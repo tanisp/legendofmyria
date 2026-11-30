@@ -1,5 +1,5 @@
 import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js';
-import { abilityArt, actorArt, energyArt, tokenArt, visual } from './visual-events.js';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual } from './visual-events.js';
 import { programs, stanceTriggers } from './effects-2027.js';
 import { recordHealing, recordUse } from './run-stats.js';
 
@@ -80,8 +80,8 @@ export function createEffects(api) {
     append(state,id,steps);
     return id;
   }
-  function option(state, id, label, choices) {
-    if (choices.length) state.combat.prompt={context:id,label,choices};
+  function option(state, id, label, choices, source=effectSource(state.combat.contexts[id])) {
+    if (choices.length) state.combat.prompt={context:id,label,choices,source};
   }
   function choose(state,index) {
     const prompt=state.combat.prompt;
@@ -106,7 +106,7 @@ export function createEffects(api) {
       context.card?{type:'cards',id:context.card,seat:context.hero}:undefined;
     const target=enemyFor(state,context), more=steps=>prepend(state,id,steps);
     const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
-    const prompt=(label,choices)=>option(state,id,label,choices);
+    const prompt=(label,choices,source)=>option(state,id,label,choices,source);
     const gain=(who,token,amount)=>{
       const recipient = battle.heroes[who], previous = tokenCount(recipient,token);
       addToken(recipient,token,amount);
@@ -125,7 +125,7 @@ export function createEffects(api) {
 
     switch(op) {
       case 'set': context[a]=b;break;
-      case 'choice': prompt(a,b);break;
+      case 'choice': prompt(a,b,c);break;
       case 'when': if(evaluate(state,context,a)) more(b);break;
       case 'repeat': more(Array.from({length:Math.min(20,val(a))},()=>b).flat());break;
       case 'spend':
@@ -250,7 +250,7 @@ export function createEffects(api) {
         break;
       }
       case 'group-discard':
-        for(const who of nearby(state,context.hero,true)) start(state,{hero:who},[['hand','discard',a]]);
+        for(const who of nearby(state,context.hero,true)) start(state,{hero:who,effectName:effectSource(context)},[['hand','discard',a]]);
         break;
       case 'discard-drawn':
         for(const entry of actor.hand.filter(e=>context.drawn?.includes(e.key)&&available(e,a))) actor.discard.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
@@ -490,7 +490,7 @@ export function createEffects(api) {
         if(played&&isSustain(played)) {
           actor.sustains++;
           if(actor.sustains===1&&actor.energy.some(source=>source.type==='heroic'&&source.id==='adept')) more([
-            ['choice','Adept’s Concentration',[['Focus',['gain','focus',1]],['Mana',['gain','mana',1]]]]]);
+            ['choice','Choose Focus or Mana',[['Focus',['gain','focus',1]],['Mana',['gain','mana',1]]],heroes.adept.energyName]]);
           for(const entry of actor.played.filter(item=>item.key!==played.key&&!item.done&&stanceTriggers[item.id])) {
             const def=cards[entry.id];
             const steps=def.range===null?stanceTriggers[entry.id]:[['choose-target',def.range,stanceTriggers[entry.id]]];
@@ -505,7 +505,7 @@ export function createEffects(api) {
           const flow=actor.played.filter(entry=>entry.id==='SS05').length;
           if(flow) more([['draw',flow*2]]);
           const burn=actor.played.filter(entry=>entry.id==='SS06').length;
-          if(burn) more([['choose-target',2,[['apply','vulnerable',burn]]]]);
+          if(burn) more([['choose-target',2,[['apply','vulnerable',burn]],cards.SS06.name]]);
         }
         if(!actor.brilliance&&definition.subtype==='None'&&actor.played.some(entry=>entry.id==='SS01')) {
           actor.brilliance=true;
@@ -514,7 +514,7 @@ export function createEffects(api) {
         break;
       }
       case 'choose-target':
-        prompt('Choose an enemy',targetsInRange(state,a??cards[context.card].range).map(foe=>[namedTarget(foe),['set','target',foe.id],...b]));
+        prompt('Choose an enemy',targetsInRange(state,a??cards[context.card].range).map(foe=>[namedTarget(foe),['set','target',foe.id],...b]),c);
         break;
       case 'choose-energy-loss':
         prompt('Choose an Energy card to lose',actor.energy.map((source,index)=>[source.name,['remove-energy',index]]));

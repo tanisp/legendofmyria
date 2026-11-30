@@ -14,6 +14,8 @@ export function energyArt(id, upgraded = false) {
 export const actorArt = (state, actor) => actor.kind ? enemyArt(actor.kind) :
   actor.id === 'location' ? printed(locations[state.node.location]) : {name:heroes[actor.id].name,image:'/assets/hero-mat/'+actor.id};
 export const tokenArt = token => ({name:token,image:'/assets/token/'+token});
+export const effectSource = context => context?.effectName ?? cards[context?.card]?.name ??
+  relics[context?.relic]?.name ?? heroes[context?.heroic]?.energyName;
 export function visual(state, label, art, kind = 'action', anchor) {
   state.visualSerial = (state.visualSerial ?? 0) + 1;
   (state.visualEvents ??= []).push({

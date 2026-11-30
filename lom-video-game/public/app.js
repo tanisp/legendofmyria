@@ -1,18 +1,18 @@
 import { debugPanel } from './debug-panel.js';
 import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.55';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.55';
-import { patchNotes } from './patch-notes.js?v=1.55';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.55';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.55';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.55';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.56';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.56';
+import { patchNotes } from './patch-notes.js?v=1.56';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.56';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.56';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.56';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.55';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.56';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
-import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
+import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.55';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.56';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -942,7 +942,7 @@ function choiceOverlay(battle,handOptions,boardOptions) {
   const direct = new Set([...handOptions.values(),...boardOptions.heroes.values(),...boardOptions.enemies.values()].map(option=>option.index));
   const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
   return `<section class="combat-choice" aria-label="Card choice">
-    <h3>${escape(battle.prompt.label)}</h3>
+    <h3>${choiceSourceMarkup(battle)}${escape(battle.prompt.label)}</h3>
     <div class="choice-cards" data-combat-scroll="choices">
       ${choosingTarget?'<p class="sub">Select a highlighted target on the battlefield.</p>':''}
       ${battle.prompt.choices.map(([label,...steps], index)=>{
@@ -953,6 +953,11 @@ function choiceOverlay(battle,handOptions,boardOptions) {
     }).join('')}</div></section>`;
 }
 
+function choiceSourceMarkup(battle) {
+  const source = battle.prompt?.source ?? effectSource(battle.contexts[battle.prompt?.context]) ?? battle.waitingSource;
+  return source ? `<span class="choice-source">${escape(source)}</span>` : '';
+}
+
 function battlefield() {
   const readOnly=spectating();
   const battle = readOnly?{...state.combat,prompt:null}:state.combat;
@@ -960,7 +965,7 @@ function battlefield() {
   const boardOptions = boardEffectOptions(battle);
   const {heroes:heroTargets,enemies:enemyTargets} = boardOptions;
   const boardOnly = battle.prompt && heroTargets.size+enemyTargets.size===battle.prompt.choices.length;
-  const targetPrompt = boardOnly && (enemyTargets.size && heroTargets.size ? 'Choose a target' : enemyTargets.size ? 'Target an enemy' : 'Target a hero');
+  const targetPrompt = boardOnly && escape(battle.prompt.label);
   const energyPrompt = battle.prompt && !boardOnly;
   const handIndex = displayedHero();
   const hero = state.party[handIndex];
@@ -976,8 +981,8 @@ function battlefield() {
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
   return `<main class="shell battlefield">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,boardOptions)}</div>${mobileIntentions(battle)}</div>
-    ${!readOnly&&waitingOnChoice()?`<div class="target-prompt"><div class="event-popup" role="status"><p>Waiting for ${heroes[state.party[battle.waitingFor].id].name}</p></div></div>`:''}
-    ${targetPrompt?`<div class="target-prompt"><div class="event-popup" role="status"><p>${targetPrompt}</p></div></div>`:''}
+    ${!readOnly&&waitingOnChoice()?`<div class="target-prompt"><div class="event-popup" role="status"><p>${choiceSourceMarkup(battle)}Waiting for ${heroes[state.party[battle.waitingFor].id].name}</p></div></div>`:''}
+    ${targetPrompt?`<div class="target-prompt"><div class="event-popup" role="status"><p>${choiceSourceMarkup(battle)}${targetPrompt}</p></div></div>`:''}
     <section class="hand-area">
       <div class="hand-head">
         <div class="hand-info">
@@ -994,7 +999,7 @@ function battlefield() {
         </div>
         <div class="hand-actions">
           ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
-            button('Spend Move','hallway',{disabled:Boolean(battle.prompt),label:`Spend Move to damage ${location.name}`}):''}
+            button('Spend Move','hallway',{disabled:Boolean(battle.prompt),label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}
           <span class="energy-count" role="img" aria-label="${energyLabel}" title="${energyLabel}">${energyCount}</span>
           ${!readOnly?button(`${inRoom()?isReady()?'Unready':'Ready':state.party.length>1?'End Party Turn':'End Hero Turn'} <kbd>${escape(settings.proceedKey)}</kbd>`, 'end', {
             css:'primary',proceed:true,disabled:Boolean(battle.prompt)||waitingOnChoice()||Boolean(inRoom()&&hero.hp<=0)
@@ -1650,6 +1655,7 @@ function endBoardDrag() {
   if (!drag?.ghost) return;
   drag.ghost.remove();
   drag.forecast?.remove();
+  clearCardForecast(drag);
   if (drag.pair) drag.zone.hidden=true;
   drag.zone.classList.remove('card-drop-untargeted','board-drop-hover');
   for (const tile of drag.destinations) tile.classList.remove('board-drop-legal','board-drop-hover');
@@ -1664,7 +1670,7 @@ function dropDestination(drag,event) {
 
 function updateTargetArrow(drag,event) {
   const source = drag.control.getBoundingClientRect();
-  const target = drag.hover?.getBoundingClientRect();
+  const target = drag.targeted && drag.hover?.getBoundingClientRect();
   const x = source.left+source.width/2, y = source.top+source.height/2;
   let dx = event.clientX-x, dy = event.clientY-y;
   if (target) {
@@ -1681,49 +1687,81 @@ function updateTargetArrow(drag,event) {
   drag.ghost.classList.toggle('target-arrow-locked',Boolean(target));
 }
 
-function updateCardForecast(drag, changed) {
-  if (changed) {
-    drag.forecast?.remove();
-    drag.forecast = null;
-    if (!drag.hover) return;
-    const target = drag.hover.dataset.cardTarget;
-    const name = target==='location' ? locations[state.node.location].name : drag.hover.dataset.pingName;
-    const preview = document.createElement('div');
-    preview.className = 'card-forecast';
-    preview.setAttribute('role','status');
-    const title = `<strong>${escape(name)}</strong>`;
-    try {
-      const {changes,check,followUp} = forecastCard(state,{...drag.card,target});
-      const outcomes = changes.map(({name,damage,healing,tokens,defeated,target,transformed})=>{
-        const effects = [
-          damage!==undefined?`${damage} damage`:'',healing?`+${healing} HP`:'',
-          ...tokens.map(({id,amount})=>`<span class="forecast-token"><img src="${gamePath(tokenArt(id).image)}" alt="">${amount>0?'+':''}${amount} ${escape(id)}</span>`),
-          defeated?'Defeated':'',transformed?`Flips to ${escape(transformed)}`:''
-        ].filter(Boolean);
-        return `<li>${target?'':`<b>${escape(name)}</b>`}${effects.map(effect=>`<span>${effect}</span>`).join('')}</li>`;
-      }).join('');
-      preview.innerHTML = title
-        + (check?'<small>If the attacks hit · Hit check required</small>':'')
-        + (outcomes?`<ul>${outcomes}</ul>`:'')
-        + (followUp?`<small>${escape(followUp)}</small>`:outcomes?'':'<small>No immediate change</small>');
-    } catch {
-      preview.innerHTML = title+'<small>Effects resolve on play</small>';
-    }
-    root.append(preview);
-    drag.forecast = preview;
+function clearCardForecast(drag) {
+  for (const {badge,anchor} of drag.cardForecast ?? []) {
+    badge.remove();
+    anchor.classList.remove('board-forecast-target');
   }
-  if (!drag.forecast) return;
-  const target = drag.hover.getBoundingClientRect();
-  const preview = drag.forecast.getBoundingClientRect();
-  const below = innerHeight-target.bottom-12;
-  const above = target.top-12;
-  const useBelow = below>=preview.height || below>=above;
-  const height = useBelow?below:above;
-  Object.assign(drag.forecast.style,{
-    maxHeight:Math.max(0,height)+'px',
-    left:Math.max(6,Math.min(target.left+(target.width-preview.width)/2,innerWidth-preview.width-6))+'px',
-    top:(useBelow?target.bottom+6:target.top-Math.min(preview.height,height)-6)+'px'
-  });
+  drag.cardForecast = [];
+}
+
+function renderCardForecast(drag, target) {
+  clearCardForecast(drag);
+  const anchors = new Map([...drag.zone.querySelectorAll('[data-event-anchor]')]
+    .map(piece=>[piece.dataset.eventAnchor,piece]));
+  const primary = anchors.get('target:'+target);
+  let changes, check, followUp, source;
+  try {
+    ({changes,check,followUp,source} = forecastCard(state,{...drag.card,target}));
+  } catch {
+    changes = [];
+    followUp = 'Effects resolve on play';
+  }
+  if (!primary && !changes.some(change=>change.id.startsWith('target:'))) return false;
+
+  if (primary && !changes.some(change=>change.target)) {
+    const name = target==='location' ? locations[state.node.location].name : primary.dataset.pingName;
+    changes.unshift({id:'target:'+target,name,target:true,tokens:[]});
+  }
+  for (const [index,{id,name,damage,healing,tokens,defeated,transformed}] of changes.entries()) {
+    const anchor = anchors.get(id);
+    if (!anchor) continue;
+    const effects = [
+      damage!==undefined?`${damage} damage`:'',healing?`+${healing} HP`:'',
+      ...tokens.map(({id,amount})=>`<span class="forecast-token"><img src="${gamePath(tokenArt(id).image)}" alt="">${amount>0?'+':''}${amount} ${escape(id)}</span>`),
+      defeated?'Defeated':'',transformed?`Flips to ${escape(transformed)}`:''
+    ].filter(Boolean);
+    const detail = index===0 && followUp;
+    const badge = document.createElement('div');
+    badge.className = 'card-forecast';
+    badge.dataset.forecastFor = id;
+    badge.setAttribute('role','status');
+    badge.innerHTML = `<strong>${escape(name)}</strong>`
+      + (check?'<small>If attacks hit</small>':'')
+      + (effects.length?`<div class="forecast-effects">${effects.map(effect=>`<span>${effect}</span>`).join('')}</div>`:'')
+      + (detail?`<small>${source?escape(source)+' · ':''}${escape(detail)}</small>`:effects.length?'':'<small>No immediate change</small>');
+    root.append(badge);
+    if (id.startsWith('target:') && effects.length) anchor.classList.add('board-forecast-target');
+    drag.cardForecast.push({badge,anchor});
+  }
+  placeCardForecasts(drag.cardForecast);
+  return drag.cardForecast.length>0;
+}
+
+function placeCardForecasts(entries) {
+  const gap = 5;
+  const placed = [];
+  const boxes = entries.map(({badge,anchor})=>({
+    badge,anchor:(anchor.querySelector('.hero-mat')??anchor).getBoundingClientRect(),size:badge.getBoundingClientRect()
+  }));
+  for (const {badge,anchor,size:{width,height}} of boxes) {
+    const left = Math.max(gap,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-width-gap));
+    const nearby = placed.filter(box=>left<box.right+gap && left+width+gap>box.left);
+    let below = anchor.bottom+gap;
+    let above = anchor.top-height-gap;
+    for (const box of nearby.toSorted((a,b)=>a.top-b.top)) {
+      if (below<box.bottom+gap && below+height+gap>box.top) below=box.bottom+gap;
+    }
+    for (const box of nearby.toSorted((a,b)=>b.top-a.top)) {
+      if (above<box.bottom+gap && above+height+gap>box.top) above=box.top-height-gap;
+    }
+    const fitsBelow = below+height<=innerHeight-gap;
+    const fitsAbove = above>=gap;
+    const useAbove = fitsAbove && (!fitsBelow || anchor.top-above-height<below-anchor.bottom);
+    const top = useAbove ? above : Math.min(below,innerHeight-height-gap);
+    Object.assign(badge.style,{left:left+'px',top:top+'px'});
+    placed.push({left,right:left+width,top,bottom:top+height});
+  }
 }
 
 function positionCardPreview(preview) {
@@ -2214,14 +2252,16 @@ root.addEventListener('pointermove',event=>{
     }
     const sourceImage = drag.control.querySelector('img');
     drag.targeted = Boolean(drag.card && !drag.untargeted);
+    drag.areaPreview = Boolean(drag.card && drag.untargeted && renderCardForecast(drag,null));
+    drag.arrow = drag.targeted || drag.areaPreview;
     if (reward) {
       drag.ghost=document.createElement('div');
       drag.ghost.append(...[...drag.control.querySelectorAll('img')].map(img=>img.cloneNode()));
-    } else if (drag.targeted) drag.ghost = document.createElement('div');
+    } else if (drag.arrow) drag.ghost = document.createElement('div');
     else drag.ghost = sourceImage.cloneNode();
-    drag.ghost.className = drag.targeted?'target-arrow':reward?'dragged-piece dragged-reward':'dragged-piece';
+    drag.ghost.className = drag.arrow?'target-arrow':reward?'dragged-piece dragged-reward':'dragged-piece';
     drag.ghost.setAttribute('aria-hidden','true');
-    if (!drag.targeted) drag.ghost.style.width = Math.min(sourceImage.getBoundingClientRect().width*(reward?2:1),140)+'px';
+    if (!drag.arrow) drag.ghost.style.width = Math.min(sourceImage.getBoundingClientRect().width*(reward?2:1),140)+'px';
     root.append(drag.ghost);
     root.setPointerCapture(event.pointerId);
     if (drag.untargeted) drag.zone.classList.add('card-drop-untargeted');
@@ -2231,9 +2271,12 @@ root.addEventListener('pointermove',event=>{
   drag.hover?.classList.remove('board-drop-hover');
   drag.hover = dropDestination(drag,event);
   drag.hover?.classList.add('board-drop-hover');
-  if (drag.targeted) {
+  if (drag.arrow) {
     updateTargetArrow(drag,event);
-    updateCardForecast(drag,drag.hover!==previous);
+    if (drag.targeted && drag.hover!==previous) {
+      if (drag.hover) renderCardForecast(drag,drag.hover.dataset.cardTarget);
+      else clearCardForecast(drag);
+    }
   } else {
     drag.ghost.style.left = event.clientX+'px';
     drag.ghost.style.top = event.clientY+'px';

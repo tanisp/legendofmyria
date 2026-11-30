@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreLocationHealth } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, parseSeed, summarizeRun } from './public/run-history.js';
 import { patchNotes } from './public/patch-notes.js';
@@ -37,6 +37,7 @@ async function readBody(request) {
 function project(run,seat,developer) {
   if (!run) return null;
   const view=structuredClone(run);
+  restoreLocationHealth(view);
   if (!terminal.has(run.phase)) delete view.seed;
   if (view.stats?.detail) {
     if (terminal.has(run.phase)) view.stats.detail=historyDetail(run,seat);
@@ -74,6 +75,7 @@ function project(run,seat,developer) {
     const promptOwner=battle.contexts[battle.prompt?.context]?.hero;
     if (battle.prompt && promptOwner!==seat) {
       battle.waitingFor=promptOwner;
+      battle.waitingSource=battle.prompt.source;
       battle.prompt=null;
     }
     const context=battle.prompt?.context;

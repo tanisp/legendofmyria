@@ -42,6 +42,7 @@ export async function renderRulebook() {
   const content = markdown.parse(await readFile(rulebookSource,'utf8'));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <title>Legend of Myria · 2027 Rulebook</title><meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="icon" href="./favicon.ico"><link rel="apple-touch-icon" sizes="180x180" href="./art/reaver-touch.png">
     <link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./rulebook.css">
     </head><body class="rulebook-reader"><main>${content}</main></body></html>`;
 }

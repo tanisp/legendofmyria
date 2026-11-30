@@ -1,4 +1,10 @@
 export const patchNotes = [
+  {version:'1.56', notes:[
+    'Combat previews highlight each affected enemy and show their damage and token changes. The arrow uses the active hero’s color.',
+    'Choice prompts name their source card or effect.',
+    'Neverending Hallway has 9 HP and can take damage. Spend 1 Move to make it lose 3 HP.',
+    'The landing page, game, and rulebook use Studio’s Reaver site icon.'
+  ]},
   {version:'1.55', notes:[
     'Targeted card drags use an arrow from the hand and preview damage, token changes, and follow-up effects.',
     'Travel confirmation shows the selected map hex with its encounter and Location art.'

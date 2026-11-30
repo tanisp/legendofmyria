@@ -13,7 +13,7 @@ const online = process.env.MYRIA_DATA_DIR ? createOnlineService({
   developers:process.env.MYRIA_DEVELOPERS,developerPassword:process.env.MYRIA_DEVELOPER_PASSWORD
 }) : null;
 const port = Number(process.argv[2] ?? 8787);
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.ico':'image/x-icon' };
 
 const server = createServer(async (request, response) => {
   try {
@@ -23,7 +23,8 @@ const server = createServer(async (request, response) => {
       return;
     }
     const landing = url.pathname==='/lom/';
-    const pathname = url.pathname.startsWith('/lom/game/') ? url.pathname.slice('/lom/game'.length) : url.pathname;
+    const pathname = url.pathname === '/lom/favicon.ico' ? '/favicon.ico'
+      : url.pathname.startsWith('/lom/game/') ? url.pathname.slice('/lom/game'.length) : url.pathname;
     if (pathname.startsWith('/api/online/')&&online) {
       return await online(request,response,url,pathname.slice('/api/online'.length));
     }
