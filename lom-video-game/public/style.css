@@ -993,10 +993,7 @@ body:has(.adventure-viewport) { overflow:hidden; }
 
 @media (max-width:700px) {
   :root { --card-min-width: 76px; }
-  .reward-draft-layout { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"draft draft"; }
-  .reward-draft-layout:has(.reward-pair-preview) { grid-template-areas:"draft draft" "top bottom"; grid-template-rows:minmax(0,1fr) minmax(0,.8fr); }
   .reward-draft-frame { min-width:0; }
-  .reward-pair-preview { justify-self:stretch; }
   .hero-preview { grid-template-columns:minmax(0,2.25fr) minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:.26rem; }
   .hero-loadout { grid-column:1/-1; flex-direction:row; justify-content:space-between; align-items:center; }
   .hero-profile { flex:0 1 35%; gap:.15rem; }
@@ -1181,3 +1178,44 @@ body:has(.adventure-viewport) { overflow:hidden; }
 .stats-draft-option { justify-items:center; }
 .stats-use-grid > span { max-width:100%; }
 .stats-screen > .run-recap { background:var(--panel); }
+
+/* Rewards share combat's pointer drag, with the destination over the center marker. */
+.board-reward[data-drag-reward] { cursor:grab; touch-action:none; }
+.reward-drop {
+  position:absolute; z-index:6; left:50%; top:50%; transform:translate(-50%,-50%);
+  display:grid; place-items:center; min-height:38px; padding:.38rem .7rem; width:max-content; max-width:95%;
+  border:2px dashed var(--accent-light); border-radius:6px; background:var(--surface-dark);
+  color:var(--ink); font-size:clamp(.69rem,1.4vw,.96rem); box-shadow:0 4px 16px #0009;
+}
+.reward-drop[hidden] { display:none; }
+.reward-drop.board-drop-hover { background:var(--control-active); border-style:solid; }
+.reward-drop.board-drop-legal::after { content:none; }
+.dragged-reward { display:flex; align-items:center; justify-content:center; gap:.18rem; }
+.dragged-reward img { width:calc(50% - .1rem); border-radius:var(--card-radius); }
+
+.teammate-view {
+  flex:none; align-self:center; margin-left:auto; padding:.2rem .38rem; border-radius:4px;
+  color:var(--accent-light); background:var(--surface-dark); font-size:clamp(.6rem,1vw,.79rem); white-space:nowrap;
+}
+[data-spectating] main :is(button,input,select):disabled { opacity:1; cursor:default; }
+
+@media (max-width:700px), (max-width:1024px) and (pointer:coarse) {
+  .reward-draft-layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"draft"; grid-template-rows:minmax(0,1fr); }
+  .reward-pair-preview { display:none; }
+}
+@media (max-width:850px) and (orientation:portrait) {
+  .combat-cards {
+    display:grid; grid-template:"hand hand" minmax(0,1fr) "energy play" minmax(0,1fr) / minmax(0,3fr) minmax(0,2fr);
+    gap:.25rem;
+  }
+  .combat-cards:not(:has(.play-area)) { grid-template:"hand" minmax(0,1fr) "energy" minmax(0,1fr) / minmax(0,1fr); }
+  .battlefield .hand { grid-area:hand; min-width:0; }
+  .energy-area { grid-area:energy; }
+  .play-area { grid-area:play; }
+  .energy-area,.play-area,.energy-area:has(.combat-choice) { min-width:0; }
+  .energy-area { border-left:0; padding-left:0; }
+  .battlefield .combat-cards .resource-cards { display:flex; container-type:size; }
+  .battlefield .combat-cards .resource-stack,.battlefield .combat-cards .card-stack {
+    width:clamp(60px,66cqh,110px); min-width:0;
+  }
+}

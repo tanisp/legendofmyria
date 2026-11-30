@@ -19,7 +19,7 @@ The asset workspace contains `TTS Assets/`, `Basic Components/`, `Heroes/`, and 
 
 ## Playing
 
-Choose one to six players on this device. Each player chooses a hero and difficulty modifiers. At one or two players, choose a second Heroic Energy for each hero. In Rewards, use the party buttons to switch heroes, choose a top and bottom pair for each hero, claim the party's Rewards, then resolve each hero’s Virtues. After opening Rewards, drag heroes into their starting slots and confirm to open the Map. Click a highlighted hex to reveal the reachable paths, then click a revealed destination to confirm travel.
+Choose one to six players on this device. Each player chooses a hero and difficulty modifiers. At one or two players, choose a second Heroic Energy for each hero. In Rewards, use the party buttons to switch heroes and drag a top and bottom pair to the center for each hero. Click either card to inspect it. Claim the party’s Rewards and resolve each hero’s Virtues. After opening Rewards, drag heroes into their starting slots and confirm to open the Map. Click a highlighted hex to reveal the reachable paths, then click a revealed destination to confirm travel.
 
 On the Battlefield, click a hero’s board piece or party button to switch to their hand, Energy, and in-play cards. Heroes can act in any order during the shared Hero Turn. Click cards to inspect them, or drag them onto the Battlefield or a valid target to play them. Use End Party Turn when everyone is finished. Enter is the default Proceed key and can be changed in Settings. An unfinished choice can be resumed from a save.
 
@@ -29,7 +29,7 @@ This build uses the 160-card Main Deck, 64 Core tiers, four starter ability desi
 
 Open Stats & History from the main menu or open the recap after a run. Select a run to inspect its draft, fights, Virtues, and decks. Filter by mode, party size, hero, difficulty, game version, or Debug usage. Export one run or the filtered sample as JSON for playtesting. Offline results stay in the browser and online results appear for participants in those runs. Older summaries remain available with the fields they originally recorded.
 
-Rates show completed wins over completed samples. Use the Standard sample and a consistent version, difficulty, and party size when comparing results. Card and Relic win rates group runs in which the item was owned or used. They measure association with those runs. Unclaimed cards count as passed once the draft or Add reveal is finished.
+Abandoned runs are excluded by default. Set the Abandoned runs filter to Include to count them as non-wins for run win rates. Use the Standard sample and a consistent version, difficulty, and party size when comparing results. Card and Relic win rates group runs in which the item was owned or used. They measure association with those runs. Unclaimed cards count as passed once the draft or Add reveal is finished.
 
 ## Web staging
 
@@ -71,4 +71,4 @@ Open **Start Adventure**, choose **Offline** or **Online**, then confirm. Offlin
 
 For a local room server, set `MYRIA_DATA_DIR` to a private directory and run `node server.mjs`. Keep that directory outside the public files and back it up to retain rooms and accounts. The public route uses a short-lived CGI process and HTTPS polling every two seconds while the game tab is visible. The room service uses the same engine as local play and controls the seats, commands, and save. The production landing page signs into both online play and Studio for existing Studio users. New player accounts can use online play. Host access covers lobby and phase controls. Signed-in developers have Undo and Debug controls in offline and online runs. The online room service checks developer permissions for each command.
 
-Run `node --test` to exercise the room service through opening Rewards, formation, travel, combat, reconnect, and seat permissions.
+Press X to cycle through read-only teammate views during an online run. Press Escape to return to the hero you control. Run `node --test` to exercise the room service through opening Rewards, formation, travel, combat, reconnect, and seat permissions.

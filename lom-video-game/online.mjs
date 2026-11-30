@@ -84,6 +84,20 @@ function project(run,seat,developer) {
   return view;
 }
 
+function teammateViews(run,seat) {
+  if (!run) return [];
+  return run.party.map((hero,index)=>{
+    if (index===seat) return null;
+    const actor=run.combat?.heroes[index];
+    if (actor) return {
+      hand:actor.hand.map(({id})=>({id})),
+      piles:Object.fromEntries(['draw','energyDeck','discard','loss'].map(pile=>[pile,actor[pile].length]))
+    };
+    if (run.reward?.locked) return {deck:hero.deck.map(({id})=>({id})),energy:hero.energy,heroic:hero.heroic};
+    return null;
+  });
+}
+
 export function createOnlineService({directory,origin,developers='',developerPassword}) {
   mkdirSync(directory,{recursive:true,mode:0o700});
   const location=resolve(directory,'rooms.json');
@@ -263,7 +277,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,
-        ping:room.ping,undoAvailable:developer&&Boolean(room.previous),
+        ping:room.ping,undoAvailable:developer&&Boolean(room.previous),teammateViews:teammateViews(room.run,seat),
         players:room.seats.map(player=>{
           const {user:owner,username,...visible}=player;
           const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?

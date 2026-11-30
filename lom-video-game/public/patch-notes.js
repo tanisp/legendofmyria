@@ -1,4 +1,10 @@
 export const patchNotes = [
+  {version:'1.52', notes:[
+    'Abandoned runs are excluded from Stats & History by default. Include them with the Abandoned runs filter.',
+    'Cycle through teammates with X in online co-op. Teammate views are read-only.',
+    'Drag Reward pairs to the center to select or deselect them. Click either card to inspect it.',
+    'Portrait combat uses a full-width hand above Energy and In Play. Reward side previews are desktop only.'
+  ]},
   {version:'1.51', notes:[
     'Stats & History replaces Run History with a dedicated screen and illustrated run recaps.',
     'New adventures record draft offers and passes, Virtue changes, fight damage, card and Relic use, campfire timing, and difficulty results.',

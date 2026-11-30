@@ -1,18 +1,18 @@
 import { debugPanel } from './debug-panel.js';
 import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.51';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.51';
-import { patchNotes } from './patch-notes.js?v=1.51';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.51';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.51';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.51';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.52';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.52';
+import { patchNotes } from './patch-notes.js?v=1.52';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.52';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.52';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.52';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.51';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.52';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.51';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.52';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -46,6 +46,7 @@ const canDevelop = () => online.user?.developer===true || (!inRoom()&&developerT
 const canLead = () => !inRoom() || online.room.seat===0;
 const isReady = () => inRoom() && online.room.ready.includes(activeHero);
 const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
+const spectating = () => inRoom()&&spectatedHero!==null;
 
 const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab'};
 const minPreviewSize = 80;
@@ -81,9 +82,11 @@ let sharedDeck = 'main';
 let sharedDeckZone = 'draw';
 let sharedDeckOpener = 'main:draw';
 let activeHero = 0;
+let spectatedHero = null;
 let selectedCard = null;
 const chosenX = new Map();
 let activeDrag = null;
+let keyboardReward = null;
 let backdropPress = null;
 let suppressDragClick = false;
 let selectedTask = null;
@@ -113,7 +116,7 @@ let hiddenEnergyPoses = new Map();
 
 function displayedHero() {
   const battle=state?.combat;
-  return inRoom() ? activeHero : battle?.contexts[battle.prompt?.context]?.hero ?? activeHero;
+  return inRoom() ? spectatedHero??activeHero : battle?.contexts[battle.prompt?.context]?.hero ?? activeHero;
 }
 
 function escape(text) {
@@ -131,7 +134,7 @@ function sceneArt() {
       const region = encounters[state.node?.encounter]?.region;
       return regionArt[region] ?? regionArt.zenith;
     }
-    return `/assets/hero/${state.party[activeHero].id}`;
+    return `/assets/hero/${state.party[displayedHero()].id}`;
   }
   return screen==='setup' && setup[setupSeat] ? `/assets/hero/${setup[setupSeat].id}` : regionArt.zenith;
 }
@@ -359,6 +362,7 @@ function top() {
   const reward = screen==='run'&&state.phase==='rewards' ? state.reward : null;
   const route = screen==='run'&&state.phase==='map';
   const formation = screen==='run'&&state.phase==='formation';
+  const readOnly=spectating();
   const rewardContext = reward?.bonus ? `Region Bonus · ${reward.bonus}` : state?.node ? '' : 'Opening Draft';
   return `<header class="top ${screen==='run'?'top-run':''}"><div class="top-inner">
     <div class="top-brand">
@@ -369,22 +373,22 @@ function top() {
       <h1 tabindex="-1">${escape(encounter.name)}</h1>
       <p>${regions[encounter.region].name} · Round ${battle.round} · Hero Turn</p></div>`:
       reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
-        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':'Choose one top pair and one bottom pair.'}</p></div>`:
+        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':'Drag a top and bottom pair to the center.'}</p></div>`:
       formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
       screen==='stats'?'':`<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
-    ${screen==='stats'?'':sharedDeckTrackers()}
+    ${readOnly?`<span class="teammate-view" role="status">Viewing ${escape(heroes[state.party[displayedHero()].id].name)} · Read only</span>`:screen==='stats'?'':sharedDeckTrackers()}
     <div class="tools">
-      ${screen==='run'?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
-      ${screen==='run'?toolbarButton('decks','deck','Decks'):''}
-      ${screen==='run'&&(battle||reward&&!reward.locked)?button('◎','ping-mode',{
+      ${screen==='run'&&!readOnly?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
+      ${screen==='run'&&!readOnly?toolbarButton('decks','deck','Decks'):''}
+      ${screen==='run'&&!readOnly&&(battle||reward&&!reward.locked)?button('◎','ping-mode',{
         css:'quiet toolbar-button ping-tool',pressed:pingMode,tooltip:`Ping (${settings.pingKey})`,
         label:'Ping an enemy, rank, or reward pair',keyshortcuts:settings.pingKey
       }):''}
-      ${screen==='run'?toolbarButton('log','log','Adventure Log'):''}
+      ${screen==='run'&&!readOnly?toolbarButton('log','log','Adventure Log'):''}
       ${toolbarButton('settings','settings','Settings')}
-      ${screen==='run'&&canDevelop()?toolbarButton('undo','undo','Undo',{keyshortcuts:settings.undoKey,disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length}):''}
-      ${screen==='run'&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
+      ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{keyshortcuts:settings.undoKey,disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length}):''}
+      ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
       ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">${elapsedRunTime()}</span>`:''}
     </div>
   </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt))}</div>`:''}</header>`;
@@ -469,17 +473,19 @@ function rewardsBoard(draft) {
     const ownerName=owner>=0?heroes[state.party[owner].id].name:'';
     const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', claimed by '+ownerName:''}`;
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
+    const draggable=!spectating()&&(owner<0||owner===activeHero);
     return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''}" style="${point(rewardPair(r,c))}${ownership}"
-      type="button" data-act="${owner>=0&&owner!==activeHero?'inspect-pair':'pick'}" data-val="${r},${c}"
+      type="button" data-act="inspect-pair" data-val="${r},${c}" ${draggable?'data-drag-reward':''}
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
-      aria-label="${escape(label)}" aria-keyshortcuts="I" aria-pressed="${owner===activeHero}">
+      aria-label="${escape(label)}" aria-keyshortcuts="${draggable?'I Space':'I'}" aria-pressed="${owner===displayedHero()}">
       ${artImage(entryArt(pair.card),'pair-ability')}
       ${artImage(virtueArt(pair.virtue),'pair-virtue')}
       ${ownerName?`<span class="pair-owner" aria-hidden="true">${escape(ownerName)}</span>`:''}
     </button>`;
   })).join('');
   return `<div class="reward-draft" role="region" aria-label="Rewards board with six top and six bottom pairs">
-    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div></div>
+    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div>
+      <button type="button" class="reward-drop" data-act="drop-reward" hidden></button></div>
   </div>`;
 }
 
@@ -488,7 +494,7 @@ function virtueArt(name) {
 }
 
 function rewardPairPreview(draft, row) {
-  const col = draft.picks[activeHero][row];
+  const col = draft.picks[displayedHero()][row];
   if (col===null) return '';
   const {card,virtue} = draft.rows[row][col];
   const side = row===0?'top':'bottom';
@@ -704,9 +710,10 @@ function rewardScreen() {
   </main>`;
 
   const done=draft.tasks.every(tasks=>!tasks.length);
-  const hero=state.party[activeHero];
-  const current=draft.tasks[activeHero];
-  const task=selectedTask===null?null:current[selectedTask];
+  const index=displayedHero();
+  const hero={...state.party[index],...(spectating()?online.room.teammateViews?.[index]:null)};
+  const current=draft.tasks[index];
+  const task=selectedTask===null||spectating()?null:current[selectedTask];
   const choices=task ? new Set(rewardOptions(state,activeHero,task).map(option=>option.key)) : null;
   const next=state.depth===-1?'Choose Starting Ranks':'Open Map';
   return `<main class="shell rewards">
@@ -716,7 +723,7 @@ function rewardScreen() {
           {value:i,pressed:selectedTask===i,label:`Resolve ${virtue}`}
         )).join('')}</div>
       </section>`:''}
-      <section class="reward-decks" aria-label="Your Decks">
+      <section class="reward-decks" aria-label="${heroes[hero.id].name}’s Decks">
         ${task?`<div class="reward-deck-instruction"><h2>${task}</h2><p class="sub">${escape(virtues[task])}</p>
           ${choices?.size?`<div class="reward-deck-jumps">${['ability','energy'].map(section=>{
             const count=[...choices].filter(key=>key.startsWith('c-')===(section==='ability')).length;
@@ -735,7 +742,7 @@ function rewardScreen() {
 }
 
 function formationScreen() {
-  const hero = state.party[activeHero];
+  const hero = state.party[displayedHero()];
   const slots = heroSlots(state.party.length);
   const position=heroSlot(state.party,hero);
   return `<main class="shell formation">
@@ -940,7 +947,8 @@ function choiceOverlay(battle,handOptions,boardOptions) {
 }
 
 function battlefield() {
-  const battle = state.combat;
+  const readOnly=spectating();
+  const battle = readOnly?{...state.combat,prompt:null}:state.combat;
   const handOptions = handEffectOptions(battle);
   const boardOptions = boardEffectOptions(battle);
   const {heroes:heroTargets,enemies:enemyTargets} = boardOptions;
@@ -949,7 +957,8 @@ function battlefield() {
   const energyPrompt = battle.prompt && !boardOnly;
   const handIndex = displayedHero();
   const hero = state.party[handIndex];
-  const actor = battle.heroes[handIndex];
+  const teammate=readOnly?online.room.teammateViews?.[handIndex]:null;
+  const actor = readOnly?{...battle.heroes[handIndex],hand:teammate?.hand??[]}:battle.heroes[handIndex];
   const active = actor.hand.find(entry => entry.key === selectedCard);
   const definition = active ? describeCard(active) : null;
   const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
@@ -960,7 +969,7 @@ function battlefield() {
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
   return `<main class="shell battlefield">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,boardOptions)}</div>${mobileIntentions(battle)}</div>
-    ${waitingOnChoice()?`<div class="target-prompt"><div class="event-popup" role="status"><p>Waiting for ${heroes[state.party[battle.waitingFor].id].name}</p></div></div>`:''}
+    ${!readOnly&&waitingOnChoice()?`<div class="target-prompt"><div class="event-popup" role="status"><p>Waiting for ${heroes[state.party[battle.waitingFor].id].name}</p></div></div>`:''}
     ${targetPrompt?`<div class="target-prompt"><div class="event-popup" role="status"><p>${targetPrompt}</p></div></div>`:''}
     <section class="hand-area">
       <div class="hand-head">
@@ -972,7 +981,7 @@ function battlefield() {
             }).join('')}
           </div></div>
           <div class="piles" aria-label="Card piles">${Object.entries(combatPiles).map(([id,pile])=>button(
-            `${pile.back?`<img src="${gamePath(`/assets/back/${pile.back}`)}" alt="">`:''}${pile.label} · ${actor[id].length}`,
+            `${pile.back?`<img src="${gamePath(`/assets/back/${pile.back}`)}" alt="">`:''}${pile.label} · ${readOnly?teammate?.piles?.[id]??'—':actor[id].length}`,
             'view-pile',{value:`${id}:${handIndex}`,css:'quiet'})).join('')}
           </div>
         </div>
@@ -980,15 +989,16 @@ function battlefield() {
           ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
             button('Spend Move','hallway',{disabled:Boolean(battle.prompt),label:`Spend Move to damage ${location.name}`}):''}
           <span class="energy-count" role="img" aria-label="${energyLabel}" title="${energyLabel}">${energyCount}</span>
-          ${button(`${inRoom()?isReady()?'Unready':'Ready':state.party.length>1?'End Party Turn':'End Hero Turn'} <kbd>${escape(settings.proceedKey)}</kbd>`, 'end', {
+          ${!readOnly?button(`${inRoom()?isReady()?'Unready':'Ready':state.party.length>1?'End Party Turn':'End Hero Turn'} <kbd>${escape(settings.proceedKey)}</kbd>`, 'end', {
             css:'primary',proceed:true,disabled:Boolean(battle.prompt)||waitingOnChoice()||Boolean(inRoom()&&hero.hp<=0)
-          })}
+          }):''}
         </div>
       </div>
       ${definition && targets[0]!==null && !battle.prompt ? `<div class="target-bar"><span>Choose a highlighted target</span>
         ${button('Cancel','cancel')}</div>` : ''}
       <div class="combat-cards ${actor.hand.length<=2?'small-hand':''}">
         <div class="hand" style="${stripWeight(actor.hand.length)}" data-combat-scroll="hand" aria-label="Ability cards">${actor.hand.map(entry => {
+          if (readOnly) return `<div class="card-stack">${artButton(entryArt(entry))}</div>`;
           const why = playability(state, handIndex, entry);
           const item = entryArt(entry), effectChoice = handOptions.get(entry.key);
           const definition = describeCard(entry);
@@ -1012,8 +1022,8 @@ function battlefield() {
             ${actor.energy.map((source, index) => {
               const relic = relics[source.id];
               const item = energyArt(source.id,source.upgraded);
-              const ready = source.ready&&!battle.prompt;
-              const bottomAction = relic?.loss
+              const ready = source.ready&&!battle.prompt&&!readOnly;
+              const bottomAction = readOnly?null:relic?.loss
                 ? {action:'lose-relic',label:'Lose',index,disabled:Boolean(battle.prompt)}
                 : canDowngradeHeroicEnergy(source)&&!battle.prompt
                   ? {action:'downgrade',label:'Downgrade',index}
@@ -1030,7 +1040,7 @@ function battlefield() {
               const item=entryArt(entry), sustainSpent=entry.done && describeCard(entry).subtype.includes('Sustain');
               const canActivate=supportsActivation(entry.id);
               const spent=sustainSpent || canActivate&&!entry.ready;
-              const ready=canActivate&&!spent&&!battle.prompt;
+              const ready=canActivate&&!spent&&!battle.prompt&&!readOnly;
               return `<div class="resource-stack">${resourceFace(item,`ability-${entry.key}`,{
                 spent,activation:ready?{type:'enhancement',key:entry.key}:null
               })}</div>`;
@@ -1239,7 +1249,7 @@ function dialog() {
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
-        ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),...(!inRoom()?[['cycleHeroKey','Cycle Heroes']]:[])].map(([name,label])=>`<div class="setting"><span>${label}</span>
+        ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes']].map(([name,label])=>`<div class="setting"><span>${label}</span>
           <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
             'rebind-key',{value:name,label:`Change ${label} keybind`})}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
@@ -1284,6 +1294,7 @@ function dialog() {
 }
 
 function render(options = {}) {
+  keyboardReward=null;
   const { focusHeading = false } = options;
   if (state && !Number.isFinite(state.elapsedMs)) {
     const now = Date.now();
@@ -1337,6 +1348,10 @@ function render(options = {}) {
     ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}${body}
     ${screen==='run'?'<div data-event-popup></div><div data-board-events aria-hidden="true"></div>':''}${dialog()}
     <div id="card-preview" popover="manual" role="dialog" aria-label="Inspect card"><img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span></div>`;
+  root.toggleAttribute('data-spectating',spectating());
+  if (spectating()) {
+    for (const control of root.querySelectorAll('main button, main select, main input')) control.disabled=true;
+  }
   const popupLayer = root.querySelector('[data-event-popup]');
   syncRunClock();
   if (popupLayer && !panel) popupLayer.innerHTML = popupMarkup();
@@ -1594,12 +1609,37 @@ function selectActiveHero(index) {
   render();
 }
 
+function cycleHeroView(index) {
+  if (!inRoom()) return selectActiveHero(index);
+  spectatedHero=index===activeHero?null:index;
+  selectedCard=null;
+  pingMode=false;
+  render();
+}
+
+function showRewardDrop(control) {
+  const [row,col]=control.dataset.val.split(',').map(Number);
+  const zone=root.querySelector('.reward-drop');
+  const deselect=state.reward.picks[activeHero][row]===col;
+  zone.textContent=deselect?'Drag here to deselect':'Drag here to select';
+  zone.setAttribute('aria-label',deselect?'Deselect this reward pair':'Select this reward pair');
+  zone.hidden=false;
+  return {row,col,zone,control};
+}
+
+function sendRewardDrop(reward) {
+  if (!spectating()&&state.phase==='rewards'&&!state.reward.locked) {
+    apply({type:'pick',hero:activeHero,row:reward.row,col:reward.col});
+  }
+}
+
 function endBoardDrag() {
   const drag = activeDrag;
   activeDrag = null;
   if (!drag?.ghost) return;
   drag.ghost.remove();
   drag.forecast?.remove();
+  if (drag.pair) drag.zone.hidden=true;
   drag.zone.classList.remove('card-drop-untargeted','board-drop-hover');
   for (const tile of drag.destinations) tile.classList.remove('board-drop-legal','board-drop-hover');
   if (root.hasPointerCapture(drag.pointer)) root.releasePointerCapture(drag.pointer);
@@ -1697,6 +1737,7 @@ function outsideDialog(event, dialog) {
 
 
 function apply(command) {
+  if (spectating()) return;
   if (inRoom()) return changeRoom('action',{command});
   checkpointRunClock();
   const before = state.phase;
@@ -1737,7 +1778,7 @@ function apply(command) {
   render({focusHeading:before !== state.phase || jumping || command.type==='claim'});
 }
 function canCancelCard() {
-  return screen==='run' && !panel && state?.phase==='combat' &&
+  return screen==='run' && !panel && !spectating() && state?.phase==='combat' &&
     (selectedCard!==null || Boolean(state.combat.prompt && state.cardCheckpoint));
 }
 function cancelCard() {
@@ -1746,6 +1787,7 @@ function cancelCard() {
   else render();
 }
 function undo() {
+  if (spectating()) return;
   if (inRoom()) return canDevelop()&&online.room.undoAvailable?apply({type:'undo'}):undefined;
   if (!canDevelop() || !undoHistory.length) return;
   pauseRunClock();
@@ -1996,9 +2038,11 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act==='inspect-pair') return showCardPreview(control,(event.target.closest('img')??control.querySelector('.pair-ability')).getAttribute('src'));
-    if (act === 'pick') {
-      const [row,col] = val.split(',').map(Number);
-      return apply({type:'pick',hero:activeHero,row,col});
+    if (act==='drop-reward'&&keyboardReward) {
+      const reward=keyboardReward;
+      keyboardReward=null;
+      reward.zone.hidden=true;
+      return sendRewardDrop(reward);
     }
     if (act === 'claim') return apply({type:'claim'});
     if (act==='reward-section') return goToRewardSection(val);
@@ -2047,7 +2091,7 @@ for (const eventName of ['selectstart','dragstart']) root.addEventListener(event
 });
 root.addEventListener('contextmenu',event=>{
   const pair=event.target.closest('.board-reward');
-  if (!pair) return;
+  if (!pair||spectating()) return;
   event.preventDefault();
   const face=event.target.closest('img') ?? pair.querySelector('.pair-ability');
   showCardPreview(pair,face.getAttribute('src'));
@@ -2055,15 +2099,16 @@ root.addEventListener('contextmenu',event=>{
 root.addEventListener('pointerdown',event=>{
   suppressDragClick = false;
   backdropPress = outsideDialog(event,event.target) ? event.target : null;
-  if (activeDrag || pingMode || panel || root.querySelector('#card-preview:popover-open') || event.button!==0 || !event.isPrimary ||
+  if (activeDrag || keyboardReward || pingMode || panel || spectating() || root.querySelector('#card-preview:popover-open') || event.button!==0 || !event.isPrimary ||
       event.target.closest('.bottom-zone')) return;
-  const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-hero],[data-drag-activate]');
+  const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-hero],[data-drag-activate],[data-drag-reward]');
   if (!control) return;
   const hero = control.hasAttribute('data-drag-hero') ? Number(control.dataset.val) : null;
   const activation = control.hasAttribute('data-drag-activate') ? resourceActivation(control) : null;
-  const card = hero===null && !activation ? prepareCard(Number(control.dataset.val)) : null;
-  if (hero===null && !card && !activation) return;
-  activeDrag = {card,hero,activation,control,pointer:event.pointerId,x:event.clientX,y:event.clientY};
+  const pair = control.hasAttribute('data-drag-reward');
+  const card = hero===null && !activation && !pair ? prepareCard(Number(control.dataset.val)) : null;
+  if (hero===null && !card && !activation && !pair) return;
+  activeDrag = {card,hero,activation,pair,control,pointer:event.pointerId,x:event.clientX,y:event.clientY};
 });
 root.addEventListener('pointermove',event=>{
   if (previewOrigin && root.querySelector('#card-preview:popover-open')) {
@@ -2077,10 +2122,14 @@ root.addEventListener('pointermove',event=>{
   if (!drag || drag.pointer!==event.pointerId) return;
   if (!drag.ghost) {
     if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8) return;
-    drag.zone = root.querySelector('[data-card-play-zone]');
+    const reward=drag.pair?showRewardDrop(drag.control):null;
+    drag.zone = reward?.zone??root.querySelector('[data-card-play-zone]');
     drag.untargeted = Boolean(drag.activation) || drag.card?.targets[0]===null;
     drag.destinations = [];
-    if (drag.hero!==null) {
+    if (reward) {
+      drag.reward=reward;
+      drag.destinations=[reward.zone];
+    } else if (drag.hero!==null) {
       drag.destinations = [...drag.zone.querySelectorAll('[data-hero-slot]')].filter(tile=>{
         const slot=Number(tile.dataset.heroSlot);
         return state.phase==='formation'?heroSlot(state.party,state.party[drag.hero])!==slot:canMoveHero(state,drag.hero,slot);
@@ -2089,11 +2138,14 @@ root.addEventListener('pointermove',event=>{
       drag.destinations = [...drag.zone.querySelectorAll('[data-card-target]')].filter(tile=>drag.card.targets.includes(tile.dataset.cardTarget));
     }
     const sourceImage = drag.control.querySelector('img');
-    drag.ghost = sourceImage.cloneNode();
-    drag.ghost.className = 'dragged-piece';
+    if (reward) {
+      drag.ghost=document.createElement('div');
+      drag.ghost.append(...[...drag.control.querySelectorAll('img')].map(img=>img.cloneNode()));
+    } else drag.ghost = sourceImage.cloneNode();
+    drag.ghost.className = reward?'dragged-piece dragged-reward':'dragged-piece';
     drag.ghost.alt = '';
     drag.ghost.setAttribute('aria-hidden','true');
-    drag.ghost.style.width = Math.min(sourceImage.getBoundingClientRect().width,140)+'px';
+    drag.ghost.style.width = Math.min(sourceImage.getBoundingClientRect().width*(reward?2:1),140)+'px';
     root.append(drag.ghost);
     root.setPointerCapture(event.pointerId);
     if (drag.untargeted) drag.zone.classList.add('card-drop-untargeted');
@@ -2129,7 +2181,8 @@ root.addEventListener('pointerup',event=>{
   if (!tile) return;
   error = '';
   try {
-    if (drag.activation) apply(drag.activation);
+    if (drag.reward) sendRewardDrop(drag.reward);
+    else if (drag.activation) apply(drag.activation);
     else if (drag.card) playPreparedCard(drag.card,drag.untargeted?null:tile.dataset.cardTarget);
     else {
       selectedCard = null;
@@ -2144,6 +2197,11 @@ root.addEventListener('lostpointercapture',event=>{
   if (event.target===root && activeDrag?.pointer===event.pointerId) endBoardDrag();
 });
 root.addEventListener('click',event=>{
+  if (spectating()&&event.target.closest('main')) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
   if (pingMode && !panel) {
     const target=event.target.closest('[data-ping]');
     if (target) {
@@ -2181,6 +2239,13 @@ document.addEventListener('keydown',event=>{
     return;
   }
   const key = event.key.toLowerCase();
+  if (keyboardReward&&!panel&&key==='escape') {
+    event.preventDefault();
+    keyboardReward.zone.hidden=true;
+    keyboardReward.control.focus();
+    keyboardReward=null;
+    return;
+  }
   if (pingMode&&!panel&&key==='escape') {
     event.preventDefault();
     pingMode=false;
@@ -2215,6 +2280,19 @@ document.addEventListener('keydown',event=>{
   }
   if (activeDrag || event.target.closest('input, textarea, select, [contenteditable]') ||
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (!panel&&screen==='run'&&key===settings.cycleHeroKey.toLowerCase()&&state.party.length>1&&
+      (inRoom()||!state.combat?.prompt)) {
+    event.preventDefault();
+    if (!event.repeat) cycleHeroView((displayedHero()+1)%state.party.length);
+    return;
+  }
+  if (spectating()&&!panel) {
+    if (key==='escape') {
+      event.preventDefault();
+      cycleHeroView(activeHero);
+    }
+    return;
+  }
   if (!panel&&key===settings.pingKey.toLowerCase()) {
     const ping=root.querySelector('[data-act="ping-mode"]');
     if (ping) {
@@ -2238,6 +2316,18 @@ document.addEventListener('keydown',event=>{
     }
     return;
   }
+  if (!panel&&key===' '&&event.target.closest('[data-drag-reward]')&&!event.repeat) {
+    event.preventDefault();
+    const pair=event.target.closest('[data-drag-reward]');
+    keyboardReward=showRewardDrop(pair);
+    keyboardReward.zone.focus({preventScroll:true});
+    return;
+  }
+  if (!panel&&keyboardReward&&event.target===keyboardReward.zone&&['enter',' '].includes(key)) {
+    event.preventDefault();
+    if (!event.repeat) keyboardReward.zone.click();
+    return;
+  }
   if (key===settings.proceedKey.toLowerCase()) {
     const surface=panel?root.querySelector('#panel'):root;
     const focusedCount=screen==='players'&&!panel?event.target.closest('[data-act="player-count"]'):null;
@@ -2249,11 +2339,6 @@ document.addEventListener('keydown',event=>{
     }
   }
   if (panel || screen!=='run') return;
-  if (!inRoom()&&key===settings.cycleHeroKey.toLowerCase()&&state.party.length>1&&!state.combat?.prompt) {
-    event.preventDefault();
-    if (!event.repeat) selectActiveHero((activeHero+1)%state.party.length);
-    return;
-  }
   const draft=state.phase==='rewards'?state.reward:null;
   const pair=key==='i'&&draft&&!draft.locked?event.target.closest('.board-reward'):null;
   if (pair) {
@@ -2365,6 +2450,7 @@ function leaveRoomView() {
   pauseRunClock();
   if (inRoom()) persist();
   delete online.room;
+  spectatedHero=null;
   clearTimeout(roomPollTimer);
   state=readOfflineSave();
   const url=new URL(location.href);
@@ -2437,6 +2523,7 @@ function receiveRoom(snapshot,{force=false}={}) {
     pauseRunClock();
     clearPopup();
     undoHistory.length=0;
+    spectatedHero=null;
   }
   state=room.run;
   state.elapsedMs=previous?.elapsedMs??(Number(sessionStorage.getItem(onlineClockKey(room)))||0);

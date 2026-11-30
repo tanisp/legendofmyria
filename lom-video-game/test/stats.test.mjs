@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
+import { filterRuns } from '../public/stats-view.js';
+
+test('abandoned runs enter the stats sample only when included explicitly', () => {
+  const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
+  assert.deepEqual(filterRuns(runs,{sample:'all'}),runs.slice(0,2));
+  assert.deepEqual(filterRuns(runs,{sample:'all',abandoned:'include'}),runs);
+});
 
 test('run stats preserve draft passes, Virtue targets, fight results, and actual damage', () => {
   let run=createRun([{id:'reaver',mentor:'shifter'}],20271130,'1.51');

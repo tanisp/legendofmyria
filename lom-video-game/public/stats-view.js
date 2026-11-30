@@ -33,6 +33,7 @@ const locationName = id => locations[id]?.name??id;
 
 export function filterRuns(runs,filters) {
   return runs.filter(run=>
+    (filters.abandoned==='include'||run.outcome!=='abandoned')&&
     (filters.sample==='all'||(filters.sample==='assisted'?run.detail?.assisted:!run.detail?.assisted))&&
     (!filters.mode||run.mode===filters.mode)&&
     (!filters.count||run.party.length===Number(filters.count))&&
@@ -41,7 +42,7 @@ export function filterRuns(runs,filters) {
     (!filters.build||(run.detail?.build??'legacy')===filters.build));
 }
 
-function aggregates(runs) {
+function aggregates(runs,includeAbandoned) {
   const result=Object.fromEntries(['cards','relics','virtues','fights','locations','matchups','enemies','heroes','difficulty','campfires'].map(type=>[type,new Map()]));
   const row=(type,id,extra={})=>{
     const rows=result[type];
@@ -51,7 +52,7 @@ function aggregates(runs) {
   const add=(entry,key,n=1)=>{ entry[key]=(entry[key]??0)+n; };
   const score=(entry,run)=>{
     add(entry,'runs');
-    if (finished(run)) add(entry,'decided');
+    if (finished(run)||includeAbandoned&&run.outcome==='abandoned') add(entry,'decided');
     if (run.outcome==='victory') add(entry,'wins');
   };
   const countFight=(entry,fight,mode)=>{
@@ -146,7 +147,7 @@ function aggregates(runs) {
     for (const id of usedRelics) {
       const relic=row('relics',id);
       add(relic,'usedRuns');
-      if (finished(run)) add(relic,'usedDecided');
+      if (finished(run)||includeAbandoned&&run.outcome==='abandoned') add(relic,'usedDecided');
       if (run.outcome==='victory') add(relic,'usedWins');
     }
   }
@@ -269,12 +270,15 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,...optio
     <div class="stats-heading"><h1 tabindex="-1">Run details</h1>${button('← All runs','stats-all',{css:'quiet'})}</div>
     ${recap(selected,true)}${runDetail(selected,options)}</main>`;
   const matching=filterRuns(runs,filter);
+  const includeAbandoned=filter.abandoned==='include';
   const measured=matching.filter(run=>run.detail);
-  const decided=matching.filter(finished), wins=decided.filter(run=>run.outcome==='victory').length;
+  const decided=matching.filter(run=>finished(run)||includeAbandoned&&run.outcome==='abandoned');
+  const wins=decided.filter(run=>run.outcome==='victory').length;
   const fights=measured.flatMap(run=>run.detail.fights);
   const decks=fights.flatMap(fight=>fight.party);
   const recordedTime=mode=>time(mean(matching.filter(run=>run.mode===mode&&Number.isFinite(run.durationMs)).map(run=>run.durationMs)));
   const groups=[['sample','Run sample',[['standard','Standard'],['assisted','Debug used'],['all','All runs']]],
+    ['abandoned','Abandoned runs',[['','Exclude'],['include','Include']]],
     ['mode','Mode',[['','Any mode'],['offline','Offline'],['online','Online']]],
     ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),String(i+1)])]],
     ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
@@ -299,7 +303,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,...optio
         ${time(run.durationMs)}${run.seed===undefined?'':' · Seed '+escape(run.seed)}${run.detail?.assisted?' · Debug':''}</small>`,
       'stats-run',{value:run.mode+':'+run.id,css:'quiet'})}</div>`).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
   else {
-    const data=aggregates(matching);
+    const data=aggregates(matching,includeAbandoned);
     const types=tab==='fights'?['fights','locations','matchups','campfires']:tab==='heroes'?['heroes','difficulty']:[tab];
     body=types.map(type=>section(({fights:'Encounters',locations:'Locations',matchups:'Encounter and Location',heroes:'Heroes',
       difficulty:'Difficulty combinations',campfires:'Campfire timing'})[type]??statsTabs[type],table(type,data[type],options))).join('');
@@ -310,7 +314,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,...optio
     <dl class="stats-metrics">${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
     <nav class="stats-tabs" aria-label="Statistics categories">${Object.entries(statsTabs).map(([id,name])=>
       button(name,'stats-tab',{value:id,pressed:tab===id})).join('')}</nav>
-    <p class="stats-note">${measured.length} ${measured.length===1?'run':'runs'} with detailed tracking. Rates show wins over completed samples.
+    <p class="stats-note">${measured.length} ${measured.length===1?'run':'runs'} with detailed tracking. ${includeAbandoned?'Run win rates count abandoned runs as non-wins.':'Win rates use completed samples.'}
       Ability and Relic ownership uses recorded decks, gains, or use. Fight averages use completed fights.</p>
     ${loading?'<p role="status">Loading run history…</p>':''}${error?`<p role="status">${escape(error)}</p>`:''}
     ${body}</main>`;
