@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.62', notes:['Hero previews hide the In Play section when it is empty.']},
   {version:'1.61', notes:['Combat hero tabs abbreviate their card and Energy counts as C and E.']},
   {version:'1.60', notes:[
     'Fix a blank screen when the browser has older game modules cached.',

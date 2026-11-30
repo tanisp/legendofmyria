@@ -2,7 +2,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.61';
+import { patchNotes } from './patch-notes.js?v=1.62';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.60';
@@ -1864,6 +1864,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
     if (same) return;
   }
   const actor=state.phase==='combat'?state.combat.heroes[index]:null;
+  const inPlay=actor?abilitiesInPlay(actor):[];
   const hero=state.party[index];
   const section=(label,faces,empty)=>`<section><h3>${label}</h3>${
     faces.length?`<div class="party-preview-cards">${faces.join('')}</div>`:`<p class="sub">${empty}</p>`
@@ -1883,7 +1884,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
   ${actor?section('Hand',combatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
     +section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
       actor.energy.map(source=>card(energyArt(source.id,source.upgraded),!source.ready)),'No Energy cards in play.')
-    +section('In Play',abilitiesInPlay(actor).map(entry=>card(entryArt(entry),abilitySpent(entry))),'No abilities in play.')
+    +(inPlay.length?section('In Play',inPlay.map(entry=>card(entryArt(entry),abilitySpent(entry)))):'')
     :partyDeckPreview(hero,inRoom()?online.room.teammateViews?.[index]:null,section,card)}`;
   preview.showPopover();
   positionPartyPreview(preview);
