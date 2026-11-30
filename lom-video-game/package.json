@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
+    "package:download": "node tools/package-download.mjs",
     "test": "node --test"
   }
 }

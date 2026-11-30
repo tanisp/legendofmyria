@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { enemies } from './public/content.js';
 
-export const lomRoot = process.env.MYRIA_ASSET_ROOT
+const downloadManifest = new URL('./download-assets.json',import.meta.url);
+const download = existsSync(downloadManifest) ? JSON.parse(await readFile(downloadManifest,'utf8')) : null;
+export const lomRoot = download ? fileURLToPath(new URL('./',import.meta.url)) : process.env.MYRIA_ASSET_ROOT
   ? resolve(process.env.MYRIA_ASSET_ROOT)
   : fileURLToPath(new URL('../../', import.meta.url));
 const catalog = JSON.parse(await readFile(new URL('./content/2027-catalog.json', import.meta.url), 'utf8'));
@@ -51,4 +53,8 @@ assetURLs.set('/assets/hex-back/zenith/combat','Codex/lom-studio/Assets/Hex Fron
 assetURLs.set('/assets/hex-back/zenith/location','Codex/lom-studio/Assets/Hex Front/Hex_Front_Zenith_Bottom.png');
 for(const name of ['Adept','Crow','Lightbringer','Pathfinder','Reaver','Shifter','Spellslinger','Tidecaller']) {
   assetURLs.set('/assets/hero-mat/'+name.toLowerCase(),`Heroes/TTS_HeroTrays/${name}Mat.png`);
+}
+if (download) {
+  assetURLs.clear();
+  for (const [route,file] of download.routes) assetURLs.set(route,file);
 }

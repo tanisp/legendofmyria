@@ -1,18 +1,19 @@
 import { debugPanel } from './debug-panel.js';
-import { developerTools } from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.49';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.49';
-import { patchNotes } from './patch-notes.js?v=1.49';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.49';
+import * as access from './access.js';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.50';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.50';
+import { patchNotes } from './patch-notes.js?v=1.50';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.50';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.49';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.50';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.49';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.50';
 
 const root = document.querySelector('#app');
+const {developerTools,offlineDownload=false}=access;
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
 const gamePath = path => /^\/(assets|art|rulebook)(\/|$)/.test(path) ? gameBase+path : path;
 const betaVersion = patchNotes[0].version;
@@ -44,7 +45,7 @@ const canLead = () => !inRoom() || online.room.seat===0;
 const isReady = () => inRoom() && online.room.ready.includes(activeHero);
 const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
 
-const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X'};
+const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab'};
 const minPreviewSize = 80;
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,...preferences} = savedSettings;
@@ -155,12 +156,12 @@ function menu() {
   return `<main class="title-screen">
     <div class="title-toolbar">
       ${versionButton(true)}
-      <div class="title-account" role="group" aria-label="Account">
+      ${offlineDownload?'':`<div class="title-account" role="group" aria-label="Account">
         <span role="status">${escape(identity)}</span>
         ${online.user?button('Account Settings','online-settings')+button('Sign Out','online-logout'):
           button(online.connection==='unavailable'?'Account':'Sign In','online-account')+
           button('Create Account','online-register')}
-      </div>
+      </div>`}
     </div>
     <div class="title-inner">
       <div class="title-copy">
@@ -168,9 +169,9 @@ function menu() {
         <p class="title-subtitle">The Video Game</p>
         <div class="title-actions">
           ${button('Start Adventure ' + more, 'new', {css:'primary'})}
-          ${resume ? button(`Continue Offline <small>${escape(place)} · ${screenName(state.phase)}</small>`, 'resume') : ''}
+          ${resume ? button(`Continue${offlineDownload?'':' Offline'} <small>${escape(place)} · ${screenName(state.phase)}</small>`, 'resume') : ''}
           ${onlineSave?button('Continue Online '+more,'online-resume'):''}
-          ${button('Join Adventure '+more,'online-enter',{css:'online-entry'})}
+          ${offlineDownload?'':button('Join Adventure '+more,'online-enter',{css:'online-entry'})}
           ${button('Run History','run-history')}
           ${button('Rulebook', 'rulebook')}
           ${button('Settings', 'settings')}
@@ -188,10 +189,10 @@ function playerCountScreen() {
   return `<main class="shell player-count">
     ${button('← Back','menu',{css:'quiet setup-back'})}
     ${heading('Start Adventure')}
-    <div class="adventure-mode" role="group" aria-label="Play mode">
+    ${offlineDownload?'':`<div class="adventure-mode" role="group" aria-label="Play mode">
       ${button('Offline','adventure-mode',{value:'offline',pressed:adventureMode==='offline'})}
       ${button('Online','adventure-mode',{value:'online',pressed:adventureMode==='online'})}
-    </div>
+    </div>`}
     ${adventureMode==='offline'?`<h2>How many heroes?</h2>
       <div class="player-count-options" role="group" aria-label="Number of heroes">${Array.from({length:6},(_,i)=>
         button(String(i+1),'player-count',{value:i+1,pressed:i+1===playerCount,label:i===0?'1 hero':`${i+1} heroes`})
@@ -367,7 +368,10 @@ function top() {
     <div class="tools">
       ${screen==='run'?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
       ${screen==='run'?toolbarButton('decks','deck','Decks'):''}
-      ${screen==='run'&&(battle||reward&&!reward.locked)?button('◎','ping-mode',{css:'quiet toolbar-button ping-tool',pressed:pingMode,tooltip:'Ping',label:'Ping an enemy, rank, or reward pair'}):''}
+      ${screen==='run'&&(battle||reward&&!reward.locked)?button('◎','ping-mode',{
+        css:'quiet toolbar-button ping-tool',pressed:pingMode,tooltip:`Ping (${settings.pingKey})`,
+        label:'Ping an enemy, rank, or reward pair',keyshortcuts:settings.pingKey
+      }):''}
       ${screen==='run'?toolbarButton('log','log','Adventure Log'):''}
       ${toolbarButton('settings','settings','Settings')}
       ${screen==='run'&&canDevelop()?toolbarButton('undo','undo','Undo',{keyshortcuts:settings.undoKey,disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length}):''}
@@ -1076,8 +1080,9 @@ async function openRunHistory() {
   panel='run-history';
   historyError='';
   remoteRuns=[];
-  historyLoading=true;
+  historyLoading=!offlineDownload;
   render();
+  if (offlineDownload) return;
   try { remoteRuns=(await onlineRequest('history')).runs; }
   catch { historyError='Online run history is unavailable.'; }
   historyLoading=false;
@@ -1181,12 +1186,12 @@ function dialog() {
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
-        ${[['proceedKey','Proceed'],...(canDevelop()?[['undoKey','Undo']]:[]),...(!inRoom()?[['cycleHeroKey','Cycle Heroes']]:[])].map(([name,label])=>`<div class="setting"><span>${label}</span>
+        ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),...(!inRoom()?[['cycleHeroKey','Cycle Heroes']]:[])].map(([name,label])=>`<div class="setting"><span>${label}</span>
           <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
             'rebind-key',{value:name,label:`Change ${label} keybind`})}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
         </div>`).join('')}
-        ${rebindingKey?'<p class="sub" role="status">Press Enter, a letter, or a number. Esc cancels. A and P are used for card actions.</p>':''}
+        ${rebindingKey?`<p class="sub" role="status">Press ${rebindingKey==='pingKey'?'Tab, ':''}Enter, a letter, or a number. Esc cancels. A and P are used for card actions.</p>`:''}
       </section>${screen==='run'&&state.seed!==undefined?`<p>Adventure seed · <strong>${state.seed}</strong></p>`:''}${versionButton()}`;
   } else if (panel === 'debug') {
     title = 'Debug';
@@ -1732,7 +1737,7 @@ root.addEventListener('click', event => {
     }
     if (act==='new') {
       setup=[];
-      adventureMode=null;
+      adventureMode=offlineDownload?'offline':null;
       adventureSeed='';
       playerCount=1;
       setupSeat=0;
@@ -1745,7 +1750,7 @@ root.addEventListener('click', event => {
     if (act==='reuse-seed') {
       if (online.room) leaveRoomView();
       setup=[]; playerCount=1; setupSeat=0;
-      adventureSeed=val; adventureMode=null;
+      adventureSeed=val; adventureMode=offlineDownload?'offline':null;
       panel=null; screen='players';
       return render({focusHeading:true});
     }
@@ -2113,11 +2118,12 @@ document.addEventListener('keydown',event=>{
     return;
   }
   if (panel==='settings' && rebindingKey) {
-    if (key==='tab') return;
+    if (key==='tab'&&(rebindingKey!=='pingKey'||event.shiftKey)) return;
     event.preventDefault();
     if (key==='escape') updateKeybind(rebindingKey);
     else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-      if (key==='enter') updateKeybind(rebindingKey,defaultKeys.proceedKey);
+      if (key==='tab') updateKeybind(rebindingKey,'Tab');
+      else if (key==='enter') updateKeybind(rebindingKey,defaultKeys.proceedKey);
       else if (/^[b-oq-z0-9]$/.test(key)) updateKeybind(rebindingKey,key.toUpperCase());
     }
     return;
@@ -2134,6 +2140,29 @@ document.addEventListener('keydown',event=>{
   }
   if (activeDrag || event.target.closest('input, textarea, select, [contenteditable]') ||
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (!panel&&key===settings.pingKey.toLowerCase()) {
+    const ping=root.querySelector('[data-act="ping-mode"]');
+    if (ping) {
+      event.preventDefault();
+      if (!event.repeat) {
+        ping.click();
+        if (pingMode&&!event.target.closest('[data-ping]')) {
+          root.querySelector('button[data-ping], [data-ping] button')?.focus({preventScroll:true});
+        }
+      }
+      return;
+    }
+  }
+  if (pingMode&&!panel&&['arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
+    const targets=[...root.querySelectorAll('button[data-ping], [data-ping] button.rank-threat, [data-ping] button.enemy-face')];
+    if (targets.length) {
+      event.preventDefault();
+      const index=targets.indexOf(document.activeElement);
+      const direction=key==='arrowup'||key==='arrowleft'?-1:1;
+      targets[(index+direction+targets.length)%targets.length].focus({preventScroll:true});
+    }
+    return;
+  }
   if (key===settings.proceedKey.toLowerCase()) {
     const surface=panel?root.querySelector('#panel'):root;
     const focusedCount=screen==='players'&&!panel?event.target.closest('[data-act="player-count"]'):null;
@@ -2576,10 +2605,10 @@ async function initializeOnline(restoreRoom) {
 const restoreRoom=read(viewKey,'sessionStorage')?.room;
 const reopenHistory=read(viewKey,'sessionStorage')?.panel==='run-history';
 restoreView();
-if (online.invite||online.hosting||onlineQuery.get('online')==='1') {
+if (!offlineDownload&&(online.invite||online.hosting||onlineQuery.get('online')==='1')) {
   screen='online';
   panel=null;
 }
 render();
-initializeOnline(restoreRoom);
+if (!offlineDownload) initializeOnline(restoreRoom);
 if (reopenHistory&&screen==='menu') openRunHistory();

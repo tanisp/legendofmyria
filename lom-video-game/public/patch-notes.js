@@ -1,4 +1,8 @@
 export const patchNotes = [
+  {version:'1.50', notes:[
+    'Press Tab to enter Ping mode. Change the shortcut in Settings under Keybinds.',
+    'The GitHub release includes a downloadable offline game with its card art, maps, boards, and 2027 rulebook.'
+  ]},
   {version:'1.49', notes:[
     'Hover or focus a rank’s damage badge to see the attackers and modifiers. Dragging a hero forecasts damage in the new rank.',
     'Routine events appear on the board. Transformations and new Relics still show card art in the center.',

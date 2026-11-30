@@ -4,6 +4,7 @@
 __pycache__/
 *.py[cod]
 node_modules/
+dist/
 rooms.json
 rooms.json.new
 request.lock

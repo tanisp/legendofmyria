@@ -13,7 +13,7 @@ const online = process.env.MYRIA_DATA_DIR ? createOnlineService({
   developers:process.env.MYRIA_DEVELOPERS,developerPassword:process.env.MYRIA_DEVELOPER_PASSWORD
 }) : null;
 const port = Number(process.argv[2] ?? 8787);
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.svg':'image/svg+xml' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml' };
 
 const server = createServer(async (request, response) => {
   try {
@@ -60,11 +60,13 @@ const server = createServer(async (request, response) => {
   }
 });
 server.listen(port, host, () => {
-  const url = `http://${host}:${server.address().port}/`;
+  const url = `http://localhost:${server.address().port}/`;
   console.log(`Legend of Myria Beta · ${url}`);
   if (process.argv.includes('--open')) {
     import('node:child_process').then(({ spawn }) => {
-      const opener = spawn('open', [`http://localhost:${server.address().port}/`], { stdio: 'ignore' });
+      const [program,...args]=process.platform==='win32'?['cmd','/c','start','',url]:
+        [process.platform==='darwin'?'open':'xdg-open',url];
+      const opener = spawn(program,args,{stdio:'ignore'});
       opener.on('error', () => console.log(`Open ${url} in your browser.`));
     });
   }

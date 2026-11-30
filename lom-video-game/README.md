@@ -6,6 +6,8 @@ The player-facing version starts at **Beta 1.0**. Increment the second number fo
 
 ## GitHub checkout
 
+For a complete offline copy, download **Legend-of-Myria-Local.zip** from the [latest game release](https://github.com/tanisp/legendofmyria/releases/latest). Extract it, then use the included launcher or run `node server.mjs` with Node.js 22 or newer. Use [http://localhost:8787/](http://localhost:8787/) to play. The ZIP includes the art and rulebook, and the source archive on GitHub is the checkout described below.
+
 Run `node --test` from `lom-video-game/` to verify the game engine and online room service. The checkout includes the browser code, generated game data, web artwork, and rulebook. For a fully illustrated local game or web package, point the server or packager at the original Legend of Myria asset workspace.
 
 ```sh
@@ -28,6 +30,18 @@ This build uses the 160-card Main Deck, 64 Core tiers, four starter ability desi
 The local server also serves the landing page at `/lom/` and the game at `/lom/game/`. The root and mounted game URLs share the same browser save on a given origin. For an Apache staging build, run `node tools/package-web.mjs /tmp/myria-web-staging` with a new output directory. The generated `lom/` directory contains the landing page, game, rendered rulebook, and public assets. Stage those two routes alongside the existing Studio route. Deploying the game does not require copying the Studio checkout, its accounts, or its artwork library.
 
 The static package supports local play. Build with `--public` for the website to disable local Undo and Debug. Enable the room service to expose Online Co-op.
+
+## Refreshing the downloadable release
+
+Run this after updating the game artwork, rules, or code. The packager reads the current asset files from the original workspace and includes the current rulebook. For new or relocated exports, regenerate the catalog first. Replace the tracked `public/art/` images too when changing a board, combat half-hex, or backdrop the game uses from that directory.
+
+```sh
+MYRIA_ASSET_ROOT="/path/to/Legend of Myria" node tools/package-download.mjs
+```
+
+The maintainer command uses `zip` and `unzip`. Add `--optimize` with the `sharp` Node package installed to make a smaller WebP archive. A local Sharp installation can instead be supplied with `MYRIA_SHARP_MODULE=/absolute/path/to/sharp`. The player only needs Node.js and a browser.
+
+After pushing the matching `video-game-beta-<version>` Git tag, run the same command with `--publish` and an authenticated GitHub CLI. It creates the release if needed and attaches the ZIP and SHA-256 checksum. Running it again on the same version refreshes both attachments. Each new beta tag can have its own download.
 
 ## Tabletop source and effects
 

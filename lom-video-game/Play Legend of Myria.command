@@ -11,7 +11,7 @@ if [[ -z "$myria_node" ]]; then
   read -r '?Press Return to close.'
   exit 1
 fi
-if curl --silent --fail --max-time 2 http://127.0.0.1:8787/ | grep -q '<title>Legend of Myria · Playable Beta</title>'; then
+if [[ ! -f download-assets.json ]] && curl --silent --fail --max-time 2 http://127.0.0.1:8787/ | grep -q '<title>Legend of Myria · Playable Beta</title>'; then
   exec open 'http://localhost:8787/'
 fi
 exec "$myria_node" server.mjs 8787 --open
