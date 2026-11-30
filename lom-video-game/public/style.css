@@ -88,13 +88,19 @@ small { font-size: .77rem; }
 .title-copy h1 em { color: #edc292; font-weight: 500; }
 .title-copy h1.title-logo { margin:.45rem 0 .2rem -7%; width:min(107%,650px); }
 .title-logo img { height:auto; max-height:32dvh; object-fit:contain; object-position:left; }
-.title-logo + .title-prose { margin-top:.4rem; }
+.title-subtitle { color:var(--ink); font-size:clamp(1.15rem,2vw,1.55rem); font-weight:600; margin:.4rem 0 .85rem; }
+.title-account {
+  position:absolute; z-index:1; inset:clamp(.6rem,2vw,1.2rem) clamp(.8rem,4vw,2rem) auto auto;
+  display:flex; align-items:center; gap:.6rem; max-width:calc(100% - 1.6rem);
+  padding:.3rem .35rem .3rem .7rem; border:1px solid var(--line); border-radius:8px; background:var(--top-background);
+}
+.title-account span { color:var(--ink); overflow-wrap:anywhere; font-size:.85rem; }
+.title-account .btn { flex:none; white-space:nowrap; min-height:36px; }
+.title-actions .online-entry { border-color:var(--control-edge); background:var(--control-active); }
 .title-prose { width: min(380px, 96%); font-size: clamp(.9rem, 1.6vw, 1.17rem); line-height: 1.5; color:var(--ink); margin: 2rem 0 1rem; }
 .title-actions { display: grid; gap: .55rem; width: min(285px, 100%); padding-top: .55rem; }
 .title-actions .btn { min-height: 47px; justify-content: space-between; text-align: left; }
 .title-actions small { font-weight: 450; color: var(--muted); }
-.title-side { position: fixed; bottom: 2rem; right: 5vw; font-family: var(--serif); color: #f3d6ab; text-shadow: 0 1px 8px black; }
-.title-side span { color: var(--gold); padding-right: .4rem; }
 .result h1 { font-size: clamp(3rem, 7.3vw, 7rem); line-height: .89; }
 
 .top { background:var(--top-background); border-bottom:1px solid var(--line); backdrop-filter:blur(10px); position:relative; z-index:2; }
@@ -306,9 +312,9 @@ dialog::backdrop { background:#080a10b3; }
 @media (max-width: 680px) {
   .shell, .notice { width: calc(100% - 1rem); }
   .top-inner { gap: .35rem; }
-  .top-context, .title-side { display: none; }
+  .top-context { display: none; }
   #app.title-backdrop { background-position:center,center,55% center; }
-  .title-copy { padding: 2rem 0; }
+  .title-copy { padding: 4.8rem 0 1.2rem; }
   .title-copy h1 { font-size: clamp(3.2rem, 12vw, 7rem); }
   .hero-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
   .portrait-art { height: 155px; }
@@ -1001,19 +1007,21 @@ body:has(.adventure-viewport) { overflow:hidden; }
 .hero-settings legend { padding:0; font-size:.75rem; }
 .adventure-viewport > .result .title-copy { padding-block:1rem; }
 @media (max-height:520px) {
-  .title-screen .title-copy { padding-block:.5rem; }
+  .title-screen .title-copy { padding-block:3.9rem .5rem; }
+  .title-screen .title-logo img { max-height:25dvh; }
   .title-screen h1 { font-size:clamp(2.55rem,min(10vw,16dvh),5rem); }
-  .title-screen .title-prose { margin-block:.9rem .45rem; }
+  .title-subtitle { margin-block:.35rem; }
   .title-screen .title-actions { gap:.32rem; }
   .title-screen .title-actions .btn { min-height:38px; padding-block:.32rem; }
-  .title-screen .title-side { bottom:.6rem; }
 }
 
 .online-lobby { min-height:calc(100svh - 4rem); display:grid; justify-items:center; align-content:center; padding:2rem 1rem; }
 .online-panel { width:min(100%,34rem); padding:clamp(1rem,5vw,2rem); display:grid; gap:1rem; border:1px solid #737787; border-radius:14px; background:#252831f5; }
 .online-panel h1,.online-panel h2,.online-panel p { margin:0; }
-.online-panel form,.online-panel label { display:grid; gap:.5rem; }
-.online-panel input,.online-panel select { width:100%; font:inherit; padding:.65rem; border:1px solid #9297a5; border-radius:6px; background:#1b1e26; color:#fff; }
+.online-panel form,.online-panel label,.account-dialog form,.account-dialog label { display:grid; gap:.5rem; }
+.online-panel input,.online-panel select,.account-dialog input { width:100%; font:inherit; padding:.65rem; border:1px solid #9297a5; border-radius:6px; background:#1b1e26; color:#fff; }
+.account-dialog form { gap:.8rem; }
+.account-dialog [role=alert] { color:var(--danger); }
 .online-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; }
 .online-players,.online-rooms { list-style:none; padding:0; margin:0; display:grid; gap:.5rem; }
 .online-players li { min-height:3.5rem; padding:.45rem; display:flex; gap:.65rem; align-items:center; border:1px solid #626675; border-radius:7px; }

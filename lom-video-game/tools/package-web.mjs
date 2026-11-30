@@ -1,4 +1,4 @@
-import { copyFile, cp, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
 import { assetURLs, lomRoot } from '../assets.mjs';
 import { renderRulebook } from '../rulebook.mjs';
@@ -37,6 +37,6 @@ await writeFile(resolve(game,'.htaccess'),[
   'RewriteEngine On',
   'RewriteRule ^rulebook$ rulebook.html [END]',
   ...rewriteAssets,
-  ''
+  await readFile(new URL('../site/game-cache.conf',import.meta.url),'utf8')
 ].join('\n'));
 console.log(`Packaged the landing page and local-play beta in ${landing}`);

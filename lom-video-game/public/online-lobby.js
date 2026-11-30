@@ -1,8 +1,11 @@
 export async function onlineRequest(path, data) {
   const url=new URL('./api/online/'+path,import.meta.url);
-  const response=await fetch(url,data===undefined ? {} : {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+  const options={cache:'no-store'};
+  if (data!==undefined) Object.assign(options,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
   });
+  if (path==='session'&&data===undefined) options.signal=AbortSignal.timeout(12000);
+  const response=await fetch(url,options);
   if (response.status===204) return null;
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('Online rooms are unavailable on this server.');
@@ -12,17 +15,39 @@ export async function onlineRequest(path, data) {
   return result;
 }
 
-export function lobbyMarkup({user,room,rooms,invite,button,escape,heroes,heroPortrait}) {
+const hostedGame='https://tanisperez.com/lom/game/';
+
+export function onlineConnection({connection,invite,button,escape}) {
+  if (connection==='checking') return '<p class="sub" role="status">Connecting to Online Co-op…</p>';
+  const onHostedGame=location.origin===new URL(hostedGame).origin;
+  const hostedLobby=new URL(hostedGame);
+  if (invite) hostedLobby.searchParams.set('room',invite);
+  else hostedLobby.searchParams.set('online','1');
+  return `<p class="sub" role="status">${onHostedGame?'Online Co-op could not connect.':'This game instance has no online connection.'}</p>
+    <div class="online-actions">${onHostedGame
+      ?button('Try Again','online-retry',{css:'primary'})
+      :`<a class="btn primary" href="${escape(hostedLobby.href)}">Open Online Co-op on tanisperez.com</a>`}</div>`;
+}
+
+export function signInForm(autofocus=false) {
+  return `<form data-online-form="session">
+    <label>Username <input name="username" autocomplete="username" maxlength="150" required ${autofocus?'autofocus':''}></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+    <div class="online-actions"><button class="btn primary" name="mode" value="login">Sign In</button>
+    <button class="btn" name="mode" value="register">Create Account</button></div>
+  </form>`;
+}
+
+export function lobbyMarkup({connection,user,room,rooms,invite,button,escape,heroes,heroPortrait}) {
   const title=room?'Online Room':'Online Co-op';
   const header=`<h1 tabindex="-1">${title}</h1>`;
+  if (connection!=='ready') return `<main class="shell online-lobby"><section class="online-panel">${header}
+    ${onlineConnection({connection,invite,button,escape})}
+    ${button('Back','menu',{css:'quiet'})}
+  </section></main>`;
   if (!user) return `<main class="shell online-lobby"><section class="online-panel">${header}
-    ${invite?'<p>Sign in to join the invited room.</p>':''}
-    <form data-online-form="session">
-      <label>Username <input name="username" autocomplete="username" maxlength="150" required></label>
-      <label>Password <input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
-      <div class="online-actions"><button class="btn primary" name="mode" value="login">Sign In</button>
-      <button class="btn" name="mode" value="register">Create Account</button></div>
-    </form>
+    <p class="sub">${invite?'Sign in to join the invited room.':'Sign in to create or join a room for 2–6 players.'}</p>
+    ${signInForm()}
     ${button('Back','menu',{css:'quiet'})}
   </section></main>`;
   if (!room) return `<main class="shell online-lobby"><section class="online-panel">${header}

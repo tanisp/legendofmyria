@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.38', notes:['The game menu has a top-right account control and a permanent Online Co-op button. Local copies can open the hosted lobby from that button.']},
   {version:'1.37', notes:['Sign in from the Legend of Myria landing page. Existing Studio accounts can use the same login for Studio and online play. Player accounts can create and join online rooms.']},
   {version:'1.36', notes:['Online co-op supports accounts and private invite rooms for two to six players when connected to the room service. Each player controls their own hero and the party ends its turn once every active hero is ready.']},
   {version:'1.35', notes:['The website beta supports solo and shared-device play. Undo and Debug are available in the local development build.']},
