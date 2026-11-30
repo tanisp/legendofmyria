@@ -1206,6 +1206,11 @@ body:has(.adventure-viewport) { overflow:hidden; }
   .reward-pair-preview { display:none; }
 }
 @media (max-width:850px) and (orientation:portrait) {
+  .reward-draft-layout { grid-template: "draft" minmax(0,1fr) / minmax(0,1fr); }
+  .reward-pair-preview { display:none; }
+  .reward-draft-frame { width:min(100%,calc(100cqh * 322 / 302)); min-width:0; }
+  .reward-drop { inset:calc(130 / 302 * 100%) 2% auto; block-size:calc(46 / 302 * 100%); }
+
   .top .top-inner {
     display:grid; grid-template:"brand controls controls" auto "phase phase timer" auto / auto minmax(0,1fr) auto;
     align-items:center; justify-content:stretch; gap:0 .25rem; padding:.12rem .3rem;

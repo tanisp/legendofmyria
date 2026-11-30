@@ -1,18 +1,18 @@
 import { debugPanel } from './debug-panel.js';
 import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.53';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.53';
-import { patchNotes } from './patch-notes.js?v=1.53';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.53';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.53';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.53';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.54';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.54';
+import { patchNotes } from './patch-notes.js?v=1.54';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.54';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.54';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.54';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.53';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.54';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.53';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.54';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;

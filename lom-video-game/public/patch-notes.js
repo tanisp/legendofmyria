@@ -1,4 +1,7 @@
 export const patchNotes = [
+  {version:'1.54', notes:[
+    'Portrait Rewards shows all six pairs in each row without sideways scrolling. Drag a pair into the wide center gap to select or deselect it.'
+  ]},
   {version:'1.53', notes:[
     'The portrait toolbar keeps Legend of Myria at the top left with its controls on one row.',
     'The Rewards drop zone spans nearly the full width and height of the gap between the pairs.'
