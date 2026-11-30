@@ -1,15 +1,15 @@
 import { debugPanel } from './debug-panel.js';
 import { developerTools } from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.47';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.47';
-import { patchNotes } from './patch-notes.js?v=1.47';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.48';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.48';
+import { patchNotes } from './patch-notes.js?v=1.48';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.47';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.48';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.47';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js?v=1.48';
 
 const root = document.querySelector('#app');
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
@@ -460,18 +460,17 @@ function artButton(item, action = 'inspect-art', options = {}) {
     css:`art-button ${options.discountedCost === undefined?'':'discounted-card'} ${options.css ?? ''}`
   });
 }
-function resourceFace(item,identity,{spent,activation,downgradeIndex}) {
-  const canDowngrade = downgradeIndex!==undefined;
-  return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${canDowngrade?'three-actions':''}" data-resource-card="${identity}"
+function resourceFace(item,identity,{spent,activation,bottomAction}) {
+  return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${bottomAction?'three-actions':''}" data-resource-card="${identity}"
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
-    ${button(artImage(item)+(canDowngrade?'<span class="inspect-zone" aria-hidden="true">Inspect</span>':''),'inspect-art',{
+    ${button(artImage(item)+(bottomAction?'<span class="inspect-zone" aria-hidden="true">Inspect</span>':''),'inspect-art',{
       value:item.image,css:'art-button resource-inspect',label:'Inspect '+item.name+(spent?' · Spent':''),keyshortcuts:activation?'A':undefined
     })}
-    ${activation||canDowngrade?button('Activate','activate-resource',{
+    ${activation||bottomAction?button('Activate','activate-resource',{
       css:'resource-action activation-zone',label:'Activate '+item.name,disabled:!activation
     }):''}
-    ${canDowngrade?button('Downgrade','downgrade',{
-      css:'resource-action downgrade-zone',label:'Downgrade '+item.name,value:downgradeIndex
+    ${bottomAction?button(bottomAction.label,bottomAction.action,{
+      css:'resource-action bottom-zone',label:bottomAction.label+' '+item.name,value:bottomAction.index,disabled:bottomAction.disabled
     }):''}
   </div></div>`;
 }
@@ -880,11 +879,14 @@ function battlefield() {
               const relic = relics[source.id];
               const item = energyArt(source.id,source.upgraded);
               const ready = source.ready&&!battle.prompt;
+              const bottomAction = relic?.loss
+                ? {action:'lose-relic',label:'Lose',index,disabled:Boolean(battle.prompt)}
+                : canDowngradeHeroicEnergy(source)&&!battle.prompt
+                  ? {action:'downgrade',label:'Downgrade',index}
+                  : null;
               return `<div class="resource-stack">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
-                spent:!source.ready,activation:ready?{type:'activate',index}:null,
-                downgradeIndex:canDowngradeHeroicEnergy(source)&&!battle.prompt?index:undefined
-              })}
-                ${relic?.loss?`<div class="resource-tools">${button('Lose','lose-relic',{value:index,css:'quiet',disabled:Boolean(battle.prompt)})}</div>`:''}</div>`;
+                spent:!source.ready,activation:ready?{type:'activate',index}:null,bottomAction
+              })}</div>`;
             }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`}
         </section>
         ${inPlay.length?`<section class="combat-resources play-area" style="${stripWeight(Math.min(3,inPlay.length))}" aria-label="In Play">
@@ -1733,7 +1735,7 @@ root.addEventListener('pointerdown',event=>{
   suppressDragClick = false;
   backdropPress = outsideDialog(event,event.target) ? event.target : null;
   if (activeDrag || panel || root.querySelector('#card-preview:popover-open') || event.button!==0 || !event.isPrimary ||
-      event.target.closest('[data-act="downgrade"]')) return;
+      event.target.closest('.bottom-zone')) return;
   const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-hero],[data-drag-activate]');
   if (!control) return;
   const hero = control.hasAttribute('data-drag-hero') ? Number(control.dataset.val) : null;

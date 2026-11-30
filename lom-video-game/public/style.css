@@ -669,9 +669,6 @@ body:has(.combat-viewport) { overflow:hidden; }
 }
 .battlefield .hand-card { grid-template-rows:minmax(0,1fr); min-height:0; }
 .btn.hand-card.unplayable { opacity:.85; }
-.resource-tools .btn {
-  padding:.05rem .2rem; min-height:20px; font-size:.65rem; line-height:1.05;
-}
 .combat-resources {
   min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr);
   padding:.18rem .25rem; border-left:1px solid var(--line);
@@ -681,7 +678,6 @@ body:has(.combat-viewport) { overflow:hidden; }
 .energy-area { grid-template-rows:minmax(0,1fr); }
 .energy-count { flex:none; min-width:1.25em; padding:.08em .22em; border-radius:5px; border:1px solid #7da478; background:#263c2b; color:#eeffeb; font-weight:750; text-align:center; }
 .energy-area:has(.combat-choice) { min-width:min(39%,240px); }
-.resource-tools { display:flex; flex-wrap:wrap; justify-content:center; }
 .battlefield .piles { flex:none; flex-wrap:nowrap; margin:0; gap:.28rem; font-size:clamp(.61rem,1vw,.78rem); white-space:nowrap; }
 .battlefield .piles img { height:16px; width:12px; }
 .battlefield .piles .btn { min-height:23px; padding:.08rem .35rem; font-size:inherit; }
@@ -864,17 +860,20 @@ body:has(.combat-viewport) { overflow:hidden; }
 .resource-card.spent .resource-inspect img { width:min(calc(100cqw * 5 / 7),100cqh); rotate:90deg; opacity:.88; }
 .resource-card .resource-action, .resource-card .inspect-zone {
   position:absolute; inset-inline:0; display:grid; place-items:center; min-height:0;
-  border:1px solid var(--primary); border-radius:0 0 4px 4px; background:var(--control); color:var(--ink); text-shadow:0 1px 3px #000;
+  border:1px solid var(--primary); border-radius:0 0 4px 4px;
+  background:color-mix(in srgb,var(--control) 68%,transparent); color:var(--ink); text-shadow:0 1px 3px #000;
   font-size:clamp(.54rem,1vw,.82rem); opacity:0; cursor:pointer;
 }
 .resource-card .activation-zone { inset-block:50% 0; }
 .resource-card.three-actions .inspect-zone { inset-block:0 66.6667%; border-radius:4px 4px 0 0; }
 .resource-card.three-actions .activation-zone { inset-block:33.3333% 33.3333%; border-radius:0; border-block:0; }
-.resource-card .downgrade-zone { inset-block:66.6667% 0; }
+.resource-card .bottom-zone { inset-block:66.6667% 0; }
 .resource-card:is(:hover,:focus-within) :is(.resource-action, .inspect-zone) { opacity:1; }
 .resource-card:is(:hover,:focus-within) .resource-action:disabled { opacity:.65; cursor:default; }
 .resource-card .resource-action:is(:hover,:focus-visible):not(:disabled),
-.resource-card .resource-inspect:is(:hover,:focus-visible) .inspect-zone { background:var(--control-hover); }
+.resource-card .resource-inspect:is(:hover,:focus-visible) .inspect-zone {
+  background:color-mix(in srgb,var(--control-hover) 75%,transparent);
+}
 @media (hover:none) {
   .resource-card :is(.resource-action,.inspect-zone) { opacity:1; }
   .resource-card .resource-action:disabled { opacity:.65; }
