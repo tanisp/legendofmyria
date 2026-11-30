@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.41', notes:['Offline saves and online adventures have separate Continue buttons. Confirm the play mode before opening setup.','Online lobbies grow as players join. Choose heroes and send invites on the same screen, then the host can Begin Adventure once everyone is Ready.','Hero selection shows the 2027 difficulty rules.']},
   {version:'1.40', notes:['Choose Online or Offline below the player count in Start Adventure. Join Adventure opens the invite screen.','Account Settings are available on the landing page and game menu. Developer accounts can manage the account directory.']},
   {version:'1.39', notes:['Each account has one reusable lobby. Hosts can close it before starting a run and reopen it later with the same invite link.']},
   {version:'1.38', notes:['The game menu has a top-right account control and a permanent Online Co-op button. Local copies can open the hosted lobby from that button.']},

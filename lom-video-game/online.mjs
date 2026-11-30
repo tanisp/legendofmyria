@@ -217,6 +217,12 @@ export function createOnlineService({directory,origin,developers='',developerPas
   }
   const isClosed = room => Boolean(room.closedAt || !room.run && hostLobby(room.seats[0].user)?.id!==room.id);
   const playerName=player=>playerAccount(player.user)?.displayName||player.name||player.user;
+  function lobbySeatReady(room,player) {
+    if (!player.id||player.unready) return false;
+    if (room.seats.length>2) return true;
+    return Object.hasOwn(heroes,player.mentor)&&
+      room.seats.every(other=>other.id!==player.mentor&&(other===player||other.mentor!==player.mentor));
+  }
   function answer(login,room=null) {
     const {user}=login, developer=isDeveloper(login);
     const seat=room?.seats.findIndex(player=>player.user===user);
@@ -230,8 +236,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       rooms:Object.values(data.rooms).filter(candidate=>!isClosed(candidate)&&candidate.seats.some(player=>player.user===user))
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
       room:room&&{
-        id:room.id,revision:room.revision,seat,capacity:room.capacity,ready:room.ready,undoAvailable:developer&&Boolean(room.previous),
-        players:room.seats.map(player=>({...player,user:playerName(player)})),run:project(room.run,seat,developer)
+        id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,undoAvailable:developer&&Boolean(room.previous),
+        players:room.seats.map(player=>({...player,user:playerName(player),confirmed:lobbySeatReady(room,player)})),run:project(room.run,seat,developer)
       }
     };
   }
@@ -339,7 +345,6 @@ export function createOnlineService({directory,origin,developers='',developerPas
         }
         const player=login.studio?{user,name:login.displayName||login.name}:{user};
         if (path==='/rooms') {
-          check(Number.isInteger(payload.capacity)&&payload.capacity>=2&&payload.capacity<=6,400,'Choose two to six players.');
           const hosted=hostLobby(user);
           const id=hosted?.id??randomBytes(9).toString('base64url');
           data.hostLobbies[user]=id;
@@ -360,12 +365,12 @@ export function createOnlineService({directory,origin,developers='',developerPas
             writeFileSync(archive+'.new',JSON.stringify({players:hosted.seats,run:hosted.run}),{mode:0o600});
             renameSync(archive+'.new',archive);
           }
-          const room={id,capacity:payload.capacity,seats:[player],revision:hosted?hosted.revision+1:0,ready:[],run:null};
+          const room={id,capacity:6,seats:[player],revision:hosted?hosted.revision+1:0,ready:[],run:null};
           data.rooms[id]=room;
           commit();
           return send(hosted?200:201,answer(login,room));
         }
-        const match=/^\/rooms\/([\w-]{12})\/(join|hero|start|close|action)$/.exec(path);
+        const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|close|action)$/.exec(path);
         check(match,404,'Room endpoint not found.');
         const [,id,operation]=match;
         if (operation==='join') limit('join:'+user,20,60000);
@@ -375,7 +380,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
         const seat=room.seats.findIndex(player=>player.user===user);
         if (operation==='join') {
           if (seat!==-1) return send(200,answer(login,room));
-          check(!room.run&&room.seats.length<room.capacity,409,'That room is full or has already started.');
+          check(!room.run,409,'This adventure has already started.');
+          check(room.seats.length<6,409,'This lobby has six players.');
           room.seats.push(player);
         } else {
           check(seat!==-1,403,'Join the room first.');
@@ -389,21 +395,35 @@ export function createOnlineService({directory,origin,developers='',developerPas
             commit();
             return send(200,answer(login));
           }
-          if (operation==='hero') {
+          if (operation==='leave') {
+            check(seat!==0,403,'The host can close the lobby.');
+            check(!room.run,409,'This adventure has already started.');
+            room.seats.splice(seat,1);
+            room.revision++;
+            commit();
+            return send(200,answer(login));
+          } else if (operation==='hero') {
             check(!room.run&&typeof payload.id==='string'&&Object.hasOwn(heroes,payload.id),400,'Choose an available hero.');
             const others=room.seats.filter((_,index)=>index!==seat);
-            const mentor=room.capacity===2?payload.mentor:null;
-            check(!others.some(player=>player.id===payload.id||player.mentor===payload.id),409,'Another player chose that hero or Heroic Energy.');
-            if (room.capacity===2) check(typeof mentor==='string'&&Object.hasOwn(heroes,mentor)&&mentor!==payload.id&&
+            const mentor=room.seats.length<=2?payload.mentor:null;
+            check(!others.some(player=>player.id===payload.id),409,'Another player chose that hero.');
+            if (room.seats.length<=2) check(typeof mentor==='string'&&Object.hasOwn(heroes,mentor)&&mentor!==payload.id&&
               !others.some(player=>player.id===mentor||player.mentor===mentor),409,'Choose a second Heroic Energy from an unplayed hero.');
             const modifiers=payload.modifiers??[];
             check(Array.isArray(modifiers)&&modifiers.length<=3&&modifiers.every(modifier=>['heroic','legendary','corrupted'].includes(modifier)),400,'Choose valid difficulty modifiers.');
-            Object.assign(room.seats[seat],{id:payload.id,mentor,modifiers});
+            for (const other of others) if (other.mentor===payload.id) other.mentor=null;
+            Object.assign(room.seats[seat],{id:payload.id,mentor,modifiers,unready:false});
+          } else if (operation==='unready') {
+            check(!room.run,409,'This adventure has already started.');
+            room.seats[seat].unready=true;
           } else if (operation==='start') {
-            check(seat===0,403,'Only the host can start the room.');
-            check(!room.run&&room.seats.length===room.capacity&&room.seats.every(player=>player.id),409,'Wait for every player to choose a hero.');
+            check(seat===0,403,'Only the host can begin the adventure.');
+            check(!room.run,409,'This adventure has already started.');
+            check(room.seats.every(player=>lobbySeatReady(room,player)),409,'Wait for every player to confirm their hero.');
             room.run=createRun(room.seats,randomBytes(4).readUInt32LE());
             room.run.elapsedMs=0;
+            room.run.startedAt=Date.now();
+            room.capacity=room.seats.length;
           } else {
             const candidate=structuredClone(room);
             try { act(candidate,seat,isDeveloper(login),payload.command); }

@@ -1,8 +1,8 @@
 import { debugPanel } from './debug-panel.js';
 import { developerTools } from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.40';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.40';
-import { patchNotes } from './patch-notes.js?v=1.40';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.41';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.41';
+import { patchNotes } from './patch-notes.js?v=1.41';
 import { debugPile } from './debug-rules.js';
 import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
@@ -21,11 +21,21 @@ const viewKey = 'myria-beta-view';
 function read(key, storage = 'localStorage') {
   try { return JSON.parse(window[storage].getItem(key)); } catch { return null; }
 }
-let state = read(saveKey);
+const offlineOwnerKey='myria-offline-owner';
+const legacySaveOwnerKey='myria-legacy-save-owner';
+let offlineOwner=read(offlineOwnerKey);
+const offlineSaveKey = owner => owner ? `${saveKey}:${owner}` : saveKey;
+function readOfflineSave(owner=offlineOwner) {
+  const saved=read(offlineSaveKey(owner));
+  if (saved?.version!==saveVersion) return null;
+  restoreLocationHealth(saved);
+  return saved;
+}
+let state = readOfflineSave();
 const onlineQuery = new URLSearchParams(location.search);
-const initialHostCount=Number(onlineQuery.get('host'));
+
 let accountMode='login';
-const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,hostingCapacity:initialHostCount>=2&&initialHostCount<=6&&Number.isInteger(initialHostCount)?initialHostCount:0,invite:onlineQuery.get('room')??'',busy:false};
+const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',busy:false};
 let onlineSessionRequest;
 const inRoom = () => Boolean(online.room?.run);
 const canDevelop = () => inRoom() ? online.user?.developer===true : developerTools;
@@ -33,8 +43,6 @@ const canLead = () => !inRoom() || online.room.seat===0;
 const isReady = () => inRoom() && online.room.ready.includes(activeHero);
 const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
 
-if (state?.version !== saveVersion) state = null;
-restoreLocationHealth(state);
 const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X'};
 const minPreviewSize = 80;
 const savedSettings = read(settingsKey) ?? {};
@@ -51,6 +59,7 @@ let pileHero = 0;
 let screen = 'menu';
 let setup = [];
 let playerCount = 1;
+let adventureMode=null;
 let setupSeat = 0;
 let deckHero = 0;
 let sharedDeck = 'main';
@@ -130,6 +139,7 @@ function versionButton(menu = false, tooltip) {
 function menu() {
   const resume = state && !['victory', 'defeat'].includes(state.phase);
   const place = state?.node ? encounters[state.node.encounter].name : 'Start';
+  const onlineSave=online.rooms.some(room=>!['victory','defeat'].includes(room.phase));
   const identity = online.user ? `Signed in as ${online.user.displayName||online.user.name}` :
     {ready:'Signed out',checking:'Checking account…',unavailable:'Account unavailable'}[online.connection];
   return `<main class="title-screen">
@@ -146,7 +156,8 @@ function menu() {
         <p class="title-subtitle">The Video Game</p>
         <div class="title-actions">
           ${button('Start Adventure ' + more, 'new', {css:'primary'})}
-          ${resume ? button(`Continue <small>${escape(place)} · ${screenName(state.phase)}</small>`, 'resume') : ''}
+          ${resume ? button(`Continue Offline <small>${escape(place)} · ${screenName(state.phase)}</small>`, 'resume') : ''}
+          ${onlineSave?button('Continue Online '+more,'online-resume'):''}
           ${button('Join Adventure '+more,'online-enter',{css:'online-entry'})}
           ${button('Rulebook', 'rulebook')}
           ${button('Settings', 'settings')}
@@ -163,16 +174,34 @@ function screenName(phase) {
 function playerCountScreen() {
   return `<main class="shell player-count">
     ${button('← Back','menu',{css:'quiet setup-back'})}
-    ${heading('How many players?')}
-    <div class="player-count-options" role="group" aria-label="Player count">${Array.from({length:6},(_,i)=>
-      button(String(i+1),'player-count',{value:i+1,pressed:i+1===playerCount,label:i===0?'1 player':`${i+1} players`})
-    ).join('')}</div>
+    ${heading('Start Adventure')}
     <div class="adventure-mode" role="group" aria-label="Play mode">
-      ${button('Offline','mode-offline',{proceed:true})}
-      ${button('Online','online-host',{disabled:playerCount<2})}
+      ${button('Offline','adventure-mode',{value:'offline',pressed:adventureMode==='offline'})}
+      ${button('Online','adventure-mode',{value:'online',pressed:adventureMode==='online'})}
     </div>
-    ${playerCount<2?'<p class="sub">Online play requires 2–6 players.</p>':''}
+    ${adventureMode==='offline'?`<h2>How many heroes?</h2>
+      <div class="player-count-options" role="group" aria-label="Number of heroes">${Array.from({length:6},(_,i)=>
+        button(String(i+1),'player-count',{value:i+1,pressed:i+1===playerCount,label:i===0?'1 hero':`${i+1} heroes`})
+      ).join('')}</div>`:''}
+    ${button('Confirm','confirm-adventure',{css:'primary',disabled:!adventureMode,proceed:true})}
   </main>`;
+}
+
+const difficultyRules = [
+  ['Normal','Start with 3 Basic Energy and play 2 Energy cards on the first turn of each combat. After a fight in which you exhausted, recover to 5 HP. The campfire heals you to full HP.'],
+  ['Heroic','After a fight in which you exhausted, recover to 1 HP. The campfire heals 5 HP.'],
+  ['Legendary','Start with 2 Basic Energy and play 1 Energy card on the first turn of each combat. While exhausted, skip Refresh and Energy, move one Energy card from play to your loss pile, then draw five cards.'],
+  ['Corrupted','Add one Corruption to your starting ability deck. After a fight in which you exhausted, clear Curses from that fight, then gain a Curse for the next combat.']
+];
+function lobbyRoster(room) {
+  return `<div class="lobby-roster">
+    <strong aria-label="${room.players.length} players joined">${room.players.length} / 6</strong>
+    <ul aria-label="Lobby players">${room.players.map((player,index)=>`<li>
+      <b>${escape(player.user)}${index===0?' · Host':''}</b>
+      <small>${player.id?escape(heroes[player.id].name)+' · ':''}${player.confirmed?'Ready':'Choosing'}</small>
+    </li>`).join('')}</ul>
+    ${button('Copy Invite Link','online-invite')}
+  </div>`;
 }
 
 function setupFaces(heading, faces, style, energy = false) {
@@ -192,18 +221,22 @@ function setupScreen() {
   const hero = entry && heroes[entry.id];
   const mentor = entry?.mentor && heroes[entry.mentor];
   const core = entry?startingLoadout(entry,playerCount).core:[];
+  const lobby=online.room;
+  const confirmed=lobby?.players[lobby.seat]?.confirmed;
+  const canBegin=lobby?.seat===0&&lobby.players.every(player=>player.confirmed);
   const incomplete = setup.findIndex(choice=>!choice || playerCount<=2&&!choice.mentor);
-  return `<main class="shell setup">
-    <div class="setup-heading">${heading(playerCount===1||online.room?'Choose your hero':`Choose Player ${setupSeat+1}’s hero`)}
+  return `<main class="shell setup ${lobby?'lobby-setup':''}">
+    <div class="setup-heading">${heading(lobby?'Online Lobby':playerCount===1?'Choose your hero':`Choose Player ${setupSeat+1}’s hero`)}
       ${playerCount>1&&!online.room?`<div class="local-seats" role="group" aria-label="Players">${setup.map((choice,index)=>button(
         escape(choice?heroes[choice.id].name:`Player ${index+1}`),'setup-seat',{
           value:index,pressed:index===setupSeat,label:`Player ${index+1}${choice?' · '+heroes[choice.id].name:''}`
         })).join('')}</div>`:''}
-      ${button('Random Hero','random-hero',{css:'quiet'})}</div>
+      ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed})}</div>
+    ${lobby?lobbyRoster(lobby):''}
     <div class="hero-line" aria-label="Eight heroes">${Object.entries(heroes).map(([id,profile],index)=>
       button(`<span class="hero-number">${index+1}</span>${heroPortrait(id)}<strong>${profile.name}</strong>`,
         'hero',{value:id,pressed:entry?.id===id,css:'hero-tile',
-          disabled:setup.some((choice,seat)=>seat!==setupSeat&&(choice?.id===id||online.room&&choice?.mentor===id)),label:`Choose ${profile.name}`})
+          disabled:confirmed||setup.some((choice,seat)=>seat!==setupSeat&&choice?.id===id),label:`Choose ${profile.name}`})
     ).join('')}</div>
     ${hero?`<div class="hero-preview ${playerCount>2?'single-heroic':''}">
       <div class="hero-loadout">
@@ -214,7 +247,8 @@ function setupScreen() {
         <div class="hero-settings">
           <fieldset><legend>Difficulty ${entry.modifiers.length?'':'· Normal'}</legend><div class="difficulty-controls">
             ${['Heroic','Legendary','Corrupted'].map(name=>
-            `<label><input type="checkbox" data-field="modifier" data-index="${setupSeat}" value="${name.toLowerCase()}" ${entry.modifiers.includes(name.toLowerCase())?'checked':''}>${name}</label>`).join('')}</div></fieldset>
+            `<label><input type="checkbox" data-field="modifier" data-index="${setupSeat}" value="${name.toLowerCase()}" ${entry.modifiers.includes(name.toLowerCase())?'checked':''} ${confirmed?'disabled':''}>${name}</label>`).join('')}</div></fieldset>
+          <dl class="difficulty-rules">${difficultyRules.map(([name,text])=>`<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl>
         </div>
       </div>
       <div class="hero-loadout-faces">
@@ -225,7 +259,7 @@ function setupScreen() {
         <h3 id="mentor-title">Second Heroic Energy</h3>
         <div class="setup-face-row mentor-faces">
           ${mentorChoices(setupSeat).map(id=>artButton(energyArt(id),'choose-mentor',{
-            value:id,pressed:entry.mentor===id,css:'mentor-card',label:`Choose ${heroes[id].name} Heroic Energy`
+            value:id,pressed:entry.mentor===id,disabled:confirmed,css:'mentor-card',label:`Choose ${heroes[id].name} Heroic Energy`
           })).join('')}
           ${mentor?`<div class="mentor-upgrade"><small>Upgraded</small>${artButton(energyArt(entry.mentor,true),'inspect-art',{
             label:`Inspect ${mentor.name} Heroic Energy · Upgraded`
@@ -233,11 +267,15 @@ function setupScreen() {
         </div>
       </section>`:''}
     </div>`:'<div></div>'}
-    <div class="setup-footer">${button('Back',online.room?'online-back':'choose-players',{css:'quiet'})}
+    <div class="setup-footer">${button(lobby?'Main Menu':'Back',lobby?'menu':'choose-players',{css:'quiet'})}
+      ${lobby?lobby.seat===0?button('Close Lobby','online-confirm-close',{css:'quiet'}):
+        button('Leave Lobby','online-leave',{css:'quiet'}):''}
       ${entry?button('Starting Decks','deck',{css:'quiet'}):''}
-      ${online.room?button('Confirm Hero','online-confirm-hero',{css:'primary',disabled:!entry||playerCount===2&&!mentor,proceed:true}):incomplete!==-1&&incomplete!==setupSeat&&entry&&(playerCount>2||mentor)
+      ${lobby?`${confirmed?button('Unready','online-unready',{css:'quiet'}):''}
+        ${canBegin?button('Begin Adventure','online-start',{css:'primary',proceed:true}):
+          button(confirmed?'Ready ✓':'Ready','online-confirm-hero',{css:'primary',disabled:confirmed||!entry||playerCount<=2&&!mentor,proceed:true})}`:incomplete!==-1&&incomplete!==setupSeat&&entry&&(playerCount>2||mentor)
         ?button(`Set Up Player ${incomplete+1} `+more,'setup-seat',{value:incomplete,css:'primary',proceed:true})
-        :button('Start Run '+more,'begin',{css:'primary',disabled:incomplete!==-1,proceed:true})}</div>
+        :button('Begin Adventure '+more,'begin',{css:'primary',disabled:incomplete!==-1,proceed:true})}</div>
   </main>`;
 }
 
@@ -1112,7 +1150,7 @@ function render(options = {}) {
 function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
-      screen,room:online.room?.id,hostingCapacity:online.hostingCapacity,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
+      screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
       deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode
     }));
   } catch {}
@@ -1127,6 +1165,7 @@ function restoreView() {
   if (view.room) return;
   if (['players','setup'].includes(view.screen)) {
     screen = view.screen;
+    adventureMode=['offline','online'].includes(view.adventureMode)?view.adventureMode:(view.screen==='setup'?'offline':null);
     playerCount=Number.isInteger(view.playerCount)&&heroSlots(view.playerCount)?.length?view.playerCount:1;
     setupSeat=Number.isInteger(view.setupSeat)&&view.setupSeat>=0&&view.setupSeat<playerCount?view.setupSeat:0;
     setup = Array.from({length:playerCount},(_,seat)=>{
@@ -1139,8 +1178,9 @@ function restoreView() {
   if (view.screen==='run' && state) screen = 'run';
   if (view.screen==='online') {
     screen = 'online';
-    if (!onlineQuery.has('host')&&Number.isInteger(view.hostingCapacity)&&view.hostingCapacity>=2&&view.hostingCapacity<=6) {
-      online.hostingCapacity=view.hostingCapacity;
+    if (!onlineQuery.has('online')) {
+      online.hosting ||= Boolean(view.hosting||view.hostingCapacity);
+      online.resuming=Boolean(view.resuming);
     }
   }
   if (view.panel==='patch-notes') {
@@ -1177,10 +1217,10 @@ function restoreView() {
 function persist() {
   checkpointRunClock();
   if (inRoom()) {
-    try { sessionStorage.setItem('myria-clock-'+online.room.id,String(state.elapsedMs)); } catch {}
+    try { sessionStorage.setItem(onlineClockKey(online.room),String(state.elapsedMs)); } catch {}
     return;
   }
-  try { localStorage.setItem(saveKey, JSON.stringify(state)); saveIssue = false; }
+  try { localStorage.setItem(offlineSaveKey(offlineOwner), JSON.stringify(state)); saveIssue = false; }
   catch { saveIssue = true; }
 }
 
@@ -1440,7 +1480,8 @@ root.addEventListener('click', event => {
       if (online.room) leaveRoomView();
       if (screen==='online') {
         online.invite='';
-        online.hostingCapacity=0;
+        online.hosting=false;
+        online.resuming=false;
         const url=new URL(location.href);
         url.searchParams.delete('online');
         url.searchParams.delete('host');
@@ -1452,19 +1493,22 @@ root.addEventListener('click', event => {
     }
     if (act==='new') {
       setup=[];
+      adventureMode=null;
       playerCount=1;
       setupSeat=0;
       screen='players';
       panel=null;
       return render({focusHeading:true});
     }
+    if (act==='adventure-mode') { adventureMode=val; return render(); }
     if (act==='player-count') {
       playerCount=Number(val);
       if (setup.length!==playerCount) { setup=[]; setupSeat=0; }
       return render();
     }
-    if (act==='mode-offline'||act==='new-confirm') {
-      if (act==='mode-offline'&&state&&!['victory','defeat'].includes(state.phase)) {
+    if (act==='confirm-adventure'&&adventureMode==='online') return onlineClick('online-host');
+    if (act==='confirm-adventure'||act==='new-confirm') {
+      if (act==='confirm-adventure'&&state&&!['victory','defeat'].includes(state.phase)) {
         panel='replace';
         return render();
       }
@@ -1569,7 +1613,7 @@ root.addEventListener('click', event => {
     if (act === 'dismiss') return render();
     if (act === 'hero' || act === 'random-hero') {
       const random = act==='random-hero';
-      const available = Object.keys(heroes).filter(id=>!setup.some((entry,index)=>index!==setupSeat&&(entry?.id===id||online.room&&entry?.mentor===id)));
+      const available = Object.keys(heroes).filter(id=>!setup.some((entry,index)=>index!==setupSeat&&entry?.id===id));
       const unreserved=available.filter(id=>!setup.some((entry,index)=>index!==setupSeat&&entry?.mentor===id));
       const heroIds=unreserved.length?unreserved:available;
       const id = random?heroIds[Math.floor(Math.random()*heroIds.length)]:val;
@@ -1909,15 +1953,35 @@ function leaveRoomView() {
   if (inRoom()) persist();
   delete online.room;
   clearTimeout(roomPollTimer);
-  state=read(saveKey);
-  if (state?.version!==saveVersion) state=null;
-  restoreLocationHealth(state);
+  state=readOfflineSave();
   const url=new URL(location.href);
   url.searchParams.delete('room');
   history.replaceState(null,'',url);
 }
 
+function setOfflineAccount(user) {
+  const owner=user?`${user.studio?'studio':'player'}:${user.name}`:null;
+  if (owner===offlineOwner) return;
+  const viewingOfflineRun=screen==='run'&&!inRoom();
+  if (viewingOfflineRun) { pauseRunClock(); persist(); }
+  const legacy=readOfflineSave(null);
+  const adopt=owner&&!offlineOwner&&!read(legacySaveOwnerKey)&&!readOfflineSave(owner)&&legacy;
+  offlineOwner=owner;
+  try {
+    localStorage.setItem(offlineOwnerKey,JSON.stringify(owner));
+    if (adopt) {
+      localStorage.setItem(offlineSaveKey(owner),JSON.stringify(legacy));
+      localStorage.setItem(legacySaveOwnerKey,JSON.stringify(owner));
+    }
+  } catch {}
+  if (!inRoom()) state=readOfflineSave()??(adopt?legacy:null);
+  if (viewingOfflineRun&&(!adopt||!state)) { screen='menu'; panel=null; }
+}
+
+const onlineClockKey=room=>`myria-clock-${room.id}${room.run?.startedAt?`:${room.run.startedAt}`:''}`;
+
 function receiveRoom(snapshot,{force=false}={}) {
+  setOfflineAccount(snapshot.user);
   online.user=snapshot.user;
   online.rooms=snapshot.rooms??[];
   online.hostLobby=snapshot.hostLobby??null;
@@ -1934,16 +1998,21 @@ function receiveRoom(snapshot,{force=false}={}) {
   url.searchParams.set('room',room.id);
   history.replaceState(null,'',url);
   if (!room.run) {
-    if (screen==='setup'&&!force) {
-      room.players.forEach((choice,index)=>{ if (index!==setupSeat) setup[index]=choice.id?structuredClone(choice):null; });
+    const editable=screen==='setup'&&old?.id===room.id&&!force&&!old.players[old.seat]?.confirmed;
+    const draft=editable?setup[setupSeat]:null;
+    setupSeat=room.seat;
+    playerCount=room.players.length;
+    setup=room.players.map(player=>player.id?{id:player.id,mentor:player.mentor,modifiers:[...(player.modifiers??[])]}:null);
+    if (draft&&!room.players[setupSeat].confirmed&&!setup.some((choice,index)=>index!==setupSeat&&choice?.id===draft.id)) {
+      setup[setupSeat]=draft;
+      if (!mentorChoices(setupSeat).includes(draft.mentor)) draft.mentor=null;
     }
-    if (screen!=='setup'||force) {
-      screen='online';
-      render({focusHeading:force});
-    }
+    const first=screen!=='setup';
+    screen='setup';
+    render({focusHeading:first});
     return;
   }
-  const first=!old?.run||old.id!==room.id;
+  const first=!old?.run||old.id!==room.id||old.run.startedAt!==room.run.startedAt;
   const previous=first?null:state;
   if (first) {
     pauseRunClock();
@@ -1951,7 +2020,7 @@ function receiveRoom(snapshot,{force=false}={}) {
     undoHistory.length=0;
   }
   state=room.run;
-  state.elapsedMs=previous?.elapsedMs??(Number(sessionStorage.getItem('myria-clock-'+room.id))||0);
+  state.elapsedMs=previous?.elapsedMs??(Number(sessionStorage.getItem(onlineClockKey(room)))||0);
   activeHero=room.seat;
   screen='run';
   const jump=first||phase!==state.phase;
@@ -1995,6 +2064,7 @@ function scheduleRoomPoll() {
         showClosedLobby(problem.status===410?problem.message:'This lobby was reset. Join again to play.');
       } else if (problem.status===401 && online.room?.id===id) {
         leaveRoomView();
+        setOfflineAccount(null);
         online.user=null;
         online.invite=id;
         screen='online';
@@ -2047,13 +2117,14 @@ function changeRoom(operation,payload={}) {
         String(previous.run?.reward?.picks[previous.seat])===String(current.run?.reward?.picks[current.seat]);
       const sameTurn=kind==='end'&&previous.run?.combat?.round===current.run?.combat?.round&&
         previous.ready.includes(previous.seat)===current.ready.includes(current.seat);
-      if (!samePhase||(!picksUnchanged&&!sameTurn)||current.revision===revision) throw problem;
+      const lobbyReady=operation==='hero'&&!current.run;
+      if (!samePhase||(!picksUnchanged&&!sameTurn&&!lobbyReady)||current.revision===revision) throw problem;
       next=await submit(current.revision);
     }
     if (online.room?.id!==id) return;
-    if (operation==='close') {
+    if (operation==='close'||operation==='leave') {
       receiveRoom(next);
-      return showClosedLobby('Lobby closed.');
+      return showClosedLobby(operation==='close'?'Lobby closed.':'You left the lobby.');
     }
     if (payload.command?.type==='play') {
       chosenX.delete(payload.command.key);
@@ -2061,7 +2132,7 @@ function changeRoom(operation,payload={}) {
     }
     if (['cancel-card','undo'].includes(payload.command?.type)) clearPopup();
     if (payload.command?.type==='travel') panel=null;
-    receiveRoom(next,{force:operation!=='action'});
+    receiveRoom(next,{force:operation==='hero'||operation==='unready'});
   },{preserve:operation==='close'});
 }
 
@@ -2077,11 +2148,19 @@ function refreshOnlineSession() {
   return onlineSessionRequest;
 }
 
+const activeOnlineRooms = () => online.rooms.filter(room=>!['victory','defeat'].includes(room.phase));
+const openOnlineLobby = async () => receiveRoom(await onlineRequest('rooms',{}),{force:true});
+
 async function showOnlineConnection() {
   const status=refreshOnlineSession();
   render({focusHeading:true});
   await status;
-  if (screen==='online'||panel==='account') render({focusHeading:true});
+  if (screen!=='online'&&panel!=='account') return;
+  render({focusHeading:true});
+  if (panel||!online.user||online.connection!=='ready') return;
+  if (online.hosting) return onlineOperation(openOnlineLobby);
+  const rooms=activeOnlineRooms();
+  if (online.resuming&&rooms.length===1) return onlineClick('online-open',rooms[0].id);
 }
 
 function onlineClick(action,id) {
@@ -2091,16 +2170,18 @@ function onlineClick(action,id) {
     return online.connection==='ready'?render():showOnlineConnection();
   }
   if (action==='online-host') {
-    online.hostingCapacity=playerCount;
+    online.hosting=true;
+    online.resuming=false;
     online.invite='';
     screen='online';
     panel=null;
     return showOnlineConnection();
   }
   if (action==='online-retry') return showOnlineConnection();
-  if (action==='online-enter'||action==='online-rooms') {
+  if (action==='online-enter'||action==='online-resume') {
     if (online.room) leaveRoomView();
-    online.hostingCapacity=0;
+    online.hosting=false;
+    online.resuming=action==='online-resume';
     screen='online';
     panel=null;
     return showOnlineConnection();
@@ -2108,28 +2189,17 @@ function onlineClick(action,id) {
   if (action==='online-open') return onlineOperation(async()=>receiveRoom(await onlineRequest('rooms/'+id),{force:true}));
   if (action==='online-logout') return onlineOperation(async()=>{
     await onlineRequest('logout',{});
+    setOfflineAccount(null);
     online.user=null;
     online.rooms=[];
     online.hostLobby=null;
     render();
     root.querySelector('.title-account button')?.focus({preventScroll:true});
   });
-  if (action==='online-hero') {
-    playerCount=online.room.capacity;
-    setupSeat=online.room.seat;
-    setup=Array.from({length:playerCount},(_,index)=>{
-      const choice=online.room.players[index];
-      return choice?.id?structuredClone(choice):null;
-    });
-    screen='setup';
-    return render({focusHeading:true});
-  }
-  if (action==='online-back') {
-    screen='online';
-    return render({focusHeading:true});
-  }
   if (action==='online-confirm-hero') return changeRoom('hero',setup[setupSeat]);
+  if (action==='online-unready') return changeRoom('unready');
   if (action==='online-start') return changeRoom('start');
+  if (action==='online-leave') return changeRoom('leave');
   if (action==='online-confirm-close') { panel='lobby-close'; return render(); }
   if (action==='online-close') return changeRoom('close');
   if (action==='online-invite') return onlineOperation(async()=>{
@@ -2150,9 +2220,12 @@ root.addEventListener('submit',event=>{
       const result=await onlineRequest('session',{username:values.get('username'),password:values.get('password'),mode:event.submitter?.value??'login'});
       receiveRoom(result);
       if (panel==='account') closePanel();
-      else render();
+      else {
+        render();
+        if (online.hosting) await openOnlineLobby();
+      }
     } else if (kind==='rooms') {
-      receiveRoom(await onlineRequest('rooms',{capacity:Number(values.get('capacity')??2)}),{force:true});
+      await openOnlineLobby();
     } else {
       const code=String(values.get('code')).trim();
       if (!/^[\w-]{12}$/.test(code)) throw Error('Enter the 12-character invite code.');
@@ -2178,11 +2251,12 @@ async function initializeOnline(restoreRoom) {
     }
   }
   if (screen==='menu'||screen==='online') render();
+  if (screen==='online'&&online.hosting&&online.user&&!id) await onlineOperation(openOnlineLobby);
 }
 
 const restoreRoom=read(viewKey,'sessionStorage')?.room;
 restoreView();
-if (online.invite||online.hostingCapacity||onlineQuery.get('online')==='1') {
+if (online.invite||online.hosting||onlineQuery.get('online')==='1') {
   screen='online';
   panel=null;
 }

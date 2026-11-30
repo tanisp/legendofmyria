@@ -1034,3 +1034,23 @@ body:has(.adventure-viewport) { overflow:hidden; }
 .online-players img { width:2.55rem; height:2.55rem; border-radius:4px; object-fit:cover; }
 .online-players span { display:block; opacity:.82; }
 .top-party .party-pill:disabled { opacity:1; }
+
+
+.lobby-setup { grid-template-rows:auto auto auto minmax(0,1fr) auto; }
+.lobby-roster {
+  display:flex; align-items:center; gap:.5rem; min-width:0; padding:.25rem .45rem;
+  border:1px solid var(--line); border-radius:6px; background:var(--panel);
+}
+.lobby-roster > strong { flex:none; font-size:.76rem; }
+.lobby-roster ul { display:flex; flex:1; gap:.4rem; padding:0; margin:0; list-style:none; min-width:0; overflow-x:auto; }
+.lobby-roster li { display:grid; padding:0 .35rem; font-size:.73rem; white-space:nowrap; }
+.lobby-roster li small { color:var(--muted); }
+.lobby-roster .btn { flex:none; min-height:30px; font-size:.72rem; padding:.25rem .45rem; }
+.lobby-setup .setup-footer { flex-wrap:wrap; }
+.hero-loadout { overflow:auto; }
+.hero-loadout .hero-profile { flex:none; }
+.difficulty-rules { margin:.25rem 0 0; width:100%; font-size:clamp(.67rem,1.1vw,.84rem); line-height:1.35; }
+.difficulty-rules div + div { margin-top:.4rem; }
+.difficulty-rules dt { font-weight:700; }
+.difficulty-rules dd { margin:0; color:var(--muted); }
+.player-count h2 { margin:0; font-size:clamp(1rem,2vw,1.5rem); }

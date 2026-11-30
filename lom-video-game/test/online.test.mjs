@@ -41,20 +41,28 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const path='/rooms/'+room.id;
     const reused=await host('/rooms',{capacity:6});
     assert.equal(reused.room.id,room.id);
-    assert.equal(reused.room.capacity,2);
+    assert.equal(reused.room.capacity,6);
     assert.equal(reused.hostLobby.id,room.id);
     await outsider(path,undefined,403);
-    await guest(path+'/join',{});
+    const joined=await guest(path+'/join',{});
+    assert.equal(joined.room.players.length,2);
     const post=async (client,operation,payload,code=200)=>{
       const latest=(await client(path)).room;
       return (await client(path+'/'+operation,{revision:latest.revision,...payload},code))?.room;
     };
     const act=(client,command,code)=>post(client,'action',{command},code);
     await post(host,'hero',{id:'adept',mentor:'tidecaller'});
+    await post(host,'start',{},409);
     await post(guest,'hero',{id:'adept',mentor:'lightbringer'},409);
     await post(guest,'hero',{id:'shifter',mentor:'lightbringer'});
     await post(guest,'start',{},403);
+    assert.equal((await outsider(path+'/join',{})).room.players.length,3);
+    await post(outsider,'hero',{id:'crow'});
+    assert.equal((await outsider(path)).room.players[2].confirmed,true);
+    await post(outsider,'leave',{});
+    assert.equal((await host(path)).room.players.length,2);
     room=await post(host,'start',{});
+    await outsider(path+'/join',{},409);
     assert.equal(room.run.phase,'rewards');
     await act(host,{type:'debug',action:'reroll-rewards'},403);
     await act(host,{type:'undo'},403);
@@ -123,9 +131,9 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
 
     const reopened=(await outsider('/rooms',{capacity:3})).room;
     assert.equal(reopened.id,abandoned.id);
-    assert.equal(reopened.capacity,3);
+    assert.equal(reopened.capacity,6);
     assert.ok(reopened.revision>revision);
-    assert.deepEqual(reopened.players,[{user:'outsider'}]);
+    assert.deepEqual(reopened.players,[{user:'outsider',confirmed:false}]);
     await guest(abandonedPath,undefined,403);
     await guest(abandonedPath+'/join',{});
     const elevated=(await guest('/rooms',{capacity:2},201)).room;
@@ -172,6 +180,21 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await managed('/session',{mode:'login',username:'managed',password:newPassword},401);
     await developer('/accounts',{action:'restore',kind:'player',id:'managed'});
     assert.equal((await managed('/session',{mode:'login',username:'managed',password:newPassword})).user.displayName,'Edited Name');
+    const solo=(await managed('/rooms',{},201)).room;
+    const soloPath='/rooms/'+solo.id;
+    const soloAction=async (operation,values={},code=200)=>{
+      const {room}=await managed(soloPath);
+      return (await managed(soloPath+'/'+operation,{revision:room.revision,...values},code)).room;
+    };
+    await soloAction('start',{},409);
+    assert.equal((await soloAction('hero',{id:'crow',mentor:'tidecaller'})).players[0].confirmed,true);
+    assert.equal((await soloAction('unready')).players[0].confirmed,false);
+    await soloAction('start',{},409);
+    await soloAction('hero',{id:'crow',mentor:'tidecaller'});
+    const soloRun=(await soloAction('start')).run;
+    assert.equal(soloRun.party.length,1);
+    assert.deepEqual(soloRun.party[0].heroic.map(source=>source.id),['crow','tidecaller']);
+
 
   } finally {
     await new Promise(resolve=>server.close(resolve));
