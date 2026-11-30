@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.43', notes:['The main menu version badge is at the top left. Click it to open patch notes.']},
   {version:'1.42', notes:['Invite links open the hero selection lobby directly. Hosts sign in, and guests can join without an account.']},
   {version:'1.41', notes:['Offline saves and online adventures have separate Continue buttons. Confirm the play mode before opening setup.','Online lobbies grow as players join. Choose heroes and send invites on the same screen, then the host can Begin Adventure once everyone is Ready.','Hero selection shows the 2027 difficulty rules.']},
   {version:'1.40', notes:['Choose Online or Offline below the player count in Start Adventure. Join Adventure opens the invite screen.','Account Settings are available on the landing page and game menu. Developer accounts can manage the account directory.']},

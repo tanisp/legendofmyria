@@ -1,8 +1,8 @@
 import { debugPanel } from './debug-panel.js';
 import { developerTools } from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.42';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.42';
-import { patchNotes } from './patch-notes.js?v=1.42';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.43';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.43';
+import { patchNotes } from './patch-notes.js?v=1.43';
 import { debugPile } from './debug-rules.js';
 import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
@@ -143,15 +143,17 @@ function menu() {
   const identity = online.user ? `Signed in as ${online.user.displayName||online.user.name}` :
     {ready:'Signed out',checking:'Checking account…',unavailable:'Account unavailable'}[online.connection];
   return `<main class="title-screen">
-    <div class="title-account" role="group" aria-label="Account">
-      <span role="status">${escape(identity)}</span>
-      ${online.user?button('Account Settings','online-settings')+button('Sign Out','online-logout'):
-        button(online.connection==='unavailable'?'Account':'Sign In','online-account')+
-        button('Create Account','online-register')}
+    <div class="title-toolbar">
+      ${versionButton(true)}
+      <div class="title-account" role="group" aria-label="Account">
+        <span role="status">${escape(identity)}</span>
+        ${online.user?button('Account Settings','online-settings')+button('Sign Out','online-logout'):
+          button(online.connection==='unavailable'?'Account':'Sign In','online-account')+
+          button('Create Account','online-register')}
+      </div>
     </div>
     <div class="title-inner">
       <div class="title-copy">
-        ${versionButton(true)}
         <h1 class="title-logo" tabindex="-1"><img src="./art/logo.png" alt="Legend of Myria"></h1>
         <p class="title-subtitle">The Video Game</p>
         <div class="title-actions">
