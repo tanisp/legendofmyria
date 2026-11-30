@@ -184,6 +184,36 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 .party-pill span { display:grid; font-size:.75rem; line-height:1.15; }
 .party-pill small { color:var(--muted); font-size:.65rem; }
 .party-pill[aria-pressed=true] { color:var(--accent-light); opacity:1; }
+.party-member { display:flex; flex:none; border-radius:6px; }
+.party-member .party-pill { border-start-end-radius:0; border-end-end-radius:0; }
+.party-counts {
+  display:grid; align-content:center; gap:.08rem; min-width:3.65rem; padding:.14rem .32rem;
+  border:1px solid var(--control-edge); border-left:0; border-radius:0 5px 5px 0;
+  background:var(--control); color:var(--muted); font-size:.63rem; line-height:1.12;
+  text-align:left; white-space:nowrap; cursor:pointer;
+}
+.party-counts b { color:var(--ink); font-variant-numeric:tabular-nums; }
+.party-counts:is(:hover,[aria-expanded=true]) { background:var(--control-hover); }
+#party-preview {
+  position:fixed; inset:auto; margin:0; max-width:none; width:min(30rem,calc(100vw - 16px));
+  overflow:auto; overscroll-behavior:contain; padding:.6rem;
+  color:var(--ink); background:var(--surface-dark); border:1px solid var(--control-edge); border-radius:8px;
+  box-shadow:0 6px 24px #0009;
+}
+.party-preview-head { display:flex; justify-content:space-between; align-items:start; gap:.35rem; }
+.party-preview-head h2 { font-size:1.2rem; }
+.party-preview-head .btn { min-height:32px; font-size:.72rem; }
+#party-preview h3 { margin-bottom:.25rem; font:700 .78rem var(--sans); }
+#party-preview section { margin-top:.48rem; padding-top:.45rem; border-top:1px solid var(--line); }
+#party-preview .sub { font-size:.68rem; }
+.party-preview-cards { display:flex; gap:.25rem; padding:2px; overflow:auto hidden; }
+.party-preview-cards > div { flex:none; position:relative; width:clamp(46px,12vw,76px); }
+.party-preview-cards .art-button { width:100%; aspect-ratio:5/7; }
+.party-preview-spent img { opacity:.58; }
+.party-preview-spent span {
+  position:absolute; inset:auto 0 0; padding:.12rem; background:#111d; color:#fff;
+  text-align:center; font-size:.62rem; pointer-events:none;
+}
 
 .draft-row { margin-bottom: .9rem; }
 .draft-row h2 { margin-bottom: .45rem; }

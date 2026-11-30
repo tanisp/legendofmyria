@@ -1,18 +1,18 @@
 import { debugPanel } from './debug-panel.js';
 import * as access from './access.js';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.57';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.57';
-import { patchNotes } from './patch-notes.js?v=1.57';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.57';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.57';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.57';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.58';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.58';
+import { patchNotes } from './patch-notes.js?v=1.58';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.58';
+import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.58';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.58';
 import { debugPile } from './debug-rules.js';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.57';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.58';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js';
 import { abilitiesOnActivate } from './effects-2027.js';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.57';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, saveVersion } from './engine.js?v=1.58';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -395,8 +395,17 @@ function top() {
     ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">${elapsedRunTime()}</span>`:''}
   </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt))}</div>`:''}</header>`;
 }
+function combatHand(index) {
+  return state.combat.heroes[index].hand ?? (inRoom()?online.room.teammateViews?.[index]?.hand:null) ?? [];
+}
+
+function energyLeft(actor) {
+  return actor.infiniteEnergy?'∞':supply(actor);
+}
+
 function partyPills(current=activeHero,locked=false) {
   const room=inRoom()?online.room:null;
+  const battle=state.phase==='combat'?state.combat:null;
   return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="${room?'Party status':'Switch hero'}">${state.party.map((hero,index)=>{
     const player=room?.players[index];
     const account=player?.accountName??player?.user??online.user?.name??
@@ -412,10 +421,18 @@ function partyPills(current=activeHero,locked=false) {
     const name=heroes[hero.id].name;
     const hp=`${hero.hp} / 10 HP${status}`;
     const details=`${account}${secondEnergy?' · Second Heroic Energy: '+secondEnergy:''}`;
-    return button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small>${hp}</small>
+    const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small>${hp}</small>
       ${secondEnergy?`<small class="party-mentor">${escape(secondEnergy)}</small>`:''}</span>`,
     'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked||Boolean(room),
-      nativeTitle:details,label:`${name} · ${hp} · ${details}`});
+      nativeTitle:battle?undefined:details,label:`${name} · ${hp} · ${details}`});
+    if (!battle) return tab;
+    const count=combatHand(index).length;
+    const energy=energyLeft(battle.heroes[index]);
+    return `<div class="party-member" data-party-hero="${index}" data-party-info="${escape(details)}">
+      ${tab}<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
+        aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${count} cards in hand · ${energy} Energy available · View cards">
+        <span><b>${count}</b> ${count===1?'card':'cards'}</span><span><b>${energy}</b> Energy</span>
+      </button></div>`;
   }).join('')}</div>`;
 }
 function threatBadge(incoming,name,occupied) {
@@ -534,6 +551,8 @@ function resourceFace(item,identity,{spent,activation,bottomAction}) {
 function entryArt(entry) {
   return abilityArt(entry.id);
 }
+const abilitiesInPlay = actor => actor.played.filter(entry=>['Sustain','Sustain_Loss','Enhancement'].includes(describeCard(entry).subtype));
+const abilitySpent = entry => Boolean(entry.done && describeCard(entry).subtype.includes('Sustain') || supportsActivation(entry.id) && !entry.ready);
 function visibleEvents() {
   return state.visualEvents ?? [];
 }
@@ -970,13 +989,13 @@ function battlefield() {
   const handIndex = displayedHero();
   const hero = state.party[handIndex];
   const teammate=readOnly?online.room.teammateViews?.[handIndex]:null;
-  const actor = readOnly?{...battle.heroes[handIndex],hand:teammate?.hand??[]}:battle.heroes[handIndex];
+  const actor = readOnly?{...battle.heroes[handIndex],hand:combatHand(handIndex)}:battle.heroes[handIndex];
   const active = actor.hand.find(entry => entry.key === selectedCard);
   const definition = active ? describeCard(active) : null;
   const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
   const location=locations[state.node.location];
-  const inPlay = actor.played.filter(entry=>['Sustain','Sustain_Loss','Enhancement'].includes(describeCard(entry).subtype));
-  const maxEnergy = actor.infiniteEnergy?'∞':supply(actor);
+  const inPlay = abilitiesInPlay(actor);
+  const maxEnergy = energyLeft(actor);
   const energyCount = `${actor.floating}/${maxEnergy}`;
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
   return `<main class="shell battlefield">
@@ -1049,9 +1068,9 @@ function battlefield() {
           <h3>In Play</h3>
           <div class="resource-cards" data-combat-scroll="in-play">
             ${inPlay.map(entry=>{
-              const item=entryArt(entry), sustainSpent=entry.done && describeCard(entry).subtype.includes('Sustain');
+              const item=entryArt(entry);
               const canActivate=supportsActivation(entry.id);
-              const spent=sustainSpent || canActivate&&!entry.ready;
+              const spent=abilitySpent(entry);
               const ready=canActivate&&!spent&&!battle.prompt&&!readOnly;
               return `<div class="resource-stack">${resourceFace(item,`ability-${entry.key}`,{
                 spent,activation:ready?{type:'enhancement',key:entry.key}:null
@@ -1309,6 +1328,7 @@ function dialog() {
 }
 
 function render(options = {}) {
+  closePartyPreview();
   if (activeDrag) endBoardDrag();
   keyboardReward=null;
   const { focusHeading = false } = options;
@@ -1364,6 +1384,7 @@ function render(options = {}) {
     ${error ? `<div class="notice" role="alert">${escape(error)} ${button('Dismiss','dismiss',{css:'quiet'})}</div>` : ''}
     ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}${body}
     ${screen==='run'?'<div data-event-popup></div><div data-board-events aria-hidden="true"></div>':''}${dialog()}
+    ${screen==='run'&&state.phase==='combat'?'<section id="party-preview" popover="manual" aria-labelledby="party-preview-title"></section>':''}
     <div id="card-preview" popover="manual" role="dialog" aria-label="Inspect card"><img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span></div>`;
   root.toggleAttribute('data-spectating',spectating());
   if (spectating()) {
@@ -1809,6 +1830,81 @@ function dismissCardPreview(preview) {
   preview.hidePopover();
   previewOrigin = previewed = null;
 }
+
+let partyPreviewTimer;
+
+function closePartyPreview(restoreFocus=false) {
+  clearTimeout(partyPreviewTimer);
+  const preview=root.querySelector('#party-preview:popover-open');
+  if (!preview) return;
+  const trigger=root.querySelector(`[data-act="party-preview"][data-val="${preview.dataset.hero}"]`);
+  preview.hidePopover();
+  trigger?.setAttribute('aria-expanded','false');
+  if (restoreFocus) trigger?.focus({preventScroll:true});
+}
+
+function positionPartyPreview(preview) {
+  const member=root.querySelector(`[data-party-hero="${preview.dataset.hero}"]`);
+  if (!member) return;
+  const anchor=member.getBoundingClientRect();
+  preview.style.top=anchor.bottom+'px';
+  preview.style.maxHeight=Math.max(0,innerHeight-anchor.bottom-8)+'px';
+  preview.style.left=Math.max(8,Math.min(anchor.left,innerWidth-preview.offsetWidth-8))+'px';
+}
+
+function openPartyPreview(member,pinned=false,focus=false) {
+  clearTimeout(partyPreviewTimer);
+  const preview=root.querySelector('#party-preview');
+  if (!member || !preview || panel || activeDrag || previewOrigin) return;
+  const index=Number(member.dataset.partyHero);
+  if (preview.matches(':popover-open')) {
+    if (!pinned && (preview.dataset.hero===String(index) || preview.dataset.pinned==='true')) return;
+    const same=preview.dataset.hero===String(index) && preview.dataset.pinned==='true';
+    closePartyPreview(same && focus);
+    if (same) return;
+  }
+  const actor=state.combat.heroes[index];
+  const section=(label,faces,empty)=>`<section><h3>${label}</h3>${
+    faces.length?`<div class="party-preview-cards">${faces.join('')}</div>`:`<p class="sub">${empty}</p>`
+  }</section>`;
+  const card=(item,spent=false)=>`<div class="${spent?'party-preview-spent':''}">
+    ${artButton(item,'inspect-art',{label:'Inspect '+item.name+(spent?' · Spent':'')})}
+    ${spent?'<span>Spent</span>':''}
+  </div>`;
+  preview.dataset.hero=index;
+  preview.dataset.pinned=pinned;
+  preview.innerHTML=`<div class="party-preview-head">
+    <div><h2 id="party-preview-title">${heroes[state.party[index].id].name}</h2>
+      <p class="sub">${escape(member.dataset.partyInfo)}</p></div>
+    ${button('Close','close-party-preview',{css:'quiet'})}
+  </div>
+  ${section('Hand',combatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')}
+  ${section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
+    actor.energy.map(source=>card(energyArt(source.id,source.upgraded),!source.ready)),'No Energy cards in play.')}
+  ${section('In Play',abilitiesInPlay(actor).map(entry=>card(entryArt(entry),abilitySpent(entry))),'No abilities in play.')}`;
+  preview.showPopover();
+  positionPartyPreview(preview);
+  member.querySelector('[data-act="party-preview"]').setAttribute('aria-expanded','true');
+  if (focus) preview.querySelector('[data-act="close-party-preview"]').focus({preventScroll:true});
+}
+
+root.addEventListener('pointerover',event=>{
+  if (event.pointerType==='touch') return;
+  if (event.target.closest('#party-preview')) return clearTimeout(partyPreviewTimer);
+  const member=event.target.closest('[data-party-hero]');
+  if (member && !member.contains(event.relatedTarget)) openPartyPreview(member);
+});
+root.addEventListener('pointerout',event=>{
+  const region=event.target.closest('[data-party-hero], #party-preview');
+  const preview=root.querySelector('#party-preview:popover-open');
+  if (!region || !preview || preview.dataset.pinned==='true' || region.contains(event.relatedTarget)) return;
+  if (event.relatedTarget?.closest?.('#party-preview')) return;
+  clearTimeout(partyPreviewTimer);
+  partyPreviewTimer=setTimeout(()=>closePartyPreview(),130);
+});
+document.addEventListener('pointerdown',event=>{
+  if (!event.target.closest('[data-act="party-preview"], #party-preview')) closePartyPreview();
+},true);
 document.addEventListener('click',event=>{
   const preview=root.querySelector('#card-preview:popover-open');
   if (preview) {
@@ -1825,6 +1921,8 @@ root.addEventListener('pointerleave',()=>{
 window.addEventListener('resize',()=>{
   const preview=root.querySelector('#card-preview:popover-open');
   if (preview) positionCardPreview(preview);
+  const partyPreview=root.querySelector('#party-preview:popover-open');
+  if (partyPreview) positionPartyPreview(partyPreview);
   paintBoardEvents();
 });
 root.addEventListener('scroll',event=>{
@@ -1938,6 +2036,8 @@ root.addEventListener('click', event => {
   const { act, val } = control.dataset;
   error = '';
   try {
+    if (act==='party-preview') return openPartyPreview(control.closest('[data-party-hero]'),true,event.detail===0);
+    if (act==='close-party-preview') return closePartyPreview(true);
     if (act.startsWith('online-')) return onlineClick(act,val);
     if (act === 'menu') {
       if (online.room) leaveRoomView();
@@ -2366,6 +2466,17 @@ document.addEventListener('keydown',event=>{
     return;
   }
   const key = event.key.toLowerCase();
+  if (key==='escape' && root.querySelector('#party-preview:popover-open')) {
+    event.preventDefault();
+    closePartyPreview(Boolean(event.target.closest('#party-preview')));
+    return;
+  }
+  const previewControl=event.target.closest('#party-preview button, [data-act="party-preview"]');
+  if (previewControl&&['enter',' '].includes(key)) {
+    event.preventDefault();
+    if (!event.repeat) previewControl.click();
+    return;
+  }
   if (keyboardReward&&!panel&&key==='escape') {
     event.preventDefault();
     keyboardReward.zone.hidden=true;

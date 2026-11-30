@@ -1,4 +1,7 @@
 export const patchNotes = [
+  {version:'1.58', notes:[
+    'Combat hero tabs show hand size and available Energy. Hover a hero or tap their counters to preview Hand, Energy, and In Play.'
+  ]},
   {version:'1.57', notes:[
     'Hero selection and the online lobby scroll as one page on phones, with four heroes per row.'
   ]},
