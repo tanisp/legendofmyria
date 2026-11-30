@@ -1,0 +1,528 @@
+import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js';
+import { abilityArt, actorArt, energyArt, tokenArt, visual } from './visual-events.js';
+import { programs, stanceTriggers } from './effects-2027.js';
+
+export function createEffects(api) {
+  const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, resolveDeaths,
+    finishIfNeeded, pushEnemy, moveHero, drawMain, cardInstance, enterPlay, enemyRules } = api;
+  const actorFor = (state, context) => state.combat.heroes[context.hero];
+  const enemyFor = (state, context) => [...state.combat.enemies,state.combat.location].find(target=>target.id===context.target);
+  const cardName = entry => cards[entry.id]?.name ?? entry.id;
+  const available = (entry, type) => type==='any' || cards[entry.id]?.trait===type || cards[entry.id]?.subtype===type;
+  const isSustain = entry => cards[entry.id].subtype.includes('Sustain');
+  const tokenCount = (actor, name) => name==='focus'||name==='mana'?actor[name]:actor.tokens[name]??0;
+  const nearby = (state, index, includeSelf = false) => state.party.flatMap((hero,i) =>
+    hero.hp>0 && (i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
+  function evaluate(state, context, expr) {
+    if (typeof expr==='number' || typeof expr==='boolean') return expr;
+    if (expr==='X') return context.x ?? 0;
+    const actor=actorFor(state,context), target=enemyFor(state,context);
+    const evalHere = value=>evaluate(state,context,value);
+    switch (expr?.[0]) {
+      case 'sum': return expr.slice(1).reduce((sum,item)=>sum+evalHere(item),0);
+      case 'times': return evalHere(expr[1])*evalHere(expr[2]);
+      case 'gte': return evalHere(expr[1])>=evalHere(expr[2]);
+      case 'if': return evalHere(evalHere(expr[1])?expr[2]:expr[3]);
+      case 'per': return Math.floor(tokenCount(actor,expr[1])/expr[2])*expr[3];
+      case 'half-up': return Math.ceil(tokenCount(actor,expr[1])/2);
+      case 'stat': return tokenCount(actor,expr[1]);
+      case 'flag': return Boolean(actor[expr[1]]);
+      case 'enemy-has': return Number(Boolean(target?.tokens[expr[1]]));
+      case 'enemy-negatives': return negativeTokens.filter(token=>target?.tokens[token]>0).length;
+      case 'enemy-negative-count': return negativeTokens.reduce((sum,token)=>sum+(target?.tokens[token]??0),0);
+      case 'count-enemies': return active(state.combat).filter(enemy=>negativeTokens.some(token=>enemy.tokens[token])).length;
+      case 'in-play': return actor.played.filter(entry=>entry.key!==context.key&&available(entry,expr[1])).length>=expr[2];
+      case 'count-played': return actor.played.filter(entry=>available(entry,expr[1])&&
+        (expr[2]!=='other'||entry.key!==context.key)&&(expr[2]!=='non-enhancement'||cards[entry.id].subtype!=='Enhancement')).length;
+      case 'last-count': return context.lastCount ?? 0;
+      case 'last-cost': return context.lastCost ?? 0;
+      default: throw Error('Unknown 2027 effect value '+JSON.stringify(expr));
+    }
+  }
+  function enemyScope(state, context, scope) {
+    const battle=state.combat, foes=active(battle), target=enemyFor(state,context);
+    if (scope==='all') return targetsInRange(state,2);
+    if (scope==='range') return targetsInRange(state,cards[context.card]?.range ?? 2);
+    if (scope==='highest-hp') return foes.filter(foe=>foe.hp!==null).sort((a,b)=>b.hp-a.hp).slice(0,1);
+    if (scope==='trap') return foes.filter(foe=>Math.floor(foe.slot/2)===context.trap).slice(0,1);
+    if (scope==='poisoned') return targetsInRange(state,2).filter(foe=>foe.tokens.poison);
+    if (scope==='neighbors'||scope==='neighbor-choice') return foes.filter(foe=>foe!==target&&
+      (foe.slot===target?.slot+(enemies[target.kind]?.large?2:1)||target?.slot===foe.slot+(enemies[foe.kind].large?2:1)));
+    if (Array.isArray(scope)&&scope[0]==='consecutive') {
+      const ranked=targetsInRange(state,cards[context.card]?.range??2);
+      const offset=ranked.indexOf(target);
+      const length=Math.min(ranked.length,evaluate(state,context,scope[1]));
+      const start=Math.min(offset,ranked.length-length);
+      return start<0?[]:ranked.slice(start,start+length);
+    }
+    return target && !target.dead && target.hp!==0?[target]:[];
+  }
+  function friendlyScope(state,context,scope) {
+    const index=context.hero;
+    if (scope==='party') return state.party.map((_,i)=>i);
+    if (scope==='self-and-adjacent') return [index,...nearby(state,index)];
+    if (scope==='adjacent-without-stealth') return nearby(state,index).filter(i=>!state.combat.heroes[i].tokens.stealth);
+    return [context.ally??index];
+  }
+  function append(state,context,steps) {
+    if (!steps?.length) return;
+    state.combat.queue.push(...steps.map(step=>({context,step})));
+  }
+  function prepend(state,context,steps) {
+    if (!steps?.length) return;
+    state.combat.queue.unshift(...steps.map(step=>({context,step})));
+  }
+  function start(state, raw, steps) {
+    const battle=state.combat, id=String(state.nextKey++);
+    battle.contexts[id]=raw;
+    append(state,id,steps);
+    return id;
+  }
+  function option(state, id, label, choices) {
+    if (choices.length) state.combat.prompt={context:id,label,choices};
+  }
+  function choose(state,index) {
+    const prompt=state.combat.prompt;
+    if (!Number.isInteger(index)||!prompt?.choices[index]) throw Error('Choose an available option.');
+    state.combat.prompt=null;
+    prepend(state,prompt.context,prompt.choices[index].slice(1));
+    pump(state);
+  }
+  function pump(state) {
+    let remaining=2500;
+    while (state.phase==='combat'&&!state.combat.prompt&&state.combat.queue.length) {
+      if (--remaining===0) throw Error('This card interaction exceeded the resolution limit.');
+      const {context,step}=state.combat.queue.shift();
+      run(state,context,step);
+    }
+    if (state.phase==='combat'&&!state.combat.prompt&&!state.combat.queue.length) state.combat.contexts={};
+  }
+
+  function run(state,id,[op,a,b,c]) {
+    const battle=state.combat, context=battle.contexts[id], actor=actorFor(state,context), hero=state.party[context.hero];
+    const target=enemyFor(state,context), more=steps=>prepend(state,id,steps);
+    const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
+    const prompt=(label,choices)=>option(state,id,label,choices);
+    const gain=(who,token,amount)=>{
+      const recipient = battle.heroes[who], previous = tokenCount(recipient,token);
+      addToken(recipient,token,amount);
+      const added = tokenCount(recipient,token) - previous;
+      if (added>0) visual(state, `${heroes[state.party[who].id].name} gained ${added} ${token}`, [tokenArt(token)]);
+      if (token==='stealth'&&amount&&battle.heroes[who].played.some(entry=>entry.id==='SH02')) addToken(battle.heroes[who],'keen',1);
+    };
+    const pay=(resource)=>{
+      if(resource==='mark') return target&&take(target,'mark');
+      if(resource==='focus'||resource==='mana') return actor[resource]>0&&Boolean(actor[resource]--);
+      return take(actor,resource);
+    };
+    const canSpend=resource=>resource==='mark'?target?.tokens.mark:tokenCount(actor,resource);
+    const namedTarget=foe=>foe.kind?enemies[foe.kind].name:locations[state.node.location].name;
+    const checkDeaths=()=>{resolveDeaths(state);return finishIfNeeded(state);};
+
+    switch(op) {
+      case 'set': context[a]=b;break;
+      case 'choice': prompt(a,b);break;
+      case 'when': if(evaluate(state,context,a)) more(b);break;
+      case 'repeat': more(Array.from({length:Math.min(20,val(a))},()=>b).flat());break;
+      case 'spend':
+        if(canSpend(a)) more([['pay',a],...b]);
+        break;
+      case 'optional-spend':
+        if(canSpend(a)) prompt('Spend '+a+'?', [['Spend '+a,['pay',a],...b],['Skip']]);
+        break;
+      case 'pay':
+        if (pay(a)) {
+          visual(state, `${heroes[hero.id].name} spent ${a}`, [tokenArt(a)]);
+          if ((a==='power'||a==='mark') && actor.played.some(entry=>entry.id==='LB02')) more([['heal',1]]);
+        }
+        break;
+      case 'gain': friendlyScope(state,context,c).forEach(i=>gain(i,a,val(b)));break;
+      case 'apply': {
+        const foes=enemyScope(state,context,c);
+        if(c==='neighbor-choice') prompt('Choose an adjacent enemy',foes.map(foe=>[namedTarget(foe),['set','target',foe.id],['apply',a,b],['set','target',context.target]]));
+        else for(const foe of foes) {
+          const previous = tokenCount(foe,a);
+          addToken(foe,a,val(b));
+          const added = tokenCount(foe,a) - previous;
+          if (added>0) visual(state, `${namedTarget(foe)} gained ${added} ${a}`, [actorArt(state,foe),tokenArt(a)]);
+        }
+        break;
+      }
+      case 'any-token': {
+        const tokens=['strength','block','stealth','keen','tough','ward','move','power'];
+        prompt('Choose a token',tokens.map(token=>[token,['gain',token,a]]));
+        break;
+      }
+      case 'draw': {
+        const recipientIndices=friendlyScope(state,context,b);
+        for(const who of recipientIndices) context.drawn=draw(state,who,val(a));
+        break;
+      }
+      case 'heal':
+        for(const who of friendlyScope(state,context,b)) if(state.party[who].hp>0) {
+          const recipient = state.party[who], previous = recipient.hp;
+          recipient.hp=Math.min(10,recipient.hp+val(a));
+          if (recipient.hp>previous) visual(state, `${heroes[recipient.id].name} recovered ${recipient.hp-previous} HP`, [actorArt(state,recipient)]);
+        }
+        if(val(a)>0) {
+          actor.healed=true;
+          for(const smite of actor.played.filter(entry=>entry.id==='LB11')) {
+            actor.played.splice(actor.played.indexOf(smite),1);
+            actor.hand.push(smite);
+          }
+        }
+        break;
+      case 'ally': {
+        const choices=nearby(state,context.hero,a==='self-or-adjacent');
+        prompt('Choose a hero',choices.map(i=>[heroes[state.party[i].id].name,['set','ally',i],...b,['set','ally',context.ally??null]]));
+        break;
+      }
+      case 'buff-distinct': {
+        const remaining=val(a);
+        if(remaining)prompt('Choose a hero to gain Strength',
+          nearby(state,context.hero,true).filter(index=>!b.includes(index)).map(index=>[
+            heroes[state.party[index].id].name,['set','ally',index],['gain','strength',1],['set','ally',null],
+            ['buff-distinct',remaining-1,[...b,index]]
+          ]));
+        break;
+      }
+      case 'hand': {
+        const which=b==='all'?actor.hand.length:val(b);
+        if(!which || !actor.hand.length) break;
+        if(b==='all') {
+          context.lastCount=actor.hand.length;
+          const moved = actor.hand.splice(0);
+          actor[a].push(...moved);
+          visual(state, `${heroes[hero.id].name} ${a==='loss'?'lost':'discarded'} ${moved.length} cards`, moved.map(card=>abilityArt(card.id)));
+          break;
+        }
+        if(!c) context.lastCount=0;
+        prompt(a==='top'?'Put a card on top of your deck':a==='loss'?'Choose a card to lose':'Choose a card to discard',
+          actor.hand.map(entry=>[cardName(entry),['remove-hand',a,entry.key],['hand',a,which-1,true]]));
+        break;
+      }
+      case 'remove-hand': {
+        const index=actor.hand.findIndex(entry=>entry.key===b);
+        if(index<0) break;
+        const [entry]=actor.hand.splice(index,1);
+        const movement = a==='top' ? 'put a card on top of the deck' : a==='loss' ? 'lost a card' : 'discarded a card';
+        visual(state, `${heroes[hero.id].name} ${movement}`, [abilityArt(entry.id)]);
+        context.lastCost=Number(cards[entry.id]?.cost)||0;
+        context.lastCount=(context.lastCount??0)+1;
+        if(a==='loss'&&entry.id==='RV06') prompt('Play Nerves of Steel instead?',[
+          ['Play it',['recover-lost-card',entry.key]],['Lose it']]);
+        if(a==='discard'&&entry.id==='TC06') {
+          enterPlay(actor,entry);
+          more(programs.TC06);
+        } else actor[a==='top'?'draw':a].push(entry);
+        break;
+      }
+      case 'recover-lost-card': {
+        const index=actor.loss.findIndex(entry=>entry.key===a);
+        if (index>=0) {
+          const [entry]=actor.loss.splice(index,1);
+          enterPlay(actor,entry);
+          more(programs.RV06);
+        }
+        break;
+      }
+      case 'recover': {
+        const zone=actor[a], options=zone.filter(entry=>entry.key!==context.key&&available(entry,b));
+        if(c) {
+          for(const entry of options) actor.hand.push(...zone.splice(zone.indexOf(entry),1));
+          if(options.length) visual(state, `${heroes[hero.id].name} returned cards to hand`, options.map(entry=>abilityArt(entry.id)));
+        }
+        else prompt('Choose a card to return to your hand',options.map(entry=>[cardName(entry),['take-from',a,entry.key]]));
+        break;
+      }
+      case 'take-from': {
+        const index=actor[a].findIndex(entry=>entry.key===b);
+        if(index>=0) {
+          const [entry] = actor[a].splice(index,1);
+          actor.hand.push(entry);
+          visual(state, `${heroes[hero.id].name} returned a card to hand`, [abilityArt(entry.id)]);
+        }
+        break;
+      }
+      case 'group-discard':
+        for(const who of nearby(state,context.hero,true)) start(state,{hero:who},[['hand','discard',a]]);
+        break;
+      case 'discard-drawn':
+        for(const entry of actor.hand.filter(e=>context.drawn?.includes(e.key)&&available(e,a))) actor.discard.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
+        break;
+      case 'optional-discard':
+        if(actor.hand.length>=a) prompt('Discard '+a+' cards?', [['Discard '+a,['hand','discard',a],...b],['Skip']]);
+        break;
+      case 'lose-curse': {
+        const curses=actor.hand.filter(entry=>cards[entry.id].trait==='Curse');
+        if(curses.length) prompt('Lose a Curse?', [...curses.map(entry=>['Lose Curse',['remove-hand','loss',entry.key],a]),['Skip']]);
+        break;
+      }
+      case 'purity': {
+        const curses=actor.hand.filter(entry=>cards[entry.id].trait==='Curse');
+        if(curses.length) gain(context.hero,'power',1);
+        for(const entry of curses) actor.loss.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
+        break;
+      }
+      case 'play-energy': playEnergy(state,context.hero,1);break;
+      case 'refresh': {
+        const amount=val(a);
+        if (amount>0) prompt('Choose Energy to refresh',actor.energy.flatMap((source,i)=>source.ready?[]:[
+          [source.name,['ready',i],['refresh',amount-1]]]));
+        break;
+      }
+      case 'ready': {
+        const source = actor.energy[a];
+        if (source) {
+          source.ready=true;
+          visual(state, `${source.name} refreshed`, [energyArt(source.id,source.upgraded)]);
+        }
+        break;
+      }
+      case 'discount': actor.discounts[a]=b;break;
+      case 'gain-main': {
+        const card=drawMain(state);
+        if(card) {const entry=cardInstance(state,card.id,card.hit);hero.deck.push(entry);actor.hand.push(entry);}
+        break;
+      }
+      case 'fly': {
+        const slots=heroSlots(state.party.length);
+        prompt(slots.length===3?'Choose a rank':'Choose a slot',slots.flatMap((_,slot)=>
+          slot===heroSlot(state.party,hero)?[]:[[heroSlotLabel(slots,slot),['move-to',slot]]]));
+        break;
+      }
+      case 'move-to': moveHero(state,context.hero,a);break;
+      case 'portal': {
+        const others=state.party.flatMap((person,i)=>i===context.hero?[]:[
+          [heroes[person.id].name,['move-to',heroSlot(state.party,person)],['gain','block',1],['set','ally',i],['gain','stealth',1],['set','ally',null]]]);
+        prompt('Swap with a hero',others);
+        break;
+      }
+      case 'push': if(target?.kind&&target.hp!==0) {
+        const count=val(a);
+        if(count&&!enemyRules.movementBlocked(state)) prompt('Push '+namedTarget(target),[
+          ['Toward Short',['do-push',target.id,-1,count]],['Toward Long',['do-push',target.id,1,count]],['Skip']]);
+        break;
+      } break;
+      case 'do-push': {
+        pushEnemy(state,a,b);
+        if(c>1) more([['push',c-1]]);
+        break;
+      }
+      case 'trap': {
+        const entry=actor.played.find(card=>card.key===context.key);
+        if(entry) prompt('Choose a rank to trap',ranges.map((rank,i)=>[rank,['set-trap',entry.key,i]]));
+        break;
+      }
+      case 'set-trap': {
+        const entry=actor.played.find(card=>card.key===a);
+        if(entry) entry.trap=b;
+        break;
+      }
+      case 'trap-push': {
+        const foe=enemyScope(state,context,'trap')[0];
+        if(foe) more([['set','target',foe.id],['push',a]]);
+        break;
+      }
+      case 'damage': for(const foe of enemyScope(state,context,b)) damage(state,foe,val(a));checkDeaths();break;
+      case 'execute':
+        if(target?.hp!==null&&target?.hp<=val(a)) damage(state,target,target.hp);
+        checkDeaths();break;
+      case 'optional-hp':
+        if(hero.hp>0) prompt('Lose '+a+' HP?', [['Lose '+a+' HP',['lose-hp',a],...b],['Skip']]);
+        break;
+      case 'lose-hp': damage(state,hero,a);checkDeaths();break;
+      case 'erode':
+        if(target) prompt('Choose a defense to turn into Weak',['block','tough'].flatMap(token=>target.tokens[token]?[
+          [token,['convert-defense',token]]]:[]));
+        break;
+      case 'convert-defense': if(take(target,a)) addToken(target,'weak',1);break;
+      case 'copy-negative': {
+        const neighbors=enemyScope(state,context,'neighbors');
+        if(a==='out') {
+          const options=negativeTokens.filter(token=>target?.tokens[token]).map(token=>[token,['apply',token,1,'neighbors']]);
+          prompt('Copy a negative token to adjacent enemies',options);
+        } else {
+          for(const foe of neighbors) {
+            const options=negativeTokens.filter(token=>foe.tokens[token]).map(token=>[token,['apply',token,1]]);
+            if(options.length) more([['choice','Copy a token from '+namedTarget(foe),options]]);
+          }
+        }
+        break;
+      }
+      case 'crystal-curse': more([['crystal-pick',2+Math.floor(actor.mana/5),[]]]);break;
+      case 'crystal-pick':
+        if(a>0) prompt('Choose a different negative token',negativeTokens.filter(token=>!b.includes(token)).map(token=>[
+          token,['apply',token,1],['crystal-pick',a-1,[...b,token]]]));
+        break;
+      case 'evocation': more([['evocation-pick',context.x??0,[]]]);break;
+      case 'evocation-pick': {
+        if(a===0) break;
+        const x=context.x??0, choices=[
+          ['Push',['push',x]],['Mana',['gain','mana',x]],['Heal',['heal',x]],['Draw',['draw',x]],['Lose',['hand','loss',x]]
+        ];
+        prompt('Choose another Wild Evocation effect',[
+          ...choices.filter(([name])=>!b.includes(name)).map(([name,step])=>[name,step,['evocation-pick',a-1,[...b,name]]]),
+          ['Finish']]);
+        break;
+      }
+      case 'intended-attack':
+        for(const foe of active(battle)) {
+          const count=foe.intentions.filter(i=>i===hero.rank).length;
+          if(count) more([['set','target',foe.id],...Array.from({length:count},()=>['hit',1,{powerApply:'weak'}])]);
+        }
+        break;
+      case 'replay': {
+        const entry=actor.played.filter(entry=>entry.key!==context.key&&cards[entry.id].trait==='Tactical'&&
+          !isSustain(entry)&&cards[entry.id].subtype!=='Enhancement').at(-1);
+        if(entry) more([['replay-card',entry.id]]);
+        break;
+      }
+      case 'replay-card': {
+        if((context.replayDepth??0)>=2) break;
+        const definition=cards[a];
+        const replay=(target)=>start(state,{hero:context.hero,card:a,target,x:context.x??0,replayDepth:(context.replayDepth??0)+1},[...programs[a],['finish']]);
+        if(definition.range===null) replay(null);
+        else prompt('Choose a replay target',targetsInRange(state,definition.range).map(foe=>[namedTarget(foe),['replay-at',a,foe.id]]));
+        break;
+      }
+      case 'replay-at':
+        start(state,{hero:context.hero,card:a,target:b,x:context.x??0,replayDepth:(context.replayDepth??0)+1},[...programs[a],['finish']]);
+        break;
+      case 'bonus-replay': prompt('Replay Adrenaline Rush and lose it?', [['Replay',['mark-loss',context.key],...programs.RV04.slice(0,3)],['Skip']]);break;
+      case 'lose-self': {
+        const index=actor.played.findIndex(item=>item.key===context.key);
+        if(index>=0) {
+          const [entry] = actor.played.splice(index,1);
+          actor.loss.push(entry);
+          visual(state, `${heroes[hero.id].name} lost a card`, [abilityArt(entry.id)]);
+        }
+        break;
+      }
+      case 'mark-loss': {
+        const entry=actor.played.find(item=>item.key===a);
+        if(entry)entry.forceLoss=true;
+        break;
+      }
+      case 'hit': {
+        const specification=b??{};
+        const foes=enemyScope(state,context,specification.scope);
+        if(!foes.length) break;
+        const spendable=specification.spend?.[0]??(specification.powerApply?'power':
+          specification.markApply||specification.markSteps||specification.markDamage||specification.markReplay?'mark':null);
+        if (spendable&&canSpend(spendable)&&!specification.decided) {
+          more([['pay',spendable],['hit',a,{...specification,decided:true,paid:true}]]);
+          break;
+        }
+        if (specification.markEach&&!specification.decided) {
+          const marked = foes.filter(foe=>foe.tokens.mark>0);
+          if (marked.length) {
+            more([
+              ...marked.flatMap(foe=>[['set','target',foe.id],['pay','mark']]),
+              ['set','target',context.target],
+              ['hit',a,{...specification,decided:true,
+                targetBonuses:Object.fromEntries(marked.map(foe=>[foe.id,specification.markEach]))}]
+            ]);
+            break;
+          }
+        }
+        context.flags ??= {strength:take(actor,'strength')};
+        const power=val(a)+(specification.paid?(specification.spend?.[1]??0):0);
+        const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
+          card:context.card,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,targetBonuses:specification.targetBonuses});
+        const effects=[];
+        for(const result of results) {
+          if(!result.hit||result.target.hp===0)continue;
+          const foe=result.target;
+          if(specification.apply?.length) {
+            // A second string is another token; an expression is a stack count.
+            if(typeof specification.apply[1]==='string'&&specification.apply[1]!=='X') specification.apply.forEach(token=>addToken(foe,token,1));
+            else addToken(foe,specification.apply[0],specification.apply[1]===undefined?1:val(specification.apply[1]));
+          }
+          if(specification.conditionalApply&&evaluate(state,context,specification.conditionalApply[1])) addToken(foe,specification.conditionalApply[0],1);
+          if(specification.bleedDamage&&result.damage) addToken(foe,'bleed',1);
+          if(actor.played.some(entry=>entry.id==='TC03')&&result.damage) addToken(foe,'bleed',1);
+          if(specification.focusPerDamage&&!specification.focusOnce&&result.damage) gain(context.hero,'focus',Math.floor(result.damage/specification.focusPerDamage));
+          const pushCount=(specification.push??0)+(specification.paid?(specification.bonusPush??0):0);
+          if(pushCount) effects.push(['set','target',foe.id],['push',pushCount],['set','target',context.target]);
+          if(specification.paid) {
+            if(specification.powerApply||specification.markApply) addToken(foe,specification.powerApply??specification.markApply,1);
+            if(specification.markSteps) effects.push(...specification.markSteps);
+            if(specification.markDamage) effects.push(['adjacent-damage',specification.markDamage]);
+            if(specification.markReplay) effects.push(['neighbor-replay',context.card]);
+          }
+        }
+        if(specification.focusOnce&&results.some(result=>result.damage>0)) gain(context.hero,'focus',1);
+        if(actor.played.some(entry=>entry.id==='TC03')&&results.some(result=>result.hit&&result.target.hp===0&&result.target.tokens.bleed)) effects.push(['heal',1]);
+        if(!checkDeaths()) more(effects);
+        break;
+      }
+      case 'adjacent-damage':
+        prompt('Choose an adjacent enemy to damage',enemyScope(state,context,'neighbors').map(foe=>[
+          namedTarget(foe),['set','target',foe.id],['damage',a],['set','target',context.target]]));break;
+      case 'neighbor-replay':
+        prompt('Choose an adjacent enemy',enemyScope(state,context,'neighbors').map(foe=>[namedTarget(foe),['replay-at',a,foe.id]]));break;
+      case 'finish':
+        if(!checkDeaths()) api.compact(state);
+        break;
+      case 'exhaust-ability': {
+        const entry=actor.played.find(card=>card.key===context.key);
+        if (entry) entry.ready=false;
+        break;
+      }
+      case 'spend-sustain': {
+        const entry=actor.played.find(card=>card.key===context.key);
+        if (entry) entry.done=true;
+        break;
+      }
+      case 'after-play': {
+        const played=actor.played.find(entry=>entry.key===context.key), definition=cards[context.card];
+        if(definition.trait==='Aggressive') {
+          actor.aggressive++;
+          const shifter=actor.energy.find(source=>source.type==='heroic'&&source.id==='shifter');
+          if(shifter&&(shifter.upgraded?actor.aggressive%2===0:actor.aggressive===1)) more([['draw',2]]);
+        }
+        if(played&&isSustain(played)) {
+          actor.sustains++;
+          if(actor.sustains===1&&actor.energy.some(source=>source.type==='heroic'&&source.id==='adept')) more([
+            ['choice','Adept’s Concentration',[['Focus',['gain','focus',1]],['Mana',['gain','mana',1]]]]]);
+          for(const entry of actor.played.filter(item=>item.key!==played.key&&!item.done&&stanceTriggers[item.id])) {
+            const def=cards[entry.id];
+            const steps=def.range===null?stanceTriggers[entry.id]:[['choose-target',def.range,stanceTriggers[entry.id]]];
+            start(state,{hero:context.hero,card:entry.id,key:entry.key},[...steps,['spend-sustain']]);
+          }
+        }
+        if(definition.trait==='Tactical'&&definition.subtype!=='Enhancement') {
+          const follow=actor.played.filter(entry=>entry.id==='PF17'&&!entry.done&&entry.key!==context.key).length;
+          if(follow) more([['draw',follow]]);
+        }
+        if(definition.subtype==='Enhancement') {
+          const flow=actor.played.filter(entry=>entry.id==='SS05').length;
+          if(flow) more([['draw',flow*2]]);
+          const burn=actor.played.filter(entry=>entry.id==='SS06').length;
+          if(burn) more([['choose-target',2,[['apply','vulnerable',burn]]]]);
+        }
+        if(!actor.brilliance&&definition.subtype==='None'&&actor.played.some(entry=>entry.id==='SS01')) {
+          actor.brilliance=true;
+          more(programs[context.card]??[]);
+        }
+        break;
+      }
+      case 'choose-target':
+        prompt('Choose an enemy',targetsInRange(state,a??cards[context.card].range).map(foe=>[namedTarget(foe),['set','target',foe.id],...b]));
+        break;
+      case 'choose-energy-loss':
+        prompt('Choose an Energy card to lose',actor.energy.map((source,index)=>[source.name,['remove-energy',index]]));
+        break;
+      case 'remove-energy': {
+        const [source] = actor.energy.splice(a,1);
+        if (source) visual(state, `${source.name} lost`, [energyArt(source.id,source.upgraded)]);
+        break;
+      }
+      case 'hero-turn-start': api.heroTurnStart(state);break;
+      case 'end-turn': api.completeHeroTurn(state);break;
+      default: throw Error('Unimplemented 2027 action '+op);
+    }
+  }
+  return {start,pump,choose};
+}

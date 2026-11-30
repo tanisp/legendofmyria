@@ -1,0 +1,310 @@
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createRun, dispatch, curseCardsRemaining } from './public/engine.js';
+import { encounters, heroes } from './public/content.js';
+
+const cookieName = 'myria_session';
+const sessionLife = 30 * 24 * 60 * 60 * 1000;
+const terminal = new Set(['victory','defeat']);
+const globalActions = new Set(['claim','continue','confirm-formation','reveal-map','travel','campfire']);
+const seatActions = new Set(['pick','reveal-add','resolve-reward','formation-move','play','move','activate','enhancement','downgrade','lose-relic','hallway']);
+const digest = value => createHash('sha256').update(value).digest('hex');
+const secret = () => randomBytes(24).toString('base64url');
+const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };
+const check = (condition,status,message) => { if (!condition) fail(status,message); };
+const accountName = value => typeof value==='string' ? value.trim().toLowerCase() : '';
+const obj = value => value && typeof value==='object' && !Array.isArray(value);
+
+async function readBody(request) {
+  check(request.headers['content-type']?.split(';')[0]==='application/json',415,'Use JSON for this request.');
+  let body='';
+  for await (const chunk of request) {
+    body+=chunk;
+    check(body.length<=16384,413,'That request is too large.');
+  }
+  let parsed;
+  try { parsed=JSON.parse(body); } catch { fail(400,'Invalid request.'); }
+  check(obj(parsed),400,'Invalid request.');
+  return parsed;
+}
+
+function project(run,seat,developer) {
+  if (!run) return null;
+  const view=structuredClone(run);
+  delete view.seed;
+  delete view.random;
+  view.curseCount=curseCardsRemaining(run);
+  if (!developer) {
+    view.main.sort((a,b)=>a.id.localeCompare(b.id)||a.hit-b.hit);
+    view.relicDeck.sort();
+  }
+  delete view.virtueDeck;
+  const revealed=new Set([...(run.revealedNodes??[]),...run.history,run.node?.id]);
+  view.route=view.route.map(row=>row.map(node=>{
+    if (revealed.has(node.id)||developer) return node;
+    const {region,boss,final}=encounters[node.encounter];
+    return {id:node.id,depth:node.depth,lane:node.lane,region,boss,final};
+  }));
+  view.party.forEach((hero,index)=>{
+    if (index!==seat&&!developer) { hero.deck=[]; hero.energy=[]; hero.heroic=[]; }
+  });
+  // Public hit checks expose the revealed card, while private draws only publish their count.
+  const own=heroes[run.party[seat].id].name;
+  view.visualEvents=view.visualEvents?.map(event=>{
+    const privateArt=/(?: drew | returned .* to hand| put .* (?:on top|into their deck))/.test(event.label);
+    return privateArt&&!event.label.startsWith(own+' ') ? {...event,art:[]} : event;
+  });
+  if (view.combat) {
+    const battle=view.combat;
+    battle.heroes.forEach((hero,index)=>{
+      if (index!==seat&&!developer) for (const zone of ['hand','draw','discard','loss','energyDeck']) delete hero[zone];
+      if (index===seat && hero.draw && !developer) hero.draw.sort((a,b)=>a.id.localeCompare(b.id)||a.key-b.key);
+      if (index===seat && hero.energyDeck && !developer) hero.energyDeck.sort((a,b)=>String(a?.id??a).localeCompare(String(b?.id??b)));
+    });
+    const promptOwner=battle.contexts[battle.prompt?.context]?.hero;
+    if (battle.prompt && promptOwner!==seat) {
+      battle.waitingFor=promptOwner;
+      battle.prompt=null;
+    }
+    const context=battle.prompt?.context;
+    battle.contexts=context?{[context]:battle.contexts[context]}:{};
+    delete battle.queue;
+    view.cardCheckpoint=Boolean(view.cardCheckpoint&&battle.prompt);
+  }
+  return view;
+}
+
+export function createOnlineService({directory,origin,developers='',developerPassword}) {
+  mkdirSync(directory,{recursive:true,mode:0o700});
+  const location=resolve(directory,'rooms.json');
+  let data={users:{},sessions:{},rooms:{}};
+  try { data=JSON.parse(readFileSync(location,'utf8')); }
+  catch (error) { if (error.code!=='ENOENT') throw error; }
+  const developerNames=new Set(developers.split(',').map(accountName).filter(Boolean));
+  data.attempts??={};
+  function limit(key,count,window) {
+    const now=Date.now();
+    for (const [name,entry] of Object.entries(data.attempts)) if (entry.until<=now) delete data.attempts[name];
+    const entry=data.attempts[key]??{count:0,until:now+window};
+    check(entry.count<count,429,'Too many attempts. Try again shortly.');
+    entry.count++;
+    data.attempts[key]=entry;
+    commit();
+  }
+  function commit() {
+    writeFileSync(location+'.new',JSON.stringify(data),{mode:0o600});
+    renameSync(location+'.new',location);
+  }
+  if (developerPassword) {
+    check(developerNames.size===1&&developerPassword.length>=14&&developerPassword.length<=128,500,
+      'Set one developer username and a 14–128 character bootstrap password.');
+    const [name]=developerNames;
+    check(/^[a-z0-9][a-z0-9_-]{2,23}$/.test(name),500,'Choose a valid developer username.');
+    if (!Object.hasOwn(data.users,name)) {
+      const salt=secret();
+      data.users[name]={salt,hash:scryptSync(developerPassword,salt,64).toString('hex'),developer:true};
+      commit();
+    }
+  }
+  function playerSession(request) {
+    const token=request.headers.cookie?.split(/;\s*/).find(field=>field.startsWith(cookieName+'='))?.slice(cookieName.length+1);
+    const key=token&&digest(token);
+    const record=key&&data.sessions[key];
+    return record?.expires>Date.now() ? {user:record.user,key} : null;
+  }
+  function session(request) {
+    const studio=request.studio?.identity;
+    if (studio) return {user:'studio:'+studio.id,name:studio.name,developer:studio.developer,studio:true};
+    return playerSession(request);
+  }
+  function setSession(response,user) {
+    const now=Date.now(),token=secret();
+    for (const [key,record] of Object.entries(data.sessions)) if (record.expires<=now) delete data.sessions[key];
+    data.sessions[digest(token)]={user,expires:now+sessionLife};
+    response.setHeader('Set-Cookie',cookie(token,sessionLife/1000));
+  }
+  function cookie(value,seconds) {
+    return `${cookieName}=${value}; Path=${origin?.startsWith('https:')?'/lom/':'/'}; HttpOnly; SameSite=Strict; Max-Age=${seconds}${origin?.startsWith('https:')?'; Secure':''}`;
+  }
+  function expirePlayerSession(response,request,studioCookie) {
+    const old=playerSession(request);
+    if (old) { delete data.sessions[old.key]; commit(); }
+    const cookies=[cookie('',0)];
+    if (origin?.startsWith('https:')) {
+      cookies.push(cookies[0].replace('Path=/lom/','Path=/lom/game/'));
+      cookies.push('lom_team_session=; Path=/lom/studio/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+    }
+    if (studioCookie) cookies.push(studioCookie);
+    response.setHeader('Set-Cookie',cookies);
+  }
+  function isDeveloper(login) {
+    return login.studio ? login.developer===true : developerNames.has(login.user)&&data.users[login.user]?.developer===true;
+  }
+  const playerName=player=>player.name??player.user;
+  function answer(login,room=null) {
+    const {user}=login, developer=isDeveloper(login);
+    const seat=room?.seats.findIndex(player=>player.user===user);
+    return {
+      user:{name:login.name??user,developer,studio:Boolean(login.studio)},
+      rooms:Object.values(data.rooms).filter(candidate=>candidate.seats.some(player=>player.user===user))
+        .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
+      room:room&&{
+        id:room.id,revision:room.revision,seat,capacity:room.capacity,ready:room.ready,undoAvailable:developer&&Boolean(room.previous),
+        players:room.seats.map(player=>({...player,user:playerName(player)})),run:project(room.run,seat,developer)
+      }
+    };
+  }
+  function act(room,seat,developer,input) {
+    check(obj(input)&&typeof input.type==='string',400,'Choose a game action.');
+    const state=room.run;
+    check(state,409,'Start the adventure first.');
+    const {type}=input;
+    const admin=type==='debug'||type==='undo';
+    if (admin) check(developer,403,'Developer access is required.');
+    if (globalActions.has(type)) check(seat===0,403,'The room host advances the party.');
+    const owners=state.combat?.contexts;
+    const promptSeat=owners?.[state.combat.prompt?.context]?.hero;
+    if (type==='choose-effect'||type==='cancel-card') check(promptSeat===seat,403,'That choice belongs to another hero.');
+    if (type==='travel') check(state.revealedNodes.includes(input.id),409,'Reveal the encounter first.');
+    const combat=state.phase==='combat';
+    const required=combat?state.party.map((hero,index)=>hero.hp>0?index:-1).filter(index=>index!==-1):[];
+    let ready=[...room.ready];
+    let next=state;
+    if (type==='end') {
+      check(combat&&!state.combat.prompt&&required.includes(seat),409,'That hero cannot ready right now.');
+      ready=ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat];
+      if (required.every(index=>ready.includes(index))) next=dispatch(state,{type:'end'});
+    } else if (type==='undo') {
+      check(room.previous,409,'There is no action to undo.');
+      next=room.previous;
+      ready=[];
+    } else {
+      check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');
+      if (combat&&seatActions.has(type)) check(!ready.includes(seat),409,'Unready your hero before acting.');
+      next=dispatch(state,admin ? input : {...input,hero:seat});
+    }
+    if (next!==state) {
+      if (type==='end'||type==='undo'||next.phase!==state.phase||next.combat?.round!==state.combat?.round) ready=[];
+      if (type==='undo') room.previous=null;
+      else {
+        room.previous=structuredClone(state);
+      }
+      if (terminal.has(next.phase)&&!next.finishedAt) next.finishedAt=Date.now();
+      room.run=next;
+    }
+    room.ready=ready;
+  }
+  return async function handle(request,response,url,path) {
+    response.setHeader('Cache-Control','no-store');
+    response.setHeader('Content-Type','application/json; charset=utf-8');
+    response.setHeader('X-Content-Type-Options','nosniff');
+    const send=(status,value)=>{ response.writeHead(status).end(JSON.stringify(value)); };
+    try {
+      if (request.method==='POST') {
+        const expected=origin??`http://${request.headers.host}`;
+        check(request.headers.origin===expected,403,'This request must come from the game website.');
+        const payload=await readBody(request);
+        const login=session(request);
+        if (path==='/session') {
+          const studio=request.studio;
+          if (studio?.status) fail(studio.status,studio.error);
+          if (studio?.signedIn) {
+            expirePlayerSession(response,request,studio.cookie);
+            return send(200,answer(login));
+          }
+          const name=accountName(payload.username), password=payload.password;
+          const registering=payload.mode==='register';
+          limit('auth:'+request.socket.remoteAddress,30,15*60*1000);
+          check(/^[a-z0-9][a-z0-9_-]{2,23}$/.test(name)&&typeof password==='string'&&password.length>=10&&password.length<=128,
+            400,'Use a username of 3–24 letters or numbers and a password of 10–128 characters.');
+          limit('user:'+name,12,15*60*1000);
+          const existing=Object.hasOwn(data.users,name)?data.users[name]:null;
+          if (registering) {
+            check(!existing&&!developerNames.has(name),409,'That username is unavailable.');
+            const salt=secret();
+            data.users[name]={salt,hash:scryptSync(password,salt,64).toString('hex')};
+          } else {
+            const computed=scryptSync(password,existing?.salt??'invalid-salt',64);
+            const expected=existing?Buffer.from(existing.hash,'hex'):Buffer.alloc(64);
+            check(timingSafeEqual(computed,expected)&&existing,401,'The username or password is incorrect.');
+          }
+          if (login?.key) delete data.sessions[login.key];
+          setSession(response,name);
+          commit();
+          return send(200,answer({user:name}));
+        }
+        if (path==='/logout') {
+          if (request.studio?.status) fail(request.studio.status,request.studio.error);
+          expirePlayerSession(response,request,request.studio?.cookie);
+          return send(200,{user:null});
+        }
+        check(login,401,'Sign in to play online.');
+        const {user}=login;
+        const player=login.studio?{user,name:login.name}:{user};
+        if (path==='/rooms') {
+          check(Number.isInteger(payload.capacity)&&payload.capacity>=2&&payload.capacity<=6,400,'Choose two to six players.');
+          check(Object.values(data.rooms).filter(room=>room.seats[0].user===user&&!terminal.has(room.run?.phase)).length<8,409,'You already have eight unfinished rooms.');
+          const id=randomBytes(9).toString('base64url');
+          const room={id,capacity:payload.capacity,seats:[player],revision:0,ready:[],run:null};
+          data.rooms[id]=room;
+          commit();
+          return send(201,answer(login,room));
+        }
+        const match=/^\/rooms\/([\w-]{12})\/(join|hero|start|action)$/.exec(path);
+        check(match,404,'Room endpoint not found.');
+        const [,id,operation]=match;
+        if (operation==='join') limit('join:'+user,20,60000);
+        const room=data.rooms[id];
+        check(room,404,'That invite room could not be found.');
+        const seat=room.seats.findIndex(player=>player.user===user);
+        if (operation==='join') {
+          if (seat!==-1) return send(200,answer(login,room));
+          check(!room.run&&room.seats.length<room.capacity,409,'That room is full or has already started.');
+          room.seats.push(player);
+        } else {
+          check(seat!==-1,403,'Join the room first.');
+          check(payload.revision===room.revision,409,'The room has updated. Try that action again.');
+          if (operation==='hero') {
+            check(!room.run&&typeof payload.id==='string'&&Object.hasOwn(heroes,payload.id),400,'Choose an available hero.');
+            const others=room.seats.filter((_,index)=>index!==seat);
+            const mentor=room.capacity===2?payload.mentor:null;
+            check(!others.some(player=>player.id===payload.id||player.mentor===payload.id),409,'Another player chose that hero or Heroic Energy.');
+            if (room.capacity===2) check(typeof mentor==='string'&&Object.hasOwn(heroes,mentor)&&mentor!==payload.id&&
+              !others.some(player=>player.id===mentor||player.mentor===mentor),409,'Choose a second Heroic Energy from an unplayed hero.');
+            const modifiers=payload.modifiers??[];
+            check(Array.isArray(modifiers)&&modifiers.length<=3&&modifiers.every(modifier=>['heroic','legendary','corrupted'].includes(modifier)),400,'Choose valid difficulty modifiers.');
+            Object.assign(room.seats[seat],{id:payload.id,mentor,modifiers});
+          } else if (operation==='start') {
+            check(seat===0,403,'Only the host can start the room.');
+            check(!room.run&&room.seats.length===room.capacity&&room.seats.every(player=>player.id),409,'Wait for every player to choose a hero.');
+            room.run=createRun(room.seats,randomBytes(4).readUInt32LE());
+            room.run.elapsedMs=0;
+          } else {
+            const candidate=structuredClone(room);
+            try { act(candidate,seat,isDeveloper(login),payload.command); }
+            catch (error) { if (error.status) throw error; fail(400,error.message); }
+            Object.assign(room,candidate);
+          }
+        }
+        room.revision++;
+        commit();
+        return send(200,answer(login,room));
+      }
+      check(request.method==='GET',405,'That method is unavailable.');
+      const login=session(request);
+      if (path==='/session') return send(200,login?answer(login):{user:null,rooms:[]});
+      check(login,401,'Sign in to play online.');
+      const match=/^\/rooms\/([\w-]{12})$/.exec(path);
+      const room=match&&data.rooms[match[1]];
+      check(room,404,'That invite room could not be found.');
+      check(room.seats.some(player=>player.user===login.user),403,'Join the room first.');
+      if (url.searchParams.get('revision')===String(room.revision)) return response.writeHead(204).end();
+      return send(200,answer(login,room));
+    } catch (error) {
+      if (error.status) return send(error.status,{error:error.message});
+      console.error('Myria online request failed',error);
+      return send(500,{error:'The room service could not save this request.'});
+    }
+  };
+}

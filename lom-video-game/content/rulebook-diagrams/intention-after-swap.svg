@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="304" viewBox="0 0 760 304" role="img" aria-labelledby="title desc">
+  <title id="title">A Front Intention stays on Front when heroes swap</title>
+  <desc id="desc">At the reveal, Spellslinger is in Back, Tidecaller and Shifter are in Middle, and Reaver is in Front. Shifter and Reaver swap during the Hero Turn. When the Front Intention resolves, Shifter is now in Front and is the target.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; fill: #192431; }
+    .step { font-size: 17px; font-weight: 700; }
+    .rank { font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+    .hero { font-size: 17px; font-weight: 650; }
+    .slot { fill: #fff; stroke: #7b8996; }
+    .front { fill: #fff0e5; stroke: #a74922; stroke-width: 2; }
+    .intention { fill: #8f3313; font-size: 14px; font-weight: 700; }
+    .target { fill: #8f3313; font-size: 15px; font-weight: 700; }
+  </style>
+  <rect width="760" height="304" rx="12" fill="#f4f6f8"/>
+  <text class="step" x="24" y="33">1. Reveal a Front Intention</text>
+
+  <g text-anchor="middle">
+    <text class="rank" x="104" y="65">BACK</text>
+    <text class="rank" x="358" y="65">MIDDLE</text>
+    <text class="rank" x="609" y="65">FRONT</text>
+    <rect class="slot" x="24" y="76" width="160" height="48" rx="5"/>
+    <rect class="slot" x="194" y="76" width="164" height="48" rx="5"/>
+    <rect class="slot" x="358" y="76" width="164" height="48" rx="5"/>
+    <rect class="front" x="532" y="76" width="154" height="48" rx="5"/>
+    <text class="hero" x="104" y="106">Spellslinger</text>
+    <text class="hero" x="276" y="106">Tidecaller</text>
+    <text class="hero" x="440" y="106">Shifter</text>
+    <text class="hero" x="609" y="106">Reaver</text>
+    <path d="M 706 100 H 694 M 694 100 l 5 -5 M 694 100 l 5 5" fill="none" stroke="#8f3313" stroke-width="2" stroke-linecap="round"/>
+    <text class="intention" x="727" y="105">F</text>
+  </g>
+
+  <text class="step" x="24" y="163">2. Shifter and Reaver swap during the Hero Turn</text>
+
+  <g text-anchor="middle">
+    <text class="rank" x="104" y="195">BACK</text>
+    <text class="rank" x="358" y="195">MIDDLE</text>
+    <text class="rank" x="609" y="195">FRONT</text>
+    <rect class="slot" x="24" y="206" width="160" height="48" rx="5"/>
+    <rect class="slot" x="194" y="206" width="164" height="48" rx="5"/>
+    <rect class="slot" x="358" y="206" width="164" height="48" rx="5"/>
+    <rect class="front" x="532" y="206" width="154" height="48" rx="5"/>
+    <text class="hero" x="104" y="236">Spellslinger</text>
+    <text class="hero" x="276" y="236">Tidecaller</text>
+    <text class="hero" x="440" y="236">Reaver</text>
+    <text class="hero" x="609" y="236">Shifter</text>
+    <path d="M 706 230 H 694 M 694 230 l 5 -5 M 694 230 l 5 5" fill="none" stroke="#8f3313" stroke-width="2" stroke-linecap="round"/>
+    <text class="intention" x="727" y="235">F</text>
+    <text class="target" x="609" y="277">Target when the attack resolves</text>
+  </g>
+</svg>

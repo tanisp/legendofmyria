@@ -1,0 +1,2069 @@
+import { debugPanel } from './debug-panel.js';
+import { developerTools } from './access.js';
+import { onlineRequest, lobbyMarkup } from './online-lobby.js';
+import { patchNotes } from './patch-notes.js';
+import { debugPile } from './debug-rules.js';
+import { cards, heroes, heroColors, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js';
+import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js';
+import { abilityArt, actorArt, energyArt, intentionArt, tokenArt } from './visual-events.js';
+import { abilitiesOnActivate } from './effects-2027.js';
+const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, saveVersion } from './engine.js';
+
+const root = document.querySelector('#app');
+const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
+const gamePath = path => /^\/(assets|art|rulebook)(\/|$)/.test(path) ? gameBase+path : path;
+const betaVersion = patchNotes[0].version;
+const saveKey = 'myria-beta-save-v2';
+const settingsKey = 'myria-beta-settings';
+const viewKey = 'myria-beta-view';
+function read(key, storage = 'localStorage') {
+  try { return JSON.parse(window[storage].getItem(key)); } catch { return null; }
+}
+let state = read(saveKey);
+const online = {available:false,user:null,rooms:[],room:null,invite:new URLSearchParams(location.search).get('room')??'',busy:false};
+const inRoom = () => Boolean(online.room?.run);
+const canDevelop = () => inRoom() ? online.user?.developer===true : developerTools;
+const canLead = () => !inRoom() || online.room.seat===0;
+const isReady = () => inRoom() && online.room.ready.includes(activeHero);
+const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
+
+if (state?.version !== saveVersion) state = null;
+restoreLocationHealth(state);
+const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X'};
+const minPreviewSize = 80;
+const savedSettings = read(settingsKey) ?? {};
+const {endTurnKey,...preferences} = savedSettings;
+let settings = { scale:100, previewSize:130, motion:true, ...defaultKeys, ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
+settings.previewSize = Math.max(minPreviewSize, settings.previewSize);
+if (settings.proceedKey===settings.undoKey) Object.assign(settings,defaultKeys);
+if ([settings.proceedKey,settings.undoKey].includes(settings.cycleHeroKey)) {
+  settings.cycleHeroKey=['X','C','V'].find(key=>![settings.proceedKey,settings.undoKey].includes(key));
+}
+let rebindingKey = null;
+let pileView = null;
+let pileHero = 0;
+let screen = 'menu';
+let setup = [];
+let playerCount = 1;
+let setupSeat = 0;
+let deckHero = 0;
+let sharedDeck = 'main';
+let sharedDeckZone = 'draw';
+let sharedDeckOpener = 'main:draw';
+let activeHero = 0;
+let selectedCard = null;
+const chosenX = new Map();
+let activeDrag = null;
+let backdropPress = null;
+let suppressDragClick = false;
+let selectedTask = null;
+let panel = null;
+let patchNotesFromSettings = false;
+let previewOrigin = null;
+let previewed = null;
+let focusedNode = null;
+let campfireFlipping = false;
+let error = '';
+let debugError = '';
+const debugView = {tab:'piles',hero:0,zone:'deck',target:'hero',token:'bleed',filter:''};
+const undoHistory = [];
+let saveIssue = false;
+let visualId = null;
+let popupEvent = null;
+const visualQueue = [];
+let visualTimer;
+let runTimer;
+let runClockStarted = null;
+let hiddenEnergyPoses = new Map();
+
+function displayedHero() {
+  const battle=state?.combat;
+  return inRoom() ? activeHero : battle?.contexts[battle.prompt?.context]?.hero ?? activeHero;
+}
+
+function escape(text) {
+  return String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+const regionArt = {
+  battlegrounds:'/art/battlegrounds.jpg', manor:'/art/manor.jpg', underworld:'/art/underworld.jpg',
+  crater:'/art/crater.jpg', zenith:'/art/zenith.jpg'
+};
+
+function sceneArt() {
+  if (screen==='run') {
+    if (['combat','map'].includes(state.phase) || panel==='map-view') {
+      const region = encounters[state.node?.encounter]?.region;
+      return regionArt[region] ?? regionArt.zenith;
+    }
+    return `/assets/hero/${state.party[activeHero].id}`;
+  }
+  return screen==='setup' && setup[setupSeat] ? `/assets/hero/${setup[setupSeat].id}` : regionArt.zenith;
+}
+
+const heroPortrait = id => `<img src="${gamePath(`/assets/hero/${id}`)}" alt="">`;
+const button = (text, action, options = {}) => {
+  const { value, css = '', disabled = false, pressed, label, tooltip, proceed, keyshortcuts=proceed?settings.proceedKey:undefined } = options;
+  return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
+    ${disabled ? 'disabled' : ''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
+};
+const more = '<span aria-hidden="true">→</span>';
+const heading = (title, subtitle = '', eyebrow = '') => `<div class="page-heading">${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}<h1 tabindex="-1">${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>`;
+const health = (hp, max = 10) => `<span class="health" aria-label="${hp} of ${max} HP"><i style="width:${100 * hp / max}%"></i><span>${hp} / ${max} HP</span></span>`;
+function tokens(actor) {
+  return Object.entries(actor.tokens).filter(([, count]) => count > 0)
+    .map(([name, count]) => `<span class="chip token token-${name}" title="${name}"><img src="${gamePath(`/assets/token/${name}`)}" alt="">${count} ${name}</span>`).join('');
+}
+
+function versionButton(menu = false, tooltip) {
+  return button(`${menu?'<span class="diamond" aria-hidden="true"></span>':''}Beta ${betaVersion}`,'patch-notes',{
+    css:`quiet version-entry ${menu?'eyebrow':''}`,label:`Beta ${betaVersion} patch notes`,tooltip
+  });
+}
+
+function menu() {
+  const resume = state && !['victory', 'defeat'].includes(state.phase);
+  const place = state?.node ? encounters[state.node.encounter].name : 'Start';
+  return `<main class="title-screen">
+    <div class="title-inner">
+      <div class="title-copy">
+        ${versionButton(true)}
+        <h1 class="title-logo" tabindex="-1"><img src="./art/logo.png" alt="Legend of Myria"></h1>
+        <p class="title-prose">The Heart of Corruption has returned. Learn from the classes of Myria and lead your party to the Zenith.</p>
+        <div class="title-actions">
+          ${button('Start Adventure ' + more, 'new', {css:'primary'})}
+          ${resume ? button(`Continue <small>${escape(place)} · ${screenName(state.phase)}</small>`, 'resume') : ''}
+          ${online.available?button('Online Co-op','online-enter'):''}
+          ${button('Rulebook', 'rulebook')}
+          ${button('Settings', 'settings')}
+        </div>
+      </div>
+      <div class="title-side"><span>✧</span> The Zenith</div>
+    </div>
+  </main>`;
+}
+
+function screenName(phase) {
+  return { combat: 'Battlefield', formation: 'Starting Ranks', map: 'Map', rewards: 'Rewards', victory: 'Victory', defeat: 'Defeat' }[phase];
+}
+
+function playerCountScreen() {
+  return `<main class="shell player-count">
+    ${heading('How many players?','Share this device. Each player controls one hero.')}
+    <div class="player-count-options" aria-label="Player count">${Array.from({length:6},(_,i)=>
+      button(String(i+1),'player-count',{value:i+1,proceed:i+1===playerCount,label:i===0?'1 player':`${i+1} players`})
+    ).join('')}</div>
+    <div class="setup-footer">${button('Back','menu',{css:'quiet'})}</div>
+  </main>`;
+}
+
+function setupFaces(heading, faces, style, energy = false) {
+  return `<section class="setup-faces ${style}"><h3>${heading}</h3><div class="setup-face-row">
+    ${faces.map((item,index)=>artButton(item,'inspect-art',{
+      label:`Inspect ${item.name}${energy?(index===0?' · Base':' · Upgraded'):''}`
+    })).join('')}</div></section>`;
+}
+
+function mentorChoices(seat) {
+  const reserved = setup.flatMap((entry,index)=>entry?[entry.id,...(index===seat?[]:[entry.mentor])]:[]);
+  return Object.keys(heroes).filter(id=>!reserved.includes(id));
+}
+
+function setupScreen() {
+  const entry = setup[setupSeat];
+  const hero = entry && heroes[entry.id];
+  const mentor = entry?.mentor && heroes[entry.mentor];
+  const core = entry?startingLoadout(entry,playerCount).core:[];
+  const incomplete = setup.findIndex(choice=>!choice || playerCount<=2&&!choice.mentor);
+  return `<main class="shell setup">
+    <div class="setup-heading">${heading(playerCount===1||online.room?'Choose your hero':`Choose Player ${setupSeat+1}’s hero`)}
+      ${playerCount>1&&!online.room?`<div class="local-seats" role="group" aria-label="Players">${setup.map((choice,index)=>button(
+        escape(choice?heroes[choice.id].name:`Player ${index+1}`),'setup-seat',{
+          value:index,pressed:index===setupSeat,label:`Player ${index+1}${choice?' · '+heroes[choice.id].name:''}`
+        })).join('')}</div>`:''}
+      ${button('Random Hero','random-hero',{css:'quiet'})}</div>
+    <div class="hero-line" aria-label="Eight heroes">${Object.entries(heroes).map(([id,profile],index)=>
+      button(`<span class="hero-number">${index+1}</span>${heroPortrait(id)}<strong>${profile.name}</strong>`,
+        'hero',{value:id,pressed:entry?.id===id,css:'hero-tile',
+          disabled:setup.some((choice,seat)=>seat!==setupSeat&&(choice?.id===id||online.room&&choice?.mentor===id)),label:`Choose ${profile.name}`})
+    ).join('')}</div>
+    ${hero?`<div class="hero-preview ${playerCount>2?'single-heroic':''}">
+      <div class="hero-loadout">
+        <section class="hero-profile">
+          ${heroPortrait(entry.id)}
+          <h2>${hero.name}</h2>
+        </section>
+        <div class="hero-settings">
+          <fieldset><legend>Difficulty ${entry.modifiers.length?'':'· Normal'}</legend><div class="difficulty-controls">
+            ${['Heroic','Legendary','Corrupted'].map(name=>
+            `<label><input type="checkbox" data-field="modifier" data-index="${setupSeat}" value="${name.toLowerCase()}" ${entry.modifiers.includes(name.toLowerCase())?'checked':''}>${name}</label>`).join('')}</div></fieldset>
+        </div>
+      </div>
+      <div class="hero-loadout-faces">
+        ${setupFaces('Core Cards & Upgrades',core.flatMap(id=>[abilityArt(id),abilityArt(describeCard({id}).next)].filter(Boolean)),'core-faces')}
+        ${setupFaces('Heroic Energy',[energyArt(entry.id),energyArt(entry.id,true)],'hero-energy-faces',true)}
+      </div>
+      ${playerCount<=2?`<section class="setup-faces mentor-picker" aria-labelledby="mentor-title">
+        <h3 id="mentor-title">Second Heroic Energy</h3>
+        <div class="setup-face-row mentor-faces">
+          ${mentorChoices(setupSeat).map(id=>artButton(energyArt(id),'choose-mentor',{
+            value:id,pressed:entry.mentor===id,css:'mentor-card',label:`Choose ${heroes[id].name} Heroic Energy`
+          })).join('')}
+          ${mentor?`<div class="mentor-upgrade"><small>Upgraded</small>${artButton(energyArt(entry.mentor,true),'inspect-art',{
+            label:`Inspect ${mentor.name} Heroic Energy · Upgraded`
+          })}</div>`:''}
+        </div>
+      </section>`:''}
+    </div>`:'<div></div>'}
+    <div class="setup-footer">${button('Back',online.room?'online-back':'choose-players',{css:'quiet'})}
+      ${entry?button('Starting Decks','deck',{css:'quiet'}):''}
+      ${online.room?button('Confirm Hero','online-confirm-hero',{css:'primary',disabled:!entry||playerCount===2&&!mentor,proceed:true}):incomplete!==-1&&incomplete!==setupSeat&&entry&&(playerCount>2||mentor)
+        ?button(`Set Up Player ${incomplete+1} `+more,'setup-seat',{value:incomplete,css:'primary',proceed:true})
+        :button('Start Run '+more,'begin',{css:'primary',disabled:incomplete!==-1,proceed:true})}</div>
+  </main>`;
+}
+
+const sharedDecks = {
+  main:{label:'Main Deck',draw:'main',discard:'mainDiscard'},
+  relic:{label:'Relic Deck',draw:'relicDeck',discard:'relicDiscard'}
+};
+
+const toolbarPaths = {
+  map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+  decks:'<rect x="4" y="5" width="12" height="16" rx="2"/><path d="M8 2h10a2 2 0 0 1 2 2v13M8 10h4m-4 4h4"/>',
+  log:'<path d="M7 3h13v18H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm1 0v18m3-13h5m-5 4h5m-5 4h3"/>',
+  settings:'<path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.5 1.5 1.7v2.4l-1.5 1.7 2 3.5 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.5-1.5-1.7v-2.4l1.5-1.7-2-3.5-2.1.5-2-.9L13 3z"/><circle cx="11" cy="12" r="3"/>',
+  undo:'<path d="M9 8l-5 5 5 5M4 13h11a5 5 0 0 0 0-10"/>',
+  debug:'<rect x="7" y="6" width="10" height="14" rx="5"/><path d="M12 11v9M7 11h10M2 10h5m10 0h5M3 17h4m10 0h4M8 3l2 3m6-3-2 3"/>',
+  discard:'<path d="M12 3v10m-4-4 4 4 4-4M4 14v6h16v-6"/>'
+};
+const toolbarIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${toolbarPaths[name]}</svg>`;
+const toolbarButton = (icon,action,label,options={}) => button(toolbarIcon(icon),action,{
+  ...options,css:'quiet toolbar-button',label,tooltip:label
+});
+
+function sharedDeckTrackers() {
+  const draw = state.main.length;
+  const discard = state.mainDiscard.length;
+  const relicCount = state.relicDeck.length;
+  return `<div class="shared-deck-trackers" role="group" aria-label="Shared deck counts">
+    <div class="main-deck-tracker" role="group" aria-label="Main Deck piles">
+      ${button(`<img src="${gamePath('/assets/back/main')}" alt=""><strong>${draw}</strong>`,'shared-deck',{
+        value:'main:draw',css:'deck-tracker',label:`Main Deck draw · ${draw} cards`,tooltip:'Main Deck'
+      })}
+      ${button(`${toolbarIcon('discard')}<strong>${discard}</strong>`,'shared-deck',{
+        value:'main:discard',css:'deck-tracker',label:`Main Deck discard · ${discard} cards`,tooltip:'Main Deck discard'
+      })}
+    </div>
+    ${button(`<img src="${gamePath('/assets/back/energy')}" alt=""><strong>${relicCount}</strong>`,'shared-deck',{
+      value:'relic:draw',css:'deck-tracker',label:`Relic Deck · ${relicCount} cards`,tooltip:'Relic Deck'
+    })}
+    <span class="deck-tracker curse-tracker" role="img" aria-label="Curse Deck · ${(state.curseCount??curseCardsRemaining(state))} cards" data-tooltip="Curse Deck">
+      <img src="./art/curse-icon.jpg" alt=""><strong>${(state.curseCount??curseCardsRemaining(state))}</strong>
+    </span>
+  </div>`;
+}
+
+function top() {
+  const battle = screen==='run' ? state.combat : null;
+  const encounter = battle ? encounters[state.node.encounter] : null;
+  const reward = screen==='run'&&state.phase==='rewards' ? state.reward : null;
+  const route = screen==='run'&&state.phase==='map';
+  const formation = screen==='run'&&state.phase==='formation';
+  const rewardContext = reward?.bonus ? `Region Bonus · ${reward.bonus}` : state?.node ? '' : 'Opening Draft';
+  return `<header class="top ${screen==='run'?'top-run':''}"><div class="top-inner">
+    <div class="top-brand">
+      ${button('<span class="brand-gem">◆</span><span>Legend of Myria</span>', 'menu', {css:'brand',label:'Return to Main Menu',tooltip:'Main Menu'})}
+      ${screen==='run'?versionButton(false,'Patch Notes'):''}
+    </div>
+    ${battle?`<div class="phase-title">
+      <h1 tabindex="-1">${escape(encounter.name)}</h1>
+      <p>${regions[encounter.region].name} · Round ${battle.round} · Hero Turn</p></div>`:
+      reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
+        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':'Choose one top pair and one bottom pair.'}</p></div>`:
+      formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
+      route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
+      `<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
+    ${screen==='run'?sharedDeckTrackers():''}
+    <div class="tools">
+      ${screen==='run'?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
+      ${screen==='run'?toolbarButton('decks','deck','Decks'):''}
+      ${screen==='run'?toolbarButton('log','log','Adventure Log'):''}
+      ${toolbarButton('settings','settings','Settings')}
+      ${screen==='run'&&canDevelop()?toolbarButton('undo','undo','Undo',{keyshortcuts:settings.undoKey,disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length}):''}
+      ${screen==='run'&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
+      ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">${elapsedRunTime()}</span>`:''}
+    </div>
+  </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt))}</div>`:''}</header>`;
+}
+function partyPills(current=activeHero,locked=false) {
+  return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="${inRoom()?'Party status':'Switch hero'}">${state.party.map((hero, index) => button(
+    `${heroPortrait(hero.id)}<span><strong>${heroes[hero.id].name}</strong><small>${hero.hp} / 10 HP${inRoom()&&state.phase==='combat'?online.room.ready.includes(index)?' · Ready':hero.hp<=0?' · Exhausted':' · Playing':''}</small></span>`,
+    'active', {value:index, css:'party-pill', pressed:current===index,disabled:locked||inRoom()}
+  )).join('')}</div>`;
+}
+function heroPieces(battle=null,heroOptions=new Map()) {
+  const threats = battle ? incomingDamage(state) : null;
+  const formation = state.phase==='formation';
+  const slots=heroSlots(state.party.length);
+  return slots.map((rank,slot)=>{
+    const name=heroSlotLabel(slots,slot);
+    const side=slots[slot+1]===rank?0:slots[slot-1]===rank?1:null;
+    const index=state.party.findIndex(hero=>heroSlot(state.party,hero)===slot);
+    const hero=state.party[index];
+    const effect = heroOptions.get(index);
+    const incoming=threats?.[slot];
+    const canMove=battle&&canMoveHero(state,activeHero,slot);
+    const canDrag=hero&&(!inRoom()||index===activeHero)&&(formation||battle&&slots.some((_,dest)=>canMoveHero(state,index,dest)));
+    return `<div ${battle||formation?`data-hero-slot="${slot}"`:''} class="board-piece board-hero ${side!==null?'split-hero-slot':''} ${side===1?'rear-hero-slot':''} ${incoming?.attacks?'board-threat':''}" style="${point(heroRank(rank,side))}" aria-label="${name} hero slot">
+      ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${canDrag?'data-drag-hero':''}
+        data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${hero.hp} HP"
+        ${effect?'':`aria-pressed="${index===activeHero}"`}>
+        <img src="${gamePath(`/assets/hero-mat/${hero.id}`)}" alt="" draggable="false"><span class="mat-hp">${hero.hp}</span>
+      </button>`:''}
+      ${incoming?`<span class="rank-threat" title="${name}: ${incoming.attacks} attacks for ${incoming.damage} damage if all hit"
+        aria-label="${name}: ${incoming.damage} damage if all attacks hit"><strong>${incoming.damage}</strong> DMG</span>`:''}
+      ${canMove?button(hero?'Swap':'Move','move',{value:slot,css:'board-move',label:`${hero?'Swap into':'Move to'} ${name}`}):''}
+      ${battle&&hero?`<div class="mat-tokens">${tokens(battle.heroes[index])}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function tabletop(label, id, mat, pieces) {
+  return `<div class="tabletop-scroll" data-tabletop="${id}" tabindex="0" role="region" aria-label="${label}">
+    <div class="tabletop-mat" style="--mat:url(${mat})">${pieces}</div>
+  </div>`;
+}
+
+function rewardsBoard(draft) {
+  const pieces=draft.rows.flatMap((row,r)=>row.map((pair,c)=>{
+    const owner=draft.picks.findIndex(picks=>picks[r]===c);
+    const definition=describeCard(pair.card);
+    const ownerName=owner>=0?heroes[state.party[owner].id].name:'';
+    const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', claimed by '+ownerName:''}`;
+    const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
+    return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''}" style="${point(rewardPair(r,c))}${ownership}"
+      type="button" data-act="${owner>=0&&owner!==activeHero?'inspect-pair':'pick'}" data-val="${r},${c}"
+      aria-label="${escape(label)}" aria-keyshortcuts="I" aria-pressed="${owner===activeHero}">
+      ${artImage(entryArt(pair.card),'pair-ability')}
+      ${artImage(virtueArt(pair.virtue),'pair-virtue')}
+      ${ownerName?`<span class="pair-owner" aria-hidden="true">${escape(ownerName)}</span>`:''}
+    </button>`;
+  })).join('');
+  return `<div class="reward-draft" role="region" aria-label="Rewards board with six top and six bottom pairs">
+    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div></div>
+  </div>`;
+}
+
+function virtueArt(name) {
+  return {name,image:`/assets/virtue/${virtueFace[name]}`};
+}
+
+function rewardPairPreview(draft, row) {
+  const col = draft.picks[activeHero][row];
+  if (col===null) return '';
+  const {card,virtue} = draft.rows[row][col];
+  const side = row===0?'top':'bottom';
+  const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
+  return `<section class="reward-pair-preview reward-pair-${side}" aria-label="Selected ${side} pair">
+    ${faces.map(face=>artButton(face,'inspect-art',{label:`Inspect ${face.name}`})).join('')}
+  </section>`;
+}
+
+function artImage(item, css = '', lazy = false) {
+  return `<img ${css?`class="${css}"`:''} ${lazy?'loading="lazy"':''} src="${escape(gamePath(item.image))}" alt="" title="${escape(item.name)}" draggable="false">`;
+}
+function artButton(item, action = 'inspect-art', options = {}) {
+  const face = options.discountedCost === undefined ? artImage(item,'',options.lazy)
+    : `<span class="discounted-face">${artImage(item)}<span class="discounted-cost" aria-hidden="true">${options.discountedCost}</span></span>`;
+  return button(face, action, {
+    ...options, value:options.value ?? item.image, label:options.label ?? item.name,
+    css:`art-button ${options.discountedCost === undefined?'':'discounted-card'} ${options.css ?? ''}`
+  });
+}
+function resourceFace(item,identity,{spent,activation,downgradeIndex}) {
+  const canDowngrade = downgradeIndex!==undefined;
+  return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${canDowngrade?'three-actions':''}" data-resource-card="${identity}"
+    ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
+    ${button(artImage(item)+(canDowngrade?'<span class="inspect-zone" aria-hidden="true">Inspect</span>':''),'inspect-art',{
+      value:item.image,css:'art-button resource-inspect',label:'Inspect '+item.name+(spent?' · Spent':''),keyshortcuts:activation?'A':undefined
+    })}
+    ${activation||canDowngrade?button('Activate','activate-resource',{
+      css:'resource-action activation-zone',label:'Activate '+item.name,disabled:!activation
+    }):''}
+    ${canDowngrade?button('Downgrade','downgrade',{
+      css:'resource-action downgrade-zone',label:'Downgrade '+item.name,value:downgradeIndex
+    }):''}
+  </div></div>`;
+}
+function entryArt(entry) {
+  return abilityArt(entry.id);
+}
+function visibleEvents() {
+  return state.visualEvents ?? [];
+}
+function visualFrame(events) {
+  const found = events.findIndex(event=>event.id===visualId);
+  const index = found < 0 ? events.length-1 : found;
+  const event = events[index];
+  if (!event) return '<p class="sub visual-empty">Card plays and effects will appear here.</p>';
+  const faces = event.art.map((item,index)=>`${event.kind==='transform' && index===1 ? '<span class="transform-arrow" aria-label="becomes">→</span>' : ''}${artButton(item,'inspect-art',{label:'Inspect '+item.name})}`).join('');
+  return `<p class="visual-label" role="status">${escape(event.label)}</p>
+    <div class="event-art" aria-label="${event.kind==='transform'?'Before and after':'Cards involved'}">${faces}</div>
+    <div class="visual-nav">
+      ${button('←','visual-step',{value:-1,label:'Previous event',disabled:index===0})}
+      <span>${index+1} / ${events.length}</span>
+      ${button('→','visual-step',{value:1,label:'Next event',disabled:index===events.length-1})}
+    </div>`;
+}
+function visualFeed() {
+  return `<aside class="visual-feed" aria-label="Event history"><h2>Event History</h2>
+    <div class="visual-frame" data-visual-feed>${visualFrame(visibleEvents())}</div></aside>`;
+}
+function paintVisual() {
+  const frame = root.querySelector('[data-visual-feed]');
+  if (frame) frame.innerHTML = visualFrame(visibleEvents());
+}
+function popupMarkup() {
+  if (!popupEvent) return '';
+  const art = popupEvent.art.map((item,index)=>
+    `${popupEvent.kind==='transform'&&index===1?'<span class="transform-arrow" aria-label="becomes">→</span>':''}
+    <img src="${escape(gamePath(item.image))}" alt="${escape(item.name)}">`).join('');
+  return `<div class="event-popup" role="status"><p>${escape(popupEvent.label)}</p>
+    ${art?`<div class="popup-art">${art}</div>`:''}</div>`;
+}
+
+function advanceVisual() {
+  popupEvent = visualQueue.shift() ?? null;
+  const layer = root.querySelector('[data-event-popup]');
+  if (layer) layer.innerHTML = popupMarkup();
+  if (!popupEvent) return;
+  visualTimer = setTimeout(function nextEvent() {
+    if (panel || root.querySelector('#card-preview:popover-open, .target-prompt')) {
+      visualTimer = setTimeout(nextEvent,250);
+      return;
+    }
+    advanceVisual();
+  }, popupEvent.kind === 'transform' ? 2300 : 1100);
+}
+function clearPopup() {
+  clearTimeout(visualTimer);
+  visualQueue.length = 0;
+  popupEvent = null;
+}
+
+function promptArt(battle, steps) {
+  const hero = battle.contexts[battle.prompt.context]?.hero;
+  const actor = battle.heroes[hero];
+  if (!actor) return null;
+  for (const [op,a,b] of steps) {
+    let entry, source;
+    if (op==='remove-hand') entry=actor.hand.find(card=>card.key===b);
+    if (op==='take-from') entry=actor[a].find(card=>card.key===b);
+    if (op==='recover-lost-card') entry=actor.loss.find(card=>card.key===a);
+    if (op==='ready'||op==='remove-energy') source=actor.energy[a];
+    if (entry) return entryArt(entry);
+    if (source) return energyArt(source.id,source.upgraded);
+    if (op==='set'&&a==='target') {
+      const target=[...battle.enemies,battle.location].find(foe=>foe.id===b);
+      if (target) return actorArt(state,target);
+    }
+    if (op==='set'&&a==='ally'&&state.party[b]) return actorArt(state,state.party[b]);
+    if (op==='gain'||op==='pay') return tokenArt(a);
+  }
+  return null;
+}
+
+function rewardAddCards(draft) {
+  if (!draft.add?.some(Boolean)) return button('Draw an extra card','resolve',{css:'primary'});
+  return `<div class="reward-add-cards" aria-label="Cards available to add">${draft.add.map((card,index)=>card?
+    artButton(entryArt(card),'resolve',{value:index,css:'virtue-choice',label:`Add ${describeCard(card).name}`}):'').join('')}</div>`;
+}
+
+function canClaimRewards(draft) {
+  return !draft.locked && draft.picks.every(picks=>picks.every(index=>index!==null));
+}
+
+function rewardScreen() {
+  const draft=state.reward;
+  if (!draft.locked) return `<main class="shell rewards">
+    <div class="reward-draft-layout">
+      ${rewardPairPreview(draft,0)}${rewardsBoard(draft)}${rewardPairPreview(draft,1)}
+    </div>
+    <div class="reward-footer">
+      <span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${state.party.length*2} pairs selected</span>
+      ${button('Claim Rewards '+more,'claim',{css:'primary',disabled:!canLead()||!canClaimRewards(draft),proceed:true})}
+    </div>
+  </main>`;
+
+  const done=draft.tasks.every(tasks=>!tasks.length);
+  const hero=state.party[activeHero];
+  const current=draft.tasks[activeHero];
+  const task=selectedTask===null?null:current[selectedTask];
+  const choices=task ? new Set(rewardOptions(state,activeHero,task).map(option=>option.key)) : null;
+  const next=state.depth===-1?'Choose Starting Ranks':'Open Map';
+  return `<main class="shell rewards">
+    <div class="rewards-resolution">
+      ${current.length?`<section class="virtue-rack" aria-label="${heroes[hero.id].name}’s Virtues"><h2>Virtues</h2>
+        <div class="virtue-cards">${current.map((virtue,i)=>artButton(virtueArt(virtue),'task',
+          {value:i,pressed:selectedTask===i,label:`Resolve ${virtue}`}
+        )).join('')}</div>
+      </section>`:''}
+      <section class="reward-decks" aria-label="Your Decks">
+        ${task?`<div class="reward-deck-instruction"><h2>${task}</h2><p class="sub">${escape(virtues[task])}</p></div>`:''}
+        ${task==='Add'?rewardAddCards(draft):''}
+        <div class="reward-deck-list ${choices?.size?'reward-deck-choosing':''}">
+          ${deckSections(hero,hero.heroic,'rewards',null,task,choices)}
+        </div>
+      </section>
+    </div>
+    <div class="reward-footer">
+      <span class="sub">${draft.tasks.flat().length} Virtues remaining</span>
+      ${button(next+' '+more,'finish-rewards',{css:'primary',disabled:!canLead()||!done,proceed:true})}</div>
+  </main>`;
+}
+
+function formationScreen() {
+  const hero = state.party[activeHero];
+  const slots = heroSlots(state.party.length);
+  const position=heroSlot(state.party,hero);
+  return `<main class="shell formation">
+    <section class="combat-board-cell" data-card-play-zone>
+      <div class="combat-board-fit">${tabletop('Battlefield starting ranks','formation','./art/boards/battlefield.jpg',heroPieces())}</div>
+    </section>
+    <div class="formation-actions">
+      <div class="formation-ranks" aria-label="Starting slot for ${heroes[hero.id].name}">${slots.map((_,slot)=>button(heroSlotLabel(slots,slot),'formation-rank',{
+        value:slot,pressed:slot===position,disabled:slot===position
+      })).join('')}</div>
+      ${button('Confirm Ranks '+more,'confirm-formation',{css:'primary',disabled:!canLead(),proceed:true})}
+    </div>
+  </main>`;
+}
+
+function mapPosition() {
+  return state.node ? encounters[state.node.encounter].name : 'Start';
+}
+
+function mapTable(preview = false) {
+  const options=preview||!canLead()?[]:availableNodes(state);
+  const reachable=new Set(options.map(node=>node.id));
+  const cleared=new Set(state.history);
+  const revealed=new Set([...(state.revealedNodes??[]),...cleared]);
+  const nodes=state.route.flat().map(node=>{
+    const encounter=encounters[node.encounter]??node;
+    const visible=revealed.has(node.id);
+    const canTravel=reachable.has(node.id);
+    const action=!canTravel?'inspect-hex':visible?'prompt-travel':'reveal-hex';
+    const back=`/assets/hex-back/${encounter.region}`;
+    const name=visible?encounter.name:regions[encounter.region].name+' · Unrevealed';
+    const imageMarkup=encounter.final&&visible?`<img src="${gamePath(encounter.hex)}" alt="">`:
+      `<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss&&!encounter.final?'boss':'combat'}`)}" alt="">
+       <img ${!visible&&!encounter.final?'class="location-back"':''} src="${gamePath(visible?faceURL(locations[node.location].face):`${back}/location`)}" alt="">`;
+    return `<button type="button" class="board-piece map-hex ${canTravel?'map-reachable':''} ${cleared.has(node.id)?'map-cleared':''}" style="${point(mapHex(node.id))}"
+      data-act="${action}" data-val="${node.id}" aria-label="${escape(name+(canTravel?', reachable':cleared.has(node.id)?', cleared':''))}"
+      ${!visible&&!canTravel?'disabled':''}>${imageMarkup}</button>`;
+  }).join('');
+  const currentHex = state.node?.id ?? 'Start';
+  const focusHex = mapHex(currentHex);
+  const hurt = state.party.some(hero=>hero.hp<10);
+  const canRest = canLead()&&['map','rewards'].includes(state.phase);
+  const campfireHelp = state.campfire ? 'Campfire used. The party can rest once per run.'
+    : 'Campfire. Heals the party once per run.'+(!canRest?' Available between battles.':hurt?'':' The party is at full HP.');
+  return `<div class="map-board-window" role="region" aria-label="Myria hex map" tabindex="0" data-map-scroll="${preview?'preview':'route'}" data-map-focus="${(focusHex.top+focusHex.height/2)/100}">
+      <div class="tabletop-mat map-mat" style="--mat:url(./art/boards/map.png)">
+        <div class="map-cover map-cover-left" aria-hidden="true"></div><div class="map-cover map-cover-right" aria-hidden="true"></div>
+        <div class="map-cover map-cover-upgrade-left" aria-hidden="true"></div><div class="map-cover map-cover-upgrade-right" aria-hidden="true"></div>
+        <img class="board-piece map-start" style="${point(mapHex('Start'))}" src="${gamePath('/assets/start')}" alt="Start">
+        ${nodes}
+        <img class="board-piece map-card" style="${point(mapCard)}" src="${gamePath(`/assets/map-card/${state.mapLetter}`)}" alt="Layout Map ${state.mapLetter}">
+        <button type="button" data-act="map-campfire" class="board-piece map-campfire ${state.campfire?'used':''} ${campfireFlipping?'flipping':''}" style="${point(mapCampfire(currentHex))}"
+          title="${escape(campfireHelp)}" aria-label="${escape(campfireHelp)}" aria-disabled="${!canRest||state.campfire||!hurt}">
+          <img src="${gamePath('/assets/campfire')}" alt=""></button>
+      </div></div>`;
+}
+
+function routeScreen() {
+  return `<main class="shell map">${mapTable()}</main>`;
+}
+
+function intentionCard(rank, damage) {
+  const item = intentionArt(rank);
+  return button(`${artImage(item)}<small aria-hidden="true">${damage}</small>`, 'inspect-art', {
+    value:item.image, css:'intention-card', label:`${item.name} · ${damage} attack`
+  });
+}
+
+function actorIntentions(actor) {
+  const attackValues = intentionAttackValues(state,actor);
+  return actor.intentions.map((rank,index)=>intentionCard(rank,attackValues[index]));
+}
+
+function mobileIntentions(battle) {
+  const sources = battle.enemies.filter(enemy=>enemy.hp!==0&&enemy.intentions.length)
+    .sort((left,right)=>left.slot-right.slot);
+  if (battle.location.hp>0 && battle.location.intentions?.length) {
+    sources.push(battle.location);
+  }
+  if (!sources.length) return '';
+  return `<div class="mobile-intentions" aria-label="Enemy Intentions">${sources.map(actor=>{
+    const item = actorArt(state,actor);
+    return `<div class="mobile-intention-group" aria-label="${escape(item.name)}">
+      ${artButton(item,'inspect-art',{label:'Inspect '+item.name})}
+      <div class="board-intentions">${actorIntentions(actor).join('')}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function combatBoard(battle,targets,boardOptions) {
+  const actors=battle.enemies.filter(enemy=>enemy.hp!==0).sort((a,b)=>a.slot-b.slot);
+  const foes=actors.map(enemy=>{
+    const foe=enemies[enemy.kind];
+    const effect=boardOptions.enemies.get(enemy.id);
+    const targetable=effect || targets.includes(enemy.id)&&!battle.prompt;
+    const slots=foe.large?2:1;
+    const hasIntentionWell=foe.power!==null||enemy.intentions.length>0;
+    const intentions=actorIntentions(enemy);
+    const emptyWells=hasIntentionWell?'<span class="tray-empty-well" aria-hidden="true"></span>'.repeat(Math.max(0,slots-intentions.length)):'';
+    return `<div data-card-target="${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
+      <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'inspect'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
+        aria-label="${escape((effect?'Choose ':targetable?'Target ':'Inspect ')+foe.name)}">
+        <img class="enemy-tray-art" src="${gamePath(`/assets/enemy-tray/${foe.face}`)}" alt="">
+        <img class="enemy-card-art" src="${gamePath(faceURL(foe.face))}" alt="">
+      </button>
+      ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
+      <div class="board-enemy-hud"><div class="enemy-card-hp">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
+        <div class="board-intentions ${intentions.length>slots?'extra-intentions':''}">${intentions.join('')}${emptyWells}</div>
+        ${Object.values(enemy.tokens).some(count=>count>0)?`<div class="mat-tokens">${tokens(enemy)}</div>`:''}
+      </div>
+    </div>`;
+
+  }).join('');
+  const location=locations[state.node.location];
+  const effect=boardOptions.enemies.get('location');
+  const targetable=effect || targets.includes('location')&&!battle.prompt;
+  const sceneLocation=battle.location.hp===0?'':`<div data-card-target="location" class="board-piece board-location ${targetable?'piece-targetable':''}" style="${point(locationSlot(location.range))}">
+    <button type="button" data-act="${effect?'effect':targetable?'target':'inspect'}" data-val="${effect?.index??(targetable?'location':location.face)}"
+      aria-label="${escape((effect?'Choose ':targetable?'Target ':'Inspect ')+location.name+', '+ranges[location.range]+' Location')}"><img src="${gamePath(faceURL(location.face))}" alt=""></button>
+    ${battle.location.max?health(battle.location.hp,battle.location.max):''}
+    ${battle.location.intentions?.length?`<div class="board-intentions location-intentions">${actorIntentions(battle.location).join('')}</div>`:''}
+  </div>`;
+  const labels=ranges.map((range,index)=>`<span class="board-piece enemy-rank-label" style="${point(enemyRank(index))}">${range}</span>`).join('');
+  const pile=`<img class="board-piece intention-pile" style="${point(intentionPile)}" src="${gamePath('/assets/back/intention')}" alt="Intention deck">`;
+  return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle','./art/boards/battlefield.jpg',
+    heroPieces(battle,boardOptions.heroes)+labels+foes+sceneLocation+pile);
+}
+
+const combatPiles = {
+  draw:{label:'Deck',back:'main'}, energyDeck:{label:'Energy Deck',back:'energy'},
+  discard:{label:'Discard'}, loss:{label:'Loss'}
+};
+function makePileGallery(pileCards, pile, lazy = false) {
+  const entries = pileCards.map(entry=>typeof entry==='string'
+    ? {id:entry,item:energyArt(entry)}
+    : {id:entry.id,item:entryArt(entry)});
+  entries.sort((left,right)=>left.id.localeCompare(right.id,undefined,{numeric:true}));
+  return entries.length ? `<div class="deck-grid pile-gallery" data-pile="${pile}">${entries.map(({id,item})=>
+    `<div class="pile-copy">${artButton(item,'deck-card',{lazy,label:`Inspect ${id} · ${item.name}`})}${pile==='shared'?'':`<code>${escape(id)}</code>`}</div>`
+  ).join('')}</div>` : '<p class="sub">This pile is empty.</p>';
+}
+function pileGallery() {
+  return makePileGallery(state.combat.heroes[pileHero][pileView],pileView);
+}
+
+function sharedDeckGallery() {
+  const deck = sharedDecks[sharedDeck];
+  return `<div class="deck-switch" role="group" aria-label="Shared deck piles">
+    ${['draw','discard'].map(zone=>button(`${zone==='draw'?'Draw':'Discard'} · ${state[deck[zone]]?.length??0}`,'shared-deck-zone',{
+      value:zone,pressed:sharedDeckZone===zone
+    })).join('')}
+  </div>${makePileGallery(state[deck[sharedDeckZone]]??[],'shared',true)}`;
+}
+function stripWeight(count) {
+  return `--strip-weight:${Math.max(1,count)}`;
+}
+function handEffectOptions(battle) {
+  const options = new Map();
+  battle.prompt?.choices.forEach(([, ...steps],index)=>{
+    const step = steps.find(([op,zone])=>op==='remove-hand' && (zone==='discard'||zone==='loss'));
+    if (step) options.set(step[2],{index,action:step[1]==='loss'?'Lose':'Discard'});
+  });
+  return options;
+}
+function boardEffectOptions(battle) {
+  const result = {heroes:new Map(),enemies:new Map()};
+  const placed = new Set(battle.enemies.filter(enemy=>enemy.hp!==0).map(enemy=>enemy.id));
+  if (battle.location.hp!==0) placed.add('location');
+  const addTarget = (map,key,index) => map.set(key,map.has(key)?null:{index});
+  battle.prompt?.choices.forEach(([, first,...rest],index)=>{
+    const [op,a,b] = first??[];
+    let hero, enemy;
+    if (op==='set'&&a==='target') enemy=b;
+    if (op==='replay-at') enemy=b;
+    if (op==='set'&&a==='ally') hero=b;
+    if (op==='move-to') {
+      const ally = rest.find(([step,field,value])=>step==='set'&&field==='ally'&&state.party[value]&&heroSlot(state.party,state.party[value])===a);
+      if (ally) hero=ally[2];
+    }
+    if (placed.has(enemy)) addTarget(result.enemies,enemy,index);
+    if (Number.isInteger(hero)&&state.party[hero]) addTarget(result.heroes,hero,index);
+  });
+  for (const options of Object.values(result)) {
+    for (const [key,value] of options) if (!value) options.delete(key);
+  }
+  return result;
+}
+function choiceOverlay(battle,handOptions,boardOptions) {
+  const direct = new Set([...handOptions.values(),...boardOptions.heroes.values(),...boardOptions.enemies.values()].map(option=>option.index));
+  const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
+  return `<section class="combat-choice" aria-label="Card choice">
+    <h3>${escape(battle.prompt.label)}</h3>
+    <div class="choice-cards" data-combat-scroll="choices">
+      ${choosingTarget?'<p class="sub">Select a highlighted target on the battlefield.</p>':''}
+      ${battle.prompt.choices.map(([label,...steps], index)=>{
+      if (direct.has(index)) return '';
+      const item = promptArt(battle, steps);
+      return item ? artButton(item,'effect',{value:index,label,css:'choice-art'})
+        : button(escape(label),'effect',{value:index,css:'primary'});
+    }).join('')}</div></section>`;
+}
+
+function battlefield() {
+  const battle = state.combat;
+  const handOptions = handEffectOptions(battle);
+  const boardOptions = boardEffectOptions(battle);
+  const {heroes:heroTargets,enemies:enemyTargets} = boardOptions;
+  const boardOnly = battle.prompt && heroTargets.size+enemyTargets.size===battle.prompt.choices.length;
+  const targetPrompt = boardOnly && (enemyTargets.size && heroTargets.size ? 'Choose a target' : enemyTargets.size ? 'Target an enemy' : 'Target a hero');
+  const energyPrompt = battle.prompt && !boardOnly;
+  const handIndex = displayedHero();
+  const hero = state.party[handIndex];
+  const actor = battle.heroes[handIndex];
+  const active = actor.hand.find(entry => entry.key === selectedCard);
+  const definition = active ? describeCard(active) : null;
+  const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
+  const location=locations[state.node.location];
+  const inPlay = actor.played.filter(entry=>['Sustain','Sustain_Loss','Enhancement'].includes(describeCard(entry).subtype));
+  const maxEnergy = actor.infiniteEnergy?'∞':supply(actor);
+  const energyCount = `${actor.floating}/${maxEnergy}`;
+  const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
+  return `<main class="shell battlefield">
+    <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,boardOptions)}</div>${mobileIntentions(battle)}</div>
+    ${waitingOnChoice()?`<div class="target-prompt"><div class="event-popup" role="status"><p>Waiting for ${heroes[state.party[battle.waitingFor].id].name}</p></div></div>`:''}
+    ${targetPrompt?`<div class="target-prompt"><div class="event-popup" role="status"><p>${targetPrompt}</p></div></div>`:''}
+    <section class="hand-area">
+      <div class="hand-head">
+        <div class="hand-info">
+          <div class="hand-status"><h2>${heroes[hero.id].name}’s Hand</h2><div class="trackers">
+            ${[['focus','Focus'],['mana','Mana']].map(([id,name])=>{
+              const label=`${name} ${actor[id]}`;
+              return `<span class="tracker-token" role="img" aria-label="${label}" title="${label}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${actor[id]}</b></span>`;
+            }).join('')}
+          </div></div>
+          <div class="piles" aria-label="Card piles">${Object.entries(combatPiles).map(([id,pile])=>button(
+            `${pile.back?`<img src="${gamePath(`/assets/back/${pile.back}`)}" alt="">`:''}${pile.label} · ${actor[id].length}`,
+            'view-pile',{value:`${id}:${handIndex}`,css:'quiet'})).join('')}
+          </div>
+        </div>
+        <div class="hand-actions">
+          ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
+            button('Spend Move','hallway',{disabled:Boolean(battle.prompt),label:`Spend Move to damage ${location.name}`}):''}
+          <span class="energy-count" role="img" aria-label="${energyLabel}" title="${energyLabel}">${energyCount}</span>
+          ${button(`${inRoom()?isReady()?'Unready':'Ready':state.party.length>1?'End Party Turn':'End Hero Turn'} <kbd>${escape(settings.proceedKey)}</kbd>`, 'end', {
+            css:'primary',proceed:true,disabled:Boolean(battle.prompt)||waitingOnChoice()||Boolean(inRoom()&&hero.hp<=0)
+          })}
+        </div>
+      </div>
+      ${definition && targets[0]!==null && !battle.prompt ? `<div class="target-bar"><span>Choose a highlighted target</span>
+        ${button('Cancel','cancel')}</div>` : ''}
+      <div class="combat-cards ${actor.hand.length<=2?'small-hand':''}">
+        <div class="hand" style="${stripWeight(actor.hand.length)}" data-combat-scroll="hand" aria-label="Ability cards">${actor.hand.map(entry => {
+          const why = playability(state, handIndex, entry);
+          const item = entryArt(entry), effectChoice = handOptions.get(entry.key);
+          const definition = describeCard(entry);
+          const cost = cardCost(state,handIndex,definition,entry.id);
+          const spellFluxTarget = definition.subtype==='Enhancement' && actor.discounts?.Enhancement;
+          const discountedCost = Number.isFinite(cost) && (cost!==definition.cost || spellFluxTarget) ? cost : undefined;
+          const name = discountedCost===undefined ? item.name : `${item.name} · ${discountedCost} Energy`;
+          if (effectChoice) return `<div class="card-stack">${artButton(item,'effect',{
+            value:effectChoice.index,css:'hand-choice',label:`${effectChoice.action} ${name}`,discountedCost
+          })}</div>`;
+          if (battle.prompt) return `<div class="card-stack">${artButton(item,'inspect-art',{label:'Inspect '+name,discountedCost})}</div>`;
+          const xControl = definition.cost==='X' && !why
+            ? `<label class="card-x">X <input data-combat-x="${entry.key}" type="number" min="0" max="${maximumX(actor)}" value="${energyForCard(actor,entry.key)}"
+              aria-label="Energy for ${escape(item.name)}"></label>` : '';
+          return `<div class="card-stack">${artButton(item, 'card', {value:entry.key, css:`hand-card ${why ? 'unplayable' : ''}`, label:`Inspect ${name}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:'P',discountedCost})}
+            ${xControl?`<div class="hand-card-tools">${xControl}</div>`:''}</div>`;
+        }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
+        <section class="combat-resources energy-area" aria-label="Energy" style="${stripWeight(Math.max(actor.energy.length,energyPrompt?4:1))}">
+          ${energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources">
+            ${actor.energy.map((source, index) => {
+              const relic = relics[source.id];
+              const item = energyArt(source.id,source.upgraded);
+              const ready = source.ready&&!battle.prompt;
+              return `<div class="resource-stack">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
+                spent:!source.ready,activation:ready?{type:'activate',index}:null,
+                downgradeIndex:canDowngradeHeroicEnergy(source)&&!battle.prompt?index:undefined
+              })}
+                ${relic?.loss?`<div class="resource-tools">${button('Lose','lose-relic',{value:index,css:'quiet',disabled:Boolean(battle.prompt)})}</div>`:''}</div>`;
+            }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`}
+        </section>
+        ${inPlay.length?`<section class="combat-resources play-area" style="${stripWeight(Math.min(3,inPlay.length))}" aria-label="In Play">
+          <h3>In Play</h3>
+          <div class="resource-cards" data-combat-scroll="in-play">
+            ${inPlay.map(entry=>{
+              const item=entryArt(entry), sustainSpent=entry.done && describeCard(entry).subtype.includes('Sustain');
+              const canActivate=supportsActivation(entry.id);
+              const spent=sustainSpent || canActivate&&!entry.ready;
+              const ready=canActivate&&!spent&&!battle.prompt;
+              return `<div class="resource-stack">${resourceFace(item,`ability-${entry.key}`,{
+                spent,activation:ready?{type:'enhancement',key:entry.key}:null
+              })}</div>`;
+            }).join('')}
+          </div>
+        </section>`:''}
+      </div>
+    </section>
+  </main>`;
+}
+
+function resultScreen() {
+  const victory = state.phase === 'victory';
+  return `<main class="title-screen result"><div class="title-inner"><div class="title-copy">
+    <p class="eyebrow"><span class="diamond"></span> Adventure complete</p>
+    <h1 tabindex="-1">${victory ? 'Myria <em>Endures</em>' : 'Party <em>Exhausted</em>'}</h1>
+    <p class="title-prose">${victory ? 'The Heart of Corruption has fallen.' : `Your journey ended at ${escape(encounters[state.node.encounter].name)}.`}</p>
+    <p>${state.history.length} encounters cleared</p>
+    <div class="title-actions">${button('Main Menu ' + more, 'menu', {css:'primary',proceed:true})}</div>
+  </div></div></main>`;
+}
+
+function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
+  const abilityFaces = loadout.deck.map(entry=>typeof entry==='string'?[abilityArt(entry)]:[entryArt(entry),`c-${entry.key}`]);
+  const energyFaces = [...loadout.energy.map((id,index)=>[energyArt(id),`r-${index}`]),...heroic.map((item,index)=>{
+    const source=liveEnergy?.find(energy=>energy.type==='heroic'&&energy.id===item.id) ?? item;
+    return [energyArt(source.id,source.upgraded),`e-${index}`];
+  })];
+  return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
+      `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
+        <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span></h4>
+        <div class="run-deck-cards">${faces.map(([item,key])=>choices?.has(key)
+          ? artButton(item,'resolve',{value:key,css:'virtue-choice',label:`${task} ${item.name}`})
+          : artButton(item,'deck-card',{label:'Inspect '+item.name})).join('')}</div>
+      </section>`).join('');
+}
+
+function deckGallery() {
+  const configuring = screen==='setup';
+  const index = configuring ? 0 : deckHero;
+  const hero = configuring ? setup[setupSeat] : state.party[index];
+  const loadout = configuring ? startingLoadout(hero,playerCount) : hero;
+  const heroic = configuring ? [hero.id,hero.mentor].filter(Boolean).map(id=>({id,upgraded:false})) : hero.heroic;
+  return `<section class="run-deck">
+    ${!configuring&&!inRoom()&&state.party.length>1 ? `<div class="deck-switch" aria-label="Party heroes">${state.party.map((member,i)=>
+      button(heroes[member.id].name,'deck-hero',{value:i,pressed:index===i})).join('')}</div>` : `<h3>${heroes[hero.id].name}</h3>`}
+    ${deckSections(loadout,heroic,'deck',configuring?null:state.combat?.heroes[index].energy)}
+  </section>`;
+}
+
+function closePanel() {
+  const action = panel;
+  rebindingKey = null;
+  panel = action==='patch-notes' && patchNotesFromSettings?'settings':null;
+  if (action==='patch-notes') patchNotesFromSettings = false;
+  render();
+  if (action==='patch-notes') (panel?root.querySelector('#panel'):root).querySelector('[data-act="patch-notes"]')?.focus({preventScroll:true});
+  if (action==='pile') root.querySelector(`[data-act="view-pile"][data-val="${pileView}:${pileHero}"]`)?.focus({preventScroll:true});
+  if (action==='travel') root.querySelector(`[data-act="prompt-travel"][data-val="${focusedNode}"]`)?.focus({preventScroll:true});
+  if (action==='rulebook') root.querySelector('[data-act="rulebook"]')?.focus({preventScroll:true});
+  if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
+  if (['map-view','deck','debug','log'].includes(action)) root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
+}
+
+function dialog() {
+  if (!panel) return '';
+  let body = '';
+  let title;
+  let panelClass = '';
+  if (panel === 'rulebook') {
+    title = '2027 Rulebook';
+    panelClass = 'large-dialog rulebook-panel';
+    body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}" title="Legend of Myria 2027 Rulebook"></iframe>`;
+  } else if (panel === 'patch-notes') {
+    title = 'Patch Notes';
+    panelClass = 'large-dialog patch-notes-panel';
+    body = patchNotes.map(({version,notes})=>`<section class="patch-entry"><h3>Beta ${escape(version)}</h3>
+      <ul>${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul></section>`).join('');
+  } else if (panel === 'settings') {
+    title = 'Settings';
+    body = `<label class="setting">Text size <select data-setting="scale"><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
+      <label class="setting">Card preview size <span class="preview-size-setting"><input type="range" data-setting="previewSize" min="${minPreviewSize}" max="180" step="10" value="${settings.previewSize}"><output>${settings.previewSize}%</output></span></label>
+      <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
+      <section class="settings-keybinds" aria-labelledby="keybind-heading">
+        <h3 id="keybind-heading">Keybinds</h3>
+        ${[['proceedKey','Proceed'],...(canDevelop()?[['undoKey','Undo']]:[]),...(!inRoom()?[['cycleHeroKey','Cycle Heroes']]:[])].map(([name,label])=>`<div class="setting"><span>${label}</span>
+          <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
+            'rebind-key',{value:name,label:`Change ${label} keybind`})}
+            ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
+        </div>`).join('')}
+        ${rebindingKey?'<p class="sub" role="status">Press Enter, a letter, or a number. Esc cancels. A and P are used for card actions.</p>':''}
+      </section>${versionButton()}`;
+  } else if (panel === 'debug') {
+    title = 'Debug';
+    panelClass = 'large-dialog debug-panel';
+    body = debugPanel(state,debugView,escape,button,debugError,state.phase==='map'?availableNodes(state):[]);
+  } else if (panel === 'deck') {
+    title = screen==='setup'?'Starting Decks':'Party Decks';
+    panelClass = 'large-dialog deck-panel run-deck-panel';
+    body = deckGallery();
+  } else if (panel === 'pile') {
+    title = combatPiles[pileView].label;
+    panelClass = 'large-dialog deck-panel';
+    body = pileGallery();
+  } else if (panel === 'shared-deck') {
+    title = sharedDecks[sharedDeck].label;
+    panelClass = 'large-dialog deck-panel run-deck-panel shared-deck-panel';
+    body = sharedDeckGallery();
+  } else if (panel === 'map-view') {
+    title = `Map of Myria · ${escape(mapPosition())}`;
+    panelClass = 'large-dialog map-panel';
+    body = mapTable(true);
+  } else if (panel === 'travel') {
+    const node = availableNodes(state).find(candidate=>candidate.id===focusedNode);
+    title = `Travel to ${escape(encounters[node.encounter].name)}?`;
+    body = button('Travel '+more,'travel',{value:node.id,css:'primary',proceed:true});
+  } else if (panel === 'log') {
+    title = 'Adventure Log';
+    panelClass = 'large-dialog adventure-log';
+    body = `${visibleEvents().length ? visualFeed() : ''}${state.log.length?`<ol class="combat-log">${state.log.map(line => `<li>${escape(line)}</li>`).join('')}</ol>`:'<p class="sub">Adventure events will appear here.</p>'}`;
+  } else {
+    title = 'Replace the saved adventure?';
+    body = `<p>Starting another run replaces your current save after party setup.</p>${button('Continue to Setup','new-confirm',{css:'primary',proceed:true})}`;
+  }
+  return `<dialog id="panel" class="${panelClass}" aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
+    ${button('Close','close',{css:'quiet'})}</div></div>
+    ${panelClass?`<div class="large-dialog-body">${body}</div>`:body}</dialog>`;
+}
+
+function render(options = {}) {
+  const { focusHeading = false } = options;
+  if (state && !Number.isFinite(state.elapsedMs)) {
+    const now = Date.now();
+    state.elapsedMs = Number.isFinite(state.startedAt) ? Math.max(0,(state.finishedAt??now)-state.startedAt) : 0;
+    if (['victory','defeat'].includes(state.phase)) state.finishedAt ??= now;
+    persist();
+  }
+  previewOrigin = previewed = null;
+  const scrolled = window.scrollY;
+  const oldDialogBody = root.querySelector('.large-dialog-body');
+  const dialogScroll = oldDialogBody?.scrollTop ?? 0;
+  const stripScroll = [...root.querySelectorAll('[data-combat-scroll]')].map(strip=>[strip.dataset.combatScroll,strip.scrollLeft]);
+  const animateResources = screen==='run'&&state.phase==='combat'&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previousPoses = hiddenEnergyPoses;
+  hiddenEnergyPoses = new Map();
+  if (animateResources) for (const card of root.querySelectorAll('[data-resource-card]')) {
+    const image = card.querySelector('img');
+    const pose = getComputedStyle(image);
+    previousPoses.set(card.dataset.resourceCard,{
+      angle:parseFloat(pose.rotate)||0,
+      width:image.offsetWidth*(parseFloat(pose.scale)||1)
+    });
+  }
+  const oldDraft = root.querySelector('.reward-draft');
+  const draftPosition = oldDraft && [oldDraft.scrollLeft,oldDraft.scrollTop];
+  const rewardDeckScroll = root.querySelector('.reward-deck-list')?.scrollTop ?? 0;
+  const mapScroll = new Map([...root.querySelectorAll('[data-map-scroll]')].map(map=>[map.dataset.mapScroll,[map.scrollTop,map.scrollLeft]]));
+  root.classList.toggle('adventure-viewport', ['menu','players','setup'].includes(screen) || screen==='run'&&['rewards','formation','map','victory','defeat'].includes(state.phase));
+  root.classList.toggle('combat-viewport', screen==='run'&&state.phase==='combat');
+  const previousTable=root.querySelector('[data-tabletop]');
+  const previousScroll=previousTable?.scrollLeft??0;
+  const focusedDebugField = document.activeElement?.dataset.debugField;
+  const focusedDebugToken = document.activeElement?.hasAttribute('data-debug-token');
+  const focused = document.activeElement?.closest('[data-act]');
+  const lastAct = focused?.dataset.act;
+  const lastVal = focused?.dataset.val;
+  const lastResource = focused?.closest('[data-resource-card]')?.dataset.resourceCard;
+  document.documentElement.style.fontSize = settings.scale + '%';
+  document.documentElement.classList.toggle('no-motion', !settings.motion);
+  root.style.setProperty('--scene', `url(${gamePath(sceneArt())})`);
+  const heroId=screen==='run'?state.party[displayedHero()]?.id:screen==='setup'?setup[setupSeat]?.id:null;
+  root.toggleAttribute('data-hero-theme',Boolean(heroId));
+  if (heroId) root.style.setProperty('--hero-color',heroColors[heroId]);
+  else root.style.removeProperty('--hero-color');
+  root.classList.toggle('title-backdrop',screen==='menu');
+  const body = screen === 'menu' ? menu() : screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
+    : state.phase === 'rewards' ? rewardScreen() : state.phase === 'map' ? routeScreen() : state.phase === 'formation' ? formationScreen()
+    : state.phase === 'combat' ? battlefield() : resultScreen();
+  root.innerHTML = `${screen !== 'menu' ? top() : ''}
+    ${error ? `<div class="notice" role="alert">${escape(error)} ${button('Dismiss','dismiss',{css:'quiet'})}</div>` : ''}
+    ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}${body}
+    ${screen==='run'?'<div data-event-popup></div>':''}${dialog()}
+    <div id="card-preview" popover="manual" role="dialog" aria-label="Inspect card"><img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span></div>`;
+  const popupLayer = root.querySelector('[data-event-popup]');
+  syncRunClock();
+  if (popupLayer && !panel) popupLayer.innerHTML = popupMarkup();
+  const table=root.querySelector('[data-tabletop]');
+  if(table) {
+    if(table.dataset.tabletop===previousTable?.dataset.tabletop)table.scrollLeft=previousScroll;
+    else if(table.scrollWidth>table.clientWidth) table.scrollLeft=(table.scrollWidth-table.clientWidth)*.42;
+  }
+  const rewardDraft = root.querySelector('.reward-draft');
+  if (rewardDraft && draftPosition) {
+    [rewardDraft.scrollLeft,rewardDraft.scrollTop] = draftPosition;
+  }
+  const rewardDecks = root.querySelector('.reward-deck-list');
+  if (rewardDecks) rewardDecks.scrollTop = rewardDeckScroll;
+  for (const [key,scroll] of stripScroll) {
+    const strip = root.querySelector(`[data-combat-scroll="${key}"]`);
+    if (strip) strip.scrollLeft = scroll;
+  }
+  const party = root.querySelector('.top-party .party-pills');
+  const selectedHero = party?.querySelector('[aria-pressed="true"]');
+  if (selectedHero) {
+    const row = party.getBoundingClientRect(), pill = selectedHero.getBoundingClientRect();
+    if (pill.right>row.right) party.scrollLeft+=pill.right-row.right+2;
+    else if (pill.left<row.left) party.scrollLeft-=row.left-pill.left+2;
+  }
+  if (animateResources) {
+    if (root.querySelector('.energy-area .combat-choice')) {
+      for (const [key,pose] of previousPoses) if (key.startsWith('energy-')) hiddenEnergyPoses.set(key,pose);
+    }
+    for (const card of root.querySelectorAll('[data-resource-card]')) {
+      const pose = previousPoses.get(card.dataset.resourceCard);
+      const angle = card.classList.contains('spent') ? 90 : 0;
+      if (!pose || Math.abs(pose.angle-angle)<.5) continue;
+      const image = card.querySelector('img');
+      if (image.offsetWidth && pose.width) image.animate([
+        {rotate:`${pose.angle}deg`,scale:pose.width/image.offsetWidth},
+        {rotate:`${angle}deg`,scale:1}
+      ],{duration:220,easing:'ease-in-out'});
+    }
+  }
+  const modal = document.querySelector('#panel');
+  if (modal) {
+    modal.showModal();
+    if (panel==='debug' && oldDialogBody?.closest('.debug-panel')) {
+      modal.querySelector('.large-dialog-body').scrollTop = dialogScroll;
+      const field = focusedDebugField && modal.querySelector(`[data-debug-field="${focusedDebugField}"]`);
+      (field ?? (focusedDebugToken ? modal.querySelector('[data-debug-token]') : null))?.focus({preventScroll:true});
+    }
+    if (oldDialogBody && panel==='map-view' && lastAct==='preview-node') {
+      const tile = [...modal.querySelectorAll('[data-act="preview-node"]')].find(node=>node.dataset.val===lastVal);
+      tile?.focus({preventScroll:true});
+      modal.querySelector('.large-dialog-body').scrollTop = dialogScroll;
+    }
+  }
+  for (const map of root.querySelectorAll('[data-map-scroll]')) {
+    const position = mapScroll.get(map.dataset.mapScroll);
+    map.scrollTop = position?.[0] ?? map.firstElementChild.offsetHeight*Number(map.dataset.mapFocus)-map.clientHeight/2;
+    map.scrollLeft = position?.[1] ?? (map.scrollWidth-map.clientWidth)/2;
+  }
+  if (focusHeading) {
+    window.scrollTo(0, 0);
+    if (!panel) document.querySelector('h1')?.focus({preventScroll:true});
+  } else {
+    window.scrollTo(0, scrolled);
+    if (lastAct && !panel) {
+      const scope = lastResource?root.querySelector(`[data-resource-card="${CSS.escape(lastResource)}"]`):root;
+      const match = scope && [...scope.querySelectorAll('[data-act]')].find(el => el.dataset.act === lastAct && el.dataset.val === lastVal && !el.disabled);
+      (match ?? (lastResource ? scope?.querySelector('.resource-inspect') : null))?.focus({preventScroll:true});
+    }
+  }
+  rememberView();
+}
+
+function rememberView() {
+  try {
+    sessionStorage.setItem(viewKey,JSON.stringify({
+      screen,room:online.room?.id,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
+      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode
+    }));
+  } catch {}
+}
+
+function restoreView() {
+  const view = read(viewKey,'sessionStorage');
+  if (!view) {
+    if (state && performance.getEntriesByType('navigation')[0]?.type==='reload') screen = 'run';
+    return;
+  }
+  if (view.room) return;
+  if (['players','setup'].includes(view.screen)) {
+    screen = view.screen;
+    playerCount=Number.isInteger(view.playerCount)&&heroSlots(view.playerCount)?.length?view.playerCount:1;
+    setupSeat=Number.isInteger(view.setupSeat)&&view.setupSeat>=0&&view.setupSeat<playerCount?view.setupSeat:0;
+    setup = Array.from({length:playerCount},(_,seat)=>{
+      const hero=view.setup?.[seat];
+      if (!Object.hasOwn(heroes,hero?.id)) return null;
+      return {id:hero.id,mentor:playerCount<=2&&Object.hasOwn(heroes,hero.mentor)?hero.mentor:null,
+        modifiers:['heroic','legendary','corrupted'].filter(modifier=>hero.modifiers?.includes(modifier))};
+    });
+  }
+  if (view.screen==='run' && state) screen = 'run';
+  if (view.panel==='patch-notes') {
+    panel = view.panel;
+    patchNotesFromSettings = view.patchNotesFromSettings===true;
+  }
+  if (view.panel==='settings' || view.panel==='rulebook' && screen==='menu' ||
+    view.panel==='replace' && screen==='menu' && state && !['victory','defeat'].includes(state.phase) ||
+    view.panel==='deck' && screen==='setup' && setup[setupSeat]) panel = view.panel;
+  if (screen!=='run' || state.seed!==view.seed || state.revision!==view.revision) return;
+
+  activeHero = Number.isInteger(view.activeHero) && state.party[view.activeHero] ? view.activeHero : 0;
+  if (state.reward?.locked && state.reward.tasks[activeHero]?.[view.selectedTask]) selectedTask = view.selectedTask;
+  if (view.panel==='deck') {
+    deckHero = Number.isInteger(view.deckHero) && state.party[view.deckHero] ? view.deckHero : activeHero;
+    panel = view.panel;
+  } else if (view.panel==='pile' && state.combat?.heroes[view.pileHero] && Object.hasOwn(combatPiles,view.pileView)) {
+    pileView = view.pileView;
+    pileHero = view.pileHero;
+    panel = view.panel;
+  } else if (view.panel==='shared-deck' && Object.hasOwn(sharedDecks,view.sharedDeck)) {
+    sharedDeck = view.sharedDeck;
+    sharedDeckZone = view.sharedDeckZone==='discard'?'discard':'draw';
+    sharedDeckOpener = [`${sharedDeck}:draw`,`${sharedDeck}:discard`].includes(view.sharedDeckOpener)?view.sharedDeckOpener:`${sharedDeck}:draw`;
+    panel = view.panel;
+  } else if (view.panel==='travel' && state.phase==='map' && availableNodes(state).some(node=>node.id===view.focusedNode)) {
+    focusedNode = view.focusedNode;
+    panel = view.panel;
+  } else if (['map-view','log'].includes(view.panel) || developerTools&&view.panel==='debug') {
+    panel = view.panel;
+  }
+}
+
+function persist() {
+  checkpointRunClock();
+  if (inRoom()) {
+    try { sessionStorage.setItem('myria-clock-'+online.room.id,String(state.elapsedMs)); } catch {}
+    return;
+  }
+  try { localStorage.setItem(saveKey, JSON.stringify(state)); saveIssue = false; }
+  catch { saveIssue = true; }
+}
+
+function checkpointRunClock() {
+  if (runClockStarted===null) return false;
+  const now = performance.now();
+  state.elapsedMs += now-runClockStarted;
+  runClockStarted = now;
+  return true;
+}
+
+function pauseRunClock() {
+  if (!checkpointRunClock()) return false;
+  runClockStarted = null;
+  return true;
+}
+
+function syncRunClock() {
+  clearInterval(runTimer);
+  const timer = root.querySelector('.run-timer');
+  if (timer && state.finishedAt==null && document.visibilityState==='visible' && document.hasFocus()) {
+    runClockStarted ??= performance.now();
+    runTimer=setInterval(()=>{timer.textContent=elapsedRunTime();},1000);
+  } else if (pauseRunClock()) persist();
+  if (timer) timer.textContent=elapsedRunTime();
+}
+
+function elapsedRunTime() {
+  const openTime = runClockStarted===null ? 0 : performance.now()-runClockStarted;
+  const elapsed = Math.floor((state.elapsedMs+openTime)/1000);
+  const hours = Math.floor(elapsed/3600);
+  const minutes = String(Math.floor(elapsed/60)%60).padStart(2,'0');
+  const seconds = String(elapsed%60).padStart(2,'0');
+  return hours?`${hours}:${minutes}:${seconds}`:`${minutes}:${seconds}`;
+}
+function energyForCard(actor,key) {
+  return Math.min(chosenX.get(key) ?? supply(actor),maximumX(actor));
+}
+
+function prepareCard(key) {
+  const battle = state?.combat;
+  if (screen!=='run' || panel || !battle || battle.prompt) return null;
+  const actor = battle.heroes[activeHero];
+  const entry = actor.hand.find(card=>card.key===key);
+  if (!entry) return null;
+  const why = playability(state,activeHero,entry);
+  if (why) throw Error(why);
+  return {key,hero:activeHero,x:energyForCard(actor,key),targets:combatTargets(state,activeHero,describeCard(entry),entry.id)};
+}
+
+function playPreparedCard(card,target,keyboard=false) {
+  apply({type:'play',hero:card.hero,key:card.key,target,x:card.x});
+  if (keyboard) {
+    const next = root.querySelector('.combat-board-cell .piece-targetable[data-act="effect"], .combat-board-cell .piece-targetable [data-act="effect"]')
+      ?? root.querySelector('.choice-cards button, .hand-card') ?? root.querySelector('[data-act="end"]:not(:disabled)');
+    next?.focus({preventScroll:true});
+  }
+}
+
+function resourceActivation(control) {
+  const type = control.dataset.dragActivate;
+  const resource = Number(control.dataset.resource);
+  return type==='activate'?{type,hero:activeHero,index:resource}:{type,hero:activeHero,key:resource};
+}
+
+function persistSettings() {
+  try { localStorage.setItem(settingsKey,JSON.stringify(settings)); } catch { saveIssue = true; }
+}
+
+function updateKeybind(name,key) {
+  if (key) {
+    const other=Object.keys(defaultKeys).find(binding=>binding!==name&&settings[binding]===key);
+    if (other) settings[other]=settings[name];
+    settings[name] = key;
+    persistSettings();
+  }
+  rebindingKey = null;
+  render();
+  root.querySelector(`[data-act="rebind-key"][data-val="${name}"]`)?.focus();
+}
+
+function selectActiveHero(index) {
+  if (inRoom() || !state.party[index] || state.combat?.prompt) return;
+  activeHero=index;
+  selectedTask=null;
+  selectedCard=null;
+  document.querySelector('#announcement').textContent=`${heroes[state.party[index].id].name} selected.`;
+  render();
+}
+
+function endBoardDrag() {
+  const drag = activeDrag;
+  activeDrag = null;
+  if (!drag?.ghost) return;
+  drag.ghost.remove();
+  drag.zone.classList.remove('card-drop-untargeted','board-drop-hover');
+  for (const tile of drag.destinations) tile.classList.remove('board-drop-legal','board-drop-hover');
+  if (root.hasPointerCapture(drag.pointer)) root.releasePointerCapture(drag.pointer);
+}
+
+function dropDestination(drag,event) {
+  const hit = document.elementFromPoint(event.clientX,event.clientY);
+  if (drag.untargeted) return hit?.closest('[data-card-play-zone]');
+  return hit?.closest('.board-drop-legal');
+}
+
+function positionCardPreview(preview) {
+  const image=preview.querySelector('img');
+  const source = previewed && ([...previewed.control.querySelectorAll('img')].find(img=>img.getAttribute('src')===previewed.path)
+    ?? previewed.control.querySelector('img'));
+  const anchor = (source?.clientWidth ? source : previewed?.control)?.getBoundingClientRect();
+  if (!anchor) return;
+  const ratio = source?.naturalWidth && source.naturalHeight ? source.naturalWidth/source.naturalHeight
+    : image.naturalWidth && image.naturalHeight ? image.naturalWidth/image.naturalHeight : 2/3;
+  const inset=10, scale=settings.previewSize/100;
+  const width=Math.min(520*scale,innerWidth-inset*2,(innerHeight-inset*2)*ratio,Math.min(470,innerHeight*.65)*scale*ratio);
+  const height=width/ratio;
+  const sourceHeight = source && getComputedStyle(source).objectFit==='contain' ? Math.min(anchor.height,anchor.width/ratio) : anchor.height;
+  const bottom = anchor.top+(anchor.height+sourceHeight)/2;
+  const top=Math.max(inset,Math.min(bottom-height,innerHeight-inset-height));
+  const left=Math.max(inset,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-inset-width));
+  Object.assign(preview.style,{width:width+'px',height:height+'px',top:top+'px',left:left+'px'});
+}
+function displayCardPreview(item) {
+  const preview=root.querySelector('#card-preview');
+  const image=preview.querySelector('img');
+  const source=item.control.querySelector('img');
+  const cost=item.control.querySelector('.discounted-cost')?.textContent;
+  const badge=preview.querySelector('.discounted-cost');
+  badge.hidden=cost===undefined;
+  badge.textContent=cost??'';
+  previewed=item;
+  image.alt=source?.title || item.control.getAttribute('aria-label') || 'Card artwork';
+  if (cost!==undefined) image.alt+=` · ${cost} Energy`;
+  image.onload=()=>positionCardPreview(preview);
+  image.src=item.path;
+  positionCardPreview(preview);
+}
+function showCardPreview(control,path) {
+  previewOrigin={control,path:gamePath(path)};
+  document.getSelection()?.removeAllRanges();
+  displayCardPreview(previewOrigin);
+  root.querySelector('#card-preview').showPopover();
+}
+function dismissCardPreview(preview) {
+  preview.hidePopover();
+  previewOrigin = previewed = null;
+}
+document.addEventListener('click',event=>{
+  const preview=root.querySelector('#card-preview:popover-open');
+  if (preview) {
+    dismissCardPreview(preview);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+},true);
+root.addEventListener('pointerleave',()=>{
+  if (previewOrigin && previewed!==previewOrigin && root.querySelector('#card-preview:popover-open')) {
+    displayCardPreview(previewOrigin);
+  }
+});
+window.addEventListener('resize',()=>{
+  const preview=root.querySelector('#card-preview:popover-open');
+  if (preview) positionCardPreview(preview);
+});
+
+function outsideDialog(event, dialog) {
+  if (!(dialog instanceof HTMLDialogElement) || !dialog.open || event.target!==dialog) return false;
+  const box = dialog.getBoundingClientRect();
+  return event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom;
+}
+
+
+function apply(command) {
+  if (inRoom()) return changeRoom('action',{command});
+  const before = state.phase;
+  const jumping = command.type==='debug' && command.action==='jump-encounter';
+  const last = state.visualSerial ?? 0;
+  const previous = state;
+  state = dispatch(previous, command);
+  if (['victory','defeat'].includes(state.phase)) {
+    pauseRunClock();
+    state.finishedAt ??= Date.now();
+  }
+  if (command.type==='play') {
+    chosenX.delete(command.key);
+    selectedCard = null;
+  }
+  if (jumping || command.type==='cancel-card') clearPopup();
+  if (command.type==='cancel-card') {
+    while (undoHistory.at(-1)?.revision>=previous.cardCheckpoint.revision) undoHistory.pop();
+    visualId = null;
+  } else if (developerTools) {
+    undoHistory.push(previous);
+    if (undoHistory.length>40) undoHistory.shift();
+  }
+  const newEvents = (state.visualEvents ?? []).filter(event=>event.id>last);
+  if (newEvents.length) {
+    visualId = null;
+    visualQueue.push(...newEvents);
+    if (!popupEvent) advanceVisual();
+  }
+  if (before !== state.phase || jumping) {
+    panel = null;
+    chosenX.clear();
+    if (!debugPile(state,debugView.hero,debugView.zone)) debugView.zone = 'deck';
+    activeHero = 0;
+    focusedNode=null;
+    selectedTask = null;
+    selectedCard = null;
+  }
+  persist();
+  document.querySelector('#announcement').textContent = command.type==='cancel-card'?'Card action canceled.':state.log[0] ?? '';
+  render({focusHeading:before !== state.phase || jumping || command.type==='claim'});
+}
+function canCancelCard() {
+  return screen==='run' && !panel && state?.phase==='combat' &&
+    (selectedCard!==null || Boolean(state.combat.prompt && state.cardCheckpoint));
+}
+function cancelCard() {
+  selectedCard = null;
+  if (state.combat.prompt && state.cardCheckpoint) apply({type:'cancel-card'});
+  else render();
+}
+function undo() {
+  if (inRoom()) return canDevelop()&&online.room.undoAvailable?apply({type:'undo'}):undefined;
+  if (!developerTools || !undoHistory.length) return;
+  pauseRunClock();
+  const elapsedMs = state.elapsedMs;
+  state = undoHistory.pop();
+  state.elapsedMs = elapsedMs;
+  clearPopup();
+  visualId = null;
+  focusedNode = null;
+  selectedTask = null;
+  selectedCard = null;
+  chosenX.clear();
+  debugError = '';
+  if (!debugPile(state,debugView.hero,debugView.zone)) debugView.zone = 'deck';
+  persist();
+  document.querySelector('#announcement').textContent = 'Undid the last action.';
+  render();
+  root.querySelector('[data-act="undo"]:not(:disabled)')?.focus({preventScroll:true});
+}
+
+root.addEventListener('error',event=>{
+  if (event.target.matches('.enemy-tray-art')) event.target.closest('.enemy-piece').classList.remove('enemy-uses-tray');
+},true);
+root.addEventListener('click', event => {
+  const control = event.target.closest('[data-act]');
+  if (!control || control.disabled) return;
+  const { act, val } = control.dataset;
+  error = '';
+  try {
+    if (act.startsWith('online-')) return onlineClick(act,val);
+    if (act === 'menu') { if (online.room) leaveRoomView(); clearPopup(); screen = 'menu'; panel = null; return render({focusHeading:true}); }
+    if (act === 'new' || act === 'new-confirm') {
+      if (act === 'new' && state && !['victory', 'defeat'].includes(state.phase)) { panel = 'replace'; return render(); }
+      setup = [];
+      playerCount = 1;
+      setupSeat = 0;
+      screen = 'players'; panel = null; return render({focusHeading:true});
+    }
+    if (act==='player-count') {
+      const count=Number(val);
+      if (setup.length!==count) {
+        playerCount=count;
+        setup=Array.from({length:count},()=>null);
+        setupSeat=0;
+      }
+      screen = 'setup';
+      return render({focusHeading:true});
+    }
+    if (act==='setup-seat') {
+      setupSeat=Number(val);
+      return render({focusHeading:true});
+    }
+    if (act==='choose-players') {
+      screen = 'players';
+      return render({focusHeading:true});
+    }
+    if (act==='rebind-key') {
+      rebindingKey = val;
+      render();
+      root.querySelector(`[data-act="rebind-key"][data-val="${val}"]`)?.focus();
+      return;
+    }
+    if (act==='reset-key') return updateKeybind(val,defaultKeys[val]);
+    if (act==='view-pile') {
+      const [pile,hero] = val.split(':');
+      pileView = pile;
+      pileHero = Number(hero);
+      panel = 'pile';
+      return render();
+    }
+    if (act === 'resume') { screen = 'run'; activeHero = 0; selectedTask = null; selectedCard = null; return render({focusHeading:true}); }
+    if (act==='activate-resource') return apply(resourceActivation(control.closest('[data-drag-activate]')));
+    if (act==='inspect'||act==='inspect-art'||act==='deck-card') return showCardPreview(control,act==='inspect'?faceURL(Number(val)):val);
+    if (act==='map-view') {
+      if (state.phase==='map') {
+        root.querySelector('main [data-map-scroll]').focus({preventScroll:true});
+        return;
+      }
+      panel = act;
+      return render();
+    }
+    if (act==='inspect-hex') return showCardPreview(control,(event.target.closest('img')??control.querySelector('img')).getAttribute('src'));
+    if (act==='map-campfire') {
+      if (control.getAttribute('aria-disabled')==='true') return;
+      campfireFlipping=true;
+      try { return apply({type:'campfire'}); }
+      finally { campfireFlipping=false; }
+    }
+    if (act==='debug') {
+      if (!canDevelop()) return;
+      debugView.hero = activeHero;
+      if (!debugPile(state,debugView.hero,debugView.zone)) debugView.zone = 'deck';
+      debugView.filter = '';
+      debugError = '';
+      panel = 'debug';
+      return render();
+    }
+    if (act==='undo') return undo();
+    if (act==='debug-tab') {
+      debugView.tab = val;
+      debugError = '';
+      render();
+      root.querySelector(`[data-act="debug-tab"][data-val="${val}"]`)?.focus({preventScroll:true});
+      return;
+    }
+    if (act==='visual-step') {
+      const events=visibleEvents();
+      const found=events.findIndex(event=>event.id===visualId);
+      visualId=events[(found<0?events.length-1:found)+Number(val)]?.id ?? visualId;
+      paintVisual();
+      const nav=root.querySelector('.visual-nav');
+      (nav.querySelector(`[data-val="${val}"]:not(:disabled)`) ?? nav.querySelector('button:not(:disabled)'))?.focus({preventScroll:true});
+      return;
+    }
+    if (act==='deck') {
+      deckHero=activeHero;
+      panel=act;
+      render();
+      if (val==='energy') root.querySelector('#deck-energy')?.focus();
+      return;
+    }
+    if (act==='deck-hero') { deckHero=Number(val); return render(); }
+    if (act==='shared-deck') {
+      sharedDeckOpener=val;
+      [sharedDeck,sharedDeckZone]=val.split(':');
+      panel=act;
+      return render();
+    }
+    if (act==='shared-deck-zone') {
+      sharedDeckZone=val;
+      render();
+      root.querySelector('[data-act="shared-deck-zone"][aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
+    if (['settings','log','rulebook'].includes(act)) { panel = act; return render(); }
+    if (act==='patch-notes') {
+      patchNotesFromSettings = panel==='settings';
+      panel = act;
+      return render();
+    }
+    if (act === 'close') return closePanel();
+    if (act === 'dismiss') return render();
+    if (act === 'hero' || act === 'random-hero') {
+      const random = act==='random-hero';
+      const available = Object.keys(heroes).filter(id=>!setup.some((entry,index)=>index!==setupSeat&&(entry?.id===id||online.room&&entry?.mentor===id)));
+      const unreserved=available.filter(id=>!setup.some((entry,index)=>index!==setupSeat&&entry?.mentor===id));
+      const heroIds=unreserved.length?unreserved:available;
+      const id = random?heroIds[Math.floor(Math.random()*heroIds.length)]:val;
+      const previous = setup[setupSeat];
+      if (random || previous?.id!==id) {
+        setup[setupSeat]={id,mentor:null,modifiers:previous?.modifiers??[]};
+        if (playerCount<=2) {
+          for (const entry of setup) if (entry?.mentor===id) entry.mentor=null;
+          const mentors=mentorChoices(setupSeat);
+          setup[setupSeat].mentor=random?mentors[Math.floor(Math.random()*mentors.length)]:
+            mentors.includes(previous?.mentor)?previous.mentor:mentors[0];
+        }
+      }
+      return render();
+    }
+    if (act === 'choose-mentor') {
+      if (setup[setupSeat].mentor===val) return showCardPreview(control,energyArt(val).image);
+      setup[setupSeat].mentor=val;
+      return render();
+    }
+    if (act === 'begin') {
+      state = createRun(setup);
+      state.elapsedMs = 0;
+      undoHistory.length = 0;
+      chosenX.clear();
+      Object.assign(debugView,{hero:0,zone:'deck',target:'hero',filter:''});
+      activeHero = 0; selectedTask = null; selectedCard = null;
+      screen = 'run'; persist(); return render({focusHeading:true});
+    }
+    if (act === 'active') return selectActiveHero(Number(val));
+    if (act==='reveal-hex') {
+      apply({type:'reveal-map'});
+      root.querySelector(`[data-act="prompt-travel"][data-val="${val}"]`)?.focus({preventScroll:true});
+      return;
+    }
+    if (act==='prompt-travel') {
+      focusedNode=val;
+      panel='travel';
+      return render();
+    }
+    if (act==='inspect-pair') return showCardPreview(control,(event.target.closest('img')??control.querySelector('.pair-ability')).getAttribute('src'));
+    if (act === 'pick') {
+      const [row,col] = val.split(',').map(Number);
+      return apply({type:'pick',hero:activeHero,row,col});
+    }
+    if (act === 'claim') return apply({type:'claim'});
+    if (act === 'task') {
+      const index=Number(val);
+      const virtue=state.reward.tasks[activeHero][index];
+      selectedTask=index;
+      if (virtue==='Add' && state.reward.add===null) return apply({type:'reveal-add',hero:activeHero,task:index});
+      if (virtue==='Add' || rewardOptions(state,activeHero,virtue).length) return render();
+      selectedTask=null;
+      return apply({type:'resolve-reward',hero:activeHero,task:index});
+    }
+    if (act === 'resolve') {
+      const task = selectedTask;
+      selectedTask = null;
+      return apply({type:'resolve-reward',hero:activeHero,task,option:val === undefined ? undefined : /^\d+$/.test(val) ? Number(val) : val});
+    }
+    if (act === 'finish-rewards') return apply({type:'continue'});
+    if (act === 'formation-rank') return apply({type:'formation-move',hero:activeHero,slot:Number(val)});
+    if (act === 'confirm-formation') return apply({type:'confirm-formation'});
+    if (act === 'travel') return apply({type:'travel',id:val});
+    if (act === 'move') { selectedCard = null; return apply({type:'move',hero:activeHero,slot:Number(val)}); }
+    if (['lose-relic','downgrade'].includes(act)) return apply({type:act,hero:activeHero,index:Number(val)});
+    if (act === 'hallway') return apply({type:act,hero:activeHero});
+    if (act === 'effect') return apply({type:'choose-effect',option:Number(val)});
+    if (act === 'end') { selectedCard = null; return apply({type:'end'}); }
+    if (act === 'card') {
+      const entry = state.combat.heroes[activeHero].hand.find(card=>card.key===Number(val));
+      if (!entry) return;
+      return showCardPreview(control,entryArt(entry).image);
+    }
+    if (act === 'cancel') return cancelCard();
+    if (act === 'target') {
+      const card = prepareCard(selectedCard);
+      if (card) return playPreparedCard(card,val,event.detail===0);
+    }
+  } catch (problem) { error = problem.message; render(); }
+});
+for (const eventName of ['selectstart','dragstart']) root.addEventListener(eventName,event=>{
+  if (event.target.closest?.('#card-preview,.art-button,.board-piece')) event.preventDefault();
+});
+root.addEventListener('contextmenu',event=>{
+  const pair=event.target.closest('.board-reward');
+  if (!pair) return;
+  event.preventDefault();
+  const face=event.target.closest('img') ?? pair.querySelector('.pair-ability');
+  showCardPreview(pair,face.getAttribute('src'));
+});
+root.addEventListener('pointerdown',event=>{
+  suppressDragClick = false;
+  backdropPress = outsideDialog(event,event.target) ? event.target : null;
+  if (activeDrag || panel || root.querySelector('#card-preview:popover-open') || event.button!==0 || !event.isPrimary ||
+      event.target.closest('[data-act="downgrade"]')) return;
+  const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-hero],[data-drag-activate]');
+  if (!control) return;
+  const hero = control.hasAttribute('data-drag-hero') ? Number(control.dataset.val) : null;
+  const activation = control.hasAttribute('data-drag-activate') ? resourceActivation(control) : null;
+  const card = hero===null && !activation ? prepareCard(Number(control.dataset.val)) : null;
+  if (hero===null && !card && !activation) return;
+  activeDrag = {card,hero,activation,control,pointer:event.pointerId,x:event.clientX,y:event.clientY};
+});
+root.addEventListener('pointermove',event=>{
+  if (previewOrigin && root.querySelector('#card-preview:popover-open')) {
+    const control=event.target.closest('.art-button, .resource-card, .enemy-face, .board-location button, .board-reward, .intention-card');
+    const art=control && (control.querySelector('.enemy-card-art') ?? event.target.closest('img') ?? control.querySelector('img'));
+    const item=art ? {control,path:art.getAttribute('src')} : previewOrigin;
+    if (item.control!==previewed.control || item.path!==previewed.path) displayCardPreview(item);
+    return;
+  }
+  const drag = activeDrag;
+  if (!drag || drag.pointer!==event.pointerId) return;
+  if (!drag.ghost) {
+    if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8) return;
+    drag.zone = root.querySelector('[data-card-play-zone]');
+    drag.untargeted = Boolean(drag.activation) || drag.card?.targets[0]===null;
+    drag.destinations = [];
+    if (drag.hero!==null) {
+      drag.destinations = [...drag.zone.querySelectorAll('[data-hero-slot]')].filter(tile=>{
+        const slot=Number(tile.dataset.heroSlot);
+        return state.phase==='formation'?heroSlot(state.party,state.party[drag.hero])!==slot:canMoveHero(state,drag.hero,slot);
+      });
+    } else if (!drag.untargeted) {
+      drag.destinations = [...drag.zone.querySelectorAll('[data-card-target]')].filter(tile=>drag.card.targets.includes(tile.dataset.cardTarget));
+    }
+    const sourceImage = drag.control.querySelector('img');
+    drag.ghost = sourceImage.cloneNode();
+    drag.ghost.className = 'dragged-piece';
+    drag.ghost.alt = '';
+    drag.ghost.setAttribute('aria-hidden','true');
+    drag.ghost.style.width = Math.min(sourceImage.getBoundingClientRect().width,140)+'px';
+    root.append(drag.ghost);
+    root.setPointerCapture(event.pointerId);
+    if (drag.untargeted) drag.zone.classList.add('card-drop-untargeted');
+    for (const tile of drag.destinations) tile.classList.add('board-drop-legal');
+  }
+  drag.ghost.style.left = event.clientX+'px';
+  drag.ghost.style.top = event.clientY+'px';
+  drag.hover?.classList.remove('board-drop-hover');
+  drag.hover = dropDestination(drag,event);
+  drag.hover?.classList.add('board-drop-hover');
+  event.preventDefault();
+});
+root.addEventListener('pointerup',event=>{
+  const drag = activeDrag;
+  if (!drag || drag.pointer!==event.pointerId) return;
+  const tile = drag.ghost && dropDestination(drag,event);
+  endBoardDrag();
+  if (!drag.ghost) return;
+  suppressDragClick = true;
+  if (!tile) return;
+  error = '';
+  try {
+    if (drag.activation) apply(drag.activation);
+    else if (drag.card) playPreparedCard(drag.card,drag.untargeted?null:tile.dataset.cardTarget);
+    else {
+      selectedCard = null;
+      apply({type:state.phase==='formation'?'formation-move':'move',hero:drag.hero,slot:Number(tile.dataset.heroSlot)});
+    }
+  } catch (problem) { error = problem.message; render(); }
+});
+root.addEventListener('pointercancel',event=>{
+  if (activeDrag?.pointer===event.pointerId) endBoardDrag();
+});
+root.addEventListener('lostpointercapture',event=>{
+  if (event.target===root && activeDrag?.pointer===event.pointerId) endBoardDrag();
+});
+root.addEventListener('click',event=>{
+  if (suppressDragClick && event.detail!==0) {
+    suppressDragClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+  if (backdropPress && outsideDialog(event,backdropPress)) {
+    backdropPress = null;
+    closePanel();
+  }
+  if (canCancelCard() && event.target.closest('.battlefield') &&
+      !event.target.closest('button, input, label, .board-piece, .combat-choice')) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    cancelCard();
+  }
+},true);
+document.addEventListener('keydown',event=>{
+  if (event.isComposing || event.defaultPrevented) return;
+  const preview=root.querySelector('#card-preview:popover-open');
+  if (preview) {
+    if (event.key==='Escape') {
+      event.preventDefault();
+      dismissCardPreview(preview);
+    }
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if (panel==='settings' && rebindingKey) {
+    if (key==='tab') return;
+    event.preventDefault();
+    if (key==='escape') updateKeybind(rebindingKey);
+    else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (key==='enter') updateKeybind(rebindingKey,defaultKeys.proceedKey);
+      else if (/^[b-oq-z0-9]$/.test(key)) updateKeybind(rebindingKey,key.toUpperCase());
+    }
+    return;
+  }
+  if (event.key==='Escape' && activeDrag) {
+    endBoardDrag();
+    suppressDragClick = true;
+    return;
+  }
+  if (key==='escape' && canCancelCard()) {
+    event.preventDefault();
+    cancelCard();
+    return;
+  }
+  if (activeDrag || event.target.closest('input, textarea, select, [contenteditable]') ||
+      event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (key===settings.proceedKey.toLowerCase()) {
+    const surface=panel?root.querySelector('#panel'):root;
+    const focusedCount=screen==='players'&&!panel?event.target.closest('[data-act="player-count"]'):null;
+    const next=focusedCount??surface?.querySelector('[data-proceed]:not(:disabled)');
+    if (next) {
+      event.preventDefault();
+      if (!event.repeat) next.click();
+      return;
+    }
+  }
+  if (panel || screen!=='run') return;
+  if (!inRoom()&&key===settings.cycleHeroKey.toLowerCase()&&state.party.length>1&&!state.combat?.prompt) {
+    event.preventDefault();
+    if (!event.repeat) selectActiveHero((activeHero+1)%state.party.length);
+    return;
+  }
+  const draft=state.phase==='rewards'?state.reward:null;
+  const pair=key==='i'&&draft&&!draft.locked?event.target.closest('.board-reward'):null;
+  if (pair) {
+    event.preventDefault();
+    if (!event.repeat) showCardPreview(pair,pair.querySelector('.pair-ability').getAttribute('src'));
+    return;
+  }
+  if (canDevelop() && key===settings.undoKey.toLowerCase() && (inRoom()?online.room.undoAvailable:undoHistory.length)) {
+    event.preventDefault();
+    if (!event.repeat) undo();
+    return;
+  }
+  if (!state.combat || state.combat.prompt) return;
+  const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-activate]');
+  const playing = key==='p' && control?.classList.contains('hand-card');
+  const activating = key==='a' && control?.hasAttribute('data-drag-activate');
+  if (!playing && !activating) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  error = '';
+  try {
+    if (activating) return apply(resourceActivation(control));
+    const card = prepareCard(Number(control.dataset.val));
+    if (!card) return;
+    if (card.targets[0]===null) return playPreparedCard(card,null,true);
+    selectedCard = card.key;
+    render();
+    root.querySelector('[data-act="target"]')?.focus();
+  } catch (problem) { error = problem.message; render(); }
+});
+root.addEventListener('submit', event => {
+  const form = event.target.closest('[data-debug-command]');
+  if (!form) return;
+  event.preventDefault();
+  if (panel!=='debug') return;
+  const command = Object.fromEntries(new FormData(form,event.submitter));
+  debugError = '';
+  try {
+    apply({...command,type:'debug',action:form.dataset.debugCommand,hero:debugView.hero,zone:debugView.zone});
+  } catch (problem) {
+    debugError = problem.message;
+    render();
+  }
+});
+root.addEventListener('input', event => {
+  const field = event.target;
+  if (field.hasAttribute('data-combat-x') && field.validity.valid && Number.isInteger(field.valueAsNumber)) {
+    chosenX.set(Number(field.dataset.combatX),field.valueAsNumber);
+  }
+  if (!field.hasAttribute('data-debug-search')) return;
+  debugView.filter = field.value;
+  const query = field.value.trim().toLowerCase();
+  const select = field.form.querySelector('[data-debug-catalog]');
+  for (const choice of select.options) choice.hidden = choice.disabled = !choice.textContent.toLowerCase().includes(query);
+  const match = [...select.options].find(choice=>!choice.disabled);
+  select.value = match?.value ?? '';
+  field.form.querySelector('button[value="add"]').disabled = !match;
+});
+root.addEventListener('change', event => {
+  const control = event.target;
+  if (control.dataset.debugField || control.hasAttribute('data-debug-token')) {
+    const field = control.dataset.debugField ?? 'token';
+    debugView[field] = field==='hero' ? Number(control.value) : control.value;
+    if (field==='zone') debugView.filter = '';
+    if (field==='hero') debugView.target = 'hero';
+    debugError = '';
+    render();
+  } else if (control.dataset.field) {
+    const { field, index } = control.dataset;
+    if(field==='modifier') {
+      setup[index].modifiers=control.checked?[...setup[index].modifiers,control.value]:setup[index].modifiers.filter(modifier=>modifier!==control.value);
+    } else setup[index][field] = field === 'rank' ? Number(control.value) : control.value;
+    render();
+  } else if (control.dataset.setting) {
+    const key = control.dataset.setting;
+    settings[key] = key === 'motion' ? control.checked : Number(control.value);
+    persistSettings();
+    if (key!=='previewSize') render();
+  }
+});
+root.addEventListener('input',event=>{
+  if (event.target.dataset.setting==='previewSize') {
+    event.target.parentElement.querySelector('output').value=`${event.target.value}%`;
+  }
+});
+root.addEventListener('cancel', event => {
+  event.preventDefault();
+  closePanel();
+}, true);
+document.addEventListener('visibilitychange',syncRunClock);
+window.addEventListener('blur',syncRunClock);
+window.addEventListener('focus',syncRunClock);
+window.addEventListener('pagehide',()=>{
+  clearInterval(runTimer);
+  if(pauseRunClock())persist();
+});
+window.addEventListener('pageshow',event=>{ if(event.persisted)syncRunClock(); });
+let roomPollTimer;
+function leaveRoomView() {
+  pauseRunClock();
+  if (inRoom()) persist();
+  delete online.room;
+  clearTimeout(roomPollTimer);
+  state=read(saveKey);
+  if (state?.version!==saveVersion) state=null;
+  restoreLocationHealth(state);
+  const url=new URL(location.href);
+  url.searchParams.delete('room');
+  history.replaceState(null,'',url);
+}
+
+function receiveRoom(snapshot,{force=false}={}) {
+  online.user=snapshot.user;
+  online.rooms=snapshot.rooms??[];
+  if (!snapshot.room) return;
+  const old=online.room;
+  const phase=old?.run?.phase;
+  const room=snapshot.room;
+  if (old?.id===room.id && old.revision>room.revision) return;
+  online.room=room;
+  online.invite='';
+  const url=new URL(location.href);
+  url.searchParams.set('room',room.id);
+  history.replaceState(null,'',url);
+  if (!room.run) {
+    if (screen==='setup'&&!force) {
+      room.players.forEach((choice,index)=>{ if (index!==setupSeat) setup[index]=choice.id?structuredClone(choice):null; });
+    }
+    if (screen!=='setup'||force) {
+      screen='online';
+      render({focusHeading:force});
+    }
+    return;
+  }
+  const first=!old?.run||old.id!==room.id;
+  const previous=first?null:state;
+  if (first) {
+    pauseRunClock();
+    clearPopup();
+    undoHistory.length=0;
+  }
+  state=room.run;
+  state.elapsedMs=previous?.elapsedMs??(Number(sessionStorage.getItem('myria-clock-'+room.id))||0);
+  activeHero=room.seat;
+  screen='run';
+  const jump=first||phase!==state.phase;
+  if (jump) {
+    panel=null; focusedNode=null; selectedTask=null; selectedCard=null;
+    chosenX.clear();
+  }
+  if (['victory','defeat'].includes(state.phase)) pauseRunClock();
+  if (previous) {
+    const events=(state.visualEvents??[]).filter(event=>event.id>(previous.visualSerial??0));
+    visualQueue.push(...events);
+    if (events.length&&!popupEvent) advanceVisual();
+    if (state.log[0]!==previous.log[0]) document.querySelector('#announcement').textContent=state.log[0]??'';
+    if (activeDrag) endBoardDrag();
+  }
+  render({focusHeading:jump});
+}
+
+function scheduleRoomPoll() {
+  clearTimeout(roomPollTimer);
+  if (!online.room) return;
+  roomPollTimer=setTimeout(async()=>{
+    const {id,revision}=online.room;
+    try {
+      if (!online.busy&&document.visibilityState==='visible') {
+        const snapshot=await onlineRequest(`rooms/${id}?revision=${revision}`);
+        if (snapshot&&online.room?.id===id&&!online.busy) receiveRoom(snapshot);
+      }
+    } catch (problem) {
+      if (problem.status===401 && online.room?.id===id) {
+        leaveRoomView();
+        online.user=null;
+        online.invite=id;
+        screen='online';
+        error='Your session expired. Sign in to reconnect.';
+        render();
+      }
+    } finally {
+      scheduleRoomPoll();
+    }
+  },2000);
+}
+
+async function onlineOperation(task,{preserve=false}={}) {
+  if (online.busy) return;
+  online.busy=true;
+  error='';
+  try { await task(); }
+  catch (problem) {
+    error=problem.message;
+    if (preserve) {
+      root.querySelector('[data-online-error]')?.remove();
+      const notice=document.createElement('p');
+      notice.dataset.onlineError='';
+      notice.setAttribute('role','alert');
+      notice.textContent=error;
+      root.querySelector('.online-panel')?.prepend(notice);
+    } else render();
+  } finally {
+    online.busy=false;
+    scheduleRoomPoll();
+  }
+}
+
+function changeRoom(operation,payload={}) {
+  return onlineOperation(async()=>{
+    const previous=online.room;
+    const {id,revision}=previous;
+    const submit = rev => onlineRequest(`rooms/${id}/${operation}`,{revision:rev,...payload});
+    let next;
+    try { next=await submit(revision); }
+    catch (problem) {
+      if (problem.status!==409) throw problem;
+      const latest=await onlineRequest('rooms/'+id);
+      if (online.room?.id!==id) return;
+      receiveRoom(latest);
+      const current=latest.room;
+      const kind=payload.command?.type;
+      const samePhase=previous.run?.phase===current.run?.phase&&previous.run?.depth===current.run?.depth;
+      const picksUnchanged=kind==='pick'&&!current.run?.reward?.locked&&
+        String(previous.run?.reward?.picks[previous.seat])===String(current.run?.reward?.picks[current.seat]);
+      const sameTurn=kind==='end'&&previous.run?.combat?.round===current.run?.combat?.round&&
+        previous.ready.includes(previous.seat)===current.ready.includes(current.seat);
+      if (!samePhase||(!picksUnchanged&&!sameTurn)||current.revision===revision) throw problem;
+      next=await submit(current.revision);
+    }
+    if (online.room?.id!==id) return;
+    if (payload.command?.type==='play') {
+      chosenX.delete(payload.command.key);
+      selectedCard=null;
+    }
+    if (['cancel-card','undo'].includes(payload.command?.type)) clearPopup();
+    if (payload.command?.type==='travel') panel=null;
+    receiveRoom(next,{force:operation!=='action'});
+  });
+}
+
+function onlineClick(action,id) {
+  if (action==='online-enter'||action==='online-rooms') {
+    if (online.room) leaveRoomView();
+    screen='online';
+    panel=null;
+    return onlineOperation(async()=>{ receiveRoom(await onlineRequest('session')); render({focusHeading:true}); });
+  }
+  if (action==='online-open') return onlineOperation(async()=>receiveRoom(await onlineRequest('rooms/'+id),{force:true}));
+  if (action==='online-logout') return onlineOperation(async()=>{
+    await onlineRequest('logout',{});
+    online.user=null;
+    online.rooms=[];
+    render();
+  });
+  if (action==='online-hero') {
+    playerCount=online.room.capacity;
+    setupSeat=online.room.seat;
+    setup=Array.from({length:playerCount},(_,index)=>{
+      const choice=online.room.players[index];
+      return choice?.id?structuredClone(choice):null;
+    });
+    screen='setup';
+    return render({focusHeading:true});
+  }
+  if (action==='online-back') {
+    screen='online';
+    return render({focusHeading:true});
+  }
+  if (action==='online-confirm-hero') return changeRoom('hero',setup[setupSeat]);
+  if (action==='online-start') return changeRoom('start');
+  if (action==='online-invite') return onlineOperation(async()=>{
+    const url=new URL(location.href);
+    url.searchParams.set('room',online.room.id);
+    await navigator.clipboard.writeText(url);
+    document.querySelector('#announcement').textContent='Invite link copied.';
+  });
+}
+
+root.addEventListener('submit',event=>{
+  const kind=event.target.dataset.onlineForm;
+  if (!kind) return;
+  event.preventDefault();
+  const values=new FormData(event.target);
+  onlineOperation(async()=>{
+    if (kind==='session') {
+      const result=await onlineRequest('session',{username:values.get('username'),password:values.get('password'),mode:event.submitter?.value??'login'});
+      receiveRoom(result);
+      render();
+    } else if (kind==='rooms') {
+      receiveRoom(await onlineRequest('rooms',{capacity:Number(values.get('capacity'))}),{force:true});
+    } else {
+      const code=String(values.get('code')).trim();
+      if (!/^[\w-]{12}$/.test(code)) throw Error('Enter the 12-character invite code.');
+      receiveRoom(await onlineRequest(`rooms/${code}/join`,{}),{force:true});
+    }
+  },{preserve:true});
+});
+
+async function initializeOnline(restoreRoom) {
+  try {
+    const snapshot=await onlineRequest('session');
+    online.available=true;
+    receiveRoom(snapshot);
+    const id=online.invite||restoreRoom;
+    if (id&&screen==='menu') {
+      screen='online';
+      online.invite=id;
+      if (online.user&&online.rooms.some(room=>room.id===id)) {
+        receiveRoom(await onlineRequest('rooms/'+id),{force:true});
+        scheduleRoomPoll();
+        return;
+      }
+    }
+    if (screen==='menu'||screen==='online') render();
+  } catch (problem) {
+    if (online.invite) { error=problem.message; render(); }
+  }
+}
+
+const restoreRoom=read(viewKey,'sessionStorage')?.room;
+restoreView();
+render();
+initializeOnline(restoreRoom);

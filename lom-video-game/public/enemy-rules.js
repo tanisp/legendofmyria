@@ -1,0 +1,204 @@
+import { enemies } from './content.js';
+import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js';
+
+const vampires = new Set(['MA07','MA07+','MA09','MA10']);
+const hits = {
+  BG01:'weak', 'BG01+':'weak', BG07:'blind', 'BG07+':'blind',
+  MA05:'weak', 'MA05+':'weak', 'MA07+':'bleed', MA08:'curse', MA09:'bleed', MA10:'bleed',
+  UW01:'blind', 'UW01+':'blind', CR01:'blind', CR04:'weak', CR05:'curse', 'CR05+':'curse',
+  Z18:'curse', Z06:'blind', Z08:'vulnerable', Z09:'curse', Z14:'weak'
+};
+
+export function createEnemyRules(api) {
+  const { active, addToken, take, log, shuffle, loseHP, curse, resolveDeaths } = api;
+  const applies = (state, id) => state.node.location === id && state.combat.location.hp !== 0;
+  const hasSlot = (actor, rank) => Math.floor(actor.slot / 2) <= rank &&
+    Math.floor((actor.slot + (enemies[actor.kind].large ? 1 : 0)) / 2) >= rank;
+  const inRange = (state, rank) => active(state.combat).filter(enemy => hasSlot(enemy, rank));
+  const matches = (state, kind) => active(state.combat).filter(enemy => enemy.kind === kind);
+  const healFoe = (state,enemy,amount) => {
+    if (enemy.hp === null) return;
+    const previous = enemy.hp;
+    enemy.hp = Math.min(enemy.max,previous+amount);
+    if (enemy.hp>previous) visual(state, `${enemies[enemy.kind].name} recovered ${enemy.hp-previous} HP`, [enemyArt(enemy.kind)]);
+  };
+
+  function makeEnemy(state, kind, slot, hp = enemies[kind].hp) {
+    const definition = enemies[kind];
+    const actor = {id:'enemy-'+state.nextKey++,kind,slot,max:hp,hp,tokens:{},intentions:[],dead:false};
+    for (const token of definition.innate) addToken(actor,token,1);
+    return actor;
+  }
+  function summon(state, kind, {count=1, hp=enemies[kind].hp, repeatable=false, location='front'} = {}) {
+    let remaining = count;
+    while (remaining > 0) {
+      const battle = state.combat;
+      const alive = active(battle);
+      const supply = battle.summons.indexOf(kind);
+      if (!repeatable && supply === -1) break;
+      const occupied = alive.reduce((sum, foe) => sum + (enemies[foe.kind].large ? 2 : 1),0);
+      const width = enemies[kind].large ? 2 : 1;
+      if (occupied + width > 6) break;
+      let slot = 0;
+      if (location === 'short' || location === 'long') {
+        slot = location === 'short' ? 0 : 4;
+        if (location === 'short') {
+          let position = width;
+          for(const foe of alive) {foe.slot=position;position+=enemies[foe.kind].large?2:1;}
+        } else if (alive.some(foe => foe.slot < slot+width && slot < foe.slot+(enemies[foe.kind].large?2:1))) break;
+      } else if (location === 'back') slot = Math.max(0,...alive.map(foe=>foe.slot+(enemies[foe.kind].large?2:1)));
+      else alive.forEach(foe=>{foe.slot += width;});
+      if (slot+width>6) break;
+      if (!repeatable) battle.summons.splice(supply,1);
+      battle.enemies.push(makeEnemy(state,kind,slot,hp));
+      log(state,`Summoned ${enemies[kind].name}.`);
+      visual(state, `Summoned ${enemies[kind].name}`, [enemyArt(kind)]);
+      remaining--;
+    }
+    return count-remaining;
+  }
+  function flip(state, foe) {
+    const next = enemies[foe.kind].alternate;
+    if (!next) return;
+    const previous = enemyArt(foe.kind);
+    foe.kind = next;
+    if (enemies[next].hp === null) foe.hp = null;
+    for (const token of enemies[next].innate) addToken(foe,token,1);
+    log(state,`${enemies[next].name} flipped.`);
+    visual(state, `${previous.name} flipped to ${enemies[next].name}`, [previous,enemyArt(next)], 'transform');
+    if (applies(state,'UWL2')) curse(state,'discard');
+    if (next === 'MA07+') summon(state,'MA02',{count:3});
+    if (next === 'UW03+') curse(state);
+  }
+
+  function onDeath(state, defeated) {
+    const kind = defeated.kind;
+    if (applies(state,'UWL2')) curse(state,'discard');
+    if (applies(state,'MAL3')) {
+      state.combat.location.hp=0;
+      state.combat.enemies.push(makeEnemy(state,kind,defeated.slot,5));
+      log(state,'The Graveyard returned the defeated enemy at 5 HP.');
+      visual(state, `The Graveyard returned ${enemies[kind].name} at 5 HP`, [actorArt(state,state.combat.location),enemyArt(kind)]);
+    }
+    const foes = active(state.combat);
+    if (kind==='BG06') {
+      for (const hobgoblin of foes.filter(enemy=>enemy.kind==='BG07'||enemy.kind==='BG07+')) {
+        for (const enemy of foes) addToken(enemy,'tough',1);
+        visual(state, `${enemies[hobgoblin.kind].name} granted Tough to all enemies`, [enemyArt(hobgoblin.kind),tokenArt('tough')]);
+      }
+    }
+    for (const enemy of foes) {
+      if (kind==='BG06'&&enemy.kind==='BG01+') { take(enemy,'strength');addToken(enemy,'tough',1); }
+      if (defeated.tokens.weak && ['MA05','MA05+'].includes(enemy.kind)) addToken(enemy,'block',1);
+      if (kind==='MA09'&&enemy.kind==='MA07') flip(state,enemy);
+      if (kind==='CR01'&&enemy.kind==='CR02+') addToken(enemy,'strength',1);
+      if (kind==='CR05+') addToken(enemy,'keen',1);
+    }
+    if (vampires.has(kind) && (kind==='MA09'||matches(state,'MA09').length)) summon(state,'MA02',{location:'back'});
+  }
+
+  function onDamage(state, target, damage, fromAttack) {
+    if (!target.kind || !fromAttack || !damage) return;
+    if (target.kind==='MA01') addToken(target,'weak',1);
+    if (target.kind.startsWith('UW07')) addToken(target,'tough',1);
+  }
+  function afterDealingDamage(state, actor) {
+    if (actor.kind==='CR04') loseHP(state,actor,actor.hp);
+    if (actor.kind==='UW03+') matches(state,'UW04+').forEach(foe=>healFoe(state,foe,10));
+    if (actor.kind==='CR04') matches(state,'CR07+').forEach(foe=>addToken(foe,'ward',1));
+  }
+  function onHeroBleed(state) {
+    for (const ignored of matches(state,'MA09')) for(const foe of active(state.combat)) healFoe(state,foe,2);
+  }
+  function onMoveIntoShort(state) { if (applies(state,'CRL1')) curse(state,'shuffle',2); }
+
+  function tactical(state, foe) {
+    const battle = state.combat;
+    switch(foe.kind) {
+      case 'BG01': {
+        addToken(foe,'keen',2);
+        if(summon(state,'BG06',{count:foe.tokens.keen}) < foe.tokens.keen) flip(state,foe);
+        break;
+      }
+      case 'BG02': case 'BG02+': case 'BG04': case 'BG04+':
+        if (battle.round % 2 === (foe.kind.startsWith('BG02')?1:0)) {
+          addToken(foe,'keen',1);addToken(foe,'tough',1);
+        }
+        break;
+      case 'BG06': addToken(foe,'keen',1);break;
+      case 'MA03': case 'MA03+': curse(state,'top');break;
+      case 'MA05+': addToken(foe,'keen',foe.tokens.block??0);break;
+      case 'MA07':
+        curse(state,'shuffle',active(battle).filter(enemy=>vampires.has(enemy.kind)).length);
+        if (take(foe,'power')) summon(state,'MA09');
+        break;
+      case 'UW01': case 'UW01+':
+        if (summon(state,'UW05',{count:foe.kind==='UW01+'?2:1})) loseHP(state,foe,5);
+        break;
+      case 'UW04': {
+        const front = matches(state,'UW03')[0];
+        if (front) flip(state,front);
+        else flip(state,foe);
+        break;
+      }
+      case 'UW04+': curse(state,'shuffle',3);break;
+      case 'UW06': curse(state);break;
+      case 'CR02': summon(state,'CR01');flip(state,foe);break;
+      case 'CR02+': {
+        const target = matches(state,'CR01').sort((a,b)=>a.hp-b.hp)[0];
+        if (target) { loseHP(state,target,target.hp);resolveDeaths(state); }
+        flip(state,foe);
+        break;
+      }
+      case 'CR03': curse(state);break;
+      case 'CR05': case 'CR05+': addToken(foe,'strength',1);break;
+      case 'CR07': case 'CR07+': summon(state,'CR04',{count:Math.floor((foe.max-foe.hp)/10)});break;
+      case 'Z01':
+        addToken(foe,'keen',2);
+        active(battle).filter(enemy=>enemy.kind.startsWith('Z18')).forEach(enemy=>addToken(enemy,'tough',1));
+        break;
+      case 'Z18':
+        addToken(foe,'keen',2);
+        if (foe.tokens.keen>=8) { foe.tokens={};flip(state,foe); }
+        else if (take(foe,'power')) {
+          summon(state,'Z01',{location:'short'});
+          summon(state,'Z01',{location:'long'});
+        }
+        break;
+      case 'Z18+':
+        addToken(foe,'ward',1);
+        for(const kind of shuffle(state,battle.summons.filter(kind=>['Z06','Z08','Z09','Z14'].includes(kind)))) summon(state,kind);
+        break;
+    }
+  }
+  function locationTactical(state) {
+    const battle = state.combat;
+    if (battle.location.hp===0) return;
+    const foes = active(battle);
+    switch(state.node.location) {
+      case 'BGL2': for(const enemy of inRange(state,1)) {addToken(enemy,'keen',1);addToken(enemy,'tough',1);} break;
+      case 'BGL3':
+        if (summon(state,'BG06',{hp:4,repeatable:true,location:'back'})) loseHP(state,battle.location,1);
+        break;
+      case 'UWL1': inRange(state,0).forEach(foe=>addToken(foe,'stealth',1));break;
+      case 'ZL01': curse(state);break;
+      case 'MAL1': foes.filter(foe=>foe.hp!==null&&foe.hp<=8).forEach(foe=>addToken(foe,'ward',1));break;
+      case 'CRL2':
+        if (foes.length) {addToken(foes[0],'block',1);addToken(foes.at(-1),'strength',1);}
+        break;
+    }
+  }
+  function attackValue(state, foe) {
+    const base = enemies[foe.kind].power;
+    if (foe.kind !== 'CR02+') return base;
+    const colors = matches(state,'CR01');
+    return base + (colors.length ? Math.min(...colors.map(actor=>actor.hp)) : 0);
+  }
+  return {
+    makeEnemy, onDeath, onDamage, afterDealingDamage, onHeroBleed, onMoveIntoShort, tactical,
+    locationTactical, attackValue, attackToken:kind=>hits[kind],
+    damageImmune:(state,target)=>applies(state,'MAL2')&&target.id==='location' ||
+      applies(state,'BGL1')&&target.kind&&hasSlot(target,0),
+    movementBlocked:state=>applies(state,'MAL2')
+  };
+}

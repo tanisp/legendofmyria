@@ -1,0 +1,954 @@
+import { dispatchDebug } from './debug-rules.js';
+import { developerTools } from './access.js';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js';
+import { createEffects } from './effect-runtime.js';
+import { createEnemyRules } from './enemy-rules.js';
+
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual } from './visual-events.js';
+
+export const saveVersion = 2;
+export function restoreLocationHealth(state) {
+  const location = state?.combat?.location;
+  if (location?.max===null && location.hp===null) {
+    location.hp=location.max=locations[state.node.location].hp;
+  }
+}
+const heroHP = 10;
+const curseDeckSize = 30;
+const curseZones = ['draw','hand','discard','played','loss'];
+const starter = ['defend', 'defend', 'mend', 'dash'];
+const copies = (items, count) => Array.from({ length: count }, () => items).flat();
+const choice = (items, index) => Number.isInteger(index) && index >= 0 && index < items.length;
+const require = (ok, message) => { if (!ok) throw new Error(message); };
+
+function rng(state) {
+  state.random = (Math.imul(1664525, state.random) + 1013904223) >>> 0;
+  return state.random / 4294967296;
+}
+function shuffle(state, array) {
+  for (let index = array.length - 1; index > 0; index--) {
+    const other = Math.floor(rng(state) * (index + 1));
+    [array[index], array[other]] = [array[other], array[index]];
+  }
+  return array;
+}
+function drawMain(state) {
+  if (!state.main.length) state.main = shuffle(state, state.mainDiscard.splice(0));
+  return state.main.pop();
+}
+function cardInstance(state, id, hit = null) {
+  return { key: state.nextKey++, id, hit };
+}
+function enterPlay(actor, entry) {
+  entry.ready=true;
+  delete entry.done;
+  delete entry.trap;
+  delete entry.forceLoss;
+  actor.played.push(entry);
+}
+function note(state, text) {
+  state.log.unshift(text);
+}
+
+export function startingLoadout(hero,partySize=1) {
+  const modifiers = hero.modifiers ?? [];
+  const core = ['a','b'].map(group=>heroes[hero.id].prefix+group+(partySize===1?3:partySize<=3?2:1));
+  return {
+    core, deck:[...Array(Math.max(4,partySize)).fill('strike'),...starter,...core,...(modifiers.includes('corrupted')?['corruption']:[])],
+    energy:Array(modifiers.includes('legendary')?2:3).fill('basic')
+  };
+}
+
+export function createRun(setup, seed = Date.now()) {
+  require(Array.isArray(setup) && setup.length >= 1 && setup.length <= 6, 'Choose one to six heroes.');
+  const selected = new Set(setup.map(hero => hero.id));
+  require(selected.size === setup.length, 'Choose distinct heroes.');
+  const secondEnergy=setup.length<=2;
+  const slots=heroSlots(setup.length);
+  if(secondEnergy)require(new Set(setup.map(hero=>hero.mentor)).size===setup.length,'Choose distinct second Heroic Energy cards.');
+  const state = {
+    version: saveVersion, seed: Number(seed) >>> 0, random: Number(seed) >>> 0, nextKey: 1, revision: 0,
+    phase: 'rewards', depth: -1, node: null, history: [], revealedNodes: [], campfire: false, log: [], combat: null, reward: null,
+    main: [], mainDiscard: [], virtueDeck: [], relicDeck: [], party: [], route: []
+  };
+  for (const entry of setup) {
+    require(Object.hasOwn(heroes,entry.id),'Choose a hero.');
+    if(secondEnergy)require(Object.hasOwn(heroes,entry.mentor)&&!selected.has(entry.mentor),'Choose a Heroic Energy from an unplayed class.');
+    const free=slots.map((_,slot)=>slot).filter(slot=>!state.party.some(hero=>heroSlot(setup,hero)===slot));
+    if (entry.rank!==undefined) require(choice(ranks,entry.rank)&&(setup.length>3||free.includes(entry.rank)),'Choose different starting ranks.');
+    const slot=free.find(slot=>slots[slot]===(entry.rank??heroes[entry.id].rank))??free[0];
+    const modifiers=[...new Set(entry.modifiers??[])];
+    require(modifiers.every(modifier=>['heroic','legendary','corrupted'].includes(modifier)),'Choose valid difficulty modifiers.');
+    const loadout = startingLoadout({...entry,modifiers},setup.length);
+    state.party.push({
+      id:entry.id,rank:slots[slot],...(setup.length>3?{slot}:{}),hp:heroHP,modifiers,curseNext:false,
+      deck:loadout.deck.map(id=>cardInstance(state,id)),
+      energy:loadout.energy,heroic: (secondEnergy?[entry.id,entry.mentor]:[entry.id]).map(id=>({id,upgraded:false}))
+    });
+    const difficulty = modifiers.length ? modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(', ') : 'Normal';
+    note(state,`Started with ${heroes[entry.id].name} in ${ranks[slots[slot]]}${secondEnergy?' and '+heroes[entry.mentor].name+' Heroic Energy':''}. Difficulty · ${difficulty}.`);
+  }
+  const map = generateRoute(() => rng(state));
+  state.route = map.route;
+  state.mapLetter = map.letter;
+  state.main = shuffle(state, structuredClone(mainDeck));
+  state.virtueDeck = shuffle(state, copies(Object.keys(virtues), 2));
+  state.relicDeck = shuffle(state, [...relicDeck]);
+  state.relicDiscard = [];
+  openRewards(state);
+  return state;
+}
+
+function dealRewardRows(state) {
+  const rows = [0, 1].map(() => Array.from({ length: 6 }, () => ({ card: drawMain(state), virtue: state.virtueDeck.pop() })));
+  require(rows.flat().every(pair => pair.card && pair.virtue), 'The shared supply cannot deal Rewards.');
+  return rows;
+}
+
+function openRewards(state, bonus = null) {
+  state.phase = 'rewards';
+  state.rewardVisualStart = state.visualSerial ?? 0;
+  state.reward = {
+    rows: dealRewardRows(state), picks: state.party.map(() => [null, null]), locked: false, bonus, add: null,
+    tasks: state.party.map(() => [])
+  };
+  note(state,state.node?'Opened Rewards.':'Opened the opening draft.');
+}
+
+function rerollRewards(state) {
+  const reward = state.reward;
+  require(state.phase==='rewards' && reward && !reward.locked,'Reroll Rewards before claiming them.');
+  const oldPairs = reward.rows.flat();
+  state.main.push(...oldPairs.map(pair=>pair.card));
+  shuffle(state,state.main);
+  state.virtueDeck.push(...oldPairs.map(pair=>pair.virtue));
+  shuffle(state,state.virtueDeck);
+  reward.rows = dealRewardRows(state);
+  reward.picks = state.party.map(() => [null, null]);
+  note(state,'Rerolled Rewards.');
+}
+
+export function rewardOptions(state, heroIndex, virtue) {
+  const hero = state.party[heroIndex];
+  if (virtue === 'Improve') {
+    return [
+      ...hero.deck.filter(entry => cards[entry.id].next && cards[cards[entry.id].next])
+        .map(entry => ({ key: `c-${entry.key}`, label: describeCard(entry).name, art:abilityArt(entry.id) })),
+      ...hero.heroic.flatMap((energy, index) => energy.upgraded ? [] : [{ key: `e-${index}`, label: `${heroes[energy.id].name} Heroic Energy`, art:energyArt(energy.id) }])
+    ];
+  }
+  if (virtue === 'Alter' || virtue === 'Refine') {
+    return [
+      ...hero.deck.filter(entry=>entry.id!=='curse'&&entry.id!=='corruption'&&!cards[entry.id].core)
+        .map(entry=>({key:`c-${entry.key}`,label:describeCard(entry).name,art:abilityArt(entry.id)})),
+      ...hero.energy.map((id,index)=>({key:`r-${index}`,label:relics[id]?.name??'Basic Energy',art:energyArt(id)}))
+    ];
+  }
+  return [];
+}
+
+function resolveReward(state, { hero: heroIndex, task, option }) {
+  const reward = state.reward;
+  require(reward.locked && choice(state.party, heroIndex) && choice(reward.tasks[heroIndex], task), 'Choose an unresolved reward.');
+  const hero = state.party[heroIndex];
+  const virtue = reward.tasks[heroIndex][task];
+  const heroName = heroes[hero.id].name;
+  let detail;
+  if (virtue === 'Add') {
+    reward.add ??= Array.from({ length: 6 }, () => drawMain(state)).filter(Boolean);
+    let extra;
+    if (reward.add.some(Boolean)) {
+      require(choice(reward.add, option) && reward.add[option], 'Choose one available card from the Add reveal.');
+      extra = reward.add[option];
+      reward.add[option] = null;
+    } else {
+      extra = drawMain(state);
+    }
+    if (extra) {
+      hero.deck.push(cardInstance(state, extra.id, extra.hit));
+      visual(state, `${heroName} added a card`, [abilityArt(extra.id)]);
+      detail = describeCard(extra).name;
+    }
+  }
+  if (virtue === 'Discover' || virtue === 'Hone') {
+    const basic = hero.energy.indexOf('basic');
+    if (state.relicDeck.length && (virtue === 'Discover' || basic >= 0)) {
+      if (virtue === 'Hone') hero.energy.splice(basic, 1);
+      const relic = state.relicDeck.pop();
+      hero.energy.push(relic);
+      detail = relics[relic].name;
+      visual(state, virtue === 'Hone' ? `${heroName} honed Energy into a Relic` : `${heroName} discovered a Relic`,
+        virtue === 'Hone' ? [energyArt('basic'),energyArt(relic)] : [energyArt(relic)], virtue === 'Hone' ? 'transform' : 'action');
+    }
+  }
+  if (['Improve', 'Alter', 'Refine'].includes(virtue)) {
+    const options = rewardOptions(state, heroIndex, virtue);
+    if (options.length) {
+      const chosen=options.find(candidate=>candidate.key===option);
+      require(chosen, 'Choose which card to change.');
+      detail = chosen.label;
+      const [type, id] = option.split('-');
+      if (type === 'e') {
+        upgradeEnergy(state,hero.heroic[Number(id)]);
+      } else {
+        let before, after;
+        if (type === 'r') {
+          const [removed] = hero.energy.splice(Number(id),1);
+          before = energyArt(removed);
+          if (relics[removed]) state.relicDiscard.push(removed);
+        } else {
+          const index = hero.deck.findIndex(card => card.key === Number(id));
+          const entry = hero.deck[index];
+          before = abilityArt(entry.id);
+          if (virtue === 'Improve') {
+            entry.id = cards[entry.id].next;
+            after = abilityArt(entry.id);
+          } else {
+            hero.deck.splice(index,1);
+            if (cards[entry.id].hit) state.mainDiscard.push({id:entry.id,hit:entry.hit ?? 'Hit'});
+          }
+        }
+        if (virtue === 'Alter') {
+          const replacement = drawMain(state);
+          if (replacement) {
+            hero.deck.push(cardInstance(state,replacement.id,replacement.hit));
+            after = abilityArt(replacement.id);
+          }
+        }
+        const action = virtue === 'Improve' ? 'improved a card' : after ? 'altered a card' : 'removed a card';
+        visual(state, `${heroName} ${action}`, [before,after], after ? 'transform' : 'action');
+      }
+    }
+  }
+  reward.tasks[heroIndex].splice(task, 1);
+  note(state, `${heroName} resolved ${virtue}${detail?` · ${detail}`:''}.`);
+}
+
+export function availableNodes(state) {
+  const next=state.route[state.depth+1]??[];
+  if(state.depth===0)return next.filter(node=>node.lane===state.node.lane||node.lane===state.node.lane+1);
+  if(state.depth===1)return next.filter(node=>node.lane===state.node.lane||node.lane===state.node.lane-1);
+  return next;
+}
+
+function revealReachable(state) {
+  const revealed = new Set(state.revealedNodes ?? []);
+  const newlyRevealed = availableNodes(state).filter(node=>!revealed.has(node.id));
+  state.revealedNodes=[...revealed,...newlyRevealed.map(node=>node.id)];
+  if (newlyRevealed.length) note(state,`Revealed ${newlyRevealed.map(node=>encounters[node.encounter].name).join(', ')} on the map.`);
+}
+function upgradeEnergy(state, source) {
+  if (source.upgraded) return;
+  source.upgraded = true;
+  visual(state, `${heroes[source.id].name} upgraded Heroic Energy`,
+    [energyArt(source.id),energyArt(source.id,true)], 'transform');
+}
+function energySource(state,id,item={}) {
+  return {key:state.nextKey++,id,type:item.type??(relics[id]?'relic':'basic'),ready:true,
+    name:item.type==='heroic'?heroes[id].name+' Energy':relics[id]?.name??'Basic Energy',...item};
+}
+function startCombat(state,id) {
+  const node=availableNodes(state).find(node=>node.id===id);
+  require(node,'That encounter is out of reach.');
+  revealReachable(state);
+  enterCombat(state,node);
+}
+
+function jumpToEncounter(state,id,location) {
+  require(Object.hasOwn(encounters,id),'Choose an encounter from the catalog.');
+  require(location===undefined || Object.hasOwn(locations,location),'Choose a Location from the catalog.');
+  const encounter = encounters[id];
+  const all = state.route.flat();
+  let node = all.find(slot=>slot.encounter===id);
+  if (!node) {
+    const eligible = all.filter(slot=>encounter.boss ? slot.depth===2 : slot.depth<2);
+    const open = eligible.filter(slot=>!state.history.includes(slot.id));
+    const candidates = open.length ? open : eligible;
+    node = candidates.find(slot=>encounters[slot.encounter].region===encounter.region)
+      ?? availableNodes(state).find(slot=>candidates.includes(slot))
+      ?? candidates[0];
+    const validLocations = regions[encounter.region].locations;
+    node.encounter = id;
+    node.location = validLocations.includes(node.location) ? node.location : validLocations[0];
+  }
+  if (location!==undefined) node.location = location;
+  if (state.phase==='rewards') closeRewards(state);
+  if (state.party.every(hero=>hero.hp<=0)) recoverExhaustedHeroes(state);
+  state.revealedNodes = [...new Set([...(state.revealedNodes??[]),node.id])];
+  enterCombat(state,node);
+}
+
+function enterCombat(state,node) {
+  state.depth=node.depth;state.node=node;state.phase='combat';
+  const encounter=encounters[node.encounter], location=locations[node.location];
+  let slot=0;
+  state.combat={
+    round:0,queue:[],contexts:{},prompt:null,summons:[...encounter.summons],movedRanks:{},
+    location:{id:'location',hp:location.hp,max:location.hp,slot:2*location.range,tokens:{}},
+    enemies:encounter.foes.map(kind=>{
+      const foe=enemyRules.makeEnemy(state,kind,slot);
+      slot+=enemies[kind].large?2:1;
+      return foe;
+    }),
+    heroes:state.party.map(hero=>({
+      draw:shuffle(state,[...hero.deck]),discard:[],hand:[],played:[],loss:[],energyDeck:shuffle(state,[...hero.energy]),
+      energy:hero.heroic.map(item=>energySource(state,item.id,{...item,type:'heroic'})),tokens:{},focus:0,mana:0,
+      floating:0,discounts:{},aggressive:0,sustains:0
+    }))
+  };
+  state.party.forEach((hero,index)=>{
+    if(hero.curseNext){curseHero(state,index);hero.curseNext=false;}
+  });
+  note(state,`Entered ${encounter.name}.`);
+  state.battleVisualStart = state.visualSerial ?? 0;
+  visual(state, `Entered ${encounter.name}`, encounter.foes.map(enemyArt));
+  nextRound(state);
+  effects.pump(state);
+}
+const live=actor=>!actor.dead&&actor.hp!==0;
+const active=battle=>battle.enemies.filter(live).sort((a,b)=>a.slot-b.slot);
+function targetsInRange(state,range) {
+  const battle=state.combat;
+  return [...active(battle).filter(foe=>foe.hp!==null),...(battle.location.hp>0?[battle.location]:[])]
+    .filter(foe=>Math.floor(foe.slot/2)<=range).sort((a,b)=>a.slot-b.slot);
+}
+function addToken(actor,name,amount) {
+  if(!amount||!actor||enemies[actor.kind]?.immunity?.includes(name))return;
+  if(name==='focus'||name==='mana'){actor[name]=Math.min(10,actor[name]+amount);return;}
+  if(negativeTokens.includes(name)&&actor.tokens.ward) {
+    const cancelled=Math.min(amount,actor.tokens.ward);
+    actor.tokens.ward-=cancelled;amount-=cancelled;
+  }
+  const opposite={strength:'weak',weak:'strength',block:'vulnerable',vulnerable:'block'}[name];
+  const cancelled=Math.min(amount,actor.tokens[opposite]??0);
+  if(cancelled)actor.tokens[opposite]-=cancelled;
+  if(amount>cancelled)actor.tokens[name]=(actor.tokens[name]??0)+amount-cancelled;
+}
+function take(actor,token) {
+  if(!actor?.tokens[token])return false;
+  actor.tokens[token]--;return true;
+}
+export function canMoveHero(state,index,slot) {
+  const battle = state.combat;
+  return Boolean(battle && !battle.prompt && choice(state.party,index) && choice(heroSlots(state.party.length),slot) &&
+    Math.abs(slot-heroSlot(state.party,state.party[index]))===1 && battle.heroes[index].tokens.move>0);
+}
+function moveHero(state,index,slot) {
+  const slots=heroSlots(state.party.length);
+  const hero=state.party[index], previous=heroSlot(state.party,hero);
+  const other=state.party.find(ally=>ally!==hero&&heroSlot(state.party,ally)===slot);
+  if(other) {
+    other.rank=slots[previous];
+    if (state.party.length>3) other.slot=previous;
+  }
+  hero.rank=slots[slot];
+  if (state.party.length>3) hero.slot=slot;
+  if (state.phase!=='combat') return;
+  const rank=hero.rank;
+  note(state,`${heroes[hero.id].name} moved to ${ranks[rank]}.`);
+  visual(state, `${heroes[hero.id].name} ${other ? 'swapped into' : 'moved to'} ${ranks[rank]}`, [actorArt(state,hero),tokenArt('move')]);
+}
+function compact(state) {
+  if(enemyRules.movementBlocked(state))return;
+  let slot=0;
+  for(const foe of active(state.combat)){
+    if(foe.slot>=2&&slot<2)enemyRules.onMoveIntoShort(state);
+    foe.slot=slot;slot+=enemies[foe.kind].large?2:1;
+  }
+}
+function pushEnemy(state,id,direction) {
+  const sorted=active(state.combat), from=sorted.findIndex(foe=>foe.id===id), target=sorted[from];
+  if(from<0||enemyRules.movementBlocked(state))return false;
+  const width=enemy=>enemies[enemy.kind].large?2:1;
+  const other=sorted[from+direction], old=target.slot, former=other?.slot;
+  if(other&&(direction<0?other.slot+width(other)===target.slot:target.slot+width(target)===other.slot)){
+    if(direction<0){target.slot=other.slot;other.slot=target.slot+width(target);}
+    else{other.slot=target.slot;target.slot=other.slot+width(other);}
+  }else{
+    const to=old+direction;
+    if(to<0||to+width(target)>6)return false;
+    target.slot=to;
+  }
+  if(old>=2&&target.slot<2||other&&former>=2&&other.slot<2)enemyRules.onMoveIntoShort(state);
+  if(Math.floor(old/2)!==Math.floor(target.slot/2)) visual(state,
+    `${enemies[target.kind].name} moved to ${ranges[Math.floor(target.slot/2)]}`, [enemyArt(target.kind)]);
+  return true;
+}
+function damage(state,target,amount,fromAttack=false) {
+  if(target.hp===null||target.hp<=0||!amount||enemyRules.damageImmune(state,target))return 0;
+  const real=Math.min(target.hp,amount);
+  target.hp-=real;
+  if (!fromAttack) visual(state, `${actorArt(state,target).name} lost ${real} HP`, [actorArt(state,target)]);
+  if(target.hp===0&&state.party.includes(target)) {
+    const actor=state.combat.heroes[state.party.indexOf(target)];
+    actor.energyDeck=[];
+    note(state,`${heroes[target.id].name} is exhausted.`);
+  }
+  enemyRules.onDamage(state,target,real,fromAttack);
+  return real;
+}
+function resolveDeaths(state) {
+  const battle=state.combat;
+  for(let count=0;count<40;count++){
+    const dead=battle.enemies.find(foe=>foe.hp===0&&!foe.dead);
+    if(!dead)break;
+    dead.dead=true;
+    note(state,`${enemies[dead.kind].name} was defeated.`);
+    visual(state, `${enemies[dead.kind].name} defeated`, [enemyArt(dead.kind)]);
+    enemyRules.onDeath(state,dead);
+  }
+}
+function finishIfNeeded(state) {
+  if(state.party.every(hero=>hero.hp<=0)) return completeCombat(state,false);
+  if(!active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) return completeCombat(state,true);
+  return false;
+}
+
+function completeCombat(state, won) {
+  const encounter=encounters[state.node.encounter];
+  if(won) for(const [index,hero] of state.party.entries()) {
+    for(const energy of hero.heroic) {
+      const source=state.combat.heroes[index].energy.find(item=>item.type==='heroic'&&item.id===energy.id);
+      if(source) energy.upgraded=source.upgraded;
+    }
+  }
+  visual(state, won ? `Defeated ${encounter.name}` : 'The party is exhausted', encounter.foes.map(enemyArt));
+  state.combat=null;
+  if(!won){state.phase='defeat';note(state,'The party is exhausted.');return true;}
+  recoverExhaustedHeroes(state);
+  if (!state.history.includes(state.node.id)) state.history.push(state.node.id);
+  note(state,`Defeated ${encounter.name}.`);
+  if(encounter.final)state.phase='victory';
+  else openRewards(state,encounter.bonus);
+  return true;
+}
+
+function recoverExhaustedHeroes(state) {
+  for(const hero of state.party)if(hero.hp<=0){
+    hero.hp=hero.modifiers.includes('heroic')?1:5;
+    hero.curseNext=hero.modifiers.includes('corrupted');
+  }
+}
+
+export function curseCardsRemaining(state) {
+  const inPlay = state.combat?.heroes.reduce((total,hero)=>total+curseZones.reduce((count,zone)=>
+    count+hero[zone].filter(entry=>entry.id==='curse').length,0),0) ?? 0;
+  return Math.max(0,curseDeckSize-inPlay);
+}
+
+function curseHero(state,index,zone='shuffle',count=1) {
+  const actor=state.combat.heroes[index];
+  let remaining = curseCardsRemaining(state);
+  for(let i=0;i<count&&remaining>0;i++){
+    if(take(actor,'ward'))continue;
+    const entry=cardInstance(state,'curse');
+    remaining--;
+    if(zone==='discard')actor.discard.push(entry);
+    else actor.draw.push(entry);
+    if(zone==='shuffle')shuffle(state,actor.draw);
+    visual(state, `${heroes[state.party[index].id].name} gained a Curse`, [abilityArt('curse')]);
+  }
+}
+function curse(state,zone,count=1) {
+  state.party.forEach((_,index)=>curseHero(state,index,zone,count));
+}
+function draw(state,index,count) {
+  const actor=state.combat.heroes[index], keys=[], drawn=[];
+  for(let i=0;i<count;i++){
+    if(!actor.draw.length&&actor.discard.length){
+      actor.draw=shuffle(state,actor.discard.splice(0));
+      if(actor.energy.some(source=>source.type==='heroic'&&source.id==='tidecaller')) effects.start(state,{hero:index},
+        [['choose-target',2,[['push',2],['damage',2]]],['finish']]);
+    }
+    if (actor.infiniteDraw && !actor.draw.length) {
+      const templates = state.party[index].deck;
+      const template = templates[Math.floor(rng(state)*templates.length)] ?? {id:'strike'};
+      actor.draw.push(cardInstance(state,template.id,template.hit));
+    }
+    const entry=actor.draw.pop();
+    if(entry){actor.hand.push(entry);keys.push(entry.key);drawn.push(abilityArt(entry.id));}
+  }
+  if (drawn.length) visual(state, `${heroes[state.party[index].id].name} drew ${drawn.length === 1 ? 'a card' : drawn.length+' cards'}`, drawn);
+  return keys;
+}
+function playEnergy(state,index,count) {
+  const actor=state.combat.heroes[index];
+  const dealt=actor.energyDeck.splice(0,count);
+  for(const id of dealt){
+    actor.energy.push(energySource(state,id));
+    for(const [,token,amount] of relics[id]?.played??[])addToken(actor,token,amount);
+  }
+  if (dealt.length) visual(state, `${heroes[state.party[index].id].name} drew Energy`, dealt.map(id=>energyArt(id)));
+}
+function startEffects(state,target,actor,isHero=false) {
+  if(!isHero)actor.tokens.tough=0;
+  const poison=actor.tokens.poison??0,bleed=actor.tokens.bleed??0;
+  const extra=active(state.combat).length&&state.combat.heroes.reduce((sum,h)=>sum+
+    h.played.filter(card=>card.id==='SH03'||card.id==='SH08').length,0);
+  if(poison+bleed){
+    damage(state,target,poison*(isHero?1:1+extra)+2*bleed);
+    if(bleed&&isHero)enemyRules.onHeroBleed(state);
+    if(bleed)actor.tokens.bleed=Math.floor(bleed/2);
+    if(bleed&&!isHero&&state.combat.heroes.some(h=>h.played.some(card=>card.id==='RV18')))actor.tokens.bleed=bleed;
+  }
+}
+function nextRound(state) {
+  const battle=state.combat;
+  battle.round++;
+  const intentions=shuffle(state,state.party.length<=2?[0,0,1,1,2,2]:[0,0,0,1,1,1,2,2,2]);
+  for(const foe of active(battle)){
+    foe.intentions=enemies[foe.kind].power===null?[]:intentions.splice(0,enemies[foe.kind].large?2:1);
+  }
+  battle.location.intentions=state.node.location==='UWL3'&&battle.location.hp>0?intentions.splice(0,1):[];
+  note(state,`Round ${battle.round} · Hero Turn`);
+  for(const [index,hero] of state.party.entries()){
+    const actor=battle.heroes[index];
+    actor.floating=0;actor.aggressive=0;actor.sustains=0;actor.brilliance=false;
+    actor.healed=false;actor.discounts={};
+    actor.tokens.tough=0;actor.tokens.keen=0;
+    const legendary=hero.modifiers.includes('legendary');
+    if(legendary&&hero.hp===0){
+      if(actor.energy.length)effects.start(state,{hero:index},[['choose-energy-loss']]);
+    }else{
+      for(const source of actor.energy)source.ready=true;
+      for(const card of actor.played)if(!card.done)card.ready=true;
+      playEnergy(state,index,battle.round===1&&!legendary?2:1);
+    }
+    effects.start(state,{hero:index},[['draw',5]]);
+  }
+  effects.start(state,{hero:0},[['hero-turn-start']]);
+}
+function heroTurnStart(state) {
+  const battle=state.combat;
+  for(const [index,hero] of state.party.entries()){
+    const actor=battle.heroes[index];
+    if(hero.hp>0)startEffects(state,hero,actor,true);
+    for(const card of actor.played){
+      const steps=startOfTurnAbilities[card.id];
+      if(steps&&!card.done){
+        effects.start(state,{hero:index,card:card.id,key:card.key,trap:card.trap},[...steps,['spend-sustain'],['finish']]);
+      }
+      if(['LB10','SH08','RV18','TC10'].includes(card.id))card.done=true;
+    }
+    for(const source of actor.energy.filter(source=>source.type==='heroic')){
+      if(source.id==='crow')draw(state,index,active(battle).filter(foe=>negativeTokens.reduce((n,t)=>n+(foe.tokens[t]??0),0)>=2).length);
+      if(source.id==='spellslinger'){
+        const inPlay=actor.played.length;
+        if(source.upgraded&&inPlay>=3)draw(state,index,1);
+        else if(!source.upgraded&&inPlay>=2)upgradeEnergy(state,source);
+      }
+      if(source.id==='pathfinder'&&source.upgraded&&actor.hand.length&&actor.hand.every(card=>cards[card.id].trait==='Tactical'))draw(state,index,1);
+    }
+  }
+  finishIfNeeded(state);
+}
+
+function modifiedAttack(power,strong,weak) {
+  return strong ? power*2 : weak ? Math.floor(power/2) : power;
+}
+
+function forecastAttacks(actor,base,count) {
+  const attacker = {tokens:{...actor.tokens}};
+  const power = base+(attacker.tokens.keen??0);
+  return Array.from({length:count},()=>({power,strong:take(attacker,'strength'),weak:take(attacker,'weak')}));
+}
+
+export function intentionAttackValues(state,actor) {
+  const base = actor.kind ? enemyRules.attackValue(state,actor) : 3;
+  return forecastAttacks(actor,base,actor.intentions.length).map(({power,strong,weak})=>modifiedAttack(power,strong,weak));
+}
+
+function damageOnHit(modified,strong,weak,defender) {
+  const value=modifiedAttack(modified,strong,weak);
+  let final=value;
+  if(take(defender,'block'))final=weak&&value>3?1:Math.floor(value/2);
+  if(take(defender,'vulnerable'))final=strong?modified*3:value*2;
+  return Math.max(0,final-(defender.tokens.tough??0));
+}
+
+export function incomingDamage(state) {
+  const battle = state.combat;
+  const slots = heroSlots(state.party.length);
+  const totals = slots.map(()=>({attacks:0,damage:0}));
+  const defending = slots.map((_,slot)=>{
+    const index = state.party.findIndex(hero=>heroSlot(state.party,hero)===slot);
+    return {tokens:{...battle.heroes[index]?.tokens}};
+  });
+  const forecast = (attackRanks,actor,base) => {
+    for (const [index,{power,strong,weak}] of forecastAttacks(actor,base,attackRanks.length).entries()) {
+      slots.forEach((rank,slot)=>{
+        if (!attackRanks[index].includes(rank)) return;
+        totals[slot].attacks++;
+        totals[slot].damage += damageOnHit(power,strong,weak,defending[slot]);
+      });
+    }
+  };
+  for (const foe of active(battle)) forecast(foe.intentions.map(rank=>[rank]),foe,enemyRules.attackValue(state,foe));
+  const location = battle.location;
+  if (location.hp>0 && state.node.location==='UWL3') forecast(location.intentions.map(rank=>[rank]),location,3);
+  if (location.hp>0 && state.node.location==='CRL3') forecast([ranks.map((_,index)=>index)],location,1);
+  return totals;
+}
+
+function attack(state,attacker,from,targets,base,flags={}) {
+  const strong=flags.strength??take(attacker,'strength'), weak=take(attacker,'weak');
+  const blind=take(attacker,'blind');
+  const needsCheck=!flags.guaranteed&&targets.some(({actor})=>blind||actor.tokens.stealth);
+  const check=needsCheck?drawMain(state):null;
+  const source = flags.card ? abilityArt(flags.card) : attacker.kind || attacker.id === 'location' ? actorArt(state,attacker) : undefined;
+  const attackArt = [source, flags.intention === undefined ? undefined : intentionArt(flags.intention)];
+  if(check){
+    state.mainDiscard.push(check);
+    note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
+    visual(state, `Hit check · ${check.hit}`, [abilityArt(check.id)]);
+  }
+  if(!targets.length){
+    note(state,`${from} attacked an empty rank.`);
+    visual(state, `${from} attacked an empty rank`, attackArt);
+  }
+  return targets.map(({target,actor,name,index})=>{
+    const stealth=take(actor,'stealth');
+    const hit=flags.guaranteed||(!blind&&!stealth)||check?.hit==='Crit'||(check?.hit==='Hit'&&!(blind&&stealth));
+    if(!hit){
+      note(state,`${from} missed ${name}.`);
+      visual(state, `${from} missed ${name}`, [...attackArt,actorArt(state,target)]);
+      if(index!==undefined&&actor.played.some(card=>card.id==='LB10'&&!card.done))addToken(actor,'stealth',1);
+      if(index!==undefined&&actor.played.some(card=>card.id==='PF01'))addToken(actor,'focus',1);
+      return {target,hit:false,damage:0};
+    }
+    const modified=base+(flags.targetBonuses?.[target.id]??0)+(attacker.tokens.keen??0)+(actor.tokens.blind?(flags.blindBonus??0):0);
+    const lost=damage(state,target,damageOnHit(modified,strong,weak,actor),true);
+    if(index!==undefined){
+      if(flags.status==='curse')curseHero(state,index);
+      else if(flags.status) {
+        const previous = actor.tokens[flags.status] ?? 0;
+        addToken(actor,flags.status,1);
+        if (actor.tokens[flags.status]>previous) visual(state, `${name} gained ${flags.status}`, [actorArt(state,target),tokenArt(flags.status)]);
+      }
+      if(attacker.kind&&actor.played.some(card=>card.id==='TC10'&&!card.done))addToken(attacker,'bleed',1);
+      if(lost&&actor.played.some(card=>card.id==='CW07'&&!card.done)){
+        const armor=actor.played.find(card=>card.id==='CW07'&&!card.done);
+        if(target.hp>0)target.hp=Math.min(heroHP,target.hp+actor.mana);
+        armor.done=true;
+      }
+    }
+    note(state,`${from} hit ${name} for ${lost}.`);
+    visual(state, `${from} hit ${name} for ${lost}`, [...attackArt,actorArt(state,target)]);
+    return {target,hit:true,damage:lost};
+  });
+}
+const foeName=(state,foe)=>foe.kind?enemies[foe.kind].name:locations[state.node.location].name;
+function foeAttack(state,actor,name,foes,amount,flags) {
+  return attack(state,actor,name,
+    foes.map(foe=>({target:foe,actor:foe,name:foeName(state,foe)})),amount,flags);
+}
+function enemyTurn(state) {
+  const battle=state.combat;
+  const wrap=(rank)=>state.party.flatMap((hero,index)=>hero.rank===rank||rank===null?
+    [{target:hero,actor:battle.heroes[index],name:heroes[hero.id].name,index}]:[]);
+  for(const foe of active(battle)){
+    startEffects(state,foe,foe);resolveDeaths(state);
+    if(finishIfNeeded(state))return;
+  }
+  compact(state);
+  for(const foe of active(battle)){
+    if(!live(foe))continue;
+    for(const intention of foe.intentions){
+      if(!live(foe))break;
+      const damage=attack(state,foe,enemies[foe.kind].name,wrap(intention),enemyRules.attackValue(state,foe),{status:enemyRules.attackToken(foe.kind),intention});
+      if(damage.some(hit=>hit.damage>0))enemyRules.afterDealingDamage(state,foe);
+      resolveDeaths(state);if(finishIfNeeded(state))return;
+    }
+  }
+  if(battle.location.hp>0){
+    const id=state.node.location;
+    if(id==='UWL3')for(const intention of battle.location.intentions)attack(state,battle.location,locations[id].name,wrap(intention),3,{status:'curse',intention});
+    if(id==='CRL3')attack(state,battle.location,locations[id].name,
+      [...wrap(null),...active(battle).map(foe=>({target:foe,actor:foe,name:foeName(state,foe)}))],1);
+    resolveDeaths(state);if(finishIfNeeded(state))return;
+  }
+  compact(state);
+  for(const foe of active(battle)){
+    if(!live(foe))continue;
+    enemyRules.tactical(state,foe);resolveDeaths(state);
+    if(finishIfNeeded(state))return;
+  }
+  enemyRules.locationTactical(state);
+  resolveDeaths(state);
+  if(!finishIfNeeded(state))nextRound(state);
+}
+function completeHeroTurn(state) {
+  const phantasm=active(state.combat).some(foe=>foe.kind.startsWith('MA03'));
+  for(const [index,actor] of state.combat.heroes.entries()){
+    if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].trait==='Curse').length);
+    actor.discard.push(...actor.hand.splice(0));
+    actor.played=actor.played.filter(entry=>{
+      const {subtype}=cards[entry.id];
+      if(subtype==='Enhancement'||subtype.includes('Sustain')&&!entry.done)return true;
+      const zone=subtype.includes('Loss')||entry.forceLoss?'loss':'discard';
+      actor[zone].push(entry);
+      return false;
+    });
+    actor.floating=0;
+  }
+  if(!finishIfNeeded(state))enemyTurn(state);
+}
+function endHeroTurn(state) {
+  const battle=state.combat;
+  for(const [index,actor] of battle.heroes.entries()){
+    for(const source of actor.energy.filter(source=>source.type==='heroic')){
+      if(source.id==='reaver'&&actor.hand.length)effects.start(state,{hero:index},
+        [['choice','Use Reaver’s Fervor?',[['Lose a card',['hand','loss',1]],['Skip']]]]);
+      if(source.id==='lightbringer')effects.start(state,{hero:index},[['ally','self-or-adjacent',[['heal',1]]]]);
+      if(source.id==='pathfinder'&&!actor.aggressive)upgradeEnergy(state,source);
+    }
+    for(const entry of actor.played)if(entry.id==='PF17')entry.done=true;
+  }
+  effects.start(state,{hero:0},[['end-turn']]);
+}
+
+export const describeCard=entry=>cards[entry.id];
+export function supply(actor){return actor.floating+actor.energy.filter(item=>item.ready).length;}
+export const maximumX = actor => actor.infiniteEnergy ? Math.max(999,supply(actor)) : supply(actor);
+export const canDowngradeHeroicEnergy = source => source?.type==='heroic' && source.upgraded;
+export function cardCost(state,heroIndex,definition,id) {
+  if(definition.cost==='X')return 'X';
+  const actor=state.combat.heroes[heroIndex];
+  const arsenal=definition.trait==='Aggressive'&&actor.played.some(entry=>entry.id==='RV09'&&!entry.done);
+  return Math.max(0,definition.cost-(actor[discounts[id]]??0)-(actor.discounts[definition.subtype]??0)-(arsenal?99:0));
+}
+const areaOnly = new Set(['RV14','CW14','LB04','LB19','PF04','PF05','PF06','PF18','PF20','SS17','SS20']);
+const targetedOnPlayAndActivatable = new Set(['TC02','SSb2','SSb3','SSb4']);
+export function combatTargets(state,heroIndex,definition,id) {
+  if(definition.range===null || areaOnly.has(id) || stanceTriggers[id] ||
+    abilitiesOnActivate[id]&&!targetedOnPlayAndActivatable.has(id))return [null];
+  return targetsInRange(state,definition.range).map(foe=>foe.id);
+}
+export function playability(state,heroIndex,entry) {
+  const hero=state.party[heroIndex], definition=describeCard(entry);
+  if(definition.cost===null)return 'Curse';
+  if(!definition.effects)return 'Rules unavailable';
+  if(!definition.positions.includes(hero.rank))return 'Wrong hero rank';
+  const actor=state.combat.heroes[heroIndex];
+  if(!actor.infiniteEnergy && cardCost(state,heroIndex,definition,entry.id)>supply(actor))return 'Requires more Energy';
+  if(!combatTargets(state,heroIndex,definition,entry.id).length)return 'No target in range';
+  return '';
+}
+function activate(state,index,source,automatic=false) {
+  source.ready=false;state.combat.heroes[index].floating++;
+  const relic=relics[source.id];
+  if (!automatic || relic?.activate) visual(state, `${source.name} activated`, [energyArt(source.id,source.upgraded)]);
+  if(relic?.activate) {
+    effects.start(state,{hero:index},relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
+  }
+}
+function playCard(state,{hero:index,key,target,x}) {
+  require(choice(state.party,index),'Choose a hero.');
+  const hero=state.party[index], actor=state.combat.heroes[index];
+  const position=actor.hand.findIndex(entry=>entry.key===key);
+  require(position>=0,'That card is no longer in hand.');
+  const entry=actor.hand[position], definition=describeCard(entry);
+  const blocked=playability(state,index,entry);
+  require(!blocked,blocked);
+  require(combatTargets(state,index,definition,entry.id).includes(target),'Choose a legal target.');
+  let cost=cardCost(state,index,definition,entry.id);
+  if(cost==='X'){
+    require(Number.isInteger(x)&&x>=0&&x<=maximumX(actor),'Choose how much Energy to spend.');
+    cost=x;
+  }
+  if (!actor.infiniteEnergy) {
+    for(const source of actor.energy)if(source.ready&&actor.floating<cost)activate(state,index,source,true);
+    actor.floating-=cost;
+  }
+  if(actor.discounts[definition.subtype]){
+    delete actor.discounts[definition.subtype];
+  }
+  if(definition.trait==='Aggressive') {
+    const arsenal=actor.played.find(entry=>entry.id==='RV09'&&!entry.done);
+    if(arsenal)arsenal.done=true;
+  }
+  actor.hand.splice(position,1);
+  enterPlay(actor,entry);
+  note(state,`${heroes[hero.id].name} played ${definition.name}.`);
+  visual(state, `${heroes[hero.id].name} played ${definition.name}`, [abilityArt(entry.id)]);
+  effects.start(state,{hero:index,card:entry.id,key,target,x},[...definition.effects,['after-play'],['finish']]);
+}
+function useRelicLoss(state,index,offset) {
+  const actor=state.combat.heroes[index], source=actor.energy[offset];
+  const relic=relics[source?.id];
+  require(relic?.loss,'This Energy has no loss action.');
+  actor.energy.splice(offset,1);
+  visual(state, `${relic.name} lost to activate its effect`, [energyArt(source.id)]);
+  effects.start(state,{hero:index},[...(relic.range===undefined?relic.loss:[['choose-target',relic.range,relic.loss]]),['finish']]);
+}
+function activateAbility(state,index,key) {
+  const actor=state.combat.heroes[index], entry=actor.played.find(card=>card.key===key);
+  require(entry?.ready&&!entry.done&&abilitiesOnActivate[entry.id],'This ability cannot be activated.');
+  visual(state, `${cards[entry.id].name} activated`, [abilityArt(entry.id)]);
+  const {subtype}=cards[entry.id], steps=abilitiesOnActivate[entry.id];
+  const spend=subtype.includes('Sustain') ? [['spend-sustain']] : [];
+  effects.start(state,{hero:index,key,card:entry.id},[...steps,['exhaust-ability'],...spend,['finish']]);
+}
+const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});
+const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,resolveDeaths,
+  finishIfNeeded,pushEnemy,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart});
+
+function openMap(state) {
+  state.phase = 'map';
+  note(state,`Opened the map at ${state.node?encounters[state.node.encounter].name:'Start'}.`);
+}
+
+function closeRewards(state, chooseFormation=false) {
+  const reward = state.reward;
+  for (const pair of reward.rows.flat()) {
+    if (!pair.taken) state.mainDiscard.push(pair.card);
+    state.virtueDeck.push(pair.virtue);
+  }
+  state.mainDiscard.push(...(reward.add ?? []).filter(Boolean));
+  shuffle(state, state.virtueDeck);
+  state.reward = null;
+  if (chooseFormation) {
+    state.phase = 'formation';
+    note(state,'Choose the party’s starting ranks.');
+  } else openMap(state);
+}
+
+function advancePhase(state, node) {
+  if (state.phase==='rewards') closeRewards(state);
+  else if (state.phase==='formation') confirmFormation(state);
+  else if (state.phase==='map') startCombat(state,node ?? availableNodes(state)[0]?.id);
+  else if (state.phase==='combat') completeCombat(state,true);
+  else throw Error('The run has ended.');
+}
+
+function confirmFormation(state) {
+  note(state,`Starting ranks · ${state.party.map(hero=>`${heroes[hero.id].name} in ${ranks[hero.rank]}`).join(', ')}.`);
+  openMap(state);
+}
+
+function killEnemies(state, target) {
+  const foes = active(state.combat).filter(enemy=>target===undefined || enemy.id===target);
+  require(foes.length,'Choose a living enemy.');
+  for (const foe of foes) foe.hp = 0;
+  resolveDeaths(state);
+  if (!finishIfNeeded(state)) compact(state);
+}
+
+export function dispatch(previous, command) {
+  if (command.type==='cancel-card') {
+    require(previous.phase==='combat'&&previous.combat.prompt&&previous.cardCheckpoint,'No unfinished card action to cancel.');
+    const restored=structuredClone(previous.cardCheckpoint);
+    restoreLocationHealth(restored);
+    restored.revision=previous.revision+1;
+    restored.elapsedMs=previous.elapsedMs;
+    return restored;
+  }
+  const state = structuredClone(previous);
+  restoreLocationHealth(state);
+  for(const hero of state.party) hero.modifiers??=[];
+  const { phase } = state;
+  if (command.type==='debug') {
+    require(developerTools,'Debug commands are unavailable in the public beta.');
+    dispatchDebug(state,command,{
+      cardInstance,energySource,moveHero:(run,index,rank)=>moveHero(run,index,heroSlots(run.party.length).indexOf(rank)),
+      draw,pump:effects.pump,makeEnemy:enemyRules.makeEnemy,
+      advancePhase,jumpToEncounter,completeCombat,killEnemies,rerollRewards
+    });
+  } else if (command.type === 'campfire') {
+    require(['rewards', 'map'].includes(phase) && !state.campfire, 'The campfire is unavailable.');
+    require(state.party.some(hero => hero.hp < heroHP), 'Everyone is already at full HP.');
+    state.campfire = true;
+    state.party.forEach(hero=>{hero.hp=hero.modifiers.includes('heroic')?Math.min(10,hero.hp+5):heroHP;});
+    note(state,'The party recovered at the campfire.');
+  } else if (phase === 'rewards') {
+    const reward = state.reward;
+    if (command.type === 'pick') {
+      const { hero, row, col } = command;
+      require(!reward.locked && choice(state.party, hero) && choice(reward.rows, row) && choice(reward.rows[row], col), 'Choose a reward pair.');
+      require(!reward.picks.some((picks, index) => index !== hero && picks[row] === col), 'Another hero claimed that pair.');
+      const previous = reward.picks[hero][row];
+      const pair = reward.rows[row][col];
+      reward.picks[hero][row] = reward.picks[hero][row] === col ? null : col;
+      note(state,`${heroes[state.party[hero].id].name} ${previous===col?'deselected':previous===null?'selected':'changed their pick to'} ${describeCard(pair.card).name} · ${pair.virtue}.`);
+    } else if (command.type === 'claim') {
+      require(!reward.locked && reward.picks.every(picks => picks.every(index => index !== null)), 'Each hero needs both reward pairs.');
+      reward.locked = true;
+      reward.picks.forEach((picks, hero) => {
+        reward.tasks[hero] = picks.map((col, row) => {
+          const pair = reward.rows[row][col];
+          state.party[hero].deck.push(cardInstance(state, pair.card.id, pair.card.hit));
+          pair.taken = true;
+          return pair.virtue;
+        });
+        if (reward.bonus) reward.tasks[hero].push(reward.bonus);
+        note(state,`${heroes[state.party[hero].id].name} claimed ${picks.map((col,row)=>describeCard(reward.rows[row][col].card).name).join(' and ')}.`);
+        visual(state, `${heroes[state.party[hero].id].name} claimed Rewards`, picks.map((col,row)=>abilityArt(reward.rows[row][col].card.id)));
+      });
+    } else if (command.type === 'reveal-add') {
+      const { hero, task } = command;
+      require(reward.locked && choice(state.party, hero) && reward.tasks[hero][task] === 'Add', 'Choose an Add reward.');
+      reward.add ??= Array.from({ length: 6 }, () => drawMain(state)).filter(Boolean);
+      note(state,`${heroes[state.party[hero].id].name} revealed cards for Add.`);
+    } else if (command.type === 'resolve-reward') resolveReward(state, command);
+    else if (command.type === 'continue') {
+      require(reward.locked && reward.tasks.every(tasks => !tasks.length), 'Resolve every Virtue to continue.');
+      closeRewards(state,state.depth===-1);
+    } else require(false, 'That action is unavailable during Rewards.');
+  } else if (phase === 'formation') {
+    if (command.type==='formation-move') {
+      const {hero:index,slot=command.rank} = command;
+      require(choice(state.party,index)&&choice(heroSlots(state.party.length),slot),'Choose a hero and a starting rank.');
+      moveHero(state,index,slot);
+    } else if (command.type==='confirm-formation') confirmFormation(state);
+    else require(false, 'Choose or confirm the starting ranks.');
+  } else if (phase === 'map' && command.type === 'reveal-map') revealReachable(state);
+  else if (phase === 'map' && command.type === 'travel') startCombat(state, command.id);
+  else if (phase === 'combat') {
+    if(command.type==='choose-effect') {
+      const prompt = state.combat.prompt;
+      const option = prompt?.choices[command.option]?.[0];
+      if (option) note(state,`${prompt.label} · Chose ${option}.`);
+      effects.choose(state,command.option);
+    }
+    else {
+      require(!state.combat.prompt,'Resolve the current card choice first.');
+      if(command.type==='play')playCard(state,command);
+      else if(command.type==='end')endHeroTurn(state);
+      else {
+        const index=command.hero;
+        require(choice(state.party,index),'Choose a hero.');
+        const actor=state.combat.heroes[index];
+        if(command.type==='move'){
+          const slot=command.slot??command.rank;
+          require(canMoveHero(state,index,slot),'Gain a Move and choose an adjacent slot.');
+          take(actor,'move');
+          moveHero(state,index,slot);
+        }else if(command.type==='activate'){
+          const source=actor.energy[command.index];
+          require(source?.ready,'That Energy is already spent.');
+          note(state,`${heroes[state.party[index].id].name} activated ${source.name}.`);
+          activate(state,index,source);
+        }else if(command.type==='lose-relic')useRelicLoss(state,index,command.index);
+        else if(command.type==='enhancement')activateAbility(state,index,command.key);
+        else if(command.type==='downgrade'){
+          const source=actor.energy[command.index];
+          require(canDowngradeHeroicEnergy(source),'That Heroic Energy cannot downgrade now.');
+          source.upgraded=false;actor.floating++;
+          visual(state, `${source.name} downgraded`, [energyArt(source.id,true),energyArt(source.id)], 'transform');
+        }else if(command.type==='hallway'){
+          require(state.node.location==='MAL2'&&state.combat.location.hp>0&&take(actor,'move'),'Spend a Move to damage the Hallway.');
+          state.combat.location.hp--;
+          visual(state, 'The Hallway lost 1 HP', [actorArt(state,state.combat.location)]);
+        }else require(false,'That action is unavailable during Combat.');
+      }
+      effects.pump(state);
+    }
+  } else require(false, 'That action is unavailable here.');
+  if (state.phase!=='combat'||!state.combat.prompt) delete state.cardCheckpoint;
+  else if (phase==='combat'&&['play','activate','enhancement','lose-relic'].includes(command.type)) {
+    state.cardCheckpoint=structuredClone(previous);
+  }
+  state.revision++;
+  return state;
+}

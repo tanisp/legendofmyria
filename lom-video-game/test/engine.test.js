@@ -1,0 +1,996 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, incomingDamage, intentionAttackValues, curseCardsRemaining } from '../public/engine.js';
+import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
+import { abilitiesOnActivate } from '../public/effects-2027.js';
+
+const solo = [{ id: 'reaver', mentor: 'spellslinger', rank: 0 }];
+const duo = [...solo, { id: 'tidecaller', mentor: 'shifter', rank: 1 }];
+
+test('Debug reshuffles an unclaimed draft into the Main Deck without touching its discard', () => {
+  let state = createRun(solo,42);
+  state.reward.bonus = 'Hone';
+  state.mainDiscard.push(state.main.pop());
+  state = dispatch(state,{type:'pick',hero:0,row:0,col:0});
+  const supply = run => [...run.main,...run.reward.rows.flat().map(pair=>pair.card)].map(card=>JSON.stringify(card)).sort();
+  const reroll = previous => dispatch(previous,{type:'debug',hero:0,action:'reroll-rewards'});
+  const result = reroll(state);
+  assert.deepEqual(result.reward.rows.map(row=>row.length),[6,6]);
+  assert.notDeepEqual(result.reward.rows,state.reward.rows);
+  assert.deepEqual(result.reward.picks,[[null,null]]);
+  assert.equal(result.reward.bonus,'Hone');
+  assert.equal(result.phase,state.phase);
+  assert.equal(result.depth,state.depth);
+  assert.deepEqual(result.mainDiscard,state.mainDiscard);
+  assert.deepEqual(supply(result),supply(state));
+  assert.deepEqual(result.party,state.party);
+  const emptyDraw = {...state,main:[]};
+  const rerolledEmpty = reroll(emptyDraw);
+  assert.deepEqual(supply(rerolledEmpty),supply(emptyDraw));
+  assert.deepEqual(rerolledEmpty.mainDiscard,emptyDraw.mainDiscard);
+  result.reward.locked = true;
+  assert.throws(()=>reroll(result),/before claiming/);
+});
+
+test('Alter and Refine protect both Core cards at every tier', () => {
+  const state = createRun(solo,42);
+  state.reward.locked = true;
+  state.reward.tasks[0] = ['Alter','Refine','Improve'];
+  const hero = state.party[0];
+  const core = ['a','b'].flatMap(line=>[1,2,3,4].map(tier=>({key:state.nextKey++,id:`RV${line}${tier}`})));
+  hero.deck.push(...core);
+
+  for (const [task,virtue] of ['Alter','Refine'].entries()) {
+    const eligible = rewardOptions(state,0,virtue);
+    assert.ok(eligible.every(option=>!hero.deck.some(entry=>`c-${entry.key}`===option.key&&cards[entry.id].core)));
+    assert.ok(eligible.some(option=>option.label==='Strike'));
+    for (const {key} of core) {
+      assert.throws(()=>dispatch(state,{type:'resolve-reward',hero:0,task,option:`c-${key}`}),/Choose which card to change/);
+    }
+  }
+  const upgradable = core.find(entry=>entry.id==='RVa3');
+  const improved = dispatch(state,{type:'resolve-reward',hero:0,task:2,option:`c-${upgradable.key}`});
+  assert.equal(improved.party[0].deck.find(entry=>entry.key===upgradable.key).id,'RVa4');
+});
+
+function draft(state, { confirmRanks = true } = {}) {
+  for (let hero = 0; hero < state.party.length; hero++) {
+    for (const row of [0, 1]) {
+      const picks = state.reward.picks;
+      const value = state.reward.rows[row].findIndex((pair, index) =>
+        !picks.some(other => other[row] === index) && ['Improve', 'Add', 'Discover'].includes(pair.virtue));
+      const col = value < 0 ? state.reward.rows[row].findIndex((_, index) => !picks.some(other => other[row] === index)) : value;
+      state = dispatch(state, { type: 'pick', hero, row, col });
+    }
+  }
+  state = dispatch(state, { type: 'claim' });
+  for (let hero = 0; hero < state.party.length; hero++) {
+    while (state.reward.tasks[hero].length) {
+      const virtue = state.reward.tasks[hero][0];
+      const options = rewardOptions(state, hero, virtue);
+      const option = virtue === 'Add' ? (state.reward.add?.findIndex(Boolean) ?? 0)
+        : options.find(item => item.label === 'Strike')?.key ?? options.find(item => item.key.startsWith('e-'))?.key ?? options[0]?.key;
+      state = dispatch(state, { type: 'resolve-reward', hero, task: 0, option });
+    }
+  }
+  state = dispatch(state, { type: 'continue' });
+  return confirmRanks && state.phase==='formation' ? dispatch(state,{type:'confirm-formation'}) : state;
+}
+
+test('opening Rewards lead to saved starting ranks before the first map', () => {
+  const state = draft(createRun(duo,42),{confirmRanks:false});
+  assert.equal(state.phase,'formation');
+  assert.equal(state.reward,null);
+  const next = availableNodes(state)[0];
+  assert.throws(()=>dispatch(state,{type:'travel',id:next.id}),/confirm the starting ranks/);
+  const saved = JSON.parse(JSON.stringify(state));
+  const swapped = dispatch(saved,{type:'formation-move',hero:0,rank:1});
+  assert.deepEqual(swapped.party.map(hero=>hero.rank),[1,0]);
+  const placed = dispatch(swapped,{type:'formation-move',hero:1,rank:2});
+  const map = dispatch(placed,{type:'confirm-formation'});
+  assert.equal(map.phase,'map');
+  const combat = dispatch(map,{type:'travel',id:next.id});
+  assert.deepEqual(combat.party.map(hero=>hero.rank),[1,2]);
+});
+
+test('one to six players can draft and enter combat with the player-count setup', () => {
+  const ids=['reaver','shifter','adept','crow','tidecaller','spellslinger'];
+  const expected=[[0,1,2],[0,1,2],[0,1,2],[0,1,1,2],[0,0,1,2,2],[0,0,1,1,2,2]];
+  for (let count=1;count<=6;count++) {
+    const setup=ids.slice(0,count).map((id,index)=>({id,mentor:count<=2?['pathfinder','lightbringer'][index]:undefined}));
+    const initial=createRun(setup,242);
+    const tier=count===1?3:count<=3?2:1;
+    assert.deepEqual(heroSlots(count),expected[count-1]);
+    assert.equal(new Set(initial.party.map(hero=>heroSlot(initial.party,hero))).size,count);
+    for (const hero of initial.party) {
+      assert.equal(hero.heroic.length,count<=2?2:1);
+      assert.equal(hero.deck.filter(card=>card.id==='strike').length,Math.max(count,4));
+      assert.equal(hero.deck.filter(card=>cards[card.id].core&&card.id.endsWith(String(tier))).length,2);
+    }
+    let state=draft(initial);
+    const node=availableNodes(state)[0];
+    node.encounter='hobgoblin';
+    node.location='UWL3';
+    state=dispatch(state,{type:'travel',id:node.id});
+    assert.equal(state.combat.heroes.length,count);
+    assert.ok(state.combat.heroes.every(hero=>hero.hand.length===5));
+    assert.equal(state.combat.location.intentions.length,count<=2?0:1);
+  }
+});
+
+test('split-rank slots support same-rank swaps and shared rank attacks', () => {
+  const party=['reaver','shifter','adept','crow','tidecaller','spellslinger'].map(id=>({id}));
+  let state=encounterFixture('thetwins','BGL2',party);
+  const [first,second]=state.party.map((hero,index)=>({hero,index})).filter(({hero})=>hero.rank===0);
+  const firstSlot=first.hero.slot, secondSlot=second.hero.slot;
+  state.combat.heroes[first.index].tokens.move=1;
+  state=dispatch(state,{type:'move',hero:first.index,slot:secondSlot});
+  assert.equal(state.party[first.index].slot,secondSlot);
+  assert.equal(state.party[second.index].slot,firstSlot);
+  assert.equal(state.combat.heroes[first.index].tokens.move,0);
+  state.combat.enemies[0].intentions=[0];
+  state.combat.enemies[1].intentions=[];
+  state.combat.heroes[first.index].tokens.tough=1;
+  const threats=incomingDamage(state);
+  assert.equal(threats[secondSlot].damage,2);
+  assert.equal(threats[firstSlot].damage,3);
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  assert.equal(state.party[first.index].hp,8);
+  assert.equal(state.party[second.index].hp,7);
+});
+
+function resolveChoices(state, pick=choices=>choices.findIndex(([label])=>label==='Skip'||label==='Finish')) {
+  for(let i=0;state.combat?.prompt;i++) {
+    assert.ok(i<100,'Effect choices must terminate');
+    const option=Math.max(0,pick(state.combat.prompt.choices));
+    state=dispatch(state,{type:'choose-effect',option});
+  }
+  return state;
+}
+
+function encounterFixture(mash, location, setup=solo) {
+  let state=draft(createRun(setup,242));
+  const node=state.route[0][0];
+  node.encounter=mash;node.location=location;
+  return dispatch(state,{type:'travel',id:node.id});
+}
+
+test('the shared Curse supply stops at 30 and is restored after combat', () => {
+  let state = encounterFixture('darkphantasm','BGL2');
+  assert.equal(curseCardsRemaining(state),30);
+  for (const [zone,count] of [['draw',5],['hand',2],['discard',3],['played',4],['loss',15]]) {
+    state.combat.heroes[0][zone].push(...Array.from({length:count},()=>({id:'curse',key:state.nextKey++})));
+  }
+  assert.equal(curseCardsRemaining(state),1);
+  state.combat.heroes[0].hand.push({id:'corruption',key:state.nextKey++});
+  assert.equal(curseCardsRemaining(state),1);
+  for (let turn=0;turn<2;turn++) {
+    state.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+    state.combat.heroes[0].hand = state.combat.heroes[0].hand.filter(card=>{
+      if (cards[card.id].trait!=='Curse') return true;
+      state.combat.heroes[0].discard.push(card);
+      return false;
+    });
+    state = resolveChoices(dispatch(state,{type:'end'}));
+    assert.equal(curseCardsRemaining(state),0);
+  }
+  const curses = ['draw','hand','discard','played','loss'].flatMap(zone=>state.combat.heroes[0][zone]).filter(card=>card.id==='curse');
+  assert.equal(curses.length,30);
+  state = dispatch(state,{type:'debug',hero:0,action:'win'});
+  assert.equal(curseCardsRemaining(state),30);
+});
+
+function play(state,id,{hero=0,target,x=3,ready=8}={}) {
+  const actor=state.combat.heroes[hero];
+  const entry={id,key:state.nextKey++};
+  actor.hand.unshift(entry);
+  while(actor.energy.length<ready)actor.energy.push({id:'basic',name:'Basic Energy',type:'basic',ready:true});
+  actor.energy.forEach(source=>{source.ready=true;});
+  const def=describeCard(entry);
+  if(target===undefined)target=combatTargets(state,hero,def,id)[0];
+  return dispatch(state,{type:'play',hero,key:entry.key,target,x});
+}
+
+test('new runs are deterministic and open on a six-column draft with a generated route', () => {
+  const state = createRun(solo, 242);
+  assert.deepEqual(state, createRun(solo, 242));
+  assert.equal(state.phase, 'rewards');
+  assert.equal(state.reward.bonus, null);
+  assert.deepEqual(state.reward.rows.map(row => row.length), [6, 6]);
+  assert.deepEqual(state.route.map(row => row.length), [2, 3, 2, 1]);
+  assert.equal(state.route.at(-1)[0].encounter, 'theheartofcorruption');
+  assert.equal(state.party[0].heroic.length, 2);
+  assert.deepEqual(state.party[0].deck.slice(-2).map(card=>card.id),['RVa3','RVb3']);
+  assert.equal(state.main.length+state.reward.rows.flat().length,160);
+  assert.equal(mainDeck.length,160);
+  assert.equal(state.relicDeck.length,36);
+});
+
+test('claims are exclusive and cleanup discards the temporary board', () => {
+  let state = createRun(duo, 242);
+  state = dispatch(state, { type: 'pick', hero: 0, row: 0, col: 0 });
+  assert.throws(() => dispatch(state, { type: 'pick', hero: 1, row: 0, col: 0 }), /Another hero/);
+  assert.deepEqual(state.reward.picks, [[0, null], [null, null]]);
+  state = draft(state);
+  assert.equal(state.phase, 'map');
+  assert.equal(state.reward, null);
+  assert.equal(state.virtueDeck.length, 12);
+  assert.ok(state.party.every(hero => hero.deck.length >= 10));
+  assert.throws(() => dispatch(state, { type: 'travel', id: '3-0' }), /out of reach/);
+});
+
+test('rounds resolve, rank changes use Move, and saves replay identically', () => {
+  let state = draft(createRun(solo, 242));
+  state = dispatch(state, { type: 'travel', id: availableNodes(state)[0].id });
+  assert.equal(state.combat.round, 1);
+  assert.equal(state.combat.heroes[0].hand.length, 5);
+  assert.equal(state.combat.heroes[0].energy.length, 4);
+  const next = { type: 'end' };
+  assert.deepEqual(dispatch(state, next), dispatch(JSON.parse(JSON.stringify(state)), next));
+  state.combat.heroes[0].tokens.move = 1;
+  const moved = dispatch(state, { type: 'move', hero: 0, rank: 1 });
+  assert.equal(moved.party[0].rank, 1);
+  assert.equal(moved.combat.heroes[0].tokens.move, 0);
+  assert.equal(state.party[0].rank, 0);
+});
+
+test('campfire restores the whole party and can be used once', () => {
+  const state = draft(createRun(duo, 242));
+  state.party[0].hp = 3;
+  state.party[1].hp = 8;
+  const rested = dispatch(state, { type: 'campfire' });
+  assert.deepEqual(rested.party.map(hero => hero.hp), [10, 10]);
+  assert.throws(() => dispatch(rested, { type: 'campfire' }), /unavailable/);
+});
+
+test('actual Twins have two slots each, printed HP and the Planning Tent Tactical effect', () => {
+  let state=encounterFixture('thetwins','BGL2');
+  const [angrier,angry]=state.combat.enemies;
+  assert.deepEqual([angrier.kind,angry.kind],['BG04','BG02']);
+  assert.deepEqual([angrier.hp,angry.hp],[23,23]);
+  assert.deepEqual([angrier.slot,angry.slot],[0,2]);
+  assert.equal(angrier.tokens.tough,1);
+  assert.deepEqual([angry.intentions.length,angrier.intentions.length],[2,2]);
+  assert.equal(state.combat.location.hp,6);
+  angry.intentions=[1,2];angrier.intentions=[1,2];
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  assert.equal(state.combat.enemies[0].tokens.keen??0,0);
+  assert.equal(state.combat.enemies[1].tokens.tough,2);
+  assert.equal(state.combat.enemies[1].tokens.keen,2);
+});
+
+test('Reinforcements spends HP only on successful summons and stops at zero', () => {
+  const endTurn = state => {
+    for (const foe of state.combat.enemies) foe.intentions=[];
+    return resolveChoices(dispatch(state,{type:'end'}));
+  };
+  let state = encounterFixture('thetwins','BGL3');
+  assert.equal(state.combat.location.hp,3);
+  assert.ok(combatTargets(state,0,cards.TC08,'TC08').includes('location'));
+  state = dispatch(state,{type:'debug',hero:0,action:'kill-enemy',target:state.combat.enemies[0].id});
+  const grunts = state => state.combat.enemies.filter(foe=>foe.kind==='BG06');
+  for (let count=1;count<=3;count++) {
+    state = endTurn(state);
+    assert.equal(state.combat.location.hp,3-count);
+    assert.equal(grunts(state).length,count);
+    const last = grunts(state).at(-1);
+    assert.equal(last.hp,4);
+    assert.equal(last.slot,count+1);
+  }
+  state = endTurn(state);
+  assert.equal(grunts(state).length,3);
+  assert.ok(!combatTargets(state,0,cards.TC08,'TC08').includes('location'));
+
+  const full = encounterFixture('hobgoblin','BGL3');
+  full.combat.location.hp=full.combat.location.max=null;
+  const after = endTurn(full);
+  assert.equal(after.combat.location.hp,3);
+  assert.equal(after.combat.location.max,3);
+  assert.equal(grunts(after).length,grunts(full).length);
+});
+
+test('updated Baleful Spirit faces pay 5 HP once when at least one Mist Walker is summoned', () => {
+  for (const [kind, hp, requested] of [['UW01',25,1],['UW01+',30,2]]) {
+    for (const slotsFree of [0,1,2]) {
+      let state = encounterFixture('balefulspirit','UWL1');
+      if (kind==='UW01+') {
+        state = dispatch(state,{type:'debug',hero:0,action:'kill-enemy',target:state.combat.enemies[2].id});
+        state = dispatch(state,{type:'debug',hero:0,action:'spawn',kind,slot:2});
+      }
+      for (let slot=4;slot<6-slotsFree;slot++) {
+        state = dispatch(state,{type:'debug',hero:0,action:'spawn',kind:'UW05',slot});
+      }
+      const spirit = state.combat.enemies.find(foe=>foe.kind===kind);
+      assert.equal(spirit.hp,hp);
+      for (const foe of state.combat.enemies) foe.intentions=[];
+      const capacity = Math.min(slotsFree,requested);
+      const before = state.combat.enemies.length;
+      state = resolveChoices(dispatch(state,{type:'end'}));
+      assert.equal(state.combat.enemies.length,before+capacity);
+      assert.equal(state.combat.enemies.find(foe=>foe.id===spirit.id).hp,hp-(capacity?5:0));
+    }
+  }
+  assert.equal(enemies['MA05+'].power,3);
+  assert.equal(enemies.UW05.power,4);
+});
+
+test('both Hobgoblin faces grant Tough to all surviving enemies for each Grunt death', () => {
+  for (const kind of ['BG07','BG07+']) {
+    let state = encounterFixture('hobgoblin','BGL2');
+    const kill = target => dispatch(state,{type:'debug',hero:0,action:'kill-enemy',target});
+    if (kind==='BG07+') {
+      state = kill(state.combat.enemies.find(foe=>foe.kind==='BG07').id);
+      state = dispatch(state,{type:'debug',hero:0,action:'spawn',kind,slot:4});
+    }
+    state.combat.enemies.forEach(foe=>{foe.intentions=[];});
+    state = resolveChoices(dispatch(state,{type:'end'}));
+    const living = () => state.combat.enemies.filter(foe=>!foe.dead);
+    assert.ok(living().every(foe=>!foe.tokens.block));
+    const initialTough = new Map(living().map(foe=>[foe.id,foe.tokens.tough??0]));
+    for (let deaths=1;deaths<=2;deaths++) {
+      const grunt = living().find(foe=>foe.kind==='BG06');
+      state = kill(grunt.id);
+      assert.ok(living().every(foe=>foe.tokens.tough===initialTough.get(foe.id)+deaths));
+      assert.equal(state.combat.enemies.find(foe=>foe.id===grunt.id).tokens.tough??0,initialTough.get(grunt.id)+deaths-1);
+    }
+    state = kill(living().find(foe=>foe.kind===kind).id);
+    const remainingGrunt = living()[0];
+    const tough = remainingGrunt.tokens.tough;
+    state = kill(living()[1].id);
+    assert.equal(living()[0].tokens.tough,tough);
+  }
+});
+
+test('Improve records both printed forms for Event History', () => {
+  let state = createRun(solo, 12);
+  state.reward.locked = true;
+  state.reward.tasks[0] = ['Improve'];
+  const upgrade = state.party[0].deck.find(entry => cards[entry.id].next);
+  const next = cards[upgrade.id].next;
+  const expected = [cards[upgrade.id].face, cards[next].face].map(face=>'/assets/face/'+face);
+  delete state.visualEvents;
+  delete state.visualSerial;
+  state = dispatch(state, {type:'resolve-reward',hero:0,task:0,option:'c-'+upgrade.key});
+  const event = state.visualEvents.at(-1);
+  assert.equal(event.kind,'transform');
+  assert.deepEqual(event.art.map(card=>card.image),expected);
+  assert.equal(state.party[0].deck.find(entry=>entry.key===upgrade.key).id,next);
+});
+
+test('the Heart flips at eight Keen and summons the four current Corrupted Heroes', () => {
+  let state=encounterFixture('theheartofcorruption','ZL01');
+  const heart=state.combat.enemies[0];
+  heart.tokens.keen=6;heart.intentions=[];
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  assert.equal(state.combat.enemies[0].kind,'Z18+');
+  assert.equal(state.combat.enemies[0].hp,99);
+  const flip = state.visualEvents.find(event=>event.kind==='transform' && event.label.includes('flipped'));
+  assert.deepEqual(flip.art.map(card=>card.image),[enemies.Z18.face,enemies['Z18+'].face].map(face=>'/assets/face/'+face));
+  state.combat.enemies[0].intentions=[];
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  assert.deepEqual(state.combat.enemies.slice(1).map(foe=>foe.kind).sort(),['Z06','Z08','Z09','Z14']);
+});
+
+test('card choices stay pending across a serialized save and consume the actual card path', () => {
+  let state=encounterFixture('hobgoblin','BGL2');
+  state=play(state,'dash');
+  assert.match(state.combat.prompt.label,/tracker/i);
+  assert.throws(()=>dispatch(state,{type:'end'}),/current card choice/);
+  const action={type:'choose-effect',option:1};
+  assert.deepEqual(dispatch(state,action),dispatch(JSON.parse(JSON.stringify(state)),action));
+  state=dispatch(state,action);
+  assert.equal(state.combat.heroes[0].tokens.move,1);
+  assert.equal(state.combat.heroes[0].mana,1);
+});
+
+test('all published ability definitions have effect programs and can enter resolution', () => {
+  const fixture=encounterFixture('hobgoblin','BGL2',duo);
+  for (const [id, definition] of Object.entries(cards)) {
+    if(id==='curse'||id==='corruption')continue;
+    const state=structuredClone(fixture);
+    assert.ok(Array.isArray(definition.effects),id);
+    state.party[0].rank=definition.positions[0];
+    const actor=state.combat.heroes[0];
+    actor.focus=10;actor.mana=10;
+    actor.tokens={power:3,block:1,focus:0,stealth:1};
+    actor.discard.push({id:'strike',key:state.nextKey++},{id:'defend',key:state.nextKey++});
+    actor.loss.push({id:'strike',key:state.nextKey++});
+    state.combat.enemies[0].tokens={mark:3,weak:1,poison:1,vulnerable:1};
+    for(const enemy of state.combat.enemies)enemy.intentions=[state.party[0].rank];
+    let played;
+    assert.doesNotThrow(()=>{played=resolveChoices(play(state,id));},id+' '+definition.name);
+    if(played.phase==='combat'&&abilitiesOnActivate[id]){
+      const inPlay=played.combat.heroes[0].played.find(entry=>entry.id===id);
+      if(inPlay?.ready)assert.doesNotThrow(()=>resolveChoices(dispatch(played,{type:'enhancement',hero:0,key:inPlay.key})),id+' Activate');
+    }
+  }
+});
+
+test('all mashes load unscaled stats and resolve enemy tactics', () => {
+  const namedLocations={battlegrounds:'BGL2',manor:'MAL1',underworld:'UWL1',crater:'CRL2',zenith:'ZL01'};
+  for(const [id,mash] of Object.entries(encounters)){
+    let state=encounterFixture(id,namedLocations[mash.region]);
+    assert.deepEqual(state.combat.enemies.map(foe=>foe.hp),mash.foes.map(kind=>enemies[kind].hp));
+    for(const foe of state.combat.enemies)foe.intentions=[];
+    assert.doesNotThrow(()=>{state=resolveChoices(dispatch(state,{type:'end'}));},id);
+    assert.equal(state.phase,'combat',id);
+    assert.equal(state.combat.round,2,id);
+  }
+});
+
+test('Defeat and Zenith victory resolve through the normal combat entry points', () => {
+  let state=encounterFixture('hobgoblin','BGL2');
+  for(let round=0;round<35&&state.phase==='combat';round++)state=resolveChoices(dispatch(state,{type:'end'}));
+  assert.equal(state.phase,'defeat');
+  assert.equal(state.combat,null);
+  state=encounterFixture('theheartofcorruption','ZL01');
+  state.combat.enemies[0].hp=1;
+  state=play(state,'strike',{target:state.combat.enemies[0].id});
+  assert.equal(state.phase,'victory');
+  assert.equal(state.combat,null);
+  assert.equal(state.reward,null);
+});
+
+test('the Relic deck has all 18 playable card definitions', () => {
+  assert.equal(Object.keys(relics).length,18);
+  for(const relic of Object.values(relics)) {
+    assert.ok(relic.played||relic.activate||relic.loss,relic.name);
+    assert.ok(Number.isInteger(relic.face));
+  }
+});
+
+test('Relic actions resolve from their current faces, including a spent Relic loss action', () => {
+  const fixture=encounterFixture('hobgoblin','BGL2');
+  fixture.combat.heroes[0].hand.push({id:'curse',key:fixture.nextKey++});
+  for(const [id,relic] of Object.entries(relics)){
+    let state=structuredClone(fixture);
+    const actor=state.combat.heroes[0];
+    actor.tokens.power=3;actor.focus=4;actor.mana=4;
+    const index=actor.energy.length;
+    actor.energy.push({id,name:relic.name,type:'relic',ready:true});
+    state=resolveChoices(dispatch(state,{type:'activate',hero:0,index}),()=>0);
+    assert.equal(state.combat.heroes[0].energy[index].ready,false,id);
+    if(relic.loss){
+      state=resolveChoices(dispatch(state,{type:'lose-relic',hero:0,index}),()=>0);
+      assert.equal(state.combat.heroes[0].energy.length,index,id);
+    }
+  }
+});
+
+test('Curse and Corruption cost one Energy and can be lost from play', () => {
+  for(const id of ['curse','corruption']){
+    let state=encounterFixture('hobgoblin','BGL2');
+    state=play(state,id);
+    assert.equal(state.combat.heroes[0].loss.at(-1).id,id);
+    assert.equal(state.combat.heroes[0].energy[0].ready,false);
+  }
+});
+
+test('difficulty modifiers control Basic Energy, starting Corruption, and campfire healing', () => {
+  const setup=[{...solo[0],modifiers:['legendary','corrupted','heroic']}];
+  let state=createRun(setup,242);
+  assert.deepEqual(state.party[0].energy,['basic','basic']);
+  assert.equal(state.party[0].deck.at(-1).id,'corruption');
+  state=draft(state);
+  state.party[0].hp=2;
+  state=dispatch(state,{type:'campfire'});
+  assert.equal(state.party[0].hp,7);
+  state=encounterFixture('hobgoblin','BGL2',setup);
+  assert.equal(state.combat.heroes[0].energy.length,3);
+});
+
+test('a generated route reaches the Zenith through opening and post-combat Rewards', () => {
+  let state=createRun(solo,242);
+  for(let depth=0;depth<4;depth++){
+    state=draft(state);
+    const node=availableNodes(state)[0];
+    state=dispatch(state,{type:'travel',id:node.id});
+    // Damage fixture isolates run transitions from winning the encounter.
+    for(const foe of state.combat.enemies)if(foe.hp!==null){foe.hp=1;foe.tokens={};}
+    state.combat.location.hp=0;
+    for(let count=0;state.phase==='combat'&&count<6;count++){
+      const foe=state.combat.enemies.find(enemy=>enemy.hp===1&&!enemies[enemy.kind].grey);
+      assert.ok(foe);
+      state=resolveChoices(play(state,'RVa3',{target:foe.id}));
+    }
+    assert.equal(state.phase,depth<3?'rewards':'victory',node.encounter+' · '+state.log.slice(0,8).join(' · '));
+  }
+  assert.equal(state.history.length,4);
+});
+
+test('map reveal only flips reachable slots and remembers them after a save', () => {
+  const map=draft(createRun(solo,242));
+  assert.deepEqual(map.revealedNodes,[]);
+  const reachable=availableNodes(map).map(node=>node.id);
+  const next=dispatch(map,{type:'reveal-map'});
+  assert.deepEqual(next.revealedNodes,reachable);
+  assert.deepEqual(map.revealedNodes,[]);
+  assert.equal(next.phase,'map');
+  const reload=JSON.parse(JSON.stringify(next));
+  assert.deepEqual(dispatch(reload,{type:'reveal-map'}).revealedNodes,reachable);
+  const battle=dispatch(reload,{type:'travel',id:reachable[0]});
+  assert.deepEqual(battle.revealedNodes,reachable);
+  assert.ok(!battle.revealedNodes.includes('Zenith'));
+});
+
+test('debug pile editing separates the permanent deck from ordered live piles', () => {
+  const initial = encounterFixture('thetwins','BGL2');
+  const debug = (state,command) => dispatch(state,{type:'debug',hero:0,action:'pile',...command});
+  let state = debug(initial,{zone:'deck',op:'add',card:'curse',count:2});
+  assert.deepEqual(state.party[0].deck.slice(-2).map(entry=>entry.id),['curse','curse']);
+  assert.deepEqual(state.combat.heroes[0].draw, initial.combat.heroes[0].draw);
+  state = debug(state,{zone:'draw',op:'add',card:'mend',count:1});
+  assert.equal(state.combat.heroes[0].draw.at(-1).id,'mend');
+  state = debug(state,{zone:'energyDeck',op:'add',card:'basic',count:2});
+  assert.deepEqual(state.combat.heroes[0].energyDeck.slice(0,2),['basic','basic']);
+  state = debug(state,{zone:'liveEnergy',op:'add',card:'tidecaller',count:1});
+  let index = state.combat.heroes[0].energy.length-1;
+  const key = state.combat.heroes[0].energy[index].key;
+  assert.ok(Number.isInteger(key));
+  state = debug(state,{zone:'liveEnergy',op:'ready',index});
+  state = debug(state,{zone:'liveEnergy',op:'flip',index});
+  assert.deepEqual(state.combat.heroes[0].energy.at(-1),{
+    key,id:'tidecaller',type:'heroic',name:'Tidecaller Energy',ready:false,upgraded:true
+  });
+  assert.throws(()=>debug(state,{zone:'hand',op:'add',card:'unknown',count:1}),/catalog/);
+});
+
+test('debug edits can place enemies, set ordered intentions and directly set or clear tokens', () => {
+  let state = encounterFixture('thetwins','BGL2');
+  const debug = (command) => dispatch(state,{type:'debug',hero:0,...command});
+  const kind = Object.keys(enemies).find(id=>enemies[id].hp>1&&!enemies[id].large);
+  assert.throws(()=>debug({action:'spawn',kind,slot:0}),/open slot/);
+  state = debug({action:'spawn',kind,slot:4});
+  const target = state.combat.enemies.at(-1).id;
+  state = debug({action:'unit',target,hp:1,slot:5,intentions:'Back, Front, Back'});
+  state = debug({action:'token',target,token:'strength',count:3});
+  assert.deepEqual(state.combat.enemies.at(-1).intentions,[2,0,2]);
+  assert.equal(state.combat.enemies.at(-1).hp,1);
+  assert.equal(state.combat.enemies.at(-1).slot,5);
+  assert.equal(state.combat.enemies.at(-1).tokens.strength,3);
+  state = debug({action:'token',target,token:'strength',count:0});
+  assert.equal(state.combat.enemies.at(-1).tokens.strength,undefined);
+  state = debug({action:'remove-enemy',target});
+  assert.ok(!state.combat.enemies.some(foe=>foe.id===target));
+});
+
+test('infinite draw generates distinct instances and infinite Energy allows normal card play', () => {
+  let state = encounterFixture('thetwins','BGL2');
+  const debug = (command) => dispatch(state,{type:'debug',hero:0,...command});
+  for (const zone of ['draw','discard','deck','liveEnergy']) state = debug({action:'pile',zone,op:'clear'});
+  state = debug({action:'resources',focus:0,mana:0,floating:0,infiniteDraw:'on',infiniteEnergy:'on'});
+  state = debug({action:'draw',count:3});
+  const actor = state.combat.heroes[0];
+  const drawn = actor.hand.slice(-3);
+  assert.deepEqual(drawn.map(entry=>entry.id),['strike','strike','strike']);
+  assert.equal(new Set(drawn.map(entry=>entry.key)).size,3);
+  assert.equal(playability(state,0,drawn[0]),'');
+  const target = combatTargets(state,0,cards.strike,'strike')[1];
+  const resolved = dispatch(state,{type:'play',hero:0,key:drawn[0].key,target});
+  assert.equal(resolved.combat.heroes[0].energy.length,0);
+  assert.equal(resolved.combat.enemies[1].hp,state.combat.enemies[1].hp-1);
+});
+
+test('debug next phase uses normal reward cleanup and opens the selected reachable encounter', () => {
+  const rewards = createRun(solo, 242);
+  let state = dispatch(rewards,{type:'debug',hero:0,action:'next-phase'});
+  assert.equal(state.phase,'map');
+  assert.equal(state.reward,null);
+  assert.equal(state.mainDiscard.length,12);
+  assert.deepEqual(state.party,rewards.party);
+  assert.equal(state.virtueDeck.length,12);
+  const destination = availableNodes(state).at(-1);
+  assert.throws(()=>dispatch(state,{type:'debug',hero:0,action:'next-phase',node:'missing'}),/out of reach/);
+  state = dispatch(state,{type:'debug',hero:0,action:'next-phase',node:destination.id});
+  assert.equal(state.phase,'combat');
+  assert.equal(state.node.id,destination.id);
+  assert.equal(state.combat.round,1);
+});
+
+test('debug kill resolves defeat effects and forced wins use normal encounter completion', () => {
+  const combat = encounterFixture('thetwins','MAL3');
+  const first = combat.combat.enemies[0];
+  let state = dispatch(combat,{type:'debug',hero:0,action:'kill-enemy',target:first.id});
+  assert.equal(state.phase,'combat');
+  assert.equal(state.combat.enemies.find(foe=>foe.id===first.id).dead,true);
+  assert.ok(state.combat.enemies.some(foe=>foe.id!==first.id&&foe.kind===first.kind&&foe.hp===5));
+  state = dispatch(state,{type:'debug',hero:0,action:'kill-all'});
+  assert.equal(state.phase,'rewards');
+  assert.deepEqual(state.history,[combat.node.id]);
+  const won = dispatch(combat,{type:'debug',hero:0,action:'win'});
+  assert.equal(won.phase,'rewards');
+  assert.equal(won.combat,null);
+  assert.equal(won.reward.bonus,encounters[combat.node.encounter].bonus);
+  assert.equal(won.log.some(line=>line.includes('Graveyard returned')),false);
+  const lost = dispatch(combat,{type:'debug',hero:0,action:'lose'});
+  assert.equal(lost.phase,'defeat');
+  assert.equal(lost.party[0].hp,0);
+  const final = encounterFixture('theheartofcorruption','ZL01');
+  assert.equal(dispatch(final,{type:'debug',hero:0,action:'next-phase'}).phase,'victory');
+});
+
+test('Debug can start every published encounter directly from opening Rewards', () => {
+  const initial = createRun(solo, 242);
+  const onRoute = initial.route.flat().map(node=>node.encounter);
+  assert.ok(Object.keys(encounters).some(id=>!onRoute.includes(id)));
+  for (const [id,encounter] of Object.entries(encounters)) {
+    const state = dispatch(initial,{type:'debug',hero:0,action:'jump-encounter',encounter:id});
+    assert.equal(state.phase,'combat',id);
+    assert.equal(state.node.encounter,id);
+    assert.equal(state.route[state.depth][state.node.lane].id,state.node.id);
+    assert.ok(regions[encounter.region].locations.includes(state.node.location),id);
+    assert.ok(state.revealedNodes.includes(state.node.id),id);
+    assert.deepEqual(state.combat.enemies.map(enemy=>enemy.kind),encounter.foes,id);
+    assert.equal(state.combat.round,1,id);
+    assert.equal(state.reward,null,id);
+    assert.deepEqual(state.history,[],id);
+  }
+  assert.equal(initial.phase,'rewards');
+});
+
+test('debug jump replaces live combat and can reach Zenith from defeat', () => {
+  let state = encounterFixture('thetwins','BGL2');
+  state.combat.heroes[0].hand.length = 0;
+  state = dispatch(state,{type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'});
+  assert.ok(state.combat.heroes[0].hand.length > 0);
+  state = dispatch(state,{type:'debug',hero:0,action:'lose'});
+  state = dispatch(state,{type:'debug',hero:0,action:'jump-encounter',encounter:'theheartofcorruption'});
+  assert.equal(state.phase,'combat');
+  assert.equal(state.node.id,'Zenith');
+  assert.equal(state.node.location,'ZL01');
+  assert.ok(state.party[0].hp>0);
+  assert.equal(dispatch(state,{type:'debug',hero:0,action:'win'}).phase,'victory');
+});
+
+test('debug jumps use the selected Location and its rules across regions', () => {
+  const initial = encounterFixture('thetwins','BGL2');
+  const jump = (state,encounter,location) => dispatch(state,{
+    type:'debug',hero:0,action:'jump-encounter',encounter,location
+  });
+  const tendrils = jump(initial,'thetwins','UWL3');
+  assert.equal(tendrils.node.location,'UWL3');
+  assert.equal(tendrils.combat.location.hp,locations.UWL3.hp);
+  assert.equal(tendrils.combat.location.slot,2*locations.UWL3.range);
+  assert.equal(tendrils.combat.location.intentions.length,1);
+  assert.equal(initial.node.location,'BGL2');
+
+  const graveyard = jump(tendrils,'thetwins','MAL3');
+  const target = graveyard.combat.enemies[0];
+  const killed = dispatch(graveyard,{type:'debug',hero:0,action:'kill-enemy',target:target.id});
+  assert.equal(killed.combat.location.hp,0);
+  assert.ok(killed.combat.enemies.some(foe=>foe.id!==target.id&&foe.kind===target.kind&&foe.hp===5));
+
+  const zenith = jump(initial,'theheartofcorruption','BGL1');
+  assert.equal(zenith.node.id,'Zenith');
+  assert.equal(zenith.node.location,'BGL1');
+  assert.equal(jump(initial,'theheartofcorruption','').node.location,'ZL01');
+  assert.throws(()=>jump(initial,'thetwins','invalid'),/Choose a Location/);
+});
+
+test('an adjacent occupied rank swaps heroes and spends only the moving hero’s Move token', () => {
+  let state = encounterFixture('thetwins','BGL2',duo);
+  const move = (state,hero,rank) => dispatch(state,{type:'move',hero,rank});
+  assert.throws(()=>move(state,0,1),/Gain a Move/);
+  state = dispatch(state,{type:'debug',hero:0,action:'token',target:'hero',token:'move',count:1});
+  assert.throws(()=>move(state,0,2),/adjacent/);
+  state = move(state,0,1);
+  assert.deepEqual(state.party.map(hero=>hero.rank),[1,0]);
+  assert.equal(state.combat.heroes[0].tokens.move,0);
+  assert.throws(()=>move(state,1,1),/Gain a Move/);
+});
+
+test('incoming damage totals attacks by rank without consuming tokens or changing the battle', () => {
+  const state = encounterFixture('thetwins','UWL3');
+  const [first,second] = state.combat.enemies;
+  first.intentions = [0,0];
+  first.tokens = {keen:1,strength:1};
+  second.intentions = [1,1];
+  second.tokens = {weak:1};
+  state.combat.location.intentions = [2];
+  state.combat.heroes[0].tokens = {block:1,tough:1};
+  const original = structuredClone(state);
+  assert.deepEqual(intentionAttackValues(state,first),[8,4]);
+  assert.deepEqual(intentionAttackValues(state,second),[1,3]);
+  assert.deepEqual(intentionAttackValues(state,state.combat.location),[3]);
+  assert.deepEqual(incomingDamage(state),[{attacks:2,damage:6},{attacks:2,damage:4},{attacks:1,damage:3}]);
+  assert.deepEqual(state,original);
+});
+
+test('a triggered Sustain becomes spent only after its last choice and is discarded at cleanup', () => {
+  let state = encounterFixture('thetwins','BGL2');
+  state = play(state,'AD03');
+  const key = state.combat.heroes[0].played.find(card=>card.id==='AD03').key;
+  state = play(state,'SH04');
+  assert.equal(state.combat.prompt.label,'Gain a tracker');
+  assert.ok(!state.combat.heroes[0].played.find(card=>card.key===key).done);
+  state = dispatch(state,{type:'choose-effect',option:0});
+  assert.equal(state.combat.heroes[0].played.find(card=>card.key===key).done,true);
+  state = play(state,'LB10');
+  assert.equal(state.combat.prompt,null);
+  state = resolveChoices(dispatch(state,{type:'end'}));
+  assert.ok(!state.combat.heroes[0].played.some(card=>card.key===key));
+  assert.ok(state.combat.heroes[0].discard.some(card=>card.key===key));
+});
+
+test('Stance attacks choose a Short target only after another Sustain is played', () => {
+  for (const id of ['AD06','AD07','ADa1','ADa2','ADa3','ADa4']) {
+    let state = encounterFixture('thetwins','BGL2');
+    const front = state.combat.enemies[0];
+    delete front.tokens.tough;
+    state = play(state,id,{target:null});
+    const stance = () => state.combat.heroes[0].played.find(entry=>entry.id===id);
+    assert.equal(state.combat.prompt,null);
+    assert.equal(state.combat.enemies[0].hp,front.hp);
+    assert.ok(!stance().done);
+    state = play(state,'SH04',{target:null});
+    assert.equal(state.combat.prompt.label,'Choose an enemy');
+    assert.deepEqual(state.combat.prompt.choices.map(choice=>choice[1]),[['set','target',front.id]]);
+    assert.ok(!stance().done);
+    state = dispatch(state,{type:'choose-effect',option:0});
+    assert.ok(state.combat.enemies[0].hp<front.hp);
+    assert.equal(stance().done,true);
+  }
+});
+
+test('activation-only targets are deferred and on-play targets still apply', () => {
+  let state = encounterFixture('thetwins','BGL2');
+  const activate = id => dispatch(state,{type:'enhancement',hero:0,
+    key:state.combat.heroes[0].played.find(card=>card.id===id).key});
+  const foe = () => state.combat.enemies[0];
+  const activateChoice = () => dispatch(state,{type:'choose-effect',option:0});
+
+  state = play(state,'CW01',{target:null});
+  const played = () => state.combat.heroes[0].played.find(card=>card.id==='CW01');
+  assert.equal(state.combat.prompt,null);
+  assert.equal(foe().tokens.blind??0,0);
+  state = activate('CW01');
+  assert.equal(played().ready,true);
+  assert.equal(state.combat.prompt.label,'Creeping Darkness');
+  assert.deepEqual(state.combat.prompt.choices.map(([label])=>label),['Apply Blind','Copy adjacent tokens']);
+  const copyMode = dispatch(state,{type:'choose-effect',option:1});
+  assert.equal(copyMode.combat.prompt.label,'Choose an enemy');
+  copyMode.combat.enemies[1].tokens.poison=2;
+  const copyTarget = dispatch(copyMode,{type:'choose-effect',option:0});
+  assert.match(copyTarget.combat.prompt.label,/Copy a token from/);
+  const copied = dispatch(copyTarget,{type:'choose-effect',option:0});
+  assert.equal(copied.combat.enemies[0].tokens.poison,1);
+
+  state = activateChoice();
+  assert.equal(state.combat.prompt.label,'Choose an enemy');
+  assert.deepEqual(state.combat.prompt.choices[0][1],['set','target',foe().id]);
+  state = activateChoice();
+  assert.equal(foe().tokens.blind,1);
+  assert.equal(played().ready,false);
+  assert.throws(()=>dispatch(state,{type:'cancel-card'}),/No unfinished card action/);
+
+  assert.throws(()=>play(structuredClone(state),'TC02',{target:null}),/Choose a legal target/);
+  state = play(state,'TC02',{target:foe().id});
+  assert.equal(foe().tokens.weak,1);
+  state = activate('TC02');
+  assert.equal(state.combat.prompt.label,'Under the Sea');
+  state = activateChoice();
+
+  state = play(state,'SS04',{target:null});
+  state.combat.heroes[0].mana=2;
+  const health=state.combat.enemies.map(enemy=>enemy.hp);
+  state = activate('SS04');
+  assert.equal(state.combat.prompt,null);
+  assert.deepEqual(state.combat.enemies.map(enemy=>enemy.hp),health.map(hp=>hp-1));
+});
+
+test('canceling a saved pending card restores its Energy, hand position, and effects', () => {
+  const initial = encounterFixture('thetwins','BGL2');
+  const entry = {id:'dash',key:initial.nextKey++};
+  initial.combat.heroes[0].hand.unshift(entry);
+  const pending = dispatch(initial,{type:'play',hero:0,key:entry.key,target:null});
+  assert.equal(pending.combat.prompt.label,'Gain a tracker');
+  assert.equal(pending.combat.heroes[0].tokens.move,1);
+  assert.ok(pending.combat.heroes[0].energy.some(source=>!source.ready));
+  const saved = JSON.parse(JSON.stringify(pending));
+  saved.elapsedMs=1234;
+  const canceled = dispatch(saved,{type:'cancel-card'});
+  assert.deepEqual(canceled,{...initial,revision:pending.revision+1,elapsedMs:1234});
+});
+
+test('floating Energy pays exact fixed and X costs and clears at cleanup', () => {
+  let state = encounterFixture('thetwins','BGL2');
+  const actor = () => state.combat.heroes[0];
+  const activate = index => dispatch(state,{type:'activate',hero:0,index});
+  const playFromHand = (id,x) => {
+    const entry = {id,key:state.nextKey++};
+    actor().hand.push(entry);
+    return dispatch(state,{type:'play',hero:0,key:entry.key,target:combatTargets(state,0,cards[id],id)[0],x});
+  };
+  for (const index of [0,1,2]) state = activate(index);
+  assert.equal(actor().floating,3);
+  state = playFromHand('defend');
+  assert.equal(actor().floating,2);
+  const ready = actor().energy.filter(source=>source.ready).length;
+  state = playFromHand('TC01');
+  assert.equal(actor().floating,2);
+  state = playFromHand('CW13',1);
+  assert.equal(actor().floating,1);
+  assert.equal(actor().energy.filter(source=>source.ready).length,ready);
+  state = playFromHand('PF02');
+  assert.equal(actor().floating,0);
+  assert.equal(actor().energy.filter(source=>source.ready).length,0);
+  actor().floating=1;
+  state.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+  state = resolveChoices(dispatch(state,{type:'end'}));
+  assert.equal(actor().floating,0);
+});
+
+test('Spellslinger can downgrade Mastery again when it upgrades in the same fight', () => {
+  let state = encounterFixture('thetwins','BGL2',[{id:'spellslinger',mentor:'shifter',rank:2}]);
+  const actor = () => state.combat.heroes[0];
+  const source = () => actor().energy[0];
+  const downgrade = {type:'downgrade',hero:0,index:0};
+  assert.equal(source().id,'spellslinger');
+  source().upgraded=false;
+  assert.throws(()=>dispatch(state,downgrade),/cannot downgrade/);
+  state = play(state,'SS03');
+  state = play(state,'TC01');
+
+  for (let turn=0;turn<2;turn++) {
+    state.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+    state = dispatch(state,{type:'end'});
+    assert.equal(source().upgraded,true);
+    if (turn===1) actor().downgraded=true; // Older saves may carry the previous limit.
+    state = dispatch(state,{type:'activate',hero:0,index:0});
+    const floating = actor().floating;
+    state = dispatch(state,downgrade);
+    assert.equal(source().upgraded,false);
+    assert.equal(source().ready,false);
+    assert.equal(actor().floating,floating+1);
+    assert.throws(()=>dispatch(state,downgrade),/cannot downgrade/);
+  }
+});
+
+test('both upgraded Heroic Energy cards can downgrade in the same turn', () => {
+  let state = encounterFixture('thetwins','BGL2',[{id:'spellslinger',mentor:'shifter',rank:2}]);
+  const actor = () => state.combat.heroes[0];
+  const round = state.combat.round;
+  const firstTwo = () => actor().energy.slice(0,2);
+  for (const source of firstTwo()) source.upgraded=true;
+  firstTwo()[0].ready=false;
+
+  state = dispatch(state,{type:'downgrade',hero:0,index:0});
+  assert.equal(actor().floating,1);
+  assert.deepEqual(firstTwo().map(source=>source.upgraded),[false,true]);
+  state = dispatch(state,{type:'downgrade',hero:0,index:1});
+  assert.equal(actor().floating,2);
+  assert.deepEqual(firstTwo().map(source=>source.upgraded),[false,false]);
+  assert.deepEqual(firstTwo().map(source=>source.ready),[false,true]);
+  assert.equal(state.combat.round,round);
+});
+
+test('Spell Flux waits for manual activation, then discounts one Enhancement and discards at cleanup', () => {
+  for (const [id, wait, cost] of [['SSb2',0,2],['SSb3',1,1],['SSb4',2,0]]) {
+    let state = play(encounterFixture('thetwins','BGL2'),id);
+    const actor = () => state.combat.heroes[0];
+    const key = actor().played.find(card=>card.id===id).key;
+    const inPlay = () => actor().played.find(card=>card.key===key);
+    const costNow = () => cardCost(state,0,cards.PF01,'PF01');
+    const endTurn = () => {
+      state.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+      actor().draw.push(...Array.from({length:5},()=>({id:'defend',key:state.nextKey++})));
+      state = resolveChoices(dispatch(state,{type:'end'}));
+    };
+    for (let turn=0;turn<wait;turn++) {
+      assert.equal(costNow(),3);
+      endTurn();
+      assert.ok(inPlay()?.ready && !inPlay().done);
+    }
+    assert.equal(costNow(),3);
+    const activate = {type:'enhancement',hero:0,key};
+    state = dispatch(state,activate);
+    assert.equal(state.combat.prompt,null);
+    assert.equal(inPlay().done,true);
+    assert.equal(inPlay().ready,false);
+    assert.throws(()=>dispatch(state,activate),/cannot be activated/);
+    assert.equal(costNow(),cost);
+
+    if (wait!==1) {
+      state = play(state,'PF01');
+      assert.equal(costNow(),3);
+      assert.equal(inPlay().done,true);
+    }
+    endTurn();
+    assert.equal(costNow(),3);
+    assert.equal(inPlay(),undefined);
+    const spentCard = actor().discard.find(card=>card.key===key);
+    assert.equal(spentCard.done,true);
+    actor().draw=[];
+    actor().discard=[spentCard];
+    state = dispatch(state,{type:'debug',hero:0,action:'draw',count:1});
+    assert.ok(actor().hand.some(card=>card.key===key));
+    state = dispatch(state,{type:'play',hero:0,key,target:combatTargets(state,0,cards[id],id)[0]});
+    assert.equal(inPlay().ready,true);
+    assert.ok(!inPlay().done);
+    state = dispatch(state,activate);
+    assert.equal(inPlay().done,true);
+    assert.equal(costNow(),cost);
+  }
+});
+
+test('Follow Up clears at this cleanup and Moonstrike clears after the turn it triggers', () => {
+  let state = encounterFixture('thetwins','BGL2');
+  state.party[0].rank=1;
+  state = play(state,'PF17');
+  const handSize = state.combat.heroes[0].hand.length;
+  state = play(state,'defend');
+  assert.equal(state.combat.heroes[0].hand.length,handSize+1);
+  state.combat.heroes[0].tokens.move=1;
+  state = dispatch(state,{type:'move',hero:0,rank:0});
+  state = play(state,'SH17');
+  const actor = () => state.combat.heroes[0];
+  const followUp = actor().played.find(card=>card.id==='PF17');
+  const moonstrike = actor().played.find(card=>card.id==='SH17');
+  const endTurn = () => {
+    state.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+    actor().draw.push(...Array.from({length:7},()=>({id:'defend',key:state.nextKey++})));
+    state = resolveChoices(dispatch(state,{type:'end'}));
+  };
+  assert.ok(!moonstrike.done);
+  endTurn();
+  assert.equal(state.combat.round,2);
+  assert.ok(actor().discard.some(card=>card.key===followUp.key));
+  assert.equal(actor().played.find(card=>card.key===moonstrike.key).done,true);
+  assert.equal(actor().hand.length,7);
+  endTurn();
+  assert.equal(state.combat.round,3);
+  assert.ok(!actor().played.some(card=>card.key===moonstrike.key));
+  assert.ok(actor().discard.some(card=>card.key===moonstrike.key));
+  assert.equal(actor().hand.length,5);
+});
+
+test('printed Mark and Power costs apply automatically when available', () => {
+  const marked = encounterFixture('thetwins','BGL2');
+  delete marked.combat.enemies[0].tokens.tough;
+  marked.combat.enemies[0].tokens.mark = 2;
+  const hp = marked.combat.enemies[0].hp;
+  const markPaid = play(structuredClone(marked),'SH18');
+  assert.equal(markPaid.combat.prompt,null);
+  assert.equal(markPaid.combat.enemies[0].tokens.mark,1);
+  assert.equal(markPaid.combat.enemies[0].hp,hp-4);
+  const unmarked = structuredClone(marked);
+  delete unmarked.combat.enemies[0].tokens.mark;
+  assert.equal(play(unmarked,'SH18').combat.enemies[0].hp,hp-2);
+
+  const powered = encounterFixture('thetwins','BGL2');
+  powered.party[0].rank = 2;
+  powered.combat.heroes[0].tokens.power = 1;
+  const powerPaid = play(powered,'LB16');
+  assert.equal(powerPaid.combat.prompt,null);
+  assert.equal(powerPaid.combat.heroes[0].tokens.power,0);
+  assert.equal(powerPaid.combat.heroes[0].tokens.strength,1);
+});
+
+test('Rain of Arrows automatically spends Mark only on the targets it boosts', () => {
+  const state = encounterFixture('thetwins','BGL2');
+  state.party[0].rank = 1;
+  const [first,second] = state.combat.enemies;
+  first.tokens = {mark:2};
+  second.tokens = {};
+  const result = play(state,'PF18');
+  assert.equal(result.combat.prompt,null);
+  assert.equal(result.combat.enemies[0].hp,first.hp-4);
+  assert.equal(result.combat.enemies[1].hp,second.hp-2);
+  assert.equal(result.combat.enemies[0].tokens.mark,1);
+});
+
+test('relic token costs with printed may wording can still be skipped', () => {
+  const state = encounterFixture('thetwins','BGL2');
+  const actor = state.combat.heroes[0];
+  actor.tokens.power = 1;
+  const index = actor.energy.length;
+  actor.energy.push({id:'R013',type:'relic',name:'Refining Glass',ready:true});
+  const choice = dispatch(state,{type:'activate',hero:0,index});
+  assert.equal(choice.combat.prompt.label,'Spend power?');
+  const skipped = dispatch(choice,{type:'choose-effect',option:1});
+  assert.equal(skipped.combat.heroes[0].tokens.power,1);
+  assert.equal(skipped.combat.heroes[0].tokens.keen,0);
+  const paid = dispatch(choice,{type:'choose-effect',option:0});
+  assert.equal(paid.combat.heroes[0].tokens.power,0);
+  assert.equal(paid.combat.heroes[0].tokens.keen,1);
+});

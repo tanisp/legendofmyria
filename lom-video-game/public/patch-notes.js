@@ -1,0 +1,75 @@
+export const patchNotes = [
+  {version:'1.37', notes:['Sign in from the Legend of Myria landing page. Existing Studio accounts can use the same login for Studio and online play. Player accounts can create and join online rooms.']},
+  {version:'1.36', notes:['Online co-op supports accounts and private invite rooms for two to six players when connected to the room service. Each player controls their own hero and the party ends its turn once every active hero is ready.']},
+  {version:'1.35', notes:['The website beta supports solo and shared-device play. Undo and Debug are available in the local development build.']},
+  {version:'1.34', notes:['The web staging build adds a Legend of Myria landing page and serves the game and rulebook under /lom/game.']},
+  {version:'1.33', notes:['The party switcher floats below the top bar. Toolbar controls show their names on hover and keyboard focus.']},
+  {version:'1.32', notes:['The party switcher stays in the top bar throughout the run. The toolbar uses icon buttons, card backs for deck counters, and the Curse icon.']},
+  {version:'1.31', notes:['Reward pairs show full hero names centered between the cards and use thicker selection borders. Adept’s accent is more orange.']},
+  {version:'1.30', notes:[
+    'Reward picks retain their hero’s color. Card highlights, menus, and the top bar follow the active hero.',
+    'Press X to cycle through the party. Change the shortcut in Settings under Keybinds.'
+  ]},
+  {version:'1.29', notes:['Player counts highlight on hover and keyboard focus.']},
+  {version:'1.28', notes:[
+    'New adventures support one to six players sharing one device. Each player chooses a hero and can switch to their own hand, Energy, and Rewards.',
+    'Starting decks, Heroic Energy, hero slots, and Intention cards follow the 2027 player-count table. The whole party shares the Hero Turn.'
+  ]},
+  {version:'1.27', notes:['Hobgoblin and Hobgoblin+ grant all living enemies 1 Tough after each Grunt dies. The battlefield and previews use the new faces.']},
+  {version:'1.26', notes:[
+    'Baleful Spirit starts at 25 HP and Baleful Spirit+ at 30 HP. Either side loses 5 HP after successfully summoning at least one Mist Walker.',
+    'Living Armor+ attacks for 3 and Mist Walker attacks for 4. The battlefield and previews show the updated enemy faces.'
+  ]},
+  {version:'1.25', notes:['Heroic Energy can be downgraded again whenever it upgrades, including when Spellslinger’s Mastery re-upgrades during the same fight.']},
+  {version:'1.24', notes:['Stance of Unrest and the other attack Stances ask for a target when another Sustain triggers their attack.']},
+  {version:'1.23', notes:[
+    'Reinforcements starts at 3 HP and loses 1 HP each time it successfully summons a 4 HP Grunt in the back.',
+    'The Even Angrier Twin starts in front of the Angry Twin.'
+  ]},
+  {version:'1.22', notes:[
+    'Energy and in-play cards animate when they turn sideways or ready again.',
+    'Upgraded Heroic Energy shows Inspect, Activate, and Downgrade directly on the card.',
+    'Playing an ability spends only its Energy cost. Keep any remaining floating Energy until cleanup.'
+  ]},
+  {version:'1.21', notes:[
+    'Replayed cards, including Spell Flux, enter play upright and ready.',
+    'The in-game top bar shows the beta version beside the title. Click it to open the patch notes.'
+  ]},
+  {version:'1.20', notes:[
+    'Creeping Darkness asks you to choose Blind or copy adjacent tokens before highlighting enemy targets.',
+    'Battlefield-only choices use a short centered prompt and leave your Energy cards visible.',
+    'Click empty combat space or press Escape to cancel an unfinished card action. Activated cards turn sideways when they finish resolving.'
+  ]},
+  {version:'1.19', notes:[
+    'Hand cards and their previews now show modified Energy costs, including Arsenal and discounts from Focus or Mana.',
+    'Creeping Darkness and similar cards enter play without a target. Choose targets only when their effects need them.'
+  ]},
+  {version:'1.18', notes:['Activating Spell Flux highlights Enhancements in your hand and shows their discounted Energy costs until you play one or end the turn.']},
+  {version:'1.17', notes:[
+    'Spell Flux stays in play until activated. Activation turns it sideways and discounts the next Enhancement that turn.',
+    'Unfinished Sustains stay in play. Spent Sustains are cleared at the next cleanup.'
+  ]},
+  {version:'1.16', notes:[
+    'The run timer pauses when you switch tabs or minimize the window and resumes when you return.',
+    'Click the beta version on the main menu or in Settings to read these patch notes.'
+  ]},
+  {version:'1.15', notes:['The run timer pauses at the main menu and resumes when you continue.']},
+  {version:'1.14', notes:['Refresh restores the current screen. The top bar shows elapsed run time.']},
+  {version:'1.13', notes:[
+    'Reroll Rewards shuffles the offer back into the Main Deck and leaves its discard pile intact.',
+    'The Main Deck tracker opens Draw or Discard directly. Shared deck viewers show card faces without ID labels.'
+  ]},
+  {version:'1.12', notes:['The top bar tracks the Main Deck, Relic Deck, and 30-card Curse supply. Main and Relic piles can be inspected.']},
+  {version:'1.11', notes:['The main menu opens the current 2027 rulebook. Debug can reroll unclaimed Rewards.']},
+  {version:'1.10', notes:['Ability and Energy decks display up to eight cards per row.']},
+  {version:'1.9', notes:['The six Add choices fit in one row.']},
+  {version:'1.8', notes:['Grey menus, a translucent top bar, and darkened hero or regional artwork replace the brown interface.']},
+  {version:'1.7', notes:['Core cards are protected from Alter and Refine. Virtues move into a compact strip above the decks.']},
+  {version:'1.6', notes:['Reward picks have enlarged side previews. Virtues highlight eligible cards in the deck. Desktop card layouts use a 100 px minimum.']},
+  {version:'1.5', notes:['The six Add choices fit in two rows of three.']},
+  {version:'1.4', notes:['Rewards get a larger draft board and a separate Virtue step. Opening Rewards lead to starting rank placement. Proceed is configurable and defaults to Enter.']},
+  {version:'1.3', notes:['The combat badge shows floating Energy over maximum spendable Energy.']},
+  {version:'1.2', notes:['Map hexes reveal before prompting for travel. The Energy counter sits beside End Hero Turn.']},
+  {version:'1.1', notes:['Enter claims Rewards after both pairs are selected.']},
+  {version:'1.0', notes:['First numbered beta with solo setup, Rewards, Map, and Battlefield.']}
+];

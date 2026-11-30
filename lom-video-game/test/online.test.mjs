@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { createOnlineService } from '../online.mjs';
+import { rewardOptions, availableNodes } from '../public/engine.js';
+
+test('online seats keep separate decks and share rewards, travel and Ready', async () => {
+  const directory=await mkdtemp(join(tmpdir(),'myria-room-test-'));
+  const password='fixture-password-only';
+  let service=createOnlineService({directory,developers:'test-dev',developerPassword:password});
+  const server=createServer((request,response)=>{
+    const url=new URL(request.url,origin);
+    return service(request,response,url,url.pathname);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const client=()=>{
+    let cookie='';
+    return async (path,payload,expected=200)=>{
+      const response=await fetch(origin+path,{
+        method:payload===undefined?'GET':'POST',
+        headers:{Cookie:cookie,Origin:origin,'Content-Type':'application/json'},
+        body:payload===undefined?undefined:JSON.stringify(payload)
+      });
+      if (response.headers.has('set-cookie')) cookie=response.headers.get('set-cookie').split(';')[0];
+      const result=response.status===204?null:await response.json();
+      assert.equal(response.status,expected,JSON.stringify(result));
+      return result;
+    };
+  };
+  try {
+    const host=client(), guest=client(), outsider=client(), developer=client();
+    await host('/session',{mode:'register',username:'test-host',password});
+    await guest('/session',{mode:'register',username:'test-guest',password});
+    await outsider('/session',{mode:'register',username:'outsider',password});
+    assert.equal((await developer('/session',{username:'test-dev',password})).user.developer,true);
+    let {room}=await host('/rooms',{capacity:2},201);
+    const path='/rooms/'+room.id;
+    await outsider(path,undefined,403);
+    await guest(path+'/join',{});
+    const post=async (client,operation,payload,code=200)=>{
+      const latest=(await client(path)).room;
+      return (await client(path+'/'+operation,{revision:latest.revision,...payload},code))?.room;
+    };
+    const act=(client,command,code)=>post(client,'action',{command},code);
+    await post(host,'hero',{id:'adept',mentor:'tidecaller'});
+    await post(guest,'hero',{id:'adept',mentor:'lightbringer'},409);
+    await post(guest,'hero',{id:'shifter',mentor:'lightbringer'});
+    await post(guest,'start',{},403);
+    room=await post(host,'start',{});
+    assert.equal(room.run.phase,'rewards');
+    await act(host,{type:'debug',action:'reroll-rewards'},403);
+    await act(host,{type:'undo'},403);
+    assert.equal(room.run.route[0][0].encounter,undefined);
+    assert.equal(room.run.party[1].deck.length,0);
+    // Sending another actor's index still acts on the authenticated seat.
+    await act(guest,{type:'pick',hero:0,row:0,col:1});
+    await act(guest,{type:'pick',row:1,col:1});
+    room=await act(host,{type:'pick',row:0,col:0});
+    const obsolete=room.revision;
+    room=await act(host,{type:'pick',row:1,col:0});
+    assert.deepEqual(room.run.reward.picks,[[0,0],[1,1]]);
+    await host(path+'/action',{revision:obsolete,command:{type:'claim'}},409);
+    await act(host,{type:'claim'});
+    for (const [seat,player] of [host,guest].entries()) {
+      let run=(await player(path)).room.run;
+      while (run.reward.tasks[seat].length) {
+        const virtue=run.reward.tasks[seat][0];
+        if (virtue==='Add'&&!run.reward.add) run=(await act(player,{type:'reveal-add',task:0})).run;
+        const option=virtue==='Add'?run.reward.add.findIndex(Boolean):rewardOptions(run,seat,virtue)[0]?.key;
+        run=(await act(player,{type:'resolve-reward',task:0,option})).run;
+      }
+    }
+    assert.equal((await act(host,{type:'continue'})).run.phase,'formation');
+    await act(host,{type:'confirm-formation'});
+    const first=availableNodes((await host(path)).room.run)[0].id;
+    await act(host,{type:'travel',id:first},409);
+    await act(host,{type:'reveal-map'});
+    room=await act(host,{type:'travel',id:first});
+    assert.equal(room.run.phase,'combat');
+    const firstRound=room.run.combat.round;
+    assert.ok(room.run.combat.heroes[0].hand.length);
+    assert.equal(room.run.combat.heroes[1].hand,undefined);
+    room=await act(guest,{type:'end'});
+    assert.deepEqual(room.ready,[1]);
+    assert.equal(room.run.combat.round,firstRound);
+    await act(guest,{type:'activate',index:0},409);
+    room=await act(host,{type:'end'});
+    for (let remaining=8;room.run.combat?.round===firstRound&&remaining;remaining--) {
+      const latest=(await host(path)).room;
+      const player=latest.run.combat.waitingFor===1?guest:host;
+      room=await act(player,{type:'choose-effect',option:0});
+    }
+    assert.equal(room.run.combat.round,firstRound+1);
+    assert.deepEqual(room.ready,[]);
+    service=createOnlineService({directory,developers:'test-dev'});
+    const restored=(await guest(path)).room;
+    assert.equal(restored.run.combat.round,room.run.combat.round);
+    assert.ok(restored.run.combat.heroes[1].hand.length);
+    assert.equal(restored.run.combat.heroes[0].hand,undefined);
+    await guest(path+'?revision='+restored.revision,undefined,204);
+
+    const elevated=(await host('/rooms',{capacity:2},201)).room;
+    const devPath='/rooms/'+elevated.id;
+    await developer(devPath+'/join',{});
+    async function devRoom(client,operation,payload={}) {
+      const {room}=await client(devPath);
+      return (await client(devPath+'/'+operation,{revision:room.revision,...payload})).room;
+    }
+    await devRoom(host,'hero',{id:'adept',mentor:'tidecaller'});
+    await devRoom(developer,'hero',{id:'shifter',mentor:'lightbringer'});
+    await devRoom(host,'start');
+    const edited=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'reroll-rewards'}});
+    assert.equal(edited.undoAvailable,true);
+    assert.equal(edited.run.log[0],'Rerolled Rewards.');
+    const undone=await devRoom(developer,'action',{command:{type:'undo'}});
+    assert.equal(undone.undoAvailable,false);
+    assert.equal(undone.run.log[0],'Opened the opening draft.');
+  } finally {
+    await new Promise(resolve=>server.close(resolve));
+    await rm(directory,{recursive:true,force:true});
+  }
+});

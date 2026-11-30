@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+__pycache__/
+*.py[cod]
+node_modules/
+rooms.json
+rooms.json.new
+request.lock
+*.sqlite3
+*.sqlite3-*
+.myria-online/
+.team-data/

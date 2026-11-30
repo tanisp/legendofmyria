@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Legend of Myria, a cooperative tactical deckbuilding adventure.">
+  <meta name="theme-color" content="#241418">
+  <title>Legend of Myria</title>
+  <style>
+    :root { color-scheme:dark; font-family:system-ui,sans-serif; background:#241418; color:#fff3eb; }
+    * { box-sizing:border-box; }
+    body { margin:0; }
+    main {
+      min-height:100svh; display:grid; place-content:center; justify-items:center;
+      gap:clamp(2rem,6vh,4rem); padding:clamp(1.25rem,5vw,4rem);
+      background:linear-gradient(180deg,#160c12a8 0%,#150b12a1 45%,#130b11ed 100%),
+        url(./game/assets/hero/reaver) center 35% / cover no-repeat;
+    }
+    .account-bar { position:absolute; inset:1rem 1.25rem auto; display:flex; justify-content:flex-end; align-items:center; gap:.8rem; flex-wrap:wrap; }
+    .account-bar span { font-size:.9rem; }
+    .account-bar button, .account-dialog button {
+      background:#383843; border:1px solid #817987; color:inherit; padding:.55rem .85rem; border-radius:8px;
+      font:inherit; font-weight:650; cursor:pointer;
+    }
+    .account-dialog { width:min(25rem,calc(100% - 2rem)); padding:1.55rem; border:1px solid #817987; border-radius:14px; color:#fff3eb; background:#24232c; }
+    .account-dialog::backdrop { background:#100b14ad; }
+    .account-dialog h2 { margin:0; }
+    .account-dialog form, .account-dialog label { display:grid; gap:.5rem; }
+    .account-dialog form { gap:.9rem; }
+    .account-dialog input { width:100%; padding:.6rem; background:#171820; color:inherit; border:1px solid #817987; border-radius:6px; font:inherit; }
+    .account-actions { display:flex; gap:.55rem; flex-wrap:wrap; }
+    .account-dialog [role=alert], .account-bar [role=alert] { margin:0; color:#ffd1c5; }
+    #account-bar[hidden], .account-bar [hidden] { display:none; }
+    h1 { margin:0; width:min(100%,670px); }
+    h1 img { display:block; width:100%; max-height:27svh; object-fit:contain; filter:drop-shadow(0 5px 16px #080204b8); }
+    nav { width:min(1080px,calc(100vw - 2 * clamp(1.25rem,5vw,4rem))); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(.8rem,2vw,1.35rem); }
+    .tile {
+      min-height:clamp(200px,33vh,320px); min-width:0; padding:clamp(1.15rem,2.6vw,2rem);
+      display:flex; flex-direction:column; justify-content:space-between; gap:1.2rem;
+      color:#fff6ed; text-decoration:none; background:var(--tile); border:1px solid var(--edge); border-radius:18px;
+      box-shadow:0 12px 24px #10080b4d; transition:transform .18s ease,background .18s ease;
+    }
+    .play { --tile:#712d36; --edge:#b16664; --hover:#8c3942; }
+    .develop { --tile:#473452; --edge:#856b94; --hover:#5c4369; }
+    .rulebook { --tile:#54432d; --edge:#94724d; --hover:#695335; }
+    .tile:hover { background:var(--hover); transform:translateY(-5px); }
+    .tile:focus-visible { outline:3px solid #fff2dc; outline-offset:4px; }
+    .icon { width:clamp(32px,5vw,54px); height:auto; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+    .tile-label { display:flex; align-items:center; justify-content:space-between; gap:.35rem; font-size:clamp(1.4rem,3.6vw,3rem); font-weight:680; line-height:1.05; }
+    .tile-label span { font-size:.62em; }
+    @media(max-width:650px) {
+      main { align-content:start; gap:1.5rem; padding-block:5rem 2rem; }
+      h1 img { max-height:18svh; }
+      nav { grid-template-columns:1fr; }
+      .tile { min-height:0; flex-direction:row; align-items:center; gap:.7rem; border-radius:12px; }
+      .tile-label { flex:1; }
+    }
+    @media(prefers-reduced-motion:reduce) { .tile { transition:none; } .tile:hover { transform:none; } }
+  </style>
+</head>
+<body>
+  <div id="account-bar" class="account-bar" hidden>
+    <p id="account-bar-error" role="alert"></p>
+    <span id="account-name" aria-live="polite"></span>
+    <button type="button" id="account-open">Sign In</button>
+    <button type="button" id="account-logout" hidden>Sign Out</button>
+  </div>
+  <main>
+    <h1><img src="./game/art/logo.png" alt="Legend of Myria"></h1>
+    <nav aria-label="Legend of Myria">
+      <a class="tile play" href="./game/">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l14-8z"/></svg>
+        <strong class="tile-label">Play <span aria-hidden="true">↗</span></strong>
+      </a>
+      <a class="tile develop" href="https://tanisperez.com/lom/studio/">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18"/></svg>
+        <strong class="tile-label">Develop <span aria-hidden="true">↗</span></strong>
+      </a>
+      <a class="tile rulebook" href="./game/rulebook">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C8 3 4 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-2-1-6-1-10 1zm0 0v15"/></svg>
+        <strong class="tile-label">Rulebook <span aria-hidden="true">↗</span></strong>
+      </a>
+    </nav>
+  </main>
+  <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title">
+    <form id="account-form">
+      <h2 id="account-title">Legend of Myria Account</h2>
+      <label>Username <input name="username" autocomplete="username" maxlength="150" required autofocus></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+      <p id="account-error" role="alert" hidden></p>
+      <div class="account-actions">
+        <button name="mode" value="login">Sign In</button>
+        <button name="mode" value="register">Create Account</button>
+        <button type="button" id="account-close">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module">
+    const bar=document.querySelector('#account-bar'), dialog=document.querySelector('#account-dialog');
+    const signIn=document.querySelector('#account-open'), signOut=document.querySelector('#account-logout');
+    const name=document.querySelector('#account-name'), form=document.querySelector('#account-form');
+    const error=document.querySelector('#account-error'), barError=document.querySelector('#account-bar-error');
+
+    async function account(route,payload) {
+      const response=await fetch('./game/api/online/'+route,payload===undefined?{}:{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+      });
+      if (!response.headers.get('content-type')?.includes('application/json')) throw Error('Account sign-in is unavailable.');
+      const result=await response.json();
+      if (!response.ok) throw Error(result.error);
+      return result;
+    }
+    function show(user) {
+      bar.hidden=false;
+      name.textContent=user?'Signed in as '+user.name:'';
+      signIn.hidden=Boolean(user);
+      signOut.hidden=!user;
+    }
+    signIn.onclick=()=>{ error.hidden=true; dialog.showModal(); };
+    document.querySelector('#account-close').onclick=()=>dialog.close();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const data=new FormData(form);
+      const buttons=form.querySelectorAll('button:not([type=button])');
+      buttons.forEach(button=>button.disabled=true);
+      error.hidden=true;
+      try {
+        const result=await account('session',{username:data.get('username'),password:data.get('password'),mode:event.submitter?.value??'login'});
+        show(result.user);
+        form.reset();
+        dialog.close();
+        signOut.focus();
+      } catch (problem) {
+        error.textContent=problem.message;
+        error.hidden=false;
+      } finally {
+        buttons.forEach(button=>button.disabled=false);
+      }
+    };
+    signOut.onclick=async ()=>{
+      signOut.disabled=true;
+      barError.textContent='';
+      try { await account('logout',{}); show(null); signIn.focus(); }
+      catch (problem) { barError.textContent=problem.message; }
+      finally { signOut.disabled=false; }
+    };
+    try { show((await account('session')).user); }
+    catch { bar.hidden=true; }
+  </script>
+</body>
+</html>

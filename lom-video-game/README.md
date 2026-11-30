@@ -1,0 +1,54 @@
+# Legend of Myria 2027 Playable Beta
+
+Double-click **Play Legend of Myria.command** on Mac, or run `node server.mjs` with Node 22 or newer from this folder and open [the local beta](http://localhost:8787/). Keep the server running while playing. The game saves one 2027 adventure in the current browser. The earlier prototype used a separate save.
+
+The player-facing version starts at **Beta 1.0**. Increment the second number for minor updates (Beta 1.1) and increment the first number and reset the second for major updates (Beta 2.0). Add the newest version and its notes at the top of `public/patch-notes.js`.
+
+## GitHub checkout
+
+Run `node --test` from `lom-video-game/` to verify the game engine and online room service. The checkout includes the browser code, generated game data, web artwork, and rulebook. For a fully illustrated local game or web package, point the server or packager at the original Legend of Myria asset workspace.
+
+```sh
+MYRIA_ASSET_ROOT="/path/to/Legend of Myria" node server.mjs
+MYRIA_ASSET_ROOT="/path/to/Legend of Myria" node tools/package-web.mjs /tmp/myria-web-staging --public
+```
+
+The asset workspace contains `TTS Assets/`, `Basic Components/`, `Heroes/`, and `Codex/lom-studio/Assets/`. The catalog generation tools use the original workspace layout and Studio export. The generated files and a [snapshot of the 2027 rulebook](content/Rulebook%202027.md) are included. You can also [play the hosted beta](https://tanisperez.com/lom/game/).
+
+## Playing
+
+Choose one to six players on this device. Each player chooses a hero and difficulty modifiers. At one or two players, choose a second Heroic Energy for each hero. In Rewards, use the party buttons to switch heroes, choose a top and bottom pair for each hero, claim the party's Rewards, then resolve each hero’s Virtues. After opening Rewards, drag heroes into their starting slots and confirm to open the Map. Click a highlighted hex to reveal the reachable paths, then click a revealed destination to confirm travel.
+
+On the Battlefield, click a hero’s board piece or party button to switch to their hand, Energy, and in-play cards. Heroes can act in any order during the shared Hero Turn. Click cards to inspect them, or drag them onto the Battlefield or a valid target to play them. Use End Party Turn when everyone is finished. Enter is the default Proceed key and can be changed in Settings. An unfinished choice can be resumed from a save.
+
+This build uses the 160-card Main Deck, 64 Core tiers, four starter ability designs, 18 Relics, eight heroes, 13 mashes, and 13 Locations from the tabletop content. The Zenith uses the 99-HP Heart and the current Corrupted Heroes.
+
+## Web staging
+
+The local server also serves the landing page at `/lom/` and the game at `/lom/game/`. The root and mounted game URLs share the same browser save on a given origin. For an Apache staging build, run `node tools/package-web.mjs /tmp/myria-web-staging` with a new output directory. The generated `lom/` directory contains the landing page, game, rendered rulebook, and public assets. Stage those two routes alongside the existing Studio route. Deploying the game does not require copying the Studio checkout, its accounts, or its artwork library.
+
+The static package supports local play. Build with `--public` for the website to disable local Undo and Debug. Enable the room service to expose Online Co-op.
+
+## Tabletop source and effects
+
+The [2027 catalog](content/2027-catalog.json) matches the November 28 numbered faces to the updated `TTS Assets/2027/TS_Save_422.json`. Its source paths are relative to the Legend of Myria folder. The engine uses the active decks, current enemy faces and metadata, and current named mash bags. The Relic deck has two copies of all 18 cards. The Heart mash’s summon supply has four Corrupted Hero variants and two Corruptors. The 12 combat half-hexes in `public/art/hexes/` came from the local TTS image cache referenced by that save. They supply the region bonuses shown in Map and Rewards.
+
+Ability programs in `public/effects-2027.js` were authored from Studio notation and checked against sampled current printed ability faces. The older Studio snapshot supplies structured text, costs, and subtypes where the TTS save lacks them. Current faces supply the printed artwork and the updated enemy, Relic, and Location effects. The command runtime supports targeting, token and hit resolution, prompts, enhancements, sustains, losses, upgrades, summoning and flips. Complex card combinations still need individual tabletop comparison, and a full campaign win at printed HP has yet to be verified without fixtures.
+
+Run `node tools/import-2027.mjs` to regenerate the catalog and `node tools/build-2027.mjs` to regenerate the browser data. Both commands accept `--check` to verify the generated files. The local server serves the original files from the catalog on loopback.
+
+## Code and checks
+
+- `public/data-2027.js` is generated card and encounter data. `public/content.js` assembles the browser definitions and map.
+- `public/effects-2027.js` defines card programs. `public/effect-runtime.js` executes ordered effects and stores prompts for save and resume. `public/enemy-rules.js` defines enemy and Location behavior.
+- `public/engine.js` owns validated commands, RNG, decks, combat and campaign transitions. `dispatch(state, command)` returns a new serializable state.
+- Run `node --test` from this folder. Tests exercise each ability program through its play entry point, all 18 Relics, all 13 mashes, the Twins and Planning Tent, the Heart flip, Corrupted Hero summons, campaign transitions, and combat-choice resume.
+
+
+## Online co-op
+
+Open the game and choose **Online Co-op** to create a game account or sign in. Create a room for two to six players and copy its invite link. Each player signs in and chooses their own hero. A two-player room also uses a second Heroic Energy for each hero. The host starts the adventure and advances the party between phases. During combat, the hero tabs show Ready status. The party turn ends when every living hero is ready, and any resulting choice goes to the affected player.
+
+For a local room server, set `MYRIA_DATA_DIR` to a private directory and run `node server.mjs`. Keep that directory outside the public files and back it up to retain rooms and accounts. The public route uses a short-lived CGI process and HTTPS polling every two seconds while the game tab is visible. The room service uses the same engine as local play and controls the seats, commands, and save. The production landing page signs into both online play and Studio for existing Studio users. New player accounts can use online play. Host access covers lobby and phase controls. Studio administrators have developer access for Undo and Debug within an online room.
+
+Run `node --test` to exercise the room service through opening Rewards, formation, travel, combat, reconnect, and seat permissions.

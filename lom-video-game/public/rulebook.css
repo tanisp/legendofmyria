@@ -1,0 +1,17 @@
+.rulebook-reader { min-width:0; background:var(--surface-dark); line-height:1.55; }
+.rulebook-reader main { max-width:64rem; margin:auto; padding:clamp(.75rem,3vw,2rem); }
+.rulebook-reader h1 { font-size:clamp(2rem,5vw,3rem); }
+.rulebook-reader h2,.rulebook-reader h3,.rulebook-reader h4 { margin-top:1.5em; }
+.rulebook-reader h3 { padding-bottom:.25em; border-bottom:1px solid var(--line); }
+.rulebook-reader p,.rulebook-reader table,.rulebook-reader pre { margin:.75em 0; }
+.rulebook-reader a { color:var(--gold-light); text-underline-offset:.18em; }
+.rulebook-reader table { width:100%; border-collapse:collapse; overflow-wrap:anywhere; }
+.rulebook-reader td,.rulebook-reader th { padding:.35em .55em; border:1px solid var(--line); text-align:left; }
+.rulebook-reader th,.rulebook-reader pre { background:var(--panel); }
+.rulebook-reader pre { overflow:auto; padding:.7rem; }
+.rulebook-reader img { max-width:100%; width:auto; height:auto; border-radius:5px; }
+.rulebook-reader li + li { margin-top:.2em; }
+@media (max-width:550px) {
+  .rulebook-reader table { display:block; overflow:auto; }
+  .rulebook-reader ol,.rulebook-reader ul { padding-inline-start:1.3em; }
+}

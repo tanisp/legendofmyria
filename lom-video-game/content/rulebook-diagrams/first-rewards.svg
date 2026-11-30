@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="304" viewBox="0 0 760 304" role="img" aria-labelledby="title desc">
+  <title id="title">Reaver chooses one top pair and one bottom pair</title>
+  <desc id="desc">Six columns each contain a top pair and a bottom pair. Each pair consists of a Virtue in the outer row and a Main Deck card in the inner row. Reaver marks the top pair in column two, with Add, and the bottom pair in column five, with Improve.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; fill: #192431; }
+    .heading { font-size: 18px; font-weight: 700; }
+    .label { font-size: 14px; font-weight: 600; }
+    .number { font-size: 14px; font-weight: 700; }
+    .selected { fill: #164f49; font-size: 14px; font-weight: 700; }
+    .pair { fill: #fff; stroke: #87949e; }
+    .divider { stroke: #b2bcc4; }
+    .picked { fill: #e1f4ef; stroke: #216c63; stroke-width: 2; }
+  </style>
+  <defs>
+    <g id="pair">
+      <rect class="pair" width="84" height="74" rx="6"/>
+      <path class="divider" d="M 0 32 H 84"/>
+    </g>
+  </defs>
+  <rect width="760" height="304" rx="12" fill="#f4f6f8"/>
+  <text class="heading" x="24" y="31">First Rewards</text>
+  <text class="label" x="24" y="55">Each hero marks one top pair and one bottom pair.</text>
+  <g class="number" text-anchor="middle">
+    <text x="222" y="84">1</text>
+    <text x="318" y="84">2</text>
+    <text x="414" y="84">3</text>
+    <text x="510" y="84">4</text>
+    <text x="606" y="84">5</text>
+    <text x="702" y="84">6</text>
+  </g>
+  <g class="label" text-anchor="end">
+    <text x="166" y="114">Virtue</text>
+    <text x="166" y="153">Main Deck card</text>
+    <text x="166" y="210">Main Deck card</text>
+    <text x="166" y="246">Virtue</text>
+  </g>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use href="#pair" xlink:href="#pair" x="180" y="92"/>
+    <use href="#pair" xlink:href="#pair" x="372" y="92"/>
+    <use href="#pair" xlink:href="#pair" x="468" y="92"/>
+    <use href="#pair" xlink:href="#pair" x="564" y="92"/>
+    <use href="#pair" xlink:href="#pair" x="660" y="92"/>
+    <use href="#pair" xlink:href="#pair" x="180" y="184" transform="rotate(180 222 221)"/>
+    <use href="#pair" xlink:href="#pair" x="276" y="184" transform="rotate(180 318 221)"/>
+    <use href="#pair" xlink:href="#pair" x="372" y="184" transform="rotate(180 414 221)"/>
+    <use href="#pair" xlink:href="#pair" x="468" y="184" transform="rotate(180 510 221)"/>
+    <use href="#pair" xlink:href="#pair" x="660" y="184" transform="rotate(180 702 221)"/>
+  </g>
+  <rect class="picked" x="276" y="92" width="84" height="74" rx="6"/>
+  <rect class="picked" x="564" y="184" width="84" height="74" rx="6"/>
+  <path class="divider" d="M 277 124 H 359 M 565 226 H 647"/>
+  <g class="selected" text-anchor="middle">
+    <text x="318" y="114">Add</text>
+    <text x="318" y="151">Card</text>
+    <text x="606" y="210">Card</text>
+    <text x="606" y="247">Improve</text>
+  </g>
+  <rect class="picked" x="180" y="274" width="16" height="16" rx="3"/>
+  <text class="label" x="204" y="287">Reaver’s picks</text>
+</svg>

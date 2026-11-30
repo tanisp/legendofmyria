@@ -1,0 +1,21 @@
+import { cards, enemies, faceURL, heroes, locations, ranks, relics } from './content.js';
+
+export const abilityArt = id => {
+  const card = cards[id];
+  return card && {name:card.name, image:card.image ?? faceURL(card.face)};
+};
+const printed = (card, name = card.name, face = card.face) => ({name,image:faceURL(face)});
+export const enemyArt = kind => printed(enemies[kind]);
+export const intentionArt = rank => ({name:`${ranks[rank]} Intention`,image:'/assets/intention/'+ranks[rank]});
+export function energyArt(id, upgraded = false) {
+  if (heroes[id]) return printed(heroes[id], `${heroes[id].name} Heroic Energy`, heroes[id].face + Number(upgraded));
+  return relics[id] ? printed(relics[id]) : printed({name:'Basic Energy',face:235});
+}
+export const actorArt = (state, actor) => actor.kind ? enemyArt(actor.kind) :
+  actor.id === 'location' ? printed(locations[state.node.location]) : {name:heroes[actor.id].name,image:'/assets/hero-mat/'+actor.id};
+export const tokenArt = token => ({name:token,image:'/assets/token/'+token});
+export function visual(state, label, art, kind = 'action') {
+  state.visualSerial = (state.visualSerial ?? 0) + 1;
+  (state.visualEvents ??= []).push({id:state.visualSerial, phase:state.phase, label, art:art.filter(Boolean), kind});
+  if (state.visualEvents.length > 80) state.visualEvents.shift();
+}
