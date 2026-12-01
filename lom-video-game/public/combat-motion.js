@@ -51,7 +51,7 @@ const frame = (point, pose, opacity, offset) => ({
 
 let layer;
 let outro;
-let defeatVeil;
+let resultVeil;
 let availableAt=0;
 const staged=new Set();
 const stagedHP=new Map();
@@ -64,9 +64,9 @@ export function stopCombatMotion() {
   outro?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.remove();
   outro=null;
-  defeatVeil?.getAnimations().forEach(animation=>animation.cancel());
-  defeatVeil?.remove();
-  defeatVeil=null;
+  resultVeil?.getAnimations().forEach(animation=>animation.cancel());
+  resultVeil?.remove();
+  resultVeil=null;
   layer?.remove();
   layer=null;
   availableAt=0;
@@ -302,12 +302,12 @@ export function playCombatOutro(snapshot,destination,delay) {
   finish.finished.then(cleanup,cleanup);
 }
 
-export async function playDefeatTransition(battlefield,revealResult) {
+export async function playResultTransition(battlefield,revealResult) {
   const veil=document.createElement('div');
-  veil.className='motion-defeat-veil';
+  veil.className='motion-result-veil';
   veil.setAttribute('aria-hidden','true');
   document.body.append(veil);
-  defeatVeil=veil;
+  resultVeil=veil;
   try {
     const animations=[...battlefield.getAnimations({subtree:true}),...(layer?.getAnimations({subtree:true})??[])];
     await Promise.allSettled(animations.filter(animation=>
@@ -321,6 +321,6 @@ export async function playDefeatTransition(battlefield,revealResult) {
     await veil.animate([{opacity:1},{opacity:0}],{duration:620,fill:'forwards',easing:'ease-out'}).finished;
   } finally {
     veil.remove();
-    if (defeatVeil===veil) defeatVeil=null;
+    if (resultVeil===veil) resultVeil=null;
   }
 }

@@ -1,9 +1,9 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playDefeatTransition, stopCombatMotion } from './combat-motion.js?v=1.84';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion } from './combat-motion.js?v=1.85';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.84';
+import { patchNotes } from './patch-notes.js?v=1.85';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -121,8 +121,8 @@ let pendingCombatMotion=null;
 let pendingRewardDeal=false;
 let pendingBattleIntro=false;
 let pendingBattleOutro=null;
-let pendingBattleDefeat=false;
-let defeatTransition=null;
+let pendingBattleResult=false;
+let resultTransition=null;
 let boardEventTimer;
 let pingMode=false;
 let activePing;
@@ -662,11 +662,11 @@ function presentEvents(previous, reset=false) {
       if (after.location.hp!==0&&before.location.slot!==after.location.slot) changed.push('target:location');
       unseen.push(...changed.map(anchor=>({mode:'relocate',from:anchor,to:anchor,art:[]})));
     }
-    if (before&&['rewards','victory'].includes(state.phase)) pendingBattleOutro=captureCombatOutro(root,unseen);
-    pendingBattleDefeat=Boolean(before&&state.phase==='defeat'&&root.querySelector('main.battlefield'));
+    if (before&&state.phase==='rewards') pendingBattleOutro=captureCombatOutro(root,unseen);
+    pendingBattleResult=Boolean(before&&terminalRun(state)&&root.querySelector('main.battlefield'));
     if (unseen.length) pendingCombatMotion={events:unseen,before:captureCombatAnchors(unseen)};
   }
-  if (pendingBattleDefeat) return;
+  if (pendingBattleResult) return;
   const events=visibleEvents().filter(event=>event.id>(previous?.visualSerial??0)&&event.phase===state.phase);
   if (!events.length) return;
   visualId=null;
@@ -1208,7 +1208,7 @@ function resultScreen() {
   const victory = state.phase === 'victory';
   return `<main class="title-screen result"><div class="title-inner"><div class="title-copy">
     <p class="eyebrow"><span class="diamond"></span> Adventure complete</p>
-    <h1 tabindex="-1">${victory ? 'Myria <em>Endures</em>' : 'Party <em>Exhausted</em>'}</h1>
+    <h1 tabindex="-1">${victory ? 'Victory!' : 'Defeat'}</h1>
     <p class="title-prose">${victory ? 'The Heart of Corruption has fallen.' : `Your journey ended at ${escape(encounters[state.node.encounter].name)}.`}</p>
     <p>${state.history.length} encounters cleared · ${elapsedRunTime()}</p>
     <div class="title-actions">${button('Run Recap','run-recap')}${button('Main Menu ' + more, 'menu', {css:'primary',proceed:true})}</div>
@@ -1452,18 +1452,18 @@ function dialog() {
 }
 
 function render(options = {}) {
-  if (defeatTransition&&!options.revealDefeat) {
-    if (screen==='run'&&state.phase==='defeat') return;
+  if (resultTransition&&!options.revealResult) {
+    if (screen==='run'&&terminalRun(state)) return;
     stopCombatMotion();
-    defeatTransition=null;
+    resultTransition=null;
     root.inert=false;
   }
   if (screen!=='run'||!settings.motion) stopCombatMotion();
   closePartyPreview();
   if (activeDrag) endBoardDrag();
   keyboardReward=null;
-  if (pendingBattleDefeat) {
-    pendingBattleDefeat=false;
+  if (pendingBattleResult) {
+    pendingBattleResult=false;
     root.querySelector('#card-preview:popover-open')?.hidePopover();
     root.querySelector('dialog[open]')?.close();
     root.querySelector('[data-event-popup]')?.replaceChildren();
@@ -1473,11 +1473,11 @@ function render(options = {}) {
       pendingCombatMotion=null;
       playCombatMotion(events,before,captureCombatAnchors(events),gamePath);
     }
-    const transition=playDefeatTransition(root,()=>render({revealDefeat:true}));
-    defeatTransition=transition;
+    const transition=playResultTransition(root,()=>render({revealResult:true,focusHeading:true}));
+    resultTransition=transition;
     transition.catch(()=>{}).finally(()=>{
-      if (defeatTransition!==transition) return;
-      defeatTransition=null;
+      if (resultTransition!==transition) return;
+      resultTransition=null;
       root.inert=false;
       root.querySelector('.result h1')?.focus({preventScroll:true});
     });
@@ -1580,7 +1580,7 @@ function render(options = {}) {
     }
   }
   if (pendingBattleOutro) {
-    playCombatOutro(pendingBattleOutro,root.querySelector('.reward-draft, .result'),transitionDelay);
+    playCombatOutro(pendingBattleOutro,root.querySelector('.reward-draft'),transitionDelay);
     pendingBattleOutro=null;
   }
   const party = root.querySelector('.top-party .party-pills');
@@ -2234,7 +2234,7 @@ function apply(command) {
     selectedCard = null;
   }
   persist();
-  if (!pendingBattleDefeat) document.querySelector('#announcement').textContent = command.type==='cancel-card'?'Card action canceled.':state.log[0] ?? '';
+  if (!pendingBattleResult) document.querySelector('#announcement').textContent = command.type==='cancel-card'?'Card action canceled.':state.log[0] ?? '';
   render({focusHeading:before !== state.phase || jumping || command.type==='claim'});
 }
 function canCancelCard() {
@@ -2729,7 +2729,7 @@ root.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('keydown',event=>{
-  if (event.isComposing || event.defaultPrevented || defeatTransition) return;
+  if (event.isComposing || event.defaultPrevented || resultTransition) return;
   const preview=root.querySelector('#card-preview:popover-open');
   if (preview) {
     if (event.key==='Escape') {
@@ -3063,7 +3063,7 @@ function receiveRoom(snapshot,{force=false}={}) {
   if (previous) {
     if (previous.combat?.round!==state.combat?.round) { pingMode=false; activePing=null; }
     presentEvents(previous,jump);
-    if (!pendingBattleDefeat&&!defeatTransition&&state.log[0]!==previous.log[0]) document.querySelector('#announcement').textContent=state.log[0]??'';
+    if (!pendingBattleResult&&!resultTransition&&state.log[0]!==previous.log[0]) document.querySelector('#announcement').textContent=state.log[0]??'';
     if (activeDrag) endBoardDrag();
   }
   render({focusHeading:jump});

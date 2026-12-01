@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.85', notes:['The Zenith finale lets combat animations finish and fades to black before revealing Victory!. The loss screen is titled Defeat.']},
   {version:'1.84', notes:['Defeat waits for the final combat animations, fades the battlefield to black, then reveals Party Exhausted.']},
   {version:'1.83', notes:['Combat damage forecasts show the possible minimum and maximum while keeping hit odds in parentheses.']},
   {version:'1.82', notes:['Rank and movement previews show full damage if attacks land, with Blind and Stealth hit odds in parentheses.']},
