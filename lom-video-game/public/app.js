@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.72';
+import { patchNotes } from './patch-notes.js?v=1.73';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -13,7 +13,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.69';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.72';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.73';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -573,11 +573,11 @@ function artButton(item, action = 'inspect-art', options = {}) {
     css:`art-button ${options.discountedCost === undefined?'':'discounted-card'} ${options.css ?? ''}`
   });
 }
-function resourceFace(item,identity,{spent,activation,bottomAction}) {
-  return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${bottomAction?'three-actions':''}" data-resource-card="${identity}"
+function resourceFace(item,identity,{spent,activation,bottomAction,condition}) {
+  return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction?.action==='lose-relic'?'loss-ready':''} ${condition?'condition-ready':''}" data-resource-card="${identity}"
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
     ${button(artImage(item),'inspect-art',{
-      value:item.image,css:'art-button resource-inspect',label:'Inspect '+item.name+(spent?' · Spent':''),keyshortcuts:activation?'A':undefined
+      value:item.image,css:'art-button resource-inspect',label:'Inspect '+item.name+(spent?' · Spent':condition?' · Condition met':''),keyshortcuts:activation?'A':undefined
     })}
     ${activation||bottomAction?button('Activate','activate-resource',{
       css:'resource-action activation-zone',label:'Activate '+item.name,disabled:!activation
@@ -587,14 +587,14 @@ function resourceFace(item,identity,{spent,activation,bottomAction}) {
     }):''}
   </div></div>`;
 }
-// Keep original indices for actions while laying out spent faces as a single stack.
-function resourceOrder(items, isSpent) {
+const energyPriority = source => source.type==='heroic'||Object.hasOwn(heroes,source.id)?0:source.id==='basic'?1:2;
+// Sort the view without changing the Energy indices used by combat actions.
+function resourceOrder(items, isSpent, priority=()=>0) {
   return items.map((entry,index)=>({entry,index,spent:isSpent(entry)}))
-    .sort((a,b)=>Number(a.spent)-Number(b.spent));
+    .sort((a,b)=>priority(a.entry)-priority(b.entry)||Number(a.spent)-Number(b.spent));
 }
 function resourceWeight(cards) {
-  const spent=cards.filter(card=>card.spent).length;
-  return cards.length-spent+(spent?(1+(spent-1)/3):0);
+  return cards.reduce((width,card,index)=>width+(card.spent&&cards[index-1]?.spent?1/3:1),0);
 }
 function entryArt(entry) {
   return abilityArt(entry.id);
@@ -939,7 +939,7 @@ function combatBoard(battle,targets,boardOptions) {
       ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
       <div class="board-enemy-hud"><div class="enemy-card-hp">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
         <div class="board-intentions ${intentions.length>slots?'extra-intentions':''}">${intentions.join('')}${emptyWells}</div>
-        ${Object.values(enemy.tokens).some(count=>count>0)?`<div class="mat-tokens">${tokens(enemy)}</div>`:''}
+        ${Object.values(enemy.tokens).some(count=>count>0)?`<div class="mat-tokens">${tokens(enemy,true)}</div>`:''}
       </div>
     </div>`;
 
@@ -973,9 +973,7 @@ function makePileGallery(pileCards, pile, lazy = false) {
     `<div class="pile-copy">${artButton(item,'deck-card',{lazy,label:`Inspect ${item.name}`})}</div>`
   ).join('')}</div>` : '<p class="sub">This pile is empty.</p>';
 }
-function pileGallery() {
-  return makePileGallery(state.combat.heroes[pileHero][pileView],pileView);
-}
+const galleryColumns = length => Math.min(8,Math.max(1,length));
 
 function sharedDeckGallery() {
   const cards=sharedDeckCards(sharedDeck,sharedDeckZone);
@@ -1058,7 +1056,7 @@ function battlefield() {
   const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
   const location=locations[state.node.location];
   const inPlay = resourceOrder(abilitiesInPlay(actor),abilitySpent);
-  const energy = resourceOrder(actor.energy,source=>!source.ready);
+  const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
   const maxEnergy = energyLeft(actor);
   const energyCount = `${actor.floating}/${maxEnergy}`;
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
@@ -1107,16 +1105,17 @@ function battlefield() {
             value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.action.toLowerCase(),label:`${effectChoice.action} ${name}`,discountedCost
           })}</div>`;
           if (battle.prompt) return `<div class="card-stack" ${handSlot}>${artButton(item,'inspect-art',{label:'Inspect '+name,discountedCost})}</div>`;
+          const condition=cardConditionReady(state,handIndex,entry);
           const xControl = definition.cost==='X' && !why
             ? `<label class="card-x">X <input data-combat-x="${entry.key}" type="number" min="0" max="${maximumX(actor)}" value="${energyForCard(actor,entry.key)}"
               aria-label="Energy for ${escape(item.name)}"></label>` : '';
-          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why ? 'unplayable' : ''}`, label:`Inspect ${name}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:'P',discountedCost})}
+          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`Inspect ${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:'P',discountedCost})}
             ${why?`<span class="play-block-reason" aria-hidden="true">${escape(why)}</span>`:''}
             ${xControl?`<div class="hand-card-tools">${xControl}</div>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
         <section class="combat-resources energy-area" aria-label="Energy" style="${stripWeight(Math.max(resourceWeight(energy),energyPrompt?4:1))}">
           ${energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources">
-            ${energy.map(({entry:source,index,spent}) => {
+            ${energy.map(({entry:source,index,spent},position) => {
               const relic = relics[source.id];
               const item = energyArt(source.id,source.upgraded);
               const ready = source.ready&&!battle.prompt&&!readOnly;
@@ -1125,19 +1124,20 @@ function battlefield() {
                 : canDowngradeHeroicEnergy(source)&&!battle.prompt
                   ? {action:'downgrade',label:'Downgrade',index}
                   : null;
-              return `<div class="resource-stack ${spent?'spent-stack':''}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
+              return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
                 spent,activation:ready?{type:'activate',index}:null,bottomAction
               })}</div>`;
             }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`}
         </section>
         ${inPlay.length?`<section class="combat-resources play-area" style="${stripWeight(Math.min(3,resourceWeight(inPlay)))}" aria-label="In Play">
           <div class="resource-cards" data-combat-scroll="in-play">
-            ${inPlay.map(({entry,spent})=>{
+            ${inPlay.map(({entry,spent},position)=>{
               const item=entryArt(entry);
               const canActivate=supportsActivation(entry.id);
               const ready=canActivate&&!spent&&!battle.prompt&&!readOnly;
-              return `<div class="resource-stack ${spent?'spent-stack':''}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
-                spent,activation:ready?{type:'enhancement',key:entry.key}:null
+              return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
+                spent,activation:ready?{type:'enhancement',key:entry.key}:null,
+                condition:ready&&cardConditionReady(state,handIndex,entry,true)
               })}</div>`;
             }).join('')}
           </div>
@@ -1318,6 +1318,7 @@ function dialog() {
   let body = '';
   let title;
   let panelClass = '';
+  let panelStyle = '';
   if (panel === 'lobby-close') {
     title = 'Close this lobby?';
     panelClass = 'close-lobby-dialog';
@@ -1361,11 +1362,10 @@ function dialog() {
     body = deckGallery();
   } else if (panel === 'pile') {
     title = combatPiles[pileView].label;
-    panelClass = 'large-dialog deck-panel';
-    if (!combatPiles[pileView].back) {
-      panelClass += ` compact-pile pile-size-${Math.min(8,state.combat.heroes[pileHero][pileView].length)}`;
-    }
-    body = pileGallery();
+    const pile=state.combat.heroes[pileHero][pileView];
+    panelClass = 'large-dialog deck-panel sized-card-gallery';
+    panelStyle = ` style="--gallery-columns:${galleryColumns(pile.length)}"`;
+    body = makePileGallery(pile,pileView);
   } else if (panel === 'shared-deck') {
     title = sharedDecks[sharedDeck].label;
     panelClass = 'large-dialog deck-panel run-deck-panel shared-deck-panel';
@@ -1389,7 +1389,7 @@ function dialog() {
     title = 'Replace the saved adventure?';
     body = `<p>Starting another run replaces your current save after party setup.</p>${button('Continue to Setup','new-confirm',{css:'primary',proceed:true})}`;
   }
-  return `<dialog id="panel" class="${panelClass}" aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
+  return `<dialog id="panel" class="${panelClass}"${panelStyle} aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
     ${button('Close','close',{css:'quiet'})}</div></div>
     ${panelClass?`<div class="large-dialog-body">${body}</div>`:body}</dialog>`;
 }
@@ -1967,12 +1967,17 @@ function openPartyPreview(member,pinned=false,focus=false) {
     ${artButton(item,'inspect-art',{label:'Inspect '+item.name+(spent?' · '+spent:'')})}
     ${spent?`<span>${spent}</span>`:''}
   </div>`;
-  const playedCards=()=>section('In Play',inPlay.map(entry=>card(entryArt(entry),
-    !ongoing.has(entry)?'Resolved':abilitySpent(entry)?'Spent':false)));
+  const aggressive=inPlay.filter(entry=>describeCard(entry).trait==='Aggressive').length;
+  const tactical=inPlay.filter(entry=>describeCard(entry).trait==='Tactical').length;
+  const playedCards=()=>section(`In Play <span class="in-play-breakdown">
+    <span class="aggressive-count">${aggressive} Aggressive</span><span class="tactical-count">${tactical} Tactical</span>
+    </span>`,inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)?'Resolved':abilitySpent(entry)?'Spent':false)));
   preview.dataset.inPlay=inPlayOnly;
   preview.dataset.hero=index;
   preview.dataset.pinned=pinned;
   preview.classList.toggle('party-preview-decks',!actor);
+  preview.classList.toggle('sized-card-gallery',inPlayOnly);
+  preview.style.setProperty('--gallery-columns',galleryColumns(inPlay.length));
   preview.innerHTML=`<div class="party-preview-head">
     <div><h2 id="party-preview-title">${heroes[hero.id].name}</h2>
       ${inPlayOnly?'':`<p class="sub">${escape(member.dataset.partyInfo)}</p>`}</div>
@@ -1980,7 +1985,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
   </div>
   ${inPlayOnly?playedCards():actor?section('Hand',combatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
     +section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
-      actor.energy.map(source=>card(energyArt(source.id,source.upgraded),source.ready?false:'Spent')),'No Energy cards in play.')
+      resourceOrder(actor.energy,source=>!source.ready,energyPriority).map(({entry:source,spent})=>card(energyArt(source.id,source.upgraded),spent?'Spent':false)),'No Energy cards in play.')
     +(inPlay.length?playedCards():'')
     :partyDeckPreview(hero,inRoom()?online.room.teammateViews?.[index]:null,section,card)}`;
   preview.showPopover();

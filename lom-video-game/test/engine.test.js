@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, incomingDamage, intentionAttackValues, curseCardsRemaining, forecastCard } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, curseCardsRemaining, forecastCard } from '../public/engine.js';
 import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 
@@ -1277,4 +1277,24 @@ test('losing a ready relic collects its Energy before it leaves play', () => {
     assert.deepEqual(result.energy,[]);
     assert.equal(result.tokens.keen,1);
   }
+});
+
+test('condition highlights use the current fight and count Take Cover as a Tactical card on play',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const cover={id:'PF11',key:state.nextKey++};
+  const entry=id=>({id,key:state.nextKey++});
+  actor.played=[entry('defend'),entry('SS03'),entry('strike')];
+  assert.equal(cardConditionReady(state,0,cover),false);
+  actor.played.push(entry('mend'));
+  const before=structuredClone(state);
+  assert.equal(cardConditionReady(state,0,cover),true);
+  assert.deepEqual(state,before);
+  const stakeOut=entry('PF08');
+  actor.focus=0;
+  assert.equal(cardConditionReady(state,0,stakeOut),false);
+  actor.focus=1;
+  assert.equal(cardConditionReady(state,0,stakeOut),true);
+  assert.equal(actor.focus,1);
+  assert.equal(cardConditionReady(state,0,entry('strike')),false);
 });

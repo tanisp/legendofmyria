@@ -2,7 +2,7 @@ import { dispatchDebug } from './debug-rules.js?v=1.69';
 import { developerTools } from './access.js?v=1.60';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.72';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
-import { createEffects } from './effect-runtime.js?v=1.72';
+import { createEffects } from './effect-runtime.js?v=1.73';
 import { createEnemyRules } from './enemy-rules.js?v=1.69';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
@@ -909,6 +909,10 @@ export function combatTargets(state,heroIndex,definition,id) {
   if(definition.range===null || areaOnly.has(id) || stanceTriggers[id] ||
     abilitiesOnActivate[id]&&!targetedOnPlayAndActivatable.has(id))return [null];
   return targetsInRange(state,definition.range).map(foe=>foe.id);
+}
+export function cardConditionReady(state,hero,entry,inPlay=false) {
+  const steps=inPlay?abilitiesOnActivate[entry.id]:describeCard(entry)?.effects;
+  return Boolean(steps&&effects.hasReadyCondition(state,hero,entry,steps,inPlay));
 }
 export function playability(state,heroIndex,entry) {
   const hero=state.party[heroIndex], definition=describeCard(entry);

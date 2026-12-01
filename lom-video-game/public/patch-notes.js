@@ -1,4 +1,10 @@
 export const patchNotes = [
+  {version:'1.73', notes:[
+    'Hero and enemy HP sit higher in the hearts. Both trays show smaller tokens in two columns with names in tooltips.',
+    'Deck, Energy Deck, Discard, Loss, and In Play fit the number of cards. In Play shows Aggressive and Tactical counts in its preview.',
+    'Heroic Energy appears first, followed by Basic Energy and relics. The left card sits on top of each sideways stack, and spent relics with Loss effects are highlighted.',
+    'Cards such as Take Cover highlight when their conditions are met.'
+  ]},
   {version:'1.72', notes:[
     'Automatic Energy payment saves relics with activation effects for last. Ready relics activate before a loss action.',
     'Card forecasts show the card effects followed by any relic effects. Optional relic choices and targets resolve before the paid card.',

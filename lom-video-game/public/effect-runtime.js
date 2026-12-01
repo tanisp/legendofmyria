@@ -14,11 +14,11 @@ export function createEffects(api) {
   const tokenCount = (actor, name) => name==='focus'||name==='mana'?actor[name]:actor.tokens[name]??0;
   const nearby = (state, index, includeSelf = false) => state.party.flatMap((hero,i) =>
     hero.hp>0 && (i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
-  function evaluate(state, context, expr) {
+  function evaluate(state, context, expr, actor=actorFor(state,context)) {
     if (typeof expr==='number' || typeof expr==='boolean') return expr;
     if (expr==='X') return context.x ?? 0;
-    const actor=actorFor(state,context), target=enemyFor(state,context);
-    const evalHere = value=>evaluate(state,context,value);
+    const target=enemyFor(state,context);
+    const evalHere = value=>evaluate(state,context,value,actor);
     switch (expr?.[0]) {
       case 'sum': return expr.slice(1).reduce((sum,item)=>sum+evalHere(item),0);
       case 'times': return evalHere(expr[1])*evalHere(expr[2]);
@@ -39,6 +39,25 @@ export function createEffects(api) {
       case 'last-cost': return context.lastCost ?? 0;
       default: throw Error('Unknown 2027 effect value '+JSON.stringify(expr));
     }
+  }
+  // Read deterministic conditions without drawing cards, picking targets, or mutating the fight.
+  function hasReadyCondition(state, hero, entry, steps, inPlay) {
+    const context={hero,card:entry.id,key:entry.key};
+    const current=actorFor(state,context);
+    const actor={...current,tokens:{...current.tokens},played:inPlay?current.played:[...current.played,entry]};
+    const value=expr=>evaluate(state,context,expr,actor);
+    const attackCondition=amount=>Array.isArray(amount)&&(amount[0]==='if'
+      ?value(amount[1]):amount.slice(1).some(attackCondition));
+    for (const [op,a,b,scope] of steps) {
+      if (op==='when'&&value(a)) return true;
+      if (op==='hit'&&(attackCondition(a)||b?.conditionalApply&&value(b.conditionalApply[1]))) return true;
+      // These self-gains can put the card over its own printed threshold.
+      if (op==='gain'&&(!scope||scope==='self-and-adjacent')) {
+        if (a==='focus'||a==='mana') actor[a]=Math.min(10,actor[a]+value(b));
+        if (a==='stealth') actor.tokens.stealth=(actor.tokens.stealth??0)+value(b);
+      }
+    }
+    return false;
   }
   function enemyScope(state, context, scope) {
     const battle=state.combat, foes=active(battle), target=enemyFor(state,context);
@@ -562,5 +581,5 @@ export function createEffects(api) {
       default: throw Error('Unimplemented 2027 action '+op);
     }
   }
-  return {start,pump,choose};
+  return {start,pump,choose,hasReadyCondition};
 }
