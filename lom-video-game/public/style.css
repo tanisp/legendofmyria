@@ -29,6 +29,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
+.slow-mode { --motion-scale:2; }
+
 #app {
   min-height:100dvh;
   background:linear-gradient(180deg,#0b0d12a8,#0b0d12b3 60%,#0b0d12de),var(--scene,none) center 42% / cover no-repeat;
@@ -67,7 +69,7 @@ small { font-size: .77rem; }
   display: inline-flex; justify-content: center; align-items: center; gap: .6rem;
   min-height: 38px; padding: .56rem .85rem; border: 1px solid var(--line);
   border-radius: 6px; background: var(--control); font-weight: 650; cursor: pointer;
-  transition: background .16s, border-color .16s, box-shadow .16s;
+  transition: background calc(.16s * var(--motion-scale,1)), border-color calc(.16s * var(--motion-scale,1)), box-shadow calc(.16s * var(--motion-scale,1));
 }
 .btn:hover:not(:disabled) { background:var(--control-hover); border-color:var(--control-edge); }
 .btn[aria-pressed=true] { border-color:var(--control-edge); box-shadow:0 0 0 1px var(--control-edge) inset; background-color:var(--control-active); }
@@ -630,7 +632,7 @@ dialog::backdrop { background:#080a10b3; }
 .map-campfire[aria-disabled=true] { cursor:default; }
 .map-campfire.used { filter:grayscale(1) brightness(.68); }
 .map-campfire.used img { transform:rotateY(180deg); }
-.map-campfire.flipping img { animation:campfire-flip .4s ease-out; }
+.map-campfire.flipping img { animation:campfire-flip calc(.4s * var(--motion-scale,1)) ease-out; }
 @keyframes campfire-flip { from { transform:rotateY(0); } to { transform:rotateY(180deg); } }
 .map-card { border-radius:3px; box-shadow:0 2px 5px #000; }
 .map-cover { position:absolute; z-index:-1; pointer-events:none; background:#131714; border-radius:8%; box-shadow:0 0 8px 3px #131714; }
@@ -686,6 +688,7 @@ body:has(.combat-viewport) { overflow:hidden; }
 .phase-title h1 { font-size:clamp(1rem,2vw,1.8rem); line-height:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .phase-title p { color:var(--muted); font-size:clamp(.58rem,1vw,.72rem); margin-top:.15rem; }
 .hand-actions { display:flex; align-items:center; gap:.3rem; }
+.queue-status { color:var(--muted); font-size:.72rem; line-height:1.1; }
 .combat-board-cell {
   display:flex; flex-direction:column; min-width:0; min-height:0;
   background:#1b1e2373; border:1px solid var(--line); border-radius:8px;
@@ -1070,7 +1073,7 @@ body:has(.adventure-viewport) { overflow:hidden; }
 .shared-hover-detail { color:var(--accent-light); font-size:.72rem; }
 .shared-cursor {
   position:fixed; z-index:11; inset:0 auto auto 0; width:0; height:0; pointer-events:none;
-  transition:transform 190ms ease-out; color:var(--cursor-color);
+  transition:transform calc(190ms * var(--motion-scale,1)) ease-out; color:var(--cursor-color);
 }
 .shared-cursor::before {
   content:''; position:absolute; width:16px; height:22px; background:currentColor;
@@ -1763,6 +1766,6 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .hover-card-face img { display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit; }
 .hover-card-face .discounted-cost { font-size:clamp(.72rem,12cqw,3.25rem); }
-.reward-hover-motion { animation:reward-face-enlarge 145ms ease-out both; }
+.reward-hover-motion { animation:reward-face-enlarge calc(145ms * var(--motion-scale,1)) ease-out both; }
 @keyframes reward-face-enlarge { from { transform:scale(var(--hover-start)); } to { transform:scale(1); } }
 @media (prefers-reduced-motion:reduce) { .reward-hover-motion { animation:none; } }

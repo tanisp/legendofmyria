@@ -1,9 +1,9 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion } from './combat-motion.js?v=1.105';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion } from './combat-motion.js?v=1.108';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.107';
-import { patchNotes } from './patch-notes.js?v=1.107';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
+import { patchNotes } from './patch-notes.js?v=1.108';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.104';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
@@ -56,13 +56,19 @@ const cooperative=()=>state.party.length>1||inRoom();
 const localParty=()=>state.party.length>1&&!inRoom();
 const usesReady=command=>cooperative()&&!(localParty()&&command.type==='travel');
 const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
+const combatActionsBlocked = () => Boolean(state.combat?.prompt&&!inRoom());
+function combatPlanningState() {
+  return inRoom()&&state.combat?.prompt?{...state,combat:{...state.combat,prompt:null}}:state;
+}
+const queuedCombatTypes=new Set(['play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway','end','choose-effect','cancel-card']);
+let combatRequests=Promise.resolve();
 const spectating = () => inRoom()&&spectatedHero!==null;
 
 const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H'};
 const minPreviewSize = 80;
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,...preferences} = savedSettings;
-let settings = { scale:100, previewSize:130, cardHoverDelay:500, motion:true, ...defaultKeys, ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
+let settings = { scale:100, previewSize:130, cardHoverDelay:500, slowMode:false, motion:true, ...defaultKeys, ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
 settings.previewSize = Math.max(minPreviewSize, settings.previewSize);
 if (settings.proceedKey===settings.undoKey) Object.assign(settings,defaultKeys);
 if ([settings.proceedKey,settings.undoKey].includes(settings.cycleHeroKey)) {
@@ -304,13 +310,14 @@ function sharedHoverTarget(node) {
   return add?{kind:'add',target:add.dataset.val,element:add}:null;
 }
 
+const sharedBoards={map:'.map-mat',combat:'[data-tabletop="battle"] .tabletop-mat',formation:'[data-tabletop="formation"] .tabletop-mat'};
+
 function paintSharedHovers() {
   root.querySelectorAll('.shared-hover-names,.shared-hover-detail').forEach(label=>label.remove());
   const room=online.room;
-  const field=hoverAvailable()?root.querySelector('main'):null;
+  const modal=root.querySelector('#panel[open]');
   const cursors=new Map([...root.querySelectorAll('[data-shared-cursor]')].map(cursor=>[Number(cursor.dataset.sharedCursor),cursor]));
-  const bounds=field?.getBoundingClientRect();
-  for (const {seat,kind,target,pointer,offset,hero} of field?room.hovers??[]:[]) {
+  for (const {seat,kind,target,pointer,offset,hero} of hoverAvailable()?room.hovers??[]:[]) {
     if (seat===room.seat||!room.players[seat]) continue;
     const name=room.players[seat].user;
     const [row,col,face]=(target??'').split(',');
@@ -321,12 +328,14 @@ function paintSharedHovers() {
         : kind==='add'?`.reward-add-cards [data-act="resolve"][data-val="${CSS.escape(target)}"]`:null;
     const card=selector?root.querySelector(selector):null;
     if (pointer) {
-      const anchor=(face?card?.querySelector('.pair-'+face):card)?.getBoundingClientRect();
+      const selector=kind==='board'&&Object.hasOwn(sharedBoards,target)?sharedBoards[target]:null;
+      const board=selector&&(modal?.querySelector(selector)??root.querySelector(selector));
+      const anchor=(board||(face?card?.querySelector('.pair-'+face):card))?.getBoundingClientRect();
       const point=anchor&&offset?offset:pointer;
-      const area=anchor&&offset?anchor:bounds;
-      const x=area.left+area.width*point[0]/1000;
-      const y=area.top+area.height*point[1]/1000;
-      if (x>=0&&x<innerWidth&&y>=0&&y<innerHeight) {
+      const x=(anchor&&offset?anchor.left+anchor.width*point[0]/1000:innerWidth*point[0]/1000);
+      const y=(anchor&&offset?anchor.top+anchor.height*point[1]/1000:innerHeight*point[1]/1000);
+      const clip=board&&board.parentElement.getBoundingClientRect();
+      if (x>=0&&x<innerWidth&&y>=0&&y<innerHeight&&(!clip||x>=clip.left&&x<clip.right&&y>=clip.top&&y<clip.bottom)) {
         let cursor=cursors.get(seat);
         if (!cursor) {
           cursor=document.createElement('span');
@@ -334,7 +343,7 @@ function paintSharedHovers() {
           cursor.dataset.sharedCursor=seat;
           cursor.setAttribute('aria-hidden','true');
           cursor.append(document.createElement('span'));
-          root.append(cursor);
+          (modal??root).append(cursor);
         }
         cursors.delete(seat);
         cursor.firstElementChild.textContent=name;
@@ -372,7 +381,7 @@ function paintSharedHovers() {
 
 let currentSharedHover=null, hoverPosting=false, sharedHoverTimer, lastHoverSent=0;
 const hoverAvailable = () => online.room?.players.length>1&&
-  (screen==='setup'&&!online.room.run||screen==='run'&&state.phase==='rewards');
+  (screen==='setup'&&!online.room.run||screen==='run'&&inRoom());
 async function publishSharedHover(roomId) {
   if (hoverPosting||online.room?.id!==roomId) return;
   const hover=currentSharedHover;
@@ -638,8 +647,8 @@ function heroPieces(battle=null,heroOptions=new Map()) {
     const effect = heroOptions.get(index);
     const incoming=threats?.[slot];
     const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,move:{hero:viewer,slot}})[slot]:null;
-    const canMove=battle&&canMoveHero(state,activeHero,slot);
-    const canDrag=hero&&(!inRoom()||index===activeHero)&&(formation||battle&&slots.some((_,dest)=>canMoveHero(state,index,dest)));
+    const canMove=battle&&canMoveHero(combatPlanningState(),activeHero,slot);
+    const canDrag=hero&&(!inRoom()||index===activeHero)&&(formation||battle&&slots.some((_,dest)=>canMoveHero(combatPlanningState(),index,dest)));
     return `<div ${battle||formation?`data-hero-slot="${slot}"`:''} ${battle?`data-ping="rank:${slot}" data-ping-name="${escape(name)}"`:''}
       ${hero?`data-event-anchor="hero:${index}"`:''}
       class="board-piece board-hero ${side!==null?'split-hero-slot':''} ${side===1?'rear-hero-slot':''} ${incoming?.attacks?'board-threat':''}" style="${point(heroRank(rank,side))}" aria-label="${name} hero slot">
@@ -803,7 +812,7 @@ function presentEvents(previous, reset=false) {
   boardEventTimer=setTimeout(()=>{
     boardEvents=[];
     paintBoardEvents();
-  },1700);
+  },motionTime(1700));
 }
 
 function paintBoardEvents() {
@@ -860,7 +869,7 @@ function advanceVisual() {
       return;
     }
     advanceVisual();
-  }, popupEvent.kind === 'transform' ? 2300 : 1100);
+  }, motionTime(popupEvent.kind === 'transform' ? 2300 : 1100));
 }
 function clearPopup() {
   clearTimeout(visualTimer);
@@ -1097,7 +1106,7 @@ function combatBoard(battle,targets,boardOptions) {
   const foes=actors.map(enemy=>{
     const foe=enemies[enemy.kind];
     const effect=boardOptions.enemies.get(enemy.id);
-    const targetable=effect || targets.includes(enemy.id)&&!battle.prompt;
+    const targetable=effect || targets.includes(enemy.id)&&!combatActionsBlocked();
     const slots=foe.large?2:1;
     const hasIntentionWell=foe.power!==null||enemy.intentions.length>0;
     const intentions=actorIntentions(enemy);
@@ -1120,7 +1129,7 @@ function combatBoard(battle,targets,boardOptions) {
   }).join('');
   const location=locations[state.node.location];
   const effect=boardOptions.enemies.get('location');
-  const targetable=effect || targets.includes('location')&&!battle.prompt;
+  const targetable=effect || targets.includes('location')&&!combatActionsBlocked();
   const currentLocationRank=battle.location.slot/2;
   const sceneLocation=battle.location.hp===0?'':`<div data-card-target="location" data-event-anchor="target:location" class="board-piece board-location ${targetable?'piece-targetable':''}" style="${point(locationSlot(currentLocationRank))}">
     <button type="button" data-act="${effect?'effect':targetable?'target':'inspect'}" data-val="${effect?.index??(targetable?'location':location.face)}"
@@ -1234,7 +1243,7 @@ function battlefield() {
   const boardOptions = boardEffectOptions(battle);
   const {heroes:heroTargets,enemies:enemyTargets} = boardOptions;
   const boardOnly = battle.prompt && heroTargets.size+enemyTargets.size===battle.prompt.choices.length;
-  const targetPrompt = boardOnly && escape(battle.prompt.label);
+  const targetPrompt = boardOnly && selectedCard===null && escape(battle.prompt.label);
   const energyPrompt = battle.prompt && !boardOnly;
   const handIndex = displayedHero();
   const hero = state.party[handIndex];
@@ -1247,13 +1256,14 @@ function battlefield() {
   const inPlay = resourceOrder(abilitiesInPlay(actor),abilitySpent);
   const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
   const crowded=actor.hand.length>=(narrowCombat.matches?5:7);
-  const batchDisabled=Boolean(battle.prompt)||waitingOnChoice()||isReady()||!actor.energy.some(canBatchActivate);
+  const actionsBlocked=combatActionsBlocked();
+  const batchDisabled=actionsBlocked||isReady()||!actor.energy.some(canBatchActivate);
   const maxEnergy = energyLeft(actor);
   const energyCount = `${actor.floating}/${maxEnergy}`;
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
   return `<main class="shell battlefield">
-    <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,boardOptions)}</div>${mobileIntentions(battle)}</div>
-    ${!readOnly&&waitingOnChoice()?`<div class="target-prompt"><div class="event-popup" role="status"><p>${choiceSourceMarkup(battle)}Waiting for ${heroes[state.party[battle.waitingFor].id].name}</p></div></div>`:''}
+    <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null&&inRoom()?{heroes:new Map(),enemies:new Map()}:boardOptions)}</div>${mobileIntentions(battle)}</div>
+
     ${targetPrompt?`<div class="target-prompt"><div class="event-popup" role="status"><p>${choiceSourceMarkup(battle)}${targetPrompt}</p></div></div>`:''}
     <section class="hand-area">
       <div class="hand-head">
@@ -1275,17 +1285,19 @@ function battlefield() {
           </div>
         </div>
         <div class="hand-actions">
+          ${!readOnly&&(online.room?.queuedActions||waitingOnChoice())?`<span class="queue-status" role="status">${online.room?.queuedActions?
+            `${online.room.queuedActions} queued`:`${heroes[state.party[battle.waitingFor].id].name} is choosing`}</span>`:''}
           ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
-            button('Spend Move','hallway',{disabled:Boolean(battle.prompt),label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}
+            button('Spend Move','hallway',{disabled:actionsBlocked,label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}
           ${readOnly?`<span class="energy-count" role="img" aria-label="${energyLabel}">${energyCount}</span>`:button(energyCount,'activate-energy',{
             css:'energy-count',label:`Activate ready Energy without activation effects. ${energyLabel}`,
             nativeTitle:`${energyLabel}. Click to activate all ready Energy without activation effects.`,disabled:batchDisabled
           })}
           ${!readOnly?proceedButton(`End Hero Turn <kbd>${escape(settings.proceedKey)}</kbd>`,'end',
-            {type:'end'},Boolean(battle.prompt)||waitingOnChoice()):''}
+            {type:'end'},actionsBlocked||Boolean(online.room?.readyQueued)):''}
         </div>
       </div>
-      ${definition && targets[0]!==null && !battle.prompt ? `<div class="target-bar"><span>Choose a highlighted target</span>
+      ${definition && targets[0]!==null && !actionsBlocked ? `<div class="target-bar"><span>Choose a highlighted target</span>
         ${button('Cancel','cancel')}</div>` : ''}
       <div class="combat-cards ${actor.hand.length<=2?'small-hand':''} ${crowded?'crowded-hand':''}">
         <div class="hand" style="${stripWeight(actor.hand.length)}" data-combat-scroll="hand" aria-label="Ability cards">${actor.hand.map(entry => {
@@ -1301,7 +1313,7 @@ function battlefield() {
           if (effectChoice) return `<div class="card-stack" ${handSlot}>${artButton(item,'effect',{
             value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.action.toLowerCase(),label:`${effectChoice.action} ${name}`,discountedCost
           })}</div>`;
-          if (battle.prompt) return `<div class="card-stack" ${handSlot}>${artButton(item,'inspect-art',{label:'Inspect '+name,discountedCost})}</div>`;
+          if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'inspect-art',{label:'Inspect '+name,discountedCost})}</div>`;
           const condition=cardConditionReady(state,handIndex,entry);
           const xControl = definition.cost==='X' && !why
             ? `<label class="card-x">X <input data-combat-x="${entry.key}" type="number" min="0" max="${maximumX(actor)}" value="${energyForCard(actor,entry.key)}"
@@ -1314,10 +1326,10 @@ function battlefield() {
             ${energy.map(({entry:source,index,spent},position) => {
               const relic = relics[source.id];
               const item = energyArt(source.id,source.upgraded);
-              const ready = source.ready&&!battle.prompt&&!readOnly;
+              const ready = source.ready&&!actionsBlocked&&!readOnly;
               const bottomAction = readOnly?null:relic?.loss
-                ? {action:'lose-relic',label:'Lose',index,disabled:Boolean(battle.prompt)}
-                : canDowngradeHeroicEnergy(source)&&!battle.prompt
+                ? {action:'lose-relic',label:'Lose',index,disabled:actionsBlocked}
+                : canDowngradeHeroicEnergy(source)&&!actionsBlocked
                   ? {action:'downgrade',label:'Downgrade',index}
                   : null;
               return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
@@ -1329,7 +1341,7 @@ function battlefield() {
             ${inPlay.map(({entry,spent},position)=>{
               const item=entryArt(entry);
               const canActivate=supportsActivation(entry.id);
-              const ready=canActivate&&!spent&&!battle.prompt&&!readOnly;
+              const ready=canActivate&&!spent&&!actionsBlocked&&!readOnly;
               return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
                 spent,activation:ready?{type:'enhancement',key:entry.key}:null,
                 condition:ready&&cardConditionReady(state,handIndex,entry,true)
@@ -1752,6 +1764,7 @@ function dialog() {
         <option value="0" ${settings.cardHoverDelay===0?'selected':''}>Off</option>
         ${Array.from({length:20},(_,i)=>(i+1)*100).map(delay=>`<option value="${delay}" ${settings.cardHoverDelay===delay?'selected':''}>${(delay/1000).toFixed(1)} seconds</option>`).join('')}
       </select></label>
+      <label class="setting">Slow Mode <input type="checkbox" data-setting="slowMode" ${settings.slowMode?'checked':''}></label>
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
@@ -1894,6 +1907,8 @@ function render(options = {}) {
   const lastResource = focused?.closest('[data-resource-card]')?.dataset.resourceCard;
   document.documentElement.style.fontSize = settings.scale + '%';
   document.documentElement.classList.toggle('no-motion', !settings.motion);
+  document.documentElement.classList.toggle('slow-mode', settings.slowMode);
+  setSlowMotion(settings.slowMode);
   const heroId=screen==='run'?state.party[displayedHero()]?.id:screen==='setup'?setup[setupSeat]?.id:null;
   const backdrop=heroId?`/assets/hero/${heroId}`:'/art/zenith.jpg';
   root.style.setProperty('--scene', `url(${gamePath(backdrop)})`);
@@ -1924,8 +1939,7 @@ function render(options = {}) {
   if (popupLayer && !panel) popupLayer.innerHTML = popupMarkup();
   if (!panel) paintBoardEvents();
   paintPing();
-  paintSharedHovers();
-  if (panel||!hoverAvailable()) setSharedHover(null,null);
+  if (!hoverAvailable()) setSharedHover(null,null);
   const table=root.querySelector('[data-tabletop]');
   if(table) {
     if(table.dataset.tabletop===previousTable?.dataset.tabletop)table.scrollLeft=previousScroll;
@@ -1978,7 +1992,7 @@ function render(options = {}) {
       const angle = card.classList.contains('spent') ? 90 : 0;
       if (!pose || Math.abs(pose.angle-angle)<.5) continue;
       const image = card.querySelector('img');
-      if (image.offsetWidth && pose.width) image.animate([
+      if (image.offsetWidth && pose.width) animateMotion(image,[
         {rotate:`${pose.angle}deg`,scale:pose.width/image.offsetWidth},
         {rotate:`${angle}deg`,scale:1}
       ],{duration:220,easing:'ease-in-out'});
@@ -2021,6 +2035,7 @@ function render(options = {}) {
       (match ?? (lastResource ? scope?.querySelector('.resource-inspect') : null))?.focus({preventScroll:true});
     }
   }
+  paintSharedHovers();
   rememberView();
 }
 
@@ -2159,7 +2174,7 @@ function energyForCard(actor,key) {
 
 function prepareCard(key) {
   const battle = state?.combat;
-  if (screen!=='run' || panel || !battle || battle.prompt) return null;
+  if (screen!=='run' || panel || !battle || combatActionsBlocked()) return null;
   const actor = battle.heroes[activeHero];
   const entry = actor.hand.find(card=>card.key===key);
   if (!entry) return null;
@@ -2293,7 +2308,7 @@ function renderCardForecast(drag, target) {
   const primary = anchors.get('target:'+target);
   let changes, followUp, source, activations=[];
   try {
-    ({changes,followUp,source,activations} = forecastCard(state,{...drag.card,target}));
+    ({changes,followUp,source,activations} = forecastCard(combatPlanningState(),{...drag.card,target}));
   } catch {
     changes = [];
     followUp = 'Effects resolve on play';
@@ -2675,7 +2690,16 @@ function outsideDialog(event, dialog) {
 
 function apply(command) {
   if (spectating()) return;
-  if (inRoom()) return changeRoom('action',{command});
+  if (inRoom()) {
+    if (state.phase!=='combat'||!queuedCombatTypes.has(command.type)) return changeRoom('action',{command});
+    const id=online.room.id;
+    const {startedAt,node,combat,revision}=state;
+    const energy=Number.isInteger(command.index)?combat.heroes[activeHero].energy[command.index]:null;
+    const payload={command:energy?{...command,sourceKey:energy.key}:command,
+      combat:{startedAt,node:node.id,round:combat.round,revision}};
+    combatRequests=combatRequests.then(()=>online.room?.id===id?changeRoom('action',payload):undefined);
+    return combatRequests;
+  }
   checkpointRunClock();
   const before = state.phase;
   const jumping = command.type==='debug' && command.action==='jump-encounter';
@@ -2737,12 +2761,13 @@ function apply(command) {
 }
 function canCancelCard() {
   return screen==='run' && !panel && !spectating() && state?.phase==='combat' &&
-    (state.combat.prompt ? Boolean(state.combat.prompt.cancelable && state.cardCheckpoint) : selectedCard!==null);
+    (selectedCard!==null || Boolean(state.combat.prompt?.cancelable&&state.cardCheckpoint));
 }
 function cancelCard() {
   if (!canCancelCard()) return;
+  const cancelTargeting=selectedCard!==null;
   selectedCard = null;
-  if (state.combat.prompt) apply({type:'cancel-card'});
+  if (state.combat.prompt&&!cancelTargeting) apply({type:'cancel-card'});
   else render();
 }
 function undo() {
@@ -3179,7 +3204,7 @@ root.addEventListener('pointermove',event=>{
     } else if (drag.hero!==null) {
       drag.destinations = [...drag.zone.querySelectorAll('[data-hero-slot]')].filter(tile=>{
         const slot=Number(tile.dataset.heroSlot);
-        return state.phase==='formation'?heroSlot(state.party,state.party[drag.hero])!==slot:canMoveHero(state,drag.hero,slot);
+        return state.phase==='formation'?heroSlot(state.party,state.party[drag.hero])!==slot:canMoveHero(combatPlanningState(),drag.hero,slot);
       });
     } else if (!drag.untargeted) {
       drag.destinations = [...drag.zone.querySelectorAll('[data-card-target]')].filter(tile=>drag.card.targets.includes(tile.dataset.cardTarget));
@@ -3447,7 +3472,7 @@ document.addEventListener('keydown',event=>{
     if (!event.repeat) undo();
     return;
   }
-  if (!state.combat || state.combat.prompt) return;
+  if (!state.combat || combatActionsBlocked()) return;
   const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-activate]');
   const playing = key==='p' && control?.classList.contains('hand-card');
   const activating = key==='a' && control?.hasAttribute('data-drag-activate');
@@ -3539,7 +3564,7 @@ root.addEventListener('change', event => {
     render();
   } else if (control.dataset.setting) {
     const key = control.dataset.setting;
-    settings[key] = key === 'motion' ? control.checked : Number(control.value);
+    settings[key] = control.type==='checkbox' ? control.checked : Number(control.value);
     persistSettings();
     if (key!=='previewSize') render();
   }
@@ -3554,23 +3579,37 @@ root.addEventListener('cancel', event => {
   closePanel();
 }, true);
 document.addEventListener('visibilitychange',syncRunClock);
-function sharePointer(event) {
-  if (!hoverAvailable()||panel||event.pointerType==='touch') return;
-  const field=root.querySelector('main');
-  const point=element=>{
-    if (!element) return null;
-    const box=element.getBoundingClientRect();
-    if(!box.width||!box.height) return null;
-    const normalize=(value,min,size)=>Math.round(Math.max(0,Math.min(1,(value-min)/size))*1000);
-    return [normalize(event.clientX,box.left,box.width),normalize(event.clientY,box.top,box.height)];
-  };
-  const target=sharedHoverTarget(event.target);
-  setSharedHover(target,field?.contains(event.target)?point(field):null,point(target?.element));
+let sharedPointerPosition=null;
+function updateSharedPointer() {
+  if (!sharedPointerPosition||!hoverAvailable()) return;
+  const {x,y}=sharedPointerPosition;
+  const pointedAt=document.elementFromPoint(x,y);
+  if (!root.contains(pointedAt)) return clearSharedPointer();
+  const normalize=(value,min,size)=>Math.round(Math.max(0,Math.min(1,(value-min)/size))*1000);
+  const point=({left,top,width,height})=>[normalize(x,left,width),normalize(y,top,height)];
+  let target=sharedHoverTarget(pointedAt);
+  if (!target) {
+    for (const [id,selector] of Object.entries(sharedBoards)) {
+      const board=pointedAt.closest(selector);
+      if (board) { target={kind:'board',target:id,element:board}; break; }
+    }
+  }
+  setSharedHover(target,point({left:0,top:0,width:innerWidth,height:innerHeight}),
+    target?point(target.element.getBoundingClientRect()):null);
 }
-root.addEventListener('pointermove',sharePointer);
-root.addEventListener('pointerover',sharePointer);
-root.addEventListener('pointerout',event=>{
-  if (!root.querySelector('main')?.contains(event.relatedTarget)) setSharedHover(null);
+function sharePointer(event) {
+  if (!hoverAvailable()||!event.isPrimary||event.pointerType==='touch'&&!event.buttons) return;
+  sharedPointerPosition={x:event.clientX,y:event.clientY};
+  updateSharedPointer();
+}
+function clearSharedPointer() {
+  sharedPointerPosition=null;
+  setSharedHover(null);
+}
+for (const event of ['pointermove','pointerover','pointerdown']) root.addEventListener(event,sharePointer);
+root.addEventListener('pointerleave',clearSharedPointer);
+for (const event of ['pointerup','pointercancel']) root.addEventListener(event,event=>{
+  if (event.isPrimary&&event.pointerType==='touch') clearSharedPointer();
 });
 root.addEventListener('focusin',event=>{
   const card=sharedHoverTarget(event.target);
@@ -3579,14 +3618,16 @@ root.addEventListener('focusin',event=>{
 root.addEventListener('focusout',event=>{
   if (!currentSharedHover?.pointer&&sharedHoverTarget(event.target)) setSharedHover(null);
 });
-window.addEventListener('blur',()=>setSharedHover(null));
+window.addEventListener('blur',clearSharedPointer);
 function repositionSharedCursors() {
+  updateSharedPointer();
   if (online.room?.hovers?.length) paintSharedHovers();
 }
 root.addEventListener('scroll',repositionSharedCursors,true);
 window.addEventListener('resize',repositionSharedCursors);
+window.addEventListener('scroll',repositionSharedCursors);
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden) setSharedHover(null);
+  if (document.hidden) clearSharedPointer();
 });
 window.addEventListener('blur',syncRunClock);
 window.addEventListener('focus',syncRunClock);
@@ -3599,7 +3640,7 @@ let roomPollTimer;
 function leaveRoomView() {
   pauseRunClock();
   if (inRoom()) persist();
-  setSharedHover(null,null);
+  clearSharedPointer();
   delete online.room;
   spectatedHero=null;
   clearTimeout(roomPollTimer);
@@ -3675,6 +3716,7 @@ function receiveRoom(snapshot,{force=false}={}) {
   }
   const first=!old?.run||old.id!==room.id||old.run.startedAt!==room.run.startedAt;
   const previous=first?null:state;
+  if (room.actionNotice&&room.actionNotice.id!==old?.actionNotice?.id) error=room.actionNotice.message;
   if (first) {
     pauseRunClock();
     clearPopup();
@@ -3720,9 +3762,17 @@ function scheduleRoomPoll() {
     const {id,revision}=online.room;
     try {
       if (!online.busy&&document.visibilityState==='visible') {
-        const hover=hoverAvailable()?'&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
+        const hover=hoverAvailable()?'&presence=1&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
         const snapshot=await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}`);
-        if (snapshot&&online.room?.id===id&&!online.busy) receiveRoom(snapshot);
+        if (snapshot&&online.room?.id===id&&!online.busy) {
+          if (!snapshot.hovers) {
+            if (!activeDrag) receiveRoom(snapshot);
+          }
+          else if (online.room.revision===revision) {
+            online.room.hovers=snapshot.hovers;
+            paintSharedHovers();
+          }
+        }
       }
     } catch (problem) {
       if ([403,410].includes(problem.status)&&online.room?.id===id) {

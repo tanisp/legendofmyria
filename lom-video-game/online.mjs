@@ -15,6 +15,12 @@ const sessionLife = 30 * 24 * 60 * 60 * 1000;
 const terminal = new Set(['victory','defeat']);
 const globalActions = new Set(['reveal-map','campfire']);
 const seatActions = new Set(['pick','reveal-add','resolve-reward','formation-move','play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway']);
+const combatActions = new Set(['play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway','end']);
+const energyIndexActions = new Set(['activate','downgrade','lose-relic']);
+const promptActions = new Set(['choose-effect','cancel-card']);
+const sameCombat = (state,context) => state?.phase==='combat'&&context?.startedAt===state.startedAt&&
+  context?.node===state.node.id&&context?.round===state.combat.round;
+const combatContext = state => ({startedAt:state.startedAt,node:state.node.id,round:state.combat.round});
 const digest = value => createHash('sha256').update(value).digest('hex');
 const secret = () => randomBytes(24).toString('base64url');
 const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };
@@ -306,12 +312,14 @@ export function createOnlineService({directory,origin,developers='',developerPas
   function presenceScope(room) {
     if (room.seats.length<2) return null;
     if (!room.run) return 'lobby';
-    return room.run.phase==='rewards'?`rewards:${room.run.depth}:${room.run.reward.locked}`:null;
+    const {phase,depth,reward}=room.run;
+    return `${phase}:${depth}:${reward?.locked??false}`;
   }
   function hoverScope(room,kind,target) {
     if (room.seats.length<2 || typeof target!=='string') return null;
     if (!room.run) return (kind==='hero'||kind==='mentor'&&room.seats.length===2)&&Object.hasOwn(heroes,target)?'lobby':null;
     const {phase,depth,reward}=room.run;
+    if (kind==='board') return target==='map'||target===phase&&['combat','formation'].includes(target)?presenceScope(room):null;
     if (phase!=='rewards') return null;
     const pair=/^([01]),([0-5]),(ability|virtue)$/.exec(target);
     if (kind==='reward'&&!reward.locked&&pair) {
@@ -352,7 +360,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,travelProposal:room.travelProposal??null,
-        ping:room.ping,hovers,undoAvailable:developer&&Boolean(room.previous),teammateViews:teammateViews(room.run,seat),
+        ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
+        readyQueued:(room.actionQueue??[]).some(job=>job.seat===seat&&job.input.type==='end'),
+        actionNotice:room.actionNotices?.[seat],undoAvailable:developer&&Boolean(room.previous),teammateViews:teammateViews(room.run,seat),
         players:room.seats.map(player=>{
           const {user:owner,username,...visible}=player;
           const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?
@@ -446,11 +456,17 @@ export function createOnlineService({directory,origin,developers='',developerPas
     } else {
       check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');
       if (combat&&seatActions.has(type)) check(!ready.includes(seat),409,'Unready your hero before acting.');
-      next=dispatch(state,admin ? input : {...input,hero:seat},{allowDebug:developer,elapsedMs});
+      let command=admin ? input : {...input,hero:seat};
+      if (combat&&energyIndexActions.has(type)&&Object.hasOwn(input,'sourceKey')) {
+        const index=state.combat.heroes[seat].energy.findIndex(source=>source.key===input.sourceKey);
+        check(index>=0,409,'That Energy card is no longer in play.');
+        command={...command,index};
+      }
+      next=dispatch(state,command,{allowDebug:developer,elapsedMs});
     }
     if (next!==state) {
-      if (admin||type==='formation-move'||type==='campfire'||next.phase!==state.phase||next.combat?.round!==state.combat?.round||next.combat?.prompt) { ready=[]; travel=null; }
-      else if (!isProceed(input)) ready=ready.filter(index=>index!==seat);
+      if (admin||type==='formation-move'||type==='campfire'||next.phase!==state.phase||next.combat?.round!==state.combat?.round) { ready=[]; travel=null; }
+      else if (!isProceed(input)&&!promptActions.has(type)) ready=ready.filter(index=>index!==seat);
       if (type==='undo') room.previous=null;
       else {
         const {replay,...gameplay}=state;
@@ -464,6 +480,49 @@ export function createOnlineService({directory,origin,developers='',developerPas
     }
     room.ready=ready;
     room.travelProposal=ready.length?travel:null;
+  }
+  function submitAction(room,seat,developer,input) {
+    const state=room.run;
+    const queued=state?.phase==='combat'&&state.combat.prompt&&combatActions.has(input?.type);
+    if (queued) {
+      check(!room.ready.includes(seat)||input.type==='end',409,'Unready your hero before acting.');
+      const queue=room.actionQueue??=[];
+      const owned=queue.filter(job=>job.seat===seat);
+      check(owned.length<5,409,'You have five actions queued.');
+      check(!owned.some(job=>job.input.type==='end'),409,'Your Ready action is already queued.');
+      if (energyIndexActions.has(input.type)&&!Object.hasOwn(input,'sourceKey')) {
+        const source=state.combat.heroes[seat].energy[input.index];
+        check(source,409,'That Energy card is no longer in play.');
+        input={...input,sourceKey:source.key};
+      }
+      queue.push({seat,input,context:combatContext(state)});
+      return;
+    }
+    act(room,seat,developer,input);
+    if (input.type==='undo'||input.type==='debug') {
+      room.actionQueue=[];
+      return;
+    }
+    const queue=room.actionQueue;
+    if (!queue?.length) return;
+    const messages=new Map();
+    while (queue.length) {
+      const job=queue[0];
+      const sameTurn=sameCombat(room.run,job.context);
+      if (sameTurn&&room.run.combat.prompt) break;
+      queue.shift();
+      try {
+        check(sameTurn,409,'The turn ended before it could resolve.');
+        act(room,job.seat,false,job.input);
+      } catch (error) {
+        const errors=messages.get(job.seat)??[];
+        errors.push(error.message);
+        messages.set(job.seat,errors);
+      }
+    }
+    for (const [owner,errors] of messages) {
+      (room.actionNotices??={})[owner]={id:room.revision+1,message:'Queued action skipped. '+[...new Set(errors)].join(' ')};
+    }
   }
   return async function handle(request,response,url,path) {
     response.setHeader('Cache-Control','no-store');
@@ -619,7 +678,16 @@ export function createOnlineService({directory,origin,developers='',developerPas
             }
             return response.writeHead(204).end();
           }
-          check(payload.revision===room.revision,409,'The room has updated. Try that action again.');
+          const type=payload.command?.type;
+          const context=payload.combat;
+          const sameTurn=operation==='action'&&sameCombat(room.run,context);
+          const liveChoice=sameTurn&&promptActions.has(type)&&context.revision===room.run.revision;
+          if (operation==='action'&&context) {
+            check(sameTurn&&(!promptActions.has(type)||liveChoice),409,'That turn or choice has already changed.');
+          }
+          const concurrent=sameTurn&&Number.isInteger(payload.revision)&&payload.revision<=room.revision&&
+            (combatActions.has(type)||liveChoice);
+          check(concurrent||payload.revision===room.revision,409,'The room has updated. Try that action again.');
           if (operation==='ping') {
             check(!room.ping||room.ping.seat!==seat||Date.now()-room.ping.at>=500,429,'Wait a moment before pinging again.');
             ping(room,seat,payload.target);
@@ -673,7 +741,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
             const {replay,...gameplay}=room.run??{};
             const candidate=structuredClone({...room,run:room.run?gameplay:room.run});
             if (replay) candidate.run.replay=replay;
-            try { act(candidate,seat,isDeveloper(member),payload.command); }
+            try { submitAction(candidate,seat,isDeveloper(member),payload.command); }
             catch (error) { if (error.status) throw error; fail(400,error.message); }
             Object.assign(room,candidate);
           }
@@ -718,8 +786,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(!isClosed(room),410,'The host closed this lobby.');
       const hovers=roomHovers(room);
       if (url.searchParams.get('revision')===String(room.revision)&&
-        (!url.searchParams.has('ping')||url.searchParams.get('ping')===String(room.ping?.id??0))&&
-        (!url.searchParams.has('hover')||url.searchParams.get('hover')===JSON.stringify(hovers))) return response.writeHead(204).end();
+          (!url.searchParams.has('ping')||url.searchParams.get('ping')===String(room.ping?.id??0))) {
+        if (!url.searchParams.has('hover')||url.searchParams.get('hover')===JSON.stringify(hovers)) return response.writeHead(204).end();
+        if (url.searchParams.get('presence')==='1') return send(200,{hovers});
+      }
       return send(200,answer(member,room,hovers));
     } catch (error) {
       if (error.status) return send(error.status,{error:error.message});

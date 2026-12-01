@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -133,9 +133,21 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     room=await act(host,{type:'travel',id:first});
     assert.equal(room.run.phase,'map');
     assert.equal(room.travelProposal,first);
+    const mapPointer={kind:'board',target:'map',pointer:[400,600],offset:[430,750],hero:'crow'};
+    await guest(path+'/hover',mapPointer,204);
+    const mapPresence=path+`?revision=${room.revision}&presence=1&hover=%5B%5D`;
+    const cursor={seat:1,...mapPointer,hero:'shifter'};
+    assert.deepEqual(await host(mapPresence),{hovers:[cursor]});
+    await guest(path+'/hover',{...mapPointer,target:'combat'},400);
     await act(guest,{type:'travel',id:first});
     room=(await host(path)).room;
     assert.equal(room.run.phase,'combat');
+    assert.deepEqual(room.hovers,[]);
+    const combatPointer={...mapPointer,target:'combat',offset:[720,440]};
+    await guest(path+'/hover',combatPointer,204);
+    assert.deepEqual((await host(path)).room.hovers,[{seat:1,...combatPointer,hero:'shifter'}]);
+    await guest(path+'/hover',{target:null,pointer:[910,40]},204);
+    assert.deepEqual((await host(path)).room.hovers,[{seat:1,kind:null,target:null,pointer:[910,40],offset:null,hero:'shifter'}]);
     const firstRound=room.run.combat.round;
     assert.ok(room.run.combat.heroes[0].hand.length);
     assert.equal(room.run.combat.heroes[1].hand,undefined);
@@ -167,6 +179,39 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.ok(restored.run.combat.heroes[1].hand.length);
     assert.equal(restored.run.combat.heroes[0].hand,undefined);
     await guest(path+'?revision='+restored.revision,undefined,204);
+
+    // Give the host a choice card to reliably exercise concurrent commands mid-turn.
+    const storage=join(directory,'rooms.json');
+    const stored=JSON.parse(await readFile(storage,'utf8'));
+    const run=stored.rooms[room.id].run;
+    const key=run.nextKey++;
+    run.combat.heroes[0].hand.push({key,id:'dash'});
+    run.combat.heroes[0].floating=3;
+    await writeFile(storage,JSON.stringify(stored));
+    service=createOnlineService({directory,developers:'test-dev'});
+    const turn={startedAt:run.startedAt,node:run.node.id,round:run.combat.round};
+    const submit=(player,revision,command,combat=turn,code=200)=>
+      player(path+'/action',{revision,command,combat},code);
+    const initial=(await host(path)).room;
+    let choosing=(await submit(host,initial.revision,{type:'play',key,target:null})).room;
+    assert.ok(choosing.run.combat.prompt);
+    const guestEnergy=choosing.run.combat.heroes[1].floating;
+    const activate={type:'activate-energy'};
+    const queued=(await submit(guest,initial.revision,activate)).room;
+    assert.equal(queued.queuedActions,1);
+    assert.equal(queued.run.combat.heroes[1].floating,guestEnergy);
+    assert.equal((await host(path)).room.queuedActions,0);
+    const ownQueued=(await submit(host,choosing.revision,activate)).room;
+    assert.equal(ownQueued.queuedActions,1);
+    await submit(guest,initial.revision,{type:'end'});
+    choosing=(await submit(host,choosing.revision,{type:'choose-effect',option:0},
+      {...turn,revision:choosing.run.revision})).room;
+    assert.equal(choosing.run.combat.prompt,null);
+    assert.ok(choosing.run.combat.heroes[1].floating>guestEnergy);
+    assert.ok(choosing.run.combat.heroes[0].floating>ownQueued.run.combat.heroes[0].floating);
+    assert.deepEqual(choosing.ready,[1]);
+    assert.equal((await guest(path)).room.queuedActions,0);
+    await submit(guest,initial.revision,activate,{...turn,round:turn.round-1},409);
 
     await post(host,'close',{},409);
     assert.equal((await host('/rooms',{capacity:3})).room.run.phase,'combat');

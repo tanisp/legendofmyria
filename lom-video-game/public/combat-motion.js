@@ -1,3 +1,10 @@
+let motionScale=1;
+export function setSlowMotion(enabled) { motionScale=enabled?2:1; }
+export const motionTime=milliseconds=>milliseconds*motionScale;
+export function animateMotion(element,frames,timing) {
+  return element?.animate(frames,{...timing,duration:motionTime(timing.duration),delay:motionTime(timing.delay??0)});
+}
+
 const selectorForPile = {
   hand: '.hand',
   energy: '.energy-area',
@@ -92,7 +99,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
     layer.setAttribute('aria-hidden','true');
     document.body.append(layer);
   }
-  let delay=Math.max(minimumDelay,Math.min(400,availableAt-performance.now()));
+  let delay=Math.max(minimumDelay,Math.min(400,(availableAt-performance.now())/motionScale));
   let endsAt=delay;
   const center = [innerWidth*.5,innerHeight*.45];
 
@@ -105,7 +112,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
     if (height) sprite.style.height=height+'px';
     endsAt=Math.max(endsAt,wait+length);
     layer.append(sprite);
-    const animation=sprite.animate(frames,{duration:length,delay:wait,fill:'both',easing:'ease-in-out'});
+    const animation=animateMotion(sprite,frames,{duration:length,delay:wait,fill:'both',easing:'ease-in-out'});
     const done=()=>{sprite.remove();onEnd?.();};
     animation.finished.then(done,done);
   }
@@ -124,7 +131,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
     if (mode==='relocate') {
       if (!start||!end?.anchor) continue;
       const dx=start.box.left-end.box.left, dy=start.box.top-end.box.top;
-      end.anchor.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0,0)'}],
+      animateMotion(end.anchor,[{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0,0)'}],
         {delay,duration:280,fill:'backwards',easing:'ease-out'});
       endsAt=Math.max(endsAt,delay+280);
     } else if (mode==='summon' && end?.anchor) {
@@ -133,13 +140,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       aura.className='motion-summon-aura';
       Object.assign(aura.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
       layer.append(aura);
-      const glow=aura.animate([
+      const glow=animateMotion(aura,[
         {opacity:0,scale:'.76'},
         {opacity:1,scale:'1',offset:.34},
         {opacity:0,scale:'1.13'}
       ],{duration:580,delay,fill:'both',easing:'ease-out'});
       glow.finished.then(()=>aura.remove(),()=>aura.remove());
-      const entrance=end.anchor.animate([
+      const entrance=animateMotion(end.anchor,[
         {opacity:0,scale:'.88',translate:'0 12px',visibility:'hidden'},
         {opacity:0,scale:'.88',translate:'0 12px',visibility:'visible',offset:.17},
         {opacity:1,scale:'1.025',translate:'0 -2px',offset:.76},
@@ -183,14 +190,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
         {opacity:0,transform:'translateY(-26px) scale(.94)'}
       ]:[{opacity:0},{opacity:1,offset:.3},{opacity:0}];
       const duration=change.hit?560:360;
-      const hit=label.animate(frames,{duration,delay,fill:'both',easing:'ease-out'});
+      const hit=animateMotion(label,frames,{duration,delay,fill:'both',easing:'ease-out'});
       endsAt=Math.max(endsAt,delay+duration);
       if (change.hit&&from.startsWith('hero:')) {
         const flash=document.createElement('div');
         flash.className='motion-hero-hit';
         Object.assign(flash.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
         layer.append(flash);
-        const pulse=flash.animate([{opacity:0},{opacity:1,offset:.12},{opacity:0}],
+        const pulse=animateMotion(flash,[{opacity:0},{opacity:1,offset:.12},{opacity:0}],
           {duration:300,delay,fill:'both',easing:'ease-out'});
         pulse.finished.then(()=>flash.remove(),()=>flash.remove());
       }
@@ -213,7 +220,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       focus.append(label);
       layer.append(focus);
       const length=art[0]?.label==='Attack'?425:260;
-      const animation=focus.animate([{opacity:0},{opacity:1,offset:.16},{opacity:1,offset:.82},{opacity:0}],
+      const animation=animateMotion(focus,[{opacity:0},{opacity:1,offset:.16},{opacity:1,offset:.82},{opacity:0}],
         {duration:length,delay,fill:'both'});
       animation.finished.then(()=>focus.remove(),()=>focus.remove());
       delay+=art[0]?.label==='Attack'?70:length;
@@ -250,7 +257,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
         label.className=`motion-hit-result ${verdict}${target?' target-result':''}`;
         label.textContent=verdict==='mixed'?'Hit! · Miss!':verdict==='hit'?'Hit!':'Miss!';
         layer.append(label);
-        const result=label.animate([frame(point,'scale(.8)',0,0),frame(point,'scale(.8)',0,.4),
+        const result=animateMotion(label,[frame(point,'scale(.8)',0,0),frame(point,'scale(.8)',0,.4),
           frame(point,'scale(1)',1,.47),frame(point,'scale(1)',1,.76),frame(point,'scale(1)',0,.8)],{duration,delay,fill:'both'});
         result.finished.then(()=>label.remove(),()=>label.remove());
       };
@@ -284,7 +291,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       delay+=Math.min(150,5200/batch.length);
     }
   }
-  availableAt=performance.now()+delay;
+  availableAt=performance.now()+motionTime(delay);
   return endsAt;
 }
 
@@ -302,13 +309,13 @@ export function playRewardDeal(board,path,delay=0) {
 }
 
 export function playCombatIntro(root) {
-  root.querySelector('.combat-board-cell')?.animate([
+  animateMotion(root.querySelector('.combat-board-cell'),[
     {opacity:0,translate:'0 -20px'},{opacity:1,translate:'0 0'}
   ],{duration:290,fill:'backwards',easing:'ease-out'});
-  root.querySelector('.hand-area')?.animate([
+  animateMotion(root.querySelector('.hand-area'),[
     {opacity:0,translate:'0 40px'},{opacity:1,translate:'0 0'}
   ],{duration:290,delay:170,fill:'backwards',easing:'ease-out'});
-  root.querySelectorAll('.enemy-piece').forEach((piece,index)=>piece.animate([
+  root.querySelectorAll('.enemy-piece').forEach((piece,index)=>animateMotion(piece,[
     {opacity:0,translate:'0 -15px',scale:'.96'},{opacity:1,translate:'0 0',scale:'1'}
   ],{duration:225,delay:160+Math.min(index,5)*35,fill:'backwards',easing:'ease-out'}));
 }
@@ -339,13 +346,13 @@ export function playCombatOutro(snapshot,destination,delay) {
   veil.append(snapshot,banner);
   document.body.append(veil);
   outro=veil;
-  const finish=veil.animate([{opacity:1},{opacity:1,offset:.78},{opacity:0}],
+  const finish=animateMotion(veil,[{opacity:1},{opacity:1,offset:.78},{opacity:0}],
     {duration:1210,delay,fill:'both'});
-  snapshot.animate([{opacity:1},{opacity:.15},{opacity:0}],
+  animateMotion(snapshot,[{opacity:1},{opacity:.15},{opacity:0}],
     {duration:430,delay,fill:'both'});
-  banner.animate([{opacity:0,scale:'.9'},{opacity:1,scale:'1',offset:.24},{opacity:1,scale:'1',offset:.76},{opacity:0,scale:'1.03'}],
+  animateMotion(banner,[{opacity:0,scale:'.9'},{opacity:1,scale:'1',offset:.24},{opacity:1,scale:'1',offset:.76},{opacity:0,scale:'1.03'}],
     {duration:1040,delay:delay+100,fill:'both'});
-  destination?.animate([{opacity:0,translate:'0 40px'},{opacity:1,translate:'0 0'}],
+  animateMotion(destination,[{opacity:0,translate:'0 40px'},{opacity:1,translate:'0 0'}],
     {duration:330,delay:delay+880,fill:'backwards',easing:'ease-out'});
   if (destination) destination.inert=true;
   const cleanup=()=>{
@@ -368,11 +375,11 @@ export async function playResultTransition(battlefield,revealResult) {
       (animation.pending||animation.playState==='running')&&Number.isFinite(animation.effect.getComputedTiming().endTime)
     ).map(animation=>animation.finished));
     if (!veil.isConnected) return;
-    const blackout=veil.animate([{opacity:0},{opacity:1,offset:.86},{opacity:1}],
+    const blackout=animateMotion(veil,[{opacity:0},{opacity:1,offset:.86},{opacity:1}],
       {duration:1450,fill:'forwards',easing:'ease-in-out'});
     await blackout.finished;
     revealResult();
-    await veil.animate([{opacity:1},{opacity:0}],{duration:620,fill:'forwards',easing:'ease-out'}).finished;
+    await animateMotion(veil,[{opacity:1},{opacity:0}],{duration:620,fill:'forwards',easing:'ease-out'}).finished;
   } finally {
     veil.remove();
     if (resultVeil===veil) resultVeil=null;
