@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.88', notes:['Replay has its own heading and keeps the active adventure’s deck counts out of playback.']},
   {version:'1.87', notes:[
     'Run recaps open a read-only replay with Back, Forward, arrow keys, and a step slider.',
     'New offline and online runs record decisions. Stats & History can open a single-run JSON export. Older unrecorded runs show a recap timeline.'
