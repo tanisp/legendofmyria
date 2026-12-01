@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.76', notes:['Large enemy tokens stay inset over the left side of the artwork, clear of the rules text.']},
   {version:'1.75', notes:[
     'Hero tokens sit at mid-height. Smaller enemy tokens wrap after three rows and stay above the printed attack badges.'
   ]},

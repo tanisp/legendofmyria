@@ -1423,6 +1423,17 @@ body:has(.adventure-viewport) { overflow:hidden; }
   width:min(clamp(12px,1.6vw,27px),calc((100cqh - var(--token-rows) * 2px) / var(--token-rows)));
   height:auto;
 }
+.battlefield .enemy-uses-tray.enemy-large .mat-tokens {
+  inset-inline:8% 46%;
+}
+.combat-board-cell .enemy-uses-tray.enemy-large .mat-tokens .chip {
+  --token-column-width:calc((100cqw - (var(--token-columns) - 1) * 2px) / var(--token-columns));
+  font-size:min(clamp(.45rem,1.05vw,.82rem),calc(80cqh / var(--token-rows)),max(6px,calc(var(--token-column-width) * .3)));
+}
+.combat-board-cell .enemy-uses-tray.enemy-large .mat-tokens .chip img {
+  max-width:max(7px,calc(var(--token-column-width) * .6 - 4px));
+  margin-inline-end:1px;
+}
 .board-intentions .intention-threat > img,
 .mobile-intention-group .intention-threat > img {
   outline:2px solid var(--accent-light); outline-offset:-2px; box-shadow:0 0 7px var(--accent-light);
