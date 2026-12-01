@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.93';
+import { patchNotes } from './patch-notes.js?v=1.94';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.93';
@@ -90,6 +90,7 @@ let historySync=Promise.resolve();
 const undoneRecaps=new Map();
 let historyTab='runs';
 let selectedRun=null;
+let historyListPosition=null;
 let currentRunRecap=null;
 let runReplay=null;
 let replayStep=0;
@@ -1316,6 +1317,7 @@ function statsScreen() {
 
 async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount=false}={}) {
   const request=++historyRequest;
+  if (!keepSelection) historyListPosition=null;
   historyAccount=account=online.user?.developer===true?account:'';
   const onlineRun=inRoom();
   const completed=terminalRun(state)?state:null;
@@ -1762,7 +1764,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:screen==='replay'?'stats':screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,historyAccount,selectedRun,statsFilter,statsOrder,localVotes
+      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,historyAccount,selectedRun,historyListPosition,statsFilter,statsOrder,localVotes
     }));
   } catch {}
 }
@@ -1779,6 +1781,8 @@ function restoreView() {
     historyTab=Object.hasOwn(statsTabs,view.historyTab)?view.historyTab:'runs';
     historyAccount=typeof view.historyAccount==='string'?view.historyAccount:'';
     selectedRun=typeof view.selectedRun==='string'?view.selectedRun:null;
+    const position=view.historyListPosition;
+    historyListPosition=Number.isFinite(position?.scroll)&&Number.isFinite(position?.top)?position:null;
     statsFilter=view.statsFilter??statsFilter;
     statsOrder=view.statsOrder??statsOrder;
     return;
@@ -2441,9 +2445,23 @@ root.addEventListener('click', event => {
     }
     if (act==='stats-history') return openStatsHistory();
     if (act==='run-recap') return openStatsHistory({fromResult:true});
-    if (act==='stats-all'||act==='stats-run') {
-      selectedRun=act==='stats-run'?val:null;
+    if (act==='stats-run') {
+      historyListPosition={scroll:window.scrollY,top:control.getBoundingClientRect().top};
+      selectedRun=val;
       return render({focusHeading:true});
+    }
+    if (act==='stats-all') {
+      const id=selectedRun, position=historyListPosition;
+      selectedRun=null;
+      historyListPosition=null;
+      render({focusHeading:!position});
+      if (position) {
+        const row=root.querySelector(`[data-act="stats-run"][data-val="${CSS.escape(id)}"]`);
+        const scroll=row?window.scrollY+row.getBoundingClientRect().top-position.top:position.scroll;
+        row?.focus({preventScroll:true});
+        window.scrollTo(0,scroll);
+      }
+      return;
     }
     if (act==='stats-tab') {
       historyTab=val;
