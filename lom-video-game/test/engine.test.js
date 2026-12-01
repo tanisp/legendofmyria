@@ -1317,3 +1317,24 @@ test('batch Energy activates ready cards without activation effects only',()=>{
   assert.equal(next.combat.prompt,null);
   assert.throws(()=>dispatch(next,command),/No ready Energy/);
 });
+
+test('the hit check reveal shows the actual result after Blind and Stealth',()=>{
+  for (const [icon,stealth,expected] of [['Hit',0,'hit'],['Hit',1,'miss'],['Crit',1,'hit'],['Miss',0,'miss']]) {
+    const state=encounterFixture('thetwins','BGL2');
+    const target=state.combat.enemies[0];
+    state.combat.heroes[0].tokens.blind=1;
+    target.tokens.stealth=stealth;
+    state.main=[{id:'TC04',hit:icon}];
+    const result=play(state,'strike',{target:target.id});
+    assert.equal(result.combat.motionEvents.findLast(event=>event.mode==='check').art[0].verdict,expected);
+  }
+
+  const area=encounterFixture('thetwins','BGL2');
+  area.party[0].rank=1;
+
+  area.combat.heroes[0].tokens.blind=1;
+  area.combat.enemies[0].tokens.stealth=1;
+  area.main=[{id:'TC04',hit:'Hit'}];
+  const result=play(area,'PF18',{target:null});
+  assert.equal(result.combat.motionEvents.findLast(event=>event.mode==='check').art[0].verdict,'mixed');
+});

@@ -734,6 +734,8 @@ export function incomingDamage(state, {details=false,move}={}) {
   return totals;
 }
 
+const passesHitCheck = (icon,blind,stealth) => icon==='Crit'||(icon==='Hit'&&!(blind&&stealth));
+
 function attack(state,attacker,from,targets,base,flags={}) {
   const strong=flags.strength??take(state,attacker,'strength'), weak=take(state,attacker,'weak');
   const blind=take(state,attacker,'blind');
@@ -749,7 +751,10 @@ function attack(state,attacker,from,targets,base,flags={}) {
   const hitAnchor=targets.length?(targets[0].index===undefined?'target:'+targets[0].target.id:'hero:'+targets[0].index):null;
   if (attackerAnchor&&(attacker.kind||attacker.id==='location')) combatMotion(state,'attack',attackerAnchor,hitAnchor,attackArt.slice(0,1));
   if(check){
-    combatMotion(state,'check','main:draw','main:discard',[abilityArt(check.id)]);
+    const checked=targets.filter(({actor})=>blind||actor.tokens.stealth);
+    const hits=checked.filter(({actor})=>passesHitCheck(check.hit,blind,actor.tokens.stealth)).length;
+    const verdict=hits===0?'miss':hits===checked.length?'hit':'mixed';
+    combatMotion(state,'check','main:draw','main:discard',[{...abilityArt(check.id),verdict}]);
     state.mainDiscard.push(check);
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
     visual(state, `Hit check · ${check.hit}`, [abilityArt(check.id)]);
@@ -760,7 +765,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
   }
   return targets.map(({target,actor,name,index})=>{
     const stealth=take(state,actor,'stealth');
-    const hit=flags.guaranteed||(!blind&&!stealth)||(forecast && needsCheck)||check?.hit==='Crit'||(check?.hit==='Hit'&&!(blind&&stealth));
+    const hit=flags.guaranteed||(!blind&&!stealth)||(forecast && needsCheck)||passesHitCheck(check?.hit,blind,stealth);
     if(!hit){
       if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits missed');
       note(state,`${from} missed ${name}.`);

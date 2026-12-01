@@ -1554,3 +1554,11 @@ body:has(.adventure-viewport) { overflow:hidden; }
     grid-template-rows:minmax(0,1fr) auto;
   }
 }
+
+.motion-hit-result {
+  position:absolute; inset:0 auto auto 0; opacity:0; white-space:nowrap;
+  padding:.14em .5em; border:2px solid currentColor; border-radius:6px; background:#11141aee;
+  color:#c4f4ad; text-shadow:0 1px 3px #111; font:800 clamp(1.35rem,3vw,2.35rem)/1.1 var(--sans);
+}
+.motion-hit-result.miss { color:#ff9f9a; }
+.motion-hit-result.mixed { color:#ffdc96; }

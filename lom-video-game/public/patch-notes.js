@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.78', notes:['The revealed Main Deck card displays Hit! or Miss! during the attack check. Shared checks show both when results differ.']},
   {version:'1.77', notes:[
     'Click the hand heading or press H to toggle Energy visibility. Focus Hand is rebindable in Settings.',
     'Click the Energy counter to activate ready Energy with no activation effect.',

@@ -158,11 +158,22 @@ export function playCombatMotion(events,before,after,path) {
       delay+=165;
     } else if (mode==='check') {
       const face=art[0]??cardBack;
-      animate(cardBack,[frame(a,'scale(.32)',0,0),frame(center,'rotateY(0deg)',1,.22),
-        frame(center,'rotateY(90deg)',1,.33),frame(center,'rotateY(90deg)',0,.34),frame(b,'scale(.25)',0,1)],940,delay,'check');
-      animate(face,[frame(center,'rotateY(-90deg)',0,0),frame(center,'rotateY(-90deg)',0,.33),
-        frame(center,'rotateY(0deg)',1,.45),frame(center,'rotateY(0deg)',1,.73),frame(b,'scale(.25)',0,1)],940,delay,'check');
-      delay+=850;
+      const duration=1150;
+      animate(cardBack,[frame(a,'scale(.32)',0,0),frame(center,'rotateY(0deg)',1,.2),
+        frame(center,'rotateY(90deg)',1,.31),frame(center,'rotateY(90deg)',0,.32)],duration,delay,'check');
+      animate(face,[frame(center,'rotateY(-90deg)',0,0),frame(center,'rotateY(-90deg)',0,.31),
+        frame(center,'rotateY(0deg)',1,.42),frame(center,'rotateY(0deg)',1,.8),frame(b,'scale(.25)',0,1)],duration,delay,'check');
+      if (face.verdict) {
+        const label=document.createElement('span');
+        label.className=`motion-hit-result ${face.verdict}`;
+        label.textContent=face.verdict==='mixed'?'Hit! · Miss!':face.verdict==='hit'?'Hit!':'Miss!';
+        const stamp=[center[0],center[1]-Math.min(52,innerHeight*.07)];
+        layer.append(label);
+        const result=label.animate([frame(stamp,'scale(.8)',0,0),frame(stamp,'scale(.8)',0,.4),
+          frame(stamp,'scale(1)',1,.47),frame(stamp,'scale(1)',1,.76),frame(stamp,'scale(1)',0,.8)],{duration,delay,fill:'both'});
+        result.finished.then(()=>label.remove(),()=>label.remove());
+      }
+      delay+=1050;
     } else if (mode.startsWith('shuffle')) {
       for (let fan=-1;fan<=1;fan++) animate(back,[frame(a,'scale(.45)',0,0),
         frame([a[0]+fan*34,a[1]-29],`scale(.7) rotate(${fan*24}deg)`,1,.45),
