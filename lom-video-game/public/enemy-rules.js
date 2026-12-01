@@ -60,8 +60,7 @@ export function createEnemyRules(api) {
     }
     return count-remaining;
   }
-  function flip(state, foe) {
-    const next = enemies[foe.kind].alternate;
+  function flip(state, foe, next = enemies[foe.kind].alternate) {
     if (!next) return;
     const previous = enemyArt(foe.kind);
     foe.kind = next;
@@ -155,7 +154,7 @@ export function createEnemyRules(api) {
       case 'CR02+': {
         const target = matches(state,'CR01').sort((a,b)=>a.hp-b.hp)[0];
         if (target) { loseHP(state,target,target.hp);resolveDeaths(state); }
-        flip(state,foe);
+        flip(state,foe,'CR02');
         break;
       }
       case 'CR03': curse(state,'shuffle');break;

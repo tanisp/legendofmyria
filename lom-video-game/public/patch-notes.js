@@ -1,4 +1,9 @@
 export const patchNotes = [
+  {version:'1.89', notes:[
+    'Flare of Colors now flips back to Fallen Star after its Tactical effect.',
+    'Damage to an already exhausted hero makes every hero lose one Energy in play. Losing your last Energy in play ends the run.',
+    'The Intention pile displays how many cards remain after the deal.'
+  ]},
   {version:'1.88', notes:['Replay has its own heading and keeps the active adventure’s deck counts out of playback.']},
   {version:'1.87', notes:[
     'Run recaps open a read-only replay with Back, Forward, arrow keys, and a step slider.',

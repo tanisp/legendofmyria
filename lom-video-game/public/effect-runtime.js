@@ -1,4 +1,4 @@
-import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.72';
+import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.72';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual, combatMotion } from './visual-events.js?v=1.79';
 import { programs, stanceTriggers } from './effects-2027.js?v=1.72';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.69';
@@ -99,11 +99,11 @@ export function createEffects(api) {
     if (!steps?.length) return;
     state.combat.queue.unshift(...steps.map(step=>({context,step})));
   }
-  function start(state, raw, steps) {
+  function start(state, raw, steps, before=false) {
     const battle=state.combat, id=String(state.nextKey++);
     if (raw.replayDepth) recordUse(state,'cards',raw.card,raw.hero,'replayed');
     battle.contexts[id]=raw;
-    append(state,id,steps);
+    (before?prepend:append)(state,id,steps);
     return id;
   }
   function option(state, id, label, choices, source=effectSource(state.combat.contexts[id])) {
@@ -130,6 +130,7 @@ export function createEffects(api) {
       // Card placement and its payment are reversible until an effect changes play.
       const before=state.cardCheckpoint&&step[0]!=='commit-play'?resolvedState(state,battle):null;
       run(state,context,step);
+      if(state.phase==='combat')api.queueExhaustionLoss(state);
       if (before!==null && before!==resolvedState(state,battle)) delete state.cardCheckpoint;
     }
     if (state.phase==='combat'&&!state.combat.prompt&&!state.combat.queue.length) state.combat.contexts={};
@@ -579,18 +580,27 @@ export function createEffects(api) {
       case 'choose-target':
         chooseEnemy('Choose an enemy',targetsInRange(state,a??cards[context.card].range).map(foe=>[namedTarget(foe),['set','target',foe.id],...b]),c);
         break;
-      case 'choose-energy-loss':
-        prompt('Choose an Energy card to lose',actor.energy.map((source,index)=>[source.name,['remove-energy',index]]));
+      case 'choose-energy-loss': {
+        const choices=actor.energy.map((source,index)=>[source.name,['remove-energy',index,a]]);
+        if(choices.length===1)more(choices[0].slice(1));
+        else prompt('Choose an Energy card to lose',choices);
         break;
+      }
       case 'remove-energy': {
         const [source] = actor.energy.splice(a,1);
         if (source) {
+          (actor.energyLoss??=[]).push(source);
           const art=[energyArt(source.id,source.upgraded)];
           combatMotion(state,'move','energy:'+context.hero,'loss:'+context.hero,art);
-          visual(state, `${source.name} lost`, art);
+          if(source.type==='relic'||relics[source.id])recordUse(state,'relics',source.id,context.hero,'lost');
+          visual(state, `${heroes[hero.id].name} lost ${source.name}`, art);
+          if(!b&&!actor.energy.length)finishIfNeeded(state);
         }
         break;
       }
+      case 'enemy-stage': api.enemyStage(state,a,b,c);break;
+      case 'check-combat-end':finishIfNeeded(state);break;
+      case 'next-round':api.endEnemyRound(state);break;
       case 'hero-turn-start': api.heroTurnStart(state);break;
       case 'end-turn': api.completeHeroTurn(state);break;
       default: throw Error('Unimplemented 2027 action '+op);

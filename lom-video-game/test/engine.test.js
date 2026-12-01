@@ -481,6 +481,140 @@ test('Improve records both printed forms for Event History', () => {
   assert.equal(state.party[0].deck.find(entry=>entry.key===upgrade.key).id,next);
 });
 
+test('Flare of Colors kills the weakest Color and flips back on its Tactical phase', () => {
+  let state=encounterFixture('fallenstar','BGL2');
+  const star=state.combat.enemies.find(foe=>foe.kind==='CR02');
+  const finish=state=>{
+    state.combat.enemies.forEach(foe=>{foe.intentions=[];});
+    return resolveChoices(dispatch(state,{type:'end'}));
+  };
+  state=finish(state);
+  const flare=state.combat.enemies.find(foe=>foe.id===star.id);
+  assert.equal(flare.kind,'CR02+');
+  const colors=state.combat.enemies.filter(foe=>foe.kind==='CR01' && foe.hp>0);
+  assert.ok(colors.length>=2);
+  colors[1].hp=2;
+  flare.hp=37;
+  const result=finish(state);
+  const returned=result.combat.enemies.find(foe=>foe.id===star.id);
+  assert.equal(returned.kind,'CR02');
+  assert.equal(returned.hp,37);
+  assert.equal(returned.tokens.strength,1);
+  assert.ok(!result.combat.enemies.some(foe=>foe.id===colors[1].id && foe.hp>0));
+  assert.ok(result.combat.enemies.some(foe=>foe.id===colors[0].id && foe.hp>0));
+  const flip=result.visualEvents.findLast(event=>event.kind==='transform');
+  assert.equal(flip.label,'Flare of Colors flipped to Fallen Star');
+
+  const noColors=structuredClone(state);
+  noColors.combat.enemies=noColors.combat.enemies.filter(foe=>foe.kind!=='CR01');
+  const withoutColors=finish(noColors).combat.enemies.find(foe=>foe.id===star.id);
+  assert.equal(withoutColors.kind,'CR02');
+  assert.equal(withoutColors.hp,37);
+  assert.equal(withoutColors.tokens.strength,undefined);
+});
+
+const trio = [{id:'shifter',rank:0}, {id:'tidecaller',rank:1}, {id:'adept',rank:2}];
+function exhaustionFixture(hp=0, attacks=1) {
+  const state=encounterFixture('thetwins','BGL2',trio);
+  state.party[0].hp=hp;
+  state.combat.enemies.forEach((foe,index)=>{
+    foe.intentions=index?[]:Array(attacks).fill(state.party[0].rank);
+    foe.tokens={};
+  });
+  state.combat.heroes.forEach(actor=>{actor.tokens={};});
+  state.combat.heroes[0].energyDeck=[];
+  return state;
+}
+
+test('a positive hit on an already exhausted hero makes each hero lose one in-play Energy before the next attack', () => {
+  const state=exhaustionFixture(0,2);
+  const oldEnergy=state.combat.heroes.map(actor=>actor.energy.map(source=>source.key));
+  // Spent Energy is still in play and remains a legal loss choice.
+  state.combat.heroes[0].energy[0].ready=false;
+  let pending=dispatch(state,{type:'end'});
+  assert.equal(pending.combat.round,1);
+  assert.equal(pending.combat.enemyTurn,true);
+  assert.equal(pending.combat.prompt.label,'Choose an Energy card to lose');
+  assert.equal(pending.combat.contexts[pending.combat.prompt.context].hero,0);
+  assert.equal(pending.combat.prompt.choices.length,oldEnergy[0].length);
+  const choice={type:'choose-effect',option:0};
+  assert.deepEqual(dispatch(pending,choice),dispatch(JSON.parse(JSON.stringify(pending)),choice));
+  pending=dispatch(pending,choice);
+  for(const hero of [1,2,0,1,2]){
+    assert.equal(pending.combat.contexts[pending.combat.prompt.context].hero,hero);
+    pending=dispatch(pending,choice);
+  }
+  assert.equal(pending.combat.round,2);
+  assert.equal(pending.combat.enemyTurn,undefined);
+  for(const [seat,actor] of pending.combat.heroes.entries()){
+    assert.deepEqual(actor.energyLoss.map(source=>source.key),oldEnergy[seat].slice(0,2));
+    assert.ok(oldEnergy[seat].slice(0,2).every(key=>!actor.energy.some(source=>source.key===key)));
+  }
+  assert.equal(pending.party[0].hp,0);
+  assert.deepEqual(pending.party.slice(1).map(hero=>hero.hp),[10,10]);
+});
+
+test('the exhausting hit, a zero-damage hit, and a missed hit do not remove Energy', () => {
+  for (const scenario of ['first exhaustion','blocked','missed']) {
+    const state=exhaustionFixture(scenario==='first exhaustion'?1:0);
+    if (scenario==='blocked') state.combat.heroes[0].tokens={tough:99};
+    if (scenario==='missed') {
+      state.combat.enemies[0].tokens.blind=1;
+      state.main.push({...state.main.at(-1),hit:'Miss'});
+    }
+    const result=dispatch(state,{type:'end'});
+    assert.equal(result.combat.round,2,scenario);
+    assert.ok(result.combat.heroes.every(actor=>!actor.energyLoss?.length),scenario);
+    assert.equal(result.party[0].hp,0,scenario);
+  }
+});
+
+test('losing a last in-play Energy defeats the run even while other heroes still have HP', () => {
+  const state=exhaustionFixture(0,2);
+  state.combat.heroes[0].energy=state.combat.heroes[0].energy.slice(0,1);
+  const lostKeys=state.combat.heroes.map(actor=>actor.energy[0].key);
+  const result=resolveChoices(dispatch(state,{type:'end'}));
+  assert.equal(result.phase,'defeat');
+  assert.deepEqual(result.party.map(hero=>hero.hp),[0,10,10]);
+  assert.equal(result.stats.detail.fights.at(-1).rounds,1);
+  assert.match(result.visualEvents.at(-1).label,/lost their last in-play Energy/);
+  assert.equal(result.lastCombatMotion.filter(event=>event.mode==='move'&&event.from?.startsWith('energy:')).length,lostKeys.length);
+  assert.equal(result.lastCombatMotion.filter(event=>event.mode==='return-intention').length,1);
+});
+
+test('losing your last in-play Energy to a Relic loss effect also defeats the run', () => {
+  const state=encounterFixture('thetwins','BGL2',trio);
+  state.combat.heroes[0].energy=[{id:'R009',name:'Razor Shard',ready:false}];
+  assert.equal(dispatch(state,{type:'lose-relic',hero:0,index:0}).phase,'defeat');
+});
+
+test('seeded Intention deals include the Location, leave no extra copies and reshuffle the full deck', () => {
+  const signature=state=>{
+    const battle=state.combat;
+    const dealt=battle.enemies.flatMap(foe=>foe.intentions).concat(battle.location.intentions);
+    const all=[...dealt,...battle.intentionDeck];
+    assert.equal(battle.location.intentions.length,1);
+    assert.equal(all.length,9);
+    assert.deepEqual(all.slice().sort(),[0,0,0,1,1,1,2,2,2]);
+    return all.join(',');
+  };
+  const simulate=seed=>{
+    let state=draft(createRun(trio,seed));
+    const node=state.route[0][0];
+    node.encounter='thetwins';node.location='UWL3';
+    state=dispatch(state,{type:'travel',id:node.id});
+    const first=signature(state);
+    state.combat.heroes.forEach(actor=>{actor.tokens.tough=99;});
+    state=resolveChoices(dispatch(state,{type:'end'}));
+    assert.equal(state.combat.round,2);
+    return [first,signature(state)];
+  };
+  const samples=Array.from({length:12},(_,i)=>simulate(241+i));
+  assert.deepEqual(simulate(242),samples[1]);
+  assert.ok(new Set(samples.map(([first])=>first)).size>5);
+  assert.ok(samples.some(([first,second])=>first!==second));
+});
+
 test('the Heart flips at eight Keen and summons the four current Corrupted Heroes', () => {
   let state=encounterFixture('theheartofcorruption','ZL01');
   const heart=state.combat.enemies[0];
@@ -624,6 +758,7 @@ test('exhausted Legendary heroes refresh, lose one Energy instead of playing one
   ];
   const state=encounterFixture('hobgoblin','BGL2',setup);
   state.party[0].hp=0;
+  state.combat.enemies.forEach(foe=>{foe.intentions=[];});
   const actor=state.combat.heroes[0];
   actor.energy.forEach(source=>{source.ready=false;});
   const enhancement={id:'SS03',key:state.nextKey++,ready:false};
@@ -1366,10 +1501,11 @@ test('losing a ready relic collects its Energy before it leaves play', () => {
     const fight=encounterFixture('thetwins','BGL2');
     const actor=fight.combat.heroes[0];
     actor.floating=0;
-    actor.energy=[{id:'R009',name:'Razor Shard',ready}];
+    actor.energy=[{id:'R009',name:'Razor Shard',ready},{id:'basic',name:'Basic Energy',ready:true}];
     const result=dispatch(fight,{type:'lose-relic',hero:0,index:0}).combat.heroes[0];
     assert.equal(result.floating,Number(ready));
-    assert.deepEqual(result.energy,[]);
+    assert.deepEqual(result.energy.map(source=>source.id),['basic']);
+    assert.deepEqual(result.energyLoss.map(source=>source.id),['R009']);
     assert.equal(result.tokens.keen,1);
   }
 });

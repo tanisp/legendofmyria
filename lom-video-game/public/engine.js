@@ -2,8 +2,8 @@ import { dispatchDebug } from './debug-rules.js?v=1.69';
 import { developerTools } from './access.js?v=1.60';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.79';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
-import { createEffects } from './effect-runtime.js?v=1.81';
-import { createEnemyRules } from './enemy-rules.js?v=1.86';
+import { createEffects } from './effect-runtime.js?v=1.89';
+import { createEnemyRules } from './enemy-rules.js?v=1.89';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
 
@@ -464,10 +464,17 @@ function damage(state,target,amount,fromAttack=false,source) {
   const forecast = forecasts.get(state);
   const previous = forecast?.damage.get(target)??0;
   if (forecast) forecast.damage.set(target,previous);
-  if(target.hp===null||target.hp<=0||!amount||enemyRules.damageImmune(state,target))return 0;
+  if(target.hp===null||!(amount>0)||enemyRules.damageImmune(state,target))return 0;
+  const seat=state.party.indexOf(target);
+  if(target.hp<=0) {
+    if(seat<0)return 0;
+    const name=heroes[target.id].name;
+    visual(state,`${name} took damage while exhausted; every hero loses 1 in-play Energy`,[actorArt(state,target)],'action','hero:'+seat);
+    state.combat.exhaustedHits=(state.combat.exhaustedHits??0)+1;
+    return amount;
+  }
   const real=Math.min(target.hp,amount);
   target.hp-=real;
-  const seat=state.party.indexOf(target);
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
   combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP'}]);
   if (forecast) forecast.damage.set(target,previous+real);
@@ -505,14 +512,17 @@ function resolveDeaths(state) {
 }
 function finishIfNeeded(state) {
   const exhausted = state.party.every(hero=>hero.hp<=0);
-  if (exhausted || !active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) {
-    stopForecast(state,exhausted?'Party exhausted':'Combat won');
-    return completeCombat(state,!exhausted);
+  const depleted=state.combat.heroes.findIndex(actor=>!actor.energy.length&&actor.energyLoss?.length);
+  if (exhausted || depleted>=0 || !active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) {
+    const reason=depleted>=0?`${heroes[state.party[depleted].id].name} lost their last in-play Energy`:
+      exhausted?'The party is exhausted':null;
+    stopForecast(state,reason??'Combat won');
+    return completeCombat(state,!reason,reason);
   }
   return false;
 }
 
-function completeCombat(state, won) {
+function completeCombat(state, won, defeatReason) {
   const encounter=encounters[state.node.encounter];
   closeFightStats(state,won?'won':'lost');
   if(won) for(const [index,hero] of state.party.entries()) {
@@ -525,7 +535,8 @@ function completeCombat(state, won) {
   state.combat=null;
   if(!won){
     state.phase='defeat';
-    visual(state,'The party is exhausted',encounter.foes.map(enemyArt),'outcome');
+    state.defeatReason=defeatReason??'The party is exhausted';
+    visual(state,state.defeatReason,encounter.foes.map(enemyArt),'outcome');
     return true;
   }
   recoverExhaustedHeroes(state);
@@ -643,7 +654,7 @@ function nextRound(state) {
   const battle=state.combat;
   battle.round++;
   combatMotion(state,'shuffle-intention','intention-deck','intention-deck');
-  const intentions=shuffle(state,buildIntentionDeck(state.party.length));
+  const intentions=battle.intentionDeck=shuffle(state,buildIntentionDeck(state.party.length));
   for(const foe of active(battle)){
     foe.intentions=enemies[foe.kind].power===null?[]:intentions.splice(0,enemies[foe.kind].large?2:1);
   }
@@ -736,7 +747,7 @@ export function incomingDamage(state, {details=false,move}={}) {
     const from = occupants.indexOf(move.hero);
     [occupants[from],occupants[move.slot]]=[occupants[move.slot],occupants[from]];
   }
-  const defenders=occupants.map(index=>state.party[index]?.hp>0?battle.heroes[index]:null);
+  const defenders=occupants.map(index=>index>=0?battle.heroes[index]:null);
   const dodges=defenders.map(actor=>actor?.played.some(card=>card.id==='LB10'&&!card.done));
   const defenses=defenders.map(actor=>[{tokens:{...actor?.tokens},minDamage:0,damage:0}]);
   const forecast = (attackRanks,actor,base,status) => {
@@ -866,54 +877,83 @@ function foeAttack(state,actor,name,foes,amount,flags) {
   return attack(state,actor,name,
     foes.map(foe=>({target:foe,actor:foe,name:foeName(state,foe)})),amount,flags);
 }
+// Queue each attack separately so Energy losses resolve before the next attack
+// and the game can save/restore while a player is choosing a card.
+function queueExhaustionLoss(state) {
+  const battle=state.combat, hits=battle.exhaustedHits??0;
+  if (!hits) return;
+  delete battle.exhaustedHits;
+  const steps=[];
+  for(let hit=0;hit<hits;hit++){
+    for(const [hero] of state.party.entries()) steps.push([{hero,effectName:'Exhausted hero damaged'},[['choose-energy-loss',true]]]);
+    steps.push([{hero:0},[['check-combat-end']]]);
+  }
+  for(const [context,queue] of steps.reverse())effects.start(state,context,queue,true);
+}
 function enemyTurn(state) {
+  state.combat.enemyTurn=true;
+  effects.start(state,{hero:0},[['enemy-stage','start']]);
+}
+function enemyStage(state,stage,id,offset) {
   const battle=state.combat;
-  battle.enemyTurn=true;
   const wrap=(rank)=>state.party.flatMap((hero,index)=>hero.rank===rank||rank===null?
     [{target:hero,actor:battle.heroes[index],name:heroes[hero.id].name,index}]:[]);
   const focus=(foe,label)=>combatMotion(state,'enemy-step',`target:${foe.id}`,null,[{...actorArt(state,foe),label}]);
-  for(const foe of active(battle)){
-    if (foe.tokens.poison || foe.tokens.bleed || foe.tokens.tough) focus(foe,'Status effects');
-    startEffects(state,foe,foe);resolveDeaths(state);
-    if(finishIfNeeded(state))return;
-  }
-  compact(state);
-  for(const foe of active(battle)){
-    if(!live(foe))continue;
-    for(const [offset,intention] of foe.intentions.entries()){
-      if(!live(foe))break;
-      focus(foe,'Attack');
-      const damage=attack(state,foe,enemies[foe.kind].name,wrap(intention),enemyRules.attackValue(state,foe),{status:enemyRules.attackToken(foe.kind),intention});
-      combatMotion(state,'return-intention',`intention:${foe.id}:${offset}`,'intention-deck',[intentionArt(intention)]);
-      if(damage.some(hit=>hit.damage>0))enemyRules.afterDealingDamage(state,foe);
-      resolveDeaths(state);if(finishIfNeeded(state))return;
+  const add=steps=>effects.start(state,{hero:0},steps);
+  const foe=id===undefined?null:battle.enemies.find(enemy=>enemy.id===id);
+  if (stage==='start') {
+    for(const actor of active(battle)){
+      if (actor.tokens.poison || actor.tokens.bleed || actor.tokens.tough) focus(actor,'Status effects');
+      startEffects(state,actor,actor);resolveDeaths(state);
+      if(finishIfNeeded(state))return;
     }
-  }
-  if(battle.location.hp>0){
+    compact(state);
+    add([...active(battle).flatMap(actor=>actor.intentions.map((_,i)=>['enemy-stage','attack',actor.id,i])),
+      ['enemy-stage','location-attacks']]);
+  } else if (stage==='attack') {
+    if(!foe||!live(foe))return;
+    const intention=foe.intentions[offset];
+    focus(foe,'Attack');
+    const hits=attack(state,foe,enemies[foe.kind].name,wrap(intention),enemyRules.attackValue(state,foe),{status:enemyRules.attackToken(foe.kind),intention});
+    combatMotion(state,'return-intention',`intention:${foe.id}:${offset}`,'intention-deck',[intentionArt(intention)]);
+    if(hits.some(hit=>hit.damage>0))enemyRules.afterDealingDamage(state,foe);
+    resolveDeaths(state);
+    if(!battle.exhaustedHits)finishIfNeeded(state);
+  } else if (stage==='location-attacks') {
     const id=state.node.location;
-    if(id==='UWL3')for(const [offset,intention] of battle.location.intentions.entries()) {
-      focus(battle.location,'Attack');
-      attack(state,battle.location,locations[id].name,wrap(intention),3,{status:'curse',intention});
+    const attacks=battle.location.hp>0?(id==='UWL3'?battle.location.intentions.map((_,i)=>['enemy-stage','location-attack',null,i])
+      :id==='CRL3'?[['enemy-stage','location-attack']]:[]):[];
+    add([...attacks,['enemy-stage','tactical-start']]);
+  } else if (stage==='location-attack') {
+    const id=state.node.location;
+    const location=battle.location;
+    focus(location,'Attack');
+    if(id==='UWL3'){
+      const intention=location.intentions[offset];
+      attack(state,location,locations[id].name,wrap(intention),3,{status:'curse',intention});
       combatMotion(state,'return-intention',`intention:location:${offset}`,'intention-deck',[intentionArt(intention)]);
+    } else {
+      attack(state,location,locations[id].name,[...wrap(null),...active(battle).map(actor=>({target:actor,actor,name:foeName(state,actor)}))],1);
     }
-    if (id==='CRL3') {
-      focus(battle.location,'Attack');
-      attack(state,battle.location,locations[id].name,
-        [...wrap(null),...active(battle).map(foe=>({target:foe,actor:foe,name:foeName(state,foe)}))],1);
-    }
-    resolveDeaths(state);if(finishIfNeeded(state))return;
-  }
-  compact(state);
-  for(const foe of active(battle)){
-    if(!live(foe))continue;
+    resolveDeaths(state);
+    if(!battle.exhaustedHits)finishIfNeeded(state);
+  } else if (stage==='tactical-start') {
+    compact(state);
+    add([...active(battle).map(actor=>['enemy-stage','tactical',actor.id]),['enemy-stage','tactical-location']]);
+  } else if (stage==='tactical') {
+    if(!foe||!live(foe))return;
     focus(foe,'Tactical');
     enemyRules.tactical(state,foe);resolveDeaths(state);
-    if(finishIfNeeded(state))return;
+    if(!battle.exhaustedHits)finishIfNeeded(state);
+  } else {
+    if (battle.location.hp!==0 && ['BGL2','BGL3','UWL1','ZL01','MAL1','CRL2'].includes(state.node.location)) focus(battle.location,'Tactical');
+    enemyRules.locationTactical(state);resolveDeaths(state);
+    if(!battle.exhaustedHits&&finishIfNeeded(state))return;
+    add([['next-round']]);
   }
-  if (battle.location.hp!==0 && ['BGL2','BGL3','UWL1','ZL01','MAL1','CRL2'].includes(state.node.location)) focus(battle.location,'Tactical');
-  enemyRules.locationTactical(state);
-  resolveDeaths(state);
-  delete battle.enemyTurn;
+}
+function endEnemyRound(state) {
+  delete state.combat.enemyTurn;
   if(!finishIfNeeded(state))nextRound(state);
 }
 function completeHeroTurn(state) {
@@ -938,7 +978,7 @@ function completeHeroTurn(state) {
     }
     actor.floating=0;
   }
-  if(!finishIfNeeded(state))enemyTurn(state);
+  if(state.combat.exhaustedHits||!finishIfNeeded(state))enemyTurn(state);
 }
 function endHeroTurn(state) {
   const battle=state.combat;
@@ -1046,9 +1086,11 @@ function useRelicLoss(state,index,offset) {
   require(relic?.loss,'This Energy has no loss action.');
   if (source.ready) activate(state,index,source);
   actor.energy.splice(offset,1);
+  (actor.energyLoss??=[]).push(source);
   combatMotion(state,'move','energy:'+index,'loss:'+index,[energyArt(source.id)]);
   recordUse(state,'relics',source.id,index,'lost');
   visual(state, `${relic.name} lost to activate its effect`, [energyArt(source.id)]);
+  if (!actor.energy.length&&finishIfNeeded(state))return;
   effects.start(state,{hero:index,relic:source.id},[...(relic.range===undefined?relic.loss:[['choose-target',relic.range,relic.loss]]),['finish']]);
 }
 function activateAbility(state,index,key) {
@@ -1062,7 +1104,7 @@ function activateAbility(state,index,key) {
 }
 const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,resolveDeaths,
-  finishIfNeeded,pushEnemy,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,commitPlay});
+  finishIfNeeded,pushEnemy,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,commitPlay,queueExhaustionLoss,enemyStage,endEnemyRound});
 
 function openMap(state) {
   state.phase = 'map';

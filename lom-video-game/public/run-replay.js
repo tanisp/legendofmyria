@@ -1,4 +1,4 @@
-import { availableNodes } from './engine.js?v=1.87';
+import { availableNodes } from './engine.js?v=1.89';
 import { cards, encounters, enemies, heroes, heroSlot, locations, relics } from './content.js?v=1.79';
 
 const outcomeLabel={victory:'Victory!',defeat:'Defeat',abandoned:'Adventure abandoned'};

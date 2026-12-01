@@ -99,7 +99,7 @@ function teammateViews(run,seat) {
     const actor=run.combat?.heroes[index];
     if (actor) return {
       hand:actor.hand.map(({id})=>({id})),
-      piles:Object.fromEntries(['draw','energyDeck','discard','loss'].map(pile=>[pile,actor[pile].length]))
+      piles:Object.fromEntries(['draw','energyDeck','discard','loss'].map(pile=>[pile,actor[pile].length+(pile==='loss'?(actor.energyLoss?.length??0):0)]))
     };
     return {deck:hero.deck.map(({id})=>({id})),energy:hero.energy,heroic:hero.heroic};
   });

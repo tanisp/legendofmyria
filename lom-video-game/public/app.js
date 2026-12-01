@@ -3,9 +3,9 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.88';
+import { patchNotes } from './patch-notes.js?v=1.89';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
-import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.87';
+import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.87';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.87';
@@ -15,7 +15,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.79';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.87';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.89';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -422,7 +422,7 @@ function top() {
     </div>
     ${battle?`<div class="phase-title">
       <h1 tabindex="-1">${escape(encounter.name)}</h1>
-      <p>${regions[encounter.region].name} · Round ${battle.round} · Hero Turn</p></div>`:
+      <p>${regions[encounter.region].name} · Round ${battle.round} · ${battle.enemyTurn?'Enemy Turn':'Hero Turn'}</p></div>`:
       reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
         <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':reward.picks[0].length===4?'Drag two top pairs and two bottom pairs to the center.':'Drag a top and bottom pair to the center.'}</p></div>`:
       formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
@@ -638,7 +638,7 @@ function resourceStrip(zone,label,cards,contents,{compact,hidden=false,minimum=1
   </section>`;
 }
 function entryArt(entry) {
-  return abilityArt(entry.id);
+  return entry.type?energyArt(entry.id,entry.upgraded):abilityArt(entry.id);
 }
 const abilitiesInPlay = actor => actor.played.filter(entry=>['Sustain','Sustain_Loss','Enhancement'].includes(describeCard(entry).subtype));
 const abilitySpent = entry => Boolean(entry.done && describeCard(entry).subtype.includes('Sustain') || supportsActivation(entry.id) && !entry.ready);
@@ -1014,12 +1014,13 @@ function combatBoard(battle,targets,boardOptions) {
     ${battle.location.intentions?.length?`<div class="board-intentions location-intentions">${actorIntentions(battle.location).join('')}</div>`:''}
   </div>`;
   const labels=ranges.map((range,index)=>`<span class="board-piece enemy-rank-label" style="${point(enemyRank(index))}">${range}</span>`).join('');
-  const pile=`<img class="board-piece intention-pile" style="${point(intentionPile)}" src="${gamePath('/assets/back/intention')}" alt="Intention deck">`;
+  const pile=`<img class="board-piece intention-pile" style="${point(intentionPile)}" src="${gamePath('/assets/back/intention')}" alt="Intention deck${battle.intentionDeck?' · '+battle.intentionDeck.length+' remaining':''}">`;
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
     heroPieces(battle,boardOptions.heroes)+labels+foes+sceneLocation+pile);
 }
 
+const pileEntries = (actor,id) => id==='loss'?[...actor.loss,...(actor.energyLoss??[])]:actor[id];
 const combatPiles = {
   draw:{label:'Deck',back:'main'}, energyDeck:{label:'Energy Deck',back:'energy'},
   discard:{label:'Discard'}, loss:{label:'Loss'}
@@ -1139,7 +1140,7 @@ function battlefield() {
             }).join('')}
           </div></div>
           <div class="piles" aria-label="Card piles">${Object.entries(combatPiles).map(([id,pile])=>button(
-            `${pile.back?`<img src="${gamePath(`/assets/back/${pile.back}`)}" alt="">`:''}${pile.label} · ${readOnly?teammate?.piles?.[id]??'—':actor[id].length}`,
+            `${pile.back?`<img src="${gamePath(`/assets/back/${pile.back}`)}" alt="">`:''}${pile.label} · ${readOnly?teammate?.piles?.[id]??'—':pileEntries(actor,id).length}`,
             'view-pile',{value:`${id}:${handIndex}`,css:'quiet'})).join('')}
             ${actor.played.length?`<button type="button" class="btn quiet in-play-preview-trigger" data-act="in-play-preview" data-party-hero="${handIndex}"
             aria-expanded="false" aria-controls="party-preview">In Play · ${actor.played.length}</button>`: ''}
@@ -1219,6 +1220,7 @@ function resultScreen() {
     <h1 tabindex="-1">${victory ? 'Victory!' : 'Defeat'}</h1>
     <p class="title-prose">${victory ? 'The Heart of Corruption has fallen.' : `Your journey ended at ${escape(encounters[state.node.encounter].name)}.`}</p>
     <p>${state.history.length} encounters cleared · ${elapsedRunTime()}</p>
+    ${!victory&&state.defeatReason?`<p>${escape(state.defeatReason)}.</p>`:''}
     <div class="title-actions">${button('Run Recap','run-recap')}${button('Main Menu ' + more, 'menu', {css:'primary',proceed:true})}</div>
   </div></div></main>`;
 }
@@ -1468,7 +1470,7 @@ function dialog() {
     body = deckGallery();
   } else if (panel === 'pile') {
     title = combatPiles[pileView].label;
-    const pile=state.combat.heroes[pileHero][pileView];
+    const pile=pileEntries(state.combat.heroes[pileHero],pileView);
     panelClass = 'large-dialog deck-panel sized-card-gallery';
     panelStyle = ` style="--gallery-columns:${galleryColumns(pile.length)}"`;
     body = makePileGallery(pile,pileView);
