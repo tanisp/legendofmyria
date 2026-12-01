@@ -1,7 +1,7 @@
-import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.65';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual } from './visual-events.js?v=1.65';
+import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.69';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual, combatMotion } from './visual-events.js?v=1.69';
 import { programs, stanceTriggers } from './effects-2027.js?v=1.60';
-import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.66';
+import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.69';
 
 export function createEffects(api) {
   const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, resolveDeaths,
@@ -126,6 +126,7 @@ export function createEffects(api) {
       if(resource==='focus'||resource==='mana') {
         if (actor[resource]<=0) return false;
         actor[resource]--;
+        combatMotion(state,'spend','hero:'+context.hero,null,[tokenArt(resource)]);
         recordConsumed(state,actor,resource);
         return true;
       }
@@ -210,6 +211,7 @@ export function createEffects(api) {
           context.lastCount=actor.hand.length;
           const moved = actor.hand.splice(0);
           actor[a].push(...moved);
+          combatMotion(state,'stack','hand:'+context.hero,a+':'+context.hero,moved.slice(0,3).map(card=>abilityArt(card.id)),context.hero);
           visual(state, `${heroes[hero.id].name} ${a==='loss'?'lost':'discarded'} ${moved.length} cards`, moved.map(card=>abilityArt(card.id)));
           break;
         }
@@ -231,7 +233,12 @@ export function createEffects(api) {
         if(a==='discard'&&entry.id==='TC06') {
           enterPlay(actor,entry);
           more(programs.TC06);
-        } else actor[a==='top'?'draw':a].push(entry);
+          combatMotion(state,'move','hand:'+context.hero,'played:'+context.hero,[abilityArt(entry.id)]);
+        } else {
+          const zone=a==='top'?'draw':a;
+          actor[zone].push(entry);
+          combatMotion(state,'move','hand:'+context.hero,zone+':'+context.hero,[abilityArt(entry.id)],context.hero);
+        }
         break;
       }
       case 'recover-lost-card': {
@@ -265,7 +272,10 @@ export function createEffects(api) {
         for(const who of nearby(state,context.hero,true)) start(state,{hero:who,effectName:effectSource(context)},[['hand','discard',a]]);
         break;
       case 'discard-drawn':
-        for(const entry of actor.hand.filter(e=>context.drawn?.includes(e.key)&&available(e,a))) actor.discard.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
+        for(const entry of actor.hand.filter(e=>context.drawn?.includes(e.key)&&available(e,a))) {
+          actor.discard.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
+          combatMotion(state,'move','hand:'+context.hero,'discard:'+context.hero,[abilityArt(entry.id)],context.hero);
+        }
         break;
       case 'optional-discard':
         if(actor.hand.length>=a) prompt('Discard '+a+' cards?', [['Discard '+a,['hand','discard',a],...b],['Skip']]);
@@ -279,6 +289,7 @@ export function createEffects(api) {
         const curses=actor.hand.filter(entry=>cards[entry.id].trait==='Curse');
         if(curses.length) gain(context.hero,'power',1);
         for(const entry of curses) actor.loss.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
+        if(curses.length) combatMotion(state,'stack','hand:'+context.hero,'loss:'+context.hero,[abilityArt('curse')]);
         break;
       }
       case 'play-energy': playEnergy(state,context.hero,1);break;
@@ -412,6 +423,7 @@ export function createEffects(api) {
         if(index>=0) {
           const [entry] = actor.played.splice(index,1);
           actor.loss.push(entry);
+          combatMotion(state,'move','played:'+context.hero,'loss:'+context.hero,[abilityArt(entry.id)]);
           visual(state, `${heroes[hero.id].name} lost a card`, [abilityArt(entry.id)]);
         }
         break;
@@ -533,7 +545,11 @@ export function createEffects(api) {
         break;
       case 'remove-energy': {
         const [source] = actor.energy.splice(a,1);
-        if (source) visual(state, `${source.name} lost`, [energyArt(source.id,source.upgraded)]);
+        if (source) {
+          const art=[energyArt(source.id,source.upgraded)];
+          combatMotion(state,'move','energy:'+context.hero,'loss:'+context.hero,art);
+          visual(state, `${source.name} lost`, art);
+        }
         break;
       }
       case 'hero-turn-start': api.heroTurnStart(state);break;

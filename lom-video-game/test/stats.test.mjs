@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability } from '../public/engine.js';
+import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { filterRuns, runDetail } from '../public/stats-view.js';
 
@@ -16,18 +16,25 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
     run=dispatch(run,{type,hero:0,...data},{allowDebug:true,elapsedMs});
   };
   const data=()=>run.stats.detail;
-  act('pick',{row:0,col:5}); act('pick',{row:1,col:2}); act('claim');
+  act('pick',{row:0,col:5}); act('pick',{row:1,col:2});
+  act('pick',{row:0,col:4}); act('pick',{row:1,col:5}); act('claim');
   const draft=data().drafts[0];
-  assert.equal(draft.pairs.flat().filter(pair=>pair.seat===0).length,2);
-  assert.equal(draft.pairs.flat().filter(pair=>pair.seat===null).length,10);
+  assert.equal(draft.pairs.flat().filter(pair=>pair.seat===0).length,4);
+  assert.equal(draft.pairs.flat().filter(pair=>pair.seat===null).length,8);
   act('resolve-reward',{task:0,option:'e-0'});
   act('resolve-reward',{task:0,option:'e-1'});
   assert.deepEqual(data().virtues[0].before,{type:'heroic',id:'reaver'});
   assert.deepEqual(data().virtues[0].after,{type:'heroic',id:'reaver',upgraded:true});
+  while (run.reward.tasks[0].length) {
+    const option=rewardOptions(run,0,run.reward.tasks[0][0])[0]?.key;
+    act('resolve-reward',{task:0,option});
+  }
   act('continue'); act('confirm-formation'); act('reveal-map');
   const node=availableNodes(run)[0];
   act('travel',{id:node.id},4000);
-  const play=run.combat.heroes[0].hand.find(card=>card.id==='strike'&&!playability(run,0,card));
+  const play={id:'strike',key:run.nextKey++};
+  run.combat.heroes[0].hand.push(play);
+  assert.equal(playability(run,0,play),'');
   const target=combatTargets(run,0,describeCard(play),play.id)[0];
   act('play',{key:play.key,target},6000);
   assert.equal(data().fights[0].cards.find(card=>card.id==='strike').played,1);

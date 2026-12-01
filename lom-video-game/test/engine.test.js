@@ -17,7 +17,7 @@ test('Debug reshuffles an unclaimed draft into the Main Deck without touching it
   const result = reroll(state);
   assert.deepEqual(result.reward.rows.map(row=>row.length),[6,6]);
   assert.notDeepEqual(result.reward.rows,state.reward.rows);
-  assert.deepEqual(result.reward.picks,[[null,null]]);
+  assert.deepEqual(result.reward.picks,[[null,null,null,null]]);
   assert.equal(result.reward.bonus,'Hone');
   assert.equal(result.phase,state.phase);
   assert.equal(result.depth,state.depth);
@@ -55,11 +55,12 @@ test('Alter and Refine protect both Core cards at every tier', () => {
 
 function draft(state, { confirmRanks = true } = {}) {
   for (let hero = 0; hero < state.party.length; hero++) {
-    for (const row of [0, 1]) {
-      const picks = state.reward.picks;
-      const value = state.reward.rows[row].findIndex((pair, index) =>
-        !picks.some(other => other[row] === index) && ['Improve', 'Add', 'Discover'].includes(pair.virtue));
-      const col = value < 0 ? state.reward.rows[row].findIndex((_, index) => !picks.some(other => other[row] === index)) : value;
+    for (let slot=0; slot<state.reward.picks[hero].length; slot++) {
+      const row=slot%2;
+      const taken=index=>state.reward.picks.some(picks=>picks.some((col,position)=>position%2===row&&col===index));
+      const value = state.reward.rows[row].findIndex((pair,index)=>
+        !taken(index) && ['Improve','Add','Discover'].includes(pair.virtue));
+      const col = value < 0 ? state.reward.rows[row].findIndex((_,index)=>!taken(index)) : value;
       state = dispatch(state, { type: 'pick', hero, row, col });
     }
   }
@@ -99,7 +100,7 @@ test('one to six players can draft and enter combat with the player-count setup'
   for (let count=1;count<=6;count++) {
     const setup=ids.slice(0,count).map((id,index)=>({id,mentor:count<=2?['pathfinder','lightbringer'][index]:undefined}));
     const initial=createRun(setup,242);
-    const tier=count===1?3:count<=3?2:1;
+    const tier=count<=3?2:1;
     assert.deepEqual(heroSlots(count),expected[count-1]);
     assert.equal(new Set(initial.party.map(hero=>heroSlot(initial.party,hero))).size,count);
     for (const hero of initial.party) {
@@ -267,7 +268,7 @@ test('new runs are deterministic and open on a six-column draft with a generated
   assert.deepEqual(state.route.map(row => row.length), [2, 3, 2, 1]);
   assert.equal(state.route.at(-1)[0].encounter, 'theheartofcorruption');
   assert.equal(state.party[0].heroic.length, 2);
-  assert.deepEqual(state.party[0].deck.slice(-2).map(card=>card.id),['RVa3','RVb3']);
+  assert.deepEqual(state.party[0].deck.slice(-2).map(card=>card.id),['RVa2','RVb2']);
   assert.equal(state.main.length+state.reward.rows.flat().length,160);
   assert.equal(mainDeck.length,160);
   assert.equal(state.relicDeck.length,36);
@@ -1120,4 +1121,69 @@ test('the updated Neverending Hallway takes card damage and loses 3 HP per Move'
   const updated = dispatch(old,{type:'hallway',hero:0});
   assert.equal(updated.combat.location.max,9);
   assert.equal(updated.combat.location.hp,5);
+});
+
+test('a solo opening draft adds four distinct pairs and later drafts use two', () => {
+  let state=createRun(solo,42);
+  const count=state.party[0].deck.length;
+  const pick=(row,col)=>{state=dispatch(state,{type:'pick',hero:0,row,col});};
+  pick(0,0);pick(1,1);pick(0,2);
+  assert.throws(()=>dispatch(state,{type:'claim'}),/Select every/);
+  pick(1,3);pick(0,0);pick(0,0);
+  state=dispatch(state,{type:'claim'});
+  assert.equal(state.reward.tasks[0].length,4);
+  assert.equal(state.party[0].deck.length,count+4);
+  assert.deepEqual(state.reward.rows.map(row=>row.filter(pair=>pair.taken).length),[2,2]);
+  state=dispatch(state,{type:'debug',hero:0,action:'jump-encounter',encounter:'hobgoblin'});
+  state=dispatch(state,{type:'debug',hero:0,action:'win'});
+  assert.deepEqual(state.reward.picks,[[null,null]]);
+});
+
+test('Moving Glacier spends health after its summon and Cessario heals before cursing every hero', () => {
+  let glacier=encounterFixture('movingglacier','CRL1');
+  const foe=glacier.combat.enemies.find(actor=>actor.kind==='CR07');
+  assert.equal(foe.hp,60);
+  assert.equal(enemies['CR07+'].hp,70);
+  const free=glacier.combat.enemies.filter(actor=>actor!==foe);
+  for (const actor of free) glacier=dispatch(glacier,{type:'debug',hero:0,action:'kill-enemy',target:actor.id});
+  glacier.combat.enemies.find(actor=>actor.id===foe.id).hp=49;
+  glacier.combat.enemies.forEach(actor=>actor.intentions=[]);
+  glacier=resolveChoices(dispatch(glacier,{type:'end'}));
+  assert.equal(glacier.combat.enemies.find(actor=>actor.id===foe.id).hp,44);
+  assert.equal(glacier.combat.enemies.filter(actor=>actor.kind==='CR04'&&!actor.dead).length,1);
+
+  let cessario=encounterFixture('cessariospiritwarden','UWL1',duo);
+  const boss=cessario.combat.enemies.find(actor=>actor.kind==='UW04');
+  boss.kind='UW04+';
+  boss.hp=72;
+  cessario.combat.enemies.forEach(actor=>actor.intentions=[]);
+  cessario=resolveChoices(dispatch(cessario,{type:'end'}));
+  assert.equal(cessario.combat.enemies.find(actor=>actor.id===boss.id).hp,80);
+  assert.deepEqual(cessario.combat.heroes.map(hero=>
+    [...hero.draw,...hero.hand,...hero.discard].filter(card=>card.id==='curse').length),[3,3]);
+});
+
+test('combat motion records card transfers, hit checks, token costs and the Intention cycle', () => {
+  let state=encounterFixture('thetwins','BGL2');
+  const enemy=state.combat.enemies[0];
+  const events=()=>state.combat.motionEvents;
+  const after=id=>events().filter(event=>event.id>id);
+  assert.ok(events().some(event=>event.mode==='shuffle-intention'));
+  assert.ok(events().some(event=>event.from==='intention-deck'&&event.to.startsWith('intention:')));
+  assert.ok(events().some(event=>event.from==='draw:0'&&event.to==='hand:0'));
+  state.combat.heroes[0].tokens.blind=1;
+  state.main=[];
+  state.mainDiscard=[{id:'TC04',hit:'Hit'}];
+  const serial=state.combat.motionSerial;
+  state=resolveChoices(play(state,'strike',{target:enemy.id}));
+  assert.ok(after(serial).some(event=>event.from==='hand:0'&&event.to==='played:0'));
+  assert.ok(after(serial).some(event=>event.mode==='spend'&&event.art[0]?.name==='blind'));
+  assert.ok(after(serial).some(event=>event.mode==='shuffle'&&event.to==='main:draw'));
+  assert.ok(after(serial).some(event=>event.mode==='check'&&event.art[0]?.image==='/assets/face/'+cards.TC04.face));
+  state.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
+  const end=state.combat.motionSerial;
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  assert.ok(after(end).some(event=>event.mode==='attack'&&event.to==='hero:0'));
+  assert.ok(after(end).some(event=>event.mode==='move'&&event.to==='intention-deck'));
+  assert.ok(after(end).some(event=>event.from==='played:0'&&event.to==='discard:0'));
 });

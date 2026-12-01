@@ -1,6 +1,6 @@
-import { enemies } from './content.js?v=1.65';
-import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js?v=1.65';
-import { recordEnemy } from './run-stats.js?v=1.66';
+import { enemies } from './content.js?v=1.69';
+import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js?v=1.69';
+import { recordEnemy } from './run-stats.js?v=1.69';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const hits = {
@@ -144,7 +144,7 @@ export function createEnemyRules(api) {
         else flip(state,foe);
         break;
       }
-      case 'UW04+': curse(state,'shuffle',3);break;
+      case 'UW04+': healFoe(state,foe,10);curse(state,'shuffle',3);break;
       case 'UW06': curse(state);break;
       case 'CR02': summon(state,'CR01');flip(state,foe);break;
       case 'CR02+': {
@@ -155,7 +155,10 @@ export function createEnemyRules(api) {
       }
       case 'CR03': curse(state);break;
       case 'CR05': case 'CR05+': addToken(state,foe,'strength',1);break;
-      case 'CR07': case 'CR07+': summon(state,'CR04',{count:Math.floor((foe.max-foe.hp)/10)});break;
+      case 'CR07': case 'CR07+':
+        summon(state,'CR04',{count:Math.floor((foe.max-foe.hp)/10)});
+        loseHP(state,foe,5);
+        break;
       case 'Z01':
         addToken(state,foe,'keen',2);
         active(battle).filter(enemy=>enemy.kind.startsWith('Z18')).forEach(enemy=>addToken(state,enemy,'tough',1));

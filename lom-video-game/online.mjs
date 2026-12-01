@@ -65,8 +65,11 @@ function project(run,seat,developer) {
     const privateArt=/(?: drew | returned .* to hand| put .* (?:on top|into their deck))/.test(event.label);
     return privateArt&&!event.label.startsWith(own+' ') ? {...event,art:[]} : event;
   });
+  const visibleMotion=events=>events?.map(event=>event.privateSeat!=null&&event.privateSeat!==seat?{...event,art:[]}:event);
+  if (view.lastCombatMotion) view.lastCombatMotion=visibleMotion(view.lastCombatMotion);
   if (view.combat) {
     const battle=view.combat;
+    battle.motionEvents=visibleMotion(battle.motionEvents);
     battle.heroes.forEach((hero,index)=>{
       if (index!==seat&&!developer) for (const zone of ['hand','draw','discard','loss','energyDeck']) delete hero[zone];
       if (index===seat && hero.draw && !developer) hero.draw.sort((a,b)=>a.id.localeCompare(b.id)||a.key-b.key);

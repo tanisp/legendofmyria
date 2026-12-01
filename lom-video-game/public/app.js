@@ -1,18 +1,19 @@
+import { captureCombatAnchors, playCombatMotion, stopCombatMotion } from './combat-motion.js?v=1.69';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.68';
+import { patchNotes } from './patch-notes.js?v=1.69';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
-import { debugPile } from './debug-rules.js?v=1.60';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.65';
+import { debugPile } from './debug-rules.js?v=1.69';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.69';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
-import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.65';
+import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.69';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.60';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.67';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.69';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -111,6 +112,7 @@ let popupEvent = null;
 const visualQueue = [];
 let visualTimer;
 let boardEvents=[];
+let pendingCombatMotion=null;
 let boardEventTimer;
 let pingMode=false;
 let activePing;
@@ -160,9 +162,9 @@ function proceedButton(text,action,command,disabled=false) {
 const more = '<span aria-hidden="true">→</span>';
 const heading = (title, subtitle = '', eyebrow = '') => `<div class="page-heading">${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}<h1 tabindex="-1">${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>`;
 const health = (hp, max = 10) => `<span class="health" aria-label="${hp} of ${max} HP"><i style="width:${100 * hp / max}%"></i><span>${hp} / ${max} HP</span></span>`;
-function tokens(actor) {
+function tokens(actor, iconsOnly=false) {
   return Object.entries(actor.tokens).filter(([, count]) => count > 0)
-    .map(([name, count]) => `<span class="chip token token-${name}" title="${name}"><img src="${gamePath(`/assets/token/${name}`)}" alt="">${count} ${name}</span>`).join('');
+    .map(([name, count]) => `<span class="chip token token-${name}" title="${count} ${name}"><img src="${gamePath(`/assets/token/${name}`)}" alt="${iconsOnly?name:''}">${count}${iconsOnly?'':' '+name}</span>`).join('');
 }
 
 function versionButton(menu = false, tooltip) {
@@ -385,7 +387,7 @@ function top() {
       <h1 tabindex="-1">${escape(encounter.name)}</h1>
       <p>${regions[encounter.region].name} · Round ${battle.round} · Hero Turn</p></div>`:
       reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
-        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':'Drag a top and bottom pair to the center.'}</p></div>`:
+        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':reward.picks[0].length===4?'Drag two top pairs and two bottom pairs to the center.':'Drag a top and bottom pair to the center.'}</p></div>`:
       formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
       screen==='stats'?'':`<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
@@ -482,10 +484,10 @@ function heroPieces(battle=null,heroOptions=new Map()) {
         data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${hero.hp} HP"
         ${effect?'':`aria-pressed="${index===activeHero}"`}>
         <img src="${gamePath(`/assets/hero-mat/${hero.id}`)}" alt="" draggable="false"><span class="mat-hp">${hero.hp}</span>
+        ${battle?`<span class="mat-tokens">${tokens(battle.heroes[index],true)}</span>`:''}
       </button>`:''}
       ${incoming?threatBadge(incoming,name,Boolean(hero)):''}
       ${canMove?button(hero?'Swap':'Move','move',{value:slot,css:'board-move',label:`${hero?'Swap into':'Move to'} ${name}`}):''}
-      ${battle&&hero?`<div class="mat-tokens">${tokens(battle.heroes[index])}</div>`:''}
     </div>`;
   }).join('');
 }
@@ -498,7 +500,7 @@ function tabletop(label, id, mat, pieces) {
 
 function rewardsBoard(draft) {
   const pieces=draft.rows.flatMap((row,r)=>row.map((pair,c)=>{
-    const owner=draft.picks.findIndex(picks=>picks[r]===c);
+    const owner=draft.picks.findIndex(picks=>picks.some((pick,index)=>index%2===r&&pick===c));
     const definition=describeCard(pair.card);
     const ownerName=owner>=0?heroes[state.party[owner].id].name:'';
     const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', claimed by '+ownerName:''}`;
@@ -524,7 +526,7 @@ function virtueArt(name) {
 }
 
 function rewardPairPreview(draft, row) {
-  const col = draft.picks[displayedHero()][row];
+  const col = draft.picks[displayedHero()].filter((_,index)=>index%2===row).findLast(pick=>pick!==null)??null;
   if (col===null) return '';
   const {card,virtue} = draft.rows[row][col];
   const side = row===0?'top':'bottom';
@@ -571,6 +573,12 @@ function visibleEvents() {
 const featuredEvents = new Set(['transform','relic','outcome']);
 function presentEvents(previous, reset=false) {
   if (reset) clearPopup();
+  const motion = state.combat?.motionEvents ?? (previous?.combat ? state.lastCombatMotion : []);
+  const serial = previous?.combat && previous.node?.id===state.node?.id ? previous.combat.motionSerial??0 : 0;
+  const unseen=motion?.filter(event=>event.id>serial)??[];
+  if (unseen.length && settings.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    pendingCombatMotion={events:unseen,before:captureCombatAnchors(unseen)};
+  }
   const events=visibleEvents().filter(event=>event.id>(previous?.visualSerial??0)&&event.phase===state.phase);
   if (!events.length) return;
   visualId=null;
@@ -736,7 +744,7 @@ function rewardScreen() {
       ${rewardPairPreview(draft,0)}${rewardsBoard(draft)}${rewardPairPreview(draft,1)}
     </div>
     <div class="reward-footer">
-      <span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${state.party.length*2} pairs selected</span>
+      <span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span>
       ${proceedButton('Claim Rewards '+more,'claim',{type:'claim'},!cooperative()&&!canClaimRewards(draft))}
     </div>
   </main>`;
@@ -844,16 +852,16 @@ function routeScreen() {
       ${proceedButton('Travel','travel',{type:'travel',id:proposal.id})}</div>`:''}</main>`;
 }
 
-function intentionCard(rank, damage) {
+function intentionCard(rank, damage, actor, index) {
   const item = intentionArt(rank);
   return button(`${artImage(item)}<small aria-hidden="true">${damage}</small>`, 'inspect-art', {
-    value:item.image, css:'intention-card', label:`${item.name} · ${damage} attack`
+    value:item.image, css:`intention-card intention-${CSS.escape(actor.id)}-${index} ${rank===state.party[displayedHero()].rank?'intention-threat':''}`, label:`${item.name} · ${damage} attack${rank===state.party[displayedHero()].rank?' · Targets your rank':''}`
   });
 }
 
 function actorIntentions(actor) {
   const attackValues = intentionAttackValues(state,actor);
-  return actor.intentions.map((rank,index)=>intentionCard(rank,attackValues[index]));
+  return actor.intentions.map((rank,index)=>intentionCard(rank,attackValues[index],actor,index));
 }
 
 function mobileIntentions(battle) {
@@ -885,7 +893,7 @@ function combatBoard(battle,targets,boardOptions) {
     return `<div data-card-target="${enemy.id}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
       <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'inspect'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
         aria-label="${escape((effect?'Choose ':targetable?'Target ':'Inspect ')+foe.name)}">
-        <img class="enemy-tray-art" src="${gamePath(`/assets/enemy-tray/${foe.face}${[265,266].includes(foe.face)?'?v=2':''}`)}" alt="">
+        <img class="enemy-tray-art" src="${gamePath(`/assets/enemy-tray/${foe.face}${[276,277].includes(foe.face)?'?v=1.69':[265,266,285,286].includes(foe.face)?'?v=2':''}`)}" alt="">
         <img class="enemy-card-art" src="${gamePath(faceURL(foe.face))}" alt="">
       </button>
       ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
@@ -922,7 +930,7 @@ function makePileGallery(pileCards, pile, lazy = false) {
     : {id:entry.id,item:entryArt(entry)});
   entries.sort((left,right)=>left.id.localeCompare(right.id,undefined,{numeric:true}));
   return entries.length ? `<div class="deck-grid pile-gallery" data-pile="${pile}">${entries.map(({id,item})=>
-    `<div class="pile-copy">${artButton(item,'deck-card',{lazy,label:`Inspect ${id} · ${item.name}`})}${pile==='shared'?'':`<code>${escape(id)}</code>`}</div>`
+    `<div class="pile-copy">${artButton(item,'deck-card',{lazy,label:`Inspect ${item.name}`})}</div>`
   ).join('')}</div>` : '<p class="sub">This pile is empty.</p>';
 }
 function pileGallery() {
@@ -1029,6 +1037,8 @@ function battlefield() {
           <div class="piles" aria-label="Card piles">${Object.entries(combatPiles).map(([id,pile])=>button(
             `${pile.back?`<img src="${gamePath(`/assets/back/${pile.back}`)}" alt="">`:''}${pile.label} · ${readOnly?teammate?.piles?.[id]??'—':actor[id].length}`,
             'view-pile',{value:`${id}:${handIndex}`,css:'quiet'})).join('')}
+            ${actor.played.length?`<button type="button" class="btn quiet in-play-preview-trigger" data-act="in-play-preview" data-party-hero="${handIndex}"
+            aria-expanded="false" aria-controls="party-preview">In Play · ${actor.played.length}</button>`: ''}
           </div>
         </div>
         <div class="hand-actions">
@@ -1079,8 +1089,6 @@ function battlefield() {
             }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`}
         </section>
         ${actor.played.length?`<section class="combat-resources play-area" style="${stripWeight(Math.min(3,inPlay.length))}" aria-label="In Play">
-          <h3><button type="button" class="in-play-preview-trigger" data-act="in-play-preview" data-party-hero="${handIndex}"
-            aria-expanded="false" aria-controls="party-preview">In Play · ${actor.played.length}</button></h3>
           <div class="resource-cards" data-combat-scroll="in-play">
             ${inPlay.map(entry=>{
               const item=entryArt(entry);
@@ -1312,7 +1320,7 @@ function dialog() {
     body = deckGallery();
   } else if (panel === 'pile') {
     title = combatPiles[pileView].label;
-    panelClass = 'large-dialog deck-panel';
+    panelClass = `large-dialog deck-panel compact-pile pile-size-${Math.min(8,state.combat.heroes[pileHero][pileView].length)}`;
     body = pileGallery();
   } else if (panel === 'shared-deck') {
     title = sharedDecks[sharedDeck].label;
@@ -1343,6 +1351,7 @@ function dialog() {
 }
 
 function render(options = {}) {
+  if (screen!=='run'||!settings.motion) stopCombatMotion();
   closePartyPreview();
   if (activeDrag) endBoardDrag();
   keyboardReward=null;
@@ -1424,6 +1433,11 @@ function render(options = {}) {
   for (const [key,scroll] of stripScroll) {
     const strip = root.querySelector(`[data-combat-scroll="${key}"]`);
     if (strip) strip.scrollLeft = scroll;
+  }
+  if (pendingCombatMotion) {
+    const {events,before}=pendingCombatMotion;
+    pendingCombatMotion=null;
+    playCombatMotion(events,before,captureCombatAnchors(events),gamePath);
   }
   const party = root.querySelector('.top-party .party-pills');
   const selectedHero = party?.querySelector('[aria-pressed="true"]');
@@ -1676,7 +1690,7 @@ function cycleHeroView(index) {
 function showRewardDrop(control) {
   const [row,col]=control.dataset.val.split(',').map(Number);
   const zone=root.querySelector('.reward-drop');
-  const deselect=state.reward.picks[activeHero][row]===col;
+  const deselect=state.reward.picks[activeHero].some((pick,index)=>index%2===row&&pick===col);
   zone.textContent=deselect?'Drag here to deselect':'Drag here to select';
   zone.setAttribute('aria-label',deselect?'Deselect this reward pair':'Select this reward pair');
   zone.hidden=false;
@@ -1869,8 +1883,10 @@ function positionPartyPreview(preview) {
   const member=partyPreviewAnchor(preview);
   if (!member) return;
   const anchor=member.getBoundingClientRect();
-  const above=preview.dataset.inPlay==='true';
-  preview.style.maxHeight=Math.max(0,(above?anchor.top:innerHeight-anchor.bottom)-8)+'px';
+  const belowSpace=innerHeight-anchor.bottom-8;
+  const aboveSpace=anchor.top-8;
+  const above=belowSpace<preview.scrollHeight&&aboveSpace>belowSpace;
+  preview.style.maxHeight=Math.max(0,above?aboveSpace:belowSpace)+'px';
   preview.style.top=(above?anchor.top-preview.offsetHeight:anchor.bottom)+'px';
   preview.style.left=Math.max(8,Math.min(anchor.left,innerWidth-preview.offsetWidth-8))+'px';
 }

@@ -10,7 +10,7 @@ export function heroSlotLabel(slots,slot) {
   return ranks[rank]+(slots[slot+1]===rank?' · Forward':slots[slot-1]===rank?' · Rear':'');
 }
 export const ranges = ['Short', 'Medium', 'Long'];
-export const faceURL = face => '/assets/face/' + face + ([265,266,329].includes(face)?'?v=2':'');
+export const faceURL = face => '/assets/face/' + face + ([276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
 export const virtues = {
   Add: 'Choose an extra card from the shared reveal.', Alter: 'Remove a non-Core card and draw a replacement.',
   Discover: 'Add a Relic to your Energy deck.', Hone: 'Replace one Basic Energy with a Relic.',
@@ -37,7 +37,11 @@ export const relics = Object.fromEntries(Object.entries(data.relics).map(([id, c
 export const relicDeck = data.relicDeck;
 export const enemies = {
   ...data.foes,
-  // The unleashed spirit has no HP, but remains an attacking enemy and occupies a slot.
+  CR07:{...data.foes.CR07,hp:60,tray:'001_Moving_Glacier_Front.png'},
+  'CR07+':{...data.foes['CR07+'],hp:70,tray:'002_Moving_Glacier_Back.png'},
+  UW04:{...data.foes.UW04,tray:'001_Cessario_Spirit_Warden_Front.png'},
+  'UW04+':{...data.foes['UW04+'],tray:'002_Cessario_Eternal_Warden_Back.png'},
+  // The unleashed spirit has no HP but can still attack.
   'UW03': {...data.foes.UW03, grey:true, immunity:['bleed','poison']},
   'UW03+': {...data.foes['UW03+'], hp:null},
   CR04: {...data.foes.CR04, grey:true, immunity:['bleed','poison']}

@@ -71,7 +71,7 @@ Find these components as you set up:
 
 | Players | Hero slots Back / Middle / Front | Starting Core tier | Strikes per hero | Heroic Energy per hero | Intentions |
 | ---: | :---: | :---: | ---: | ---: | --- |
-| 1 | 1 / 1 / 1 | III | 4 | 2 | Remove one card of each rank. |
+| 1 | 1 / 1 / 1 | II | 4 | 2 | Remove one card of each rank. |
 | 2 | 1 / 1 / 1 | II | 4 | 2 | Remove one card of each rank. |
 | 3 | 1 / 1 / 1 | II | 4 | 1 | Use all nine. |
 | 4 | 1 / 2 / 1 | I | 4 | 1 | Use all nine. |
@@ -203,8 +203,8 @@ After a victory:
 ### 7. Claim Rewards
 
 1. **Deal the display.** In each of the six columns, deal one Main Deck card face up into each inner space and one Virtue face up into each outer space. Each pair is one Main Deck card and its neighboring Virtue. [2027 Rewards board](<../TTS Assets/2027/TTS_Battlefield_Rewards.png>)
-2. **Mark your pairs.** Each hero marks **one top pair and one bottom pair**. You can pick from different columns. Each pair goes to one hero. The party decides together who gets each pair, with no fixed pick order. Rewards are mandatory.
-3. **Add cards, then resolve Virtues.** Once everyone has chosen, each hero adds both paired Main Deck cards to their ability deck. Then each hero resolves their two Virtues and the completed node’s region bonus in any order. Every hero gets the bonus printed on the **top half-hex**. During opening Rewards at Start, resolve the two chosen Virtues. See [§13](#13-rewards-travel-and-difficulty) for what each Virtue does.
+2. **Mark your pairs.** Each hero marks **one top pair and one bottom pair**. You can pick from different columns. In solo play, during your first Rewards, mark **two distinct top pairs and two distinct bottom pairs** and resolve all four pairs as normal. Each pair goes to one hero. The party decides together who gets each pair, with no fixed pick order. Rewards are mandatory.
+3. **Add cards, then resolve Virtues.** Once everyone has chosen, each hero adds the Main Deck card from each of their chosen pairs to their ability deck. Then each hero resolves one Virtue per chosen pair and the completed node’s region bonus, if any, in any order. Every hero gets the bonus printed on the **top half-hex**. During opening Rewards at Start, there is no region bonus. See [§13](#13-rewards-travel-and-difficulty) for what each Virtue does.
 4. **Clear the display.** Put unclaimed Main Deck cards from the pairs and any Add reveal into the Main Deck discard pile. Return all dealt Virtue cards to the Virtue Deck and take back your reward selectors.
 
 ![The Rewards display has six columns. Reaver marks the top pair in column 2, with Add, and the bottom pair in column 5, with Improve. Each selected pair includes one Main Deck card.](rulebook-diagrams/first-rewards.svg)
@@ -550,7 +550,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Refine | A Virtue that permanently removes a card from your deck. | [§13](#13-rewards-travel-and-difficulty) |
 | Region bonus | The bonus shown on the top half-hex of an encounter’s map node. During the following Rewards, each hero adds their chosen cards first, then resolves the bonus in any order with their other Virtues. | [§7](#7-claim-rewards), [§13](#13-rewards-travel-and-difficulty) |
 | Relic | An Energy card with an extra effect that occurs when played or when lost, as indicated on the card. You can lose an in-play Relic for its effect while it’s ready or spent. | [§10](#10-cards-zones-and-energy) |
-| Rewards | The procedure for improving decks. Each hero chooses a top pair and a bottom pair from six columns. | [§7](#7-claim-rewards), [§13](#13-rewards-travel-and-difficulty) |
+| Rewards | The procedure for improving decks. Each hero chooses a top pair and a bottom pair from six columns. Solo takes two of each in the first Rewards. | [§7](#7-claim-rewards), [§13](#13-rewards-travel-and-difficulty) |
 | Round | The sequence from round start through the shared Hero and Enemy Turns to round end. | [§4](#4-play-a-combat-round), [§5](#5-resolve-the-shared-enemy-turn), [§12](#12-timing-enemies-and-combat-outcomes) |
 
 #### S–Z

@@ -27,8 +27,8 @@ export function claimDraftStats(state) {
   if (!current) return;
   current.status='claimed';
   current.origins=state.reward.picks.map((picks,seat)=>{
-    picks.forEach((column,row)=>{ current.pairs[row][column].seat=seat; });
-    return ['pair','pair',...(current.bonus?['region']:[])];
+    picks.forEach((column,row)=>{ current.pairs[row%2][column].seat=seat; });
+    return [...picks.map(()=> 'pair'),...(current.bonus?['region']:[])];
   });
 }
 

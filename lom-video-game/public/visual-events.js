@@ -1,4 +1,4 @@
-import { cards, enemies, faceURL, heroes, locations, ranks, relics } from './content.js?v=1.65';
+import { cards, enemies, faceURL, heroes, locations, ranks, relics } from './content.js?v=1.69';
 
 export const abilityArt = id => {
   const card = cards[id];
@@ -24,3 +24,18 @@ export function visual(state, label, art, kind = 'action', anchor) {
   if (state.log[0]?.replace(/\.$/,'')!==label) state.log.unshift(label+'.');
   if (state.visualEvents.length > 80) state.visualEvents.shift();
 }
+
+// Presentation events never change combat resolution or enter the adventure log.
+export function combatMotion(state, mode, from, to, art=[], privateSeat=null) {
+  if (state.phase!=='combat'||!state.combat) return;
+  const battle=state.combat;
+  battle.motionSerial=(battle.motionSerial??0)+1;
+  const events=battle.motionEvents??=[];
+  events.push({id:battle.motionSerial,mode,from,to,art:art.filter(Boolean),privateSeat});
+  if (events.length>140) events.shift();
+}
+
+export const heroMotionAnchor = (state,actor) => {
+  const seat=state.combat?.heroes.indexOf(actor)??-1;
+  return seat>=0?'hero:'+seat:actor.id?'target:'+actor.id:null;
+};

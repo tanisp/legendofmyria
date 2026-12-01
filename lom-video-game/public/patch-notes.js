@@ -1,4 +1,10 @@
 export const patchNotes = [
+  {version:'1.69', notes:[
+    'Solo heroes start with tier II Core cards and draft two top and two bottom pairs in opening Rewards.',
+    'Updated Moving Glacier and Cessario from their new enemy cards.',
+    'Combat shows animated cards, attacks, Intentions, tokens, and Hit Checks.',
+    'In Play joins the pile controls. Pile menus are more compact, hero tokens are larger, and threats to the viewed rank are highlighted.'
+  ]},
   {version:'1.68', notes:['Local co-op enters a revealed encounter on selection without a Ready vote.']},
   {version:'1.67', notes:['Locations are immune to Poison and Bleed and show their other tokens beside the card.']},
   {version:'1.66', notes:[
