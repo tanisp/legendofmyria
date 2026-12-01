@@ -51,6 +51,7 @@ const frame = (point, pose, opacity, offset) => ({
 
 let layer;
 let outro;
+let defeatVeil;
 let availableAt=0;
 const staged=new Set();
 const stagedHP=new Map();
@@ -63,6 +64,9 @@ export function stopCombatMotion() {
   outro?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.remove();
   outro=null;
+  defeatVeil?.getAnimations().forEach(animation=>animation.cancel());
+  defeatVeil?.remove();
+  defeatVeil=null;
   layer?.remove();
   layer=null;
   availableAt=0;
@@ -114,6 +118,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       const artImage=start.anchor?.querySelector('.enemy-tray-art, .enemy-card-art');
       const item=artImage?{image:artImage.getAttribute('src')}:art[0];
       if (!item) continue;
+      const defeated=after.get(from)?.anchor;
+      if (defeated) defeated.style.visibility='hidden';
       const duration=delay+460;
       animate(item,[frame(a,'scale(1)',1,0),frame(a,'scale(1)',1,delay/duration),
         frame(a,'scale(.96)',0,1)],duration,0,'enemy-death',start.box.width,null,start.box.height);
@@ -124,7 +130,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       const change=art[0];
       if (!value||!change) continue;
       if (!stagedHP.has(value)) {
-        stagedHP.set(value,value.textContent);
+        stagedHP.set(value,value.textContent.replace(/^\d+/,String(finalHP.get(from).hp)));
         value.textContent=value.textContent.replace(/^\d+/,String(change.previous));
       }
       const label=document.createElement('span');
@@ -294,4 +300,27 @@ export function playCombatOutro(snapshot,destination,delay) {
     if (outro===veil) outro=null;
   };
   finish.finished.then(cleanup,cleanup);
+}
+
+export async function playDefeatTransition(battlefield,revealResult) {
+  const veil=document.createElement('div');
+  veil.className='motion-defeat-veil';
+  veil.setAttribute('aria-hidden','true');
+  document.body.append(veil);
+  defeatVeil=veil;
+  try {
+    const animations=[...battlefield.getAnimations({subtree:true}),...(layer?.getAnimations({subtree:true})??[])];
+    await Promise.allSettled(animations.filter(animation=>
+      (animation.pending||animation.playState==='running')&&Number.isFinite(animation.effect.getComputedTiming().endTime)
+    ).map(animation=>animation.finished));
+    if (!veil.isConnected) return;
+    const blackout=veil.animate([{opacity:0},{opacity:1,offset:.86},{opacity:1}],
+      {duration:1450,fill:'forwards',easing:'ease-in-out'});
+    await blackout.finished;
+    revealResult();
+    await veil.animate([{opacity:1},{opacity:0}],{duration:620,fill:'forwards',easing:'ease-out'}).finished;
+  } finally {
+    veil.remove();
+    if (defeatVeil===veil) defeatVeil=null;
+  }
 }

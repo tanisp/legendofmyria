@@ -1575,3 +1575,4 @@ body:has(.adventure-viewport) { overflow:hidden; }
   text-shadow:0 .08em .3em #120806;
 }
 @media (prefers-reduced-motion:reduce) { .motion-combat-outro { display:none; } }
+.motion-defeat-veil { position:fixed; inset:0; z-index:60; background:#000; opacity:0; }
