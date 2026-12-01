@@ -791,10 +791,13 @@ test('incoming damage totals attacks by rank without consuming tokens or changin
   assert.deepEqual(intentionAttackValues(state,first),[8,4]);
   assert.deepEqual(intentionAttackValues(state,second),[1,3]);
   assert.deepEqual(intentionAttackValues(state,state.combat.location),[3]);
-  assert.deepEqual(incomingDamage(state),[{attacks:2,damage:6},{attacks:2,damage:4},{attacks:1,damage:3}]);
+  assert.deepEqual(incomingDamage(state),[
+    {attacks:2,minDamage:1,damage:6},{attacks:2,minDamage:4,damage:4},{attacks:1,minDamage:3,damage:3}
+  ]);
   const [front,middle,back]=incomingDamage(state,{details:true,move:{hero:0,slot:1}});
   assert.equal(front.sources[0].blind,true);
   assert.equal(front.sources[1].blind,false);
+  assert.deepEqual(front.sources.map(({minDamage,damage})=>[minDamage,damage]),[[0,8],[4,4]]);
   assert.equal(middle.sources[0].block,true);
   assert.equal(middle.damage,2);
   assert.equal(back.sources[0].id,'location');
@@ -1372,8 +1375,28 @@ test('slot forecasts report hit odds separately from full damage',()=>{
     const move=incomingDamage(state,{details:true,move:{hero:0,slot:1}})[1];
     assert.equal(incomingDamage(state,{details:true})[1].damage,4);
     assert.equal(move.sources[0].chance,chance);
+    assert.equal(move.minDamage,chance===1?2:0);
     assert.equal(move.damage,2);
   }
+});
+
+test('a guaranteed attack sets the minimum unless a miss restores Stealth',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const [first,second]=state.combat.enemies;
+  for (const foe of [first,second]) {
+    foe.intentions=[0];
+    foe.tokens={};
+  }
+  const actor=state.combat.heroes[0];
+  actor.tokens={tough:2,stealth:1};
+  const forecast=()=>incomingDamage(state,{details:true})[0];
+  let {minDamage,damage,sources}=forecast();
+  assert.deepEqual([minDamage,damage],[1,2]);
+  assert.deepEqual(sources.map(source=>source.chance),[.5,1]);
+  actor.played.push({id:'LB10',done:false});
+  ({minDamage,damage,sources}=forecast());
+  assert.deepEqual([minDamage,damage],[0,2]);
+  assert.deepEqual([sources[1].chance,sources[1].maxChance],[.5,1]);
 });
 
 test('a lone enemy is selected automatically for effects and cannot be pushed',()=>{

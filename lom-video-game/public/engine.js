@@ -715,36 +715,59 @@ function damageOnHit(state,modified,strong,weak,defender) {
   return Math.max(0,final-(defender.tokens.tough??0));
 }
 
+function rememberDamage(outcomes,tokens,minDamage,damage) {
+  const key=['block','vulnerable','ward','stealth'].map(token=>tokens[token]??0).join(':');
+  const outcome=outcomes.get(key);
+  if (outcome) {
+    outcome.minDamage=Math.min(outcome.minDamage,minDamage);
+    outcome.damage=Math.max(outcome.damage,damage);
+  } else outcomes.set(key,{tokens,minDamage,damage});
+}
+
 export function incomingDamage(state, {details=false,move}={}) {
   const battle = state.combat;
   const slots = heroSlots(state.party.length);
-  const totals = slots.map(()=>details?{attacks:0,damage:0,sources:[]}:{attacks:0,damage:0});
+  const totals = slots.map(()=>details?{attacks:0,minDamage:0,damage:0,sources:[]}:{attacks:0,minDamage:0,damage:0});
   const occupants = slots.map((_,slot)=>state.party.findIndex(hero=>heroSlot(state.party,hero)===slot));
   if (move) {
     const from = occupants.indexOf(move.hero);
     [occupants[from],occupants[move.slot]]=[occupants[move.slot],occupants[from]];
   }
-  // Damage assumes the attacks land in order. Hit odds are shown separately.
-  const defenses=occupants.map(index=>state.party[index]?.hp>0?{tokens:{...battle.heroes[index].tokens}}:null);
+  const defenders=occupants.map(index=>state.party[index]?.hp>0?battle.heroes[index]:null);
+  const dodges=defenders.map(actor=>actor?.played.some(card=>card.id==='LB10'&&!card.done));
+  const defenses=defenders.map(actor=>[{tokens:{...actor?.tokens},minDamage:0,damage:0}]);
   const forecast = (attackRanks,actor,base,status) => {
     for (const [index,{power,strong,weak,blind}] of forecastAttacks(state,actor,base,attackRanks.length).entries()) {
       slots.forEach((rank,slot)=>{
         if (!attackRanks[index].includes(rank)) return;
         const total=totals[slot];
         total.attacks++;
-        const defender=defenses[slot];
-        const stealth=Boolean(defender&&take(state,defender,'stealth'));
-        const chance=blind&&stealth ? .16 : blind||stealth ? .5 : 1;
-        const attack=modifiedAttack(power,strong,weak);
-        const {block,vulnerable,tough=0}=defender?.tokens??{};
-        const damage=defender?damageOnHit(state,power,strong,weak,defender):attack;
-        if (defender&&(status==='curse'||negativeTokens.includes(status))&&!take(state,defender,'ward')&&status==='vulnerable') {
-          if (!take(state,defender,'block')) defender.tokens.vulnerable=(defender.tokens.vulnerable??0)+1;
+        const outcomes=new Map();
+        let minDamage=Infinity, damage=0, chance=1, maxChance=0, block=false;
+        for (const previous of defenses[slot]) {
+          const defender={tokens:{...previous.tokens}};
+          const stealth=take(state,defender,'stealth');
+          const odds=blind&&stealth ? .16 : blind||stealth ? .5 : 1;
+          chance=Math.min(chance,odds);
+          maxChance=Math.max(maxChance,odds);
+          if (odds<1) {
+            const missed={...defender.tokens};
+            if (dodges[slot]) missed.stealth=(missed.stealth??0)+1;
+            rememberDamage(outcomes,missed,previous.minDamage,previous.damage);
+            minDamage=0;
+          }
+          block||=defender.tokens.block>0;
+          const hit=damageOnHit(state,power,strong,weak,defender);
+          if (defenders[slot]&&(status==='curse'||negativeTokens.includes(status))&&!take(state,defender,'ward')&&status==='vulnerable') {
+            if (!take(state,defender,'block')) defender.tokens.vulnerable=(defender.tokens.vulnerable??0)+1;
+          }
+          rememberDamage(outcomes,defender.tokens,previous.minDamage+hit,previous.damage+hit);
+          minDamage=Math.min(minDamage,hit);
+          damage=Math.max(damage,hit);
         }
-        total.damage+=damage;
+        defenses[slot]=[...outcomes.values()];
         if (details) total.sources.push({
-          id:actor.id,name:actorArt(state,actor).name,blind,stealth,
-          block:Boolean(block),vulnerable:Boolean(vulnerable),tough,chance,damage
+          id:actor.id,name:actorArt(state,actor).name,blind,block,chance,maxChance,minDamage,damage
         });
       });
     }
@@ -753,6 +776,10 @@ export function incomingDamage(state, {details=false,move}={}) {
   const location = battle.location;
   if (location.hp>0 && state.node.location==='UWL3') forecast(location.intentions.map(rank=>[rank]),location,3,'curse');
   if (location.hp>0 && state.node.location==='CRL3') forecast([ranks.map((_,index)=>index)],location,1);
+  totals.forEach((total,slot)=>{
+    total.minDamage=Math.min(...defenses[slot].map(outcome=>outcome.minDamage));
+    total.damage=Math.max(...defenses[slot].map(outcome=>outcome.damage));
+  });
   return totals;
 }
 

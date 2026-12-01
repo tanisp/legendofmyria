@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.82';
+import { patchNotes } from './patch-notes.js?v=1.83';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -13,7 +13,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.79';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.82';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.83';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -480,13 +480,15 @@ function partyPills(current=activeHero,locked=false) {
   }).join('')}</div>`;
 }
 const hitPercent = chance => `${Math.round(chance*100)}%`;
+const damageRange = ({minDamage,damage}) => minDamage===damage?damage:`${minDamage}–${damage}`;
+const hitOdds = ({chance,maxChance}) => chance===maxChance?hitPercent(chance):`${hitPercent(chance)}–${hitPercent(maxChance)}`;
 function threatDamageLabel(threat) {
-  const odds=threat.sources.map(source=>source.chance);
-  const damage=`${threat.damage} damage`;
-  if (odds.every(chance=>chance===1)) return damage;
-  return odds.every(chance=>chance===odds[0])
-    ? `${damage} (${hitPercent(odds[0])})`
-    : `${damage} · Hit odds (${odds.map(hitPercent).join(', ')})`;
+  const odds=threat.sources.map(hitOdds);
+  const damage=`${damageRange(threat)} damage`;
+  if (threat.sources.every(source=>source.chance===1)) return damage;
+  return odds.every(oddsLabel=>oddsLabel===odds[0])
+    ? `${damage} (${odds[0]})`
+    : `${damage} · Hit odds (${odds.join(', ')})`;
 }
 function threatBadge(incoming,preview,slot,name,occupant,heroName) {
   const sources=[...new Set(incoming.sources.map(source=>source.id))];
@@ -494,9 +496,9 @@ function threatBadge(incoming,preview,slot,name,occupant,heroName) {
   const personal=preview?`<b class="rank-threat-personal">${escape(heroName)}: ${threatDamageLabel(preview)}</b>`:'';
   return `<button type="button" class="rank-threat" data-threat-sources="${escape(sources.join(' '))}"
     aria-label="${escape(name+' damage forecast')}" aria-describedby="rank-threat-${slot}">
-    <strong>${incoming.damage}</strong> DMG
-    <span class="rank-threat-detail" id="rank-threat-${slot}" role="tooltip"><b>${escape(heading)}: ${incoming.damage} damage</b>
-    ${incoming.sources.map(source=>`<span>${escape(source.name)}: ${source.damage}${source.chance<1?` (${hitPercent(source.chance)})`:''}</span>`).join('')||'<span>No attacks aimed here.</span>'}
+    <strong>${damageRange(incoming)}</strong> DMG
+    <span class="rank-threat-detail" id="rank-threat-${slot}" role="tooltip"><b>${escape(heading)}: ${damageRange(incoming)} damage</b>
+    ${incoming.sources.map(source=>`<span>${escape(source.name)}: ${damageRange(source)}${source.chance<1?` (${hitOdds(source)})`:''}</span>`).join('')||'<span>No attacks aimed here.</span>'}
     ${personal}</span>
   </button>`;
 }

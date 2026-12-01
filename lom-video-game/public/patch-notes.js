@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.83', notes:['Combat damage forecasts show the possible minimum and maximum while keeping hit odds in parentheses.']},
   {version:'1.82', notes:['Rank and movement previews show full damage if attacks land, with Blind and Stealth hit odds in parentheses.']},
   {version:'1.81', notes:[
     'The rank tooltip shows your personal damage forecast only for other slots.',
