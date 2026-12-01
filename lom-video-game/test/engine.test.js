@@ -1298,3 +1298,22 @@ test('condition highlights use the current fight and count Take Cover as a Tacti
   assert.equal(actor.focus,1);
   assert.equal(cardConditionReady(state,0,entry('strike')),false);
 });
+
+test('batch Energy activates ready cards without activation effects only',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  actor.floating=2;
+  actor.energy=[
+    {id:'reaver',type:'heroic',ready:true},
+    {id:'basic',ready:false},
+    {id:'R016',type:'relic',ready:true},
+    {id:'basic',ready:true},
+    {id:'R009',type:'relic',ready:true}
+  ];
+  const command={type:'activate-energy',hero:0};
+  const next=dispatch(state,command);
+  assert.equal(next.combat.heroes[0].floating,5);
+  assert.deepEqual(next.combat.heroes[0].energy.map(source=>source.ready),[false,false,true,false,false]);
+  assert.equal(next.combat.prompt,null);
+  assert.throws(()=>dispatch(next,command),/No ready Energy/);
+});

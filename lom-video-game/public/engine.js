@@ -924,6 +924,8 @@ export function playability(state,heroIndex,entry) {
   if(!combatTargets(state,heroIndex,definition,entry.id).length)return 'No target in range';
   return '';
 }
+export const canBatchActivate = source => source.ready&&!relics[source.id]?.activate;
+
 function activate(state,index,source,automatic=false) {
   source.ready=false;state.combat.heroes[index].floating++;
   recordAction(state,'Energy activations');
@@ -1203,6 +1205,12 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
           require(source?.ready,'That Energy is already spent.');
           note(state,`${heroes[state.party[index].id].name} activated ${source.name}.`);
           activate(state,index,source);
+        }else if(command.type==='activate-energy'){
+          const sources=actor.energy.filter(canBatchActivate);
+          require(sources.length,'No ready Energy without an activation effect.');
+          for(const source of sources) activate(state,index,source,true);
+          visual(state,`${heroes[state.party[index].id].name} activated ${sources.length} Energy`,
+            sources.map(source=>energyArt(source.id,source.upgraded)),'action','hero:'+index);
         }else if(command.type==='lose-relic')useRelicLoss(state,index,command.index);
         else if(command.type==='enhancement')activateAbility(state,index,command.key);
         else if(command.type==='downgrade'){

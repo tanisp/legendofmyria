@@ -1,4 +1,10 @@
 export const patchNotes = [
+  {version:'1.77', notes:[
+    'Click the hand heading or press H to toggle Energy visibility. Focus Hand is rebindable in Settings.',
+    'Click the Energy counter to activate ready Energy with no activation effect.',
+    'Crowded hands give Energy and In Play only enough space for their ready cards. Scroll to see sideways cards or expand a fully spent strip.',
+    'Combat uses the 2027 battlefield artwork for the current region.'
+  ]},
   {version:'1.76', notes:['Large enemy tokens stay inset over the left side of the artwork, clear of the rules text.']},
   {version:'1.75', notes:[
     'Hero tokens sit at mid-height. Smaller enemy tokens wrap after three rows and stay above the printed attack badges.'

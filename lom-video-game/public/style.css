@@ -1504,3 +1504,53 @@ body:has(.adventure-viewport) { overflow:hidden; }
 .resource-card.condition-ready:is(:hover,:has(:focus-visible)) .resource-inspect img {
   outline:2px solid #83e4c2; outline-offset:-2px; box-shadow:0 0 8px #83e4c266; border-radius:var(--card-radius);
 }
+
+.hand-status .hand-focus-btn {
+  min-height:0; padding:0 .2rem; border:1px solid transparent;
+  font:inherit; line-height:1.2; background:transparent; color:inherit;
+}
+.hand-status .hand-focus-btn:is(:hover,:focus-visible,[aria-pressed=true]) {
+  border-color:var(--control-edge); background:var(--control-hover);
+}
+.hand-actions .btn.energy-count {
+  min-height:0; padding:.08em .22em; border-color:#7da478; background:#263c2b; color:#eeffeb;
+}
+.hand-actions .btn.energy-count:disabled { opacity:1; cursor:default; }
+.hand-actions .btn.energy-count:is(:hover,:focus-visible):not(:disabled) { background:#3a5840; }
+.energy-area[hidden] { display:none; }
+
+.crowded-hand { --compact-face:clamp(74px,8vw,145px); }
+.crowded-hand .compact-resource {
+  --resource-width:calc(var(--ready-count) * (var(--compact-face) + .35rem) - .35rem + .85rem);
+  flex:0 0 min(var(--resource-width),30%);
+}
+.crowded-hand .compact-resource .resource-stack:not(.spent-stack) {
+  width:var(--compact-face); min-width:0;
+}
+.crowded-hand .resource-cards { overscroll-behavior-inline:contain; }
+.crowded-hand .compact-resource.spent-only {
+  --resource-width:calc(var(--compact-face) * 1.65);
+  grid-template-rows:auto minmax(0,1fr);
+}
+.crowded-hand .compact-resource.spent-collapsed {
+  --resource-width:4.35rem;
+  grid-template-rows:minmax(0,1fr);
+  align-items:center;
+}
+.spent-strip-toggle {
+  min-height:0; padding:.25rem .3rem; text-align:center; white-space:normal; font-size:.71rem;
+}
+@media (max-width:850px) and (orientation:portrait) {
+  .combat-cards:has(.energy-area[hidden]):has(.play-area) {
+    grid-template:"hand" minmax(0,1fr) "play" minmax(0,1fr) / minmax(0,1fr);
+  }
+  .combat-cards:has(.energy-area[hidden]):not(:has(.play-area)) {
+    grid-template:"hand" minmax(0,1fr) / minmax(0,1fr);
+  }
+  .crowded-hand .compact-resource {
+    width:min(var(--resource-width),100%); max-width:100%; justify-self:start;
+  }
+  .crowded-hand:not(:has(.combat-resources:not([hidden],.spent-collapsed))) {
+    grid-template-rows:minmax(0,1fr) auto;
+  }
+}

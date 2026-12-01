@@ -11,7 +11,7 @@ const guestCookie = 'myria_guest';
 const sessionLife = 30 * 24 * 60 * 60 * 1000;
 const terminal = new Set(['victory','defeat']);
 const globalActions = new Set(['reveal-map','campfire']);
-const seatActions = new Set(['pick','reveal-add','resolve-reward','formation-move','play','move','activate','enhancement','downgrade','lose-relic','hallway']);
+const seatActions = new Set(['pick','reveal-add','resolve-reward','formation-move','play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway']);
 const digest = value => createHash('sha256').update(value).digest('hex');
 const secret = () => randomBytes(24).toString('base64url');
 const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };

@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.76';
+import { patchNotes } from './patch-notes.js?v=1.77';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -13,7 +13,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.69';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.73';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.77';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -54,7 +54,7 @@ const usesReady=command=>cooperative()&&!(localParty()&&command.type==='travel')
 const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
 const spectating = () => inRoom()&&spectatedHero!==null;
 
-const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab'};
+const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H'};
 const minPreviewSize = 80;
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,...preferences} = savedSettings;
@@ -64,6 +64,11 @@ if (settings.proceedKey===settings.undoKey) Object.assign(settings,defaultKeys);
 if ([settings.proceedKey,settings.undoKey].includes(settings.cycleHeroKey)) {
   settings.cycleHeroKey=['X','C','V'].find(key=>![settings.proceedKey,settings.undoKey].includes(key));
 }
+const otherKeys=Object.keys(defaultKeys).filter(key=>key!=='handFocusKey').map(key=>settings[key]);
+if (otherKeys.includes(settings.handFocusKey)) settings.handFocusKey=['H','J','K','L','M'].find(key=>!otherKeys.includes(key));
+const narrowCombat = matchMedia('(max-width:1100px)');
+let handFocused = false;
+const expandedSpent = new Set();
 let rebindingKey = null;
 let pileView = null;
 let pileHero = 0;
@@ -596,6 +601,18 @@ function resourceOrder(items, isSpent, priority=()=>0) {
 function resourceWeight(cards) {
   return cards.reduce((width,card,index)=>width+(card.spent&&cards[index-1]?.spent?1/3:1),0);
 }
+function resourceStrip(zone,label,cards,contents,{compact,hidden=false,minimum=1}) {
+  const ready=cards.filter(card=>!card.spent).length;
+  const spentOnly=compact&&!ready&&cards.length>0;
+  const collapsed=spentOnly&&!expandedSpent.has(zone);
+  const toggle=spentOnly?button(collapsed?`Spent ${label}`:'Hide spent','toggle-spent',{
+    value:zone,css:'quiet spent-strip-toggle',pressed:!collapsed, label:collapsed?`Show spent ${label} cards`:`Hide spent ${label} cards`
+  }):'';
+  return `<section class="combat-resources ${zone}-area${compact?' compact-resource':''}${spentOnly?' spent-only':''}${collapsed?' spent-collapsed':''}"
+    aria-label="${label}" ${hidden?'hidden':''} style="${stripWeight(Math.min(zone==='play'?3:Infinity,Math.max(resourceWeight(cards),minimum)))};--ready-count:${ready}">
+    ${toggle}${collapsed?'':contents}
+  </section>`;
+}
 function entryArt(entry) {
   return abilityArt(entry.id);
 }
@@ -958,7 +975,8 @@ function combatBoard(battle,targets,boardOptions) {
   </div>`;
   const labels=ranges.map((range,index)=>`<span class="board-piece enemy-rank-label" style="${point(enemyRank(index))}">${range}</span>`).join('');
   const pile=`<img class="board-piece intention-pile" style="${point(intentionPile)}" src="${gamePath('/assets/back/intention')}" alt="Intention deck">`;
-  return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle','./art/boards/battlefield.jpg',
+  const region=encounters[state.node.encounter].region;
+  return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
     heroPieces(battle,boardOptions.heroes)+labels+foes+sceneLocation+pile);
 }
 
@@ -1059,6 +1077,8 @@ function battlefield() {
   const location=locations[state.node.location];
   const inPlay = resourceOrder(abilitiesInPlay(actor),abilitySpent);
   const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
+  const crowded=actor.hand.length>=(narrowCombat.matches?5:7);
+  const batchDisabled=Boolean(battle.prompt)||waitingOnChoice()||isReady()||!actor.energy.some(canBatchActivate);
   const maxEnergy = energyLeft(actor);
   const energyCount = `${actor.floating}/${maxEnergy}`;
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
@@ -1069,7 +1089,10 @@ function battlefield() {
     <section class="hand-area">
       <div class="hand-head">
         <div class="hand-info">
-          <div class="hand-status"><h2>${heroes[hero.id].name}’s Hand</h2><div class="trackers">
+          <div class="hand-status"><h2>${button(heroes[hero.id].name+'’s Hand','hand-focus',{
+            css:'quiet hand-focus-btn',pressed:handFocused,keyshortcuts:settings.handFocusKey,
+            nativeTitle:`Toggle hand focus (${settings.handFocusKey})`
+          })}</h2><div class="trackers">
             ${[['focus','Focus'],['mana','Mana']].map(([id,name])=>{
               const label=`${name} ${actor[id]}`;
               return `<span class="tracker-token" role="img" aria-label="${label}" aria-description="${escape(tokenRules[id])}" title="${escape(tokenHelp(id,actor[id]))}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${actor[id]}</b></span>`;
@@ -1085,14 +1108,17 @@ function battlefield() {
         <div class="hand-actions">
           ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
             button('Spend Move','hallway',{disabled:Boolean(battle.prompt),label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}
-          <span class="energy-count" role="img" aria-label="${energyLabel}" title="${energyLabel}">${energyCount}</span>
+          ${readOnly?`<span class="energy-count" role="img" aria-label="${energyLabel}">${energyCount}</span>`:button(energyCount,'activate-energy',{
+            css:'energy-count',label:`Activate ready Energy without activation effects. ${energyLabel}`,
+            nativeTitle:`${energyLabel}. Click to activate all ready Energy without activation effects.`,disabled:batchDisabled
+          })}
           ${!readOnly?proceedButton(`End Hero Turn <kbd>${escape(settings.proceedKey)}</kbd>`,'end',
             {type:'end'},Boolean(battle.prompt)||waitingOnChoice()):''}
         </div>
       </div>
       ${definition && targets[0]!==null && !battle.prompt ? `<div class="target-bar"><span>Choose a highlighted target</span>
         ${button('Cancel','cancel')}</div>` : ''}
-      <div class="combat-cards ${actor.hand.length<=2?'small-hand':''}">
+      <div class="combat-cards ${actor.hand.length<=2?'small-hand':''} ${crowded?'crowded-hand':''}">
         <div class="hand" style="${stripWeight(actor.hand.length)}" data-combat-scroll="hand" aria-label="Ability cards">${actor.hand.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
           if (readOnly) return `<div class="card-stack" ${handSlot}>${artButton(entryArt(entry))}</div>`;
@@ -1115,8 +1141,7 @@ function battlefield() {
             ${why?`<span class="play-block-reason" aria-hidden="true">${escape(why)}</span>`:''}
             ${xControl?`<div class="hand-card-tools">${xControl}</div>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
-        <section class="combat-resources energy-area" aria-label="Energy" style="${stripWeight(Math.max(resourceWeight(energy),energyPrompt?4:1))}">
-          ${energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources">
+        ${resourceStrip('energy','Energy',energy,energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources">
             ${energy.map(({entry:source,index,spent},position) => {
               const relic = relics[source.id];
               const item = energyArt(source.id,source.upgraded);
@@ -1129,10 +1154,9 @@ function battlefield() {
               return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
                 spent,activation:ready?{type:'activate',index}:null,bottomAction
               })}</div>`;
-            }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`}
-        </section>
-        ${inPlay.length?`<section class="combat-resources play-area" style="${stripWeight(Math.min(3,resourceWeight(inPlay)))}" aria-label="In Play">
-          <div class="resource-cards" data-combat-scroll="in-play">
+            }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`,
+          {compact:crowded&&!energyPrompt&&energy.length>0,hidden:handFocused&&!energyPrompt,minimum:energyPrompt?4:1})}
+        ${inPlay.length?resourceStrip('play','In Play',inPlay,`<div class="resource-cards" data-combat-scroll="in-play">
             ${inPlay.map(({entry,spent},position)=>{
               const item=entryArt(entry);
               const canActivate=supportsActivation(entry.id);
@@ -1142,8 +1166,7 @@ function battlefield() {
                 condition:ready&&cardConditionReady(state,handIndex,entry,true)
               })}</div>`;
             }).join('')}
-          </div>
-        </section>`:''}
+          </div>`,{compact:crowded}):''}
       </div>
     </section>
   </main>`;
@@ -1347,7 +1370,7 @@ function dialog() {
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
-        ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes']].map(([name,label])=>`<div class="setting"><span>${label}</span>
+        ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Focus Hand']].map(([name,label])=>`<div class="setting"><span>${label}</span>
           <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
             'rebind-key',{value:name,label:`Change ${label} keybind`})}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
@@ -1458,7 +1481,7 @@ function render(options = {}) {
     <div id="card-preview" popover="manual" role="dialog" aria-label="Inspect card"><img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span></div>`;
   root.toggleAttribute('data-spectating',spectating());
   if (spectating()) {
-    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger), main select, main input')) control.disabled=true;
+    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle), main select, main input')) control.disabled=true;
   }
   const popupLayer = root.querySelector('[data-event-popup]');
   syncRunClock();
@@ -1703,6 +1726,11 @@ function resourceActivation(control) {
   const type = control.dataset.dragActivate;
   const resource = Number(control.dataset.resource);
   return type==='activate'?{type,hero:activeHero,index:resource}:{type,hero:activeHero,key:resource};
+}
+
+function toggleHandFocus() {
+  handFocused=!handFocused;
+  render();
 }
 
 function persistSettings() {
@@ -2035,6 +2063,9 @@ root.addEventListener('pointerleave',()=>{
     displayCardPreview(previewOrigin);
   }
 });
+narrowCombat.addEventListener('change',()=>{
+  if (screen==='run'&&state.phase==='combat'&&!activeDrag) render();
+});
 window.addEventListener('resize',()=>{
   const preview=root.querySelector('#card-preview:popover-open');
   if (preview) positionCardPreview(preview);
@@ -2172,6 +2203,12 @@ root.addEventListener('click', event => {
   const { act, val } = control.dataset;
   error = '';
   try {
+    if (act==='hand-focus') return toggleHandFocus();
+    if (act==='toggle-spent') {
+      if (expandedSpent.has(val)) expandedSpent.delete(val);
+      else expandedSpent.add(val);
+      return render();
+    }
     if (act==='in-play-preview') return openPartyPreview(control,true,event.detail===0);
     if (act==='party-preview') return openPartyPreview(control.closest('[data-party-hero]'),true,event.detail===0);
     if (act==='close-party-preview') return closePartyPreview(true);
@@ -2371,6 +2408,8 @@ root.addEventListener('click', event => {
         try { recordOfflineRun(state,terminalRun(state)?state.phase:'abandoned'); } catch {}
       }
       state = next;
+      handFocused=false;
+      expandedSpent.clear();
       localVotes={ready:[],travel:null};
       state.startedAt = Date.now();
       state.elapsedMs = 0;
@@ -2433,6 +2472,7 @@ root.addEventListener('click', event => {
     if (act === 'confirm-formation') return apply({type:'confirm-formation'});
     if (act === 'travel') return apply({type:'travel',id:val});
     if (act === 'move') { selectedCard = null; return apply({type:'move',hero:activeHero,slot:Number(val)}); }
+    if (act==='activate-energy') return apply({type:act,hero:activeHero});
     if (['lose-relic','downgrade'].includes(act)) return apply({type:act,hero:activeHero,index:Number(val)});
     if (act === 'hallway') return apply({type:act,hero:activeHero});
     if (act === 'effect') return apply({type:'choose-effect',option:Number(val)});
@@ -2576,7 +2616,7 @@ root.addEventListener('lostpointercapture',event=>{
   if (event.target===root && activeDrag?.pointer===event.pointerId) endBoardDrag();
 });
 root.addEventListener('click',event=>{
-  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger')) {
+  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle')) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
@@ -2682,6 +2722,11 @@ document.addEventListener('keydown',event=>{
     if (!event.repeat) cycleHeroView((displayedHero()+1)%state.party.length);
     return;
   }
+  if (!panel&&screen==='run'&&state.phase==='combat'&&key===settings.handFocusKey.toLowerCase()) {
+    event.preventDefault();
+    if (!event.repeat) toggleHandFocus();
+    return;
+  }
   if (spectating()&&!panel) {
     if (key==='escape') {
       event.preventDefault();
@@ -2725,6 +2770,7 @@ document.addEventListener('keydown',event=>{
     return;
   }
   if (key===settings.proceedKey.toLowerCase()) {
+    if (key==='enter'&&event.target.closest('.hand-focus-btn,.energy-count,.spent-strip-toggle')) return;
     const surface=panel?root.querySelector('#panel'):root;
     const focusedCount=screen==='players'&&!panel?event.target.closest('[data-act="player-count"]'):null;
     const next=(focusedCount?.getAttribute('aria-pressed')==='false'?focusedCount:null)??surface?.querySelector('[data-proceed]:not(:disabled)');
