@@ -743,6 +743,12 @@ body:has(.combat-viewport) { overflow:hidden; }
 .choice-source { display:block; margin-bottom:.18rem; color:var(--accent-light); font-size:.78em; }
 .choice-cards:has(.choice-art) .choice-action { flex:1 0 5rem; }
 .choice-cards .art-button { flex:none; width:clamp(var(--card-min-width),69cqh,155px); grid-template-rows:minmax(0,1fr); }
+.choice-cards:has(.choice-token):not(:has(.choice-art)) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,4.75rem),1fr));
+  grid-auto-rows:minmax(64px,1fr);
+}
+.combat-choice .choice-token { display:grid; place-content:center; justify-items:center; gap:.22rem; }
+.choice-token img { width:clamp(26px,4vw,58px); max-width:100%; aspect-ratio:1; object-fit:contain; }
 
 @media (max-width:700px) {
   .top-inner { min-height:40px; }

@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.96';
+import { patchNotes } from './patch-notes.js?v=1.97';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.93';
@@ -826,7 +826,8 @@ function promptArt(battle, steps) {
       if (target) return actorArt(state,target);
     }
     if (op==='set'&&a==='ally'&&state.party[b]) return actorArt(state,state.party[b]);
-    if (op==='gain'||op==='pay') return tokenArt(a);
+    if (['gain','pay','apply'].includes(op)&&Object.hasOwn(tokenRules,a)) return tokenArt(a);
+    if (op==='choose-target'&&b?.[0]?.[0]==='apply'&&Object.hasOwn(tokenRules,b[0][1])) return tokenArt(b[0][1]);
   }
   return null;
 }
@@ -1097,7 +1098,11 @@ function choiceOverlay(battle,handOptions,boardOptions) {
   const options=battle.prompt.choices.map(([label,...steps],index)=>{
     if (direct.has(index)) return '';
     const item=promptArt(battle,steps);
-    if (item && !item.image.startsWith('/assets/token/')) return artButton(item,'effect',{value:index,label,css:'choice-art'});
+    if (item?.image.startsWith('/assets/token/')) {
+      const name=label.charAt(0).toUpperCase()+label.slice(1);
+      return button(`${artImage(item)}<span>${escape(name)}</span>`,'effect',{value:index,css:'primary choice-action choice-token'});
+    }
+    if (item) return artButton(item,'effect',{value:index,label,css:'choice-art'});
     return button(escape(label),'effect',{value:index,css:'primary choice-action'});
   }).join('');
   return `<section class="combat-choice" aria-label="Card choice">
