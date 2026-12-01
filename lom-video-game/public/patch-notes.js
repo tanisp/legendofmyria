@@ -1,4 +1,8 @@
 export const patchNotes = [
+  {version:'1.87', notes:[
+    'Run recaps open a read-only replay with Back, Forward, arrow keys, and a step slider.',
+    'New offline and online runs record decisions. Stats & History can open a single-run JSON export. Older unrecorded runs show a recap timeline.'
+  ]},
   {version:'1.86', notes:[
     'Gained Curses go to the receiving hero’s ability discard pile unless the effect specifies a different destination.',
     'Three to six players use nine Intentions, with three of each rank.',

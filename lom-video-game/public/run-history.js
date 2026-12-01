@@ -1,4 +1,5 @@
 import { cards, encounters, heroes, relics } from './content.js?v=1.60';
+import { replayForSeat } from './run-replay.js?v=1.87';
 
 export function parseSeed(value) {
   const seed = String(value ?? '').trim();
@@ -9,7 +10,7 @@ export function parseSeed(value) {
   return Number(seed);
 }
 
-export function summarizeRun(run, mode, outcome=run.phase, seat=null) {
+export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeReplay=true}={}) {
   const route = new Map(run.route.flat().map(node=>[node.id,node.encounter]));
   const finishedAt = run.finishedAt ?? Date.now();
   return {
@@ -30,6 +31,7 @@ export function summarizeRun(run, mode, outcome=run.phase, seat=null) {
       }:{})
     })),
     ...(run.stats?.detail?{detail:historyDetail(run,seat)}:{}),
+    ...(run.replay?{replayAvailable:true,...(includeReplay?{replay:replayForSeat(run.replay,seat)}:{})}:{}),
     rewards:run.log.filter(line=>/ claimed .+ and | resolved /.test(line)).reverse()
   };
 }

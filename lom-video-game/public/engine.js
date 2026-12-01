@@ -31,6 +31,7 @@ export function restoreLocationHealth(state) {
 const heroHP = 10;
 const curseDeckSize = 30;
 const curseZones = ['draw','hand','discard','played','loss'];
+const withoutReplay = ({replay,...gameplay}) => gameplay;
 const starter = ['defend', 'defend', 'mend', 'dash'];
 const copies = (items, count) => Array.from({ length: count }, () => items).flat();
 const choice = (items, index) => Number.isInteger(index) && index >= 0 && index < items.length;
@@ -1107,7 +1108,7 @@ function killEnemies(state, target) {
 
 // Resolve against a copy without consuming hidden draws or making choices on the player's behalf.
 export function forecastCard(state, command) {
-  const simulated = structuredClone(state);
+  const simulated = structuredClone(withoutReplay(state));
   const forecast = {check:false,changes:[],damage:new Map(),activations:[]};
   forecasts.set(simulated,forecast);
   restoreLocationHealth(simulated);
@@ -1169,7 +1170,8 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     restored.elapsedMs=elapsedMs??previous.elapsedMs;
     return restored;
   }
-  const state = structuredClone(previous);
+  const gameplay = withoutReplay(previous);
+  const state = structuredClone(gameplay);
   if (!state.combat?.prompt?.cancelable) delete state.cardCheckpoint;
   if (elapsedMs!==undefined) state.elapsedMs=elapsedMs;
   restoreLocationHealth(state);
@@ -1250,7 +1252,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     }
     else {
       require(!state.combat.prompt,'Resolve the current card choice first.');
-      if (['play','activate','enhancement','lose-relic'].includes(command.type)) state.cardCheckpoint=structuredClone(previous);
+      if (['play','activate','enhancement','lose-relic'].includes(command.type)) state.cardCheckpoint=structuredClone(gameplay);
       if(command.type==='play')playCard(state,command);
       else if(command.type==='end')endHeroTurn(state);
       else {

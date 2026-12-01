@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { createRun, dispatch, curseCardsRemaining, restoreLocationHealth, canReady, isProceed, readinessVote } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, parseSeed, summarizeRun } from './public/run-history.js';
+import { recordDecision, startReplay } from './public/run-replay.js';
 import { patchNotes } from './public/patch-notes.js';
 
 const cookieName = 'myria_session';
@@ -36,7 +37,8 @@ async function readBody(request) {
 
 function project(run,seat,developer) {
   if (!run) return null;
-  const view=structuredClone(run);
+  const {replay,...gameplay}=run;
+  const view=structuredClone(gameplay);
   restoreLocationHealth(view);
   if (!terminal.has(run.phase)) delete view.seed;
   if (view.stats?.detail) {
@@ -292,11 +294,13 @@ export function createOnlineService({directory,origin,developers='',developerPas
       }
     };
   }
-  function runHistory(user,offset) {
+  function runHistory(user,offset,id) {
     const results=[];
     const add=(run,seats)=>{
       const seat=seats.findIndex(player=>player.user===user);
-      if (seat!==-1 && terminal.has(run?.phase)) results.push(summarizeRun(run,'online',run.phase,seat));
+      if (seat!==-1 && terminal.has(run?.phase) && (!id||id===`${run.seed}:${run.startedAt??run.finishedAt}`)) {
+        results.push(summarizeRun(run,'online',run.phase,seat,{includeReplay:Boolean(id)}));
+      }
     };
     for (const room of Object.values(data.rooms)) add(room.run,room.seats);
     const completed=resolve(directory,'completed');
@@ -306,6 +310,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       add(archive.run,archive.players);
     }
     results.sort((a,b)=>b.finishedAt-a.finishedAt||a.id.localeCompare(b.id));
+    if (id) return {run:results[0]??null};
     return {runs:results.slice(offset,offset+50),next:results.length>offset+50?offset+50:null};
   }
   function ping(room,seat,target) {
@@ -357,10 +362,14 @@ export function createOnlineService({directory,origin,developers='',developerPas
       else if (!isProceed(input)) ready=ready.filter(index=>index!==seat);
       if (type==='undo') room.previous=null;
       else {
-        room.previous=structuredClone(state);
+        const {replay,...gameplay}=state;
+        room.previous=structuredClone(gameplay);
       }
       if (terminal.has(next.phase)&&!next.finishedAt) next.finishedAt=Date.now();
+      recordDecision(state,next,input,seat,{ready});
       room.run=next;
+    } else if (isProceed(input)) {
+      recordDecision(state,state,{type:'ready',ready:ready.includes(seat)},seat,{ready});
     }
     room.ready=ready;
     room.travelProposal=ready.length?travel:null;
@@ -528,9 +537,12 @@ export function createOnlineService({directory,origin,developers='',developerPas
             room.run=createRun(room.seats,seed??randomBytes(4).readUInt32LE(),patchNotes[0].version);
             room.run.elapsedMs=0;
             room.run.startedAt=Date.now();
+            startReplay(room.run);
             room.capacity=room.seats.length;
           } else {
-            const candidate=structuredClone(room);
+            const {replay,...gameplay}=room.run??{};
+            const candidate=structuredClone({...room,run:room.run?gameplay:room.run});
+            if (replay) candidate.run.replay=replay;
             try { act(candidate,seat,isDeveloper(member),payload.command); }
             catch (error) { if (error.status) throw error; fail(400,error.message); }
             Object.assign(room,candidate);
@@ -547,7 +559,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       if (path==='/history') {
         const offset=Number(url.searchParams.get('offset')??0);
         check(Number.isSafeInteger(offset)&&offset>=0,400,'Invalid history offset.');
-        return send(200,member?runHistory(member.user,offset):{runs:[],next:null});
+        const id=url.searchParams.get('run');
+        return send(200,member?runHistory(member.user,offset,id):id?{run:null}:{runs:[],next:null});
       }
       if (path==='/accounts') {
         check(login,401,'Sign in to manage your account.');

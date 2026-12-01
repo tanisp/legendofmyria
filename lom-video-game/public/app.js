@@ -3,17 +3,19 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.86';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
+import { patchNotes } from './patch-notes.js?v=1.87';
+import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
+import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.87';
+import { replayView } from './replay-view.js?v=1.87';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.87';
 import { debugPile } from './debug-rules.js?v=1.69';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.79';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.79';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.86';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.87';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -85,6 +87,8 @@ let historyRequest=0;
 let historyTab='runs';
 let selectedRun=null;
 let currentRunRecap=null;
+let runReplay=null;
+let replayStep=0;
 let statsOrder={sortKind:'',sort:'',ascending:false};
 let statsFilter={sample:'all'};
 let setupSeat = 0;
@@ -1253,7 +1257,7 @@ function recap(entry) {
 }
 
 function historyRuns() {
-  const records=new Map([...savedRuns(),...localRuns,...remoteRuns,...(currentRunRecap?[currentRunRecap]:[])]
+  const records=new Map([...(currentRunRecap?[currentRunRecap]:[]),...savedRuns(),...localRuns,...remoteRuns]
     .map(run=>[run.mode+':'+run.id,run]));
   return [...records.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
 }
@@ -1308,13 +1312,54 @@ async function openStatsHistory({keepSelection=false,fromResult=false}={}) {
   render();
 }
 
-function exportStats() {
+async function onlineReplay(run) {
+  if (run.mode==='online'&&run.replayAvailable&&!run.replay) {
+    return (await onlineRequest('history?run='+encodeURIComponent(run.id))).run??run;
+  }
+  return run;
+}
+
+function showRunReplay(run,replay=playback(run)) {
+  runReplay={run,replay};
+  replayStep=0;
+  screen='replay';
+  panel=null;
+  render({focusHeading:true});
+}
+
+function moveReplay(step) {
+  const bounded=Math.min(runReplay.replay.frames.length-1,Math.max(0,step));
+  if (bounded===replayStep) return;
+  replayStep=bounded;
+  render();
+  if (!root.contains(document.activeElement)) root.querySelector('[data-replay-step]')?.focus({preventScroll:true});
+}
+
+async function openRunReplay() {
+  const id=selectedRun;
+  const run=historyRuns().find(item=>item.mode+':'+item.id===id);
+  if (!run) return;
+  try {
+    const record=await onlineReplay(run);
+    if (screen==='stats'&&selectedRun===id) showRunReplay(record);
+  } catch {
+    error='This replay is unavailable. Try opening it again.';
+    render();
+  }
+}
+
+async function exportStats() {
   const records=historyRuns();
-  const runs=selectedRun?records.filter(run=>run.mode+':'+run.id===selectedRun):filterRuns(records,statsFilter);
+  const selected=selectedRun;
+  const runs=selected?records.filter(run=>run.mode+':'+run.id===selected):filterRuns(records,statsFilter);
+  if (selected&&runs.length) {
+    try { runs[0]=await onlineReplay(runs[0]); }
+    catch { error='The run could not be exported. Try again.'; render(); return; }
+  }
   const blob=new Blob([JSON.stringify({schema:1,exportedAt:new Date().toISOString(),runs},null,2)],{type:'application/json'});
   const link=document.createElement('a');
   link.href=URL.createObjectURL(blob);
-  link.download='Myria-'+(selectedRun?'run-'+(runs[0]?.seed??'recap'):'stats')+'.json';
+  link.download='Myria-'+(selected?'run-'+(runs[0]?.seed??'recap'):'stats')+'.json';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
@@ -1533,7 +1578,9 @@ function render(options = {}) {
   if (heroId) root.style.setProperty('--hero-color',heroColors[heroId]);
   else root.style.removeProperty('--hero-color');
   root.classList.toggle('title-backdrop',screen==='menu');
-  const body = screen === 'menu' ? menu() : screen==='stats'?statsScreen(): screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
+  const body = screen === 'menu' ? menu() : screen==='stats'?statsScreen():screen==='replay'?
+    replayView(runReplay.run,runReplay.replay,replayStep,{button,escape,portrait:heroPortrait,preview:(art,css)=>artButton(art,'inspect-art',{css,lazy:true})}):
+    screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
     : state.phase === 'rewards' ? rewardScreen() : state.phase === 'map' ? routeScreen() : state.phase === 'formation' ? formationScreen()
     : state.phase === 'combat' ? battlefield() : resultScreen();
   root.innerHTML = `${screen !== 'menu' ? top() : ''}
@@ -1652,7 +1699,7 @@ function render(options = {}) {
 function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
-      screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
+      screen:screen==='replay'?'stats':screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
       deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,selectedRun,statsFilter,statsOrder,localVotes
     }));
   } catch {}
@@ -2196,6 +2243,8 @@ function apply(command) {
     if (command.type==='travel') panel=null;
     if (next.ready.length<state.party.length) {
       localVotes=next.ready.length?next:{ready:[],travel:null};
+      recordDecision(state,state,{type:'ready',ready:next.ready.includes(activeHero)},activeHero,localVotes);
+      persist();
       if (next.ready.includes(activeHero)) {
         const nextHero=state.party.map((_,offset)=>(activeHero+offset+1)%state.party.length)
           .find(index=>!next.ready.includes(index));
@@ -2208,6 +2257,7 @@ function apply(command) {
   if (voting||before!==state.phase||state.combat?.prompt||previous.combat?.round!==state.combat?.round||
       ['formation-move','campfire','debug'].includes(command.type)) localVotes={ready:[],travel:null};
   else localVotes.ready=localVotes.ready.filter(index=>index!==(command.hero??activeHero));
+  recordDecision(previous,state,command,activeHero,localVotes);
   if (['victory','defeat'].includes(state.phase)) {
     pauseRunClock();
     state.finishedAt ??= Date.now();
@@ -2257,14 +2307,16 @@ function undo() {
   if (!canDevelop() || !undoHistory.length) return;
   pauseRunClock();
   const elapsedMs = state.elapsedMs;
+  const previous=state;
   if (terminalRun(state)) {
     const id=summarizeRun(state,'offline').id;
     removeStoredRun(offlineOwner,id).catch(()=>{});
     try { localStorage.setItem(historyKey(),JSON.stringify(savedRuns().filter(entry=>entry.id!==id))); } catch {}
   }
-  state = undoHistory.pop();
+  state = {...undoHistory.pop()};
   localVotes={ready:[],travel:null};
   state.elapsedMs = elapsedMs;
+  recordDecision(previous,state,{type:'undo'},activeHero);
   clearPopup();
   visualId = null;
   focusedNode = null;
@@ -2339,6 +2391,13 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act==='stats-export') return exportStats();
+    if (act==='run-replay') return openRunReplay();
+    if (act==='replay-import') return root.querySelector('[data-run-import]').click();
+    if (act==='replay-exit') {
+      runReplay=null; screen='stats'; panel=null;
+      return render({focusHeading:true});
+    }
+    if (act==='replay-back'||act==='replay-forward') return moveReplay(replayStep+(act==='replay-back'?-1:1));
     if (act==='reuse-seed') {
       if (online.room) leaveRoomView();
       setup=[]; playerCount=1; setupSeat=0;
@@ -2498,6 +2557,7 @@ root.addEventListener('click', event => {
       localVotes={ready:[],travel:null};
       state.startedAt = Date.now();
       state.elapsedMs = 0;
+      startReplay(state);
       undoHistory.length = 0;
       chosenX.clear();
       Object.assign(debugView,{hero:0,zone:'deck',target:'hero',filter:''});
@@ -2743,6 +2803,11 @@ document.addEventListener('keydown',event=>{
     return;
   }
   const key = event.key.toLowerCase();
+  if (screen==='replay'&&!panel&&(key==='arrowleft'||key==='arrowright')&&!event.target.closest('input')) {
+    event.preventDefault();
+    moveReplay(replayStep+(key==='arrowleft'?-1:1));
+    return;
+  }
   const partyTab=event.target.closest('.party-pill[data-act="active"]');
   if (key==='i' && partyTab && !panel && state?.phase!=='combat' && !event.repeat) {
     event.preventDefault();
@@ -2930,7 +2995,25 @@ root.addEventListener('input', event => {
 });
 root.addEventListener('change', event => {
   const control = event.target;
-  if (control.dataset.statsFilter) {
+  if (control.hasAttribute('data-replay-step')) moveReplay(control.valueAsNumber);
+  else if (control.hasAttribute('data-run-import')) {
+    const file=control.files[0];
+    if (!file) return;
+    control.value='';
+    if (file.size>20*1024*1024) {
+      error='Choose a single-run JSON export under 20 MB.';
+      render();
+      return;
+    }
+    file.text().then(text=>{
+      const {run,replay}=readReplayExport(text);
+      if (screen==='stats') showRunReplay(run,replay);
+    }).catch(()=>{
+      if (screen!=='stats') return;
+      error='Could not open that replay. Choose a JSON export for one run.';
+      render();
+    });
+  } else if (control.dataset.statsFilter) {
     const key=control.dataset.statsFilter;
     statsFilter[key]=control.value;
     render();

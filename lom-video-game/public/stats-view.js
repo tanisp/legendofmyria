@@ -322,7 +322,9 @@ function filterSelect(label,key,values,filter,escape) {
 export function statsView({runs,filter,tab,selected,recap,loading,error,...options}) {
   const {button,escape,preview}=options;
   if (selected) return `<main class="stats-screen">
-    <div class="stats-heading"><h1 tabindex="-1">Run recap</h1>${button('← All runs','stats-all',{css:'quiet'})}</div>
+    <div class="stats-heading"><h1 tabindex="-1">Run recap</h1><div class="stats-heading-actions">
+      ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
+      ${button('← All runs','stats-all',{css:'quiet'})}</div></div>
     ${recap(selected,true)}${runDetail(selected,options)}</main>`;
   const matching=filterRuns(runs,filter);
   const includeAbandoned=filter.abandoned==='include';
@@ -365,7 +367,10 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,...optio
       difficulty:'Difficulty combinations',campfires:'Campfire timing'})[type]??statsTabs[type],table(type,data[type],options))).join('');
   }
   return `<main class="stats-screen">
-    <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1>${button('Export Filtered JSON','stats-export',{css:'quiet',disabled:!matching.length})}</div>
+    <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
+      ${button('Open replay file','replay-import',{css:'quiet'})}
+      ${button('Export Filtered JSON','stats-export',{css:'quiet',disabled:!matching.length})}</div>
+      <input type="file" accept=".json,application/json" data-run-import hidden></div>
     <div class="stats-filters" aria-label="Filter runs">${groups.map(([key,label,values])=>filterSelect(label,key,values,filter,escape)).join('')}</div>
     <dl class="stats-metrics">${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
     <nav class="stats-tabs" aria-label="Statistics categories">${Object.entries(statsTabs).map(([id,name])=>

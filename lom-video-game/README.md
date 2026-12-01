@@ -31,6 +31,8 @@ For playtest handoffs and lessons from previous runs, see the [playtest log](PLA
 
 Open Stats & History from the main menu or open the recap after a run. Select a run to inspect its draft, fights, Virtues, and decks. Filter by mode, party size, hero, difficulty, game version, or Debug usage. Export one run or the filtered sample as JSON for playtesting. Offline results stay in the browser and online results appear for participants in those runs. Older summaries remain available with the fields they originally recorded.
 
+Select **Replay run** in a run recap to step backward or forward through its recorded decisions. **Open replay file** loads a single-run JSON export into the same viewer. Runs from before decision recording show a recap timeline. A game in progress when recording was introduced can only record actions from that point on.
+
 Abandoned runs are excluded by default. Set the Abandoned runs filter to Include to count them as non-wins for run win rates. Use the Standard sample and a consistent version, difficulty, and party size when comparing results. Card and Relic win rates group runs in which the item was owned or used. They measure association with those runs. Unclaimed cards count as passed once the draft or Add reveal is finished.
 
 ## Web staging

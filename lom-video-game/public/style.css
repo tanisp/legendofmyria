@@ -1576,3 +1576,28 @@ body:has(.adventure-viewport) { overflow:hidden; }
 }
 @media (prefers-reduced-motion:reduce) { .motion-combat-outro { display:none; } }
 .motion-result-veil { position:fixed; inset:0; z-index:60; background:#000; opacity:0; }
+
+.stats-heading-actions { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:end; }
+.replay-screen { display:grid; gap:1rem; }
+.replay-screen h2,.replay-screen h3,.replay-screen h4,.replay-screen p { margin:.2rem 0; }
+.replay-controls {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.65rem; align-items:center; padding:.5rem;
+  position:sticky; top:0; z-index:2; border:1px solid var(--line); border-radius:8px; background:var(--panel);
+}
+.replay-scrubber { display:grid; text-align:center; min-width:0; color:var(--muted); font-variant-numeric:tabular-nums; }
+.replay-scrubber input { width:100%; margin:0; }
+.replay-step,.replay-hero,.replay-opponent,.replay-events { border:1px solid var(--line); border-radius:8px; padding:.75rem; background:var(--panel); }
+.replay-step > p { color:var(--muted); }
+.replay-party,.replay-opponents { display:grid; gap:.65rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); }
+.replay-hero header,.replay-opponent { display:flex; align-items:start; gap:.65rem; }
+.replay-hero header img { width:2.8rem; aspect-ratio:1; object-fit:cover; border-radius:5px; }
+.replay-cards { display:flex; flex-wrap:wrap; gap:.28rem; }
+.replay-card { width:58px; padding:0; }
+.replay-opponent .replay-enemy { width:65px; min-width:65px; padding:0; }
+.replay-card img,.replay-enemy img { width:100%; height:auto; }
+.replay-spent { opacity:.65; }
+.replay-pile { margin-top:.5rem; }
+.replay-pairs { display:grid; grid-template-columns:repeat(auto-fit,minmax(102px,1fr)); gap:.35rem; margin:.4rem 0; }
+.replay-pairs > div { display:flex; align-items:center; gap:.3rem; border:1px solid var(--line); border-radius:5px; padding:.2rem; font-size:.8rem; }
+.replay-pairs > div.replay-picked { border-color:var(--accent); }
+.replay-events ol { margin-bottom:0; }
