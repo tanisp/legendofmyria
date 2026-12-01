@@ -1391,17 +1391,21 @@ body:has(.adventure-viewport) { overflow:hidden; }
 
 .piles .in-play-preview-trigger { border:0; background:transparent; min-height:inherit; }
 .battlefield :is(.board-hero .hero-mat, .enemy-uses-tray) .mat-tokens {
-  position:absolute; inset:24% auto auto 3%; width:auto; z-index:2; pointer-events:none;
+  position:absolute; inset:auto auto 13% 3%; width:auto; z-index:2; pointer-events:none;
   display:grid; grid-template-columns:repeat(2,max-content); gap:2px;
 }
+.battlefield .enemy-uses-tray.tray-has-intentions .mat-tokens { bottom:29%; }
 .combat-board-cell :is(.board-hero,.enemy-uses-tray) .mat-tokens .chip {
-  font-size:clamp(.48rem,.8cqw,.75rem); padding:1px 2px;
+  font-size:clamp(.6rem,1cqw,.9375rem); padding:1px 2px;
 }
 .combat-board-cell :is(.board-hero,.enemy-uses-tray) .mat-tokens .chip img {
-  width:clamp(12px,1.5cqw,25.5px); height:auto;
+  width:clamp(15px,1.875cqw,31.875px); height:auto;
+}
+@media (max-width:700px) {
+  .battlefield .enemy-uses-tray.tray-has-intentions .mat-tokens { bottom:13%; }
 }
 @media (max-width:700px) and (orientation:portrait) {
-  .combat-board-cell :is(.board-hero,.enemy-uses-tray) .mat-tokens .chip img { width:clamp(10.5px,3cqw,21px); }
+  .combat-board-cell :is(.board-hero,.enemy-uses-tray) .mat-tokens .chip img { width:clamp(13.125px,3.75cqw,26.25px); }
 }
 .board-intentions .intention-threat > img,
 .mobile-intention-group .intention-threat > img {
@@ -1464,7 +1468,12 @@ body:has(.adventure-viewport) { overflow:hidden; }
 .motion-hp { position:absolute; translate:-50% -100%; opacity:0; padding:.12rem .35rem;
   border-radius:4px; background:#2f1619; color:#ffe5dd; font-size:clamp(.7rem,1.5vw,1rem); font-weight:750; }
 
-.battlefield .hand .condition-ready > :is(img,.discounted-face),
-.resource-card.condition-ready {
+/* The hand row sizes the button, but only the rendered artwork receives pointer input. */
+.battlefield .card-stack > .art-button { pointer-events:none; }
+.battlefield .card-stack > .art-button img { pointer-events:auto; }
+.battlefield .card-stack .discounted-face { display:grid; place-items:center; grid-template:minmax(0,1fr) / minmax(0,1fr); }
+.battlefield .card-stack .discounted-face img { width:auto; height:auto; max-width:100%; max-height:100%; }
+.battlefield .hand .condition-ready:is(:hover,:focus-visible) img,
+.resource-card.condition-ready:is(:hover,:has(:focus-visible)) .resource-inspect img {
   outline:2px solid #83e4c2; outline-offset:-2px; box-shadow:0 0 8px #83e4c266; border-radius:var(--card-radius);
 }

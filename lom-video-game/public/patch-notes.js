@@ -1,4 +1,10 @@
 export const patchNotes = [
+  {version:'1.74', notes:[
+    'Conditional card highlights appear on hover or keyboard focus.',
+    'Hand cards receive pointer input only over the artwork, including when a discounted Energy cost is displayed.',
+    'Energy groups upright and sideways cards first. Each group sorts Heroic Energy, Basic Energy, then relics.',
+    'Hero and enemy token stacks sit lower, with 25% larger icons and counts.'
+  ]},
   {version:'1.73', notes:[
     'Hero and enemy HP sit higher in the hearts. Both trays show smaller tokens in two columns with names in tooltips.',
     'Deck, Energy Deck, Discard, Loss, and In Play fit the number of cards. In Play shows Aggressive and Tactical counts in its preview.',

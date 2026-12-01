@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.73';
+import { patchNotes } from './patch-notes.js?v=1.74';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -591,7 +591,7 @@ const energyPriority = source => source.type==='heroic'||Object.hasOwn(heroes,so
 // Sort the view without changing the Energy indices used by combat actions.
 function resourceOrder(items, isSpent, priority=()=>0) {
   return items.map((entry,index)=>({entry,index,spent:isSpent(entry)}))
-    .sort((a,b)=>priority(a.entry)-priority(b.entry)||Number(a.spent)-Number(b.spent));
+    .sort((a,b)=>Number(a.spent)-Number(b.spent)||priority(a.entry)-priority(b.entry));
 }
 function resourceWeight(cards) {
   return cards.reduce((width,card,index)=>width+(card.spent&&cards[index-1]?.spent?1/3:1),0);
@@ -1773,7 +1773,7 @@ function dropDestination(drag,event) {
 }
 
 function updateTargetArrow(drag,event) {
-  const source = drag.control.getBoundingClientRect();
+  const source = (drag.control.querySelector('img')??drag.control).getBoundingClientRect();
   const target = drag.targeted && drag.hover?.getBoundingClientRect();
   const x = source.left+source.width/2, y = source.top+source.height/2;
   let dx = event.clientX-x, dy = event.clientY-y;
