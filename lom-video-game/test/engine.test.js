@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, restoreBattleState } from '../public/engine.js';
 import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 
@@ -835,6 +835,31 @@ test('the second combat starts every Elite on its + face with printed HP and inn
       }
     }
   }
+});
+
+test('a saved second combat upgrades living Elites without resetting actions already taken', () => {
+  const legacy=encounterFixture('movingglacier','CRL1');
+  legacy.node.depth=0;
+  const glacier=legacy.combat.enemies.find(foe=>foe.kind.startsWith('CR07'));
+  Object.assign(glacier,{kind:'CR07',hp:53,max:60,tokens:{weak:1},intentions:[0]});
+  delete legacy.combat.eliteFacesReady;
+  const round=legacy.combat.round;
+  const hand=structuredClone(legacy.combat.heroes[0].hand);
+  restoreBattleState(legacy);
+  assert.equal(glacier.kind,'CR07');
+
+  legacy.node.depth=1;
+  const saved=JSON.parse(JSON.stringify(legacy));
+  restoreBattleState(saved);
+  restoreBattleState(saved);
+  const resumed=saved.combat.enemies.find(foe=>foe.id===glacier.id);
+  assert.equal(resumed.kind,'CR07+');
+  assert.equal(resumed.hp,63);
+  assert.equal(resumed.max,70);
+  assert.deepEqual(resumed.tokens,{weak:1,ward:2});
+  assert.deepEqual(resumed.intentions,[0]);
+  assert.equal(saved.combat.round,round);
+  assert.deepEqual(saved.combat.heroes[0].hand,hand);
 });
 
 test('map reveal only flips reachable slots and remembers them after a save', () => {

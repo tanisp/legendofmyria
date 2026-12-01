@@ -28,6 +28,32 @@ export function restoreLocationHealth(state) {
     location.max=locations.MAL1.hp;
   }
 }
+
+export function restoreBattleState(state) {
+  restoreLocationHealth(state);
+  const battle=state?.combat;
+  if (state?.phase!=='combat'||state.node?.depth!==1||!battle||battle.eliteFacesReady) return;
+  const original=encounters[state.node.encounter].foes;
+  const lineup=startingEnemies(state.node);
+  const upgrades=new Map(original.map((kind,index)=>[kind,lineup[index]]).filter(([kind,face])=>kind!==face));
+  for (const foe of battle.enemies) {
+    const face=upgrades.get(foe.kind);
+    if (!face||!live(foe)) continue;
+    const before=enemies[foe.kind];
+    const after=enemies[face];
+    foe.kind=face;
+    // Keep damage already dealt and any special HP set by an encounter effect.
+    if (foe.max===before.hp) {
+      foe.hp+=after.hp-before.hp;
+      foe.max=after.hp;
+    }
+    for (const token of new Set(after.innate)) {
+      const extra=after.innate.filter(name=>name===token).length-before.innate.filter(name=>name===token).length;
+      if (extra>0) foe.tokens[token]=(foe.tokens[token]??0)+extra;
+    }
+  }
+  battle.eliteFacesReady=true;
+}
 const heroHP = 10;
 const curseDeckSize = 30;
 const curseZones = ['draw','hand','discard','played','loss'];
@@ -344,7 +370,7 @@ function enterCombat(state,node,alternatives) {
   const lineup=startingEnemies(node);
   let slot=0;
   state.combat={
-    round:0,queue:[],contexts:{},prompt:null,summons:[...encounter.summons],movedRanks:{},
+    round:0,queue:[],contexts:{},prompt:null,summons:[...encounter.summons],movedRanks:{},eliteFacesReady:true,
     location:{id:'location',hp:location.hp,max:location.hp,slot:2*location.range,tokens:{}},
     enemies:lineup.map(kind=>{
       const foe=enemyRules.makeEnemy(state,kind,slot);
@@ -1213,7 +1239,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
   if (command.type==='cancel-card') {
     require(previous.phase==='combat'&&previous.combat.prompt?.cancelable&&previous.cardCheckpoint,'No unfinished card action to cancel.');
     const restored=structuredClone(previous.cardCheckpoint);
-    restoreLocationHealth(restored);
+    restoreBattleState(restored);
     restored.revision=previous.revision+1;
     restored.elapsedMs=elapsedMs??previous.elapsedMs;
     return restored;
@@ -1222,7 +1248,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
   const state = structuredClone(gameplay);
   if (!state.combat?.prompt?.cancelable) delete state.cardCheckpoint;
   if (elapsedMs!==undefined) state.elapsedMs=elapsedMs;
-  restoreLocationHealth(state);
+  restoreBattleState(state);
   for(const hero of state.party) hero.modifiers??=[];
   const { phase } = state;
   if (command.type==='debug') {

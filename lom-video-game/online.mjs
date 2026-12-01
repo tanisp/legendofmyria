@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreLocationHealth, canReady, isProceed, readinessVote } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, parseSeed, summarizeRun } from './public/run-history.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
@@ -46,7 +46,7 @@ function project(run,seat,developer) {
   if (!run) return null;
   const {replay,...gameplay}=run;
   const view=structuredClone(gameplay);
-  restoreLocationHealth(view);
+  restoreBattleState(view);
   if (!terminal.has(run.phase)) delete view.seed;
   if (view.stats?.detail) {
     if (terminal.has(run.phase)) view.stats.detail=historyDetail(run,seat);
@@ -381,6 +381,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     check(obj(input)&&typeof input.type==='string',400,'Choose a game action.');
     const state=room.run;
     check(state,409,'Start the adventure first.');
+    restoreBattleState(state);
     const {type}=input;
     const admin=type==='debug'||type==='undo';
     if (admin) check(developer,403,'Developer access is required.');
@@ -404,6 +405,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     } else if (type==='undo') {
       check(room.previous,409,'There is no action to undo.');
       next=room.previous;
+      restoreBattleState(next);
       ready=[];
     } else {
       check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');

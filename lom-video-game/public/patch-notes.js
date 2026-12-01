@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.100', notes:['Resuming a second combat started on an Elite’s regular side updates it to the + side and preserves damage already dealt.']},
   {version:'1.99', notes:['The adventure’s second combat always starts with every Elite on its harder + side.']},
   {version:'1.98', notes:['Larger token art in combat choices. Hover or focus a choice to see the token’s name and rules.']},
   {version:'1.97', notes:['Token choices show the printed token art beside their labels.']},
