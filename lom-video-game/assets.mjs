@@ -53,6 +53,7 @@ assetURLs.set('/assets/hex-back/zenith/combat','Codex/lom-studio/Assets/Hex Fron
 assetURLs.set('/assets/hex-back/zenith/location','Codex/lom-studio/Assets/Hex Front/Hex_Front_Zenith_Bottom.png');
 for(const name of ['Adept','Crow','Lightbringer','Pathfinder','Reaver','Shifter','Spellslinger','Tidecaller']) {
   assetURLs.set('/assets/hero-mat/'+name.toLowerCase(),`Heroes/TTS_HeroTrays/${name}Mat.png`);
+  assetURLs.set(`/assets/hero-mat/${name.toLowerCase()}-exhausted`,`TTS Assets/2027/TTS_HeroTrays/${name}Mat Ex.png`);
 }
 if (download) {
   assetURLs.clear();

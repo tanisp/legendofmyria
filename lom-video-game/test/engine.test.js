@@ -1,11 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, curseCardsRemaining, forecastCard } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard } from '../public/engine.js';
 import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 
 const solo = [{ id: 'reaver', mentor: 'spellslinger', rank: 0 }];
 const duo = [...solo, { id: 'tidecaller', mentor: 'shifter', rank: 1 }];
+
+test('the Intention deck has three of each rank from three through six heroes',()=>{
+  for (const count of [1,2,3,4,5,6]) {
+    const copies=count<3?2:3;
+    const deck=buildIntentionDeck(count);
+    assert.equal(deck.length,copies*3);
+    assert.deepEqual([0,1,2].map(rank=>deck.filter(card=>card===rank).length),[copies,copies,copies]);
+  }
+});
 
 test('Debug reshuffles an unclaimed draft into the Main Deck without touching its discard', () => {
   let state = createRun(solo,42);
@@ -246,6 +255,53 @@ test('the shared Curse supply stops at 30 and is restored after combat', () => {
   assert.equal(curses.length,30);
   state = dispatch(state,{type:'debug',hero:0,action:'win'});
   assert.equal(curseCardsRemaining(state),30);
+});
+
+test('attack Curses go to the struck hero’s discard and respect Ward', () => {
+  const initial=encounterFixture('infusedursine','UWL3',duo);
+  initial.combat.enemies.forEach(foe=>{foe.intentions=[];});
+  initial.combat.enemies.find(foe=>foe.kind==='CR05').intentions=[0];
+  initial.combat.location.intentions=[1];
+  for(const actor of initial.combat.heroes) {
+    actor.tokens={};
+    actor.draw.push(...Array.from({length:6},()=>({id:'strike',key:initial.nextKey++})));
+  }
+  const finish=state=>resolveChoices(dispatch(state,{type:'end'}));
+  const curseCount=cards=>cards.filter(card=>card.id==='curse').length;
+  const result=finish(initial);
+  assert.deepEqual(result.combat.heroes.map(actor=>curseCount(actor.discard)),[1,1]);
+  assert.deepEqual(result.combat.heroes.map(actor=>curseCount([...actor.draw,...actor.hand])),[0,0]);
+  initial.combat.heroes[1].tokens.ward=1;
+  assert.deepEqual(finish(initial).combat.heroes.map(actor=>curseCount(actor.discard)),[1,0]);
+});
+
+test('Curse effects honor explicitly printed deck placement', () => {
+  for (const [encounter,location,shuffle] of [
+    ['darkphantasm','BGL2',false],['fallenstar','BGL2',true],['theheartofcorruption','ZL01',true]
+  ]) {
+    const state=encounterFixture(encounter,location);
+    state.combat.enemies.forEach(foe=>{foe.intentions=[];});
+    const result=resolveChoices(dispatch(state,{type:'end'}));
+    const motion=result.combat.motionEvents;
+    assert.ok(motion.some(event=>event.from==='curse'&&event.to==='draw:0'),encounter);
+    assert.equal(motion.some(event=>event.mode==='shuffle'&&event.from==='draw:0'),shuffle,encounter);
+    assert.equal(result.combat.heroes[0].discard.some(card=>card.id==='curse'),false,encounter);
+  }
+});
+
+test('tactical and flip effects with no printed destination send Curses to discard', () => {
+  for (const [encounter,expected] of [
+    ['thedisrupter',3],['mazaraklordofthemanor',3],['cessariospiritwarden',1]
+  ]) {
+    const state=encounterFixture(encounter,'BGL2');
+    state.combat.enemies.forEach(foe=>{foe.intentions=[];});
+    const hero=state.combat.heroes[0];
+    hero.draw.push(...Array.from({length:6},()=>({id:'strike',key:state.nextKey++})));
+    const result=resolveChoices(dispatch(state,{type:'end'}));
+    const actor=result.combat.heroes[0];
+    assert.equal(actor.discard.filter(card=>card.id==='curse').length,expected,encounter);
+    assert.ok(![...actor.draw,...actor.hand].some(card=>card.id==='curse'),encounter);
+  }
 });
 
 function play(state,id,{hero=0,target,x=3,ready=8}={}) {
@@ -1184,8 +1240,8 @@ test('Moving Glacier spends health after its summon and Cessario heals before cu
   cessario.combat.enemies.forEach(actor=>actor.intentions=[]);
   cessario=resolveChoices(dispatch(cessario,{type:'end'}));
   assert.equal(cessario.combat.enemies.find(actor=>actor.id===boss.id).hp,80);
-  assert.deepEqual(cessario.combat.heroes.map(hero=>
-    [...hero.draw,...hero.hand,...hero.discard].filter(card=>card.id==='curse').length),[3,3]);
+  assert.deepEqual(cessario.combat.heroes.map(hero=>hero.discard.filter(card=>card.id==='curse').length),[3,3]);
+  assert.ok(cessario.combat.heroes.every(hero=>![...hero.draw,...hero.hand].some(card=>card.id==='curse')));
 });
 
 test('combat motion records card transfers, hit checks, token costs and the Intention cycle', () => {

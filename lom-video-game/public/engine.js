@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.79';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
 import { createEffects } from './effect-runtime.js?v=1.81';
-import { createEnemyRules } from './enemy-rules.js?v=1.79';
+import { createEnemyRules } from './enemy-rules.js?v=1.86';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
 
@@ -550,7 +550,7 @@ export function curseCardsRemaining(state) {
   return Math.max(0,curseDeckSize-inPlay);
 }
 
-function curseHero(state,index,zone='shuffle',count=1) {
+function curseHero(state,index,zone='discard',count=1) {
   const actor=state.combat.heroes[index];
   stopForecast(state,'A Curse may be added');
   let remaining = curseCardsRemaining(state);
@@ -568,7 +568,7 @@ function curseHero(state,index,zone='shuffle',count=1) {
     visual(state, `${heroes[state.party[index].id].name} gained a Curse`, [abilityArt('curse')]);
   }
 }
-function curse(state,zone,count=1) {
+function curse(state,zone='discard',count=1) {
   state.party.forEach((_,index)=>curseHero(state,index,zone,count));
 }
 function draw(state,index,count) {
@@ -636,11 +636,13 @@ function startEffects(state,target,actor,isHero=false) {
     if(bleed&&!isHero&&state.combat.heroes.some(h=>h.played.some(card=>card.id==='RV18')))actor.tokens.bleed=bleed;
   }
 }
+export const buildIntentionDeck = heroCount => ranks.flatMap((_,rank)=>copies([rank],heroCount<=2?2:3));
+
 function nextRound(state) {
   const battle=state.combat;
   battle.round++;
   combatMotion(state,'shuffle-intention','intention-deck','intention-deck');
-  const intentions=shuffle(state,state.party.length<=2?[0,0,1,1,2,2]:[0,0,0,1,1,1,2,2,2]);
+  const intentions=shuffle(state,buildIntentionDeck(state.party.length));
   for(const foe of active(battle)){
     foe.intentions=enemies[foe.kind].power===null?[]:intentions.splice(0,enemies[foe.kind].large?2:1);
   }

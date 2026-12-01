@@ -287,6 +287,8 @@ Read an action box as a unit. Instructions in that box apply to its action, unle
 
 #### Card zones and cleanup
 
+When a hero gains a Curse, put it in that hero’s ability discard pile unless the effect specifies another destination.
+
 | Zone | Use |
 | --- | --- |
 | **Ability deck and hand** | Draw your ability cards into your hand. When you run out of cards to draw, shuffle the ability discard pile and keep drawing. |

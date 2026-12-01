@@ -137,7 +137,7 @@ export function createEnemyRules(api) {
       case 'MA03': case 'MA03+': curse(state,'top');break;
       case 'MA05+': addToken(state,foe,'keen',foe.tokens.block??0);break;
       case 'MA07':
-        curse(state,'shuffle',active(battle).filter(enemy=>vampires.has(enemy.kind)).length);
+        curse(state,'discard',active(battle).filter(enemy=>vampires.has(enemy.kind)).length);
         if (take(state,foe,'power')) summon(state,'MA09');
         break;
       case 'UW01': case 'UW01+':
@@ -149,7 +149,7 @@ export function createEnemyRules(api) {
         else flip(state,foe);
         break;
       }
-      case 'UW04+': healFoe(state,foe,10);curse(state,'shuffle',3);break;
+      case 'UW04+': healFoe(state,foe,10);curse(state,'discard',3);break;
       case 'UW06': curse(state);break;
       case 'CR02': summon(state,'CR01');flip(state,foe);break;
       case 'CR02+': {
@@ -158,7 +158,7 @@ export function createEnemyRules(api) {
         flip(state,foe);
         break;
       }
-      case 'CR03': curse(state);break;
+      case 'CR03': curse(state,'shuffle');break;
       case 'CR05': case 'CR05+': addToken(state,foe,'strength',1);break;
       case 'CR07': case 'CR07+':
         summon(state,'CR04',{count:Math.floor((foe.max-foe.hp)/10)});
@@ -192,7 +192,7 @@ export function createEnemyRules(api) {
         if (summon(state,'BG06',{hp:3,repeatable:true,location:'back'})) loseHP(state,battle.location,1);
         break;
       case 'UWL1': inRange(state,locationRank(state)).forEach(foe=>addToken(state,foe,'stealth',1));break;
-      case 'ZL01': curse(state);break;
+      case 'ZL01': curse(state,'shuffle');break;
       case 'MAL1': foes.filter(foe=>foe.hp!==null&&foe.hp<=6).forEach(foe=>addToken(state,foe,'ward',1));break;
       case 'CRL2':
         if (foes.length) {addToken(state,foes[0],'block',1);addToken(state,foes.at(-1),'strength',1);}

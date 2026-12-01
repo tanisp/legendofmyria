@@ -1,9 +1,9 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion } from './combat-motion.js?v=1.85';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion } from './combat-motion.js?v=1.86';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.85';
+import { patchNotes } from './patch-notes.js?v=1.86';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -13,7 +13,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.79';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.83';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.86';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -454,6 +454,7 @@ function partyPills(current=activeHero,locked=false) {
   const room=inRoom()?online.room:null;
   const battle=state.phase==='combat'?state.combat:null;
   return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="${room?'Party status':'Switch hero'}">${state.party.map((hero,index)=>{
+    const exhausted=hero.hp<=0;
     const player=room?.players[index];
     const account=player?.accountName??player?.user??online.user?.name??
       (state.party.length===1?'Local player':`Local player ${index+1}`);
@@ -462,11 +463,11 @@ function partyPills(current=activeHero,locked=false) {
     const choosing=state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
     const status=state.phase==='combat'?
-      (choosing===index?' · Choosing':isReady(index)?' · Ready':hero.hp<=0?' · Exhausted':room?' · Playing':''):
+      (choosing===index?' · Choosing':isReady(index)?' · Ready':room&&!exhausted?' · Playing':''):
       isReady(index)?' · Ready':room&&draft?(draft.locked?(draft.tasks[index].length?' · Resolving Virtues':' · Ready'):
         (draft.picks[index].every(pick=>pick!==null)?' · Picks Ready':' · Choosing')):'';
     const name=heroes[hero.id].name;
-    const hp=`${hero.hp} / 10 HP${status}`;
+    const hp=`${exhausted?'Exhausted':hero.hp+' / 10 HP'}${status}`;
     const details=`${account}${secondEnergy?' · Second Heroic Energy: '+secondEnergy:''}`;
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small>${hp}</small>
       ${secondEnergy?`<small class="party-mentor">${escape(secondEnergy)}</small>`:''}</span>`,
@@ -517,6 +518,9 @@ function heroPieces(battle=null,heroOptions=new Map()) {
     const side=slots[slot+1]===rank?0:slots[slot-1]===rank?1:null;
     const index=state.party.findIndex(hero=>heroSlot(state.party,hero)===slot);
     const hero=state.party[index];
+    const exhausted=battle&&hero?.hp<=0;
+    const activeTray=hero&&gamePath(`/assets/hero-mat/${hero.id}`);
+    const exhaustedTray=activeTray+'-exhausted';
     const effect = heroOptions.get(index);
     const incoming=threats?.[slot];
     const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,move:{hero:viewer,slot}})[slot]:null;
@@ -526,9 +530,9 @@ function heroPieces(battle=null,heroOptions=new Map()) {
       ${hero?`data-event-anchor="hero:${index}"`:''}
       class="board-piece board-hero ${side!==null?'split-hero-slot':''} ${side===1?'rear-hero-slot':''} ${incoming?.attacks?'board-threat':''}" style="${point(heroRank(rank,side))}" aria-label="${name} hero slot">
       ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${canDrag?'data-drag-hero':''}
-        data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${hero.hp} HP"
+        data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?'Exhausted':hero.hp+' HP'}"
         ${effect?'':`aria-pressed="${index===activeHero}"`}>
-        <img src="${gamePath(`/assets/hero-mat/${hero.id}`)}" alt="" draggable="false"><span class="mat-hp">${hero.hp}</span>
+        <img src="${exhausted?exhaustedTray:activeTray}" data-active-tray="${activeTray}" data-exhausted-tray="${exhaustedTray}" alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
         ${battle?`<span class="mat-tokens">${tokens(battle.heroes[index],true)}</span>`:''}
       </button>`:''}
       ${incoming?threatBadge(incoming,preview,slot,name,hero?.hp>0?heroes[hero.id].name:null,viewerName):''}

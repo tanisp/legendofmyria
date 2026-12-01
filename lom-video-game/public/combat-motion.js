@@ -55,10 +55,20 @@ let resultVeil;
 let availableAt=0;
 const staged=new Set();
 const stagedHP=new Map();
+function paintMotionHealth(value,text) {
+  value.textContent=text;
+  const tray=value.closest('.hero-mat')?.querySelector('img');
+  if (!tray) return;
+  const exhausted=parseInt(text,10)===0;
+  value.hidden=exhausted;
+  const source=exhausted?tray.dataset.exhaustedTray:tray.dataset.activeTray;
+  if (source&&source!==tray.getAttribute('src')) tray.src=source;
+}
+
 export function stopCombatMotion() {
   for (const element of staged) element.classList.remove('motion-arriving');
   staged.clear();
-  for (const [node,value] of stagedHP) node.textContent=value;
+  for (const [node,value] of stagedHP) paintMotionHealth(node,value);
   stagedHP.clear();
   layer?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
@@ -131,7 +141,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       if (!value||!change) continue;
       if (!stagedHP.has(value)) {
         stagedHP.set(value,value.textContent.replace(/^\d+/,String(finalHP.get(from).hp)));
-        value.textContent=value.textContent.replace(/^\d+/,String(change.previous));
+        paintMotionHealth(value,value.textContent.replace(/^\d+/,String(change.previous)));
       }
       const label=document.createElement('span');
       label.className='motion-hp';
@@ -143,9 +153,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       hit.finished.then(()=>{
         if (stagedHP.has(value)) {
           if (finalHP.get(from)===change) {
-            value.textContent=stagedHP.get(value);
+            paintMotionHealth(value,stagedHP.get(value));
             stagedHP.delete(value);
-          } else value.textContent=value.textContent.replace(/^\d+/,String(change.hp));
+          } else paintMotionHealth(value,value.textContent.replace(/^\d+/,String(change.hp)));
         }
         label.remove();
       },()=>label.remove());
