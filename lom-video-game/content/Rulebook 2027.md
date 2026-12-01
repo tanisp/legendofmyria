@@ -7,7 +7,7 @@ Myria defeated the Heart of Corruption by learning from many classes. Now the He
 
 **First game:** Win the third combat against the region boss.\
 **Full adventure:** Win the final combat at the Zenith.\
-**Either game:** The party loses if all heroes become exhausted.
+**Either game:** The party loses if all heroes are exhausted or any hero loses their last in-play Energy card.
 
 ## Contents
 
@@ -189,7 +189,7 @@ Tough still applies on Shifter’s second hit because Tough stays until that her
 
 **Victory.** When the last enemy with non-grey HP dies, resolve its **On Death** effect. If no enemy with non-grey HP remains, end combat immediately. Enemies with no HP value and grey-HP enemies or Locations may remain. Stop the current phase and turn, including any pending Location actions.
 
-**Exhaustion.** At 0 HP, flip your hero card and move your Energy deck to your loss pile. You can still use the Energy cards you already have in play. You cannot be healed during combat while exhausted. **If all heroes exhaust, the party loses.**
+**Exhaustion.** At 0 HP, flip your hero card and move your Energy deck to your loss pile. You can still use the Energy cards you already have in play. You cannot be healed during combat while exhausted. If an already exhausted hero takes damage, each hero chooses and loses one in-play Energy card. **If all heroes are exhausted or any hero loses their last in-play Energy card, the party loses.**
 
 After a victory:
 
@@ -432,7 +432,7 @@ When the last enemy with non-grey HP dies, resolve its On Death effect. If it su
 
 #### Exhaustion and defeat
 
-At 0 HP, a hero becomes exhausted. Flip the hero card and put the hero’s Energy deck in the loss pile. Their Energy already in play remains usable. An exhausted hero cannot be healed during combat. The party loses when all heroes are exhausted. In solo, that happens when your sole hero exhausts.
+At 0 HP, a hero becomes exhausted. Flip the hero card and put the hero’s Energy deck in the loss pile. Their Energy already in play remains usable. An exhausted hero cannot be healed during combat. The damage that first exhausts a hero leaves their in-play Energy intact. Each time an already exhausted hero takes damage, every hero chooses one in-play Energy card and moves it to their own loss pile. Resolve those losses before continuing. Misses and damage reduced to zero never trigger this loss. Activating Energy or spending the Energy it provides leaves the card in play. The party loses if any hero loses their last in-play Energy card or if all heroes are exhausted.
 
 After a win, remove Curses from the completed fight and use the appropriate [difficulty recovery](#difficulty-modifiers) for each exhausted hero. Heroes who did not exhaust carry their remaining HP forward.
 
@@ -513,7 +513,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Energy | The resource used to pay for ability cards. Energy cards provide it. | [§10](#10-cards-zones-and-energy) |
 | Energy deck | A hero’s separate deck of Energy cards, including any Basic Energy and Relics it contains. | [§2](#2-set-up-the-game), [§10](#10-cards-zones-and-energy) |
 | Enhancement | A card subtype. An Enhancement stays in play for the rest of combat. | [§10](#10-cards-zones-and-energy) |
-| Exhausted | A hero at 0 HP flips their hero card and moves their Energy deck to the loss pile. They can still use Energy already in play. They cannot be healed during combat and recover after the fight based on difficulty. The party loses when all heroes are exhausted. | [§6](#6-finish-combat), [§12](#12-timing-enemies-and-combat-outcomes) |
+| Exhausted | A hero at 0 HP flips their hero card and moves their Energy deck to the loss pile. They can still use Energy already in play. They cannot be healed during combat and recover after the fight based on difficulty. Damage taken while already exhausted costs each hero one in-play Energy. | [§6](#6-finish-combat), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Final Attack Value | For an attack that hits, the Attack Value after applying Block or Vulnerable. | [§11](#11-actions-damage-and-tokens) |
 | Flip (boss) | Turn the boss card to its other side. Keep its existing state, including HP, tokens, and Intentions, and add the innate tokens shown on its new side. If it flips before the Tactical phase, use the new side’s Tactical action that round. | [§5](#5-resolve-the-shared-enemy-turn), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Focus | A tracker used by some card effects. It caps at 10 and resets after combat. Rules that refer to tokens do not affect Focus. | [§6](#6-finish-combat), [§11](#11-actions-damage-and-tokens) |
@@ -593,7 +593,7 @@ Legend of Myria began as a tabletop prototype Tanis playtested with friends. Tan
 | **Enemy Turn** | **Tokens → other start effects → Aggressive → Tactical → end effects.** Go front to back among enemies in each step. In Aggressive and Tactical, finish all enemy actions before the Location actions of that phase. |
 | **Round end** | Return and shuffle Intentions. Resolve end-of-round effects. |
 | **Victory** | Resolve On Death if the last enemy with non-grey HP has one. If no enemy with non-grey HP remains, stop immediately and reset. |
-| **Defeat** | Lose if all heroes are exhausted. |
+| **Defeat** | Lose if all heroes are exhausted or any hero loses their last in-play Energy card. |
 | **After a win** | Rebuild decks, return lost cards, remove combat Curses, clear tokens and the battlefield, and reset Focus, Mana, and Intentions. Unexhausted heroes keep their HP. Exhausted heroes recover by difficulty. After the final fight, stop. Otherwise, take Rewards, then reveal the next options. |
 
 | Quick check | Rule |

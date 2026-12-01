@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.89';
+import { patchNotes } from './patch-notes.js?v=1.89.2';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.87';
@@ -1014,7 +1014,11 @@ function combatBoard(battle,targets,boardOptions) {
     ${battle.location.intentions?.length?`<div class="board-intentions location-intentions">${actorIntentions(battle.location).join('')}</div>`:''}
   </div>`;
   const labels=ranges.map((range,index)=>`<span class="board-piece enemy-rank-label" style="${point(enemyRank(index))}">${range}</span>`).join('');
-  const pile=`<img class="board-piece intention-pile" style="${point(intentionPile)}" src="${gamePath('/assets/back/intention')}" alt="Intention deck${battle.intentionDeck?' · '+battle.intentionDeck.length+' remaining':''}">`;
+  const undealt=battle.intentionDeck?.length;
+  const pile=`<div class="board-piece intention-stack" style="${point(intentionPile)}">
+    <img class="intention-pile" src="${gamePath('/assets/back/intention')}" alt="Intention deck">
+    ${undealt===undefined?'':`<span class="intention-count" aria-label="${undealt} undealt Intentions" title="${undealt} undealt Intentions">${undealt}</span>`}
+  </div>`;
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
     heroPieces(battle,boardOptions.heroes)+labels+foes+sceneLocation+pile);
