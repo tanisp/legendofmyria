@@ -1103,13 +1103,13 @@ export function cardConditionReady(state,hero,entry,inPlay=false) {
   const steps=inPlay?abilitiesOnActivate[entry.id]:describeCard(entry)?.effects;
   return Boolean(steps&&effects.hasReadyCondition(state,hero,entry,steps,inPlay));
 }
-export function playability(state,heroIndex,entry) {
+export function playability(state,heroIndex,entry,prepaid=false) {
   const hero=state.party[heroIndex], definition=describeCard(entry);
   if(definition.cost===null)return 'Curse';
   if(!definition.effects)return 'Rules unavailable';
   if(!definition.positions.includes(hero.rank))return 'Wrong hero rank';
   const actor=state.combat.heroes[heroIndex];
-  if(!actor.infiniteEnergy && cardCost(state,heroIndex,definition,entry.id)>supply(actor))return 'Requires more Energy';
+  if(!prepaid&&!actor.infiniteEnergy && cardCost(state,heroIndex,definition,entry.id)>supply(actor))return 'Requires more Energy';
   if(!combatTargets(state,heroIndex,definition,entry.id).length)return 'No target in range';
   return '';
 }
@@ -1118,6 +1118,7 @@ export const canBatchActivate = source => source.ready&&!relics[source.id]?.acti
 function refreshEnergy(state,index,source) {
   if (!source || source.ready) return;
   source.ready=true;
+  delete source.pendingPayment;
   const relic=relics[source.id];
   const announce=()=>visual(state,`${relic?.name??source.name} refreshed`,[energyArt(source.id,source.upgraded)]);
   if (relic?.refreshed) {
@@ -1128,11 +1129,14 @@ function refreshEnergy(state,index,source) {
   } else announce();
 }
 
-function activate(state,index,source,automatic=false) {
-  source.ready=false;
+function activate(state,index,source,automatic=false,prepaid=false) {
+  if (!prepaid) {
+    source.ready=false;
+    delete source.pendingPayment;
+  }
   const relic=relics[source.id];
   const chooseEnergy=relic?.activationAlternative&&!automatic;
-  if (!chooseEnergy) state.combat.heroes[index].floating++;
+  if (!prepaid&&!chooseEnergy) state.combat.heroes[index].floating++;
   recordAction(state,'Energy activations');
   if (relic) recordUse(state,'relics',source.id,index,'activated');
   const announce=()=>visual(state,`${heroes[state.party[index].id].name} activated ${relic?.name??source.name}`,[energyArt(source.id,source.upgraded)]);
@@ -1140,39 +1144,103 @@ function activate(state,index,source,automatic=false) {
   if (relic?.activate&&(!relic.activationAlternative||chooseEnergy)) {
     const forecast=forecasts.get(state);
     if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview});
-    else {
+    if (!forecast||forecast.planChoices) {
       const context={hero:index,relic:source.id};
       const id=effects.start(state,context,relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
       withCardLog(state,id,context,announce);
     }
   } else if (!automatic||relic?.activate) announce();
 }
-function playCard(state,{hero:index,key,target,x}) {
+function checkCardPlay(state,{hero:index,key,target,x},payment) {
   require(choice(state.party,index),'Choose a hero.');
   const actor=state.combat.heroes[index];
   const position=actor.hand.findIndex(entry=>entry.key===key);
   require(position>=0,'That card is no longer in hand.');
   const entry=actor.hand[position], definition=describeCard(entry);
-  const blocked=playability(state,index,entry);
+  const blocked=playability(state,index,entry,Boolean(payment));
   require(!blocked,blocked);
   require(combatTargets(state,index,definition,entry.id).includes(target),'Choose a legal target.');
-  let cost=cardCost(state,index,definition,entry.id);
+  let cost=payment?.cost??cardCost(state,index,definition,entry.id);
   if(cost==='X'){
     require(Number.isInteger(x)&&x>=0&&x<=maximumX(actor),'Choose how much Energy to spend.');
     cost=x;
   }
-  if (!actor.infiniteEnergy) {
-    const ready=actor.energy.filter(source=>source.ready);
-    const payment=[...ready.filter(source=>!relics[source.id]?.activate),...ready.filter(source=>relics[source.id]?.activate)];
-    for (const source of payment.slice(0,Math.max(0,cost-actor.floating))) activate(state,index,source,true);
-    actor.floating-=cost;
+  return {actor,position,entry,definition,cost};
+}
+
+function orderedPayment(actor,cost) {
+  const ready=actor.energy.filter(source=>source.ready);
+  return [...ready.filter(source=>!relics[source.id]?.activate),...ready.filter(source=>relics[source.id]?.activate)]
+    .slice(0,Math.max(0,cost-actor.floating));
+}
+
+function cardDiscounts(actor, definition) {
+  return {subtype:definition.subtype,discount:actor.discounts[definition.subtype],
+    arsenal:definition.trait==='Aggressive'?actor.played.find(entry=>entry.id==='RV09'&&!entry.done)?.key:undefined};
+}
+
+function useCardDiscounts(actor,{subtype,discount,arsenal}) {
+  if (discount) delete actor.discounts[subtype];
+  const card=arsenal===undefined?null:actor.played.find(entry=>entry.key===arsenal);
+  if (card) card.done=true;
+}
+
+function holdCardPayment(state,payment) {
+  const actor=state.combat.heroes[payment.hero];
+  const sources=payment.sources.map(({key})=>actor.energy.find(source=>source.key===key));
+  require(actor.floating>=payment.floating&&sources.every(source=>source?.ready),'That Energy is already committed.');
+  actor.floating-=payment.floating;
+  for (const source of sources) {
+    source.ready=false;
+    source.pendingPayment=payment.key;
   }
-  if(actor.discounts[definition.subtype]){
-    delete actor.discounts[definition.subtype];
+  useCardDiscounts(actor,payment);
+  (state.combat.heldCardPayments??={})[payment.key]=payment;
+}
+
+export function reserveCardPayment(state,command) {
+  const {actor,definition,cost}=checkCardPlay(state,command);
+  const payment={key:command.key,hero:command.hero,cost,...cardDiscounts(actor,definition),
+    floating:actor.infiniteEnergy?0:Math.min(cost,actor.floating),
+    sources:actor.infiniteEnergy?[]:structuredClone(orderedPayment(actor,cost))};
+  if (state.cardCheckpoint?.combat) holdCardPayment(state.cardCheckpoint,payment);
+  holdCardPayment(state,payment);
+  return payment;
+}
+
+export function refundCardPayment(state,payment) {
+  if (!state?.combat?.heldCardPayments?.[payment.key]) return;
+  const actor=state.combat.heroes[payment.hero];
+  actor.floating+=payment.floating;
+  for (const source of actor.energy) {
+    if (source.pendingPayment!==payment.key) continue;
+    source.ready=true;
+    delete source.pendingPayment;
   }
-  if(definition.trait==='Aggressive') {
-    const arsenal=actor.played.find(entry=>entry.id==='RV09'&&!entry.done);
-    if(arsenal)arsenal.done=true;
+  if (payment.discount&&actor.discounts[payment.subtype]===undefined) actor.discounts[payment.subtype]=payment.discount;
+  const arsenal=payment.arsenal===undefined?null:actor.played.find(entry=>entry.key===payment.arsenal);
+  if (arsenal) arsenal.done=false;
+  delete state.combat.heldCardPayments[payment.key];
+  if (state.cardCheckpoint?.combat) refundCardPayment(state.cardCheckpoint,payment);
+}
+
+function playCard(state,command,payment) {
+  const {hero:index,key,target,x}=command;
+  const {actor,position,entry,definition,cost}=checkCardPlay(state,command,payment);
+  if (payment) {
+    require(state.combat.heldCardPayments?.[key],'That card’s payment is no longer reserved.');
+    for (const saved of payment.sources) {
+      const source=actor.energy.find(item=>item.key===saved.key);
+      if (source?.pendingPayment===key) delete source.pendingPayment;
+      activate(state,index,saved,true,true);
+    }
+    delete state.combat.heldCardPayments[key];
+  } else {
+    if (!actor.infiniteEnergy) {
+      for (const source of orderedPayment(actor,cost)) activate(state,index,source,true);
+      actor.floating-=cost;
+    }
+    useCardDiscounts(actor,cardDiscounts(actor,definition));
   }
   actor.hand.splice(position,1);
   effects.start(state,{hero:index,card:entry.id,key,target,x,entry,cost},
@@ -1213,7 +1281,7 @@ function activateAbility(state,index,key) {
 const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});
 function previewPush(state,target,count,source) {
   const forecast=forecasts.get(state);
-  if (!forecast) return false;
+  if (!forecast||forecast.planChoices) return false;
   forecast.pushes.set(target,(forecast.pushes.get(target)??0)+count);
   forecast.followUp??='Push '+foeName(state,target);
   forecast.source??=source;
@@ -1266,8 +1334,8 @@ function killEnemies(state, target) {
   if (!finishIfNeeded(state)) compact(state);
 }
 
-function runCombatAction(state, command) {
-  if(command.type==='play')playCard(state,command);
+function runCombatAction(state, command, payment) {
+  if(command.type==='play')playCard(state,command,payment);
   else if(command.type==='end')endHeroTurn(state);
   else {
     const index=command.hero;
@@ -1305,21 +1373,42 @@ function runCombatAction(state, command) {
 // Preview possible hit checks without reading hidden cards or changing the saved fight.
 export const effectChoiceSignature = prompt => prompt?JSON.stringify([prompt.label,prompt.source,prompt.choices]):null;
 
-export function forecastCard(state, command, answers=[]) {
+export function matchEffectChoice(prompt,{signature,command}) {
+  if (!prompt) return null;
+  if (effectChoiceSignature(prompt)===signature) return command;
+  const [label,source,choices]=JSON.parse(signature);
+  if (label!==prompt.label||source!==(prompt.source??null)) return null;
+  const multi=Array.isArray(command.options);
+  const original=multi?command.options:[command.option];
+  const available=new Set(prompt.choices.map((_,index)=>index));
+  const options=[];
+  for (const index of original) {
+    if (!choices[index]) return null;
+    const chosen=JSON.stringify(choices[index]);
+    const matched=[...available].find(candidate=>JSON.stringify(prompt.choices[candidate])===chosen);
+    if (matched===undefined) return null;
+    available.delete(matched);
+    options.push(matched);
+  }
+  return multi?{...command,options}:{...command,option:options[0]};
+}
+
+export function forecastCard(state, command, answers=[], payment, planChoices=false) {
   const outcomes=[];
   function simulate(icons,weight) {
     const simulated=structuredClone(withoutReplay(state));
-    const forecast={icons,checkIndex:0,damage:new Map(),hits:new Map(),pushes:new Map(),activations:[]};
+    const forecast={icons,planChoices,checkIndex:0,damage:new Map(),hits:new Map(),pushes:new Map(),activations:[]};
     forecasts.set(simulated,forecast);
     restoreBattleState(simulated);
     const battle=simulated.combat;
     battle.queue ??= [];
     try {
-      runCombatAction(simulated,{type:'play',...command});
+      runCombatAction(simulated,{type:'play',...command},payment);
       effects.pump(simulated);
-      for (const {signature,command:answer} of answers) {
-        if (effectChoiceSignature(simulated.combat?.prompt)!==signature) break;
-        effects.choose(simulated,answer.options??answer.option);
+      for (const answer of answers) {
+        const chosen=matchEffectChoice(simulated.combat?.prompt,answer);
+        if (!chosen) break;
+        effects.choose(simulated,chosen.options??chosen.option);
       }
     } catch (error) {
       if (error!==forecastBoundary) throw error;
@@ -1378,8 +1467,11 @@ export function forecastCard(state, command, answers=[]) {
   changes.sort((a,b)=>Number(b.target)-Number(a.target));
   const {forecast,simulated}=outcomes[0];
   const prompt=simulated.combat.prompt;
+  const signature=effectChoiceSignature(prompt);
+  const preselectable=signature&&outcomes.every(outcome=>!outcome.forecast.followUp&&
+    effectChoiceSignature(outcome.simulated.combat?.prompt)===signature)?signature:null;
   return {changes,check:outcomes.length>1,followUp:forecast.followUp??prompt?.label,
-    source:forecast.source??prompt?.source,activations:forecast.activations};
+    source:forecast.source??prompt?.source,activations:forecast.activations,preselectable};
 }
 
 export function canReady(state, seat, command) {
@@ -1404,7 +1496,7 @@ export function readinessVote(votes, command, seat) {
   return {travel,ready:ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat]};
 }
 
-export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs}={}) {
+export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment}={}) {
   if (command.type==='cancel-card') {
     require(previous.phase==='combat'&&previous.combat.prompt?.cancelable&&previous.cardCheckpoint,'No unfinished card action to cancel.');
     const restored=structuredClone(previous.cardCheckpoint);
@@ -1502,8 +1594,11 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     }
     else {
       require(!state.combat.prompt,'Resolve the current card choice first.');
-      if (['play','activate','enhancement','lose-relic'].includes(command.type)) state.cardCheckpoint=structuredClone(gameplay);
-      runCombatAction(state,command);
+      if (['play','activate','enhancement','lose-relic'].includes(command.type)) {
+        state.cardCheckpoint=structuredClone(gameplay);
+        if (payment) refundCardPayment(state.cardCheckpoint,payment);
+      }
+      runCombatAction(state,command,payment);
       effects.pump(state);
     }
   } else require(false, 'That action is unavailable here.');

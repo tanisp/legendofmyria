@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.111';
+import { patchNotes } from './patch-notes.js?v=1.112';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -17,7 +17,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, saveVersion } from './engine.js?v=1.111';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, saveVersion } from './engine.js?v=1.112';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -539,11 +539,11 @@ function stageOnlineCard(command) {
   if (!card||submittingCards.has(card.key)||online.room.stack?.queued.some(entry=>entry.cardKey===card.key)) return null;
   let forecast;
   try {
-    const {changes,followUp}=forecastCard(combatPlanningState(),{...command,hero:activeHero});
+    const {changes,followUp,preselectable}=forecastCard(combatPlanningState(),{...command,hero:activeHero},[],undefined,true);
     forecast={target:command.target?'target:'+command.target:null,changes,followUp:Boolean(followUp)};
     const affectsBoard=changes.some(change=>change.damage!==undefined||change.healing||change.push||change.transformed||
       change.tokens.some(({id})=>id!=='focus'&&id!=='mana'));
-    if (!affectsBoard) return null;
+    if (!affectsBoard||preselectable) return null;
   } catch {
     return null;
   }
@@ -618,7 +618,8 @@ function top() {
     </div>
     <div class="top-reference">${toolbarButton('reference','reference','Player Reference')}</div>
     ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">${elapsedRunTime()}</span>`:''}
-  </div>${screen==='run'&&inRoom()?sharedActionStack():''}${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt))}</div>`:''}</header>`;
+  </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt))}
+    ${inRoom()?sharedActionStack():''}</div>`:''}</header>`;
 }
 function visibleCombatHand(index,choices=null) {
   const hand=state.combat.heroes[index].hand ?? (inRoom()?online.room.teammateViews?.[index]?.hand:null) ?? [];
@@ -1281,6 +1282,7 @@ function choiceOverlay(battle,handOptions,boardOptions) {
   }).join('');
   return `<section class="combat-choice" aria-label="Card choice">
     <h3>${choiceSourceMarkup(battle)}${escape(battle.prompt.label)}</h3>
+    ${battle.planId?'<p class="sub">Choose before committing this card.</p>':''}
     ${battle.prompt.handCount?`<p class="sub" role="status">${handSelections.size} of ${battle.prompt.handCount} selected</p>
       ${button('Confirm selection','confirm-hand',{css:'primary',disabled:handSelections.size!==battle.prompt.handCount})}`:''}
     ${choosingTarget?'<p class="sub">Select a highlighted target on the battlefield.</p>':''}
@@ -1304,6 +1306,17 @@ function sharedEffectPopup(effect) {
       ${hero?`<small>Waiting for ${escape(heroes[hero].name)}</small>`:''}
     </div>
   </div>`;
+}
+
+function positionStackTab() {
+  const tab=root.querySelector('.top-party .action-stack');
+  if (!tab) return;
+  tab.style.removeProperty('margin-inline-start');
+  const row=tab.parentElement.getBoundingClientRect();
+  const box=tab.getBoundingClientRect();
+  const center=row.left+(row.width-box.width)/2;
+  const shift=Math.max(0,Math.min(row.right-box.right,center-box.left));
+  tab.style.marginInlineStart=shift+'px';
 }
 
 function positionSharedEffect() {
@@ -2185,6 +2198,7 @@ function render(options = {}) {
     }
   }
   paintSharedHovers();
+  positionStackTab();
   positionSharedEffect();
   showStackForecast(root.querySelector('[data-stack-forecast]:hover, [data-stack-forecast]:focus-within'));
   paintErrorToast();
@@ -2824,6 +2838,7 @@ window.addEventListener('resize',()=>{
   const partyPreview=root.querySelector('#party-preview:popover-open');
   if (partyPreview) positionPartyPreview(partyPreview);
   paintBoardEvents();
+  positionStackTab();
   positionSharedEffect();
   placeCardForecasts(stackPreview.cardForecast);
   positionErrorToast();
@@ -2901,7 +2916,7 @@ function apply(command) {
       if (combat.planId) command={...command,plan:combat.planId};
       else stage.choice=JSON.stringify([label,source,choices]);
     }
-    const payload={command:energy?{...command,sourceKey:energy.key}:command,stage};
+    const payload={command:energy?{...command,sourceKey:energy.key}:command,stage,defer:true};
     if (command.type==='play'&&(submittingCards.has(command.key)||
         online.room.stack?.queued.some(entry=>entry.cardKey===command.key))) return;
     const staged=stageOnlineCard(command);
@@ -3987,7 +4002,9 @@ function scheduleRoomPoll() {
     try {
       if (!online.busy&&document.visibilityState==='visible') {
         const hover=hoverAvailable()?'&presence=1&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
-        const snapshot=await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}`);
+        const advanced=online.room.stackWaiting&&!activeDrag?
+          await onlineRequest(`rooms/${id}/action`,{command:{type:'resolve-stack'}}):null;
+        const snapshot=advanced??await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}`);
         if (snapshot&&online.room?.id===id&&!online.busy) {
           if (!snapshot.hovers) {
             if (!activeDrag) receiveRoom(snapshot);
