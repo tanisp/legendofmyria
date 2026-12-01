@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.109';
+import { patchNotes } from './patch-notes.js?v=1.110';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -61,6 +61,7 @@ function combatPlanningState() {
   return inRoom()&&state.combat?.prompt?{...state,combat:{...state.combat,prompt:null}}:state;
 }
 let gameRequests=Promise.resolve(), onlineTaskFinished=null;
+const submittingCards=new Map();
 const spectating = () => inRoom()&&spectatedHero!==null;
 
 const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H'};
@@ -130,6 +131,7 @@ let previewed = null;
 let focusedNode = null;
 let campfireFlipping = false;
 let error = '';
+let toastMessage='', toastTimer, toastPinned=false;
 let debugError = '';
 const debugView = {tab:'piles',hero:0,zone:'deck',target:'hero',token:'bleed',filter:''};
 const undoHistory = [];
@@ -523,23 +525,53 @@ function sharedDeckTrackers() {
   </div>`;
 }
 
+function pendingStackCards() {
+  const battle=state?.combat;
+  if (!battle||!inRoom()) return [];
+  const hand=battle.heroes[online.room.seat].hand;
+  return [...submittingCards.values()].filter(entry=>entry.round===battle.round&&entry.node===state.node.id&&
+    hand.some(card=>card.key===entry.cardKey));
+}
+
+function stageOnlineCard(command) {
+  if (command.type!=='play') return null;
+  const card=state.combat?.heroes[activeHero].hand.find(entry=>entry.key===command.key);
+  if (!card||submittingCards.has(card.key)||online.room.stack?.queued.some(entry=>entry.cardKey===card.key)) return null;
+  try {
+    const {changes}=forecastCard(combatPlanningState(),{...command,hero:activeHero});
+    const affectsBoard=changes.some(change=>change.damage!==undefined||change.healing||change.push||change.transformed||
+      change.tokens.some(({id})=>id!=='focus'&&id!=='mana'));
+    if (!affectsBoard) return null;
+  } catch {
+    return null;
+  }
+  const staged={...entryArt(card),cardKey:card.key,seat:activeHero,node:state.node.id,round:state.combat.round};
+  submittingCards.set(card.key,staged);
+  selectedCard=null;
+  error='';
+  render();
+  return staged;
+}
+
 function sharedActionStack() {
-  const {active,queued=[],last}=online.room.stack??{};
-  const rows=[...(active?[[active,'Resolving']]:[]),...queued.map(entry=>[entry,'Queued'])];
-  if (!rows.length&&last) rows.push([last,'Last resolved']);
+  const {active,queued=[]}=online.room.stack??{};
+  const pending=pendingStackCards().filter(entry=>!queued.some(item=>item.cardKey===entry.cardKey));
+  if (!active&&!queued.length&&!pending.length) return '';
+  const rows=[...(active?[[active,'Resolving']]:[]),...queued.map(entry=>[entry,'Queued']),
+    ...pending.map(entry=>[entry,'Submitting'])];
   return `<section class="action-stack" aria-label="Action Stack">
     <h2>Stack${queued.length?` <span title="${queued.length} queued">${queued.length}</span>`:''}</h2>
-    ${rows.length?`<ol aria-live="polite" data-combat-scroll="action-stack">${rows.map(([entry,status])=>{
+    <ol aria-live="polite" data-combat-scroll="action-stack">${rows.map(([entry,status])=>{
       const hero=state.party[entry.seat]?.id;
       const owner=hero?heroes[hero].name:'Battlefield';
-      return `<li style="--stack-color:${heroColors[hero]??'var(--muted)'}" ${entry.cardKey===undefined?'':`data-stack-card-key="${entry.cardKey}"`}>
+      return `<li style="--stack-color:${heroColors[hero]??'var(--muted)'}" ${entry.cardKey===undefined?'':`data-stack-card-key="${entry.cardKey}" data-motion-slot="hand:${entry.seat}:${entry.cardKey}"`}>
         ${entry.image?artButton(entry,'inspect-art',{label:'Inspect '+entry.name,css:'stack-face'}):''}
         <span class="stack-entry-text">
           <small>${status} · ${escape(owner)}</small><strong>${escape(entry.name)}</strong>
           ${entry.origin?`<small>From ${escape(entry.origin)}</small>`:''}
         </span>
       </li>`;
-    }).join('')}</ol>`:'<p>No actions queued</p>'}
+    }).join('')}</ol>
   </section>`;
 }
 
@@ -586,7 +618,8 @@ function top() {
 function visibleCombatHand(index,choices=null) {
   const hand=state.combat.heroes[index].hand ?? (inRoom()?online.room.teammateViews?.[index]?.hand:null) ?? [];
   if (!inRoom()||index!==online.room.seat) return hand;
-  const queued=new Set((online.room.stack?.queued??[]).map(entry=>entry.cardKey).filter(Number.isInteger));
+  const queued=new Set([...(online.room.stack?.queued??[]),...pendingStackCards()]
+    .map(entry=>entry.cardKey).filter(Number.isInteger));
   return hand.filter(entry=>!queued.has(entry.key)||choices?.has(entry.key));
 }
 
@@ -652,7 +685,7 @@ function threatBadge(incoming,preview,slot,name,occupant,heroName) {
   </button>`;
 }
 
-function heroPieces(battle=null,heroOptions=new Map()) {
+function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
   const threats = battle ? incomingDamage(state,{details:true}) : null;
   const viewer=battle?displayedHero():null;
   const viewerName=battle?heroes[state.party[viewer].id].name:null;
@@ -681,6 +714,7 @@ function heroPieces(battle=null,heroOptions=new Map()) {
         <img src="${exhausted?exhaustedTray:activeTray}" data-active-tray="${activeTray}" data-exhausted-tray="${exhaustedTray}" alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
         ${battle?`<span class="mat-tokens">${tokens(battle.heroes[index],true)}</span>`:''}
       </button>`:''}
+      ${resolvingEffect?.performer===index?sharedEffectPopup(resolvingEffect):''}
       ${incoming?threatBadge(incoming,preview,slot,name,hero?.hp>0?heroes[hero.id].name:null,viewerName):''}
       ${canMove?button(hero?'Swap':'Move','move',{value:slot,css:'board-move',label:`${hero?'Swap into':'Move to'} ${name}`}):''}
     </div>`;
@@ -1101,7 +1135,7 @@ function mobileIntentions(battle) {
   }).join('')}</div>`;
 }
 
-function combatBoard(battle,targets,boardOptions) {
+function combatBoard(battle,targets,boardOptions,resolvingEffect) {
   const actors=battle.enemies.filter(enemy=>enemy.hp!==0).sort((a,b)=>a.slot-b.slot);
   const foes=actors.map(enemy=>{
     const foe=enemies[enemy.kind];
@@ -1147,7 +1181,7 @@ function combatBoard(battle,targets,boardOptions) {
   </button>`;
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
-    heroPieces(battle,boardOptions.heroes)+labels+foes+sceneLocation+pile);
+    heroPieces(battle,boardOptions.heroes,resolvingEffect)+labels+foes+sceneLocation+pile);
 }
 
 const pileEntries = (actor,id) => id==='loss'?[...actor.loss,...(actor.energyLoss??[])]:actor[id];
@@ -1253,20 +1287,28 @@ function choiceSourceMarkup(battle) {
   return source ? `<span class="choice-source">${escape(source)}</span>` : '';
 }
 
-function sharedEffectPopup() {
-  const room=inRoom()?online.room:null;
-  const effect=room?.resolvingEffect;
-  if (!effect) return '';
+function sharedEffectPopup(effect) {
+  const room=online.room;
   const waiting=effect.chooser!==null&&effect.chooser!==room.seat;
   const hero=waiting&&state.party[effect.chooser]?.id;
-  const shade=state.party[effect.seat]?.id;
-  return `<div class="target-prompt shared-effect-popup"><div class="event-popup" role="status"
+  const shade=state.party[effect.performer]?.id;
+  return `<div class="event-popup shared-effect-popup" role="status"
     style="--effect-color:${heroColors[shade]??'var(--accent-light)'}">
-    ${effect.image?`<img src="${escape(gamePath(effect.image))}" alt="${escape(effect.name)}" class="resolving-effect-art">`:''}
+    ${effect.image?`<img src="${escape(gamePath(effect.image))}" alt="" class="resolving-effect-art">`:''}
     <div><p class="resolving-effect-name">${escape(effect.name)}</p><p>${escape(effect.label)}</p>
       ${hero?`<small>Waiting for ${escape(heroes[hero].name)}</small>`:''}
     </div>
-  </div></div>`;
+  </div>`;
+}
+
+function positionSharedEffect() {
+  const popup=root.querySelector('.board-hero > .shared-effect-popup');
+  if (!popup) return;
+  const tray=popup.parentElement.querySelector('.hero-mat').getBoundingClientRect();
+  const half=popup.offsetWidth/2;
+  const center=tray.left+tray.width/2;
+  const clamped=Math.max(half+6,Math.min(innerWidth-half-6,center));
+  popup.style.setProperty('--effect-shift',`${clamped-center}px`);
 }
 
 function battlefield() {
@@ -1277,8 +1319,10 @@ function battlefield() {
   const boardOptions = boardEffectOptions(battle);
   const {heroes:heroTargets,enemies:enemyTargets} = boardOptions;
   const boardOnly = battle.prompt && heroTargets.size+enemyTargets.size===battle.prompt.choices.length;
-  const centerEffect=selectedCard===null?sharedEffectPopup():'';
-  const targetPrompt = !centerEffect && boardOnly && selectedCard===null && escape(battle.prompt.label);
+  const publicEffect=inRoom()?online.room.resolvingEffect:null;
+  const resolvingEffect=publicEffect?{...publicEffect,performer:publicEffect.chooser??publicEffect.seat}:null;
+  const anchoredEffect=resolvingEffect&&state.party[resolvingEffect.performer];
+  const targetPrompt = boardOnly && selectedCard===null && (!resolvingEffect||battle.planId) && escape(battle.prompt.label);
   const energyPrompt = battle.prompt && !boardOnly;
   const handIndex = displayedHero();
   const hero = state.party[handIndex];
@@ -1296,10 +1340,9 @@ function battlefield() {
   const maxEnergy = energyLeft(actor);
   const energyCount = `${actor.floating}/${maxEnergy}`;
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
-  return `<main class="shell battlefield">
-    <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null&&inRoom()?{heroes:new Map(),enemies:new Map()}:boardOptions)}</div>${mobileIntentions(battle)}</div>
-
-    ${centerEffect}
+  return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}">
+    <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null&&inRoom()?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect)}</div>${mobileIntentions(battle)}</div>
+    ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
     ${targetPrompt?`<div class="target-prompt"><div class="event-popup" role="status"><p>${choiceSourceMarkup(battle)}${targetPrompt}</p></div></div>`:''}
     <section class="hand-area">
       <div class="hand-head">
@@ -1872,7 +1915,7 @@ function dialog() {
 
 function stackCardPositions(force=false) {
   const positions=new Map();
-  if (!force&&!root.querySelector('[data-stack-card-key]')&&!online.room?.stack?.queued.some(entry=>entry.cardKey!==undefined)) return positions;
+  if (!force&&!root.querySelector('[data-stack-card-key]')&&!submittingCards.size&&!online.room?.stack?.queued.some(entry=>entry.cardKey!==undefined)) return positions;
   for (const art of root.querySelectorAll('[data-stack-card-key] img, [data-motion-slot^="hand:"] img')) {
     const row=art.closest('[data-stack-card-key],[data-motion-slot]');
     const stacked=row.hasAttribute('data-stack-card-key');
@@ -1895,6 +1938,41 @@ function animateStackTransfers(before) {
     ],{duration:280,easing:'ease-out'});
     appearing.finished.then(()=>flight.remove(),()=>flight.remove());
   }
+}
+
+function positionErrorToast() {
+  const toast=root.querySelector('.error-toast');
+  if (toast) toast.style.top=Math.max(0,root.querySelector('.top')?.getBoundingClientRect().bottom??0)+6+'px';
+}
+
+function paintErrorToast() {
+  const message=error||(toastPinned?toastMessage:'');
+  if (message!==toastMessage) {
+    clearTimeout(toastTimer);
+    toastMessage=message;
+    toastPinned=false;
+    if (message) toastTimer=setTimeout(()=>{
+      if (!toastPinned&&toastMessage===message) dismissErrorToast();
+    },1000);
+  }
+  root.querySelector('.error-toast')?.remove();
+  if (!message) return;
+  const toast=document.createElement('div');
+  toast.className='error-toast';
+  toast.setAttribute('popover','manual');
+  toast.innerHTML=`<div role="alert">${button(escape(message),'pin-error',{
+    label:toastPinned?message:message+' · Click to keep open',pressed:toastPinned,css:'error-message'
+  })}</div>${button('×','dismiss-error',{label:'Dismiss error',css:'error-dismiss'})}`;
+  root.append(toast);
+  positionErrorToast();
+  toast.showPopover();
+}
+
+function dismissErrorToast() {
+  clearTimeout(toastTimer);
+  error=toastMessage='';
+  toastPinned=false;
+  root.querySelector('.error-toast')?.remove();
 }
 
 function render(options = {}) {
@@ -1988,7 +2066,6 @@ function render(options = {}) {
     : state.phase === 'rewards' ? rewardScreen() : state.phase === 'map' ? routeScreen() : state.phase === 'formation' ? formationScreen()
     : state.phase === 'combat' ? battlefield() : resultScreen();
   root.innerHTML = `${screen !== 'menu' ? top() : ''}
-    ${error ? `<div class="notice" role="alert">${escape(error)} ${button('Dismiss','dismiss',{css:'quiet'})}</div>` : ''}
     ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div><div data-board-events aria-hidden="true"></div>':''}${dialog()}
@@ -2102,6 +2179,8 @@ function render(options = {}) {
     }
   }
   paintSharedHovers();
+  positionSharedEffect();
+  paintErrorToast();
   if (previousStackCards?.size) animateStackTransfers(previousStackCards);
   rememberView();
 }
@@ -2705,9 +2784,13 @@ window.addEventListener('resize',()=>{
   const partyPreview=root.querySelector('#party-preview:popover-open');
   if (partyPreview) positionPartyPreview(partyPreview);
   paintBoardEvents();
+  positionSharedEffect();
+  positionErrorToast();
 });
 root.addEventListener('scroll',event=>{
-  if (event.target.matches?.('.tabletop-scroll')&&boardEvents.length) paintBoardEvents();
+  if (!event.target.matches?.('.tabletop-scroll')) return;
+  if (boardEvents.length) paintBoardEvents();
+  positionSharedEffect();
 },true);
 
 function markThreatSources(badge) {
@@ -2777,9 +2860,20 @@ function apply(command) {
       else stage.choice=JSON.stringify([label,source,choices]);
     }
     const payload={command:energy?{...command,sourceKey:energy.key}:command,stage};
+    if (command.type==='play'&&(submittingCards.has(command.key)||
+        online.room.stack?.queued.some(entry=>entry.cardKey===command.key))) return;
+    const staged=stageOnlineCard(command);
+    const settle=()=>{
+      if (staged&&submittingCards.get(staged.cardKey)===staged) return submittingCards.delete(staged.cardKey);
+      return false;
+    };
     gameRequests=gameRequests.then(async()=>{
-      while (onlineTaskFinished) await onlineTaskFinished;
-      if (online.room?.id===id) await changeRoom('action',payload);
+      try {
+        while (onlineTaskFinished) await onlineTaskFinished;
+        if (online.room?.id===id) await changeRoom('action',payload,staged?{settle,staged}:undefined);
+      } finally {
+        if (settle()&&online.room?.id===id) render();
+      }
     });
     return gameRequests;
   }
@@ -2890,7 +2984,15 @@ root.addEventListener('click', event => {
   const control = event.target.closest('[data-act]');
   if (!control || control.disabled) return;
   const { act, val } = control.dataset;
-  error = '';
+  if (act==='pin-error') {
+    toastPinned=true;
+    clearTimeout(toastTimer);
+    control.setAttribute('aria-pressed','true');
+    control.setAttribute('aria-label',toastMessage);
+    return;
+  }
+  if (act==='dismiss-error') return dismissErrorToast();
+  if (!toastPinned) error = '';
   try {
     if (act==='hand-focus') return toggleHandFocus();
     if (act==='toggle-spent') {
@@ -3115,7 +3217,6 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act === 'close') return closePanel();
-    if (act === 'dismiss') return render();
     if (act === 'hero' || act === 'random-hero') {
       const random = act==='random-hero';
       const available = Object.keys(heroes).filter(id=>!setup.some((entry,index)=>index!==setupSeat&&entry?.id===id));
@@ -3704,7 +3805,7 @@ function repositionSharedCursors() {
 }
 root.addEventListener('scroll',repositionSharedCursors,true);
 window.addEventListener('resize',repositionSharedCursors);
-window.addEventListener('scroll',repositionSharedCursors);
+window.addEventListener('scroll',()=>{ repositionSharedCursors(); positionErrorToast(); });
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) clearSharedPointer();
 });
@@ -3717,6 +3818,7 @@ window.addEventListener('pagehide',()=>{
 window.addEventListener('pageshow',event=>{ if(event.persisted)syncRunClock(); });
 let roomPollTimer;
 function leaveRoomView() {
+  submittingCards.clear();
   pauseRunClock();
   if (inRoom()) persist();
   clearSharedPointer();
@@ -3871,7 +3973,7 @@ function scheduleRoomPoll() {
   },hoverAvailable()?750:2000);
 }
 
-async function onlineOperation(task,{preserve=false}={}) {
+async function onlineOperation(task,{preserve=false,onError}={}) {
   if (online.busy) return;
   online.busy=true;
   let finish;
@@ -3879,15 +3981,9 @@ async function onlineOperation(task,{preserve=false}={}) {
   error='';
   try { await task(); }
   catch (problem) {
-    error=problem.message;
-    if (preserve) {
-      root.querySelector('[data-online-error]')?.remove();
-      const notice=document.createElement('p');
-      notice.dataset.onlineError='';
-      notice.setAttribute('role','alert');
-      notice.textContent=error;
-      root.querySelector('#panel .large-dialog-body, .online-panel')?.prepend(notice);
-    } else render();
+    error=onError?.(problem)??problem.message;
+    if (preserve) paintErrorToast();
+    else render();
   } finally {
     online.busy=false;
     onlineTaskFinished=null;
@@ -3896,7 +3992,7 @@ async function onlineOperation(task,{preserve=false}={}) {
   }
 }
 
-function changeRoom(operation,payload={}) {
+function changeRoom(operation,payload={},submission=null) {
   return onlineOperation(async()=>{
     const previous=online.room;
     const {id,revision}=previous;
@@ -3922,6 +4018,7 @@ function changeRoom(operation,payload={}) {
       next=await submit(current.revision);
     }
     if (online.room?.id!==id) return;
+    submission?.settle();
     if (operation==='close'||operation==='leave') {
       receiveRoom(next);
       return showClosedLobby(operation==='close'?'Lobby closed.':'You left the lobby.');
@@ -3933,7 +4030,12 @@ function changeRoom(operation,payload={}) {
     if (['cancel-card','undo'].includes(payload.command?.type)) clearPopup();
     if (payload.command?.type==='travel') panel=null;
     receiveRoom(next,{force:operation==='hero'||operation==='unready'});
-  },{preserve:operation==='close'});
+  },{preserve:operation==='close',onError:problem=>{
+    if (!submission?.settle()) return problem.message;
+    const {cardKey,name,seat}=submission.staged;
+    return state?.combat?.heroes[seat]?.hand?.some(card=>card.key===cardKey)?
+      `${name} returned to your hand. ${problem.message}`:problem.message;
+  }});
 }
 
 function refreshOnlineSession() {

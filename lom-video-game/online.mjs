@@ -446,8 +446,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         stack:room.run?{active:resolvingAction(room),queued:(room.actionQueue??[]).filter(job=>job.face!==false).map(job=>({
           ...(job.face??actionFace(room.run,job.seat,job.input)),
           ...(job.seat===seat&&job.input.type==='play'?{cardKey:job.input.key}:{})
-        })),
-          last:room.lastResolvedAction??null}:null,
+        }))}:null,
         resolvingEffect:resolvingAction(room,true),actionNotice:room.actionNotices?.[seat],undoAvailable:developer&&Boolean(room.previous),teammateViews:teammateViews(room.run,seat,room.actionQueue),
         players:room.seats.map(player=>{
           const {user:owner,username,...visible}=player;
@@ -569,10 +568,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     act(room,seat,developer,input,independent);
     if (previous===false&&effect&&boardState(before)!==boardState(room.run)) previous=effect;
     if (room.run?.combat?.prompt) room.resolvingAction=face??previous;
-    else {
-      delete room.resolvingAction;
-      if (input.type!=='cancel-card'&&(face||previous)&&room.run!==before) room.lastResolvedAction=face||previous;
-    }
+    else delete room.resolvingAction;
   }
 
   function resolvePlanned(room,seat,developer,input,face,answers) {
@@ -653,7 +649,6 @@ export function createOnlineService({directory,origin,developers='',developerPas
       room.actionQueue=[];
       delete room.selectionPlans;
       delete room.resolvingAction;
-      delete room.lastResolvedAction;
       return;
     }
     for (const [owner,plan] of Object.entries(room.selectionPlans??{})) {

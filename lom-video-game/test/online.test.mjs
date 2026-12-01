@@ -112,9 +112,9 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
       return player(path+'/action',{revision:draftSnapshot.revision,stage,command:{type:'pick',hero,row:0,col}});
     };
     const [firstPick,secondPick]=await Promise.all([initialPick(guest,1,0),initialPick(host,0,0)]);
-    assert.equal(firstPick.room.stack.last.seat,1);
-    assert.equal(secondPick.room.stack.last.seat,0);
-    assert.ok(firstPick.room.stack.last.image);
+    assert.equal(firstPick.room.run.reward.picks[1][0],1);
+    assert.equal(secondPick.room.run.reward.picks[0][0],0);
+    assert.deepEqual(secondPick.room.stack,{active:null,queued:[]});
     await act(guest,{type:'pick',row:1,col:1});
     room=(await host(path)).room;
     const obsolete=room.revision;
@@ -233,7 +233,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
         {...turn,revision:prepared.run.revision})).room;
     }
     assert.equal(prepared.run.combat.heroes[0].played.find(card=>card.key===enhancement.key).ready,false);
-    assert.equal(prepared.stack.last.name,'Creeping Darkness');
+    assert.deepEqual(prepared.stack,{active:null,queued:[]});
     let choosing=(await submit(host,initial.revision,{type:'play',key,target:null})).room;
     assert.ok(choosing.run.combat.prompt);
     assert.equal(choosing.stack.active.name,'Dash');
@@ -263,7 +263,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(choosing.run.combat.prompt,null);
     assert.equal(choosing.stack.active,null);
     assert.deepEqual(choosing.stack.queued,[]);
-    assert.equal(choosing.stack.last.name,'Strike');
+    assert.deepEqual(choosing.stack,{active:null,queued:[]});
     assert.equal(choosing.run.combat.heroes[1].floating,activated.run.combat.heroes[1].floating-1);
     assert.equal(choosing.run.combat.heroes[0].floating,ownActivation.run.combat.heroes[0].floating);
     assert.deepEqual(choosing.ready,[1]);
