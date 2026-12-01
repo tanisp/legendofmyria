@@ -323,9 +323,10 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
   const {button,escape,preview}=options;
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
   if (selected) return `<main class="stats-screen">
+    <div>${button('← Back','stats-all',{css:'quiet',label:'Back to run history'})}</div>
     <div class="stats-heading"><h1 tabindex="-1">Run recap</h1><div class="stats-heading-actions">
       ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
-      ${button('← All runs','stats-all',{css:'quiet'})}</div></div>
+    </div></div>
     ${accountName?`<p class="stats-note">${escape(accountName)}’s run history</p>`:''}
     ${recap(selected,true)}${runDetail(selected,options)}</main>`;
   const matching=filterRuns(runs,filter);
@@ -369,6 +370,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
       difficulty:'Difficulty combinations',campfires:'Campfire timing'})[type]??statsTabs[type],table(type,data[type],options))).join('');
   }
   return `<main class="stats-screen">
+    <div>${button('← Back','menu',{css:'quiet',label:'Back to main menu'})}</div>
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
       ${button('Open replay file','replay-import',{css:'quiet'})}
       ${button('Export Filtered JSON','stats-export',{css:'quiet',disabled:!matching.length})}</div>

@@ -54,9 +54,10 @@ export function replayView(run,replay,index,{button,escape,portrait,preview}) {
   const context=[phases[frame.phase],encounters[frame.encounter]?.name,location?.name,frame.round?'Round '+frame.round:null].filter(Boolean).join(' · ');
   const max=replay.frames.length-1;
   return `<main class="stats-screen replay-screen">
-    <div class="stats-heading"><h1 tabindex="-1">Run Replay</h1>${button('Exit replay','replay-exit',{css:'quiet'})}</div>
+    <div>${button('← Back','replay-exit',{css:'quiet',label:'Back to run history or recap'})}</div>
+    <div class="stats-heading"><h1 tabindex="-1">Run Replay</h1></div>
     <div class="replay-controls" aria-label="Replay navigation">
-      ${button('← Back','replay-back',{disabled:index===0,keyshortcuts:'ArrowLeft'})}
+      ${button('← Previous','replay-back',{disabled:index===0,keyshortcuts:'ArrowLeft',label:'Previous decision'})}
       <label class="replay-scrubber"><span>${index+1} / ${max+1}</span><input aria-label="Jump to a replay step" type="range" min="0" max="${max}" value="${index}" data-replay-step ${max?'':'disabled'}></label>
       ${button('Forward →','replay-forward',{disabled:index===max,keyshortcuts:'ArrowRight'})}
     </div>

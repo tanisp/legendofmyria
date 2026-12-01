@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.93', notes:['Stats & History, Run Recap, and Run Replay have a Back button at the top left.']},
   {version:'1.92', notes:['Run history sync preserves recaps that include Heroic Energy upgrades.']},
   {version:'1.91', notes:['Previously synced recaps no longer upload again when the game reloads.']},
   {version:'1.90', notes:[
