@@ -319,12 +319,14 @@ function filterSelect(label,key,values,filter,escape) {
     </select></label>`;
 }
 
-export function statsView({runs,filter,tab,selected,recap,loading,error,...options}) {
+export function statsView({runs,filter,tab,selected,recap,loading,error,historyAccount,historyAccounts,...options}) {
   const {button,escape,preview}=options;
+  const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
   if (selected) return `<main class="stats-screen">
     <div class="stats-heading"><h1 tabindex="-1">Run recap</h1><div class="stats-heading-actions">
       ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
       ${button('← All runs','stats-all',{css:'quiet'})}</div></div>
+    ${accountName?`<p class="stats-note">${escape(accountName)}’s run history</p>`:''}
     ${recap(selected,true)}${runDetail(selected,options)}</main>`;
   const matching=filterRuns(runs,filter);
   const includeAbandoned=filter.abandoned==='include';
@@ -371,7 +373,10 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,...optio
       ${button('Open replay file','replay-import',{css:'quiet'})}
       ${button('Export Filtered JSON','stats-export',{css:'quiet',disabled:!matching.length})}</div>
       <input type="file" accept=".json,application/json" data-run-import hidden></div>
-    <div class="stats-filters" aria-label="Filter runs">${groups.map(([key,label,values])=>filterSelect(label,key,values,filter,escape)).join('')}</div>
+    <div class="stats-filters" aria-label="Filter runs">${historyAccounts?`<label>Run history account
+      <select data-history-account><option value="">My history</option>${historyAccounts.map(account=>
+        `<option value="${escape(account.id)}" ${account.id===historyAccount?'selected':''}>${escape(account.name)}${account.username&&account.username!==account.name?' (@'+escape(account.username)+')':''}</option>`).join('')}</select>
+      </label>`:''}${groups.map(([key,label,values])=>filterSelect(label,key,values,filter,escape)).join('')}</div>
     <dl class="stats-metrics">${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
     <nav class="stats-tabs" aria-label="Statistics categories">${Object.entries(statsTabs).map(([id,name])=>
       button(name,'stats-tab',{value:id,pressed:tab===id})).join('')}</nav>

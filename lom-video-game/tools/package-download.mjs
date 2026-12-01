@@ -98,7 +98,7 @@ const scratch=await mkdtemp(resolve(output,'.myria-download-'));
 try {
   const folder=resolve(scratch,'Legend of Myria');
   await mkdir(folder);
-  for (const name of ['server.mjs','assets.mjs','online.mjs','rulebook.mjs','package.json',
+  for (const name of ['server.mjs','assets.mjs','online.mjs','history-sync.mjs','rulebook.mjs','package.json',
     'Play Legend of Myria.command','public','vendor','content/2027-catalog.json',
     'content/rulebook-diagrams','site/index.html']) {
     const target=resolve(folder,name);

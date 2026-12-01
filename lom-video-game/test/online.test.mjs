@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createOnlineService } from '../online.mjs';
-import { rewardOptions, availableNodes } from '../public/engine.js';
+import { rewardOptions, availableNodes, createRun } from '../public/engine.js';
+import { summarizeRun } from '../public/run-history.js';
+import { startReplay } from '../public/run-replay.js';
 
 test('online seats keep separate decks and share rewards, travel and Ready', async () => {
   const directory=await mkdtemp(join(tmpdir(),'myria-room-test-'));
@@ -213,6 +215,37 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(archive.run.phase,'victory');
     assert.deepEqual((await guest('/history')).runs,completed);
     assert.deepEqual((await guest(replayPath)).run.replay,replay);
+    assert.deepEqual((await developer('/history?account=player:test-guest')).runs,completed);
+    assert.deepEqual((await developer(replayPath+'&account=player:test-guest')).run.replay,replay);
+    assert.deepEqual((await developer('/history?account=player:test-host')).runs,[]);
+    assert.ok((await developer('/history?accounts=1')).accounts.some(account=>account.id==='player:test-guest'));
+    await outsider('/history?accounts=1',undefined,403);
+    await outsider('/history?account=player:test-guest',undefined,403);
+    await outsider(replayPath+'&account=player:test-guest',undefined,403);
+    await client()('/history?accounts=1',undefined,401);
+
+    const offline=createRun([{id:'adept',mentor:'shifter',rank:0}],123);
+    startReplay(offline);
+    const offlineRun=summarizeRun(offline,'offline','abandoned');
+    const owner='player:test-guest';
+    await host('/history',{owner,run:offlineRun},403);
+    await client()('/history',{owner,run:offlineRun},401);
+    await guest('/history',{owner,run:{...offlineRun,turns:'<markup>'}},400);
+    await guest('/history',{owner,run:offlineRun});
+    await guest('/history',{owner,run:offlineRun});
+    service=createOnlineService({directory,developers:'test-dev'});
+    const offlineList='/history?mode=offline';
+    const offlineDetail=offlineList+'&run='+encodeURIComponent(offlineRun.id);
+    const remoteOffline=(await developer(offlineList+'&account=player:test-guest')).runs;
+    assert.equal(remoteOffline.length,1);
+    assert.equal(remoteOffline[0].replayAvailable,true);
+    assert.equal(remoteOffline[0].replay,undefined);
+    assert.deepEqual((await developer(offlineDetail+'&account=player:test-guest')).run,JSON.parse(JSON.stringify(offlineRun)));
+    assert.deepEqual((await guest(offlineDetail)).run,JSON.parse(JSON.stringify(offlineRun)));
+    assert.deepEqual((await outsider(offlineDetail)).run,null);
+    await outsider('/history',{owner,action:'delete',id:offlineRun.id},403);
+    await guest('/history',{owner,action:'delete',id:offlineRun.id});
+    assert.deepEqual((await developer(offlineDetail+'&account=player:test-guest')).run,null);
     const managed=client(), newPassword='new-fixture-password';
     await host('/accounts',undefined,403);
     await host('/accounts',{action:'create',kind:'player',username:'managed',displayName:'',password},403);

@@ -36,7 +36,8 @@ def handle():
     if not path.startswith(public_path) or not allowed.fullmatch(path[len(public_path):]):
         return error(404, 'Room endpoint not found.')
     length = int(os.environ.get('CONTENT_LENGTH') or 0)
-    if not 0 <= length <= 16384:
+    limit = 8 * 1024 * 1024 if path == public_path + 'history' else 16384
+    if not 0 <= length <= limit:
         return error(413, 'That request is too large.')
     headers = {
         'content-type': os.environ.get('CONTENT_TYPE', ''),
@@ -65,7 +66,8 @@ def handle():
                     packet['playerNames'] = list(json.loads(store.read_text()).get('users', {}))
             result = subprocess.run(
                 [str(studio / '.venv/bin/python'), str(private / 'current/studio-auth.py')],
-                input=json.dumps(packet), text=True, capture_output=True, check=True, timeout=15,
+                input=json.dumps({**packet, 'body': ''} if packet['path'] == '/history' else packet),
+                text=True, capture_output=True, check=True, timeout=15,
                 env={'MYRIA_STUDIO_ROOT': str(studio), 'MYRIA_STUDIO_DATA': str(studio / '.team-data')}
             )
             packet['studio'] = json.loads(result.stdout)

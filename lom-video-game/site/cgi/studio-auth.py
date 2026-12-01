@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+from urllib.parse import parse_qs
 
 studio = os.environ['MYRIA_STUDIO_ROOT']
 sys.path.insert(0, studio)
@@ -66,7 +67,8 @@ def auth(packet):
         status = response.status_code
         incoming.user = get_user(incoming)
     extra = {}
-    if path in ('/account', '/accounts'):
+    history_directory = method == 'GET' and path == '/history' and 'accounts' in parse_qs(packet.get('query', ''), keep_blank_values=True)
+    if path in ('/account', '/accounts') or history_directory:
         try:
             if method == 'POST':
                 payload = json.loads(packet['body'])
@@ -86,7 +88,7 @@ def auth(packet):
                         extra['reserved'] = isinstance(username, str) and User.objects.filter(
                             username__iexact=username.strip()
                         ).exists()
-            if path == '/accounts' and incoming.user.is_authenticated and incoming.user.is_superuser:
+            if path in ('/accounts', '/history') and incoming.user.is_authenticated and incoming.user.is_superuser:
                 extra['accounts'] = studio_directory()
         except AccountError as problem:
             return {'status': problem.status, 'error': str(problem)}

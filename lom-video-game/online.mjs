@@ -6,6 +6,7 @@ import { encounters, heroes } from './public/content.js';
 import { historyDetail, parseSeed, summarizeRun } from './public/run-history.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
 import { patchNotes } from './public/patch-notes.js';
+import { offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
 
 const cookieName = 'myria_session';
 const guestCookie = 'myria_guest';
@@ -22,15 +23,18 @@ const validUsername = value => /^[a-z0-9][a-z0-9_-]{2,23}$/.test(value);
 const validPassword = value => typeof value==='string'&&value.length>=10&&value.length<=128;
 const obj = value => value && typeof value==='object' && !Array.isArray(value);
 
-async function readBody(request) {
+async function readBody(request,limit=16384) {
   check(request.headers['content-type']?.split(';')[0]==='application/json',415,'Use JSON for this request.');
-  let body='';
+  const chunks=[];
+  let size=0;
   for await (const chunk of request) {
-    body+=chunk;
-    check(body.length<=16384,413,'That request is too large.');
+    const bytes=Buffer.from(chunk);
+    size+=bytes.length;
+    check(size<=limit,413,'That request is too large.');
+    chunks.push(bytes);
   }
   let parsed;
-  try { parsed=JSON.parse(body); } catch { fail(400,'Invalid request.'); }
+  try { parsed=JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { fail(400,'Invalid request.'); }
   check(obj(parsed),400,'Invalid request.');
   return parsed;
 }
@@ -214,6 +218,29 @@ export function createOnlineService({directory,origin,developers='',developerPas
       id:username,kind:'player',username,displayName:record.displayName??'',active:record.active!==false
     }));
   }
+  function historyAccount(user) {
+    return user.startsWith('studio:')?user:'player:'+user;
+  }
+  function* completedRooms() {
+    const folder=resolve(directory,'completed');
+    for (const file of existsSync(folder)?readdirSync(folder):[]) {
+      if (/^[\w-]{12}-\d+\.json$/.test(file)) yield JSON.parse(readFileSync(resolve(folder,file),'utf8'));
+    }
+  }
+  function historyDirectory(studioAccounts=[]) {
+    const accounts=new Map();
+    const add=(id,name,username)=>{ if(name&&!accounts.has(id)) accounts.set(id,{id,name,username}); };
+    for (const account of [...playerDirectory(),...studioAccounts]) {
+      add(account.kind+':'+account.id,account.displayName||account.username,account.username);
+    }
+    const addPlayers=players=>{ for (const seat of players) {
+      if (!seat.user.startsWith('guest:')) add(historyAccount(seat.user),playerName(seat),seat.username);
+    } };
+    for (const room of Object.values(data.rooms)) addPlayers(room.seats);
+    for (const archive of completedRooms()) addPlayers(archive.players);
+    for (const account of offlineHistoryAccounts(directory)) add(historyAccount(account.user),account.name);
+    return [...accounts.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  }
   function updatePlayer(login,response,payload) {
     const record=playerAccount(login.user);
     const name=displayName(payload.displayName);
@@ -294,20 +321,17 @@ export function createOnlineService({directory,origin,developers='',developerPas
       }
     };
   }
-  function runHistory(user,offset,id) {
-    const results=[];
+  function runHistory(user,offset,id,mode) {
+    const results=user.startsWith('guest:')||mode==='online'?[]:offlineHistory(directory,user,id);
     const add=(run,seats)=>{
       const seat=seats.findIndex(player=>player.user===user);
       if (seat!==-1 && terminal.has(run?.phase) && (!id||id===`${run.seed}:${run.startedAt??run.finishedAt}`)) {
         results.push(summarizeRun(run,'online',run.phase,seat,{includeReplay:Boolean(id)}));
       }
     };
-    for (const room of Object.values(data.rooms)) add(room.run,room.seats);
-    const completed=resolve(directory,'completed');
-    for (const file of existsSync(completed)?readdirSync(completed):[]) {
-      if (!/^[\w-]{12}-\d+\.json$/.test(file)) continue;
-      const archive=JSON.parse(readFileSync(resolve(completed,file),'utf8'));
-      add(archive.run,archive.players);
+    if (mode!=='offline') {
+      for (const room of Object.values(data.rooms)) add(room.run,room.seats);
+      for (const archive of completedRooms()) add(archive.run,archive.players);
     }
     results.sort((a,b)=>b.finishedAt-a.finishedAt||a.id.localeCompare(b.id));
     if (id) return {run:results[0]??null};
@@ -383,8 +407,23 @@ export function createOnlineService({directory,origin,developers='',developerPas
       if (request.method==='POST') {
         const expected=origin??`http://${request.headers.host}`;
         check(request.headers.origin===expected,403,'This request must come from the game website.');
-        const payload=await readBody(request);
         const login=session(request);
+        if (path==='/history') {
+          check(login,401,'Sign in to sync run history.');
+          const payload=await readBody(request,8*1024*1024);
+          const name=login.name??login.user;
+          const owner=(login.studio?'studio:':'player:')+name;
+          check(payload.owner===owner,403,'The signed-in account changed.');
+          if (payload.action==='delete') {
+            check(offlineHistoryId(payload.id),400,'Invalid run ID.');
+            removeOfflineRecap(directory,login.user,payload.id);
+          } else {
+            check(validOfflineRecap(payload.run),400,'Invalid offline recap.');
+            storeOfflineRecap(directory,login.user,login.displayName||playerAccount(login.user)?.displayName||name,payload.run);
+          }
+          return send(200,{synced:true});
+        }
+        const payload=await readBody(request);
         if (path==='/session') {
           const studio=request.studio;
           if (studio?.status) fail(studio.status,studio.error);
@@ -557,10 +596,21 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const member=login??guestSession(request);
       if (path==='/session') return send(200,member?answer(member):{user:null,rooms:[]});
       if (path==='/history') {
+        const account=url.searchParams.get('account');
+        if (account!==null||url.searchParams.has('accounts')) {
+          check(login,401,'Sign in to view account history.');
+          check(isDeveloper(login),403,'Developer access is required.');
+        }
+        if (url.searchParams.has('accounts')) return send(200,{accounts:historyDirectory(request.studio?.accounts)});
         const offset=Number(url.searchParams.get('offset')??0);
         check(Number.isSafeInteger(offset)&&offset>=0,400,'Invalid history offset.');
         const id=url.searchParams.get('run');
-        return send(200,member?runHistory(member.user,offset,id):id?{run:null}:{runs:[],next:null});
+        const mode=url.searchParams.get('mode');
+        if (id!==null) check(offlineHistoryId(id),400,'Invalid run ID.');
+        if (mode!==null) check(['online','offline'].includes(mode),400,'Invalid run mode.');
+        if (account!==null) check(/^(?:studio:\d+|player:[a-z0-9][a-z0-9_-]{2,23})$/.test(account),400,'Invalid history account.');
+        const user=account===null?member?.user:account.replace(/^player:/,'');
+        return send(200,user?runHistory(user,offset,id,mode):id?{run:null}:{runs:[],next:null});
       }
       if (path==='/accounts') {
         check(login,401,'Sign in to manage your account.');

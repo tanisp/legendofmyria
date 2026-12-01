@@ -2,13 +2,13 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.89.2';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
+import { patchNotes } from './patch-notes.js?v=1.90';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.87';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.87';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.90';
 import { debugPile } from './debug-rules.js?v=1.69';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.79';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
@@ -84,6 +84,11 @@ let localRuns=[];
 let historyLoading=false;
 let historyError='';
 let historyRequest=0;
+let historyAccount='';
+let historyAccounts=[];
+let historySync=Promise.resolve();
+const syncedRecaps=new Map();
+const undoneRecaps=new Map();
 let historyTab='runs';
 let selectedRun=null;
 let currentRunRecap=null;
@@ -1232,6 +1237,36 @@ function resultScreen() {
 const terminalRun = run => ['victory','defeat'].includes(run?.phase);
 const historyKey = () => `${offlineSaveKey(offlineOwner)}:history`;
 const savedRuns = () => read(historyKey()) ?? [];
+function syncOfflineRecap(owner,run,remove=false) {
+  if (offlineDownload||!owner||!online.user||owner!==offlineOwner) return;
+  const key=owner+':'+run.id;
+  const stamp=run.outcome+':'+run.finishedAt;
+  if (remove) undoneRecaps.set(key,run.finishedAt);
+  historySync=historySync.then(async()=>{
+    if (!online.user||owner!==offlineOwner) return;
+    if (!remove&&(syncedRecaps.get(key)===stamp||run.finishedAt<=undoneRecaps.get(key))) return;
+    if (remove) {
+      await onlineRequest('history',{owner,action:'delete',id:run.id});
+      syncedRecaps.delete(key);
+      return;
+    }
+    try { await onlineRequest('history',{owner,run}); }
+    catch (problem) {
+      if (problem.status!==413||!run.replay) throw problem;
+      const {replay,...summary}=run;
+      await onlineRequest('history',{owner,run:summary});
+    }
+    syncedRecaps.set(key,stamp);
+  }).catch(()=>{ /* A later visit to Stats & History retries any unsynced recaps. */ });
+}
+
+async function syncStoredHistory(owner) {
+  if (!owner||offlineDownload) return;
+  const fallback=read(offlineSaveKey(owner)+':history')??[];
+  const stored=await loadStoredRuns(owner).catch(()=>[]);
+  for(const run of new Map([...fallback,...stored].map(run=>[run.id,run])).values()) syncOfflineRecap(owner,run);
+}
+
 function recordOfflineRun(run,outcome=run.phase) {
   const entry=summarizeRun(run,'offline',outcome);
   const key=historyKey(), owner=offlineOwner;
@@ -1239,7 +1274,7 @@ function recordOfflineRun(run,outcome=run.phase) {
     const saved=read(key)??[];
     try { localStorage.setItem(key,JSON.stringify([entry,...saved.filter(old=>old.id!==entry.id)])); }
     catch { historyError='Browser storage could not save this recap.'; }
-  });
+  }).finally(()=>syncOfflineRecap(owner,entry));
 }
 
 function recap(entry) {
@@ -1263,7 +1298,8 @@ function recap(entry) {
 }
 
 function historyRuns() {
-  const records=new Map([...(currentRunRecap?[currentRunRecap]:[]),...savedRuns(),...localRuns,...remoteRuns]
+  const available=historyAccount?remoteRuns:[...(currentRunRecap?[currentRunRecap]:[]),...remoteRuns,...savedRuns(),...localRuns];
+  const records=new Map(available
     .map(run=>[run.mode+':'+run.id,run]));
   return [...records.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
 }
@@ -1271,12 +1307,14 @@ function historyRuns() {
 function statsScreen() {
   const runs=historyRuns();
   return statsView({runs,filter:statsFilter,tab:historyTab,selected:runs.find(run=>run.mode+':'+run.id===selectedRun),
-    recap,loading:historyLoading,error:historyError,...statsOrder,button,escape,
+    recap,loading:historyLoading,error:historyError,...statsOrder,button,escape,historyAccount,
+    historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css)=>artButton(art,'inspect-art',{label:'Inspect '+art.name,css,lazy:true})});
 }
 
-async function openStatsHistory({keepSelection=false,fromResult=false}={}) {
+async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount=false}={}) {
   const request=++historyRequest;
+  historyAccount=account=online.user?.developer===true?account:'';
   const onlineRun=inRoom();
   const completed=terminalRun(state)?state:null;
   if (fromResult&&completed) {
@@ -1287,7 +1325,7 @@ async function openStatsHistory({keepSelection=false,fromResult=false}={}) {
     selectedRun=null;
     historyTab='runs';
   }
-  const pendingSave=!onlineRun&&completed?recordOfflineRun(completed):null;
+  const pendingSave=!account&&!onlineRun&&completed?recordOfflineRun(completed):null;
   if (onlineRun) leaveRoomView();
   screen='stats';
   panel=null;
@@ -1295,13 +1333,15 @@ async function openStatsHistory({keepSelection=false,fromResult=false}={}) {
   localRuns=[];
   remoteRuns=[];
   historyLoading=true;
-  render({focusHeading:!keepSelection});
+  const focusSelector=()=>root.querySelector('[data-history-account]')?.focus({preventScroll:true});
+  render({focusHeading:!keepSelection&&!focusAccount});
+  if (focusAccount) focusSelector();
   const getRemote=async()=>{
     const runs=[];
     if (!offlineDownload) {
       let offset=0;
       do {
-        const page=await onlineRequest('history?offset='+offset);
+        const page=await onlineRequest('history?'+new URLSearchParams({offset,...(account?{account}:{})}));
         runs.push(...page.runs);
         offset=page.next??null;
       } while (offset!==null&&request===historyRequest&&screen==='stats');
@@ -1309,18 +1349,28 @@ async function openStatsHistory({keepSelection=false,fromResult=false}={}) {
     return runs;
   };
   await pendingSave;
-  const [offline,online]=await Promise.allSettled([loadStoredRuns(offlineOwner),getRemote()]);
+  if (request!==historyRequest||screen!=='stats') return;
+  if (!account) syncStoredHistory(offlineOwner);
+  const [offline,remote,directory]=await Promise.allSettled([
+    account?[]:loadStoredRuns(offlineOwner),getRemote(),
+    online.user?.developer===true?(focusAccount&&historyAccounts.length?{accounts:historyAccounts}:onlineRequest('history?accounts=1')):null
+  ]);
   if (request!==historyRequest||screen!=='stats') return;
   if (offline.status==='fulfilled') localRuns=offline.value;
-  if (online.status==='fulfilled') remoteRuns=online.value;
-  else historyError='Online history is unavailable. Local records are still shown.';
+  if (remote.status==='fulfilled') remoteRuns=remote.value;
+  else historyError=historyAccount?'This account’s history is unavailable.':'Online history is unavailable. Local records are still shown.';
+  if (directory.status==='fulfilled') historyAccounts=directory.value?.accounts??[];
+  else if (!historyError) historyError='The account list is unavailable.';
   historyLoading=false;
+  const selectorFocused=document.activeElement?.hasAttribute('data-history-account');
   render();
+  if (selectorFocused) focusSelector();
 }
 
 async function onlineReplay(run) {
-  if (run.mode==='online'&&run.replayAvailable&&!run.replay) {
-    return (await onlineRequest('history?run='+encodeURIComponent(run.id))).run??run;
+  if (run.replayAvailable&&!run.replay&&!offlineDownload) {
+    const query=new URLSearchParams({run:run.id,mode:run.mode,...(historyAccount?{account:historyAccount}:{})});
+    return (await onlineRequest('history?'+query)).run??run;
   }
   return run;
 }
@@ -1343,25 +1393,29 @@ function moveReplay(step) {
 
 async function openRunReplay() {
   const id=selectedRun;
+  const request=historyRequest;
   const run=historyRuns().find(item=>item.mode+':'+item.id===id);
   if (!run) return;
   try {
     const record=await onlineReplay(run);
-    if (screen==='stats'&&selectedRun===id) showRunReplay(record);
+    if (screen==='stats'&&selectedRun===id&&request===historyRequest) showRunReplay(record);
   } catch {
+    if (request!==historyRequest) return;
     error='This replay is unavailable. Try opening it again.';
     render();
   }
 }
 
 async function exportStats() {
+  const request=historyRequest;
   const records=historyRuns();
   const selected=selectedRun;
   const runs=selected?records.filter(run=>run.mode+':'+run.id===selected):filterRuns(records,statsFilter);
   if (selected&&runs.length) {
     try { runs[0]=await onlineReplay(runs[0]); }
-    catch { error='The run could not be exported. Try again.'; render(); return; }
+    catch { if (request===historyRequest) { error='The run could not be exported. Try again.'; render(); } return; }
   }
+  if (request!==historyRequest) return;
   const blob=new Blob([JSON.stringify({schema:1,exportedAt:new Date().toISOString(),runs},null,2)],{type:'application/json'});
   const link=document.createElement('a');
   link.href=URL.createObjectURL(blob);
@@ -1706,7 +1760,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:screen==='replay'?'stats':screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,selectedRun,statsFilter,statsOrder,localVotes
+      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,historyAccount,selectedRun,statsFilter,statsOrder,localVotes
     }));
   } catch {}
 }
@@ -1721,6 +1775,7 @@ function restoreView() {
   if (view.screen==='stats'||view.panel==='run-history') {
     screen='stats';
     historyTab=Object.hasOwn(statsTabs,view.historyTab)?view.historyTab:'runs';
+    historyAccount=typeof view.historyAccount==='string'?view.historyAccount:'';
     selectedRun=typeof view.selectedRun==='string'?view.selectedRun:null;
     statsFilter=view.statsFilter??statsFilter;
     statsOrder=view.statsOrder??statsOrder;
@@ -2316,6 +2371,7 @@ function undo() {
   const previous=state;
   if (terminalRun(state)) {
     const id=summarizeRun(state,'offline').id;
+    syncOfflineRecap(offlineOwner,{id,finishedAt:state.finishedAt??Date.now()},true);
     removeStoredRun(offlineOwner,id).catch(()=>{});
     try { localStorage.setItem(historyKey(),JSON.stringify(savedRuns().filter(entry=>entry.id!==id))); } catch {}
   }
@@ -3019,6 +3075,8 @@ root.addEventListener('change', event => {
       error='Could not open that replay. Choose a JSON export for one run.';
       render();
     });
+  } else if (control.hasAttribute('data-history-account')) {
+    openStatsHistory({account:control.value,keepSelection:false,focusAccount:true});
   } else if (control.dataset.statsFilter) {
     const key=control.dataset.statsFilter;
     statsFilter[key]=control.value;
@@ -3096,8 +3154,10 @@ function setOfflineAccount(user) {
 const onlineClockKey=room=>`myria-clock-${room.id}${room.run?.startedAt?`:${room.run.startedAt}`:''}`;
 
 function receiveRoom(snapshot,{force=false}={}) {
+  const previousUser=online.user;
   setOfflineAccount(snapshot.user);
   online.user=snapshot.user;
+  if (online.user&&(previousUser?.name!==online.user.name||previousUser?.studio!==online.user.studio)) syncStoredHistory(offlineOwner);
   online.rooms=snapshot.rooms??[];
   online.hostLobby=snapshot.hostLobby??null;
   if (!snapshot.room) return;

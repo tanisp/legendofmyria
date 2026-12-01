@@ -1,4 +1,8 @@
 export const patchNotes = [
+  {version:'1.90', notes:[
+    'Developers can select an account in Stats & History to review its recorded runs, recaps, and available replays.',
+    'Signed-in website players can see completed offline recaps across devices after their original browser syncs them.'
+  ]},
   {version:'1.89', notes:[
     'Flare of Colors now flips back to Fallen Star after its Tactical effect.',
     'Damage to an already exhausted hero makes every hero lose one Energy in play. Losing your last Energy in play ends the run.',
