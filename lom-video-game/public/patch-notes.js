@@ -1,4 +1,7 @@
 export const patchNotes = [
+  {version:'1.75', notes:[
+    'Hero tokens sit at mid-height. Smaller enemy tokens wrap after three rows and stay above the printed attack badges.'
+  ]},
   {version:'1.74', notes:[
     'Conditional card highlights appear on hover or keyboard focus.',
     'Hand cards receive pointer input only over the artwork, including when a discounted Energy cost is displayed.',

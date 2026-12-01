@@ -1391,21 +1391,37 @@ body:has(.adventure-viewport) { overflow:hidden; }
 
 .piles .in-play-preview-trigger { border:0; background:transparent; min-height:inherit; }
 .battlefield :is(.board-hero .hero-mat, .enemy-uses-tray) .mat-tokens {
-  position:absolute; inset:auto auto 13% 3%; width:auto; z-index:2; pointer-events:none;
-  display:grid; grid-template-columns:repeat(2,max-content); gap:2px;
+  position:absolute; z-index:2; pointer-events:none; display:grid;
 }
-.battlefield .enemy-uses-tray.tray-has-intentions .mat-tokens { bottom:29%; }
-.combat-board-cell :is(.board-hero,.enemy-uses-tray) .mat-tokens .chip {
+.battlefield .board-hero .hero-mat .mat-tokens {
+  inset:50% auto auto 3%; width:auto; translate:0 -50%;
+  grid-template-columns:repeat(2,max-content); gap:2px;
+}
+.combat-board-cell .board-hero .mat-tokens .chip {
   font-size:clamp(.6rem,1cqw,.9375rem); padding:1px 2px;
 }
-.combat-board-cell :is(.board-hero,.enemy-uses-tray) .mat-tokens .chip img {
+.combat-board-cell .board-hero .mat-tokens .chip img {
   width:clamp(15px,1.875cqw,31.875px); height:auto;
 }
-@media (max-width:700px) {
-  .battlefield .enemy-uses-tray.tray-has-intentions .mat-tokens { bottom:13%; }
-}
 @media (max-width:700px) and (orientation:portrait) {
-  .combat-board-cell :is(.board-hero,.enemy-uses-tray) .mat-tokens .chip img { width:clamp(13.125px,3.75cqw,26.25px); }
+  .combat-board-cell .board-hero .mat-tokens .chip img { width:clamp(13.125px,3.75cqw,26.25px); }
+}
+/* Keep the stack within the middle of the portrait, above the printed attack and Intention wells. */
+.battlefield .enemy-uses-tray .mat-tokens {
+  inset:29% 4% auto 3%; height:27%; container-type:size;
+  grid-auto-flow:column; grid-auto-columns:max-content; gap:1px 2px;
+  grid-template-rows:repeat(var(--token-rows),minmax(0,1fr));
+  align-items:center; overflow:auto hidden; scrollbar-width:none;
+}
+@media (max-width:700px) {
+  .battlefield .enemy-uses-tray .mat-tokens { top:24%; height:32%; }
+}
+.combat-board-cell .enemy-uses-tray .mat-tokens .chip {
+  font-size:min(clamp(.45rem,1.05vw,.82rem),calc(80cqh / var(--token-rows))); padding:0 1px;
+}
+.combat-board-cell .enemy-uses-tray .mat-tokens .chip img {
+  width:min(clamp(12px,1.6vw,27px),calc((100cqh - var(--token-rows) * 2px) / var(--token-rows)));
+  height:auto;
 }
 .board-intentions .intention-threat > img,
 .mobile-intention-group .intention-threat > img {

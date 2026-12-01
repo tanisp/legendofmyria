@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.74';
+import { patchNotes } from './patch-notes.js?v=1.75';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -929,6 +929,7 @@ function combatBoard(battle,targets,boardOptions) {
     const slots=foe.large?2:1;
     const hasIntentionWell=foe.power!==null||enemy.intentions.length>0;
     const intentions=actorIntentions(enemy);
+    const tokenCount=Object.values(enemy.tokens).filter(count=>count>0).length;
     const emptyWells=hasIntentionWell?'<span class="tray-empty-well" aria-hidden="true"></span>'.repeat(Math.max(0,slots-intentions.length)):'';
     return `<div data-card-target="${enemy.id}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
       <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'inspect'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
@@ -939,7 +940,7 @@ function combatBoard(battle,targets,boardOptions) {
       ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
       <div class="board-enemy-hud"><div class="enemy-card-hp">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
         <div class="board-intentions ${intentions.length>slots?'extra-intentions':''}">${intentions.join('')}${emptyWells}</div>
-        ${Object.values(enemy.tokens).some(count=>count>0)?`<div class="mat-tokens">${tokens(enemy,true)}</div>`:''}
+        ${tokenCount?`<div class="mat-tokens" style="--token-rows:${Math.min(Math.ceil(tokenCount/2),3)}">${tokens(enemy,true)}</div>`:''}
       </div>
     </div>`;
 
