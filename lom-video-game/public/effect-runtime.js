@@ -1,6 +1,6 @@
-import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.69';
+import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.70';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual, combatMotion } from './visual-events.js?v=1.69';
-import { programs, stanceTriggers } from './effects-2027.js?v=1.60';
+import { programs, stanceTriggers } from './effects-2027.js?v=1.70';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.69';
 
 export function createEffects(api) {
@@ -114,6 +114,10 @@ export function createEffects(api) {
     const target=enemyFor(state,context), more=steps=>prepend(state,id,steps);
     const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
     const prompt=(label,choices,source)=>option(state,id,label,choices,source);
+    const chooseHero=(label,choices)=>{
+      if(choices.length===1) more(choices[0].slice(1));
+      else prompt(label,choices);
+    };
     const gain=(who,token,amount)=>{
       const recipient = battle.heroes[who], previous = tokenCount(recipient,token);
       addToken(state,recipient,token,amount);
@@ -192,12 +196,12 @@ export function createEffects(api) {
         break;
       case 'ally': {
         const choices=nearby(state,context.hero,a==='self-or-adjacent');
-        prompt('Choose a hero',choices.map(i=>[heroes[state.party[i].id].name,['set','ally',i],...b,['set','ally',context.ally??null]]));
+        chooseHero('Choose a hero',choices.map(i=>[heroes[state.party[i].id].name,['set','ally',i],...b,['set','ally',context.ally??null]]));
         break;
       }
       case 'buff-distinct': {
         const remaining=val(a);
-        if(remaining)prompt('Choose a hero to gain Strength',
+        if(remaining)chooseHero('Choose a hero to gain Strength',
           nearby(state,context.hero,true).filter(index=>!b.includes(index)).map(index=>[
             heroes[state.party[index].id].name,['set','ally',index],['gain','strength',1],['set','ally',null],
             ['buff-distinct',remaining-1,[...b,index]]
@@ -323,7 +327,7 @@ export function createEffects(api) {
       case 'portal': {
         const others=state.party.flatMap((person,i)=>i===context.hero?[]:[
           [heroes[person.id].name,['move-to',heroSlot(state.party,person)],['gain','block',1],['set','ally',i],['gain','stealth',1],['set','ally',null]]]);
-        prompt('Swap with a hero',others);
+        chooseHero('Swap with a hero',others);
         break;
       }
       case 'push': if(target?.kind&&target.hp!==0) {

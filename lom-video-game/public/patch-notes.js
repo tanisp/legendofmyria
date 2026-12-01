@@ -1,4 +1,10 @@
 export const patchNotes = [
+  {version:'1.70', notes:[
+    'Ongoing cards are visible beside Energy. When no cards are ongoing, the strip closes and the In Play preview stays available for other cards.',
+    'Deck and Energy Deck return to the full-width gallery with card ID labels hidden.',
+    'Solo opening Rewards show both top pairs on the left and both bottom pairs on the right.',
+    'Tome of Slicing Fire asks whether to pay before targeting. Effects automatically select a hero when there is only one eligible choice.'
+  ]},
   {version:'1.69', notes:[
     'Solo heroes start with tier II Core cards and draft two top and two bottom pairs in opening Rewards.',
     'Updated Moving Glacier and Cessario from their new enemy cards.',

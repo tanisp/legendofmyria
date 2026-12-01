@@ -196,7 +196,7 @@ export const relicPrograms = {
   R007:{range:2,loss:[apply('mark'),push(3)]},R008:{loss:[heal(2)]},R009:{loss:[gain('keen')]},
   R010:{range:2,loss:[hit(3)]},R011:{loss:[refresh(1)]},R012:{loss:[draw(3)]},
   R013:{activate:[optionalSpend('power',gain('keen'))]}, R014:{activate:[optionalSpend('focus',gain('tough'))]},
-  R015:{activate:[optionalSpend('mana',gain('ward'))]}, R016:{range:2,activate:[['optional-hp',2,[apply('bleed')]]]},
+  R015:{activate:[optionalSpend('mana',gain('ward'))]}, R016:{activate:[['optional-hp',2,[['choose-target',2,[apply('bleed')]]]]]},
   R017:{activate:[['lose-curse',heal(1)]]}, R018:{activate:[['optional-discard',2,[gain('move')]]]}
 };
 export const stanceTriggers = {

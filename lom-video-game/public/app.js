@@ -3,17 +3,17 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.69';
+import { patchNotes } from './patch-notes.js?v=1.70';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
 import { debugPile } from './debug-rules.js?v=1.69';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.69';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.70';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.69';
-import { abilitiesOnActivate } from './effects-2027.js?v=1.60';
+import { abilitiesOnActivate } from './effects-2027.js?v=1.70';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.69';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.70';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -525,14 +525,16 @@ function virtueArt(name) {
   return {name,image:`/assets/virtue/${virtueFace[name]}`};
 }
 
-function rewardPairPreview(draft, row) {
-  const col = draft.picks[displayedHero()].filter((_,index)=>index%2===row).findLast(pick=>pick!==null)??null;
-  if (col===null) return '';
-  const {card,virtue} = draft.rows[row][col];
+function rewardPairPreviews(draft, row) {
+  const columns = draft.picks[displayedHero()].filter((pick,index)=>index%2===row&&pick!==null);
+  if (!columns.length) return '';
   const side = row===0?'top':'bottom';
-  const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
-  return `<section class="reward-pair-preview reward-pair-${side}" aria-label="Selected ${side} pair">
-    ${faces.map(face=>artButton(face,'inspect-art',{label:`Inspect ${face.name}`})).join('')}
+  return `<section class="reward-pair-preview reward-pair-${side}" aria-label="Selected ${side} pairs">
+    ${columns.map(col=>{
+      const {card,virtue} = draft.rows[row][col];
+      const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
+      return `<div class="reward-preview-pair">${faces.map(face=>artButton(face,'inspect-art',{label:`Inspect ${face.name}`})).join('')}</div>`;
+    }).join('')}
   </section>`;
 }
 
@@ -741,7 +743,7 @@ function rewardScreen() {
   const draft=state.reward;
   if (!draft.locked) return `<main class="shell rewards">
     <div class="reward-draft-layout">
-      ${rewardPairPreview(draft,0)}${rewardsBoard(draft)}${rewardPairPreview(draft,1)}
+      ${rewardPairPreviews(draft,0)}${rewardsBoard(draft)}${rewardPairPreviews(draft,1)}
     </div>
     <div class="reward-footer">
       <span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span>
@@ -1088,7 +1090,7 @@ function battlefield() {
               })}</div>`;
             }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`}
         </section>
-        ${actor.played.length?`<section class="combat-resources play-area" style="${stripWeight(Math.min(3,inPlay.length))}" aria-label="In Play">
+        ${inPlay.length?`<section class="combat-resources play-area" style="${stripWeight(Math.min(3,inPlay.length))}" aria-label="In Play">
           <div class="resource-cards" data-combat-scroll="in-play">
             ${inPlay.map(entry=>{
               const item=entryArt(entry);
@@ -1320,7 +1322,10 @@ function dialog() {
     body = deckGallery();
   } else if (panel === 'pile') {
     title = combatPiles[pileView].label;
-    panelClass = `large-dialog deck-panel compact-pile pile-size-${Math.min(8,state.combat.heroes[pileHero][pileView].length)}`;
+    panelClass = 'large-dialog deck-panel';
+    if (!combatPiles[pileView].back) {
+      panelClass += ` compact-pile pile-size-${Math.min(8,state.combat.heroes[pileHero][pileView].length)}`;
+    }
     body = pileGallery();
   } else if (panel === 'shared-deck') {
     title = sharedDecks[sharedDeck].label;

@@ -1187,3 +1187,41 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   assert.ok(after(end).some(event=>event.mode==='move'&&event.to==='intention-deck'));
   assert.ok(after(end).some(event=>event.from==='played:0'&&event.to==='discard:0'));
 });
+
+test('Tome of Slicing Fire offers its optional HP cost before enemy targeting', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const index=actor.energy.length;
+  actor.energy.push({id:'R016',type:'relic',name:'Tome of Slicing Fire',ready:true});
+  const cost=dispatch(state,{type:'activate',hero:0,index});
+  assert.equal(cost.combat.prompt.label,'Lose 2 HP?');
+  assert.equal(cost.combat.prompt.source,'Tome of Slicing Fire');
+  assert.equal(cost.party[0].hp,10);
+  const skipped=dispatch(cost,{type:'choose-effect',option:1});
+  assert.equal(skipped.combat.prompt,null);
+  assert.equal(skipped.party[0].hp,10);
+  assert.equal(skipped.combat.enemies[0].tokens.bleed??0,0);
+  const accepted=dispatch(cost,{type:'choose-effect',option:0});
+  assert.equal(accepted.combat.prompt.label,'Choose an enemy');
+  assert.equal(accepted.party[0].hp,8);
+  const target=accepted.combat.prompt.choices[0][1][2];
+  const resolved=dispatch(accepted,{type:'choose-effect',option:0});
+  assert.equal(resolved.combat.enemies.find(enemy=>enemy.id===target).tokens.bleed,1);
+});
+
+test('hero selection resolves automatically for a sole eligible recipient and remains a choice with two', () => {
+  const soloFight=encounterFixture('thetwins','BGL2');
+  soloFight.party[0].hp=7;
+  const healed=play(soloFight,'mend',{target:null});
+  assert.equal(healed.combat.prompt,null);
+  assert.equal(healed.party[0].hp,8);
+
+  const duoFight=encounterFixture('thetwins','BGL2',duo);
+  duoFight.party.forEach(hero=>{hero.hp=7;});
+  const choice=play(duoFight,'mend',{target:null});
+  assert.equal(choice.combat.prompt.label,'Choose a hero');
+  assert.deepEqual(choice.combat.prompt.choices.map(([name])=>name),['Reaver','Tidecaller']);
+  const buff=play(soloFight,'LB09',{target:null,x:1});
+  assert.equal(buff.combat.prompt,null);
+  assert.equal(buff.combat.heroes[0].tokens.strength,1);
+});
