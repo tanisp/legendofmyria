@@ -1,8 +1,8 @@
 import { dispatchDebug } from './debug-rules.js?v=1.69';
 import { developerTools } from './access.js?v=1.60';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.70';
-import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.70';
-import { createEffects } from './effect-runtime.js?v=1.70';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.72';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
+import { createEffects } from './effect-runtime.js?v=1.72';
 import { createEnemyRules } from './enemy-rules.js?v=1.69';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
@@ -450,6 +450,9 @@ function damage(state,target,amount,fromAttack=false,source) {
   if(target.hp===null||target.hp<=0||!amount||enemyRules.damageImmune(state,target))return 0;
   const real=Math.min(target.hp,amount);
   target.hp-=real;
+  const seat=state.party.indexOf(target);
+  const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
+  combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP'}]);
   if (forecast) forecast.damage.set(target,previous+real);
   if (Array.isArray(source)) {
     let remaining=real;
@@ -461,9 +464,8 @@ function damage(state,target,amount,fromAttack=false,source) {
     }
   } else recordDamage(state,target,real,source,target.hp===0);
   if (!fromAttack) visual(state, `${actorArt(state,target).name} lost ${real} HP`, [actorArt(state,target)],'action',target.id==='location'||target.kind?'target:'+target.id:'hero:'+state.party.indexOf(target));
-  if(target.hp===0&&state.party.includes(target)) {
-    const actor=state.combat.heroes[state.party.indexOf(target)];
-    const seat=state.party.indexOf(target);
+  if(target.hp===0&&seat>=0) {
+    const actor=state.combat.heroes[seat];
     if (actor.energyDeck.length) combatMotion(state,'stack','energyDeck:'+seat,'loss:'+seat);
     actor.energyDeck=[];
     note(state,`${heroes[target.id].name} is exhausted.`);
@@ -573,9 +575,14 @@ function draw(state,index,count) {
       actor.draw.push(cardInstance(state,template.id,template.hit));
     }
     const entry=actor.draw.pop();
-    if(entry){actor.hand.push(entry);keys.push(entry.key);drawn.push(abilityArt(entry.id));}
+    if (entry) {
+      actor.hand.push(entry);
+      keys.push(entry.key);
+      const art=abilityArt(entry.id);
+      drawn.push(art);
+      combatMotion(state,'deal','draw:'+index,`hand:${index}:${entry.key}`,[art],index);
+    }
   }
-  if (drawn.length) combatMotion(state,'stack','draw:'+index,'hand:'+index,drawn.slice(0,3),index);
   if (drawn.length) visual(state, `${heroes[state.party[index].id].name} drew ${drawn.length === 1 ? 'a card' : drawn.length+' cards'}`, drawn,'action','hero:'+index);
   return keys;
 }
@@ -584,14 +591,15 @@ function playEnergy(state,index,count) {
   if (count>0 && (actor.energyDeck?.length || !actor.energyDeck)) stopForecast(state,'Play Energy from the Energy Deck');
   const dealt=actor.energyDeck.splice(0,count);
   for(const id of dealt){
-    actor.energy.push(energySource(state,id));
+    const source=energySource(state,id);
+    actor.energy.push(source);
+    combatMotion(state,'deal','energyDeck:'+index,`energy:${index}:${source.key}`,[energyArt(id)]);
     if (relics[id]) {
       recordUse(state,'relics',id,index,'dealt');
       if (relics[id].played?.length) recordUse(state,'relics',id,index,'triggered');
     }
     for(const [,token,amount] of relics[id]?.played??[])addToken(state,actor,token,amount);
   }
-  if (dealt.length) combatMotion(state,'stack','energyDeck:'+index,'energy:'+index,dealt.map(id=>energyArt(id)));
   if (dealt.length) visual(state, `${heroes[state.party[index].id].name} drew Energy`, dealt.map(id=>energyArt(id)),'action','hero:'+index);
 }
 function startEffects(state,target,actor,isHero=false) {
@@ -621,7 +629,7 @@ function nextRound(state) {
   }
   battle.location.intentions=state.node.location==='UWL3'&&battle.location.hp>0?intentions.splice(0,1):[];
   for (const source of [...active(battle),battle.location]) source.intentions.forEach((rank,index)=>
-    combatMotion(state,'move','intention-deck',`intention:${source.id}:${index}`,[intentionArt(rank)]));
+    combatMotion(state,'deal','intention-deck',`intention:${source.id}:${index}`,[intentionArt(rank)]));
   note(state,`Round ${battle.round} · Hero Turn`);
   for(const [index,hero] of state.party.entries()){
     const actor=battle.heroes[index];
@@ -802,7 +810,9 @@ function enemyTurn(state) {
   battle.enemyTurn=true;
   const wrap=(rank)=>state.party.flatMap((hero,index)=>hero.rank===rank||rank===null?
     [{target:hero,actor:battle.heroes[index],name:heroes[hero.id].name,index}]:[]);
+  const focus=(foe,label)=>combatMotion(state,'enemy-step',`target:${foe.id}`,null,[{...actorArt(state,foe),label}]);
   for(const foe of active(battle)){
+    if (foe.tokens.poison || foe.tokens.bleed || foe.tokens.tough) focus(foe,'Status effects');
     startEffects(state,foe,foe);resolveDeaths(state);
     if(finishIfNeeded(state))return;
   }
@@ -811,8 +821,9 @@ function enemyTurn(state) {
     if(!live(foe))continue;
     for(const [offset,intention] of foe.intentions.entries()){
       if(!live(foe))break;
+      focus(foe,'Attack');
       const damage=attack(state,foe,enemies[foe.kind].name,wrap(intention),enemyRules.attackValue(state,foe),{status:enemyRules.attackToken(foe.kind),intention});
-      combatMotion(state,'move',`intention:${foe.id}:${offset}`,'intention-deck',[intentionArt(intention)]);
+      combatMotion(state,'return-intention',`intention:${foe.id}:${offset}`,'intention-deck',[intentionArt(intention)]);
       if(damage.some(hit=>hit.damage>0))enemyRules.afterDealingDamage(state,foe);
       resolveDeaths(state);if(finishIfNeeded(state))return;
     }
@@ -820,19 +831,25 @@ function enemyTurn(state) {
   if(battle.location.hp>0){
     const id=state.node.location;
     if(id==='UWL3')for(const [offset,intention] of battle.location.intentions.entries()) {
+      focus(battle.location,'Attack');
       attack(state,battle.location,locations[id].name,wrap(intention),3,{status:'curse',intention});
-      combatMotion(state,'move',`intention:location:${offset}`,'intention-deck',[intentionArt(intention)]);
+      combatMotion(state,'return-intention',`intention:location:${offset}`,'intention-deck',[intentionArt(intention)]);
     }
-    if(id==='CRL3')attack(state,battle.location,locations[id].name,
-      [...wrap(null),...active(battle).map(foe=>({target:foe,actor:foe,name:foeName(state,foe)}))],1);
+    if (id==='CRL3') {
+      focus(battle.location,'Attack');
+      attack(state,battle.location,locations[id].name,
+        [...wrap(null),...active(battle).map(foe=>({target:foe,actor:foe,name:foeName(state,foe)}))],1);
+    }
     resolveDeaths(state);if(finishIfNeeded(state))return;
   }
   compact(state);
   for(const foe of active(battle)){
     if(!live(foe))continue;
+    focus(foe,'Tactical');
     enemyRules.tactical(state,foe);resolveDeaths(state);
     if(finishIfNeeded(state))return;
   }
+  if (battle.location.hp!==0 && ['BGL2','BGL3','UWL1','ZL01','MAL1','CRL2'].includes(state.node.location)) focus(battle.location,'Tactical');
   enemyRules.locationTactical(state);
   resolveDeaths(state);
   delete battle.enemyTurn;
@@ -909,13 +926,15 @@ function activate(state,index,source,automatic=false) {
   const relic=relics[source.id];
   if (relic) recordUse(state,'relics',source.id,index,'activated');
   if (!automatic || relic?.activate) visual(state, `${source.name} activated`, [energyArt(source.id,source.upgraded)]);
-  if(relic?.activate) {
-    effects.start(state,{hero:index,relic:source.id},relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
+  if (relic?.activate) {
+    const forecast=forecasts.get(state);
+    if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview});
+    else effects.start(state,{hero:index,relic:source.id},relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
   }
 }
 function playCard(state,{hero:index,key,target,x}) {
   require(choice(state.party,index),'Choose a hero.');
-  const hero=state.party[index], actor=state.combat.heroes[index];
+  const actor=state.combat.heroes[index];
   const position=actor.hand.findIndex(entry=>entry.key===key);
   require(position>=0,'That card is no longer in hand.');
   const entry=actor.hand[position], definition=describeCard(entry);
@@ -928,7 +947,9 @@ function playCard(state,{hero:index,key,target,x}) {
     cost=x;
   }
   if (!actor.infiniteEnergy) {
-    for(const source of actor.energy)if(source.ready&&actor.floating<cost)activate(state,index,source,true);
+    const ready=actor.energy.filter(source=>source.ready);
+    const payment=[...ready.filter(source=>!relics[source.id]?.activate),...ready.filter(source=>relics[source.id]?.activate)];
+    for (const source of payment.slice(0,Math.max(0,cost-actor.floating))) activate(state,index,source,true);
     actor.floating-=cost;
   }
   if(actor.discounts[definition.subtype]){
@@ -939,18 +960,24 @@ function playCard(state,{hero:index,key,target,x}) {
     if(arsenal)arsenal.done=true;
   }
   actor.hand.splice(position,1);
+  effects.start(state,{hero:index,card:entry.id,key,target,x,entry,cost},
+    [['commit-play'],...definition.effects,['after-play'],['finish']]);
+}
+function commitPlay(state,{hero:index,entry,cost}) {
+  const actor=state.combat.heroes[index], definition=describeCard(entry);
   enterPlay(actor,entry);
-  combatMotion(state,'move','hand:'+index,'played:'+index,[abilityArt(entry.id)]);
+  combatMotion(state,'deal',`hand:${index}:${entry.key}`,`played:${index}:${entry.key}`,[abilityArt(entry.id)]);
   recordUse(state,'cards',entry.id,index,'played');
   recordUse(state,'cards',entry.id,index,'energy',cost);
-  note(state,`${heroes[hero.id].name} played ${definition.name}.`);
-  visual(state, `${heroes[hero.id].name} played ${definition.name}`, [abilityArt(entry.id)]);
-  effects.start(state,{hero:index,card:entry.id,key,target,x},[...definition.effects,['after-play'],['finish']]);
+  const message=`${heroes[state.party[index].id].name} played ${definition.name}`;
+  note(state,message+'.');
+  visual(state,message,[abilityArt(entry.id)]);
 }
 function useRelicLoss(state,index,offset) {
   const actor=state.combat.heroes[index], source=actor.energy[offset];
   const relic=relics[source?.id];
   require(relic?.loss,'This Energy has no loss action.');
+  if (source.ready) activate(state,index,source);
   actor.energy.splice(offset,1);
   combatMotion(state,'move','energy:'+index,'loss:'+index,[energyArt(source.id)]);
   recordUse(state,'relics',source.id,index,'lost');
@@ -968,7 +995,7 @@ function activateAbility(state,index,key) {
 }
 const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,resolveDeaths,
-  finishIfNeeded,pushEnemy,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart});
+  finishIfNeeded,pushEnemy,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,commitPlay});
 
 function openMap(state) {
   state.phase = 'map';
@@ -1015,7 +1042,7 @@ function killEnemies(state, target) {
 // Resolve against a copy without consuming hidden draws or making choices on the player's behalf.
 export function forecastCard(state, command) {
   const simulated = structuredClone(state);
-  const forecast = {check:false,changes:[],damage:new Map()};
+  const forecast = {check:false,changes:[],damage:new Map(),activations:[]};
   forecasts.set(simulated,forecast);
   restoreLocationHealth(simulated);
   const battle = simulated.combat;
@@ -1046,7 +1073,7 @@ export function forecastCard(state, command) {
   state.party.forEach((hero,index)=>compare('hero:'+index,heroes[hero.id].name,state.combat.heroes[index],battle.heroes[index],
     hero.hp,simulated.party[index].hp,forecast.damage.get(simulated.party[index])));
   forecast.changes.sort((a,b)=>Number(b.target)-Number(a.target));
-  return {changes:forecast.changes,check:forecast.check,followUp:forecast.followUp,source:battle.prompt?.source};
+  return {changes:forecast.changes,check:forecast.check,followUp:forecast.followUp,source:battle.prompt?.source,activations:forecast.activations};
 }
 
 export function canReady(state, seat, command) {

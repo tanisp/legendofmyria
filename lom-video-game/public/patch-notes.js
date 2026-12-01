@@ -1,4 +1,10 @@
 export const patchNotes = [
+  {version:'1.72', notes:[
+    'Automatic Energy payment saves relics with activation effects for last. Ready relics activate before a loss action.',
+    'Card forecasts show the card effects followed by any relic effects. Optional relic choices and targets resolve before the paid card.',
+    'Spent cards overlap beside the hand, discard and loss choices support dragging, and text prompts have larger controls.',
+    'Rewards, ability cards, Energy, and Intentions animate into their slots. The Enemy Turn highlights each enemy as it acts.'
+  ]},
   {version:'1.71', notes:['Hover over combat tokens, Focus, or Mana to read what they do.']},
   {version:'1.70', notes:[
     'Ongoing cards are visible beside Energy. When no cards are ongoing, the strip closes and the In Play preview stays available for other cards.',

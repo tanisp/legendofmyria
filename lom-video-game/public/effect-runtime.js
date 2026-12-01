@@ -1,6 +1,6 @@
-import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.70';
+import { cards, enemies, heroes, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.72';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual, combatMotion } from './visual-events.js?v=1.69';
-import { programs, stanceTriggers } from './effects-2027.js?v=1.70';
+import { programs, stanceTriggers } from './effects-2027.js?v=1.72';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.69';
 
 export function createEffects(api) {
@@ -508,6 +508,7 @@ export function createEffects(api) {
         if (entry) entry.done=true;
         break;
       }
+      case 'commit-play': api.commitPlay(state,context);break;
       case 'after-play': {
         const played=actor.played.find(entry=>entry.key===context.key), definition=cards[context.card];
         if(definition.trait==='Aggressive') {

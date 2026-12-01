@@ -65,7 +65,8 @@ function project(run,seat,developer) {
     const privateArt=/(?: drew | returned .* to hand| put .* (?:on top|into their deck))/.test(event.label);
     return privateArt&&!event.label.startsWith(own+' ') ? {...event,art:[]} : event;
   });
-  const visibleMotion=events=>events?.map(event=>event.privateSeat!=null&&event.privateSeat!==seat?{...event,art:[]}:event);
+  const visibleMotion=events=>events?.map(event=>event.privateSeat!=null&&event.privateSeat!==seat
+    ?{...event,art:[],to:event.to?.split(':').slice(0,2).join(':')??null}:event);
   if (view.lastCombatMotion) view.lastCombatMotion=visibleMotion(view.lastCombatMotion);
   if (view.combat) {
     const battle=view.combat;

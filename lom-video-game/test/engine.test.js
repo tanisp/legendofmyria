@@ -1170,13 +1170,13 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   const after=id=>events().filter(event=>event.id>id);
   assert.ok(events().some(event=>event.mode==='shuffle-intention'));
   assert.ok(events().some(event=>event.from==='intention-deck'&&event.to.startsWith('intention:')));
-  assert.ok(events().some(event=>event.from==='draw:0'&&event.to==='hand:0'));
+  assert.ok(events().some(event=>event.from==='draw:0'&&event.to.startsWith('hand:0:')));
   state.combat.heroes[0].tokens.blind=1;
   state.main=[];
   state.mainDiscard=[{id:'TC04',hit:'Hit'}];
   const serial=state.combat.motionSerial;
   state=resolveChoices(play(state,'strike',{target:enemy.id}));
-  assert.ok(after(serial).some(event=>event.from==='hand:0'&&event.to==='played:0'));
+  assert.ok(after(serial).some(event=>event.from?.startsWith('hand:0:')&&event.to?.startsWith('played:0:')));
   assert.ok(after(serial).some(event=>event.mode==='spend'&&event.art[0]?.name==='blind'));
   assert.ok(after(serial).some(event=>event.mode==='shuffle'&&event.to==='main:draw'));
   assert.ok(after(serial).some(event=>event.mode==='check'&&event.art[0]?.image==='/assets/face/'+cards.TC04.face));
@@ -1184,7 +1184,8 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   const end=state.combat.motionSerial;
   state=resolveChoices(dispatch(state,{type:'end'}));
   assert.ok(after(end).some(event=>event.mode==='attack'&&event.to==='hero:0'));
-  assert.ok(after(end).some(event=>event.mode==='move'&&event.to==='intention-deck'));
+  assert.ok(after(end).some(event=>event.mode==='enemy-step'&&event.art[0].label==='Attack'));
+  assert.ok(after(end).some(event=>event.mode==='return-intention'&&event.to==='intention-deck'));
   assert.ok(after(end).some(event=>event.from==='played:0'&&event.to==='discard:0'));
 });
 
@@ -1224,4 +1225,56 @@ test('hero selection resolves automatically for a sole eligible recipient and re
   const buff=play(soloFight,'LB09',{target:null,x:1});
   assert.equal(buff.combat.prompt,null);
   assert.equal(buff.combat.heroes[0].tokens.strength,1);
+});
+
+test('automatic payment saves activation relics until needed and forecasts separate relic choices', () => {
+  const fight=encounterFixture('thetwins','BGL2');
+  const actor=fight.combat.heroes[0];
+  const [first,second]=fight.combat.enemies;
+  first.tokens={};
+
+  const entry={id:'strike',key:fight.nextKey++};
+  actor.hand=[entry];
+  actor.energy=[{id:'R016',name:'Tome of Slicing Fire',ready:true},{id:'basic',name:'Basic Energy',ready:true}];
+  actor.floating=0;
+  const command={type:'play',hero:0,key:entry.key,target:first.id};
+  const normal=dispatch(fight,command);
+  assert.deepEqual(normal.combat.heroes[0].energy.map(source=>source.ready),[true,false]);
+  assert.equal(normal.combat.enemies[0].hp,first.hp-1);
+  assert.equal(normal.combat.prompt,null);
+
+  actor.energy[1].ready=false;
+  const forecast=forecastCard(fight,command);
+  assert.equal(forecast.changes.find(change=>change.target).damage,1);
+  assert.deepEqual(forecast.activations,[{name:'Tome of Slicing Fire',description:'Lose 2 HP to apply Bleed to a chosen enemy.'}]);
+  assert.equal(fight.combat.enemies[0].hp,first.hp);
+
+  const paying=dispatch(fight,command);
+  assert.equal(paying.combat.prompt.label,'Lose 2 HP?');
+  assert.equal(paying.combat.enemies[0].hp,first.hp);
+  assert.equal(paying.combat.heroes[0].played.length,0);
+  const targeting=dispatch(paying,{type:'choose-effect',option:0});
+  assert.equal(targeting.party[0].hp,8);
+  const target=targeting.combat.prompt.choices.findIndex(choice=>choice[1][2]===second.id);
+  const resolved=dispatch(targeting,{type:'choose-effect',option:target});
+  assert.equal(resolved.combat.enemies[1].tokens.bleed,1);
+  assert.equal(resolved.combat.enemies[1].hp,second.hp);
+  assert.equal(resolved.combat.enemies[0].hp,first.hp-1);
+  assert.equal(resolved.combat.heroes[0].played[0].id,'strike');
+  const skipped=dispatch(paying,{type:'choose-effect',option:1});
+  assert.equal(skipped.combat.enemies[0].hp,first.hp-1);
+  assert.equal(skipped.party[0].hp,10);
+});
+
+test('losing a ready relic collects its Energy before it leaves play', () => {
+  for (const ready of [true,false]) {
+    const fight=encounterFixture('thetwins','BGL2');
+    const actor=fight.combat.heroes[0];
+    actor.floating=0;
+    actor.energy=[{id:'R009',name:'Razor Shard',ready}];
+    const result=dispatch(fight,{type:'lose-relic',hero:0,index:0}).combat.heroes[0];
+    assert.equal(result.floating,Number(ready));
+    assert.deepEqual(result.energy,[]);
+    assert.equal(result.tokens.keen,1);
+  }
 });

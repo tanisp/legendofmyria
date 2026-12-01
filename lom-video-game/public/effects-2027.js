@@ -195,9 +195,12 @@ export const relicPrograms = {
   R004:{played:[gain('ward')]},R005:{played:[gain('tough')]},R006:{played:[gain('move')]},
   R007:{range:2,loss:[apply('mark'),push(3)]},R008:{loss:[heal(2)]},R009:{loss:[gain('keen')]},
   R010:{range:2,loss:[hit(3)]},R011:{loss:[refresh(1)]},R012:{loss:[draw(3)]},
-  R013:{activate:[optionalSpend('power',gain('keen'))]}, R014:{activate:[optionalSpend('focus',gain('tough'))]},
-  R015:{activate:[optionalSpend('mana',gain('ward'))]}, R016:{activate:[['optional-hp',2,[['choose-target',2,[apply('bleed')]]]]]},
-  R017:{activate:[['lose-curse',heal(1)]]}, R018:{activate:[['optional-discard',2,[gain('move')]]]}
+  R013:{activationPreview:'Spend 1 Power to gain Keen.',activate:[optionalSpend('power',gain('keen'))]},
+  R014:{activationPreview:'Spend 1 Focus to gain Tough.',activate:[optionalSpend('focus',gain('tough'))]},
+  R015:{activationPreview:'Spend 1 Mana to gain Ward.',activate:[optionalSpend('mana',gain('ward'))]},
+  R016:{activationPreview:'Lose 2 HP to apply Bleed to a chosen enemy.',activate:[['optional-hp',2,[['choose-target',2,[apply('bleed')]]]]]},
+  R017:{activationPreview:'Lose a Curse from hand to heal 1 HP.',activate:[['lose-curse',heal(1)]]},
+  R018:{activationPreview:'Discard 2 cards to gain Move.',activate:[['optional-discard',2,[gain('move')]]] }
 };
 export const stanceTriggers = {
   AD01:[gain('strength')],AD02:[gain('block')],AD03:[track],AD04:[gain('strength')],AD05:[gain('block')],

@@ -725,12 +725,17 @@ body:has(.combat-viewport) { overflow:hidden; }
 .battlefield .piles .btn { min-height:23px; padding:.08rem .35rem; font-size:inherit; }
 .pile-copy { display:grid; min-width:0; gap:.25rem; text-align:center; }
 .combat-choice {
-  display:grid; grid-template-rows:auto minmax(0,1fr); gap:.2rem; min-width:0; min-height:0;
-  padding:.25rem; border:1px solid var(--control-edge); border-radius:5px; background:var(--panel);
+  display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden;
+  border:1px solid var(--control-edge); border-radius:5px; background:var(--panel);
 }
-.combat-choice h3 { font-size:.85rem; overflow-wrap:anywhere; }
+.combat-choice h3 { margin:0; padding:.42rem .55rem; font-size:clamp(1rem,2.2vw,1.75rem); line-height:1.13; overflow-wrap:anywhere; }
+.combat-choice:has(h3:only-child) { justify-content:center; }
+.combat-choice > .sub { padding-inline:.55rem; }
+.combat-choice .choice-cards { flex:1; }
+.combat-choice .choice-cards:has(.choice-action):not(:has(.choice-art)) { gap:1px; padding:0; }
+.combat-choice .choice-action { flex:1 0 0; min-width:0; min-height:0; height:100%; padding:.25rem; border-radius:0; font-size:clamp(.85rem,1.8vw,1.35rem); text-align:center; overflow-wrap:anywhere; }
 .choice-source { display:block; margin-bottom:.18rem; color:var(--accent-light); font-size:.78em; }
-.choice-cards .btn:not(.art-button) { align-self:center; flex:none; }
+.choice-cards:has(.choice-art) .choice-action { flex:1 0 5rem; }
 .choice-cards .art-button { flex:none; width:clamp(var(--card-min-width),69cqh,155px); grid-template-rows:minmax(0,1fr); }
 
 @media (max-width:700px) {
@@ -756,11 +761,11 @@ body:has(.combat-viewport) { overflow:hidden; }
   .energy-area { min-width:23%; }
   .play-area { min-width:17%; }
   .energy-area:has(.combat-choice) { min-width:51%; }
-  .small-hand .energy-area .resource-cards {
+  .small-hand .energy-area .resource-cards:not(:has(.spent-stack)) {
     display:grid; container-type:normal; align-content:start;
     grid-template-columns:repeat(auto-fill,minmax(min(100%,74px),1fr)); grid-auto-rows:minmax(99px,1fr);
   }
-  .small-hand .energy-area .resource-stack { width:100%; min-width:0; }
+  .small-hand .energy-area .resource-cards:not(:has(.spent-stack)) .resource-stack { width:100%; min-width:0; }
   .combat-board-cell .enemy-piece .board-intentions, .combat-board-cell .location-intentions { display:none; }
   .mobile-intentions {
     display:flex; align-items:center; gap:.4rem; padding:2px .35rem;
@@ -924,24 +929,22 @@ body:has(.combat-viewport) { overflow:hidden; }
   height:auto; max-width:none; max-height:none; rotate:0deg;
 }
 .resource-card.spent .resource-inspect img { width:min(calc(100cqw * 5 / 7),100cqh); rotate:90deg; opacity:.88; }
-.resource-card .resource-action, .resource-card .inspect-zone {
+.resource-card .resource-action {
   position:absolute; inset-inline:0; display:grid; place-items:center; min-height:0;
   border:1px solid var(--primary); border-radius:0 0 4px 4px;
   background:color-mix(in srgb,var(--control) 68%,transparent); color:var(--ink); text-shadow:0 1px 3px #000;
   font-size:clamp(.54rem,1vw,.82rem); opacity:0; cursor:pointer;
 }
 .resource-card .activation-zone { inset-block:50% 0; }
-.resource-card.three-actions .inspect-zone { inset-block:0 66.6667%; border-radius:4px 4px 0 0; }
 .resource-card.three-actions .activation-zone { inset-block:33.3333% 33.3333%; border-radius:0; border-block:0; }
 .resource-card .bottom-zone { inset-block:66.6667% 0; }
-.resource-card:is(:hover,:focus-within) :is(.resource-action, .inspect-zone) { opacity:1; }
+.resource-card:is(:hover,:focus-within) .resource-action { opacity:1; }
 .resource-card:is(:hover,:focus-within) .resource-action:disabled { opacity:.65; cursor:default; }
-.resource-card .resource-action:is(:hover,:focus-visible):not(:disabled),
-.resource-card .resource-inspect:is(:hover,:focus-visible) .inspect-zone {
+.resource-card .resource-action:is(:hover,:focus-visible):not(:disabled) {
   background:color-mix(in srgb,var(--control-hover) 75%,transparent);
 }
 @media (hover:none) {
-  .resource-card :is(.resource-action,.inspect-zone) { opacity:1; }
+  .resource-card .resource-action { opacity:1; }
   .resource-card .resource-action:disabled { opacity:.65; }
 }
 
@@ -1431,3 +1434,34 @@ body:has(.adventure-viewport) { overflow:hidden; }
 .motion-sprite.strike { width:clamp(68px,10vw,164px); }
 .motion-sprite.check { width:clamp(125px,17vw,244px); max-height:42vh; }
 @media (prefers-reduced-motion:reduce) { .combat-motion { display:none; } }
+
+/* Each later spent card covers two thirds of the preceding face. */
+.battlefield .combat-cards .resource-stack.spent-stack {
+  --spent-width:min(140cqh,clamp(105px,14vw,220px));
+  width:var(--spent-width); min-width:0;
+}
+.spent-stack:has(+ .spent-stack) { margin-inline-end:calc(var(--spent-width) * -2 / 3 - .35rem); }
+.spent-stack:has(+ .spent-stack) .bottom-zone { padding-inline-end:66.667%; white-space:nowrap; }
+.hand-choice { touch-action:pan-x; cursor:grab; }
+.combat-board-cell[data-effect-drop]::after {
+  content:attr(data-effect-drop); position:absolute; z-index:5; inset:50% auto auto 50%;
+  translate:-50% -50%; pointer-events:none; padding:.45rem .8rem;
+  background:var(--surface-dark); border:1px solid var(--accent); border-radius:6px;
+  font-size:clamp(.85rem,2vw,1.25rem);
+}
+.target-prompt .event-popup p { font-size:clamp(.92rem,2vw,1.38rem); }
+.motion-sprite.placement { max-height:none; }
+.motion-arriving { visibility:hidden; }
+.board-reward:has(.motion-arriving) { pointer-events:none; }
+.motion-enemy-focus {
+  position:absolute; opacity:0; border:2px solid #f3d38a; border-radius:6px;
+  box-shadow:0 0 12px #ebaf57, inset 0 0 14px #ebaf5750;
+}
+.motion-enemy-focus span {
+  position:absolute; left:50%; top:-.2rem; translate:-50% -100%; max-width:12rem;
+  width:max-content; padding:.16rem .35rem; border-radius:4px;
+  background:#18171af2; color:#fff1d4; font-size:clamp(.65rem,1.5vw,.9rem); text-align:center;
+}
+
+.motion-hp { position:absolute; translate:-50% -100%; opacity:0; padding:.12rem .35rem;
+  border-radius:4px; background:#2f1619; color:#ffe5dd; font-size:clamp(.7rem,1.5vw,1rem); font-weight:750; }
