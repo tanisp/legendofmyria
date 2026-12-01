@@ -1266,8 +1266,46 @@ function killEnemies(state, target) {
   if (!finishIfNeeded(state)) compact(state);
 }
 
+function runCombatAction(state, command) {
+  if(command.type==='play')playCard(state,command);
+  else if(command.type==='end')endHeroTurn(state);
+  else {
+    const index=command.hero;
+    require(choice(state.party,index),'Choose a hero.');
+    const actor=state.combat.heroes[index];
+    if(command.type==='move'){
+      const slot=command.slot??command.rank;
+      require(canMoveHero(state,index,slot),'Gain a Move and choose an adjacent slot.');
+      take(state,actor,'move');
+      moveHero(state,index,slot);
+    }else if(command.type==='activate'){
+      const source=actor.energy[command.index];
+      require(source?.ready,'That Energy is already spent.');
+      activate(state,index,source);
+    }else if(command.type==='activate-energy'){
+      const sources=actor.energy.filter(canBatchActivate);
+      require(sources.length,'No ready Energy without an activation effect.');
+      for(const source of sources) activate(state,index,source,true);
+      visual(state,`${heroes[state.party[index].id].name} activated ${sources.length} Energy`,
+        sources.map(source=>energyArt(source.id,source.upgraded)),'action','hero:'+index);
+    }else if(command.type==='lose-relic')useRelicLoss(state,index,command.index);
+    else if(command.type==='enhancement')activateAbility(state,index,command.key);
+    else if(command.type==='downgrade'){
+      const source=actor.energy[command.index];
+      require(canDowngradeHeroicEnergy(source),'That Heroic Energy cannot downgrade now.');
+      source.upgraded=false;actor.floating++;
+      visual(state, `${source.name} downgraded`, [energyArt(source.id,true),energyArt(source.id)], 'transform');
+    }else if(command.type==='hallway'){
+      require(state.node.location==='MAL2'&&state.combat.location.hp>0&&take(state,actor,'move'),'Spend a Move to damage the Hallway.');
+      damage(state,state.combat.location,3,false,{type:'hero',id:'Move',seat:index});
+    }else require(false,'That action is unavailable during Combat.');
+  }
+}
+
 // Preview possible hit checks without reading hidden cards or changing the saved fight.
-export function forecastCard(state, command) {
+export const effectChoiceSignature = prompt => prompt?JSON.stringify([prompt.label,prompt.source,prompt.choices]):null;
+
+export function forecastCard(state, command, answers=[]) {
   const outcomes=[];
   function simulate(icons,weight) {
     const simulated=structuredClone(withoutReplay(state));
@@ -1277,8 +1315,12 @@ export function forecastCard(state, command) {
     const battle=simulated.combat;
     battle.queue ??= [];
     try {
-      playCard(simulated,command);
+      runCombatAction(simulated,{type:'play',...command});
       effects.pump(simulated);
+      for (const {signature,command:answer} of answers) {
+        if (effectChoiceSignature(simulated.combat?.prompt)!==signature) break;
+        effects.choose(simulated,answer.options??answer.option);
+      }
     } catch (error) {
       if (error!==forecastBoundary) throw error;
     }
@@ -1351,6 +1393,10 @@ export function canReady(state, seat, command) {
   }
 }
 
+export function unchangedRewardVotes(ready,previous,next) {
+  return ready.filter(index=>previous.reward.picks[index].every((pick,slot)=>next.reward.picks[index][slot]===pick));
+}
+
 export const isProceed = command => ['end','claim','continue','confirm-formation','travel'].includes(command.type);
 export function readinessVote(votes, command, seat) {
   const travel=command.type==='travel'?command.id:null;
@@ -1397,14 +1443,18 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
       require(!reward.locked && choice(state.party, hero) && choice(reward.rows, row) && choice(reward.rows[row], col), 'Choose a reward pair.');
       const chosen=reward.picks[hero];
       const slots=chosen.map((_,index)=>index).filter(index=>index%2===row);
-      const matches=(picks,index)=>picks.some((pick,slot)=>slot%2===row&&pick===index);
-      require(!reward.picks.some((picks,index)=>index!==hero&&matches(picks,col)),'Another hero claimed that pair.');
       const selected=slots.find(index=>chosen[index]===col);
       const slot=selected??slots.find(index=>chosen[index]===null)??slots[0];
       const pair=reward.rows[row][col];
-      const action=selected!==undefined?'deselected':chosen[slot]===null?'selected':'changed their pick to';
+      const formerOwner=reward.picks.findIndex((picks,index)=>index!==hero&&picks.some((pick,i)=>i%2===row&&pick===col));
+      if (formerOwner>=0) {
+        const picks=reward.picks[formerOwner];
+        picks[picks.findIndex((pick,i)=>i%2===row&&pick===col)]=null;
+      }
+      const action=selected!==undefined?'deselected':formerOwner>=0?'took':chosen[slot]===null?'selected':'changed their pick to';
+      const from=formerOwner>=0?' from '+heroes[state.party[formerOwner].id].name:'';
       chosen[slot]=selected===undefined?col:null;
-      note(state,`${heroes[state.party[hero].id].name} ${action} ${describeCard(pair.card).name} · ${pair.virtue}.`);
+      note(state,`${heroes[state.party[hero].id].name} ${action} ${describeCard(pair.card).name} · ${pair.virtue}${from}.`);
     } else if (command.type === 'claim') {
       require(!reward.locked && reward.picks.every(picks => picks.every(index => index !== null)), 'Select every required reward pair.');
       reward.locked = true;
@@ -1453,39 +1503,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     else {
       require(!state.combat.prompt,'Resolve the current card choice first.');
       if (['play','activate','enhancement','lose-relic'].includes(command.type)) state.cardCheckpoint=structuredClone(gameplay);
-      if(command.type==='play')playCard(state,command);
-      else if(command.type==='end')endHeroTurn(state);
-      else {
-        const index=command.hero;
-        require(choice(state.party,index),'Choose a hero.');
-        const actor=state.combat.heroes[index];
-        if(command.type==='move'){
-          const slot=command.slot??command.rank;
-          require(canMoveHero(state,index,slot),'Gain a Move and choose an adjacent slot.');
-          take(state,actor,'move');
-          moveHero(state,index,slot);
-        }else if(command.type==='activate'){
-          const source=actor.energy[command.index];
-          require(source?.ready,'That Energy is already spent.');
-          activate(state,index,source);
-        }else if(command.type==='activate-energy'){
-          const sources=actor.energy.filter(canBatchActivate);
-          require(sources.length,'No ready Energy without an activation effect.');
-          for(const source of sources) activate(state,index,source,true);
-          visual(state,`${heroes[state.party[index].id].name} activated ${sources.length} Energy`,
-            sources.map(source=>energyArt(source.id,source.upgraded)),'action','hero:'+index);
-        }else if(command.type==='lose-relic')useRelicLoss(state,index,command.index);
-        else if(command.type==='enhancement')activateAbility(state,index,command.key);
-        else if(command.type==='downgrade'){
-          const source=actor.energy[command.index];
-          require(canDowngradeHeroicEnergy(source),'That Heroic Energy cannot downgrade now.');
-          source.upgraded=false;actor.floating++;
-          visual(state, `${source.name} downgraded`, [energyArt(source.id,true),energyArt(source.id)], 'transform');
-        }else if(command.type==='hallway'){
-          require(state.node.location==='MAL2'&&state.combat.location.hp>0&&take(state,actor,'move'),'Spend a Move to damage the Hallway.');
-          damage(state,state.combat.location,3,false,{type:'hero',id:'Move',seat:index});
-        }else require(false,'That action is unavailable during Combat.');
-      }
+      runCombatAction(state,command);
       effects.pump(state);
     }
   } else require(false, 'That action is unavailable here.');

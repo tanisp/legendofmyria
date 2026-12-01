@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, restoreBattleState } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState } from '../public/engine.js';
 import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { parseSeed } from '../public/seed.js';
@@ -421,11 +421,14 @@ test('one Adventure Log entry combines a card’s damage, HP change, tokens and 
   assert.deepEqual(motion.art[0],{previous:23,hp:21,label:'−2 HP',hit:true});
 });
 
-test('claims are exclusive and cleanup discards the temporary board', () => {
+test('draft picks transfer and replace within a row, then cleanup discards the temporary board', () => {
   let state = createRun(duo, 242);
   state = dispatch(state, { type: 'pick', hero: 0, row: 0, col: 0 });
-  assert.throws(() => dispatch(state, { type: 'pick', hero: 1, row: 0, col: 0 }), /Another hero/);
-  assert.deepEqual(state.reward.picks, [[0, null], [null, null]]);
+  state = dispatch(state, { type: 'pick', hero: 1, row: 0, col: 0 });
+  assert.deepEqual(state.reward.picks, [[null, null], [0, null]]);
+  state = dispatch(state, { type: 'pick', hero: 1, row: 0, col: 4 });
+  assert.deepEqual(state.reward.picks, [[null, null], [4, null]]);
+  state = dispatch(state, { type: 'pick', hero: 1, row: 0, col: 4 });
   state = draft(state);
   assert.equal(state.phase, 'map');
   assert.equal(state.reward, null);
@@ -1272,6 +1275,11 @@ test('activation choices stay cancelable until a branch actually resolves', () =
   const pending=dispatch(initial,{type:'enhancement',hero:0,key});
   const targeting=dispatch(pending,{type:'choose-effect',option:0});
   assert.equal(targeting.combat.prompt.label,'Choose an enemy');
+  const answers=[pending,targeting].map(step=>({
+    signature:effectChoiceSignature(step.combat.prompt),command:{type:'choose-effect',option:0}
+  }));
+  const preview=forecastCard(initial,{type:'enhancement',hero:0,key},answers);
+  assert.ok(preview.changes.some(change=>change.id.startsWith('target:')&&change.tokens.some(token=>token.id==='blind'&&token.amount===1)));
   assert.equal(dispatch(targeting,{type:'cancel-card'}).combat.heroes[0].played.find(card=>card.key===key).ready,true);
 });
 
@@ -1527,7 +1535,8 @@ test('a solo opening draft adds four distinct pairs and later drafts use two', (
   const pick=(row,col)=>{state=dispatch(state,{type:'pick',hero:0,row,col});};
   pick(0,0);pick(1,1);pick(0,2);
   assert.throws(()=>dispatch(state,{type:'claim'}),/Select every/);
-  pick(1,3);pick(0,0);pick(0,0);
+  pick(1,3);pick(0,4);
+  assert.deepEqual(state.reward.picks,[[4,1,2,3]]);
   state=dispatch(state,{type:'claim'});
   assert.equal(state.reward.tasks[0].length,4);
   assert.equal(state.party[0].deck.length,count+4);

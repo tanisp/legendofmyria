@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.110';
+import { patchNotes } from './patch-notes.js?v=1.111';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -17,7 +17,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.109';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, saveVersion } from './engine.js?v=1.111';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -537,15 +537,17 @@ function stageOnlineCard(command) {
   if (command.type!=='play') return null;
   const card=state.combat?.heroes[activeHero].hand.find(entry=>entry.key===command.key);
   if (!card||submittingCards.has(card.key)||online.room.stack?.queued.some(entry=>entry.cardKey===card.key)) return null;
+  let forecast;
   try {
-    const {changes}=forecastCard(combatPlanningState(),{...command,hero:activeHero});
+    const {changes,followUp}=forecastCard(combatPlanningState(),{...command,hero:activeHero});
+    forecast={target:command.target?'target:'+command.target:null,changes,followUp:Boolean(followUp)};
     const affectsBoard=changes.some(change=>change.damage!==undefined||change.healing||change.push||change.transformed||
       change.tokens.some(({id})=>id!=='focus'&&id!=='mana'));
     if (!affectsBoard) return null;
   } catch {
     return null;
   }
-  const staged={...entryArt(card),cardKey:card.key,seat:activeHero,node:state.node.id,round:state.combat.round};
+  const staged={...entryArt(card),forecast,cardKey:card.key,seat:activeHero,node:state.node.id,round:state.combat.round};
   submittingCards.set(card.key,staged);
   selectedCard=null;
   error='';
@@ -564,7 +566,10 @@ function sharedActionStack() {
     <ol aria-live="polite" data-combat-scroll="action-stack">${rows.map(([entry,status])=>{
       const hero=state.party[entry.seat]?.id;
       const owner=hero?heroes[hero].name:'Battlefield';
-      return `<li style="--stack-color:${heroColors[hero]??'var(--muted)'}" ${entry.cardKey===undefined?'':`data-stack-card-key="${entry.cardKey}" data-motion-slot="hand:${entry.seat}:${entry.cardKey}"`}>
+      const forecast=entry.forecast&&(entry.forecast.target||entry.forecast.changes.length)
+        ?escape(JSON.stringify({...entry.forecast,started:status==='Resolving'})):'';
+      return `<li style="--stack-color:${heroColors[hero]??'var(--muted)'}" ${forecast?`data-stack-forecast="${forecast}"`:''}
+        ${entry.cardKey===undefined?'':`data-stack-card-key="${entry.cardKey}" data-motion-slot="hand:${entry.seat}:${entry.cardKey}"`}>
         ${entry.image?artButton(entry,'inspect-art',{label:'Inspect '+entry.name,css:'stack-face'}):''}
         <span class="stack-entry-text">
           <small>${status} · ${escape(owner)}</small><strong>${escape(entry.name)}</strong>
@@ -732,9 +737,9 @@ function rewardsBoard(draft) {
     const owner=draft.picks.findIndex(picks=>picks.some((pick,index)=>index%2===r&&pick===c));
     const definition=describeCard(pair.card);
     const ownerName=owner>=0?heroes[state.party[owner].id].name:'';
-    const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', claimed by '+ownerName:''}`;
+    const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', selected by '+ownerName:''}`;
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
-    const draggable=!spectating()&&(owner<0||owner===activeHero);
+    const draggable=!spectating();
     return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''}" style="${point(rewardPair(r,c))}${ownership}"
       type="button" data-act="inspect-pair" data-val="${r},${c}" ${draggable?'data-drag-reward':''}
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
@@ -1977,6 +1982,7 @@ function dismissErrorToast() {
 
 function render(options = {}) {
   clearCardHover();
+  clearCardForecast(stackPreview);
   if (resultTransition&&!options.revealResult) {
     if (screen==='run'&&terminalRun(state)) return;
     stopCombatMotion();
@@ -2180,6 +2186,7 @@ function render(options = {}) {
   }
   paintSharedHovers();
   positionSharedEffect();
+  showStackForecast(root.querySelector('[data-stack-forecast]:hover, [data-stack-forecast]:focus-within'));
   paintErrorToast();
   if (previousStackCards?.size) animateStackTransfers(previousStackCards);
   rememberView();
@@ -2443,27 +2450,45 @@ function clearCardForecast(drag) {
   for (const {badge,anchor} of drag.cardForecast ?? []) {
     badge.remove();
     anchor.classList.remove('board-forecast-target');
+    anchor.style.removeProperty('--forecast-color');
   }
   drag.cardForecast = [];
 }
 
 function renderCardForecast(drag, target) {
-  clearCardForecast(drag);
-  const anchors = new Map([...drag.zone.querySelectorAll('[data-event-anchor]')]
-    .map(piece=>[piece.dataset.eventAnchor,piece]));
-  const primary = anchors.get('target:'+target);
-  let changes, followUp, source, activations=[];
+  let forecast;
   try {
-    ({changes,followUp,source,activations} = forecastCard(combatPlanningState(),{...drag.card,target}));
+    forecast=forecastCard(combatPlanningState(),{...drag.card,target});
   } catch {
-    changes = [];
-    followUp = 'Effects resolve on play';
+    forecast={changes:[],followUp:'Effects resolve on play'};
   }
-  if (!primary && !changes.some(change=>change.id.startsWith('target:'))) return false;
+  return paintCardForecast(drag,forecast,{target:'target:'+target});
+}
 
-  if (primary && !changes.some(change=>change.target)) {
-    const name = target==='location' ? locations[state.node.location].name : primary.dataset.pingName;
-    changes.unshift({id:'target:'+target,name,target:true,tokens:[]});
+const stackPreview={cardForecast:[]};
+function showStackForecast(row) {
+  clearCardForecast(stackPreview);
+  if (!row||panel||activeDrag||root.querySelector('#card-preview:popover-open')) return;
+  const zone=root.querySelector('[data-card-play-zone]');
+  if (!zone) return;
+  const forecast=JSON.parse(row.dataset.stackForecast);
+  stackPreview.zone=zone;
+  paintCardForecast(stackPreview,{
+    changes:forecast.changes,
+    followUp:forecast.unavailable?'Target or card may no longer be available':forecast.followUp?'Further effects depend on resolution':null
+  },{target:forecast.target,stack:true,initial:forecast.started,color:row.style.getPropertyValue('--stack-color')});
+}
+
+function paintCardForecast(view,forecast,{target,stack=false,initial=false,color}={}) {
+  clearCardForecast(view);
+  const anchors = new Map([...view.zone.querySelectorAll('[data-event-anchor]')].map(piece=>[piece.dataset.eventAnchor,piece]));
+  const primary = anchors.get(target);
+  const {followUp,source,activations=[]}=forecast;
+  const changes=[...forecast.changes];
+  if (!primary&&!changes.some(change=>stack?anchors.has(change.id):change.id.startsWith('target:'))) return false;
+  if (primary && !changes.some(change=>change.id===target)) {
+    const name = target==='target:location' ? locations[state.node.location].name : primary.dataset.pingName;
+    changes.unshift({id:target,name,target:true,tokens:[]});
   }
   for (const [index,change] of changes.entries()) {
     const {id,name,damage,chance,healing,tokens,defeated,mayDefeat,transformed,push}=change;
@@ -2479,19 +2504,33 @@ function renderCardForecast(drag, target) {
     const badge = document.createElement('div');
     badge.className = 'card-forecast';
     badge.dataset.forecastFor = id;
+    if (stack) badge.classList.add('stack-target-forecast');
+    if (color) badge.style.setProperty('--forecast-color',color);
     badge.setAttribute('role','status');
-    badge.innerHTML = `<strong>${escape(name)}</strong>`
+    badge.innerHTML = (initial?'<small>On play</small>':'')+`<strong>${escape(name)}</strong>`
       + (effects.length?`<div class="forecast-effects">${effects.map(effect=>`<span>${effect}</span>`).join('')}</div>`:'')
       + (detail?`<small>${source?escape(source)+' · ':''}${escape(detail)}</small>`:effects.length?'':'<small>No immediate change</small>')
       + (index===0 && activations.length?`<small>Energy activations</small>${activations.map(relic=>
         `<small class="forecast-relic"><b>${escape(relic.name)}</b> · ${escape(relic.description??'Resolve its effect.')}</small>`).join('')}`:'');
     root.append(badge);
-    if (id.startsWith('target:') && effects.length) anchor.classList.add('board-forecast-target');
-    drag.cardForecast.push({badge,anchor});
+    if (stack||id.startsWith('target:')&&effects.length) anchor.classList.add('board-forecast-target');
+    if (color) anchor.style.setProperty('--forecast-color',color);
+    view.cardForecast.push({badge,anchor});
   }
-  placeCardForecasts(drag.cardForecast);
-  return drag.cardForecast.length>0;
+  placeCardForecasts(view.cardForecast);
+  return view.cardForecast.length>0;
 }
+
+for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEventListener(type,event=>{
+  const row=event.target.closest('[data-stack-forecast]');
+  if (!row||event.pointerType==='touch'||row.contains(event.relatedTarget)) return;
+  if (type==='pointerover'||type==='focusin') showStackForecast(row);
+  else {
+    const selector=type==='pointerout'?'[data-stack-forecast]:focus-within':'[data-stack-forecast]:hover';
+    showStackForecast(event.relatedTarget?.closest?.('[data-stack-forecast]')??root.querySelector(selector));
+  }
+});
+root.addEventListener('pointerdown',()=>clearCardForecast(stackPreview),true);
 
 function placeCardForecasts(entries) {
   const gap = 5;
@@ -2571,7 +2610,7 @@ function showHoverCard(card, control, magnification, draft) {
   face.showPopover();
 }
 root.addEventListener('pointerover',event=>{
-  if (event.pointerType==='touch'||activeDrag||root.querySelector('#card-preview:popover-open')) return;
+  if (event.pointerType==='touch'||activeDrag||event.target.closest('.action-stack')||root.querySelector('#card-preview:popover-open')) return;
   const rewards=screen==='run'&&state.phase==='rewards';
   const draft=rewards&&!state.reward?.locked&&!panel;
   const partyAbility=Boolean(event.target.closest('#party-preview .party-preview-ability'));
@@ -2642,6 +2681,7 @@ function displayCardPreview(item) {
 }
 function showCardPreview(control,path) {
   clearCardHover();
+  clearCardForecast(stackPreview);
   previewOrigin={control,path:gamePath(path)};
   document.getSelection()?.removeAllRanges();
   displayCardPreview(previewOrigin);
@@ -2785,12 +2825,14 @@ window.addEventListener('resize',()=>{
   if (partyPreview) positionPartyPreview(partyPreview);
   paintBoardEvents();
   positionSharedEffect();
+  placeCardForecasts(stackPreview.cardForecast);
   positionErrorToast();
 });
 root.addEventListener('scroll',event=>{
   if (!event.target.matches?.('.tabletop-scroll')) return;
   if (boardEvents.length) paintBoardEvents();
   positionSharedEffect();
+  placeCardForecasts(stackPreview.cardForecast);
 },true);
 
 function markThreatSources(badge) {
@@ -2901,6 +2943,7 @@ function apply(command) {
   state = dispatch(previous,command,{allowDebug:canDevelop()});
   if (voting||before!==state.phase||state.combat?.prompt||previous.combat?.round!==state.combat?.round||
       ['formation-move','campfire','debug'].includes(command.type)) localVotes={ready:[],travel:null};
+  else if (command.type==='pick') localVotes.ready=unchangedRewardVotes(localVotes.ready,previous,state);
   else localVotes.ready=localVotes.ready.filter(index=>index!==(command.hero??activeHero));
   recordDecision(previous,state,command,activeHero,localVotes);
   if (['victory','defeat'].includes(state.phase)) {

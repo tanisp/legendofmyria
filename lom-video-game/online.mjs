@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, forecastCard, effectChoiceSignature as promptSignature } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
@@ -52,7 +52,6 @@ function actionFace(state,seat,input) {
   return {seat,name,image:art?.image??null};
 }
 const plannedTypes=new Set(['play','activate','activate-energy','enhancement','lose-relic','downgrade']);
-const promptSignature = prompt => prompt?JSON.stringify([prompt.label,prompt.source,prompt.choices]):null;
 function ownedCommand(state,seat,input) {
   if (!energyIndexActions.has(input.type)||!Object.hasOwn(input,'sourceKey')) return {...input,hero:seat};
   const index=state.combat?.heroes[seat].energy.findIndex(source=>source.key===input.sourceKey);
@@ -70,6 +69,17 @@ function simulateAction(state,seat,input,answers=[]) {
     next=dispatch(next,answer.command);
   }
   return next;
+}
+const forecastActions=new Set(['play','enhancement','activate','lose-relic']);
+function stackCardForecast(state,seat,input,answers=[]) {
+  if (state?.phase!=='combat'||!forecastActions.has(input.type)) return null;
+  const target=input.target?'target:'+input.target:null;
+  try {
+    const {changes,followUp}=forecastCard(planningState(state),ownedCommand(state,seat,input),answers);
+    return {target,changes,followUp:Boolean(followUp)};
+  } catch {
+    return target?{target,changes:[],unavailable:true}:null;
+  }
 }
 function boardState(state) {
   const battle=state.combat;
@@ -92,6 +102,7 @@ function resolvingAction(room,includePrivate=false) {
   const name=prompt.source??effectSource(context)??origin?.name??'Combat effect';
   return {seat:origin?.seat??context?.hero??null,chooser:context?.hero??null,name,
     label:prompt.label,image:art?.image??origin?.image??null,
+    ...(origin?.forecast&&(origin.image===art?.image||origin.name===name)?{forecast:origin.forecast}:{}),
     ...(origin&&origin.name!==name?{origin:origin.name}:{})};
 }
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -445,6 +456,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         readyQueued:(room.actionQueue??[]).some(job=>job.seat===seat&&job.input.type==='end'),
         stack:room.run?{active:resolvingAction(room),queued:(room.actionQueue??[]).filter(job=>job.face!==false).map(job=>({
           ...(job.face??actionFace(room.run,job.seat,job.input)),
+          forecast:stackCardForecast(room.run,job.seat,job.input,job.answers),
           ...(job.seat===seat&&job.input.type==='play'?{cardKey:job.input.key}:{})
         }))}:null,
         resolvingEffect:resolvingAction(room,true),actionNotice:room.actionNotices?.[seat],undoAvailable:developer&&Boolean(room.previous),teammateViews:teammateViews(room.run,seat,room.actionQueue),
@@ -546,6 +558,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     }
     if (next!==state) {
       if (admin||type==='formation-move'||type==='campfire'||next.phase!==state.phase||next.combat?.round!==state.combat?.round) { ready=[]; travel=null; }
+      else if (type==='pick') ready=unchangedRewardVotes(ready,state,next);
       else if (!isProceed(input)&&!promptActions.has(type)) ready=ready.filter(index=>index!==seat);
       if (type==='undo') room.previous=null;
       else {
@@ -574,7 +587,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
   function resolvePlanned(room,seat,developer,input,face,answers) {
     // Revalidate the entire plan before committing its first step.
     if (answers.length) simulateAction(room.run,seat,input,answers);
-    resolveAction(room,seat,developer,input,face);
+    const forecast=face&&stackCardForecast(room.run,seat,input,answers);
+    resolveAction(room,seat,developer,input,forecast?{...face,forecast}:face);
     for (const {command} of answers) resolveAction(room,seat,developer,command);
   }
 

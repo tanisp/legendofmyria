@@ -998,7 +998,8 @@ body:has(.combat-viewport) { overflow:hidden; }
   border:2px solid var(--accent); border-radius:4px; box-shadow:0 0 8px var(--accent);
 }
 .board-drop-legal::after { border-style:dashed; }
-.board-forecast-target::after { border:2px solid var(--accent-light); box-shadow:0 0 10px var(--accent); }
+.board-forecast-target::after { border:2px solid var(--forecast-color,var(--accent-light)); box-shadow:0 0 10px var(--forecast-color,var(--accent)); }
+.stack-target-forecast { border-color:var(--forecast-color,var(--accent-light)); }
 @media (max-width:600px) {
   .card-forecast { max-width:9.5rem; padding:.25rem .35rem; }
 }

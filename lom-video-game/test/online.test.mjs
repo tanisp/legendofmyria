@@ -124,6 +124,12 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const pendingClaim=await act(host,{type:'claim'});
     assert.deepEqual(pendingClaim.ready,[0]);
     assert.equal(pendingClaim.run.reward.locked,false);
+    const transfer=await act(guest,{type:'pick',row:0,col:0});
+    assert.deepEqual(transfer.ready,[]);
+    assert.deepEqual(transfer.run.reward.picks,[[null,0],[0,1]]);
+    await act(guest,{type:'pick',row:0,col:1});
+    await act(host,{type:'pick',row:0,col:0});
+    await act(host,{type:'claim'});
     await act(guest,{type:'claim'});
     for (const [seat,player] of [host,guest].entries()) {
       let run=(await player(path)).room.run;
@@ -255,6 +261,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(sharedQueue.queuedActions,0);
     assert.deepEqual(sharedQueue.stack.queued.map(({seat,name,cardKey,image})=>[seat,name,cardKey,Boolean(image)]),
       [[1,'Strike',undefined,true],[1,'Strike',undefined,true]]);
+    assert.ok(sharedQueue.stack.queued.every(({forecast})=>forecast.target==='target:'+foe.id&&
+      forecast.changes.some(change=>change.id===forecast.target&&change.damage===1)));
     assert.deepEqual((await guest(path)).room.stack.queued.map(entry=>entry.cardKey),strikes.map(entry=>entry.key));
     await submit(guest,initial.revision,{type:'end'});
     const {label,source,choices}=choosing.run.combat.prompt;
