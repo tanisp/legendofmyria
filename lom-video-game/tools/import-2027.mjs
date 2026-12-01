@@ -17,14 +17,15 @@ const normalize = name => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9
 const hallwayExport = 'Neverending_Hallway.png';
 const exports = await readdir(resolve(root, packFolder));
 const updatedHallway = exports.includes(hallwayExport);
-const locationExports = new Map([
+const replacementExports = new Map([
+  ['001_Shifter_s_Cunning_Front.png',307], ['002_Shifter_s_Cunning_Back.png',308],
   ['001_Makeshift_Barricade.png',321], ['002_Planning_Tent.png',322],
   ['003_Reinforcements.png',323], ['004_Thick_Mist.png',324],
   ['005_The_Chapel.png',328], ['006_Cosmic_Stalactite.png',330]
 ]);
-const locationReprints = new Map([...locationExports].filter(([file])=>exports.includes(file)).map(([file,face])=>[face,file]));
-const faceFiles = exports.filter(name => /^\d{3}_.+\.png$/.test(name)&&!locationExports.has(name));
-for (const [face,file] of locationReprints) {
+const replacementFaces = new Map([...replacementExports].filter(([file])=>exports.includes(file)).map(([file,face])=>[face,file]));
+const faceFiles = exports.filter(name => /^\d{3}_.+\.png$/.test(name)&&!replacementExports.has(name));
+for (const [face,file] of replacementFaces) {
   const original = face+file.slice(3);
   if (!faceFiles.includes(original)) faceFiles.push(original);
 }
@@ -34,7 +35,7 @@ const faces = faceFiles.map((file, index) => {
   const match = /^(\d{3})_(.+)\.png$/.exec(file);
   assert.ok(match && Number(match[1]) === index + 1, `Unexpected face index: ${file}`);
   return {
-    index: Number(match[1]), file: `${packFolder}/${locationReprints.get(Number(match[1]))??(updatedHallway&&Number(match[1])===329?hallwayExport:file)}`,
+    index: Number(match[1]), file: `${packFolder}/${replacementFaces.get(Number(match[1]))??(updatedHallway&&Number(match[1])===329?hallwayExport:file)}`,
     name: match[2].replace(/_(Front|Back)$/, '').replaceAll('_', ' '),
     ...(/_(Front|Back)$/.test(match[2]) && { side: match[2].split('_').at(-1).toLowerCase() })
   };

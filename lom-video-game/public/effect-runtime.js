@@ -1,5 +1,5 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.72';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual, combatMotion } from './visual-events.js?v=1.79';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual, combatMotion } from './visual-events.js?v=1.96';
 import { programs, stanceTriggers } from './effects-2027.js?v=1.72';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.69';
 
@@ -548,8 +548,7 @@ export function createEffects(api) {
         const played=actor.played.find(entry=>entry.key===context.key), definition=cards[context.card];
         if(definition.trait==='Aggressive') {
           actor.aggressive++;
-          const shifter=actor.energy.find(source=>source.type==='heroic'&&source.id==='shifter');
-          if(shifter&&(shifter.upgraded?actor.aggressive%2===0:actor.aggressive===1)) more([['draw',2]]);
+          if(actor.aggressive===1&&actor.energy.some(source=>source.type==='heroic'&&source.id==='shifter')) more([['draw',1]]);
         }
         if(played&&isSustain(played)) {
           actor.sustains++;

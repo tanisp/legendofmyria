@@ -1,4 +1,7 @@
 export const patchNotes = [
+  {version:'1.96', notes:[
+    'Updated both faces of Shifter’s Cunning. The first Aggressive card played each turn draws one card on either face.'
+  ]},
   {version:'1.95', notes:[
     'Developers can erase a saved run from its recap after confirming.',
     'Run previews show the game version and the combat where the run ended.'

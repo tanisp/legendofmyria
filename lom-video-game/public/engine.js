@@ -2,12 +2,12 @@ import { dispatchDebug } from './debug-rules.js?v=1.69';
 import { developerTools } from './access.js?v=1.60';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.79';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
-import { createEffects } from './effect-runtime.js?v=1.89';
+import { createEffects } from './effect-runtime.js?v=1.96';
 import { createEnemyRules } from './enemy-rules.js?v=1.89';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual, combatMotion, heroMotionAnchor } from './visual-events.js?v=1.79';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual, combatMotion, heroMotionAnchor } from './visual-events.js?v=1.96';
 
 export const saveVersion = 2;
 export function restoreLocationHealth(state) {

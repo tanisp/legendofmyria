@@ -10,7 +10,7 @@ export function heroSlotLabel(slots,slot) {
   return ranks[rank]+(slots[slot+1]===rank?' · Forward':slots[slot-1]===rank?' · Rear':'');
 }
 export const ranges = ['Short', 'Medium', 'Long'];
-export const faceURL = face => '/assets/face/' + face + ([321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
+export const faceURL = face => '/assets/face/' + face + ([307,308].includes(face)?'?v=1.96':[321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
 export const virtues = {
   Add: 'Choose an extra card from the shared reveal.', Alter: 'Remove a non-Core card and draw a replacement.',
   Discover: 'Add a Relic to your Energy deck.', Hone: 'Replace one Basic Energy with a Relic.',
@@ -60,7 +60,7 @@ export const encounters = Object.fromEntries(Object.entries(data.mashes).map(([i
 
 export const heroes = {
   reaver:{name:'Reaver', role:'Vanguard',rank:0,prefix:'RV',face:305,energyName:'Reaver’s Fervor',passive:'At end of turn, you may lose a card in your hand.'},
-  shifter:{name:'Shifter',role:'Skirmisher',rank:0,prefix:'SH',face:307,energyName:'Shifter’s Cunning',passive:'Draw 2 after your first Aggressive card each turn. Upgraded: after every two.'},
+  shifter:{name:'Shifter',role:'Skirmisher',rank:0,prefix:'SH',face:307,energyName:'Shifter’s Cunning',passive:'Draw 1 after your first Aggressive card each turn.'},
   tidecaller:{name:'Tidecaller',role:'Warden',rank:2,prefix:'TC',face:309,energyName:'Tidecaller’s Ease',passive:'When you reshuffle your draw pile, Push 2 and deal 2 damage.'},
   spellslinger:{name:'Spellslinger',role:'Arcanist',rank:2,prefix:'SS',face:311,energyName:'Spellslinger’s Mastery',passive:'Upgrade at start of turn with 2 cards in play. Upgraded: draw 1 with 3 in play.'},
   adept:{name:'Adept',role:'Disciple',rank:0,prefix:'AD',face:313,energyName:'Adept’s Concentration',passive:'After playing your first Sustain each turn, gain 1 Focus or 1 Mana.'},

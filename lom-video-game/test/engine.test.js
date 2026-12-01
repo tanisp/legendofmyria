@@ -1155,6 +1155,26 @@ test('floating Energy pays exact fixed and X costs and clears at cleanup', () =>
   assert.equal(actor().floating,0);
 });
 
+test('both faces of Shifter’s Cunning draw one after the first Aggressive card each turn', () => {
+  for (const upgraded of [false,true]) {
+    let state=encounterFixture('thetwins','BGL2',[{id:'pathfinder',mentor:'shifter',rank:0}]);
+    const actor=()=>state.combat.heroes[0];
+    actor().energy.find(source=>source.id==='shifter').upgraded=upgraded;
+    actor().draw=Array.from({length:8},()=>({id:'defend',key:state.nextKey++}));
+    state=play(state,'defend');
+    assert.equal(actor().draw.length,8);
+    state=play(state,'strike');
+    assert.equal(actor().draw.length,7);
+    state=play(state,'strike');
+    assert.equal(actor().draw.length,7);
+    for (const foe of state.combat.enemies) foe.intentions=[];
+    state=resolveChoices(dispatch(state,{type:'end'}));
+    const remaining=actor().draw.length;
+    state=play(state,'strike');
+    assert.equal(actor().draw.length,remaining-1);
+  }
+});
+
 test('Spellslinger can downgrade Mastery again when it upgrades in the same fight', () => {
   let state = encounterFixture('thetwins','BGL2',[{id:'spellslinger',mentor:'shifter',rank:2}]);
   const actor = () => state.combat.heroes[0];
