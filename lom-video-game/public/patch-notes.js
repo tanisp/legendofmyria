@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.91', notes:['Previously synced recaps no longer upload again when the game reloads.']},
   {version:'1.90', notes:[
     'Developers can select an account in Stats & History to review its recorded runs, recaps, and available replays.',
     'Signed-in website players can see completed offline recaps across devices after their original browser syncs them.'

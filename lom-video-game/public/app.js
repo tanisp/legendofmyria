@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.90';
+import { patchNotes } from './patch-notes.js?v=1.91';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.87';
@@ -87,7 +87,6 @@ let historyRequest=0;
 let historyAccount='';
 let historyAccounts=[];
 let historySync=Promise.resolve();
-const syncedRecaps=new Map();
 const undoneRecaps=new Map();
 let historyTab='runs';
 let selectedRun=null;
@@ -1240,23 +1239,26 @@ const savedRuns = () => read(historyKey()) ?? [];
 function syncOfflineRecap(owner,run,remove=false) {
   if (offlineDownload||!owner||!online.user||owner!==offlineOwner) return;
   const key=owner+':'+run.id;
+  const syncKey=offlineSaveKey(owner)+':history-sync';
   const stamp=run.outcome+':'+run.finishedAt;
   if (remove) undoneRecaps.set(key,run.finishedAt);
   historySync=historySync.then(async()=>{
     if (!online.user||owner!==offlineOwner) return;
-    if (!remove&&(syncedRecaps.get(key)===stamp||run.finishedAt<=undoneRecaps.get(key))) return;
+    const synced=read(syncKey)??{};
+    if (!remove&&(synced[run.id]===stamp||run.finishedAt<=undoneRecaps.get(key))) return;
     if (remove) {
       await onlineRequest('history',{owner,action:'delete',id:run.id});
-      syncedRecaps.delete(key);
-      return;
+      delete synced[run.id];
+    } else {
+      try { await onlineRequest('history',{owner,run}); }
+      catch (problem) {
+        if (problem.status!==413||!run.replay) throw problem;
+        const {replay,...summary}=run;
+        await onlineRequest('history',{owner,run:summary});
+      }
+      synced[run.id]=stamp;
     }
-    try { await onlineRequest('history',{owner,run}); }
-    catch (problem) {
-      if (problem.status!==413||!run.replay) throw problem;
-      const {replay,...summary}=run;
-      await onlineRequest('history',{owner,run:summary});
-    }
-    syncedRecaps.set(key,stamp);
+    try { localStorage.setItem(syncKey,JSON.stringify(synced)); } catch {}
   }).catch(()=>{ /* A later visit to Stats & History retries any unsynced recaps. */ });
 }
 
