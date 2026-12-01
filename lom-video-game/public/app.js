@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.70';
+import { patchNotes } from './patch-notes.js?v=1.71';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -162,9 +162,32 @@ function proceedButton(text,action,command,disabled=false) {
 const more = '<span aria-hidden="true">→</span>';
 const heading = (title, subtitle = '', eyebrow = '') => `<div class="page-heading">${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}<h1 tabindex="-1">${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>`;
 const health = (hp, max = 10) => `<span class="health" aria-label="${hp} of ${max} HP"><i style="width:${100 * hp / max}%"></i><span>${hp} / ${max} HP</span></span>`;
+const tokenRules = {
+  strength:'Spend 1 to double the attacks on a hero’s card or all hits of one enemy attack.',
+  weak:'Spend 1 to halve the applicable attack value, rounding down.',
+  blind:'Spend 1 when attacking. Reveal a Main Deck card. Hit or Crit succeeds, but a target with Stealth requires Crit.',
+  stealth:'Spend 1 when targeted by an attack. Hit or Crit connects. If the attacker has Blind, only Crit connects.',
+  block:'Spend 1 when hit. Halve the Attack Value, rounding down. If Weak reduced the attack and the value is still above 3, Block sets it to 1 before Tough.',
+  vulnerable:'Spend 1 when hit to double the Attack Value. With Strength, the bonuses add together for triple damage before Tough.',
+  keen:'Add 1 to each attack per Keen. Heroes clear Keen at the start of their turn. Enemies keep it.',
+  tough:'Reduce damage from each hit by 1 per Tough after other modifiers. Clear all Tough at the start of the character’s turn.',
+  poison:'At the start of the character’s turn, take 1 damage per Poison.',
+  bleed:'At the start of the character’s turn, take 2 damage per Bleed, then remove half of the Bleed tokens, rounding up.',
+  ward:'Spend 1 to prevent a negative token or Curse the character would gain.',
+  move:'Spend 1 during the Hero Turn, between effects, to move into an adjacent slot.',
+  mark:'Spend it from the marked target when an effect calls for Mark.',
+  power:'Gain or spend it when directed by a card or effect.',
+  focus:'A tracker used by card effects and costs. It caps at 10 and resets after combat.',
+  mana:'A tracker used by card effects and costs. It caps at 10 and resets after combat.'
+};
+function tokenHelp(id, count) {
+  const name=id[0].toUpperCase()+id.slice(1);
+  const label=count===undefined?name:`${name} · ${count}`;
+  return Object.hasOwn(tokenRules,id)?`${label} — ${tokenRules[id]}`:label;
+}
 function tokens(actor, iconsOnly=false) {
   return Object.entries(actor.tokens).filter(([, count]) => count > 0)
-    .map(([name, count]) => `<span class="chip token token-${name}" title="${count} ${name}"><img src="${gamePath(`/assets/token/${name}`)}" alt="${iconsOnly?name:''}">${count}${iconsOnly?'':' '+name}</span>`).join('');
+    .map(([name, count]) => `<span class="chip token token-${name}" title="${escape(tokenHelp(name,count))}"><img src="${gamePath(`/assets/token/${name}`)}" alt="${iconsOnly?name:''}">${count}${iconsOnly?'':' '+name}</span>`).join('');
 }
 
 function versionButton(menu = false, tooltip) {
@@ -539,7 +562,7 @@ function rewardPairPreviews(draft, row) {
 }
 
 function artImage(item, css = '', lazy = false) {
-  return `<img ${css?`class="${css}"`:''} ${lazy?'loading="lazy"':''} src="${escape(gamePath(item.image))}" alt="" title="${escape(item.name)}" draggable="false">`;
+  return `<img ${css?`class="${css}"`:''} ${lazy?'loading="lazy"':''} src="${escape(gamePath(item.image))}" alt="" title="${escape(item.image.startsWith('/assets/token/') ? tokenHelp(item.name) : item.name)}" draggable="false">`;
 }
 function artButton(item, action = 'inspect-art', options = {}) {
   const face = options.discountedCost === undefined ? artImage(item,'',options.lazy)
@@ -1033,7 +1056,7 @@ function battlefield() {
           <div class="hand-status"><h2>${heroes[hero.id].name}’s Hand</h2><div class="trackers">
             ${[['focus','Focus'],['mana','Mana']].map(([id,name])=>{
               const label=`${name} ${actor[id]}`;
-              return `<span class="tracker-token" role="img" aria-label="${label}" title="${label}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${actor[id]}</b></span>`;
+              return `<span class="tracker-token" role="img" aria-label="${label}" aria-description="${escape(tokenRules[id])}" title="${escape(tokenHelp(id,actor[id]))}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${actor[id]}</b></span>`;
             }).join('')}
           </div></div>
           <div class="piles" aria-label="Card piles">${Object.entries(combatPiles).map(([id,pile])=>button(

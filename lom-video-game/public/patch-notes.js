@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.71', notes:['Hover over combat tokens, Focus, or Mana to read what they do.']},
   {version:'1.70', notes:[
     'Ongoing cards are visible beside Energy. When no cards are ongoing, the strip closes and the In Play preview stays available for other cards.',
     'Deck and Energy Deck return to the full-width gallery with card ID labels hidden.',

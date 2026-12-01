@@ -478,6 +478,7 @@ dialog::backdrop { background:#080a10b3; }
 .board-hero .mat-tokens { position:absolute; left:0; bottom:0; width:100%; }
 .mat-tokens .chip { font-size:clamp(.52rem,.72cqw,.68rem); background:#272a30ed; }
 .mat-tokens .chip img { display:inline-block; }
+.mat-tokens .chip[title] { pointer-events:auto; }
 .enemy-rank-label {
   display:flex; align-items:center; padding-left:.14rem;
   color:#fff7e9; font-weight:760; font-size:clamp(.66rem,1.04cqw,.92rem);
