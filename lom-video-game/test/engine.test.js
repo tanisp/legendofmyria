@@ -884,17 +884,39 @@ test('activation-only targets are deferred and on-play targets still apply', () 
 });
 
 test('canceling a saved pending card restores its Energy, hand position, and effects', () => {
-  const initial = encounterFixture('thetwins','BGL2');
-  const entry = {id:'dash',key:initial.nextKey++};
+  const initial = encounterFixture('thetwins','BGL2',duo);
+  const entry = {id:'mend',key:initial.nextKey++};
   initial.combat.heroes[0].hand.unshift(entry);
   const pending = dispatch(initial,{type:'play',hero:0,key:entry.key,target:null});
-  assert.equal(pending.combat.prompt.label,'Gain a tracker');
-  assert.equal(pending.combat.heroes[0].tokens.move,1);
+  assert.equal(pending.combat.prompt.label,'Choose a hero');
   assert.ok(pending.combat.heroes[0].energy.some(source=>!source.ready));
   const saved = JSON.parse(JSON.stringify(pending));
   saved.elapsedMs=1234;
   const canceled = dispatch(saved,{type:'cancel-card'});
   assert.deepEqual(canceled,{...initial,revision:pending.revision+1,elapsedMs:1234});
+});
+
+test('resolved draws and discards cannot be canceled while the next choice is open', () => {
+  const initial = encounterFixture('thetwins','BGL2');
+  const beforeDraw = initial.combat.heroes[0].draw.length;
+  const pending = play(initial,'TC04');
+  assert.equal(pending.combat.heroes[0].draw.length,beforeDraw-2);
+  assert.equal(pending.combat.prompt.label,'Choose a card to discard');
+  const saved = JSON.parse(JSON.stringify(pending));
+  assert.throws(()=>dispatch(saved,{type:'cancel-card'}),/No unfinished card action/);
+  const next = dispatch(saved,{type:'choose-effect',option:0});
+  assert.equal(next.combat.prompt.label,'Choose a card to discard');
+  assert.throws(()=>dispatch(next,{type:'cancel-card'}),/No unfinished card action/);
+  assert.equal(dispatch(next,{type:'choose-effect',option:0}).combat.prompt,null);
+});
+
+test('activation choices stay cancelable until a branch actually resolves', () => {
+  const initial = play(encounterFixture('thetwins','BGL2'),'CW01',{target:null});
+  const key=initial.combat.heroes[0].played.find(card=>card.id==='CW01').key;
+  const pending=dispatch(initial,{type:'enhancement',hero:0,key});
+  const targeting=dispatch(pending,{type:'choose-effect',option:0});
+  assert.equal(targeting.combat.prompt.label,'Choose an enemy');
+  assert.equal(dispatch(targeting,{type:'cancel-card'}).combat.heroes[0].played.find(card=>card.key===key).ready,true);
 });
 
 test('floating Energy pays exact fixed and X costs and clears at cleanup', () => {

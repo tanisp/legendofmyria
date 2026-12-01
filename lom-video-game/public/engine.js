@@ -2,7 +2,7 @@ import { dispatchDebug } from './debug-rules.js?v=1.69';
 import { developerTools } from './access.js?v=1.60';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.79';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
-import { createEffects } from './effect-runtime.js?v=1.79';
+import { createEffects } from './effect-runtime.js?v=1.81';
 import { createEnemyRules } from './enemy-rules.js?v=1.79';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
@@ -1152,7 +1152,7 @@ export function readinessVote(votes, command, seat) {
 
 export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs}={}) {
   if (command.type==='cancel-card') {
-    require(previous.phase==='combat'&&previous.combat.prompt&&previous.cardCheckpoint,'No unfinished card action to cancel.');
+    require(previous.phase==='combat'&&previous.combat.prompt?.cancelable&&previous.cardCheckpoint,'No unfinished card action to cancel.');
     const restored=structuredClone(previous.cardCheckpoint);
     restoreLocationHealth(restored);
     restored.revision=previous.revision+1;
@@ -1160,6 +1160,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     return restored;
   }
   const state = structuredClone(previous);
+  if (!state.combat?.prompt?.cancelable) delete state.cardCheckpoint;
   if (elapsedMs!==undefined) state.elapsedMs=elapsedMs;
   restoreLocationHealth(state);
   for(const hero of state.party) hero.modifiers??=[];
@@ -1239,6 +1240,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     }
     else {
       require(!state.combat.prompt,'Resolve the current card choice first.');
+      if (['play','activate','enhancement','lose-relic'].includes(command.type)) state.cardCheckpoint=structuredClone(previous);
       if(command.type==='play')playCard(state,command);
       else if(command.type==='end')endHeroTurn(state);
       else {
@@ -1277,9 +1279,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     }
   } else require(false, 'That action is unavailable here.');
   if (state.phase!=='combat'||!state.combat.prompt) delete state.cardCheckpoint;
-  else if (phase==='combat'&&['play','activate','enhancement','lose-relic'].includes(command.type)) {
-    state.cardCheckpoint=structuredClone(previous);
-  }
+  else if (state.cardCheckpoint) state.combat.prompt.cancelable=true;
   state.revision++;
   return state;
 }

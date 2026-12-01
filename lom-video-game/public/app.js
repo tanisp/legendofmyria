@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.80';
+import { patchNotes } from './patch-notes.js?v=1.81';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -13,7 +13,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.79';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.79';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.81';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -487,13 +487,13 @@ function threatBadge(incoming,preview,slot,name,occupant,heroName) {
   const uncertain=occupant?uncertainDamage(incoming):incoming.sources.some(source=>source.blind);
   const base=`${uncertain?'≈':''}${formatDamage(total)}`;
   const heading=occupant?'Incoming to '+occupant:'Total incoming';
-  const personal=`${formatDamage(preview.damage)} ${uncertainDamage(preview)?'expected ':''}damage`;
+  const personal=preview?`<b class="rank-threat-personal">${escape(heroName)}: ${formatDamage(preview.damage)} ${uncertainDamage(preview)?'expected ':''}damage</b>`:'';
   return `<button type="button" class="rank-threat" data-threat-sources="${escape(sources.join(' '))}"
     aria-label="${escape(name+' damage forecast')}" aria-describedby="rank-threat-${slot}">
     <strong>${base}</strong> DMG
     <span class="rank-threat-detail" id="rank-threat-${slot}" role="tooltip"><b>${escape(heading)}: ${base} damage</b>
     ${incoming.sources.map(source=>`<span>${escape(source.name)}: ${formatDamage(source.attack)}${source.blind?' · 50% hit':''}</span>`).join('')||'<span>No attacks aimed here.</span>'}
-    <b class="rank-threat-personal">${escape(heroName)}: ${personal}</b></span>
+    ${personal}</span>
   </button>`;
 }
 
@@ -511,7 +511,7 @@ function heroPieces(battle=null,heroOptions=new Map()) {
     const hero=state.party[index];
     const effect = heroOptions.get(index);
     const incoming=threats?.[slot];
-    const preview=battle&&(currentSlot===slot?incoming:incomingDamage(state,{details:true,move:{hero:viewer,slot}})[slot]);
+    const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,move:{hero:viewer,slot}})[slot]:null;
     const canMove=battle&&canMoveHero(state,activeHero,slot);
     const canDrag=hero&&(!inRoom()||index===activeHero)&&(formation||battle&&slots.some((_,dest)=>canMoveHero(state,index,dest)));
     return `<div ${battle||formation?`data-hero-slot="${slot}"`:''} ${battle?`data-ping="rank:${slot}" data-ping-name="${escape(name)}"`:''}
@@ -2202,11 +2202,12 @@ function apply(command) {
 }
 function canCancelCard() {
   return screen==='run' && !panel && !spectating() && state?.phase==='combat' &&
-    (selectedCard!==null || Boolean(state.combat.prompt && state.cardCheckpoint));
+    (state.combat.prompt ? Boolean(state.combat.prompt.cancelable && state.cardCheckpoint) : selectedCard!==null);
 }
 function cancelCard() {
+  if (!canCancelCard()) return;
   selectedCard = null;
-  if (state.combat.prompt && state.cardCheckpoint) apply({type:'cancel-card'});
+  if (state.combat.prompt) apply({type:'cancel-card'});
   else render();
 }
 function undo() {

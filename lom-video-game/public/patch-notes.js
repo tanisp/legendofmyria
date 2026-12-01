@@ -1,4 +1,8 @@
 export const patchNotes = [
+  {version:'1.81', notes:[
+    'The rank tooltip shows your personal damage forecast only for other slots.',
+    'Combat choices stay open after any part of an effect resolves, including after drawing cards.'
+  ]},
   {version:'1.80', notes:['The incoming damage tooltip lists the slot total, each attacker’s damage, and what your selected hero would take after tokens.']},
   {version:'1.79', notes:[
     'Mixed hit checks mark each target with Hit! or Miss!. Slot damage previews sit below the ranks and hover shows the selected hero’s expected damage if moved there.',

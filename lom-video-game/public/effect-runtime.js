@@ -116,12 +116,21 @@ export function createEffects(api) {
     prepend(state,prompt.context,prompt.choices[index].slice(1));
     pump(state);
   }
+
+  const resolvedState = (state,battle) => JSON.stringify([
+    state.random,state.party,state.main,state.mainDiscard,
+    battle.heroes,battle.enemies,battle.location,battle.summons,battle.motionSerial
+  ]);
   function pump(state) {
     let remaining=2500;
     while (state.phase==='combat'&&!state.combat.prompt&&state.combat.queue.length) {
       if (--remaining===0) throw Error('This card interaction exceeded the resolution limit.');
-      const {context,step}=state.combat.queue.shift();
+      const battle=state.combat;
+      const {context,step}=battle.queue.shift();
+      // Card placement and its payment are reversible until an effect changes play.
+      const before=state.cardCheckpoint&&step[0]!=='commit-play'?resolvedState(state,battle):null;
       run(state,context,step);
+      if (before!==null && before!==resolvedState(state,battle)) delete state.cardCheckpoint;
     }
     if (state.phase==='combat'&&!state.combat.prompt&&!state.combat.queue.length) state.combat.contexts={};
   }
