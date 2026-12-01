@@ -1590,8 +1590,9 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   state.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
   const end=state.combat.motionSerial;
   state=resolveChoices(dispatch(state,{type:'end'}));
-  assert.ok(after(end).some(event=>event.mode==='attack'&&event.to==='hero:0'));
-  assert.ok(after(end).some(event=>event.mode==='enemy-step'&&event.art[0].label==='Attack'));
+  const strike=after(end).find(event=>event.mode==='attack'&&event.to==='hero:0');
+  assert.equal(strike?.from,`intention:${state.combat.enemies[0].id}:0`);
+  assert.equal(strike.art[0].image,'/assets/intention/Front');
   assert.ok(after(end).some(event=>event.mode==='return-intention'&&event.to==='intention-deck'));
   assert.ok(after(end).some(event=>event.from==='played:0'&&event.to==='discard:0'));
 });

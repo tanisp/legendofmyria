@@ -877,12 +877,15 @@ function attack(state,attacker,from,targets,base,flags={}) {
   }
   const check=needsCheck&&!forecast?drawMain(state):null;
   const source = flags.card ? abilityArt(flags.card) : attacker.kind || attacker.id === 'location' ? actorArt(state,attacker) : undefined;
-  const attackArt = [source, flags.intention === undefined ? undefined : intentionArt(flags.intention)];
+  const intention = flags.intention === undefined ? undefined : intentionArt(flags.intention);
+  const attackArt = [source, intention];
   const statsSource=attacker.kind?{type:'enemy',id:attacker.kind}:attacker.id==='location'?
     {type:'location',id:state.node.location}:flags.statsSource;
-  const attackerAnchor=heroMotionAnchor(state,attacker);
-  const hitAnchor=targets.length?(targets[0].index===undefined?'target:'+targets[0].target.id:'hero:'+targets[0].index):null;
-  if (attackerAnchor&&(attacker.kind||attacker.id==='location')) combatMotion(state,'attack',attackerAnchor,hitAnchor,attackArt.slice(0,1));
+  if (intention && flags.intentionIndex !== undefined) {
+    for (const {index} of targets) {
+      combatMotion(state,'attack',`intention:${attacker.id}:${flags.intentionIndex}`,`hero:${index}`,[intention]);
+    }
+  }
   if(check){
     const results=targets.map(({target,actor,index})=>{
       const stealth=Boolean(actor.tokens.stealth);
@@ -1001,8 +1004,8 @@ function enemyStage(state,stage,id,offset) {
   } else if (stage==='attack') {
     if(!foe||!live(foe))return;
     const intention=foe.intentions[offset];
-    focus(foe,'Attack');
-    const hits=attack(state,foe,enemies[foe.kind].name,wrap(intention),enemyRules.attackValue(state,foe),{status:enemyRules.attackToken(foe.kind),intention});
+    const hits=attack(state,foe,enemies[foe.kind].name,wrap(intention),enemyRules.attackValue(state,foe),
+      {status:enemyRules.attackToken(foe.kind),intention,intentionIndex:offset});
     combatMotion(state,'return-intention',`intention:${foe.id}:${offset}`,'intention-deck',[intentionArt(intention)]);
     if(hits.some(hit=>hit.damage>0))enemyRules.afterDealingDamage(state,foe);
     resolveDeaths(state);
@@ -1015,12 +1018,12 @@ function enemyStage(state,stage,id,offset) {
   } else if (stage==='location-attack') {
     const id=state.node.location;
     const location=battle.location;
-    focus(location,'Attack');
     if(id==='UWL3'){
       const intention=location.intentions[offset];
-      attack(state,location,locations[id].name,wrap(intention),3,{status:'curse',intention});
+      attack(state,location,locations[id].name,wrap(intention),3,{status:'curse',intention,intentionIndex:offset});
       combatMotion(state,'return-intention',`intention:location:${offset}`,'intention-deck',[intentionArt(intention)]);
     } else {
+      focus(location,'Attack');
       attack(state,location,locations[id].name,[...wrap(null),...active(battle).map(actor=>({target:actor,actor,name:foeName(state,actor)}))],1);
     }
     resolveDeaths(state);

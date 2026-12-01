@@ -1,9 +1,9 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion } from './combat-motion.js?v=1.108';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion } from './combat-motion.js?v=1.113';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.112';
+import { patchNotes } from './patch-notes.js?v=1.113';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -17,7 +17,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, saveVersion } from './engine.js?v=1.112';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, saveVersion } from './engine.js?v=1.113';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -587,7 +587,7 @@ function top() {
   const route = screen==='run'&&state.phase==='map';
   const formation = screen==='run'&&state.phase==='formation';
   const readOnly=spectating();
-  const rewardContext = reward?.bonus ? `Region Bonus · ${reward.bonus}` : state?.node ? '' : 'Opening Draft';
+  const rewardContext = state?.node ? '' : 'Opening Draft';
   return `<header class="top ${screen==='run'?'top-run':''}"><div class="top-inner">
     <div class="top-brand">
       ${button('<span class="brand-gem" aria-hidden="true">◆</span><span class="brand-name">Legend of Myria</span>', 'menu', {css:'brand',label:'Legend of Myria · Main Menu',tooltip:'Main Menu'})}
@@ -1000,12 +1000,14 @@ function canClaimRewards(draft) {
 
 function rewardScreen() {
   const draft=state.reward;
+  const partyBonus=draft.bonus?`<span class="reward-party-bonus">${artImage(virtueArt(draft.bonus))}
+    <span>Party Region Bonus <strong>${escape(draft.bonus)}</strong></span></span>`:'';
   if (!draft.locked) return `<main class="shell rewards">
     <div class="reward-draft-layout">
       ${rewardPairPreviews(draft,0)}${rewardsBoard(draft)}${rewardPairPreviews(draft,1)}
     </div>
     <div class="reward-footer">
-      <span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span>
+      <div class="reward-progress">${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
       ${proceedButton('Claim Rewards '+more,'claim',{type:'claim'},!cooperative()&&!canClaimRewards(draft))}
     </div>
   </main>`;
@@ -1037,7 +1039,7 @@ function rewardScreen() {
       </section>
     </div>
     <div class="reward-footer">
-      <span class="sub">${draft.tasks.flat().length} Virtues remaining</span>
+      <div class="reward-progress">${partyBonus}<span class="sub">${draft.tasks.flat().length} Virtues remaining</span></div>
       ${proceedButton(next+' '+more,'finish-rewards',{type:'continue'},!cooperative()&&!done)}</div>
   </main>`;
 }
@@ -1219,18 +1221,42 @@ function stripWeight(count) {
   return `--strip-weight:${Math.max(1,count)}`;
 }
 let handSelectionContext=null;
+let submittingHandSelection=false;
 const handSelections=new Set();
 function syncHandSelection(prompt) {
   const key=prompt?.handCount?JSON.stringify([state.combat.planId,prompt.context,prompt.label,prompt.choices]):null;
-  if (key!==handSelectionContext) handSelections.clear();
+  if (key!==handSelectionContext) {
+    handSelections.clear();
+    submittingHandSelection=false;
+  }
   handSelectionContext=key;
 }
 function selectHandOption(index) {
   const {prompt}=state.combat;
   if (!prompt.handCount) return apply({type:'choose-effect',option:index});
+  if (submittingHandSelection) return;
   if (handSelections.has(index)) handSelections.delete(index);
-  else if (handSelections.size<prompt.handCount) handSelections.add(index);
-  render();
+  else handSelections.add(index);
+  if (handSelections.size<prompt.handCount) return render();
+
+  const context=handSelectionContext;
+  submittingHandSelection=true;
+  const reset=()=>{
+    if (context!==handSelectionContext || !submittingHandSelection) return;
+    submittingHandSelection=false;
+    handSelections.clear();
+    render();
+  };
+  try {
+    const pending=apply({type:'choose-effect',options:[...handSelections]});
+    if (inRoom()&&pending) {
+      render();
+      return pending.finally(reset);
+    }
+  } catch (error) {
+    reset();
+    throw error;
+  }
 }
 
 function handEffectOptions(battle) {
@@ -1283,8 +1309,7 @@ function choiceOverlay(battle,handOptions,boardOptions) {
   return `<section class="combat-choice" aria-label="Card choice">
     <h3>${choiceSourceMarkup(battle)}${escape(battle.prompt.label)}</h3>
     ${battle.planId?'<p class="sub">Choose before committing this card.</p>':''}
-    ${battle.prompt.handCount?`<p class="sub" role="status">${handSelections.size} of ${battle.prompt.handCount} selected</p>
-      ${button('Confirm selection','confirm-hand',{css:'primary',disabled:handSelections.size!==battle.prompt.handCount})}`:''}
+    ${battle.prompt.handCount?`<p class="sub" role="status">${handSelections.size} of ${battle.prompt.handCount} selected</p>`:''}
     ${choosingTarget?'<p class="sub">Select a highlighted target on the battlefield.</p>':''}
     ${options?`<div class="choice-cards" data-combat-scroll="choices">${options}</div>`:''}</section>`;
 }
@@ -2603,7 +2628,8 @@ function showHoverCard(card, control, magnification, draft) {
   if (!width||!height||!card.naturalWidth) return;
   const ratio=card.naturalWidth/card.naturalHeight;
   const baseWidth=draft?width:Math.min(card.offsetWidth,card.offsetHeight*ratio);
-  const sizeX=Math.min(baseWidth*magnification,innerWidth-12,(innerHeight-12)*ratio);
+  const minimum=draft?0:Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-min-width'));
+  const sizeX=Math.min(Math.max(baseWidth*magnification,minimum),innerWidth-12,(innerHeight-12)*ratio);
   const sizeY=sizeX/ratio;
   const x=Math.max(6,Math.min(left+(width-sizeX)/2,innerWidth-sizeX-6));
   const y=Math.max(6,Math.min(draft?top+(height-sizeY)/2:top+height-sizeY,innerHeight-sizeY-6));
@@ -2627,9 +2653,9 @@ root.addEventListener('pointerover',event=>{
   if (event.pointerType==='touch'||activeDrag||event.target.closest('.action-stack')||root.querySelector('#card-preview:popover-open')) return;
   const rewards=screen==='run'&&state.phase==='rewards';
   const draft=rewards&&!state.reward?.locked&&!panel;
-  const partyAbility=Boolean(event.target.closest('#party-preview .party-preview-ability'));
-  const draftHover=draft&&!partyAbility;
-  if (rewards&&!draftHover&&!partyAbility) return;
+  const galleryCard=Boolean(event.target.closest('#party-preview .party-preview-ability, .log-entry-art'));
+  const draftHover=draft&&!galleryCard;
+  if (rewards&&!draftHover&&!galleryCard) return;
   const delay=draftHover?100:settings.cardHoverDelay;
   if (!delay) return;
   const control=event.target.closest(cardHoverControls);
@@ -3375,9 +3401,6 @@ root.addEventListener('click', event => {
     if (act === 'hallway') return apply({type:act,hero:activeHero});
     if (act === 'effect') return control.classList.contains('hand-choice')?
       selectHandOption(Number(val)):apply({type:'choose-effect',option:Number(val)});
-    if (act==='confirm-hand'&&handSelections.size===state.combat.prompt?.handCount) {
-      return apply({type:'choose-effect',options:[...handSelections]});
-    }
     if (act === 'end') { selectedCard = null; return apply({type:'end'}); }
     if (act === 'card') {
       const entry = state.combat.heroes[activeHero].hand.find(card=>card.key===Number(val));
@@ -3685,12 +3708,11 @@ document.addEventListener('keydown',event=>{
     return;
   }
   if (key===settings.proceedKey.toLowerCase()) {
-    if (key==='enter'&&event.target.closest('.hand-focus-btn,.energy-count,.spent-strip-toggle')) return;
+    if (key==='enter'&&event.target.closest('.hand-focus-btn,.energy-count,.spent-strip-toggle,.hand-choice')) return;
+    if (!panel&&state?.combat?.prompt?.handCount) return;
     const surface=panel?root.querySelector('#panel'):root;
     const focusedCount=screen==='players'&&!panel?event.target.closest('[data-act="player-count"]'):null;
-    const handConfirm=!panel&&root.querySelector('[data-act="confirm-hand"]');
-    if (handConfirm&&handConfirm.disabled) return;
-    const next=handConfirm??(focusedCount?.getAttribute('aria-pressed')==='false'?focusedCount:null)??surface?.querySelector('[data-proceed]:not(:disabled)');
+    const next=(focusedCount?.getAttribute('aria-pressed')==='false'?focusedCount:null)??surface?.querySelector('[data-proceed]:not(:disabled)');
     if (next) {
       event.preventDefault();
       if (!event.repeat) next.click();

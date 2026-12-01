@@ -276,10 +276,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
         frame(a,'scale(.35)',0,1)],340,delay+(fan+1)*38,'card');
       delay+=145;
     } else if (mode==='attack') {
-      const lunge=[a[0]+.64*(b[0]-a[0]),a[1]+.64*(b[1]-a[1])];
-      animate(art[0]??back,[frame(a,'scale(.74)',0,0),frame(a,'scale(.94)',.96,.23),
-        frame(lunge,'scale(1.18)',1,.67),frame(a,'scale(.76)',0,1)],430,delay,'strike');
-      delay+=365;
+      if (!from?.startsWith('intention:')||!start||!end||!art[0]) continue;
+      animate(art[0],[frame(a,'scale(1)',1,0),frame(b,'scale(1)',1,.86),
+        frame(b,'scale(1)',0,1)],365,delay,'strike',start.box.width);
+      delay+=315;
     } else {
       const icons=mode==='gain'||mode==='spend';
       const items=art.length?art:[back];
