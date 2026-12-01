@@ -3,12 +3,12 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.94';
+import { patchNotes } from './patch-notes.js?v=1.95';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.93';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.93';
+import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.95';
 import { debugPile } from './debug-rules.js?v=1.69';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.79';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
@@ -91,6 +91,9 @@ const undoneRecaps=new Map();
 let historyTab='runs';
 let selectedRun=null;
 let historyListPosition=null;
+let eraseRunPending=false;
+let eraseRunError='';
+const erasedBrowserHistory=new Map();
 let currentRunRecap=null;
 let runReplay=null;
 let replayStep=0;
@@ -1237,6 +1240,28 @@ function resultScreen() {
 const terminalRun = run => ['victory','defeat'].includes(run?.phase);
 const historyKey = () => `${offlineSaveKey(offlineOwner)}:history`;
 const savedRuns = () => read(historyKey()) ?? [];
+const erasedHistoryKey=owner=>offlineSaveKey(owner)+':history-erased';
+function erasedBrowserRuns(owner) {
+  if (!erasedBrowserHistory.has(owner)) erasedBrowserHistory.set(owner,new Set(read(erasedHistoryKey(owner))??[]));
+  return erasedBrowserHistory.get(owner);
+}
+
+function eraseOfflineCopies(owner,ids) {
+  const erased=erasedBrowserRuns(owner);
+  const fresh=ids.filter(id=>!erased.has(id));
+  if (!fresh.length) return;
+  for (const id of fresh) {
+    erased.add(id);
+    removeStoredRun(owner,id).catch(()=>{});
+  }
+  try {
+    localStorage.setItem(erasedHistoryKey(owner),JSON.stringify([...erased]));
+    const key=offlineSaveKey(owner)+':history';
+    const fallback=read(key);
+    if (fallback) localStorage.setItem(key,JSON.stringify(fallback.filter(run=>!erased.has(run.id))));
+  } catch {}
+}
+
 function syncOfflineRecap(owner,run,remove=false) {
   if (offlineDownload||!owner||!online.user||owner!==offlineOwner) return;
   const key=owner+':'+run.id;
@@ -1246,13 +1271,14 @@ function syncOfflineRecap(owner,run,remove=false) {
   historySync=historySync.then(async()=>{
     if (!online.user||owner!==offlineOwner) return;
     const synced=read(syncKey)??{};
-    if (!remove&&(synced[run.id]===stamp||run.finishedAt<=undoneRecaps.get(key))) return;
+    if (!remove&&(erasedBrowserRuns(owner).has(run.id)||synced[run.id]===stamp||run.finishedAt<=undoneRecaps.get(key))) return;
     if (remove) {
       await onlineRequest('history',{owner,action:'delete',id:run.id});
       delete synced[run.id];
     } else {
       try { await onlineRequest('history',{owner,run}); }
       catch (problem) {
+        if (problem.status===410) return eraseOfflineCopies(owner,[run.id]);
         if (problem.status!==413||!run.replay) throw problem;
         const {replay,...summary}=run;
         await onlineRequest('history',{owner,run:summary});
@@ -1273,6 +1299,7 @@ async function syncStoredHistory(owner) {
 function recordOfflineRun(run,outcome=run.phase) {
   const entry=summarizeRun(run,'offline',outcome);
   const key=historyKey(), owner=offlineOwner;
+  if (erasedBrowserRuns(owner).has(entry.id)) return Promise.resolve();
   return storeRun(owner,entry).catch(()=>{
     const saved=read(key)??[];
     try { localStorage.setItem(key,JSON.stringify([entry,...saved.filter(old=>old.id!==entry.id)])); }
@@ -1301,16 +1328,21 @@ function recap(entry) {
 }
 
 function historyRuns() {
-  const available=historyAccount?remoteRuns:[...(currentRunRecap?[currentRunRecap]:[]),...remoteRuns,...savedRuns(),...localRuns];
+  const erased=erasedBrowserRuns(offlineOwner);
+  const available=historyAccount?remoteRuns:[...(currentRunRecap?[currentRunRecap]:[]),...remoteRuns,...savedRuns(),...localRuns]
+    .filter(run=>run.mode!=='offline'||!erased.has(run.id));
   const records=new Map(available
     .map(run=>[run.mode+':'+run.id,run]));
   return [...records.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
 }
 
+const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selectedRun);
+
 function statsScreen() {
   const runs=historyRuns();
   return statsView({runs,filter:statsFilter,tab:historyTab,selected:runs.find(run=>run.mode+':'+run.id===selectedRun),
     recap,loading:historyLoading,error:historyError,...statsOrder,button,escape,historyAccount,
+    canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css)=>artButton(art,'inspect-art',{label:'Inspect '+art.name,css,lazy:true})});
 }
@@ -1342,15 +1374,17 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   if (focusAccount) focusSelector();
   const getRemote=async()=>{
     const runs=[];
+    const erased=[];
     if (!offlineDownload) {
       let offset=0;
       do {
         const page=await onlineRequest('history?'+new URLSearchParams({offset,...(account?{account}:{})}));
         runs.push(...page.runs);
+        if (offset===0&&page.erased) erased.push(...page.erased);
         offset=page.next??null;
       } while (offset!==null&&request===historyRequest&&screen==='stats');
     }
-    return runs;
+    return {runs,erased};
   };
   await pendingSave;
   if (request!==historyRequest||screen!=='stats') return;
@@ -1361,7 +1395,11 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   ]);
   if (request!==historyRequest||screen!=='stats') return;
   if (offline.status==='fulfilled') localRuns=offline.value;
-  if (remote.status==='fulfilled') remoteRuns=remote.value;
+  if (remote.status==='fulfilled') {
+    remoteRuns=remote.value.runs;
+    eraseOfflineCopies(offlineOwner,remote.value.erased);
+    if (currentRunRecap?.mode==='online'&&!remoteRuns.some(run=>run.id===currentRunRecap.id)) currentRunRecap=null;
+  }
   else historyError=historyAccount?'This account’s history is unavailable.':'Online history is unavailable. Local records are still shown.';
   if (directory.status==='fulfilled') historyAccounts=directory.value?.accounts??[];
   else if (!historyError) historyError='The account list is unavailable.';
@@ -1369,6 +1407,38 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   const selectorFocused=document.activeElement?.hasAttribute('data-history-account');
   render();
   if (selectorFocused) focusSelector();
+}
+
+async function eraseSelectedHistoryRun() {
+  const run=selectedHistoryRun(), selection=selectedRun, account=historyAccount, owner=offlineOwner;
+  if (!run||panel!=='erase-run'||online.user?.developer!==true||eraseRunPending) return;
+  eraseRunPending=true;
+  eraseRunError='';
+  render();
+  try {
+    const result=await onlineRequest('history',{action:'erase',account:account||null,id:run.id,mode:run.mode});
+    if (run.mode==='offline'&&result.own) eraseOfflineCopies(owner,[run.id]);
+    if (screen!=='stats'||account!==historyAccount||owner!==offlineOwner) return;
+    remoteRuns=remoteRuns.filter(entry=>entry.id!==run.id||entry.mode!==run.mode);
+    if (currentRunRecap?.id===run.id&&currentRunRecap.mode===run.mode) currentRunRecap=null;
+    if (selectedRun!==selection) return;
+    const position=historyListPosition;
+    panel=null;
+    selectedRun=null;
+    historyListPosition=null;
+    render({focusHeading:true});
+    if (position) window.scrollTo(0,position.scroll);
+    document.querySelector('#announcement').textContent='Run erased.';
+  } catch (problem) {
+    if (screen==='stats'&&account===historyAccount&&selectedRun===selection) {
+      const message=problem.message||'The run could not be erased.';
+      if (panel==='erase-run') eraseRunError=message;
+      else error=message;
+    }
+  } finally {
+    eraseRunPending=false;
+    if (screen==='stats'&&(panel==='erase-run'||error)) render();
+  }
 }
 
 async function onlineReplay(run) {
@@ -1479,6 +1549,7 @@ function closePanel() {
     root.querySelector(`[data-act="${opener}"]`)?.focus({preventScroll:true});
   }
   if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
+  if (action==='erase-run') root.querySelector('[data-act="erase-run"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
   if (['map-view','deck','debug','log'].includes(action)) root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
 }
@@ -1494,6 +1565,18 @@ function dialog() {
     panelClass = 'close-lobby-dialog';
     body = `<p>Everyone will return to the room list. Your invite link will work again when you reopen the lobby.</p>
       ${button('Close Lobby','online-close',{css:'primary'})}`;
+  } else if (panel === 'erase-run') {
+    const run=selectedHistoryRun();
+    if (!run) return '';
+    const name=historyAccounts.find(account=>account.id===historyAccount)?.name??(online.user?.displayName||online.user?.name);
+    title='Erase this run?';
+    body=`<p><strong>${escape(run.party.map(hero=>hero.name).join(', '))}</strong> · Seed ${escape(run.seed)}
+      · ${escape(name)} · ${escape(new Date(run.finishedAt).toLocaleString())}</p>
+      <p>${run.mode==='online'?'This permanently erases the shared recap and replay for every participant.':
+        'This permanently erases the recap and any replay from the account history.'}</p>
+      ${eraseRunError?`<p role="alert">${escape(eraseRunError)}</p>`:''}
+      <div class="dialog-actions">${button('Cancel','close',{css:'quiet'})}
+        ${button(eraseRunPending?'Erasing…':'Erase Run','confirm-erase-run',{css:'primary',disabled:eraseRunPending})}</div>`;
   } else if (panel === 'account') {
     title = online.user?'Account Settings':accountMode==='register'?'Create Account':'Legend of Myria Account';
     panelClass = 'account-dialog';
@@ -2473,6 +2556,12 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act==='stats-export') return exportStats();
+    if (act==='erase-run'&&online.user?.developer===true&&selectedHistoryRun()) {
+      eraseRunError='';
+      panel='erase-run';
+      return render();
+    }
+    if (act==='confirm-erase-run') return eraseSelectedHistoryRun();
     if (act==='run-replay') return openRunReplay();
     if (act==='replay-import') return root.querySelector('[data-run-import]').click();
     if (act==='replay-exit') {

@@ -319,13 +319,14 @@ function filterSelect(label,key,values,filter,escape) {
     </select></label>`;
 }
 
-export function statsView({runs,filter,tab,selected,recap,loading,error,historyAccount,historyAccounts,...options}) {
+export function statsView({runs,filter,tab,selected,recap,loading,error,historyAccount,historyAccounts,canErase,...options}) {
   const {button,escape,preview}=options;
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
   if (selected) return `<main class="stats-screen">
     <div>${button('← Back','stats-all',{css:'quiet',label:'Back to run history'})}</div>
     <div class="stats-heading"><h1 tabindex="-1">Run recap</h1><div class="stats-heading-actions">
       ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
+      ${canErase?button('Erase Run','erase-run',{css:'quiet'}):''}
     </div></div>
     ${accountName?`<p class="stats-note">${escape(accountName)}’s run history</p>`:''}
     ${recap(selected,true)}${runDetail(selected,options)}</main>`;
@@ -353,15 +354,19 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
     ['Campfire used',measured.length?`${measured.filter(run=>run.detail.campfires.length).length}/${measured.length} tracked runs`:'—']
   ];
   let body;
-  if (tab==='runs') body=matching.map(run=>`<div class="stats-run-row">
+  if (tab==='runs') body=matching.map(run=>{
+    const combat=run.detail?.fights.length??(run.route.length+Number(run.outcome==='defeat'));
+    return `<div class="stats-run-row">
     <div class="stats-portraits">${run.party.map(hero=>{
       const art=artFor('heroes',hero.id??Object.keys(heroes).find(id=>heroes[id].name===hero.name)??hero.name);
       return art.image?preview(art,'stats-thumb'):'';
     }).join('')}</div>
     ${button(`<strong>${escape(outcomes[run.outcome]??run.outcome)} · ${escape(run.party.map(hero=>hero.name).join(', '))}</strong>
       <small>${escape(new Date(run.finishedAt).toLocaleDateString())} · ${run.mode==='online'?'Online':'Offline'} · ${run.route.length} cleared ·
+        ${combat?'Combat '+combat:'No combat'}${run.detail?.build?' · Beta '+escape(run.detail.build):''} ·
         ${time(run.durationMs)}${run.seed===undefined?'':' · Seed '+escape(run.seed)}${run.detail?.assisted?' · Debug':''}</small>`,
-      'stats-run',{value:run.mode+':'+run.id,css:'quiet'})}</div>`).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
+      'stats-run',{value:run.mode+':'+run.id,css:'quiet'})}</div>`;
+  }).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
   else if (tab==='tokens'||tab==='actions') body=section(statsTabs[tab],tab==='tokens'?tokenStats(fights,options):actionStats(fights,options));
   else {
     const data=aggregates(matching,includeAbandoned);

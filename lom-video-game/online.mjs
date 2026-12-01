@@ -1,12 +1,12 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRun, dispatch, curseCardsRemaining, restoreLocationHealth, canReady, isProceed, readinessVote } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, parseSeed, summarizeRun } from './public/run-history.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
 import { patchNotes } from './public/patch-notes.js';
-import { offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
+import { eraseOfflineRecap, erasedOfflineRecaps, offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
 
 const cookieName = 'myria_session';
 const guestCookie = 'myria_guest';
@@ -20,6 +20,9 @@ const fail = (status,message) => { throw Object.assign(new Error(message),{statu
 const check = (condition,status,message) => { if (!condition) fail(status,message); };
 const accountName = value => typeof value==='string' ? value.trim().toLowerCase() : '';
 const validUsername = value => /^[a-z0-9][a-z0-9_-]{2,23}$/.test(value);
+const validHistoryAccount = value => typeof value==='string'&&/^(?:studio:\d+|player:[a-z0-9][a-z0-9_-]{2,23})$/.test(value);
+const historyUser = account => account.replace(/^player:/,'');
+const runId = run => `${run.seed}:${run.startedAt??run.finishedAt}`;
 const validPassword = value => typeof value==='string'&&value.length>=10&&value.length<=128;
 const obj = value => value && typeof value==='object' && !Array.isArray(value);
 
@@ -224,7 +227,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
   function* completedRooms() {
     const folder=resolve(directory,'completed');
     for (const file of existsSync(folder)?readdirSync(folder):[]) {
-      if (/^[\w-]{12}-\d+\.json$/.test(file)) yield JSON.parse(readFileSync(resolve(folder,file),'utf8'));
+      if (!/^[\w-]{12}-\d+\.json$/.test(file)) continue;
+      const path=resolve(folder,file);
+      yield {...JSON.parse(readFileSync(path,'utf8')),path};
     }
   }
   function historyDirectory(studioAccounts=[]) {
@@ -325,7 +330,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const results=user.startsWith('guest:')||mode==='online'?[]:offlineHistory(directory,user,id);
     const add=(run,seats)=>{
       const seat=seats.findIndex(player=>player.user===user);
-      if (seat!==-1 && terminal.has(run?.phase) && (!id||id===`${run.seed}:${run.startedAt??run.finishedAt}`)) {
+      if (seat!==-1 && terminal.has(run?.phase) && (!id||id===runId(run))) {
         results.push(summarizeRun(run,'online',run.phase,seat,{includeReplay:Boolean(id)}));
       }
     };
@@ -336,6 +341,30 @@ export function createOnlineService({directory,origin,developers='',developerPas
     results.sort((a,b)=>b.finishedAt-a.finishedAt||a.id.localeCompare(b.id));
     if (id) return {run:results[0]??null};
     return {runs:results.slice(offset,offset+50),next:results.length>offset+50?offset+50:null};
+  }
+  function eraseHistory(login,{account,id,mode}) {
+    check(isDeveloper(login),403,'Developer access is required.');
+    check(offlineHistoryId(id)&&['offline','online'].includes(mode),400,'Choose a run to erase.');
+    check(account==null||validHistoryAccount(account),400,'Invalid history account.');
+    const user=account==null?login.user:historyUser(account);
+    if (mode==='offline') {
+      check(user===login.user||offlineHistory(directory,user,id).length||erasedOfflineRecaps(directory,user).includes(id),
+        404,'This run is no longer available.');
+      eraseOfflineRecap(directory,user,id);
+      return user===login.user;
+    }
+    const matches=(run,seats)=>terminal.has(run?.phase)&&id===runId(run)&&seats.some(seat=>seat.user===user);
+    const rooms=Object.values(data.rooms).filter(room=>matches(room.run,room.seats));
+    const archives=[...completedRooms()].filter(entry=>matches(entry.run,entry.players));
+    for (const room of rooms) {
+      room.run=null;
+      delete room.previous;
+      room.closedAt??=Date.now();
+      room.revision++;
+    }
+    if (rooms.length) commit();
+    for (const entry of archives) unlinkSync(entry.path);
+    return user===login.user;
   }
   function ping(room,seat,target) {
     const run=room.run;
@@ -411,6 +440,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
         if (path==='/history') {
           check(login,401,'Sign in to sync run history.');
           const payload=await readBody(request,8*1024*1024);
+          if (payload.action==='erase') {
+            return send(200,{erased:true,own:eraseHistory(login,payload)});
+          }
           const name=login.name??login.user;
           const owner=(login.studio?'studio:':'player:')+name;
           check(payload.owner===owner,403,'The signed-in account changed.');
@@ -419,7 +451,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
             removeOfflineRecap(directory,login.user,payload.id);
           } else {
             check(validOfflineRecap(payload.run),400,'Invalid offline recap.');
-            storeOfflineRecap(directory,login.user,login.displayName||playerAccount(login.user)?.displayName||name,payload.run);
+            check(storeOfflineRecap(directory,login.user,login.displayName||playerAccount(login.user)?.displayName||name,payload.run),
+              410,'This run has been erased.');
           }
           return send(200,{synced:true});
         }
@@ -608,9 +641,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
         const mode=url.searchParams.get('mode');
         if (id!==null) check(offlineHistoryId(id),400,'Invalid run ID.');
         if (mode!==null) check(['online','offline'].includes(mode),400,'Invalid run mode.');
-        if (account!==null) check(/^(?:studio:\d+|player:[a-z0-9][a-z0-9_-]{2,23})$/.test(account),400,'Invalid history account.');
-        const user=account===null?member?.user:account.replace(/^player:/,'');
-        return send(200,user?runHistory(user,offset,id,mode):id?{run:null}:{runs:[],next:null});
+        if (account!==null) check(validHistoryAccount(account),400,'Invalid history account.');
+        const user=account===null?member?.user:historyUser(account);
+        const records=user?runHistory(user,offset,id,mode):id?{run:null}:{runs:[],next:null};
+        if (login&&user===login.user&&offset===0&&!id&&mode!=='online') records.erased=erasedOfflineRecaps(directory,user);
+        return send(200,records);
       }
       if (path==='/accounts') {
         check(login,401,'Sign in to manage your account.');

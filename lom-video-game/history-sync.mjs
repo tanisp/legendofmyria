@@ -83,11 +83,13 @@ const atomic = (path,value) => {
 
 export function storeOfflineRecap(directory,user,name,run) {
   const folder=accountFolder(directory,user);
+  if (existsSync(resolve(folder,run.id+'.erased'))) return false;
   mkdirSync(folder,{recursive:true,mode:0o700});
   const {replay,replayAvailable,...summary}=run;
   atomic(resolve(folder,'account.json'),{user,name});
   if (replay) atomic(resolve(folder,run.id+'.replay'),replay);
   atomic(resolve(folder,run.id+'.json'),{...summary,...(replay?{replayAvailable:true}:{})});
+  return true;
 }
 
 export function removeOfflineRecap(directory,user,id) {
@@ -97,13 +99,26 @@ export function removeOfflineRecap(directory,user,id) {
   }
 }
 
+export function eraseOfflineRecap(directory,user,id) {
+  const folder=accountFolder(directory,user);
+  mkdirSync(folder,{recursive:true,mode:0o700});
+  atomic(resolve(folder,id+'.erased'),true);
+  removeOfflineRecap(directory,user,id);
+}
+
+export function erasedOfflineRecaps(directory,user) {
+  const folder=accountFolder(directory,user);
+  return (existsSync(folder)?readdirSync(folder):[])
+    .filter(file=>file.endsWith('.erased')).map(file=>file.slice(0,-7)).filter(offlineHistoryId);
+}
+
 export function offlineHistory(directory,user,id) {
   const folder=accountFolder(directory,user);
   if (!existsSync(folder)) return [];
   const files=id?[id+'.json']:readdirSync(folder).filter(file=>offlineHistoryId(file.slice(0,-5))&&file.endsWith('.json'));
   return files.flatMap(file=>{
     const path=resolve(folder,file);
-    if (!existsSync(path)) return [];
+    if (!existsSync(path)||existsSync(resolve(folder,file.slice(0,-5)+'.erased'))) return [];
     const summary=json(path);
     if (id&&summary.replayAvailable) {
       const replay=resolve(folder,id+'.replay');
