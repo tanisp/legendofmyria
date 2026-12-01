@@ -1,10 +1,10 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion } from './combat-motion.js?v=1.86';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion } from './combat-motion.js?v=1.104';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.103';
-import { adventureLogSections, summarizeRun } from './run-history.js?v=1.103';
+import { patchNotes } from './patch-notes.js?v=1.104';
+import { adventureLogSections, summarizeRun } from './run-history.js?v=1.104';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.103';
@@ -17,7 +17,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.103';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.104';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -71,6 +71,9 @@ if ([settings.proceedKey,settings.undoKey].includes(settings.cycleHeroKey)) {
 const otherKeys=Object.keys(defaultKeys).filter(key=>key!=='handFocusKey').map(key=>settings[key]);
 if (otherKeys.includes(settings.handFocusKey)) settings.handFocusKey=['H','J','K','L','M'].find(key=>!otherKeys.includes(key));
 const narrowCombat = matchMedia('(max-width:1100px)');
+const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
+let logDockPinned=false, logDockOpen=false, logDockScroll=0;
+const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
 let handFocused = false;
 const expandedSpent = new Set();
 let rebindingKey = null;
@@ -451,7 +454,7 @@ function top() {
           css:'quiet toolbar-button ping-tool',pressed:pingMode,tooltip:`Ping (${settings.pingKey})`,
           label:'Ping an enemy, rank, or reward pair',keyshortcuts:settings.pingKey
         }):''}
-        ${screen==='run'&&!readOnly?toolbarButton('log','log','Adventure Log'):''}
+        ${screen==='run'?toolbarButton('log','log','Adventure Log',{pressed:panel==='log'||showingLogDock()}):''}
         ${toolbarButton('settings','settings','Settings')}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{keyshortcuts:settings.undoKey,disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length}):''}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
@@ -1577,12 +1580,43 @@ function closePanel() {
   }
 }
 
+function adventureLogBody(includeEventFeed=false) {
+  const events=visibleEvents();
+  const groups=adventureLogSections(state.log,events,state.logCardAt);
+  return `${includeEventFeed&&events.length?visualFeed():''}${groups.length?groups.map(({title,lines,events},index)=>{
+      const id='log-preview-'+index;
+      const recent=events.length?events.slice(-3):lines.slice(-3).map(label=>({label,art:[]}));
+      return `<section class="adventure-log-section"><h3>
+        ${recent.length?button(escape(title),'log-preview',{value:id,css:'quiet log-section-heading',describedBy:id}):escape(title)}
+        </h3>
+        ${recent.length?`<div id="${id}" class="log-section-preview" role="tooltip" popover="manual">
+          ${recent.map(({label,art})=>`<div class="log-preview-event"><span>${escape(label)}</span>
+            <div>${art.slice(0,3).map(item=>artImage(item)).join('')}</div></div>`).join('')}
+        </div>`:''}
+        ${lines.length?`<ol class="combat-log">${lines.map(line=>`<li>${escape(line)}</li>`).join('')}</ol>`:''}</section>`;
+    }).join('')
+      :'<p class="sub">Adventure events will appear here.</p>'}`;
+}
+
+function adventureLogDock() {
+  return `<aside class="adventure-log-dock" aria-labelledby="log-dock-title">
+    <header class="log-dock-head"><h2 id="log-dock-title">Adventure Log</h2>
+      <div>
+        ${button('Pop out','log-popout',{css:'quiet',label:'Open Adventure Log as popup'})}
+        ${button('Hide','log-hide',{css:'quiet',label:'Hide pinned Adventure Log'})}
+      </div>
+    </header>
+    <div class="log-dock-body" tabindex="0" aria-label="Adventure Log entries">${adventureLogBody()}</div>
+  </aside>`;
+}
+
 function dialog() {
   if (!panel) return '';
   let body = '';
   let title;
   let panelClass = '';
   let panelStyle = '';
+  let panelActions = '';
   if (panel === 'lobby-close') {
     title = 'Close this lobby?';
     panelClass = 'close-lobby-dialog';
@@ -1676,26 +1710,14 @@ function dialog() {
   } else if (panel === 'log') {
     title = 'Adventure Log';
     panelClass = 'large-dialog adventure-log';
-    const groups=adventureLogSections(state.log,visibleEvents());
-    body = `${visibleEvents().length?visualFeed():''}${groups.length?groups.map(({title,lines,events},index)=>{
-      const id='log-preview-'+index;
-      const recent=events.length?events.slice(-3):lines.slice(-3).map(label=>({label,art:[]}));
-      return `<section class="adventure-log-section"><h3>
-        ${recent.length?button(escape(title),'log-preview',{value:id,css:'quiet log-section-heading',describedBy:id}):escape(title)}
-        </h3>
-        ${recent.length?`<div id="${id}" class="log-section-preview" role="tooltip" popover="manual">
-          ${recent.map(({label,art})=>`<div class="log-preview-event"><span>${escape(label)}</span>
-            <div>${art.slice(0,3).map(item=>artImage(item)).join('')}</div></div>`).join('')}
-        </div>`:''}
-        ${lines.length?`<ol class="combat-log">${lines.map(line=>`<li>${escape(line)}</li>`).join('')}</ol>`:''}</section>`;
-    }).join('')
-      :'<p class="sub">Adventure events will appear here.</p>'}`;
+    panelActions = desktopLog.matches&&screen==='run'?button('Pin to Right','log-pin',{css:'quiet'}):'';
+    body = adventureLogBody(true);
   } else {
     title = 'Replace the saved adventure?';
     body = `<p>Starting another run replaces your current save after party setup.</p>${button('Continue to Setup','new-confirm',{css:'primary',proceed:true})}`;
   }
   return `<dialog id="panel" class="${panelClass}"${panelStyle} aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
-    ${button('Close','close',{css:'quiet'})}</div></div>
+    ${panelActions}${button('Close','close',{css:'quiet'})}</div></div>
     ${panelClass?`<div class="large-dialog-body">${body}</div>`:body}</dialog>`;
 }
 
@@ -1743,6 +1765,7 @@ function render(options = {}) {
   const scrolled = window.scrollY;
   const setupScroll = root.querySelector('main.setup')?.scrollTop ?? 0;
   const oldDialogBody = root.querySelector('.large-dialog-body');
+  logDockScroll = root.querySelector('.log-dock-body')?.scrollTop ?? logDockScroll;
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
   const stripScroll = [...root.querySelectorAll('[data-combat-scroll]')].map(strip=>[strip.dataset.combatScroll,strip.scrollLeft]);
   const animateResources = screen==='run'&&state.phase==='combat'&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1785,10 +1808,13 @@ function render(options = {}) {
     : state.phase === 'combat' ? battlefield() : resultScreen();
   root.innerHTML = `${screen !== 'menu' ? top() : ''}
     ${error ? `<div class="notice" role="alert">${escape(error)} ${button('Dismiss','dismiss',{css:'quiet'})}</div>` : ''}
-    ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}${body}
+    ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}
+    ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div><div data-board-events aria-hidden="true"></div>':''}${dialog()}
     ${screen==='run'?'<section id="party-preview" popover="manual" aria-labelledby="party-preview-title"></section>':''}
     <div id="card-preview" popover="manual" role="dialog" aria-label="Inspect card"><img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span></div>`;
+  const dockBody=root.querySelector('.log-dock-body');
+  if (dockBody) dockBody.scrollTop=logDockScroll;
   root.toggleAttribute('data-spectating',spectating());
   if (spectating()) {
     for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle), main select, main input')) control.disabled=true;
@@ -1900,7 +1926,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:screen==='replay'?'stats':screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,historyAccount,selectedRun,historyListPosition,statsFilter,statsOrder,localVotes
+      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,historyAccount,selectedRun,historyListPosition,statsFilter,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
 }
@@ -1912,6 +1938,9 @@ function restoreView() {
     return;
   }
   adventureSeed=typeof view.adventureSeed==='string'?view.adventureSeed:'';
+  logDockPinned=view.logDockPinned===true;
+  logDockOpen=view.logDockOpen===true;
+  logDockScroll=Number.isFinite(view.logDockScroll)?view.logDockScroll:0;
   if (view.screen==='stats'||view.panel==='run-history') {
     screen='stats';
     historyTab=Object.hasOwn(statsTabs,view.historyTab)?view.historyTab:'runs';
@@ -2289,8 +2318,10 @@ function showLogPreview(section,y) {
     if (open!==preview) open.hidePopover();
   });
   if (!preview.matches(':popover-open')) preview.showPopover();
-  const dialog=section.closest('dialog').getBoundingClientRect();
-  const left=Math.max(6,Math.min(dialog.right-preview.offsetWidth-14,innerWidth-preview.offsetWidth-6));
+  const dock=section.closest('.adventure-log-dock');
+  const container=(dock??section.closest('dialog')).getBoundingClientRect();
+  const edge=dock?container.left:container.right;
+  const left=Math.max(6,Math.min(edge-preview.offsetWidth-12,innerWidth-preview.offsetWidth-6));
   const above=y-preview.offsetHeight-10;
   const top=y+preview.offsetHeight+12<=innerHeight?y+10:Math.max(6,above);
   Object.assign(preview.style,{left:left+'px',top:top+'px'});
@@ -2450,6 +2481,9 @@ root.addEventListener('pointerleave',()=>{
   if (previewOrigin && previewed!==previewOrigin && root.querySelector('#card-preview:popover-open')) {
     displayCardPreview(previewOrigin);
   }
+});
+desktopLog.addEventListener('change',()=>{
+  if (screen==='run'&&logDockPinned) render();
 });
 narrowCombat.addEventListener('change',()=>{
   if (screen==='run'&&state.phase==='combat'&&!activeDrag) render();
@@ -2817,6 +2851,19 @@ root.addEventListener('click', event => {
       sharedDeckZone=val;
       render();
       root.querySelector('[data-act="shared-deck-zone"][aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
+    if (act==='log'&&desktopLog.matches&&logDockPinned) {
+      logDockOpen=!logDockOpen;
+      return render();
+    }
+    if (act==='log-pin'||act==='log-popout'||act==='log-hide') {
+      logDockPinned=act!=='log-popout';
+      logDockOpen=act==='log-pin';
+      panel=act==='log-popout'?'log':null;
+      render();
+      if (act==='log-pin') root.querySelector('.log-dock-body')?.focus({preventScroll:true});
+      if (act==='log-hide') root.querySelector('[data-act="log"]')?.focus({preventScroll:true});
       return;
     }
     if (['settings','log','rulebook','reference','intention-deck'].includes(act)) { panel = act; return render(); }

@@ -402,6 +402,20 @@ test('the adventure log groups turns and retains their own visual events', () =>
   assert.ok(legacy[2].events.some(event=>event.label.includes('played Strike')));
 });
 
+test('one Adventure Log entry combines a card’s damage, HP change, tokens and follow-up choice', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  const enemy=state.combat.enemies[0];
+  enemy.tokens={};
+  const playing=play(state,'RV18',{target:enemy.id});
+  const played=resolveChoices(playing);
+  const {lines}=adventureLogSections(played.log,played.visualEvents,played.logCardAt)[0];
+  const entries=lines.filter(line=>line.includes('Impale'));
+  assert.equal(entries.length,1);
+  assert.match(entries[0],/played Impale.*for 2 damage.*23 → 21 HP.*gained 1 bleed.*0 → 1.*Chose/s);
+  const motion=played.combat.motionEvents.findLast(event=>event.mode==='hp');
+  assert.deepEqual(motion.art[0],{previous:23,hp:21,label:'−2 HP',hit:true});
+});
+
 test('claims are exclusive and cleanup discards the temporary board', () => {
   let state = createRun(duo, 242);
   state = dispatch(state, { type: 'pick', hero: 0, row: 0, col: 0 });

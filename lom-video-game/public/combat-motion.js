@@ -138,20 +138,38 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       const endingAnchor=after.get(from)?.anchor;
       const value=endingAnchor?.querySelector('.mat-hp,.tray-hp,.health span');
       const change=art[0];
-      if (!value||!change) continue;
-      if (!stagedHP.has(value)) {
+      if (!change) continue;
+      if (value&&!stagedHP.has(value)) {
         stagedHP.set(value,value.textContent.replace(/^\d+/,String(finalHP.get(from).hp)));
         paintMotionHealth(value,value.textContent.replace(/^\d+/,String(change.previous)));
       }
+      const box=after.get(from)?.box??start.box;
       const label=document.createElement('span');
-      label.className='motion-hp';
+      label.className=change.hit?'motion-hp motion-hp-impact':'motion-hp';
       label.textContent=change.label;
-      Object.assign(label.style,{left:a[0]+'px',top:(start.box.top+15)+'px'});
+      const left=change.hit?Math.max(65,Math.min(a[0],innerWidth-65)):a[0];
+      Object.assign(label.style,{left:left+'px',top:Math.max(change.hit?85:36,box.top+23)+'px'});
       layer.append(label);
-      const hit=label.animate([{opacity:0},{opacity:1,offset:.3},{opacity:0}],
-        {duration:360,delay,fill:'both'});
+      const frames=change.hit?[
+        {opacity:0,transform:'translateY(9px) scale(.72)'},
+        {opacity:1,transform:'translateY(0) scale(1.17)',offset:.18},
+        {opacity:1,transform:'translateY(-9px) scale(1)',offset:.67},
+        {opacity:0,transform:'translateY(-26px) scale(.94)'}
+      ]:[{opacity:0},{opacity:1,offset:.3},{opacity:0}];
+      const duration=change.hit?560:360;
+      const hit=label.animate(frames,{duration,delay,fill:'both',easing:'ease-out'});
+      endsAt=Math.max(endsAt,delay+duration);
+      if (change.hit&&from.startsWith('hero:')) {
+        const flash=document.createElement('div');
+        flash.className='motion-hero-hit';
+        Object.assign(flash.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+        layer.append(flash);
+        const pulse=flash.animate([{opacity:0},{opacity:1,offset:.12},{opacity:0}],
+          {duration:300,delay,fill:'both',easing:'ease-out'});
+        pulse.finished.then(()=>flash.remove(),()=>flash.remove());
+      }
       hit.finished.then(()=>{
-        if (stagedHP.has(value)) {
+        if (value&&stagedHP.has(value)) {
           if (finalHP.get(from)===change) {
             paintMotionHealth(value,stagedHP.get(value));
             stagedHP.delete(value);
@@ -225,10 +243,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
         frame(a,'scale(.35)',0,1)],340,delay+(fan+1)*38,'card');
       delay+=145;
     } else if (mode==='attack') {
-      const lunge=[a[0]+.47*(b[0]-a[0]),a[1]+.47*(b[1]-a[1])];
-      animate(art[0]??back,[frame(a,'scale(.72)',0,0),frame(a,'scale(.86)',.94,.23),
-        frame(lunge,'scale(1.06)',1,.54),frame(a,'scale(.72)',0,1)],420,delay,'strike');
-      delay+=420;
+      const lunge=[a[0]+.64*(b[0]-a[0]),a[1]+.64*(b[1]-a[1])];
+      animate(art[0]??back,[frame(a,'scale(.74)',0,0),frame(a,'scale(.94)',.96,.23),
+        frame(lunge,'scale(1.18)',1,.67),frame(a,'scale(.76)',0,1)],430,delay,'strike');
+      delay+=365;
     } else {
       const icons=mode==='gain'||mode==='spend';
       const items=art.length?art:[back];

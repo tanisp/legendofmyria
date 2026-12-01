@@ -3,12 +3,12 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.103';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.103';
-import { createEffects } from './effect-runtime.js?v=1.103';
-import { createEnemyRules } from './enemy-rules.js?v=1.89';
+import { createEffects } from './effect-runtime.js?v=1.104';
+import { createEnemyRules } from './enemy-rules.js?v=1.104';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual, combatMotion, heroMotionAnchor } from './visual-events.js?v=1.103';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=1.104';
 
 export const saveVersion = 2;
 export function restoreLocationHealth(state) {
@@ -106,10 +106,6 @@ function enterPlay(actor, entry) {
   delete entry.forceLoss;
   actor.played.push(entry);
 }
-function note(state, text) {
-  state.log.unshift(text);
-}
-
 export function startingLoadout(hero,partySize=1) {
   const modifiers = hero.modifiers ?? [];
   const core = ['a','b'].map(group=>heroes[hero.id].prefix+group+(partySize<=3?2:1));
@@ -402,6 +398,14 @@ function targetsInRange(state,range) {
   return [...active(battle).filter(foe=>foe.hp!==null),...(battle.location.hp>0?[battle.location]:[])]
     .filter(foe=>Math.floor(foe.slot/2)<=range).sort((a,b)=>a.slot-b.slot);
 }
+function logCardToken(state,actor,token,from,to,action) {
+  if (!state.combat||!cardLogActive(state)||from===to) return;
+  const anchor=heroMotionAnchor(state,actor);
+  if (!anchor) return;
+  const seat=state.combat.heroes.indexOf(actor);
+  const art=actorArt(state,seat<0?actor:state.party[seat]);
+  visual(state,`${art.name} ${action} ${Math.abs(to-from)} ${token} · ${from} → ${to}`,[tokenArt(token)],'action',anchor);
+}
 function addToken(state,actor,name,amount,applied=false) {
   if(!amount||!actor||enemies[actor.kind]?.immunity?.includes(name) ||
     actor.id==='location'&&['poison','bleed'].includes(name))return;
@@ -410,23 +414,28 @@ function addToken(state,actor,name,amount,applied=false) {
     actor[name]=Math.min(10,before+amount);
     recordToken(state,actor,name,actor[name]-before,applied);
     if (actor[name]>before) combatMotion(state,'gain',null,heroMotionAnchor(state,actor),[tokenArt(name)]);
+    logCardToken(state,actor,name,before,actor[name],'gained');
     return;
   }
   if(negativeTokens.includes(name)&&actor.tokens.ward) {
     const cancelled=Math.min(amount,actor.tokens.ward);
+    logCardToken(state,actor,'ward',actor.tokens.ward,actor.tokens.ward-cancelled,'spent');
     actor.tokens.ward-=cancelled;amount-=cancelled;
     combatMotion(state,'spend',heroMotionAnchor(state,actor),null,[tokenArt('ward')]);
   }
   const opposite={strength:'weak',weak:'strength',block:'vulnerable',vulnerable:'block'}[name];
   const cancelled=Math.min(amount,actor.tokens[opposite]??0);
   if(cancelled){
+    logCardToken(state,actor,opposite,actor.tokens[opposite],actor.tokens[opposite]-cancelled,'lost');
     actor.tokens[opposite]-=cancelled;
     combatMotion(state,'spend',heroMotionAnchor(state,actor),null,[tokenArt(opposite)]);
   }
   if(amount>cancelled){
-    actor.tokens[name]=(actor.tokens[name]??0)+amount-cancelled;
+    const before=actor.tokens[name]??0;
+    actor.tokens[name]=before+amount-cancelled;
     recordToken(state,actor,name,amount-cancelled,applied);
     combatMotion(state,'gain',null,heroMotionAnchor(state,actor),[tokenArt(name)]);
+    logCardToken(state,actor,name,before,actor.tokens[name],'gained');
   }
 }
 function take(state,actor,token,consumed=false) {
@@ -435,6 +444,7 @@ function take(state,actor,token,consumed=false) {
   recordConsumed(state,actor,token,consumed);
   const anchor=heroMotionAnchor(state,actor);
   if (anchor) combatMotion(state,'spend',anchor,null,[tokenArt(token)]);
+  logCardToken(state,actor,token,actor.tokens[token]+1,actor.tokens[token],consumed?'consumed':'spent');
   return true;
 }
 export function canMoveHero(state,index,slot) {
@@ -481,7 +491,8 @@ function pushEnemy(state,id,direction) {
   if(from<0||sorted.length===1||enemyRules.movementBlocked(state))return false;
   const width=enemy=>enemies[enemy.kind].large?2:1;
   const other=sorted[from+direction], old=target.slot, former=other?.slot;
-  if(other&&(direction<0?other.slot+width(other)===target.slot:target.slot+width(target)===other.slot)){
+  const swaps=other&&(direction<0?other.slot+width(other)===target.slot:target.slot+width(target)===other.slot);
+  if(swaps){
     if(direction<0){target.slot=other.slot;other.slot=target.slot+width(target);}
     else{other.slot=target.slot;target.slot=other.slot+width(other);}
   }else{
@@ -491,8 +502,10 @@ function pushEnemy(state,id,direction) {
   }
   enemyRules.onMove(state,target,old);
   if (other) enemyRules.onMove(state,other,former);
-  if(Math.floor(old/2)!==Math.floor(target.slot/2)) visual(state,
-    `${enemies[target.kind].name} moved to ${ranges[Math.floor(target.slot/2)]}`, [enemyArt(target.kind)]);
+  const slotName=slot=>`${ranges[Math.floor(slot/2)]} ${slot%2+1}`;
+  const move=swaps?`swapped with ${enemies[other.kind].name}`:'moved';
+  visual(state,`${enemies[target.kind].name} ${move} · ${slotName(old)} → ${slotName(target.slot)}`,
+    [enemyArt(target.kind)],'action','target:'+target.id);
   return true;
 }
 function damage(state,target,amount,fromAttack=false,source) {
@@ -504,25 +517,34 @@ function damage(state,target,amount,fromAttack=false,source) {
   if(target.hp<=0) {
     if(seat<0)return 0;
     const name=heroes[target.id].name;
-    visual(state,`${name} took damage while exhausted; every hero loses 1 in-play Energy`,[actorArt(state,target)],'action','hero:'+seat);
+    visual(state,`${name} took ${amount} damage while exhausted · each hero loses 1 in-play Energy`,[actorArt(state,target)],'action','hero:'+seat);
     state.combat.exhaustedHits=(state.combat.exhaustedHits??0)+1;
     return amount;
   }
   const real=Math.min(target.hp,amount);
   target.hp-=real;
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
-  combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP'}]);
+  combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP',hit:fromAttack}]);
   if (forecast) forecast.damage.set(target,previous+real);
+  const causes=[];
   if (Array.isArray(source)) {
     let remaining=real;
     for (const part of source) {
       const loss=Math.min(remaining,part.amount);
       remaining-=loss;
+      if (loss) causes.push(`${part.target.id} ${loss}`);
       recordDamage(state,target,loss,part.target,target.hp===0&&remaining===0);
       if (!remaining) break;
     }
-  } else recordDamage(state,target,real,source,target.hp===0);
-  if (!fromAttack) visual(state, `${actorArt(state,target).name} lost ${real} HP`, [actorArt(state,target)],'action',target.id==='location'||target.kind?'target:'+target.id:'hero:'+state.party.indexOf(target));
+  } else {
+    recordDamage(state,target,real,source,target.hp===0);
+    if (source) causes.push(cards[source.id]?.name??relics[source.id]?.name??enemies[source.id]?.name??locations[source.id]?.name??source.id);
+  }
+  if (!fromAttack) {
+    const art=actorArt(state,target);
+    const cause=causes.length?' from '+causes.join(' + '):'';
+    visual(state,`${art.name} lost ${real} HP${cause} · ${hpChange(target.hp+real,target.hp)}`,[art],'action',anchor);
+  }
   if(target.hp===0&&seat>=0) {
     const actor=state.combat.heroes[seat];
     if (actor.energyDeck.length) combatMotion(state,'stack','energyDeck:'+seat,'loss:'+seat);
@@ -879,19 +901,34 @@ function attack(state,attacker,from,targets,base,flags={}) {
     visual(state, `${from} attacked an empty rank`, attackArt);
   }
   return targets.map(({target,actor,name,index})=>{
+    const targetAnchor=index===undefined?'target:'+target.id:'hero:'+index;
+    const weapon=flags.card?` with ${cards[flags.card].name}`:'';
     const stealth=take(state,actor,'stealth');
     const hit=flags.guaranteed||(!blind&&!stealth)||passesHitCheck(forecastIcon??check?.hit,blind,stealth);
     if (forecast) forecast.hits.set(target,Boolean(forecast.hits.get(target)||hit));
     if(!hit){
       if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits missed');
-      note(state,`${from} missed ${name}.`);
-      visual(state, `${from} missed ${name}`, [...attackArt,actorArt(state,target)],'action',index===undefined?'target:'+target.id:'hero:'+index);
+      const checkReason=[blind?'Blind':'',stealth?'Stealth':''].filter(Boolean).join(' + ');
+      visual(state,`${from} missed ${name}${weapon} · ${checkReason} · 0 damage`,
+        [...attackArt,actorArt(state,target)],'action',targetAnchor);
       if(index!==undefined&&actor.played.some(card=>card.id==='LB10'&&!card.done))addToken(state,actor,'stealth',1);
       if(index!==undefined&&actor.played.some(card=>card.id==='PF01'))addToken(state,actor,'focus',1);
       return {target,hit:false,damage:0};
     }
     const modified=base+(flags.targetBonuses?.[target.id]??0)+(attacker.tokens.keen??0)+(actor.tokens.blind?(flags.blindBonus??0):0);
-    const lost=damage(state,target,damageOnHit(state,modified,strong,weak,actor),true,statsSource);
+    const beforeHP=target.hp;
+    const attackValue=modifiedAttack(modified,strong,weak);
+    const adjusted=damageOnHit(state,modified,strong,weak,actor);
+    const lost=damage(state,target,adjusted,true,statsSource);
+    const afterHP=target.hp;
+    if (index!==undefined&&(lost===0||beforeHP===0)) {
+      combatMotion(state,'hp',targetAnchor,null,[{
+        previous:beforeHP,hp:afterHP,label:lost?`${lost} damage`:'0 HP',hit:true
+      }]);
+    }
+    const defense=adjusted===attackValue?'':` · Attack ${attackValue} → ${adjusted} after target modifiers`;
+    visual(state,`${from} hit ${name}${weapon} for ${lost} damage · ${hpChange(beforeHP,afterHP)}${defense}`,
+      [...attackArt,actorArt(state,target)],'action',targetAnchor);
     if(index!==undefined){
       if(flags.status==='curse')curseHero(state,index);
       else if(flags.status) {
@@ -910,14 +947,14 @@ function attack(state,attacker,from,targets,base,flags={}) {
           const previous=target.hp;
           target.hp=Math.min(heroHP,target.hp+actor.mana);
           recordHealing(state,index,target.hp-previous);
+          if (target.hp>previous) visual(state,`${name} recovered ${target.hp-previous} HP from ${cards.CW07.name} · ${hpChange(previous,target.hp)}`,
+            [actorArt(state,target),abilityArt('CW07')],'action',targetAnchor);
         }
         armor.done=true;
       }
     }
-    note(state,`${from} hit ${name} for ${lost}.`);
     recordHit(state,lost,statsSource,target);
     if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits landed');
-    visual(state, `${from} hit ${name} for ${lost}`, [...attackArt,actorArt(state,target)],'action',index===undefined?'target:'+target.id:'hero:'+index);
     return {target,hit:true,damage:lost};
   });
 }
@@ -1081,11 +1118,13 @@ function refreshEnergy(state,index,source) {
   if (!source || source.ready) return;
   source.ready=true;
   const relic=relics[source.id];
+  const announce=()=>visual(state,`${relic?.name??source.name} refreshed`,[energyArt(source.id,source.upgraded)]);
   if (relic?.refreshed) {
     recordUse(state,'relics',source.id,index,'triggered');
-    effects.start(state,{hero:index,relic:source.id},relic.refreshed,true);
-  }
-  visual(state,`${relic?.name??source.name} refreshed`,[energyArt(source.id,source.upgraded)]);
+    const context={hero:index,relic:source.id};
+    const id=effects.start(state,context,relic.refreshed,true);
+    withCardLog(state,id,context,announce);
+  } else announce();
 }
 
 function activate(state,index,source,automatic=false) {
@@ -1095,13 +1134,17 @@ function activate(state,index,source,automatic=false) {
   if (!chooseEnergy) state.combat.heroes[index].floating++;
   recordAction(state,'Energy activations');
   if (relic) recordUse(state,'relics',source.id,index,'activated');
-  if (!automatic || relic?.activate) visual(state, `${relic?.name??source.name} activated`, [energyArt(source.id,source.upgraded)]);
+  const announce=()=>visual(state,`${heroes[state.party[index].id].name} activated ${relic?.name??source.name}`,[energyArt(source.id,source.upgraded)]);
   // Automatic payment must use the Energy branch of an either/or relic.
   if (relic?.activate&&(!relic.activationAlternative||chooseEnergy)) {
     const forecast=forecasts.get(state);
     if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview});
-    else effects.start(state,{hero:index,relic:source.id},relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
-  }
+    else {
+      const context={hero:index,relic:source.id};
+      const id=effects.start(state,context,relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
+      withCardLog(state,id,context,announce);
+    }
+  } else if (!automatic||relic?.activate) announce();
 }
 function playCard(state,{hero:index,key,target,x}) {
   require(choice(state.party,index),'Choose a hero.');
@@ -1140,7 +1183,7 @@ function commitPlay(state,{hero:index,entry,cost}) {
   combatMotion(state,'deal',`hand:${index}:${entry.key}`,`played:${index}:${entry.key}`,[abilityArt(entry.id)]);
   recordUse(state,'cards',entry.id,index,'played');
   recordUse(state,'cards',entry.id,index,'energy',cost);
-  const message=`${heroes[state.party[index].id].name} played ${definition.name}`;
+  const message=`${heroes[state.party[index].id].name} played ${definition.name} · ${cost} Energy`;
   note(state,message+'.');
   visual(state,message,[abilityArt(entry.id)]);
 }
@@ -1177,7 +1220,7 @@ function previewPush(state,target,count,source) {
 }
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,
   finishIfNeeded,pushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,
-  commitPlay,queueExhaustionLoss,enemyStage,endEnemyRound,
+  commitPlay,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});
 
 function openMap(state) {
@@ -1345,7 +1388,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     const before=state.party.map(hero=>hero.hp);
     state.party.forEach(hero=>{hero.hp=hero.modifiers.includes('heroic')?Math.min(10,hero.hp+5):heroHP;});
     recordCampfire(state,before);
-    note(state,'The party recovered at the campfire.');
+    note(state,`Campfire · ${state.party.map((hero,index)=>`${heroes[hero.id].name}: ${hpChange(before[index],hero.hp)}`).join(' · ')}.`);
   } else if (phase === 'rewards') {
     const reward = state.reward;
     if (command.type === 'pick') {
@@ -1400,7 +1443,8 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     if(command.type==='choose-effect') {
       const prompt = state.combat.prompt;
       const option = prompt?.choices[command.option]?.[0];
-      if (option) note(state,`${prompt.label} · Chose ${option}.`);
+      if (option) withCardLog(state,prompt.context,state.combat.contexts[prompt.context],
+        ()=>note(state,`${prompt.label} · Chose ${option}.`));
       effects.choose(state,command.option);
     }
     else {
@@ -1420,7 +1464,6 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
         }else if(command.type==='activate'){
           const source=actor.energy[command.index];
           require(source?.ready,'That Energy is already spent.');
-          note(state,`${heroes[state.party[index].id].name} activated ${source.name}.`);
           activate(state,index,source);
         }else if(command.type==='activate-energy'){
           const sources=actor.energy.filter(canBatchActivate);

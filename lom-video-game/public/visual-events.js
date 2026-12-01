@@ -14,11 +14,29 @@ export function energyArt(id, upgraded = false) {
 export const actorArt = (state, actor) => actor.kind ? enemyArt(actor.kind) :
   actor.id === 'location' ? printed(locations[state.node.location]) : {name:heroes[actor.id].name,image:'/assets/hero-mat/'+actor.id};
 export const tokenArt = token => ({name:token,image:'/assets/token/'+token});
+export const hpChange = (before,after) => `${before} → ${after} HP`;
 export const effectSource = context => context?.effectName ?? cards[context?.card]?.name ??
   relics[context?.relic]?.name ?? heroes[context?.heroic]?.energyName;
+const activeLogCard = new WeakMap();
+export const cardLogActive = state => activeLogCard.has(state);
+export function withCardLog(state,id,context,operation) {
+  if (!(context?.card||context?.relic||context?.heroic)) return operation();
+  const previous=activeLogCard.get(state);
+  activeLogCard.set(state,{id,name:effectSource(context)});
+  try { return operation(); }
+  finally {
+    if (previous) activeLogCard.set(state,previous);
+    else activeLogCard.delete(state);
+  }
+}
+export function logLine(state,line) {
+  const card=activeLogCard.get(state);
+  if (card) (state.logCardAt??={})[state.log.length]=card;
+  state.log.unshift(line);
+}
 export function visual(state, label, art, kind = 'action', anchor) {
   state.visualSerial = (state.visualSerial ?? 0) + 1;
-  if (state.log[0]?.replace(/\.$/,'')!==label) state.log.unshift(label+'.');
+  if (state.log[0]?.replace(/\.$/,'')!==label) logLine(state,label+'.');
   (state.visualEvents ??= []).push({
     id:state.visualSerial, phase:state.phase, logIndex:state.log.length-1, label, art:art.filter(Boolean), kind, ...(anchor?{anchor}:{})
   });

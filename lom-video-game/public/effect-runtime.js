@@ -1,5 +1,5 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.103';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual, combatMotion } from './visual-events.js?v=1.103';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=1.104';
 import { programs, stanceTriggers } from './effects-2027.js?v=1.103';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.69';
 
@@ -130,7 +130,7 @@ export function createEffects(api) {
       const {context,step}=battle.queue.shift();
       // Card placement and its payment are reversible until an effect changes play.
       const before=state.cardCheckpoint&&step[0]!=='commit-play'?resolvedState(state,battle):null;
-      run(state,context,step);
+      withCardLog(state,context,battle.contexts[context],()=>run(state,context,step));
       if(state.phase==='combat')api.queueExhaustionLoss(state);
       if (before!==null && before!==resolvedState(state,battle)) delete state.cardCheckpoint;
     }
@@ -151,10 +151,8 @@ export function createEffects(api) {
     const chooseEnemy=(label,choices,source)=>active(battle).length===1
       ?chooseTarget(label,choices,source):prompt(label,choices,source);
     const gain=(who,token,amount)=>{
-      const recipient = battle.heroes[who], previous = tokenCount(recipient,token);
+      const recipient = battle.heroes[who];
       addToken(state,recipient,token,amount);
-      const added = tokenCount(recipient,token) - previous;
-      if (added>0) visual(state, `${heroes[state.party[who].id].name} gained ${added} ${token}`, [tokenArt(token)],'action','hero:'+who);
       if (token==='stealth'&&amount&&battle.heroes[who].played.some(entry=>entry.id==='SH02')) addToken(state,battle.heroes[who],'keen',1);
     };
     const pay=(resource)=>{
@@ -185,7 +183,7 @@ export function createEffects(api) {
         break;
       case 'pay':
         if (pay(a)) {
-          visual(state, `${heroes[hero.id].name} spent ${a}`, [tokenArt(a)],'action','hero:'+context.hero);
+          if(a==='focus'||a==='mana') visual(state,`${heroes[hero.id].name} spent 1 ${a} · ${actor[a]+1} → ${actor[a]}`,[tokenArt(a)],'action','hero:'+context.hero);
           if ((a==='power'||a==='mark') && actor.played.some(entry=>entry.id==='LB02')) more([['heal',1]]);
         }
         break;
@@ -193,12 +191,7 @@ export function createEffects(api) {
       case 'apply': {
         const foes=enemyScope(state,context,c);
         if(c==='neighbor-choice') chooseEnemy('Choose an adjacent enemy',foes.map(foe=>[namedTarget(foe),['set','target',foe.id],['apply',a,b],['set','target',context.target]]));
-        else for(const foe of foes) {
-          const previous = tokenCount(foe,a);
-          addToken(state,foe,a,val(b),true);
-          const added = tokenCount(foe,a) - previous;
-          if (added>0) visual(state, `${namedTarget(foe)} gained ${added} ${a}`, [actorArt(state,foe),tokenArt(a)],'action','target:'+foe.id);
-        }
+        else for(const foe of foes) addToken(state,foe,a,val(b),true);
         break;
       }
       case 'any-token': {
@@ -216,7 +209,8 @@ export function createEffects(api) {
           const recipient = state.party[who], previous = recipient.hp;
           recipient.hp=Math.min(10,recipient.hp+val(a));
           recordHealing(state,who,recipient.hp-previous);
-          if (recipient.hp>previous) visual(state, `${heroes[recipient.id].name} recovered ${recipient.hp-previous} HP`, [actorArt(state,recipient)],'action','hero:'+state.party.indexOf(recipient));
+          const recovered=recipient.hp-previous;
+          if (recovered>0) visual(state, `${heroes[recipient.id].name} recovered ${recovered} HP · ${hpChange(previous,recipient.hp)}`,[actorArt(state,recipient)],'action','hero:'+who);
         }
         if(val(a)>0) {
           actor.healed=true;
@@ -329,7 +323,12 @@ export function createEffects(api) {
         break;
       }
       case 'play-energy': playEnergy(state,context.hero,a??1);break;
-      case 'add-energy': actor.floating+=a??1;break;
+      case 'add-energy': {
+        const amount=a??1, before=actor.floating;
+        actor.floating+=amount;
+        api.log(state,`${heroes[hero.id].name} added ${amount} floating Energy · ${before} → ${actor.floating}.`);
+        break;
+      }
       case 'refresh': {
         const amount=val(a);
         if (amount>0) prompt('Choose Energy to refresh',actor.energy.flatMap((source,i)=>source.ready?[]:[

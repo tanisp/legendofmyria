@@ -2,7 +2,7 @@ import { cards, encounters, heroes, relics } from './content.js?v=1.60';
 import { replayForSeat } from './run-replay.js?v=1.87';
 import { runId } from './seed.js';
 
-export function adventureLogSections(log,events=[]) {
+export function adventureLogSections(log,events=[],cardAt={}) {
   const chronological=[...log].reverse();
   const eventLines=new Map();
   let cursor=chronological.length-1;
@@ -18,6 +18,7 @@ export function adventureLogSections(log,events=[]) {
     eventLines.get(index).unshift(event);
   }
   const sections=[{title:'Adventure Setup',lines:[],events:[]}];
+  const cardLines=new Map();
   for (const [index,line] of chronological.entries()) {
     const title=/^Round \d+ · (Hero|Enemy) Turn$/.test(line)||line==='Defeat'||line==='Victory' ? line
       : line==='Opened the opening draft.'?'Opening Rewards'
@@ -26,9 +27,23 @@ export function adventureLogSections(log,events=[]) {
       : line.startsWith('Opened the map at ')?'Map'
       : line.startsWith('Entered ')?'Combat · '+line.slice(8).replace(/\.$/,'')
       : null;
-    if (title) sections.push({title,lines:[],events:[]});
+    if (title) {
+      sections.push({title,lines:[],events:[]});
+      cardLines.clear();
+    }
     const section=sections.at(-1);
-    if (title!==line) section.lines.push(line);
+    if (title!==line) {
+      const card=cardAt[index];
+      if (!card) section.lines.push(line);
+      else {
+        const phrase=line.replace(/\.$/,'');
+        if (cardLines.has(card.id)) section.lines[cardLines.get(card.id)]+=' · '+phrase;
+        else {
+          cardLines.set(card.id,section.lines.length);
+          section.lines.push(card.name&&!phrase.includes(card.name)?card.name+' · '+phrase:phrase);
+        }
+      }
+    }
     if (eventLines.has(index)) section.events.push(...eventLines.get(index));
   }
   return sections.filter(section=>section.lines.length||section.title!=='Adventure Setup').reverse();

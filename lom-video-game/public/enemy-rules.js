@@ -1,5 +1,5 @@
 import { enemies } from './content.js?v=1.79';
-import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js?v=1.79';
+import { actorArt, enemyArt, tokenArt, hpChange, visual } from './visual-events.js?v=1.104';
 import { recordEnemy } from './run-stats.js?v=1.69';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
@@ -22,7 +22,7 @@ export function createEnemyRules(api) {
     if (enemy.hp === null) return;
     const previous = enemy.hp;
     enemy.hp = Math.min(enemy.max,previous+amount);
-    if (enemy.hp>previous) visual(state, `${enemies[enemy.kind].name} recovered ${enemy.hp-previous} HP`, [enemyArt(enemy.kind)]);
+    if (enemy.hp>previous) visual(state, `${enemies[enemy.kind].name} recovered ${enemy.hp-previous} HP · ${hpChange(previous,enemy.hp)}`, [enemyArt(enemy.kind)]);
   };
 
   function makeEnemy(state, kind, slot, hp = enemies[kind].hp) {
