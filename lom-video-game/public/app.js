@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.105';
+import { patchNotes } from './patch-notes.js?v=1.106';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.104';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
@@ -2289,7 +2289,7 @@ root.addEventListener('pointerover',event=>{
     if (!card.isConnected||!card.matches(':hover')||activeDrag) return;
     const {left,top,width,height}=card.getBoundingClientRect();
     if (!width||!height) return;
-    const scale=Math.min(1.3,(innerWidth-12)/width,(innerHeight-12)/height);
+    const scale=Math.min(1.8,(innerWidth-12)/width,(innerHeight-12)/height);
     const sizeX=width*scale,sizeY=height*scale;
     const x=Math.max(6,Math.min(left+(width-sizeX)/2,innerWidth-sizeX-6));
     const y=Math.max(6,Math.min(top+(height-sizeY)/2,innerHeight-sizeY-6));
