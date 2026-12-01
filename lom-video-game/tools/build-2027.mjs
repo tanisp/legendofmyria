@@ -60,6 +60,7 @@ for (const mash of catalog.mashes) {
         name: face.name, hp: Number.isFinite(hp) ? hp : null,
         power: face.fields.Attack === 'None' ? null : Number.parseInt(face.fields.Attack, 10),
         large: face.tags.includes('EnemyLarge'), innate: face.fields.Innate?.toLowerCase().split(', ') ?? [],
+        ...(face.fields.Role==='Elite'?{elite:true}:{}),
         face: faceNo(face.face), alternate: index === 0 && card.alternateFaces.length ? card.cardId + '+' : null,
         ...updatedFoes[id]
       };

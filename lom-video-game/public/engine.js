@@ -1,6 +1,6 @@
 import { dispatchDebug } from './debug-rules.js?v=1.69';
 import { developerTools } from './access.js?v=1.60';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.79';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.99';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
 import { createEffects } from './effect-runtime.js?v=1.96';
 import { createEnemyRules } from './enemy-rules.js?v=1.89';
@@ -306,6 +306,11 @@ function startCombat(state,id) {
   enterCombat(state,node,options);
 }
 
+function startingEnemies(node) {
+  return encounters[node.encounter].foes.map(kind=>
+    node.depth===1&&enemies[kind].elite?enemies[kind].alternate??kind:kind);
+}
+
 function jumpToEncounter(state,id,location) {
   require(Object.hasOwn(encounters,id),'Choose an encounter from the catalog.');
   require(location===undefined || Object.hasOwn(locations,location),'Choose a Location from the catalog.');
@@ -336,11 +341,12 @@ function enterCombat(state,node,alternatives) {
   state.depth=node.depth;state.node=node;state.phase='combat';
   openFightStats(state,alternatives);
   const encounter=encounters[node.encounter], location=locations[node.location];
+  const lineup=startingEnemies(node);
   let slot=0;
   state.combat={
     round:0,queue:[],contexts:{},prompt:null,summons:[...encounter.summons],movedRanks:{},
     location:{id:'location',hp:location.hp,max:location.hp,slot:2*location.range,tokens:{}},
-    enemies:encounter.foes.map(kind=>{
+    enemies:lineup.map(kind=>{
       const foe=enemyRules.makeEnemy(state,kind,slot);
       slot+=enemies[kind].large?2:1;
       return foe;
@@ -356,7 +362,7 @@ function enterCombat(state,node,alternatives) {
   });
   note(state,`Entered ${encounter.name}.`);
   state.battleVisualStart = state.visualSerial ?? 0;
-  visual(state, `Entered ${encounter.name}`, encounter.foes.map(enemyArt));
+  visual(state, `Entered ${encounter.name}`, lineup.map(enemyArt));
   nextRound(state);
   effects.pump(state);
 }
@@ -536,7 +542,7 @@ function completeCombat(state, won, defeatReason) {
   if(!won){
     state.phase='defeat';
     state.defeatReason=defeatReason??'The party is exhausted';
-    visual(state,state.defeatReason,encounter.foes.map(enemyArt),'outcome');
+    visual(state,state.defeatReason,startingEnemies(state.node).map(enemyArt),'outcome');
     return true;
   }
   recoverExhaustedHeroes(state);

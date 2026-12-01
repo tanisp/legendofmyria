@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.98';
+import { patchNotes } from './patch-notes.js?v=1.99';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.93';
@@ -15,7 +15,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.96';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.96';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.99';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;

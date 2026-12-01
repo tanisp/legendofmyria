@@ -3880,6 +3880,7 @@ export default {
       "power": 4,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 265,
       "alternate": "BG07+",
       "tray": "001_Hobgoblin_Front.png"
@@ -3890,6 +3891,7 @@ export default {
       "power": 5,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 266,
       "alternate": null,
       "tray": "002_Hobgoblin_Back.png"
@@ -3900,6 +3902,7 @@ export default {
       "power": 3,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 261,
       "alternate": "BG02+"
     },
@@ -3909,6 +3912,7 @@ export default {
       "power": 4,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 262,
       "alternate": null
     },
@@ -3920,6 +3924,7 @@ export default {
       "innate": [
         "tough"
       ],
+      "elite": true,
       "face": 263,
       "alternate": "BG04+"
     },
@@ -3931,6 +3936,7 @@ export default {
       "innate": [
         "tough"
       ],
+      "elite": true,
       "face": 264,
       "alternate": null
     },
@@ -3940,6 +3946,7 @@ export default {
       "power": 4,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 285,
       "alternate": "CR07+"
     },
@@ -3952,6 +3959,7 @@ export default {
         "ward",
         "ward"
       ],
+      "elite": true,
       "face": 286,
       "alternate": null
     },
@@ -3970,6 +3978,7 @@ export default {
       "power": 2,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 283,
       "alternate": "CR05+"
     },
@@ -3979,6 +3988,7 @@ export default {
       "power": 2,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 284,
       "alternate": null
     },
@@ -4033,6 +4043,7 @@ export default {
       "power": 3,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 278,
       "alternate": "UW07+"
     },
@@ -4042,6 +4053,7 @@ export default {
       "power": 4,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 279,
       "alternate": null
     },
@@ -4089,6 +4101,7 @@ export default {
       "power": 2,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 274,
       "alternate": "UW01+",
       "tray": "003_Baleful_Spirit_Front.png"
@@ -4099,6 +4112,7 @@ export default {
       "power": 3,
       "large": true,
       "innate": [],
+      "elite": true,
       "face": 275,
       "alternate": null,
       "tray": "004_Baleful_Spirit_Back.png"
@@ -4245,6 +4259,7 @@ export default {
       "innate": [
         "block"
       ],
+      "elite": true,
       "face": 269,
       "alternate": "MA05+"
     },
@@ -4257,6 +4272,7 @@ export default {
         "block",
         "block"
       ],
+      "elite": true,
       "face": 270,
       "alternate": null,
       "tray": "002_Living_Armor_Back.png"
@@ -4289,6 +4305,7 @@ export default {
       "innate": [
         "stealth"
       ],
+      "elite": true,
       "face": 267,
       "alternate": "MA03+"
     },
@@ -4300,6 +4317,7 @@ export default {
       "innate": [
         "stealth"
       ],
+      "elite": true,
       "face": 268,
       "alternate": null
     }

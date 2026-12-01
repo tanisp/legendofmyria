@@ -802,6 +802,41 @@ test('a generated route reaches the Zenith through opening and post-combat Rewar
   assert.equal(state.history.length,4);
 });
 
+test('the second combat starts every Elite on its + face with printed HP and innate tokens', () => {
+  const harderFaces={
+    hobgoblin:['BG07+'], thetwins:['BG04+','BG02+'], movingglacier:['CR07+'],
+    infusedursine:['CR05+','CR05+','CR05+'], thedisrupter:['UW07+'],
+    balefulspirit:['UW01+'], livingarmor:['MA05+'], darkphantasm:['MA03+']
+  };
+  const opening=draft(createRun(solo,242));
+  for(const [encounter,elites] of Object.entries(harderFaces)){
+    for(const depth of [0,1]){
+      const state=structuredClone(opening);
+      if(depth===1){
+        state.depth=0;
+        state.node=state.route[0][0];
+        state.history.push(state.node.id);
+      }
+      const node=availableNodes(state)[0];
+      node.encounter=encounter;
+      const matchup=encounters[encounter].foes;
+      const replacements=new Map(elites.map(id=>[id.slice(0,-1),id]));
+      const expected=depth===1?matchup.map(id=>replacements.get(id)??id):matchup;
+      const saved=JSON.parse(JSON.stringify(state));
+      const fought=dispatch(saved,{type:'travel',id:node.id});
+      const foes=fought.combat.enemies;
+      assert.deepEqual(foes.map(foe=>foe.kind),expected,encounter);
+      assert.deepEqual(foes.map(foe=>foe.max),expected.map(id=>enemies[id].hp),encounter);
+      for(const foe of foes){
+        const innate=enemies[foe.kind].innate;
+        for(const token of new Set(innate)) {
+          assert.equal(foe.tokens[token],innate.filter(name=>name===token).length,foe.kind);
+        }
+      }
+    }
+  }
+});
+
 test('map reveal only flips reachable slots and remembers them after a save', () => {
   const map=draft(createRun(solo,242));
   assert.deepEqual(map.revealedNodes,[]);
@@ -924,7 +959,9 @@ test('Debug can start every published encounter directly from opening Rewards', 
     assert.equal(state.route[state.depth][state.node.lane].id,state.node.id);
     assert.ok(regions[encounter.region].locations.includes(state.node.location),id);
     assert.ok(state.revealedNodes.includes(state.node.id),id);
-    assert.deepEqual(state.combat.enemies.map(enemy=>enemy.kind),encounter.foes,id);
+    const expectedFaces=encounter.foes.map(kind=>
+      state.node.depth===1&&enemies[kind].elite?enemies[kind].alternate??kind:kind);
+    assert.deepEqual(state.combat.enemies.map(enemy=>enemy.kind),expectedFaces,id);
     assert.equal(state.combat.round,1,id);
     assert.equal(state.reward,null,id);
     assert.deepEqual(state.history,[],id);

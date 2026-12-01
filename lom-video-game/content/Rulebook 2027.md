@@ -99,7 +99,7 @@ For the first game, we recommend **Reaver, Shifter, Tidecaller, and Spellslinger
 ### 3. Set up an encounter
 
 1. Read the revealed node. Its combat half-hex shows which enemies to set out and where they go. Place the Location in the slot below the enemy rank shown on its half-hex. A Location with grey HP counts as an enemy for targeting at its printed range.
-2. Set each enemy’s HP to the amount on its card and give it the innate tokens shown. Set any Location HP its piece displays.
+2. In the party’s second combat, always set out every Elite on its harder **+** side. Set each enemy’s HP and innate tokens from the side in play. Set any Location HP its piece displays.
 3. Shuffle each hero’s ability deck and Energy deck separately. Set Heroic Energy in play and shuffle the Intention deck. Then begin round one.
 
 ![2027 Zenith battlefield with Location slots below the Short, Medium, and Long enemy ranks](../public/art/boards/battlefield.jpg)
