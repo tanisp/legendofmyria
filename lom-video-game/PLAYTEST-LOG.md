@@ -1,6 +1,6 @@
 # Legend of Myria playtest log
 
-The goal is to build on earlier runs until a playtester records a full Zenith victory through normal play.
+The first milestone is a full Zenith victory through normal play. The ongoing goal is to win more often across random seeds and hero lineups by learning from every run.
 
 ## How to use this log
 
@@ -8,7 +8,7 @@ The goal is to build on earlier runs until a playtester records a full Zenith vi
 2. Afterward, append your own entry, even after a defeat or interrupted run. Record the beta version, tester or model if known, seed, difficulty, heroes, route, result, and any constraints. Include campfire timing and pre/post HP if you used it.
 3. Record what you tried, why you chose it, what actually happened, and one change you would test next. Label possible explanations as hypotheses. Export the recap when available and record the seed and version so the run can be found again.
 
-Review both scales after each run. At the turn level, use Replay to check a pivotal decision such as rank, targeting, play order, Energy spend, or when to press Ready. Note the alternatives that were actually legal with the hand and Energy available. At the campaign level, review route, draft and Virtue choices, deck shape, and campfire timing. For each scale, record a win, a mistake or bad trade, and a concrete adjustment to try. A defeat by itself cannot establish that a strategy failed. Use the next run to test the adjustment, and after a Zenith win record which decisions were important enough to try reproducing.
+Review both scales after each run. At the turn level, use Replay to check a pivotal decision such as rank, targeting, play order, Energy spend, or when to press Ready. Note the alternatives that were actually legal with the hand and Energy available. At the campaign level, review route, draft and Virtue choices, deck shape, and campfire timing. For each scale, record what worked, what went wrong, and a concrete adjustment to try. After wins, carry forward the decisions that helped and test whether they hold up with a different seed and party. After losses, test an adjustment. Compare wins and completed runs under comparable versions, difficulties, and test conditions, and include the sample size when reporting a win rate.
 
 If the user leaves campfire timing open, decide when to use it during play. Runs that deliberately delayed it are historical experiments.
 
