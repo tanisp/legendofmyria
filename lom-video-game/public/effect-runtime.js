@@ -5,7 +5,7 @@ import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './ru
 
 export function createEffects(api) {
   const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, resolveDeaths,
-    finishIfNeeded, pushEnemy, moveHero, drawMain, cardInstance, enterPlay, enemyRules } = api;
+    finishIfNeeded, pushEnemy, previewPush, moveHero, drawMain, cardInstance, enterPlay, enemyRules } = api;
   const actorFor = (state, context) => state.combat.heroes[context.hero];
   const enemyFor = (state, context) => [...state.combat.enemies,state.combat.location].find(target=>target.id===context.target);
   const cardName = entry => cards[entry.id]?.name ?? entry.id;
@@ -60,6 +60,7 @@ export function createEffects(api) {
     return false;
   }
   function enemyScope(state, context, scope) {
+    if (scope==='neighbors'||scope==='neighbor-choice'||scope?.[0]==='consecutive') api.requirePushDirection(state);
     const battle=state.combat, foes=active(battle), target=enemyFor(state,context);
     if (scope==='all') return targetsInRange(state,2);
     if (scope==='range') return targetsInRange(state,cards[context.card]?.range ?? 2);
@@ -367,7 +368,7 @@ export function createEffects(api) {
         const directions=target.id==='location'
           ? (target.hp>0?[-1,1].filter(direction=>target.slot+2*direction>=0&&target.slot+2*direction<=4):[])
           : target.kind&&active(state.combat).length>1&&!enemyRules.movementBlocked(state)?[-1,1]:[];
-        if(directions.length) prompt('Push '+namedTarget(target),[
+        if(directions.length&&!previewPush(state,target,count,effectSource(context))) prompt('Push '+namedTarget(target),[
           ...directions.map(direction=>[direction<0?'Toward Short':'Toward Long',['do-push',target.id,direction,count]]),['Skip']]);
         break;
       }

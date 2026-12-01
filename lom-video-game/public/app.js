@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.100';
+import { patchNotes } from './patch-notes.js?v=1.101';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.93';
@@ -15,7 +15,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.96';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.100';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.101';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -611,7 +611,10 @@ function artButton(item, action = 'inspect-art', options = {}) {
   });
 }
 function resourceFace(item,identity,{spent,activation,bottomAction,condition}) {
-  return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction?.action==='lose-relic'?'loss-ready':''} ${condition?'condition-ready':''}" data-resource-card="${identity}"
+  const actionLabel=bottomAction?.action==='downgrade'
+    ? '<span class="downgrade-label">Downgrade</span><span class="downgrade-symbol" aria-hidden="true">↓</span>'
+    : bottomAction?.label;
+  return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction&&!bottomAction.disabled?'spent-action-ready':''} ${condition?'condition-ready':''}" data-resource-card="${identity}"
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
     ${button(artImage(item),'inspect-art',{
       value:item.image,css:'art-button resource-inspect',label:'Inspect '+item.name+(spent?' · Spent':condition?' · Condition met':''),keyshortcuts:activation?'A':undefined
@@ -619,8 +622,9 @@ function resourceFace(item,identity,{spent,activation,bottomAction,condition}) {
     ${activation||bottomAction?button('Activate','activate-resource',{
       css:'resource-action activation-zone',label:'Activate '+item.name,disabled:!activation
     }):''}
-    ${bottomAction?button(bottomAction.label,bottomAction.action,{
-      css:'resource-action bottom-zone',label:bottomAction.label+' '+item.name,value:bottomAction.index,disabled:bottomAction.disabled
+    ${bottomAction?button(actionLabel,bottomAction.action,{
+      css:'resource-action bottom-zone',label:bottomAction.label+' '+item.name,nativeTitle:bottomAction.label+' '+item.name,
+      value:bottomAction.index,disabled:bottomAction.disabled
     }):''}
   </div></div>`;
 }
@@ -2115,9 +2119,9 @@ function renderCardForecast(drag, target) {
   const anchors = new Map([...drag.zone.querySelectorAll('[data-event-anchor]')]
     .map(piece=>[piece.dataset.eventAnchor,piece]));
   const primary = anchors.get('target:'+target);
-  let changes, check, followUp, source, activations=[];
+  let changes, followUp, source, activations=[];
   try {
-    ({changes,check,followUp,source,activations} = forecastCard(state,{...drag.card,target}));
+    ({changes,followUp,source,activations} = forecastCard(state,{...drag.card,target}));
   } catch {
     changes = [];
     followUp = 'Effects resolve on play';
@@ -2128,13 +2132,15 @@ function renderCardForecast(drag, target) {
     const name = target==='location' ? locations[state.node.location].name : primary.dataset.pingName;
     changes.unshift({id:'target:'+target,name,target:true,tokens:[]});
   }
-  for (const [index,{id,name,damage,healing,tokens,defeated,transformed}] of changes.entries()) {
+  for (const [index,change] of changes.entries()) {
+    const {id,name,damage,chance,healing,tokens,defeated,mayDefeat,transformed,push}=change;
     const anchor = anchors.get(id);
     if (!anchor) continue;
     const effects = [
-      damage!==undefined?`${damage} damage`:'',healing?`+${healing} HP`:'',
-      ...tokens.map(({id,amount})=>`<span class="forecast-token"><img src="${gamePath(tokenArt(id).image)}" alt="">${amount>0?'+':''}${amount} ${escape(id)}</span>`),
-      defeated?'Defeated':'',transformed?`Flips to ${escape(transformed)}`:''
+      damage!==undefined?`${damageRange(change)} damage${chance<1?` (${hitPercent(chance)})`:''}`:'',healing?`+${healing} HP`:'',
+      push?`Push up to ${push}`:'',
+      ...tokens.map(({id,amount,conditional})=>`<span class="forecast-token"><img src="${gamePath(tokenArt(id).image)}" alt="">${amount>0?'+':''}${amount} ${escape(id)}${conditional?' (possible)':''}</span>`),
+      defeated?'Defeated':mayDefeat?'Possible defeat':'',transformed?`Flips to ${escape(transformed)}`:''
     ].filter(Boolean);
     const detail = index===0 && followUp;
     const badge = document.createElement('div');
@@ -2142,7 +2148,6 @@ function renderCardForecast(drag, target) {
     badge.dataset.forecastFor = id;
     badge.setAttribute('role','status');
     badge.innerHTML = `<strong>${escape(name)}</strong>`
-      + (check?'<small>If attacks hit</small>':'')
       + (effects.length?`<div class="forecast-effects">${effects.map(effect=>`<span>${effect}</span>`).join('')}</div>`:'')
       + (detail?`<small>${source?escape(source)+' · ':''}${escape(detail)}</small>`:effects.length?'':'<small>No immediate change</small>')
       + (index===0 && activations.length?`<small>Energy activations</small>${activations.map(relic=>

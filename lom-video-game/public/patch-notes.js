@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.101', notes:['Outgoing attack previews show damage ranges and hit odds for each target. Push previews also show follow-up token changes. Strength, Weak, and Blind are spent even when an attack misses.','Spent Heroic Energy shows its Downgrade action when available.']},
   {version:'1.100', notes:['Resuming a second combat started on an Elite’s regular side updates it to the + side and preserves damage already dealt.']},
   {version:'1.99', notes:['The adventure’s second combat always starts with every Elite on its harder + side.']},
   {version:'1.98', notes:['Larger token art in combat choices. Hover or focus a choice to see the token’s name and rules.']},

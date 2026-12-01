@@ -190,7 +190,44 @@ test('a targeted card forecast uses combat modifiers and leaves the live state i
   const conditional = forecastCard(state,command);
   state.main.reverse();
   assert.equal(conditional.check,true);
+  assert.equal(conditional.changes.find(change=>change.target).minDamage,0);
+  assert.equal(conditional.changes.find(change=>change.target).chance,.5);
   assert.deepEqual(forecastCard(state,command),conditional);
+});
+
+test('outgoing forecasts show each target’s damage range and hit odds for a shared check', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  actor.infiniteEnergy=true;
+  state.party[0].rank=1;
+  const card={id:'PF18',key:state.nextKey++};
+  actor.hand.push(card);
+  const [first,second]=state.combat.enemies;
+  first.tokens={stealth:1};
+  second.tokens={};
+  const command={hero:0,key:card.key,target:null,x:3};
+  const show=()=>forecastCard(state,command).changes.filter(change=>change.id.startsWith('target:enemy'))
+    .map(({minDamage,damage,chance})=>[minDamage,damage,chance]);
+  assert.deepEqual(show(),[[0,2,.5],[2,2,1]]);
+  actor.tokens.blind=1;
+  assert.deepEqual(show(),[[0,2,.16],[0,2,.5]]);
+});
+
+test('Bubble previews Push, Weak and Vulnerable while leaving the push choice in combat', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  actor.infiniteEnergy=true;
+  const card={id:'TC08',key:state.nextKey++};
+  actor.hand.push(card);
+  const enemy=state.combat.enemies[0];
+  enemy.tokens={};
+  const command={type:'play',hero:0,key:card.key,target:enemy.id};
+  const preview=forecastCard(state,command).changes.find(change=>change.target);
+  assert.equal(preview.push,3);
+  assert.deepEqual(preview.tokens,[{id:'weak',amount:1},{id:'vulnerable',amount:1}]);
+  const next=dispatch(state,command);
+  assert.match(next.combat.prompt.label,/^Push /);
+  assert.deepEqual(next.combat.enemies[0].tokens,{});
 });
 
 test('Dragonrend skips the Location with multiple enemy targets, and includes it when selected', () => {
@@ -1650,6 +1687,22 @@ test('the hit check reveal shows the actual result after Blind and Stealth',()=>
   area.main=[{id:'TC04',hit:'Hit'}];
   const result=play(area,'PF18',{target:null});
   assert.equal(result.combat.motionEvents.findLast(event=>event.mode==='check').art[0].verdict,'mixed');
+});
+
+test('attackers spend Strength, Weak and Blind on both hits and misses', () => {
+  for (const token of ['strength','weak']) {
+    for (const hit of ['Hit','Miss']) {
+      const state=encounterFixture('thetwins','BGL2');
+      const target=state.combat.enemies[0];
+      const actor=state.combat.heroes[0];
+      actor.tokens={blind:1,[token]:1,keen:1};
+      target.tokens={block:1};
+      state.main=[{id:'TC04',hit}];
+      const result=play(state,'strike',{target:target.id});
+      assert.deepEqual(result.combat.heroes[0].tokens,{blind:0,[token]:0,keen:1});
+      assert.equal(result.combat.enemies[0].tokens.block,hit==='Miss'?1:0);
+    }
+  }
 });
 
 test('slot forecasts report hit odds separately from full damage',()=>{

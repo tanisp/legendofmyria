@@ -2,7 +2,7 @@ import { dispatchDebug } from './debug-rules.js?v=1.69';
 import { developerTools } from './access.js?v=1.60';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.99';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
-import { createEffects } from './effect-runtime.js?v=1.96';
+import { createEffects } from './effect-runtime.js?v=1.101';
 import { createEnemyRules } from './enemy-rules.js?v=1.89';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
@@ -64,6 +64,7 @@ const choice = (items, index) => Number.isInteger(index) && index >= 0 && index 
 const require = (ok, message) => { if (!ok) throw new Error(message); };
 const forecasts = new WeakMap();
 const forecastBoundary = Symbol('forecast boundary');
+const hitChance = (blind,stealth) => blind&&stealth ? .16 : blind||stealth ? .5 : 1;
 
 function stopForecast(state, label) {
   const forecast = forecasts.get(state);
@@ -740,12 +741,15 @@ function modifiedAttack(power,strong,weak) {
   return strong ? power*2 : weak ? Math.floor(power/2) : power;
 }
 
+function spendAttackTokens(state,attacker,strength) {
+  return {strong:strength??take(state,attacker,'strength'),weak:take(state,attacker,'weak'),
+    blind:take(state,attacker,'blind')};
+}
+
 function forecastAttacks(state,actor,base,count) {
   const attacker = {tokens:{...actor.tokens}};
   const power = base+(attacker.tokens.keen??0);
-  return Array.from({length:count},()=>({
-    power,strong:take(state,attacker,'strength'),weak:take(state,attacker,'weak'),blind:take(state,attacker,'blind')
-  }));
+  return Array.from({length:count},()=>({power,...spendAttackTokens(state,attacker)}));
 }
 
 export function intentionAttackValues(state,actor) {
@@ -793,7 +797,7 @@ export function incomingDamage(state, {details=false,move}={}) {
         for (const previous of defenses[slot]) {
           const defender={tokens:{...previous.tokens}};
           const stealth=take(state,defender,'stealth');
-          const odds=blind&&stealth ? .16 : blind||stealth ? .5 : 1;
+          const odds=hitChance(blind,stealth);
           chance=Math.min(chance,odds);
           maxChance=Math.max(maxChance,odds);
           if (odds<1) {
@@ -832,11 +836,19 @@ export function incomingDamage(state, {details=false,move}={}) {
 const passesHitCheck = (icon,blind,stealth) => icon==='Crit'||(icon==='Hit'&&!(blind&&stealth));
 
 function attack(state,attacker,from,targets,base,flags={}) {
-  const strong=flags.strength??take(state,attacker,'strength'), weak=take(state,attacker,'weak');
-  const blind=take(state,attacker,'blind');
+  const {strong,weak,blind}=spendAttackTokens(state,attacker,flags.strength);
   const needsCheck=!flags.guaranteed&&targets.some(({actor})=>blind||actor.tokens.stealth);
   const forecast=forecasts.get(state);
-  if (forecast && needsCheck) forecast.check=true;
+  const forecastIcon=forecast&&needsCheck?forecast.icons[forecast.checkIndex++]:undefined;
+  if(forecast&&needsCheck&&!forecastIcon) {
+    if (forecast.checkIndex>5) stopForecast(state,'More attacks follow');
+    const odds=targets.map(({actor})=>hitChance(blind,actor.tokens.stealth));
+    const crit=odds.includes(.16);
+    const hit=odds.includes(.5);
+    forecast.nextCheck=crit&&hit?[['Crit',.16],['Hit',.34],['Miss',.5]]:
+      crit?[['Crit',.16],['Miss',.84]]:[['Hit',.5],['Miss',.5]];
+    throw forecastBoundary;
+  }
   const check=needsCheck&&!forecast?drawMain(state):null;
   const source = flags.card ? abilityArt(flags.card) : attacker.kind || attacker.id === 'location' ? actorArt(state,attacker) : undefined;
   const attackArt = [source, flags.intention === undefined ? undefined : intentionArt(flags.intention)];
@@ -864,7 +876,8 @@ function attack(state,attacker,from,targets,base,flags={}) {
   }
   return targets.map(({target,actor,name,index})=>{
     const stealth=take(state,actor,'stealth');
-    const hit=flags.guaranteed||(!blind&&!stealth)||(forecast && needsCheck)||passesHitCheck(check?.hit,blind,stealth);
+    const hit=flags.guaranteed||(!blind&&!stealth)||passesHitCheck(forecastIcon??check?.hit,blind,stealth);
+    if (forecast) forecast.hits.set(target,Boolean(forecast.hits.get(target)||hit));
     if(!hit){
       if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits missed');
       note(state,`${from} missed ${name}.`);
@@ -1135,8 +1148,18 @@ function activateAbility(state,index,key) {
   effects.start(state,{hero:index,key,card:entry.id},[...steps,['exhaust-ability'],...spend,['finish']]);
 }
 const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});
+function previewPush(state,target,count,source) {
+  const forecast=forecasts.get(state);
+  if (!forecast) return false;
+  forecast.pushes.set(target,(forecast.pushes.get(target)??0)+count);
+  forecast.followUp??='Push '+foeName(state,target);
+  forecast.source??=source;
+  return true;
+}
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,resolveDeaths,
-  finishIfNeeded,pushEnemy,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,commitPlay,queueExhaustionLoss,enemyStage,endEnemyRound});
+  finishIfNeeded,pushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,
+  commitPlay,queueExhaustionLoss,enemyStage,endEnemyRound,
+  requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});
 
 function openMap(state) {
   state.phase = 'map';
@@ -1180,41 +1203,78 @@ function killEnemies(state, target) {
   if (!finishIfNeeded(state)) compact(state);
 }
 
-// Resolve against a copy without consuming hidden draws or making choices on the player's behalf.
+// Preview possible hit checks without reading hidden cards or changing the saved fight.
 export function forecastCard(state, command) {
-  const simulated = structuredClone(withoutReplay(state));
-  const forecast = {check:false,changes:[],damage:new Map(),activations:[]};
-  forecasts.set(simulated,forecast);
-  restoreLocationHealth(simulated);
-  const battle = simulated.combat;
-  battle.queue ??= [];
-  try {
-    playCard(simulated,command);
-    effects.pump(simulated);
-  } catch (error) {
-    if (error!==forecastBoundary) throw error;
-  }
-  forecast.followUp ??= battle.prompt?.label;
-  const compare = (id,name,before,after,oldHP,newHP,damage,target=false,transformed) => {
-    const tokens = [...new Set([...Object.keys(before.tokens),...Object.keys(after.tokens),'focus','mana'])]
-      .map(id=>({id,amount:(after[id]??after.tokens[id]??0)-(before[id]??before.tokens[id]??0)}))
-      .filter(({amount})=>amount!==0);
-    const hp = newHP-oldHP;
-    const healing = transformed?0:Math.max(0,hp+(damage??0));
-    const defeated = oldHP>0 && newHP===0;
-    if (damage!==undefined || healing || tokens.length || defeated || transformed) {
-      forecast.changes.push({id,name,damage,healing,tokens,defeated,target,transformed});
+  const outcomes=[];
+  function simulate(icons,weight) {
+    const simulated=structuredClone(withoutReplay(state));
+    const forecast={icons,checkIndex:0,damage:new Map(),hits:new Map(),pushes:new Map(),activations:[]};
+    forecasts.set(simulated,forecast);
+    restoreBattleState(simulated);
+    const battle=simulated.combat;
+    battle.queue ??= [];
+    try {
+      playCard(simulated,command);
+      effects.pump(simulated);
+    } catch (error) {
+      if (error!==forecastBoundary) throw error;
     }
-  };
-  for (const foe of [...state.combat.enemies,state.combat.location]) {
-    const after = foe.id==='location'?battle.location:battle.enemies.find(enemy=>enemy.id===foe.id);
-    if (after) compare('target:'+foe.id,foeName(state,foe),foe,after,foe.hp,after.hp,forecast.damage.get(after),foe.id===command.target,
-      foe.kind!==after.kind?foeName(simulated,after):undefined);
+    if (forecast.nextCheck) {
+      for (const [icon,chance] of forecast.nextCheck) simulate([...icons,icon],weight*chance);
+      return;
+    }
+    outcomes.push({simulated,forecast,weight});
   }
-  state.party.forEach((hero,index)=>compare('hero:'+index,heroes[hero.id].name,state.combat.heroes[index],battle.heroes[index],
-    hero.hp,simulated.party[index].hp,forecast.damage.get(simulated.party[index])));
-  forecast.changes.sort((a,b)=>Number(b.target)-Number(a.target));
-  return {changes:forecast.changes,check:forecast.check,followUp:forecast.followUp,source:battle.prompt?.source,activations:forecast.activations};
+  simulate([],1);
+
+  const changes=[];
+  function compare(id,name,before,oldHP,target,read) {
+    const results=outcomes.map(({simulated,forecast,weight})=>{
+      const {actor,damageTarget}=read(simulated);
+      const damage=forecast.damage.get(damageTarget);
+      const transformed=actor.kind!==before.kind?foeName(simulated,actor):undefined;
+      return {
+        actor,damage,weight,transformed,hit:forecast.hits.get(damageTarget),
+        healing:transformed?0:Math.max(0,damageTarget.hp-oldHP+(damage??0)),
+        defeated:oldHP>0&&damageTarget.hp===0,
+        push:forecast.pushes.get(actor)??0
+      };
+    });
+    const tokenIds=new Set(results.flatMap(({actor})=>Object.keys(actor.tokens)).concat(Object.keys(before.tokens),'focus','mana'));
+    const tokens=[...tokenIds].flatMap(id=>{
+      const count=actor=>actor[id]??actor.tokens[id]??0;
+      const deltas=results.map(({actor})=>count(actor)-count(before));
+      const amounts=[Math.min(...deltas),Math.max(...deltas)];
+      if (amounts[0]===amounts[1]) return amounts[0]?[{id,amount:amounts[0]}]:[];
+      return amounts.filter(amount=>amount!==0).map(amount=>({id,amount,conditional:true}));
+    });
+    const attacks=results.some(result=>result.hit!==undefined);
+    const damage=attacks||results.some(result=>result.damage!==undefined)
+      ?Math.max(...results.map(result=>result.damage??0)):undefined;
+    const minDamage=damage===undefined?undefined:Math.min(...results.map(result=>result.damage??0));
+    const chance=attacks?Number(results.reduce((sum,result)=>sum+(result.hit?result.weight:0),0).toFixed(10)):undefined;
+    const healing=Math.max(...results.map(result=>result.healing));
+    const push=Math.max(...results.map(result=>result.push));
+    const defeated=results.every(result=>result.defeated);
+    const mayDefeat=!defeated&&results.some(result=>result.defeated);
+    const transformed=results.find(result=>result.transformed)?.transformed;
+    if (damage!==undefined||healing||tokens.length||defeated||mayDefeat||transformed||push) {
+      changes.push({id,name,damage,minDamage,chance,healing,tokens,defeated,mayDefeat,target,transformed,push});
+    }
+  }
+  for (const foe of [...state.combat.enemies,state.combat.location]) {
+    compare('target:'+foe.id,foeName(state,foe),foe,foe.hp,foe.id===command.target,simulated=>{
+      const actor=foe.id==='location'?simulated.combat.location:simulated.combat.enemies.find(enemy=>enemy.id===foe.id);
+      return {actor,damageTarget:actor};
+    });
+  }
+  state.party.forEach((hero,index)=>compare('hero:'+index,heroes[hero.id].name,state.combat.heroes[index],hero.hp,false,
+    simulated=>({actor:simulated.combat.heroes[index],damageTarget:simulated.party[index]})));
+  changes.sort((a,b)=>Number(b.target)-Number(a.target));
+  const {forecast,simulated}=outcomes[0];
+  const prompt=simulated.combat.prompt;
+  return {changes,check:outcomes.length>1,followUp:forecast.followUp??prompt?.label,
+    source:forecast.source??prompt?.source,activations:forecast.activations};
 }
 
 export function canReady(state, seat, command) {

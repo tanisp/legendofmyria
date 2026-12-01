@@ -1488,8 +1488,13 @@ body:has(.adventure-viewport) { overflow:hidden; }
 }
 .spent-stack:has(+ .spent-stack) { margin-inline-end:calc(var(--spent-width) * -2 / 3 - .35rem); }
 .spent-stack + .spent-stack .resource-action { padding-inline-start:66.667%; white-space:nowrap; }
-.resource-card.loss-ready { outline:2px solid var(--accent-light); outline-offset:-2px; border-radius:5px; }
-.resource-card.loss-ready .bottom-zone { opacity:1; background:color-mix(in srgb,var(--control-active) 85%,transparent); }
+.resource-card.spent-action-ready { outline:2px solid var(--accent-light); outline-offset:-2px; border-radius:5px; }
+.resource-card.spent-action-ready .bottom-zone { opacity:1; background:color-mix(in srgb,var(--control-active) 85%,transparent); }
+.downgrade-symbol { display:none; }
+@container (max-width:180px) {
+  .spent-stack + .spent-stack .downgrade-label { display:none; }
+  .spent-stack + .spent-stack .downgrade-symbol { display:inline; font-size:1.3em; }
+}
 .resource-card.spent .activation-zone:disabled { display:none; }
 .hand-choice { touch-action:pan-x; cursor:grab; }
 .combat-board-cell[data-effect-drop]::after {
