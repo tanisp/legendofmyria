@@ -1,4 +1,4 @@
-import { cards, enemies, faceURL, heroes, locations, ranks, relics } from './content.js?v=1.69';
+import { cards, enemies, faceURL, heroes, locations, ranks, relics } from './content.js?v=1.79';
 
 export const abilityArt = id => {
   const card = cards[id];

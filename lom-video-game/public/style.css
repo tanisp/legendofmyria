@@ -461,10 +461,10 @@ dialog::backdrop { background:#080a10b3; }
   text-shadow:0 1px 3px #000;
 }
 .rank-threat {
-  position:absolute; left:3%; top:3%; border-radius:3px;
+  position:absolute; left:50%; top:calc(100% + .15rem); translate:-50% 0; border-radius:3px;
   background:#381b18ed; color:#ffd2c3; padding:.12rem .22rem;
   font-size:clamp(.55rem,.95cqw,.84rem); box-shadow:0 0 0 1px #b56d54;
-  z-index:2; max-width:49%; line-height:1.1;
+  z-index:2; max-width:100%; line-height:1.1; white-space:nowrap;
 }
 .board-hero:not(.board-threat) .rank-threat { background:#272a30ed; box-shadow:0 0 0 1px var(--line); }
 .rank-threat strong { font-size:1.13em; font-variant-numeric:tabular-nums; }
@@ -1146,7 +1146,7 @@ body:has(.adventure-viewport) { overflow:hidden; }
   width:max-content; height:auto; border:0; text-align:left; cursor:help;
 }
 .rank-threat-detail {
-  display:none; position:absolute; top:100%; left:0; width:min(18rem,57vw);
+  display:none; position:absolute; bottom:calc(100% + .25rem); left:50%; translate:-50% 0; width:min(18rem,57vw); white-space:normal;
   padding:.44rem .55rem; background:var(--panel); color:var(--ink); border:1px solid var(--accent);
   border-radius:5px; box-shadow:0 4px 16px #0009; font:500 .75rem/1.35 system-ui,sans-serif; pointer-events:none;
 }
@@ -1562,3 +1562,15 @@ body:has(.adventure-viewport) { overflow:hidden; }
 }
 .motion-hit-result.miss { color:#ff9f9a; }
 .motion-hit-result.mixed { color:#ffdc96; }
+
+.motion-hit-result.target-result { font-size:clamp(.7rem,1.35vw,1.12rem); z-index:1; }
+.motion-sprite.enemy-death { max-height:none; object-fit:fill; }
+.motion-combat-outro {
+  position:fixed; inset:0; overflow:hidden; z-index:47; pointer-events:none; background:#111018;
+}
+.motion-combat-outro > strong {
+  position:absolute; inset:45% auto auto 50%; translate:-50% -50%;
+  color:#ffe4ab; white-space:nowrap; font:800 clamp(2.5rem,8vw,6.5rem)/1 var(--serif);
+  text-shadow:0 .08em .3em #120806;
+}
+@media (prefers-reduced-motion:reduce) { .motion-combat-outro { display:none; } }

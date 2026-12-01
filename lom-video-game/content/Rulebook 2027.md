@@ -235,7 +235,7 @@ Hero ranks are **Front**, **Middle**, and **Back**. Enemy ranks are **Short**, *
 
 Heroes in neighboring slots are adjacent, including across a rank boundary. A Move takes a hero into an adjacent slot. If another hero occupies it, swap the two heroes. At one or two players, you can step into an empty adjacent rank, leaving your previous rank empty. When an enemy moves into another enemy’s slot, those enemies also swap. If you gain a Move token, you can spend it during the Hero Turn between effects to move.
 
-**Push X** moves the targeted enemy up to X times in either direction. Each move swaps it with the adjacent enemy, regardless of how many slots that enemy occupies. If the adjacent slot is empty, move into that slot for that move.
+**Push X** moves the targeted enemy up to X times in either direction. Each move swaps it with the adjacent enemy, regardless of how many slots that enemy occupies. If the adjacent slot is empty, move into that slot for that move. A lone enemy cannot be pushed. A targeted Location can be pushed into an adjacent Location slot, one rank per move. Its current slot determines its range and any effects that refer to “this rank”.
 
 Enemies move forward to fill empty slots ahead of them. After an enemy dies, resolve any On Death effects first. If combat continues, finish the current card or effect before moving enemies forward.
 
@@ -245,7 +245,7 @@ Enemies move forward to fill empty slots ahead of them. After an enemy dies, res
 - **Range** tells you which enemies the card can reach. Short reaches Short. Medium reaches Short and Medium. Long reaches all three ranks. If an enemy spans slots, it is in range if any part of it is within range.
 - Unless the card gives a different instruction, actions on the same card that target enemies share one enemy target. Positive effects such as healing, drawing, and gaining tokens apply to the acting hero unless the effect says otherwise.
 
-**Targeting Locations.** Treat a Location with grey HP as an enemy at its printed range when choosing targets. Attacks, effects such as Mark that target one enemy, and area effects that target enemies can all affect it when it is in range and meets the effect’s targeting requirements. For example, a Medium-range attack can target Makeshift Barricade in Short. An area effect that targets all enemies in Short also includes the Barricade. It sits below the battlefield and takes up no enemy slot. Its Location timing and grey-HP victory rules still apply.
+**Targeting Locations.** Treat a Location with grey HP as an enemy at its current rank when choosing targets. Attacks, effects such as Mark that target one enemy, and area effects that target enemies can all affect it when it is in range and meets the effect’s targeting requirements. For example, a Medium-range attack can target Makeshift Barricade in Short. An area effect that targets all enemies in Short also includes the Barricade. It sits below the battlefield and takes up no enemy slot. Its Location timing and grey-HP victory rules still apply.
 
 #### Enemy targeting
 
@@ -330,7 +330,7 @@ You may activate multiple Energy cards to pay for one ability. Energy you have g
 | **Discard X / Lose X** | Move the specified cards to your discard pile or loss pile, respectively. When the action tells you to discard or lose cards from hand, choose them from your hand. |
 | **Heal X** | Restore X HP, up to the character’s maximum. An exhausted hero cannot be healed during combat. |
 | **Move** | Move a hero into an adjacent slot, or gain a Move token if the effect grants one. |
-| **Push X** | Move the targeted enemy up to X times in either direction. Each move swaps it with the adjacent enemy or moves it into an empty adjacent slot. |
+| **Push X** | Move the targeted enemy or Location up to X times in either direction. A lone enemy cannot be pushed. An enemy swaps with its neighbor or moves into an empty adjacent slot. A Location moves into an adjacent Location slot. |
 | **Target / Range** | A Target symbol refers to the current action’s target. Range in an effect refers to the range of the card being played. |
 
 #### Resolve an attack
@@ -543,7 +543,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Passive effect | An ongoing or conditional effect identified by a yellow action box on enemy components. | [§12](#12-timing-enemies-and-combat-outcomes) |
 | Phase | A step within a turn, such as the Aggressive phase of the Enemy Turn. | [§4](#4-play-a-combat-round), [§5](#5-resolve-the-shared-enemy-turn), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Prime cards | Prime Strike and Prime Defend go into each hero’s starting ability deck in the first game. Prime Energy goes into their Energy deck. Add one copy of each. | [§2.1](#21-first-game-setup) |
-| Push X | Move the targeted enemy up to X times in either direction. Each move swaps it with the adjacent enemy or moves it into an empty adjacent slot. | [§9](#9-ranks-movement-range-and-intentions) |
+| Push X | Move the targeted enemy or Location up to X times in either direction. A lone enemy cannot be pushed. An enemy swaps with its neighbor or moves into an empty adjacent slot. A Location moves into an adjacent Location slot. | [§9](#9-ranks-movement-range-and-intentions) |
 | Range | How far into the enemy ranks an action can reach. The card’s permitted hero ranks specify where the hero can play it from. | [§9](#9-ranks-movement-range-and-intentions), [§10](#10-cards-zones-and-energy) |
 | Rank | A battlefield position containing one or more slots. Hero ranks are Front, Middle, and Back. Enemy ranks are Short, Medium, and Long. | [§9](#9-ranks-movement-range-and-intentions) |
 | RED | Refresh cards and Energy, play Energy for the turn, then draw five cards. Resolve the other Hero Turn start-of-turn effects afterward. | [§4](#4-play-a-combat-round), [§10](#10-cards-zones-and-energy) |

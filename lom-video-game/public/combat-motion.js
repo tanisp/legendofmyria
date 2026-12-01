@@ -10,7 +10,7 @@ const clampedPoint = (x,y) => [
 
 export function captureCombatAnchors(events) {
   const positions = new Map();
-  const ids = new Set(events.flatMap(event=>[event.from,event.to]).filter(Boolean));
+  const ids = new Set(events.flatMap(event=>[event.from,event.to,...(event.art[0]?.results??[]).map(result=>result.anchor)]).filter(Boolean));
   for (const id of ids) {
     const [zone, seat, offset] = id.split(':');
     const displayed = document.querySelector(`[data-act="view-pile"][data-val="draw:${seat}"]`);
@@ -27,7 +27,8 @@ export function captureCombatAnchors(events) {
     if (precise) candidates.unshift(precise);
     if (actor && zone!=='target') candidates.push(actor);
     for (const element of candidates) {
-      const sprite=element===precise||zone==='intention'?element.querySelector('img')??element:element;
+      const sprite=zone==='hero'?element.querySelector('.hero-mat')??element:
+        element===precise||zone==='intention'?element.querySelector('img')??element:element;
       const artBox=sprite.getBoundingClientRect();
       const box=artBox.width&&artBox.height?artBox:element.getBoundingClientRect();
       if (box.width && box.height && box.right>0 && box.left<innerWidth && box.bottom>0 && box.top<innerHeight) {
@@ -49,6 +50,7 @@ const frame = (point, pose, opacity, offset) => ({
 });
 
 let layer;
+let outro;
 let availableAt=0;
 const staged=new Set();
 const stagedHP=new Map();
@@ -58,27 +60,33 @@ export function stopCombatMotion() {
   for (const [node,value] of stagedHP) node.textContent=value;
   stagedHP.clear();
   layer?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
+  outro?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
+  outro?.remove();
+  outro=null;
   layer?.remove();
   layer=null;
   availableAt=0;
 }
 
-export function playCombatMotion(events,before,after,path) {
+export function playCombatMotion(events,before,after,path,minimumDelay=0) {
   if (!layer?.isConnected) {
     layer=document.createElement('div');
     layer.className='combat-motion';
     layer.setAttribute('aria-hidden','true');
     document.body.append(layer);
   }
-  let delay=Math.min(400,Math.max(0,availableAt-performance.now()));
+  let delay=Math.max(minimumDelay,Math.min(400,availableAt-performance.now()));
+  let endsAt=delay;
   const center = [innerWidth*.5,innerHeight*.45];
 
-  function animate(item,frames,length,wait,kind,width,onEnd) {
+  function animate(item,frames,length,wait,kind,width,onEnd,height) {
     const sprite=document.createElement('img');
     sprite.alt='';
     sprite.className='motion-sprite '+kind;
     sprite.src=path(item.image);
     if (width) sprite.style.width=width+'px';
+    if (height) sprite.style.height=height+'px';
+    endsAt=Math.max(endsAt,wait+length);
     layer.append(sprite);
     const animation=sprite.animate(frames,{duration:length,delay:wait,fill:'both',easing:'ease-in-out'});
     const done=()=>{sprite.remove();onEnd?.();};
@@ -96,7 +104,21 @@ export function playCombatMotion(events,before,after,path) {
     const back=(from?.startsWith('intention')||to?.startsWith('intention')) ? intentionBack
       : from?.startsWith('energyDeck') ? energyBack : cardBack;
 
-    if (mode==='hp') {
+    if (mode==='relocate') {
+      if (!start||!end?.anchor) continue;
+      const dx=start.box.left-end.box.left, dy=start.box.top-end.box.top;
+      end.anchor.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0,0)'}],
+        {delay,duration:280,fill:'backwards',easing:'ease-out'});
+      endsAt=Math.max(endsAt,delay+280);
+    } else if (mode==='death' && start) {
+      const artImage=start.anchor?.querySelector('.enemy-tray-art, .enemy-card-art');
+      const item=artImage?{image:artImage.getAttribute('src')}:art[0];
+      if (!item) continue;
+      const duration=delay+460;
+      animate(item,[frame(a,'scale(1)',1,0),frame(a,'scale(1)',1,delay/duration),
+        frame(a,'scale(.96)',0,1)],duration,0,'enemy-death',start.box.width,null,start.box.height);
+      delay+=220;
+    } else if (mode==='hp') {
       const endingAnchor=after.get(from)?.anchor;
       const value=endingAnchor?.querySelector('.mat-hp,.tray-hp,.health span');
       const change=art[0];
@@ -163,15 +185,22 @@ export function playCombatMotion(events,before,after,path) {
         frame(center,'rotateY(90deg)',1,.31),frame(center,'rotateY(90deg)',0,.32)],duration,delay,'check');
       animate(face,[frame(center,'rotateY(-90deg)',0,0),frame(center,'rotateY(-90deg)',0,.31),
         frame(center,'rotateY(0deg)',1,.42),frame(center,'rotateY(0deg)',1,.8),frame(b,'scale(.25)',0,1)],duration,delay,'check');
-      if (face.verdict) {
+      const stamp=(verdict,point,target=false)=>{
         const label=document.createElement('span');
-        label.className=`motion-hit-result ${face.verdict}`;
-        label.textContent=face.verdict==='mixed'?'Hit! · Miss!':face.verdict==='hit'?'Hit!':'Miss!';
-        const stamp=[center[0],center[1]-Math.min(52,innerHeight*.07)];
+        label.className=`motion-hit-result ${verdict}${target?' target-result':''}`;
+        label.textContent=verdict==='mixed'?'Hit! · Miss!':verdict==='hit'?'Hit!':'Miss!';
         layer.append(label);
-        const result=label.animate([frame(stamp,'scale(.8)',0,0),frame(stamp,'scale(.8)',0,.4),
-          frame(stamp,'scale(1)',1,.47),frame(stamp,'scale(1)',1,.76),frame(stamp,'scale(1)',0,.8)],{duration,delay,fill:'both'});
+        const result=label.animate([frame(point,'scale(.8)',0,0),frame(point,'scale(.8)',0,.4),
+          frame(point,'scale(1)',1,.47),frame(point,'scale(1)',1,.76),frame(point,'scale(1)',0,.8)],{duration,delay,fill:'both'});
         result.finished.then(()=>label.remove(),()=>label.remove());
+      };
+      if (face.verdict) stamp(face.verdict,[center[0],center[1]-Math.min(52,innerHeight*.07)]);
+      if (face.verdict==='mixed') for (const {anchor,hit} of face.results??[]) {
+        const position=before.get(anchor)??after.get(anchor);
+        if (!position) continue;
+        const box=position.box;
+        const point=clampedPoint(box.left+box.width/2,box.top-9);
+        stamp(hit?'hit':'miss',point,true);
       }
       delay+=1050;
     } else if (mode.startsWith('shuffle')) {
@@ -196,9 +225,10 @@ export function playCombatMotion(events,before,after,path) {
     }
   }
   availableAt=performance.now()+delay;
+  return endsAt;
 }
 
-export function playRewardDeal(board,path) {
+export function playRewardDeal(board,path,delay=0) {
   const images=[...board.querySelectorAll('.pair-ability,.pair-virtue')];
   const positions=new Map();
   const events=images.flatMap((element,index)=>{
@@ -208,5 +238,60 @@ export function playRewardDeal(board,path) {
     positions.set(id,{point:clampedPoint(box.left+box.width/2,box.top+box.height/2),box,element});
     return [{mode:'reward-deal',from:element.classList.contains('pair-ability')?'main:draw':null,to:id,art:[{image:element.getAttribute('src')}]}];
   });
-  playCombatMotion(events,captureCombatAnchors(events),positions,path);
+  playCombatMotion(events,captureCombatAnchors(events),positions,path,delay);
+}
+
+export function playCombatIntro(root) {
+  root.querySelector('.combat-board-cell')?.animate([
+    {opacity:0,translate:'0 -20px'},{opacity:1,translate:'0 0'}
+  ],{duration:290,fill:'backwards',easing:'ease-out'});
+  root.querySelector('.hand-area')?.animate([
+    {opacity:0,translate:'0 40px'},{opacity:1,translate:'0 0'}
+  ],{duration:290,delay:170,fill:'backwards',easing:'ease-out'});
+  root.querySelectorAll('.enemy-piece').forEach((piece,index)=>piece.animate([
+    {opacity:0,translate:'0 -15px',scale:'.96'},{opacity:1,translate:'0 0',scale:'1'}
+  ],{duration:225,delay:160+Math.min(index,5)*35,fill:'backwards',easing:'ease-out'}));
+}
+
+export function captureCombatOutro(root,events) {
+  const mat=root.querySelector('.combat-board-cell .tabletop-mat');
+  if (!mat) return null;
+  const clone=mat.cloneNode(true), box=mat.getBoundingClientRect();
+  const deaths=new Set(events.filter(event=>event.mode==='death').map(event=>event.from));
+  for (const piece of clone.querySelectorAll('[data-event-anchor]')) {
+    if (deaths.has(piece.dataset.eventAnchor)) piece.remove();
+  }
+  const container=document.createElement('div');
+  container.className='battlefield combat-board-cell';
+  Object.assign(container.style,{position:'fixed',left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+  container.append(clone);
+  return container;
+}
+
+export function playCombatOutro(snapshot,destination,delay) {
+  outro?.remove();
+  const veil=document.createElement('div');
+  veil.className='motion-combat-outro';
+  veil.setAttribute('aria-hidden','true');
+  veil.inert=true;
+  const banner=document.createElement('strong');
+  banner.textContent='Combat Won!';
+  veil.append(snapshot,banner);
+  document.body.append(veil);
+  outro=veil;
+  const finish=veil.animate([{opacity:1},{opacity:1,offset:.78},{opacity:0}],
+    {duration:1210,delay,fill:'both'});
+  snapshot.animate([{opacity:1},{opacity:.15},{opacity:0}],
+    {duration:430,delay,fill:'both'});
+  banner.animate([{opacity:0,scale:'.9'},{opacity:1,scale:'1',offset:.24},{opacity:1,scale:'1',offset:.76},{opacity:0,scale:'1.03'}],
+    {duration:1040,delay:delay+100,fill:'both'});
+  destination?.animate([{opacity:0,translate:'0 40px'},{opacity:1,translate:'0 0'}],
+    {duration:330,delay:delay+880,fill:'backwards',easing:'ease-out'});
+  if (destination) destination.inert=true;
+  const cleanup=()=>{
+    veil.remove();
+    if (destination) destination.inert=false;
+    if (outro===veil) outro=null;
+  };
+  finish.finished.then(cleanup,cleanup);
 }

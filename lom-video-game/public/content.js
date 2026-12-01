@@ -10,7 +10,7 @@ export function heroSlotLabel(slots,slot) {
   return ranks[rank]+(slots[slot+1]===rank?' · Forward':slots[slot-1]===rank?' · Rear':'');
 }
 export const ranges = ['Short', 'Medium', 'Long'];
-export const faceURL = face => '/assets/face/' + face + ([276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
+export const faceURL = face => '/assets/face/' + face + ([321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
 export const virtues = {
   Add: 'Choose an extra card from the shared reveal.', Alter: 'Remove a non-Core card and draw a replacement.',
   Discover: 'Add a Relic to your Energy deck.', Hone: 'Replace one Basic Energy with a Relic.',
@@ -82,16 +82,16 @@ export const regions = {
 };
 const location = (name, face, range, hp, text) => ({name,face,range,hp,text});
 export const locations = {
-  BGL1:location('Makeshift Barricade',321,0,6,'Enemies in Short cannot take damage until destroyed.'),
-  BGL2:location('Planning Tent',322,1,6,'Tactical · Enemies in Medium gain Keen and Tough.'),
-  BGL3:location('Reinforcements',323,2,3,'Tactical · Summon a 4 HP Grunt in the back. If it was summoned, lose 1 HP.'),
-  UWL1:location('Thick Mist',324,0,null,'Tactical · Enemies in Short gain Stealth.'),
+  BGL1:location('Makeshift Barricade',321,0,6,'Enemies in this rank cannot take damage until this is destroyed.'),
+  BGL2:location('Planning Tent',322,1,6,'Tactical · Enemies in this rank gain Keen and Tough.'),
+  BGL3:location('Reinforcements',323,2,3,'Tactical · Summon a 3 HP Grunt in the back. If it was summoned, lose 1 HP.'),
+  UWL1:location('Thick Mist',324,0,null,'Tactical · Enemies in this rank gain Stealth.'),
   UWL2:location('Essence Collector',325,1,6,'Passive · After an enemy dies or flips, add a Curse to each discard pile.'),
   UWL3:location('Ghostly Tendrils',326,2,4,'Aggressive · Draw an Intention, Attack 3, and apply a Curse.'),
   ZL01:location('Cursed Pillar',327,1,12,'Tactical · Shuffle a Curse into each hero’s deck.'),
-  MAL1:location('The Chapel',328,0,7,'Tactical · Enemies with 8 HP or less gain Ward.'),
+  MAL1:location('The Chapel',328,0,6,'Tactical · Enemies with 6 HP or less gain Ward.'),
   MAL2:location('Neverending Hallway',329,1,9,'Passive · Enemies cannot move or be pushed until destroyed. Players may spend 1 Move to make the Hallway lose 3 HP.'),
-  CRL1:location('Cosmic Stalactite',330,0,5,'Passive · When an enemy moves or is pushed into Short, shuffle two Curses into each hero’s deck.'),
+  CRL1:location('Cosmic Stalactite',330,0,5,'Passive · When an enemy moves or is pushed into this rank, shuffle two Curses into each hero’s deck.'),
   CRL2:location('Frosthold',331,1,10,'Tactical · Grant Block to the frontmost enemy and Strength to the backmost enemy.'),
   CRL3:location('Vilkatrax, Chill of the Skies',332,2,22,'Aggressive · Attack 1 against all heroes and enemies.'),
   MAL3:location('The Graveyard',333,2,5,'Passive · When an enemy dies, summon it again with 5 HP and destroy this Location.')

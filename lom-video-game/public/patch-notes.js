@@ -1,4 +1,12 @@
 export const patchNotes = [
+  {version:'1.79', notes:[
+    'Mixed hit checks mark each target with Hit! or Miss!. Slot damage previews sit below the ranks and hover shows the selected hero’s expected damage if moved there.',
+    'Damage previews use a 50% hit chance with Blind or Stealth and 16% with both.',
+    'The last enemy is selected automatically when it is the sole legal target, and lone enemies cannot be pushed.',
+    'Upright and spent Energy groups sort Heroic Energy, relics, then Basic Energy.',
+    'Enemies fade when defeated, and moving heroes or enemies slide between slots. Combat animates its opening and transitions from Combat Won! to Rewards.',
+    'Updated six Location hexes. Push can move a targetable Location into an adjacent Location slot, and rank-based effects follow its current slot.'
+  ]},
   {version:'1.78', notes:['The revealed Main Deck card displays Hit! or Miss! during the attack check. Shared checks show both when results differ.']},
   {version:'1.77', notes:[
     'Click the hand heading or press H to toggle Energy visibility. Focus Hand is rebindable in Settings.',

@@ -1657,22 +1657,22 @@
     },
     {
       "index": 321,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/321_Makeshift_Barricade.png",
+      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/001_Makeshift_Barricade.png",
       "name": "Makeshift Barricade"
     },
     {
       "index": 322,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/322_Planning_Tent.png",
+      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/002_Planning_Tent.png",
       "name": "Planning Tent"
     },
     {
       "index": 323,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/323_Reinforcements.png",
+      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/003_Reinforcements.png",
       "name": "Reinforcements"
     },
     {
       "index": 324,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/324_Thick_Mist.png",
+      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/004_Thick_Mist.png",
       "name": "Thick Mist"
     },
     {
@@ -1692,7 +1692,7 @@
     },
     {
       "index": 328,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/328_The_Chapel.png",
+      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/005_The_Chapel.png",
       "name": "The Chapel"
     },
     {
@@ -1702,7 +1702,7 @@
     },
     {
       "index": 330,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/330_Cosmic_Stalactite.png",
+      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/006_Cosmic_Stalactite.png",
       "name": "Cosmic Stalactite"
     },
     {
@@ -7725,9 +7725,11 @@
   },
   "assets": {
     "battlefield": [
-      "TTS Assets/2027/TTS_Battlefield_2027.png",
+      "TTS Assets/2027/TTS_Battlefield_Battlegrounds.png",
       "TTS Assets/2027/TTS_Battlefield_Crater.png",
-      "TTS Assets/2027/TTS_Battlefield_Zenith.png"
+      "TTS Assets/2027/TTS_Battlefield_Zenith.png",
+      "TTS Assets/2027/TTS_Battlefield_Manor.png",
+      "TTS Assets/2027/TTS_Battlefield_Underworld.png"
     ],
     "rewardsBoard": "TTS Assets/2027/TTS_Battlefield_Rewards.png",
     "virtues": [

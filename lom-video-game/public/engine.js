@@ -1,13 +1,13 @@
 import { dispatchDebug } from './debug-rules.js?v=1.69';
 import { developerTools } from './access.js?v=1.60';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.72';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.79';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
-import { createEffects } from './effect-runtime.js?v=1.73';
-import { createEnemyRules } from './enemy-rules.js?v=1.69';
+import { createEffects } from './effect-runtime.js?v=1.79';
+import { createEnemyRules } from './enemy-rules.js?v=1.79';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual, combatMotion, heroMotionAnchor } from './visual-events.js?v=1.69';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual, combatMotion, heroMotionAnchor } from './visual-events.js?v=1.79';
 
 export const saveVersion = 2;
 export function restoreLocationHealth(state) {
@@ -22,6 +22,10 @@ export function restoreLocationHealth(state) {
   if (location && state.node.location==='MAL2' && location.max===3) {
     if (location.hp>0) location.hp+=locations.MAL2.hp-location.max;
     location.max=locations.MAL2.hp;
+  }
+  if (location && state.node.location==='MAL1' && location.max===7) {
+    location.hp=Math.max(0,location.hp-1);
+    location.max=locations.MAL1.hp;
   }
 }
 const heroHP = 10;
@@ -421,13 +425,24 @@ function compact(state) {
   if(enemyRules.movementBlocked(state))return;
   let slot=0;
   for(const foe of active(state.combat)){
-    if(foe.slot>=2&&slot<2)enemyRules.onMoveIntoShort(state);
-    foe.slot=slot;slot+=enemies[foe.kind].large?2:1;
+    const old=foe.slot;
+    foe.slot=slot;
+    enemyRules.onMove(state,foe,old);
+    slot+=enemies[foe.kind].large?2:1;
   }
 }
 function pushEnemy(state,id,direction) {
+  if (id==='location') {
+    const location=state.combat.location, slot=location.slot+2*direction;
+    if (!(location.hp>0)||slot<0||slot>4) return false;
+    location.slot=slot;
+    const name=locations[state.node.location].name;
+    note(state,`${name} moved to ${ranges[slot/2]}.`);
+    visual(state,`${name} moved to ${ranges[slot/2]}`,[actorArt(state,location)],'action','target:location');
+    return true;
+  }
   const sorted=active(state.combat), from=sorted.findIndex(foe=>foe.id===id), target=sorted[from];
-  if(from<0||enemyRules.movementBlocked(state))return false;
+  if(from<0||sorted.length===1||enemyRules.movementBlocked(state))return false;
   const width=enemy=>enemies[enemy.kind].large?2:1;
   const other=sorted[from+direction], old=target.slot, former=other?.slot;
   if(other&&(direction<0?other.slot+width(other)===target.slot:target.slot+width(target)===other.slot)){
@@ -438,7 +453,8 @@ function pushEnemy(state,id,direction) {
     if(to<0||to+width(target)>6)return false;
     target.slot=to;
   }
-  if(old>=2&&target.slot<2||other&&former>=2&&other.slot<2)enemyRules.onMoveIntoShort(state);
+  enemyRules.onMove(state,target,old);
+  if (other) enemyRules.onMove(state,other,former);
   if(Math.floor(old/2)!==Math.floor(target.slot/2)) visual(state,
     `${enemies[target.kind].name} moved to ${ranges[Math.floor(target.slot/2)]}`, [enemyArt(target.kind)]);
   return true;
@@ -479,6 +495,7 @@ function resolveDeaths(state) {
     const dead=battle.enemies.find(foe=>foe.hp===0&&!foe.dead);
     if(!dead)break;
     dead.dead=true;
+    combatMotion(state,'death','target:'+dead.id,null,[enemyArt(dead.kind)]);
     recordEnemy(state,dead.kind,'defeated');
     note(state,`${enemies[dead.kind].name} was defeated.`);
     visual(state, `${enemies[dead.kind].name} defeated`, [enemyArt(dead.kind)]);
@@ -707,29 +724,53 @@ export function incomingDamage(state, {details=false,move}={}) {
     const from = occupants.indexOf(move.hero);
     [occupants[from],occupants[move.slot]]=[occupants[move.slot],occupants[from]];
   }
-  const defending = occupants.map(index=>{
-    return {tokens:{...battle.heroes[index]?.tokens}};
-  });
-  const forecast = (attackRanks,actor,base) => {
+  // Each slot tracks its own possible defensive tokens after earlier hits and misses.
+  const defenses=occupants.map(index=>state.party[index]?.hp>0?[{tokens:{...battle.heroes[index].tokens},weight:1}]:[]);
+  const forecast = (attackRanks,actor,base,status) => {
     for (const [index,{power,strong,weak,blind}] of forecastAttacks(state,actor,base,attackRanks.length).entries()) {
       slots.forEach((rank,slot)=>{
         if (!attackRanks[index].includes(rank)) return;
-        totals[slot].attacks++;
-        const defender = defending[slot];
-        const stealth=take(state,defender,'stealth');
-        const block=defender.tokens.block>0, vulnerable=defender.tokens.vulnerable>0, tough=defender.tokens.tough??0;
-        const damage=damageOnHit(state,power,strong,weak,defender);
-        totals[slot].damage += damage;
-        if (details) totals[slot].sources.push({
+        const total=totals[slot];
+        total.attacks++;
+        let hitChance=0, damage=0, block=false, vulnerable=false, stealth=false;
+        const next=new Map();
+        const remember=(tokens,weight)=>{
+          if (!weight) return;
+          const key=['block','vulnerable','ward','stealth'].map(token=>tokens[token]??0).join(':');
+          const record=next.get(key);
+          if (record) record.weight+=weight;
+          else next.set(key,{tokens,weight});
+        };
+        for (const branch of defenses[slot]) {
+          const defender={tokens:{...branch.tokens}};
+          const hidden=take(state,defender,'stealth');
+          const chance=blind&&hidden ? .16 : blind||hidden ? .5 : 1;
+          const hitWeight=branch.weight*chance;
+          remember(defender.tokens,branch.weight-hitWeight);
+          const onHit={tokens:{...defender.tokens}};
+          stealth||=hidden;
+          block||=onHit.tokens.block>0;
+          vulnerable||=onHit.tokens.vulnerable>0;
+          hitChance+=hitWeight;
+          damage+=hitWeight*damageOnHit(state,power,strong,weak,onHit);
+          if ((status==='curse'||negativeTokens.includes(status))&&!take(state,onHit,'ward')&&status==='vulnerable') {
+            if (!take(state,onHit,'block')) onHit.tokens.vulnerable=(onHit.tokens.vulnerable??0)+1;
+          }
+          remember(onHit.tokens,hitWeight);
+        }
+        defenses[slot]=[...next.values()];
+        total.damage+=damage;
+        if (details) total.sources.push({
           id:actor.id,name:actorArt(state,actor).name,base,attack:modifiedAttack(power,strong,weak),
-          keen:actor.tokens.keen??0,strong,weak,blind,stealth,block,vulnerable,tough,damage
+          keen:actor.tokens.keen??0,strong,weak,blind,stealth,block,vulnerable,tough:battle.heroes[occupants[slot]]?.tokens.tough??0,
+          chance:hitChance,damage,damageOnHit:hitChance?damage/hitChance:0
         });
       });
     }
   };
-  for (const foe of active(battle)) forecast(foe.intentions.map(rank=>[rank]),foe,enemyRules.attackValue(state,foe));
+  for (const foe of active(battle)) forecast(foe.intentions.map(rank=>[rank]),foe,enemyRules.attackValue(state,foe),enemyRules.attackToken(foe.kind));
   const location = battle.location;
-  if (location.hp>0 && state.node.location==='UWL3') forecast(location.intentions.map(rank=>[rank]),location,3);
+  if (location.hp>0 && state.node.location==='UWL3') forecast(location.intentions.map(rank=>[rank]),location,3,'curse');
   if (location.hp>0 && state.node.location==='CRL3') forecast([ranks.map((_,index)=>index)],location,1);
   return totals;
 }
@@ -751,10 +792,14 @@ function attack(state,attacker,from,targets,base,flags={}) {
   const hitAnchor=targets.length?(targets[0].index===undefined?'target:'+targets[0].target.id:'hero:'+targets[0].index):null;
   if (attackerAnchor&&(attacker.kind||attacker.id==='location')) combatMotion(state,'attack',attackerAnchor,hitAnchor,attackArt.slice(0,1));
   if(check){
-    const checked=targets.filter(({actor})=>blind||actor.tokens.stealth);
-    const hits=checked.filter(({actor})=>passesHitCheck(check.hit,blind,actor.tokens.stealth)).length;
-    const verdict=hits===0?'miss':hits===checked.length?'hit':'mixed';
-    combatMotion(state,'check','main:draw','main:discard',[{...abilityArt(check.id),verdict}]);
+    const results=targets.map(({target,actor,index})=>{
+      const stealth=Boolean(actor.tokens.stealth);
+      return {anchor:index===undefined?'target:'+target.id:'hero:'+index,
+        hit:!blind&&!stealth||passesHitCheck(check.hit,blind,stealth)};
+    });
+    const hits=results.filter(result=>result.hit).length;
+    const verdict=hits===0?'miss':hits===results.length?'hit':'mixed';
+    combatMotion(state,'check','main:draw','main:discard',[{...abilityArt(check.id),verdict,results}]);
     state.mainDiscard.push(check);
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
     visual(state, `Hit check · ${check.hit}`, [abilityArt(check.id)]);

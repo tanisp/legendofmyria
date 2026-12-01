@@ -1,5 +1,5 @@
-import { enemies } from './content.js?v=1.69';
-import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js?v=1.69';
+import { enemies } from './content.js?v=1.79';
+import { actorArt, enemyArt, tokenArt, visual } from './visual-events.js?v=1.79';
 import { recordEnemy } from './run-stats.js?v=1.69';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
@@ -13,8 +13,9 @@ const hits = {
 export function createEnemyRules(api) {
   const { active, addToken, take, log, shuffle, loseHP, curse, resolveDeaths } = api;
   const applies = (state, id) => state.node.location === id && state.combat.location.hp !== 0;
-  const hasSlot = (actor, rank) => Math.floor(actor.slot / 2) <= rank &&
-    Math.floor((actor.slot + (enemies[actor.kind].large ? 1 : 0)) / 2) >= rank;
+  const hasSlot = (actor, rank, slot = actor.slot) => Math.floor(slot / 2) <= rank &&
+    Math.floor((slot + (enemies[actor.kind].large ? 1 : 0)) / 2) >= rank;
+  const locationRank = state => state.combat.location.slot/2;
   const inRange = (state, rank) => active(state.combat).filter(enemy => hasSlot(enemy, rank));
   const matches = (state, kind) => active(state.combat).filter(enemy => enemy.kind === kind);
   const healFoe = (state,enemy,amount) => {
@@ -113,7 +114,11 @@ export function createEnemyRules(api) {
   function onHeroBleed(state) {
     for (const ignored of matches(state,'MA09')) for(const foe of active(state.combat)) healFoe(state,foe,2);
   }
-  function onMoveIntoShort(state) { if (applies(state,'CRL1')) curse(state,'shuffle',2); }
+  function onMove(state, foe, previous) {
+    if (!applies(state,'CRL1')) return;
+    const rank=locationRank(state);
+    if (!hasSlot(foe,rank,previous)&&hasSlot(foe,rank)) curse(state,'shuffle',2);
+  }
 
   function tactical(state, foe) {
     const battle = state.combat;
@@ -182,13 +187,13 @@ export function createEnemyRules(api) {
     if (battle.location.hp===0) return;
     const foes = active(battle);
     switch(state.node.location) {
-      case 'BGL2': for(const enemy of inRange(state,1)) {addToken(state,enemy,'keen',1);addToken(state,enemy,'tough',1);} break;
+      case 'BGL2': for(const enemy of inRange(state,locationRank(state))) {addToken(state,enemy,'keen',1);addToken(state,enemy,'tough',1);} break;
       case 'BGL3':
-        if (summon(state,'BG06',{hp:4,repeatable:true,location:'back'})) loseHP(state,battle.location,1);
+        if (summon(state,'BG06',{hp:3,repeatable:true,location:'back'})) loseHP(state,battle.location,1);
         break;
-      case 'UWL1': inRange(state,0).forEach(foe=>addToken(state,foe,'stealth',1));break;
+      case 'UWL1': inRange(state,locationRank(state)).forEach(foe=>addToken(state,foe,'stealth',1));break;
       case 'ZL01': curse(state);break;
-      case 'MAL1': foes.filter(foe=>foe.hp!==null&&foe.hp<=8).forEach(foe=>addToken(state,foe,'ward',1));break;
+      case 'MAL1': foes.filter(foe=>foe.hp!==null&&foe.hp<=6).forEach(foe=>addToken(state,foe,'ward',1));break;
       case 'CRL2':
         if (foes.length) {addToken(state,foes[0],'block',1);addToken(state,foes.at(-1),'strength',1);}
         break;
@@ -201,9 +206,9 @@ export function createEnemyRules(api) {
     return base + (colors.length ? Math.min(...colors.map(actor=>actor.hp)) : 0);
   }
   return {
-    makeEnemy, onDeath, onDamage, afterDealingDamage, onHeroBleed, onMoveIntoShort, tactical,
+    makeEnemy, onDeath, onDamage, afterDealingDamage, onHeroBleed, onMove, tactical,
     locationTactical, attackValue, attackToken:kind=>hits[kind],
-    damageImmune:(state,target)=>applies(state,'BGL1')&&target.kind&&hasSlot(target,0),
+    damageImmune:(state,target)=>applies(state,'BGL1')&&target.kind&&hasSlot(target,locationRank(state)),
     movementBlocked:state=>applies(state,'MAL2')
   };
 }

@@ -342,7 +342,7 @@ test('Reinforcements spends HP only on successful summons and stops at zero', ()
     assert.equal(state.combat.location.hp,3-count);
     assert.equal(grunts(state).length,count);
     const last = grunts(state).at(-1);
-    assert.equal(last.hp,4);
+    assert.equal(last.hp,3);
     assert.equal(last.slot,count+1);
   }
   state = endTurn(state);
@@ -791,7 +791,7 @@ test('incoming damage totals attacks by rank without consuming tokens or changin
   assert.deepEqual(intentionAttackValues(state,first),[8,4]);
   assert.deepEqual(intentionAttackValues(state,second),[1,3]);
   assert.deepEqual(intentionAttackValues(state,state.combat.location),[3]);
-  assert.deepEqual(incomingDamage(state),[{attacks:2,damage:6},{attacks:2,damage:4},{attacks:1,damage:3}]);
+  assert.deepEqual(incomingDamage(state),[{attacks:2,damage:3.5},{attacks:2,damage:0},{attacks:1,damage:0}]);
   const [front,middle,back]=incomingDamage(state,{details:true,move:{hero:0,slot:1}});
   assert.equal(front.sources[0].blind,true);
   assert.equal(front.sources[1].blind,false);
@@ -1337,4 +1337,70 @@ test('the hit check reveal shows the actual result after Blind and Stealth',()=>
   area.main=[{id:'TC04',hit:'Hit'}];
   const result=play(area,'PF18',{target:null});
   assert.equal(result.combat.motionEvents.findLast(event=>event.mode==='check').art[0].verdict,'mixed');
+});
+
+test('slot forecasts use 50% for one hit modifier and 16% for both',()=>{
+  for (const [blind,stealth,chance] of [[true,false,.5],[false,true,.5],[true,true,.16],[false,false,1]]) {
+    const state=encounterFixture('thetwins','BGL2',duo);
+    const [first,second]=state.combat.enemies;
+    first.intentions=[1]; first.tokens={blind:Number(blind),keen:2};
+    second.intentions=[];
+    state.combat.heroes[0].tokens={block:1,stealth:Number(stealth)};
+    state.combat.heroes[1].tokens={tough:1};
+    const move=incomingDamage(state,{details:true,move:{hero:0,slot:1}})[1];
+    const expected=blind ? .5 : 1;
+    assert.equal(incomingDamage(state,{details:true})[1].damage,4*expected);
+    assert.equal(move.sources[0].chance,chance);
+    assert.equal(move.damage,2*chance);
+  }
+});
+
+test('a lone enemy is selected automatically for effects and cannot be pushed',()=>{
+  let state=encounterFixture('thetwins','BGL2');
+  const [first,second]=state.combat.enemies;
+  second.hp=0;
+  second.dead=true;
+  state.combat.location.hp=0;
+  state.combat.heroes[0].energy.push({id:'R016',ready:true,name:'Tome of Slicing Fire'});
+  state=dispatch(state,{type:'activate',hero:0,index:state.combat.heroes[0].energy.length-1});
+  state=dispatch(state,{type:'choose-effect',option:0});
+  assert.equal(state.combat.prompt,null);
+  assert.equal(state.combat.enemies[0].tokens.bleed,1);
+  state=play(state,'TC08',{target:first.id});
+  assert.equal(state.combat.prompt,null);
+  assert.equal(state.combat.enemies[0].slot,0);
+});
+
+test('Push can move a Location alongside a lone enemy, and rank effects follow it',()=>{
+  let state=encounterFixture('thetwins','BGL2');
+  const [front,back]=state.combat.enemies;
+  back.hp=0;
+  back.dead=true;
+  front.tokens={};
+  const initialSlot=front.slot;
+  state=play(state,'TC08',{target:'location'});
+  assert.deepEqual(state.combat.prompt.choices.map(choice=>choice[0]),['Toward Short','Toward Long','Skip']);
+  state=dispatch(state,{type:'choose-effect',option:0});
+  assert.equal(state.combat.location.slot,0);
+  assert.equal(state.combat.enemies[0].slot,initialSlot);
+  assert.ok(combatTargets(state,0,cards.strike,'strike').includes('location'));
+  assert.deepEqual(state.combat.prompt.choices.map(choice=>choice[0]),['Toward Long','Skip']);
+  state=dispatch(state,{type:'choose-effect',option:1});
+  state.combat.enemies[0].intentions=[];
+  const keen=state.combat.enemies[0].tokens.keen??0;
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  assert.equal(state.combat.enemies[0].tokens.keen,keen+1);
+});
+
+test('The Chapel starts at 6 HP and only grants Ward to enemies at 6 HP or less',()=>{
+  let state=encounterFixture('thetwins','MAL1');
+  assert.equal(state.combat.location.hp,6);
+  state.combat.enemies.forEach((foe,index)=>{
+    foe.hp=index?7:6;
+    foe.intentions=[];
+    foe.tokens={};
+  });
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  assert.equal(state.combat.enemies[0].tokens.ward,1);
+  assert.equal(state.combat.enemies[1].tokens.ward,undefined);
 });
