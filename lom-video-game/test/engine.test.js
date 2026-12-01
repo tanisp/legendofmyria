@@ -555,6 +555,20 @@ test('Defeat and Zenith victory resolve through the normal combat entry points',
   assert.equal(state.reward,null);
 });
 
+test('simultaneous party exhaustion loses even when that attack kills the last enemies',()=>{
+  const party=[{id:'reaver',rank:0},{id:'crow',rank:1},{id:'tidecaller',rank:2}];
+  const state=encounterFixture('thetwins','CRL3',party);
+  state.party.forEach(hero=>{hero.hp=1;});
+  state.combat.heroes.forEach(actor=>{actor.tokens={};actor.hand=[];});
+  state.combat.enemies.forEach(foe=>{foe.hp=1;foe.tokens={};foe.intentions=[];});
+  const result=dispatch(state,{type:'end'});
+  assert.equal(result.phase,'defeat');
+  assert.deepEqual(result.party.map(hero=>hero.hp),[0,0,0]);
+  assert.equal(result.combat,null);
+  assert.equal(result.reward,null);
+  assert.deepEqual(result.history,state.history);
+});
+
 test('the Relic deck has all 18 playable card definitions', () => {
   assert.equal(Object.keys(relics).length,18);
   for(const relic of Object.values(relics)) {

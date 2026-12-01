@@ -10,6 +10,8 @@ The goal is to build on earlier runs until a playtester records a full Zenith vi
 
 If the user leaves campfire timing open, decide when to use it during play. Runs that deliberately delayed it are historical experiments.
 
+The party loses as soon as every hero is exhausted at the same time. Use the fight record’s ending HP to verify who exhausted. A hero shown at 5 HP after Rewards may have recovered from 0 HP or finished the fight at 5 HP.
+
 ## Earlier runs
 
 ### Beta 1.85 · Seed 3110340230 · Reaver / Crow / Lightbringer
@@ -66,3 +68,22 @@ Defeat after 11m 50s. All HP figures in this entry follow party order unless a r
 **Next-run adjustment.** Enter Cessario with a Middle-rank mitigation plan and concentrated boss damage. Check that the opening plan survives a hit before committing the swap. Move a protected high-HP hero there or stack enough mitigation if the draft allows it. Save Strength and high-damage cards for the same turn, plan who can attack the boss at Medium from each rank, and draft a finisher that benefits from applied negative tokens if available. Use tooltips to distinguish Block from Tough. In this run, Block halved a single 5-value hit to 2. Some attacks also used a range forecast after Blind or Stealth. At low HP, account for each hit and do not plan around its best case.
 
 **Hypotheses to test.** Concentrated burst before or immediately after Cessario's transformation may work better than continually chipping away at it. I would inspect which actions trigger its heal and whether early damage to Caged Spirits changes its timing or reduces incoming attacks. The run does not show whether bursting Cessario sooner prevents transformation or whether Unleashed Spirits can be meaningfully disabled. A focused replay should track those interactions before attributing the outcome to balance.
+
+## Beta 1.86 · Seed 162592405 · Tidecaller / Lightbringer / Adept
+
+Hosted Normal three-hero local co-op on the Playtester account. The game picked three distinct heroes through Random Hero, one selection per seat. No Debug, Undo, or save edits. Defeat in **7m 16s**. HP figures are in party order.
+
+| Encounter and Location | Result | Rounds | Damage dealt / taken |
+| --- | --- | ---: | ---: |
+| Moving Glacier · Frosthold | Won | 6 | 57 / 18 |
+| Infused Ursine · Cosmic Stalactite | Won | 5 | 49 / 27 |
+| Cessario Spirit Warden · Ghostly Tendrils | Won | 6 | 113 / 26 |
+| The Heart of Corruption · Cursed Pillar | Lost | 3 | 42 / 28 |
+
+**Opening and route.** I chose Moving Glacier over Dark Phantasm to avoid multiple Stealth targets and repeated Curses. Upgraded Shark Bite and Ray of Light, took Rain of Arrows for Middle, and put Soul Fist and another Sustain in Adept’s deck. Lightbringer exhausted during Glacier but contributed another attack just before Adept’s 5-damage Soul Fist ended the fight. For fight two I chose Ursine over Baleful Spirit with Essence Collector to avoid the Curse on every enemy death or flip. Ursine still hit all three heroes repeatedly and exhausted Lightbringer. The combat record shows **5/0/5 HP** at that win, with **5/5/5** on the map after recovery. The party never reached simultaneous exhaustion in either win.
+
+**Campfire and Cessario.** Cessario was the only reachable third fight. I used the campfire on the map before entering, from **5/5/5 to 10/10/10 HP**. I swapped Tidecaller to Back so its Back-only attacks would be legal. Lightbringer and Tidecaller exhausted early, but one Caged Spirit died before it could flip and Adept stayed at 10 HP. Adept built Focus and Mana with cheap Sustains, hit the Eternal Warden for 13 with Soul Fist in round 5, and finished it in round 6. This run supports trying concentrated damage to outrun the Warden’s repeat healing. It does not isolate the effect of killing one Spirit.
+
+**Zenith.** I entered on **5/5/10 HP**. The opening turn hit the Cursed Pillar for 8 and the Heart for 13 by round 2, leaving the Pillar alive and two 40-HP Corruptors on the board. I switched to focus-fire on the front Corruptor. Lightbringer landed an 8-damage Heavy Bolt and Tidecaller applied Weak, but the Corruptor still had 19 HP before the final Ready. The other stayed at 40. Lightbringer swapped into Front in round 2, which put Adept in Middle before Adept exhausted. Both Corruptors accounted for 13 damage and two knockouts. The Heart finished Lightbringer for the final knockout in round 3.
+
+**Next experiment.** Before sending the final Ready in Zenith round 2, compare whole-party damage forecasts for each reachable rank assignment. Hold Move and defensive Energy for that decision when the party would otherwise lose its best attacker. If the opening hand can finish the Pillar, close out all 12 HP that turn. If it cannot, compare spending those actions on the Pillar with using them to establish damage, draw, or mitigation before the Corruptors appear. This run showed that a partially damaged Pillar and 21 damage to one Corruptor were insufficient.
