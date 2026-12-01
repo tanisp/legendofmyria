@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.97';
+import { patchNotes } from './patch-notes.js?v=1.98';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
 import { replayView } from './replay-view.js?v=1.93';
@@ -170,9 +170,9 @@ function sceneArt() {
 
 const heroPortrait = id => `<img src="${gamePath(`/assets/hero/${id}`)}" alt="">`;
 const button = (text, action, options = {}) => {
-  const { value, css = '', disabled = false, pressed, label, tooltip, nativeTitle, ariaDisabled, proceed, keyshortcuts=proceed?settings.proceedKey:undefined } = options;
+  const { value, css = '', disabled = false, pressed, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, keyshortcuts=proceed?settings.proceedKey:undefined } = options;
   return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
-    ${disabled ? 'disabled' : ''} ${ariaDisabled?'aria-disabled="true"':''} ${nativeTitle?`title="${escape(nativeTitle)}"`:''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
+    ${disabled ? 'disabled' : ''} ${ariaDisabled?'aria-disabled="true"':''} ${nativeTitle?`title="${escape(nativeTitle)}"`:''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${describedBy?`aria-describedby="${escape(describedBy)}"`:''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
 };
 function proceedButton(text,action,command,disabled=false) {
   const voting=usesReady(command);
@@ -1100,7 +1100,10 @@ function choiceOverlay(battle,handOptions,boardOptions) {
     const item=promptArt(battle,steps);
     if (item?.image.startsWith('/assets/token/')) {
       const name=label.charAt(0).toUpperCase()+label.slice(1);
-      return button(`${artImage(item)}<span>${escape(name)}</span>`,'effect',{value:index,css:'primary choice-action choice-token'});
+      const id=`choice-token-help-${index}`;
+      return button(`<img src="${escape(gamePath(item.image))}" alt="" draggable="false"><span>${escape(name)}</span>
+        <span id="${id}" class="choice-token-help" popover="manual" role="tooltip">${escape(tokenHelp(item.name))}</span>`,
+        'effect',{value:index,label:name,describedBy:id,css:'primary choice-action choice-token'});
     }
     if (item) return artButton(item,'effect',{value:index,label,css:'choice-art'});
     return button(escape(label),'effect',{value:index,css:'primary choice-action'});
@@ -2377,6 +2380,24 @@ for (const type of ['pointerover','focusin','pointerout','focusout']) root.addEv
   markThreatSources(next);
 });
 
+for (const type of ['pointerover','focusin','pointerout','focusout']) root.addEventListener(type,event=>{
+  const choice=event.target.closest('.choice-token');
+  if (!choice||event.pointerType==='touch'||choice.contains(event.relatedTarget)) return;
+  const entering=type==='pointerover'||type==='focusin';
+  if (type==='focusin'&&!choice.matches(':focus-visible')) return;
+  const next=entering?choice:root.querySelector(type==='pointerout'?'.choice-token:focus-visible':'.choice-token:hover');
+  const help=next?.querySelector('.choice-token-help');
+  const open=root.querySelector('.choice-token-help:popover-open');
+  if (open===help) return;
+  open?.hidePopover();
+  if (!help) return;
+  help.showPopover();
+  const anchor=next.getBoundingClientRect();
+  help.style.left=`${Math.max(8,Math.min(anchor.left+(anchor.width-help.offsetWidth)/2,innerWidth-help.offsetWidth-8))}px`;
+  const above=anchor.top-help.offsetHeight-6;
+  help.style.top=`${above>=8?above:Math.max(8,Math.min(anchor.bottom+6,innerHeight-help.offsetHeight-8))}px`;
+});
+
 function outsideDialog(event, dialog) {
   if (!(dialog instanceof HTMLDialogElement) || !dialog.open || event.target!==dialog) return false;
   const box = dialog.getBoundingClientRect();
@@ -2994,6 +3015,14 @@ document.addEventListener('keydown',event=>{
     event.preventDefault();
     closePartyPreview(Boolean(event.target.closest('#party-preview')));
     return;
+  }
+  if (key==='escape') {
+    const help=root.querySelector('.choice-token-help:popover-open');
+    if (help) {
+      event.preventDefault();
+      help.hidePopover();
+      return;
+    }
   }
   const previewControl=event.target.closest('#party-preview button, [data-act="party-preview"], .in-play-preview-trigger');
   if (previewControl&&['enter',' '].includes(key)) {

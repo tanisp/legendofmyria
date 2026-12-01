@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.98', notes:['Larger token art in combat choices. Hover or focus a choice to see the token’s name and rules.']},
   {version:'1.97', notes:['Token choices show the printed token art beside their labels.']},
   {version:'1.96', notes:[
     'Updated both faces of Shifter’s Cunning. The first Aggressive card played each turn draws one card on either face.'
