@@ -48,6 +48,19 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await outsider(path,undefined,403);
     const joined=await guest(path+'/join',{});
     assert.equal(joined.room.players.length,2);
+    const hover={kind:'hero',target:'crow',hero:'shifter',pointer:[500,200],offset:[200,300]};
+    await outsider(path+'/hover',hover,403);
+    await guest(path+'/hover',{...hover,pointer:[1001,0]},400);
+    await guest(path+'/hover',hover,204);
+    const lobbyPoll=path+`?revision=${joined.room.revision}&hover=`;
+    const firstPresence=(await host(lobbyPoll+'%5B%5D')).room;
+    assert.equal(firstPresence.revision,joined.room.revision);
+    assert.deepEqual(firstPresence.hovers,[{seat:1,...hover}]);
+    const presenceQuery=encodeURIComponent(JSON.stringify(firstPresence.hovers));
+    await host(lobbyPoll+presenceQuery,undefined,204);
+    const moved={...hover,kind:'mentor',pointer:[610,230]};
+    await guest(path+'/hover',moved,204);
+    assert.deepEqual((await host(lobbyPoll+presenceQuery)).room.hovers,[{seat:1,...moved}]);
     const post=async (client,operation,payload,code=200)=>{
       const latest=(await client(path)).room;
       return (await client(path+'/'+operation,{revision:latest.revision,...payload},code))?.room;
@@ -67,6 +80,12 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     room=await post(host,'start',{seed:'Myria 🐦'});
     await outsider(path+'/join',{},409);
     assert.equal(room.run.phase,'rewards');
+    assert.deepEqual(room.hovers,[]);
+    const rewardHover={...hover,kind:'reward',target:'0,2,virtue',hero:'crow'};
+    await guest(path+'/hover',rewardHover,204);
+    assert.deepEqual((await host(path)).room.hovers,[{seat:1,...rewardHover,hero:'shifter'}]);
+    await guest(path+'/hover',{target:null},204);
+    assert.deepEqual((await host(path)).room.hovers,[]);
     assert.deepEqual(room.run.party[1].deck,[]);
     const teammate=room.teammateViews[1];
     assert.ok(teammate.deck.length>0&&teammate.energy.length>0&&teammate.heroic.length>0);

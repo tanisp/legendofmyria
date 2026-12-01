@@ -302,7 +302,43 @@ export function createOnlineService({directory,origin,developers='',developerPas
     return Object.hasOwn(heroes,player.mentor)&&
       room.seats.every(other=>other.id!==player.mentor&&(other===player||other.mentor!==player.mentor));
   }
-  function answer(login,room=null) {
+  const hoverFile=(room,member)=>resolve(directory,`hover-${room.id}-${digest(member)}.json`);
+  function presenceScope(room) {
+    if (room.seats.length<2) return null;
+    if (!room.run) return 'lobby';
+    return room.run.phase==='rewards'?`rewards:${room.run.depth}:${room.run.reward.locked}`:null;
+  }
+  function hoverScope(room,kind,target) {
+    if (room.seats.length<2 || typeof target!=='string') return null;
+    if (!room.run) return (kind==='hero'||kind==='mentor'&&room.seats.length===2)&&Object.hasOwn(heroes,target)?'lobby':null;
+    const {phase,depth,reward}=room.run;
+    if (phase!=='rewards') return null;
+    const pair=/^([01]),([0-5]),(ability|virtue)$/.exec(target);
+    if (kind==='reward'&&!reward.locked&&pair) {
+      const entry=reward.rows[pair[1]][pair[2]];
+      return `${depth}:${entry.card.id}:${entry.virtue}`;
+    }
+    if (kind==='add'&&reward.locked&&/^[0-5]$/.test(target)&&reward.add?.[target]) {
+      return `${depth}:${reward.add[target].id}`;
+    }
+    return null;
+  }
+  function roomHovers(room) {
+    const phase=presenceScope(room);
+    if (!phase) return [];
+    const now=Date.now();
+    return room.seats.flatMap((player,seat)=>{
+      let entry;
+      try { entry=JSON.parse(readFileSync(hoverFile(room,player.user),'utf8')); }
+      catch { return []; }
+      if (entry?.phase!==phase||entry.expires<=now) return [];
+      const hover=hoverScope(room,entry.kind,entry.target)===entry.scope&&entry.scope;
+      const hero=room.run?.party[seat]?.id??entry.hero??player.id;
+      return hover||entry.pointer?[{seat,kind:hover?entry.kind:null,target:hover?entry.target:null,
+        pointer:entry.pointer,offset:hover?entry.offset:null,hero:hero??null}]:[];
+    });
+  }
+  function answer(login,room=null,hovers=room?roomHovers(room):[]) {
     const {user}=login, developer=isDeveloper(login);
     const seat=room?.seats.findIndex(player=>player.user===user);
     const hosted=login.guest?null:hostLobby(user);
@@ -316,7 +352,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,travelProposal:room.travelProposal??null,
-        ping:room.ping,undoAvailable:developer&&Boolean(room.previous),teammateViews:teammateViews(room.run,seat),
+        ping:room.ping,hovers,undoAvailable:developer&&Boolean(room.previous),teammateViews:teammateViews(room.run,seat),
         players:room.seats.map(player=>{
           const {user:owner,username,...visible}=player;
           const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?
@@ -539,7 +575,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           commit();
           return send(hosted?200:201,answer(login,room));
         }
-        const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|close|action|ping)$/.exec(path);
+        const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|close|action|ping|hover)$/.exec(path);
         check(match,404,'Room endpoint not found.');
         const [,id,operation]=match;
         let member=login??guestSession(request);
@@ -565,6 +601,24 @@ export function createOnlineService({directory,origin,developers='',developerPas
           room.seats.push(player);
         } else {
           check(seat!==-1,403,'Join the room first.');
+          if (operation==='hover') {
+            const file=hoverFile(room,member.user);
+            const {target,kind,pointer=null,offset=null,hero=null}=payload;
+            if (target===null&&pointer===null) {
+              if (existsSync(file)) unlinkSync(file);
+            } else {
+              const phase=presenceScope(room);
+              const scope=hoverScope(room,kind,target);
+              check(phase&&(target===null||scope),400,'Choose a visible hero or reward to preview.');
+              const point=value=>value===null||Array.isArray(value)&&value.length===2&&
+                value.every(coordinate=>Number.isInteger(coordinate)&&coordinate>=0&&coordinate<=1000);
+              check(point(pointer)&&point(offset),400,'Invalid cursor position.');
+              check(hero===null||typeof hero==='string'&&Object.hasOwn(heroes,hero),400,'Choose an available hero.');
+              writeFileSync(file+'.new',JSON.stringify({kind,target,pointer,offset,hero,phase,scope,expires:Date.now()+5500}),{mode:0o600});
+              renameSync(file+'.new',file);
+            }
+            return response.writeHead(204).end();
+          }
           check(payload.revision===room.revision,409,'The room has updated. Try that action again.');
           if (operation==='ping') {
             check(!room.ping||room.ping.seat!==seat||Date.now()-room.ping.at>=500,429,'Wait a moment before pinging again.');
@@ -584,6 +638,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
           if (operation==='leave') {
             check(seat!==0,403,'The host can close the lobby.');
             check(!room.run,409,'This adventure has already started.');
+            const hover=hoverFile(room,member.user);
+            if (existsSync(hover)) unlinkSync(hover);
             room.seats.splice(seat,1);
             room.revision++;
             commit();
@@ -660,9 +716,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(room,404,'That invite room could not be found.');
       check(room.seats.some(player=>player.user===member.user),403,'Join the room first.');
       check(!isClosed(room),410,'The host closed this lobby.');
+      const hovers=roomHovers(room);
       if (url.searchParams.get('revision')===String(room.revision)&&
-        (!url.searchParams.has('ping')||url.searchParams.get('ping')===String(room.ping?.id??0))) return response.writeHead(204).end();
-      return send(200,answer(member,room));
+        (!url.searchParams.has('ping')||url.searchParams.get('ping')===String(room.ping?.id??0))&&
+        (!url.searchParams.has('hover')||url.searchParams.get('hover')===JSON.stringify(hovers))) return response.writeHead(204).end();
+      return send(200,answer(member,room,hovers));
     } catch (error) {
       if (error.status) return send(error.status,{error:error.message});
       console.error('Myria online request failed',error);

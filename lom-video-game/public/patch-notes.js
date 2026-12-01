@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.107', notes:['Online teammates see live, hero-colored cursors and names on hovered heroes, second Heroic Energy in two-player lobbies, and shared Rewards cards and Virtues.','Rewards enlargement stays on the draft board and no longer appears while resolving Virtues.','Outside Rewards, cards enlarge to 200% on hover after 0.5 seconds. Settings lets you change the delay or turn it off.','Travel confirmations show larger enemy cards in a panel next to the hex, sized to the lineup.','The selected hero’s portrait stays as the backdrop during Map and Combat.']},
   {version:'1.106', notes:['Rewards cards enlarge to 180% on hover when there’s room on screen.']},
   {version:'1.105', notes:['Summoned enemies materialize in their battlefield slots. The Graveyard uses the same entrance for returning enemies.']},
   {version:'1.104', notes:['On desktop, pin the Adventure Log to the right. Hide or restore it with the toolbar, or pop it back out as a dialog.','Log entries group a card’s effects and show damage, healing, and before-and-after HP.','Hits show larger damage numbers, and heroes briefly flash red when hit.']},

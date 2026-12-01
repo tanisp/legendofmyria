@@ -2,8 +2,8 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.106';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.107';
+import { patchNotes } from './patch-notes.js?v=1.107';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.104';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
@@ -62,7 +62,7 @@ const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Ta
 const minPreviewSize = 80;
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,...preferences} = savedSettings;
-let settings = { scale:100, previewSize:130, motion:true, ...defaultKeys, ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
+let settings = { scale:100, previewSize:130, cardHoverDelay:500, motion:true, ...defaultKeys, ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
 settings.previewSize = Math.max(minPreviewSize, settings.previewSize);
 if (settings.proceedKey===settings.undoKey) Object.assign(settings,defaultKeys);
 if ([settings.proceedKey,settings.undoKey].includes(settings.cycleHeroKey)) {
@@ -157,22 +157,6 @@ function escape(text) {
   return String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
-const regionArt = {
-  battlegrounds:'/art/battlegrounds.jpg', manor:'/art/manor.jpg', underworld:'/art/underworld.jpg',
-  crater:'/art/crater.jpg', zenith:'/art/zenith.jpg'
-};
-
-function sceneArt() {
-  if (screen==='run') {
-    if (['combat','map'].includes(state.phase) || panel==='map-view') {
-      const region = encounters[state.node?.encounter]?.region;
-      return regionArt[region] ?? regionArt.zenith;
-    }
-    return `/assets/hero/${state.party[displayedHero()].id}`;
-  }
-  return screen==='setup' && setup[setupSeat] ? `/assets/hero/${setup[setupSeat].id}` : regionArt.zenith;
-}
-
 const heroPortrait = id => `<img src="${gamePath(`/assets/hero/${id}`)}" alt="">`;
 const button = (text, action, options = {}) => {
   const { value, css = '', disabled = false, pressed, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, keyshortcuts=proceed?settings.proceedKey:undefined } = options;
@@ -289,7 +273,7 @@ const difficultyRules = [
 function lobbyRoster(room) {
   return `<div class="lobby-roster">
     <strong aria-label="${room.players.length} players joined">${room.players.length} / 6</strong>
-    <ul aria-label="Lobby players">${room.players.map((player,index)=>`<li>
+    <ul aria-label="Lobby players">${room.players.map((player,index)=>`<li data-hover-player="${index}">
       <b>${escape(player.user)}${index===0?' · Host':''}</b>
       <small>${player.id?escape(heroes[player.id].name)+' · ':''}${player.confirmed?'Ready':'Choosing'}</small>
     </li>`).join('')}</ul>
@@ -307,6 +291,114 @@ function setupFaces(heading, faces, style, energy = false) {
 function mentorChoices(seat) {
   const reserved = setup.flatMap((entry,index)=>entry?[entry.id,...(index===seat?[]:[entry.mentor])]:[]);
   return Object.keys(heroes).filter(id=>!reserved.includes(id));
+}
+
+function sharedHoverTarget(node) {
+  if (!(node instanceof Element)) return null;
+  const choice=node.closest('.lobby-setup [data-act="hero"], .lobby-setup [data-act="choose-mentor"]');
+  if (choice&&!choice.disabled) return {kind:choice.dataset.act==='hero'?'hero':'mentor',target:choice.dataset.val,element:choice};
+  const face=node.closest('.rewards .board-reward img');
+  if (face) return {kind:'reward',target:face.closest('button').dataset.val+','+
+    (face.classList.contains('pair-virtue')?'virtue':'ability'),element:face};
+  const add=node.closest('.reward-add-cards [data-act="resolve"]');
+  return add?{kind:'add',target:add.dataset.val,element:add}:null;
+}
+
+function paintSharedHovers() {
+  root.querySelectorAll('.shared-hover-names,.shared-hover-detail').forEach(label=>label.remove());
+  const room=online.room;
+  const field=hoverAvailable()?root.querySelector('main'):null;
+  const cursors=new Map([...root.querySelectorAll('[data-shared-cursor]')].map(cursor=>[Number(cursor.dataset.sharedCursor),cursor]));
+  const bounds=field?.getBoundingClientRect();
+  for (const {seat,kind,target,pointer,offset,hero} of field?room.hovers??[]:[]) {
+    if (seat===room.seat||!room.players[seat]) continue;
+    const name=room.players[seat].user;
+    const [row,col,face]=(target??'').split(',');
+    const selector=kind==='hero'||kind==='mentor'
+      ? `.lobby-setup [data-act="${kind==='hero'?'hero':'choose-mentor'}"][data-val="${CSS.escape(target)}"]`
+      : kind==='reward'
+        ? `.rewards .board-reward[data-val="${CSS.escape(row+','+col)}"]`
+        : kind==='add'?`.reward-add-cards [data-act="resolve"][data-val="${CSS.escape(target)}"]`:null;
+    const card=selector?root.querySelector(selector):null;
+    if (pointer) {
+      const anchor=(face?card?.querySelector('.pair-'+face):card)?.getBoundingClientRect();
+      const point=anchor&&offset?offset:pointer;
+      const area=anchor&&offset?anchor:bounds;
+      const x=area.left+area.width*point[0]/1000;
+      const y=area.top+area.height*point[1]/1000;
+      if (x>=0&&x<innerWidth&&y>=0&&y<innerHeight) {
+        let cursor=cursors.get(seat);
+        if (!cursor) {
+          cursor=document.createElement('span');
+          cursor.className='shared-cursor';
+          cursor.dataset.sharedCursor=seat;
+          cursor.setAttribute('aria-hidden','true');
+          cursor.append(document.createElement('span'));
+          root.append(cursor);
+        }
+        cursors.delete(seat);
+        cursor.firstElementChild.textContent=name;
+        cursor.style.setProperty('--cursor-color',heroColors[hero??(kind==='hero'?target:'')]??'var(--accent-light)');
+        cursor.classList.toggle('cursor-name-left',x>innerWidth-125);
+        cursor.classList.toggle('cursor-name-up',y>innerHeight-34);
+        cursor.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
+      }
+    }
+    if (card) {
+      const badgeClass='hover-'+(face??kind);
+      let names=card.querySelector('.shared-hover-names.'+badgeClass);
+      if (!names) {
+        names=document.createElement('span');
+        names.className='shared-hover-names '+badgeClass;
+        card.append(names);
+      }
+      const badge=document.createElement('span');
+      badge.className='shared-hover-name';
+      badge.textContent=name;
+      names.append(badge);
+      names.title=names.children.length===1?name:[...names.children].map(item=>item.textContent).join(', ');
+    } else {
+      const label=kind==='mentor'?heroes[target]?.energyName:kind==='add'?cards[room.run?.reward?.add?.[target]?.id]?.name:null;
+      const player=root.querySelector(`[data-hover-player="${seat}"], [data-party-hero="${seat}"]`);
+      if (!label||!player) continue;
+      const detail=document.createElement('small');
+      detail.className='shared-hover-detail';
+      detail.textContent='Previewing '+label;
+      (player.querySelector('.party-pill span')??player).append(detail);
+    }
+  }
+  for (const cursor of cursors.values()) cursor.remove();
+}
+
+let currentSharedHover=null, hoverPosting=false, sharedHoverTimer, lastHoverSent=0;
+const hoverAvailable = () => online.room?.players.length>1&&
+  (screen==='setup'&&!online.room.run||screen==='run'&&state.phase==='rewards');
+async function publishSharedHover(roomId) {
+  if (hoverPosting||online.room?.id!==roomId) return;
+  const hover=currentSharedHover;
+  hoverPosting=true;
+  lastHoverSent=performance.now();
+  try { await onlineRequest(`rooms/${roomId}/hover`,hover??{target:null}); }
+  catch {}
+  finally {
+    hoverPosting=false;
+    const id=online.room?.id;
+    if (id&&(id===roomId?hover!==currentSharedHover:Boolean(currentSharedHover))) queueSharedHover(id);
+    else if (hover&&id===roomId&&hoverAvailable()) sharedHoverTimer=setTimeout(()=>publishSharedHover(id),2200);
+  }
+}
+function queueSharedHover(id) {
+  clearTimeout(sharedHoverTimer);
+  if (hoverPosting) return;
+  sharedHoverTimer=setTimeout(()=>publishSharedHover(id),Math.max(0,350-(performance.now()-lastHoverSent)));
+}
+function setSharedHover(target,pointer=null,offset=null) {
+  const hero=screen==='setup'?setup[setupSeat]?.id:null;
+  const next=target||pointer?{kind:target?.kind??null,target:target?.target??null,pointer,offset,hero:hero??null}:null;
+  if (JSON.stringify(next)===JSON.stringify(currentSharedHover)) return;
+  currentSharedHover=next;
+  clearTimeout(sharedHoverTimer);
+  if (online.room) queueSharedHover(online.room.id);
 }
 
 function setupScreen() {
@@ -1656,6 +1748,10 @@ function dialog() {
     title = 'Settings';
     body = `<label class="setting">Text size <select data-setting="scale"><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
       <label class="setting">Card preview size <span class="preview-size-setting"><input type="range" data-setting="previewSize" min="${minPreviewSize}" max="180" step="10" value="${settings.previewSize}"><output>${settings.previewSize}%</output></span></label>
+      <label class="setting">Card hover delay (outside Rewards) <select data-setting="cardHoverDelay">
+        <option value="0" ${settings.cardHoverDelay===0?'selected':''}>Off</option>
+        ${Array.from({length:20},(_,i)=>(i+1)*100).map(delay=>`<option value="${delay}" ${settings.cardHoverDelay===delay?'selected':''}>${(delay/1000).toFixed(1)} seconds</option>`).join('')}
+      </select></label>
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
@@ -1699,13 +1795,16 @@ function dialog() {
     title = `Travel to ${escape(encounters[node.encounter].name)}?`;
     panelClass = 'large-dialog travel-panel';
     const lineup=[...new Set(startingEnemies(node))];
+    panelStyle = ` style="--travel-enemy-count:${lineup.length}"`;
     body = `<div class="travel-confirmation">
-      <div class="map-hex travel-hex">${mapHexFaces(node,true)}</div>
+      <div class="travel-destination">
+        <div class="map-hex travel-hex">${mapHexFaces(node,true)}</div>
+        ${proceedButton('Travel '+more,'travel',{type:'travel',id:node.id})}
+      </div>
       <section class="travel-lineup" aria-label="Starting enemies">
         <h3>Starting Enemies</h3>
         <div class="travel-enemies">${lineup.map(kind=>artButton(enemyArt(kind),'deck-card')).join('')}</div>
       </section>
-      ${proceedButton('Travel '+more,'travel',{type:'travel',id:node.id})}
     </div>`;
   } else if (panel === 'log') {
     title = 'Adventure Log';
@@ -1722,7 +1821,7 @@ function dialog() {
 }
 
 function render(options = {}) {
-  clearRewardHover();
+  clearCardHover();
   if (resultTransition&&!options.revealResult) {
     if (screen==='run'&&terminalRun(state)) return;
     stopCombatMotion();
@@ -1795,8 +1894,9 @@ function render(options = {}) {
   const lastResource = focused?.closest('[data-resource-card]')?.dataset.resourceCard;
   document.documentElement.style.fontSize = settings.scale + '%';
   document.documentElement.classList.toggle('no-motion', !settings.motion);
-  root.style.setProperty('--scene', `url(${gamePath(sceneArt())})`);
   const heroId=screen==='run'?state.party[displayedHero()]?.id:screen==='setup'?setup[setupSeat]?.id:null;
+  const backdrop=heroId?`/assets/hero/${heroId}`:'/art/zenith.jpg';
+  root.style.setProperty('--scene', `url(${gamePath(backdrop)})`);
   root.toggleAttribute('data-hero-theme',Boolean(heroId));
   if (heroId) root.style.setProperty('--hero-color',heroColors[heroId]);
   else root.style.removeProperty('--hero-color');
@@ -1824,6 +1924,8 @@ function render(options = {}) {
   if (popupLayer && !panel) popupLayer.innerHTML = popupMarkup();
   if (!panel) paintBoardEvents();
   paintPing();
+  paintSharedHovers();
+  if (panel||!hoverAvailable()) setSharedHover(null,null);
   const table=root.querySelector('[data-tabletop]');
   if(table) {
     if(table.dataset.tabletop===previousTable?.dataset.tabletop)table.scrollLeft=previousScroll;
@@ -2275,41 +2377,65 @@ function positionCardPreview(preview) {
 }
 
 const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
-let rewardHoverTimer, rewardHoverFace;
-function clearRewardHover() {
-  clearTimeout(rewardHoverTimer);
-  rewardHoverFace?.remove();
-  rewardHoverFace=null;
+const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-location button, .intention-card';
+let hoverCard, cardHoverTimer, cardHoverPreview;
+function clearCardHover() {
+  clearTimeout(cardHoverTimer);
+  cardHoverPreview?.remove();
+  hoverCard=cardHoverPreview=null;
+}
+function showHoverCard(card, control, magnification, draft) {
+  const {left,top,width,height}=card.getBoundingClientRect();
+  if (!width||!height||!card.naturalWidth) return;
+  const ratio=card.naturalWidth/card.naturalHeight;
+  const baseWidth=draft?width:Math.min(card.offsetWidth,card.offsetHeight*ratio);
+  const sizeX=Math.min(baseWidth*magnification,innerWidth-12,(innerHeight-12)*ratio);
+  const sizeY=sizeX/ratio;
+  const x=Math.max(6,Math.min(left+(width-sizeX)/2,innerWidth-sizeX-6));
+  const y=Math.max(6,Math.min(draft?top+(height-sizeY)/2:top+height-sizeY,innerHeight-sizeY-6));
+  const face=document.createElement('div');
+  face.className='hover-card-face'+(draft?' reward-hover-face':'')+(settings.motion?' reward-hover-motion':'');
+  face.setAttribute('aria-hidden','true');
+  face.setAttribute('popover','manual');
+  const image=document.createElement('img');
+  image.alt='';
+  image.src=card.currentSrc||card.src;
+  face.append(image);
+  const cost=control?.querySelector('.discounted-cost');
+  if (cost) face.append(cost.cloneNode(true));
+  Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
+  face.style.setProperty('--hover-start',Math.min(1,baseWidth/sizeX));
+  cardHoverPreview=face;
+  root.append(face);
+  face.showPopover();
 }
 root.addEventListener('pointerover',event=>{
-  const card=event.target.closest(rewardHoverSelector);
-  if (!card||event.pointerType==='touch'||panel||activeDrag||root.querySelector('#card-preview:popover-open')) return;
-  clearRewardHover();
-  rewardHoverTimer=setTimeout(()=>{
-    if (!card.isConnected||!card.matches(':hover')||activeDrag) return;
-    const {left,top,width,height}=card.getBoundingClientRect();
-    if (!width||!height) return;
-    const scale=Math.min(1.8,(innerWidth-12)/width,(innerHeight-12)/height);
-    const sizeX=width*scale,sizeY=height*scale;
-    const x=Math.max(6,Math.min(left+(width-sizeX)/2,innerWidth-sizeX-6));
-    const y=Math.max(6,Math.min(top+(height-sizeY)/2,innerHeight-sizeY-6));
-    const art=card.closest('.virtue-option')?.querySelector('.virtue-upgrade-face')??card;
-    const face=document.createElement('img');
-    face.className='reward-hover-face'+(settings.motion?' reward-hover-motion':'');
-    face.alt='';
-    face.src=art.currentSrc||art.src;
-    face.setAttribute('aria-hidden','true');
-    Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
-    face.style.setProperty('--hover-start',1/scale);
-    rewardHoverFace=face;
-    root.append(face);
-  },100);
+  if (event.pointerType==='touch'||activeDrag||root.querySelector('#card-preview:popover-open')) return;
+  const rewards=screen==='run'&&state.phase==='rewards';
+  const draft=rewards&&!state.reward?.locked&&!panel;
+  if (rewards&&!draft) return;
+  const delay=draft?100:settings.cardHoverDelay;
+  if (!delay) return;
+  const control=event.target.closest(cardHoverControls);
+  const card=draft?event.target.closest(rewardHoverSelector):
+    control?.querySelector('.enemy-card-art, img');
+  const anchor=draft?card:control;
+  if (!card||hoverCard===anchor) return;
+  clearCardHover();
+  hoverCard=anchor;
+  cardHoverTimer=setTimeout(()=>{
+    if (anchor.isConnected&&anchor.matches(':hover')&&!activeDrag&&!root.querySelector('#card-preview:popover-open')) {
+      showHoverCard(card,control,draft?1.8:2,draft);
+    }
+  },delay);
 });
 root.addEventListener('pointerout',event=>{
-  if (event.target.closest(rewardHoverSelector)) clearRewardHover();
+  if (hoverCard?.contains(event.target)&&!hoverCard.contains(event.relatedTarget)) clearCardHover();
 });
-root.addEventListener('pointerdown',clearRewardHover,true);
-root.addEventListener('scroll',clearRewardHover,true);
+root.addEventListener('pointerdown',clearCardHover,true);
+root.addEventListener('scroll',clearCardHover,true);
+window.addEventListener('resize',clearCardHover);
+window.addEventListener('blur',clearCardHover);
 
 function showLogPreview(section,y) {
   const preview=section.querySelector('.log-section-preview');
@@ -2352,6 +2478,7 @@ function displayCardPreview(item) {
   positionCardPreview(preview);
 }
 function showCardPreview(control,path) {
+  clearCardHover();
   previewOrigin={control,path:gamePath(path)};
   document.getSelection()?.removeAllRanges();
   displayCardPreview(previewOrigin);
@@ -3427,6 +3554,40 @@ root.addEventListener('cancel', event => {
   closePanel();
 }, true);
 document.addEventListener('visibilitychange',syncRunClock);
+function sharePointer(event) {
+  if (!hoverAvailable()||panel||event.pointerType==='touch') return;
+  const field=root.querySelector('main');
+  const point=element=>{
+    if (!element) return null;
+    const box=element.getBoundingClientRect();
+    if(!box.width||!box.height) return null;
+    const normalize=(value,min,size)=>Math.round(Math.max(0,Math.min(1,(value-min)/size))*1000);
+    return [normalize(event.clientX,box.left,box.width),normalize(event.clientY,box.top,box.height)];
+  };
+  const target=sharedHoverTarget(event.target);
+  setSharedHover(target,field?.contains(event.target)?point(field):null,point(target?.element));
+}
+root.addEventListener('pointermove',sharePointer);
+root.addEventListener('pointerover',sharePointer);
+root.addEventListener('pointerout',event=>{
+  if (!root.querySelector('main')?.contains(event.relatedTarget)) setSharedHover(null);
+});
+root.addEventListener('focusin',event=>{
+  const card=sharedHoverTarget(event.target);
+  if (card&&hoverAvailable()&&!panel&&event.target.matches(':focus-visible')) setSharedHover(card);
+});
+root.addEventListener('focusout',event=>{
+  if (!currentSharedHover?.pointer&&sharedHoverTarget(event.target)) setSharedHover(null);
+});
+window.addEventListener('blur',()=>setSharedHover(null));
+function repositionSharedCursors() {
+  if (online.room?.hovers?.length) paintSharedHovers();
+}
+root.addEventListener('scroll',repositionSharedCursors,true);
+window.addEventListener('resize',repositionSharedCursors);
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) setSharedHover(null);
+});
 window.addEventListener('blur',syncRunClock);
 window.addEventListener('focus',syncRunClock);
 window.addEventListener('pagehide',()=>{
@@ -3438,6 +3599,7 @@ let roomPollTimer;
 function leaveRoomView() {
   pauseRunClock();
   if (inRoom()) persist();
+  setSharedHover(null,null);
   delete online.room;
   spectatedHero=null;
   clearTimeout(roomPollTimer);
@@ -3483,9 +3645,12 @@ function receiveRoom(snapshot,{force=false}={}) {
   const newPing=room.ping&&room.ping.id!==old?.ping?.id&&Date.now()-room.ping.at<5000;
   if (!force&&old?.id===room.id&&old.revision===room.revision) {
     online.room=room;
+    if (hoverAvailable()) paintSharedHovers();
     if (newPing&&room.run) showPing(room.ping);
     return;
   }
+  if (old?.id!==room.id||phase!==room.run?.phase||old?.run?.depth!==room.run?.depth||
+      old?.run?.reward?.locked!==room.run?.reward?.locked) setSharedHover(null,null);
   online.room=room;
   online.invite='';
   const url=new URL(location.href);
@@ -3555,7 +3720,8 @@ function scheduleRoomPoll() {
     const {id,revision}=online.room;
     try {
       if (!online.busy&&document.visibilityState==='visible') {
-        const snapshot=await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}`);
+        const hover=hoverAvailable()?'&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
+        const snapshot=await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}`);
         if (snapshot&&online.room?.id===id&&!online.busy) receiveRoom(snapshot);
       }
     } catch (problem) {
@@ -3573,7 +3739,7 @@ function scheduleRoomPoll() {
     } finally {
       scheduleRoomPoll();
     }
-  },2000);
+  },hoverAvailable()?750:2000);
 }
 
 async function onlineOperation(task,{preserve=false}={}) {

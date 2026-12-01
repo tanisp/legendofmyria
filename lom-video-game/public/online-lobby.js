@@ -4,7 +4,8 @@ export async function onlineRequest(path, data) {
   if (data!==undefined) Object.assign(options,{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
   });
-  if (path==='history'||path.startsWith('history?')||path==='session'&&data===undefined) options.signal=AbortSignal.timeout(12000);
+  if (path.endsWith('/hover')) options.signal=AbortSignal.timeout(4000);
+  else if (path==='history'||path.startsWith('history?')||path==='session'&&data===undefined) options.signal=AbortSignal.timeout(12000);
   const response=await fetch(url,options);
   if (response.status===204) return null;
   if (!response.headers.get('content-type')?.includes('application/json')) {
