@@ -15,7 +15,7 @@ const identifier = value => text(value) && /^[a-zA-Z0-9_+ .-]{1,100}$/.test(valu
   !Object.hasOwn(Object.prototype,value) && value!=='prototype';
 const ids = value => list(value,identifier);
 const counts = value => object(value) && Object.entries(value).every(([key,value])=>identifier(key)&&number(value));
-const cardRef = value => object(value) && ['card','energy'].includes(value.type) && identifier(value.id);
+const cardRef = value => object(value) && ['card','energy','heroic'].includes(value.type) && identifier(value.id);
 const deck = value => object(value) && fields(value,['cards','energy','heroic'],ids);
 const use = value => object(value) && identifier(value.id) &&
   fields(value,['seat','played','replayed','activated','energy','damage','kills','dealt','triggered','lost'],number);

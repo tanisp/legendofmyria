@@ -227,6 +227,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const offline=createRun([{id:'adept',mentor:'shifter',rank:0}],123);
     startReplay(offline);
     const offlineRun=summarizeRun(offline,'offline','abandoned');
+    offlineRun.detail.virtues.push({seat:0,name:'Improve',before:{type:'heroic',id:'adept'},
+      after:{type:'heroic',id:'adept',upgraded:true}});
     const owner='player:test-guest';
     await host('/history',{owner,run:offlineRun},403);
     await client()('/history',{owner,run:offlineRun},401);
