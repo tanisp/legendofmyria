@@ -22,7 +22,8 @@ export const cardLogActive = state => activeLogCard.has(state);
 export function withCardLog(state,id,context,operation) {
   if (!(context?.card||context?.relic||context?.heroic)) return operation();
   const previous=activeLogCard.get(state);
-  activeLogCard.set(state,{id,name:effectSource(context)});
+  const art=context.card?abilityArt(context.card):energyArt(context.relic??context.heroic);
+  activeLogCard.set(state,{id,name:effectSource(context),art});
   try { return operation(); }
   finally {
     if (previous) activeLogCard.set(state,previous);
@@ -34,9 +35,10 @@ export function logLine(state,line) {
   if (card) (state.logCardAt??={})[state.log.length]=card;
   state.log.unshift(line);
 }
-export function visual(state, label, art, kind = 'action', anchor) {
+export function visual(state, label, art, kind = 'action', anchor, publicLogArt = null) {
   state.visualSerial = (state.visualSerial ?? 0) + 1;
   if (state.log[0]?.replace(/\.$/,'')!==label) logLine(state,label+'.');
+  if (publicLogArt) (state.logArtAt??={})[state.log.length-1]=publicLogArt.filter(Boolean);
   (state.visualEvents ??= []).push({
     id:state.visualSerial, phase:state.phase, logIndex:state.log.length-1, label, art:art.filter(Boolean), kind, ...(anchor?{anchor}:{})
   });

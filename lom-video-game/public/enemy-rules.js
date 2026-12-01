@@ -1,5 +1,5 @@
 import { enemies } from './content.js?v=1.79';
-import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=1.104';
+import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=1.109';
 import { recordEnemy } from './run-stats.js?v=1.69';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);

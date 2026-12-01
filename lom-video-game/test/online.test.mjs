@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createOnlineService } from '../online.mjs';
-import { rewardOptions, availableNodes, createRun } from '../public/engine.js';
+import { rewardOptions, availableNodes, createRun, combatTargets, describeCard } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { startReplay } from '../public/run-replay.js';
 
@@ -103,9 +103,20 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(room.run.route[0][0].encounter,undefined);
     assert.equal(room.run.party[1].deck.length,0);
     // Sending another actor's index still acts on the authenticated seat.
-    await act(guest,{type:'pick',hero:0,row:0,col:1});
+    const draftSnapshot=(await host(path)).room;
+    const initialPick=(player,col,hero)=> {
+      const run=draftSnapshot.run;
+      const {card,virtue}=run.reward.rows[0][col];
+      const stage={startedAt:run.startedAt,phase:'rewards',depth:run.depth,node:null,round:null,locked:false,
+        pair:[card.id,card.hit,virtue].join('/')};
+      return player(path+'/action',{revision:draftSnapshot.revision,stage,command:{type:'pick',hero,row:0,col}});
+    };
+    const [firstPick,secondPick]=await Promise.all([initialPick(guest,1,0),initialPick(host,0,0)]);
+    assert.equal(firstPick.room.stack.last.seat,1);
+    assert.equal(secondPick.room.stack.last.seat,0);
+    assert.ok(firstPick.room.stack.last.image);
     await act(guest,{type:'pick',row:1,col:1});
-    room=await act(host,{type:'pick',row:0,col:0});
+    room=(await host(path)).room;
     const obsolete=room.revision;
     room=await act(host,{type:'pick',row:1,col:0});
     assert.deepEqual(room.run.reward.picks,[[0,0],[1,1]]);
@@ -187,30 +198,80 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const key=run.nextKey++;
     run.combat.heroes[0].hand.push({key,id:'dash'});
     run.combat.heroes[0].floating=3;
+    const enhancement={id:'CW01',key:run.nextKey++,ready:true};
+    run.combat.heroes[0].played.push(enhancement);
+    const guestActor=run.combat.heroes[1];
+    const strikes=Array.from({length:2},()=>({key:run.nextKey++,id:'strike'}));
+    guestActor.hand.push(...strikes);
+    guestActor.floating=5;
+    guestActor.tokens={};
+    const legalTargets=combatTargets(run,1,describeCard(strikes[0]),'strike');
+    const foe=run.combat.enemies.find(enemy=>legalTargets.includes(enemy.id));
+    assert.ok(foe&&run.combat.enemies.filter(enemy=>enemy.hp>0).length>=2);
+    foe.hp=1;
+    foe.tokens={};
     await writeFile(storage,JSON.stringify(stored));
     service=createOnlineService({directory,developers:'test-dev'});
     const turn={startedAt:run.startedAt,node:run.node.id,round:run.combat.round};
     const submit=(player,revision,command,combat=turn,code=200)=>
       player(path+'/action',{revision,command,combat},code);
     const initial=(await host(path)).room;
+    const preselection=(await submit(host,initial.revision,{type:'enhancement',key:enhancement.key})).room;
+    assert.ok(preselection.run.combat.planId);
+    assert.equal(preselection.run.combat.heroes[0].played.find(card=>card.key===enhancement.key).ready,true);
+    const observing=(await guest(path)).room;
+    assert.equal(observing.run.combat.planId,undefined);
+    assert.equal(observing.stack.active,null);
+    assert.equal(observing.resolvingEffect,null);
+    await submit(host,preselection.revision,{type:'cancel-card',plan:preselection.run.combat.planId},
+      {...turn,revision:preselection.run.revision});
+    let prepared=(await submit(host,initial.revision,{type:'enhancement',key:enhancement.key})).room;
+    for (let step=0;prepared.run.combat.planId;step++) {
+      assert.ok(step<3,'Preselection finishes in a bounded number of choices');
+      assert.equal((await guest(path)).room.stack.active,null);
+      prepared=(await submit(host,prepared.revision,{type:'choose-effect',plan:prepared.run.combat.planId,option:0},
+        {...turn,revision:prepared.run.revision})).room;
+    }
+    assert.equal(prepared.run.combat.heroes[0].played.find(card=>card.key===enhancement.key).ready,false);
+    assert.equal(prepared.stack.last.name,'Creeping Darkness');
     let choosing=(await submit(host,initial.revision,{type:'play',key,target:null})).room;
     assert.ok(choosing.run.combat.prompt);
+    assert.equal(choosing.stack.active.name,'Dash');
+    assert.equal(choosing.stack.active.seat,0);
+    assert.ok(choosing.stack.active.image);
+    assert.equal((await guest(path)).room.resolvingEffect.name,'Dash');
     const guestEnergy=choosing.run.combat.heroes[1].floating;
+    const hostEnergy=choosing.run.combat.heroes[0].floating;
     const activate={type:'activate-energy'};
-    const queued=(await submit(guest,initial.revision,activate)).room;
-    assert.equal(queued.queuedActions,1);
-    assert.equal(queued.run.combat.heroes[1].floating,guestEnergy);
-    assert.equal((await host(path)).room.queuedActions,0);
-    const ownQueued=(await submit(host,choosing.revision,activate)).room;
-    assert.equal(ownQueued.queuedActions,1);
+    const activated=(await submit(guest,initial.revision,activate)).room;
+    assert.equal(activated.queuedActions,0);
+    assert.ok(activated.run.combat.heroes[1].floating>guestEnergy);
+    assert.deepEqual(activated.stack.queued,[]);
+    const ownActivation=(await submit(host,choosing.revision,activate)).room;
+    assert.equal(ownActivation.queuedActions,0);
+    assert.ok(ownActivation.run.combat.heroes[0].floating>hostEnergy);
+    for (const strike of strikes) await submit(guest,initial.revision,{type:'play',key:strike.key,target:foe.id});
+    const sharedQueue=(await host(path)).room;
+    assert.equal(sharedQueue.queuedActions,0);
+    assert.deepEqual(sharedQueue.stack.queued.map(({seat,name,cardKey,image})=>[seat,name,cardKey,Boolean(image)]),
+      [[1,'Strike',undefined,true],[1,'Strike',undefined,true]]);
+    assert.deepEqual((await guest(path)).room.stack.queued.map(entry=>entry.cardKey),strikes.map(entry=>entry.key));
     await submit(guest,initial.revision,{type:'end'});
-    choosing=(await submit(host,choosing.revision,{type:'choose-effect',option:0},
-      {...turn,revision:choosing.run.revision})).room;
+    const {label,source,choices}=choosing.run.combat.prompt;
+    choosing=(await host(path+'/action',{revision:choosing.revision,command:{type:'choose-effect',option:0},
+      stage:{...turn,phase:'combat',depth:run.depth,locked:null,choice:JSON.stringify([label,source,choices])}})).room;
     assert.equal(choosing.run.combat.prompt,null);
-    assert.ok(choosing.run.combat.heroes[1].floating>guestEnergy);
-    assert.ok(choosing.run.combat.heroes[0].floating>ownQueued.run.combat.heroes[0].floating);
+    assert.equal(choosing.stack.active,null);
+    assert.deepEqual(choosing.stack.queued,[]);
+    assert.equal(choosing.stack.last.name,'Strike');
+    assert.equal(choosing.run.combat.heroes[1].floating,activated.run.combat.heroes[1].floating-1);
+    assert.equal(choosing.run.combat.heroes[0].floating,ownActivation.run.combat.heroes[0].floating);
     assert.deepEqual(choosing.ready,[1]);
-    assert.equal((await guest(path)).room.queuedActions,0);
+    const completedQueue=(await guest(path)).room;
+    assert.equal(completedQueue.queuedActions,0);
+    assert.ok(!completedQueue.run.combat.heroes[1].hand.some(card=>card.key===strikes[0].key));
+    assert.ok(completedQueue.run.combat.heroes[1].hand.some(card=>card.key===strikes[1].key));
+    assert.match(completedQueue.actionNotice.message,/Strike returned to your hand/);
     await submit(guest,initial.revision,activate,{...turn,round:turn.round-1},409);
 
     await post(host,'close',{},409);

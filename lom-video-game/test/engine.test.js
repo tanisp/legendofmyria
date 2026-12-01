@@ -156,7 +156,8 @@ function resolveChoices(state, pick=choices=>choices.findIndex(([label])=>label=
   for(let i=0;state.combat?.prompt;i++) {
     assert.ok(i<100,'Effect choices must terminate');
     const option=Math.max(0,pick(state.combat.prompt.choices));
-    state=dispatch(state,{type:'choose-effect',option});
+    const count=state.combat.prompt.handCount;
+    state=dispatch(state,count?{type:'choose-effect',options:Array.from({length:count},(_,index)=>index)}:{type:'choose-effect',option});
   }
   return state;
 }
@@ -408,7 +409,11 @@ test('one Adventure Log entry combines a card’s damage, HP change, tokens and 
   enemy.tokens={};
   const playing=play(state,'RV18',{target:enemy.id});
   const played=resolveChoices(playing);
-  const {lines}=adventureLogSections(played.log,played.visualEvents,played.logCardAt)[0];
+  const {lines,rows}=adventureLogSections(played.log,[],played.logCardAt,played.logArtAt)[0];
+  const artwork=rows.find(row=>row.text.includes('Impale')).art;
+  assert.equal(artwork[0].name,'Impale');
+  assert.ok(artwork.some(item=>item.name.includes('Twin')));
+  assert.deepEqual(adventureLogSections(['Newest','Older'])[0].lines,['Newest','Older']);
   const entries=lines.filter(line=>line.includes('Impale'));
   assert.equal(entries.length,1);
   assert.match(entries[0],/played Impale.*for 2 damage.*23 → 21 HP.*gained 1 bleed.*0 → 1.*Chose/s);
@@ -1252,13 +1257,13 @@ test('resolved draws and discards cannot be canceled while the next choice is op
   const beforeDraw = initial.combat.heroes[0].draw.length;
   const pending = play(initial,'TC04');
   assert.equal(pending.combat.heroes[0].draw.length,beforeDraw-2);
-  assert.equal(pending.combat.prompt.label,'Choose a card to discard');
+  assert.equal(pending.combat.prompt.label,'Choose 2 cards to discard');
   const saved = JSON.parse(JSON.stringify(pending));
   assert.throws(()=>dispatch(saved,{type:'cancel-card'}),/No unfinished card action/);
-  const next = dispatch(saved,{type:'choose-effect',option:0});
-  assert.equal(next.combat.prompt.label,'Choose a card to discard');
-  assert.throws(()=>dispatch(next,{type:'cancel-card'}),/No unfinished card action/);
-  assert.equal(dispatch(next,{type:'choose-effect',option:0}).combat.prompt,null);
+  assert.throws(()=>dispatch(saved,{type:'choose-effect',options:[0,0]}),/2 different cards/);
+  const next = dispatch(saved,{type:'choose-effect',options:[0,1]});
+  assert.equal(next.combat.prompt,null);
+  assert.equal(next.combat.heroes[0].discard.length,saved.combat.heroes[0].discard.length+2);
 });
 
 test('activation choices stay cancelable until a branch actually resolves', () => {

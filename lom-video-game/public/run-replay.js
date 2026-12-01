@@ -69,7 +69,9 @@ function describeDecision(state,command,seat) {
     case 'downgrade':
       return owned(({activate:'Activated ', 'lose-relic':'Lost ',downgrade:'Downgraded '})[command.type]+energyName(actor?.energy[command.index]?.id));
     case 'activate-energy': return owned('Activated ready Energy');
-    case 'choose-effect': return {...owned((prompt?.label??'Choice')+' → '+(prompt?.choices[command.option]?.[0]??'Resolved')),
+    case 'choose-effect': return {...owned((prompt?.label??'Choice')+' → '+(
+      command.options?.map(index=>prompt?.choices[index]?.[0]).filter(Boolean).join(', ')||prompt?.choices[command.option]?.[0]||'Resolved'
+    )),
       publicTitle:owned(prompt?.label??'Resolved a choice').title};
     case 'cancel-card': return owned('Canceled the card action');
     case 'pick': {

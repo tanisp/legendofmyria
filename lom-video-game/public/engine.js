@@ -3,12 +3,12 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.103';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.103';
-import { createEffects } from './effect-runtime.js?v=1.104';
-import { createEnemyRules } from './enemy-rules.js?v=1.105';
+import { createEffects } from './effect-runtime.js?v=1.109';
+import { createEnemyRules } from './enemy-rules.js?v=1.109';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=1.104';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=1.109';
 
 export const saveVersion = 2;
 export function restoreLocationHealth(state) {
@@ -404,7 +404,7 @@ function logCardToken(state,actor,token,from,to,action) {
   if (!anchor) return;
   const seat=state.combat.heroes.indexOf(actor);
   const art=actorArt(state,seat<0?actor:state.party[seat]);
-  visual(state,`${art.name} ${action} ${Math.abs(to-from)} ${token} · ${from} → ${to}`,[tokenArt(token)],'action',anchor);
+  visual(state,`${art.name} ${action} ${Math.abs(to-from)} ${token} · ${from} → ${to}`,[tokenArt(token)],'action',anchor,[art]);
 }
 function addToken(state,actor,name,amount,applied=false) {
   if(!amount||!actor||enemies[actor.kind]?.immunity?.includes(name) ||
@@ -543,7 +543,7 @@ function damage(state,target,amount,fromAttack=false,source) {
   if (!fromAttack) {
     const art=actorArt(state,target);
     const cause=causes.length?' from '+causes.join(' + '):'';
-    visual(state,`${art.name} lost ${real} HP${cause} · ${hpChange(target.hp+real,target.hp)}`,[art],'action',anchor);
+    visual(state,`${art.name} lost ${real} HP${cause} · ${hpChange(target.hp+real,target.hp)}`,[art],'action',anchor,[art]);
   }
   if(target.hp===0&&seat>=0) {
     const actor=state.combat.heroes[seat];
@@ -898,7 +898,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
   }
   if(!targets.length){
     note(state,`${from} attacked an empty rank.`);
-    visual(state, `${from} attacked an empty rank`, attackArt);
+    visual(state, `${from} attacked an empty rank`, attackArt,'action',undefined,attackArt);
   }
   return targets.map(({target,actor,name,index})=>{
     const targetAnchor=index===undefined?'target:'+target.id:'hero:'+index;
@@ -906,11 +906,12 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const stealth=take(state,actor,'stealth');
     const hit=flags.guaranteed||(!blind&&!stealth)||passesHitCheck(forecastIcon??check?.hit,blind,stealth);
     if (forecast) forecast.hits.set(target,Boolean(forecast.hits.get(target)||hit));
+    const targetArt=[...attackArt,actorArt(state,target)];
     if(!hit){
       if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits missed');
       const checkReason=[blind?'Blind':'',stealth?'Stealth':''].filter(Boolean).join(' + ');
       visual(state,`${from} missed ${name}${weapon} · ${checkReason} · 0 damage`,
-        [...attackArt,actorArt(state,target)],'action',targetAnchor);
+        targetArt,'action',targetAnchor,targetArt);
       if(index!==undefined&&actor.played.some(card=>card.id==='LB10'&&!card.done))addToken(state,actor,'stealth',1);
       if(index!==undefined&&actor.played.some(card=>card.id==='PF01'))addToken(state,actor,'focus',1);
       return {target,hit:false,damage:0};
@@ -928,7 +929,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     }
     const defense=adjusted===attackValue?'':` · Attack ${attackValue} → ${adjusted} after target modifiers`;
     visual(state,`${from} hit ${name}${weapon} for ${lost} damage · ${hpChange(beforeHP,afterHP)}${defense}`,
-      [...attackArt,actorArt(state,target)],'action',targetAnchor);
+      targetArt,'action',targetAnchor,targetArt);
     if(index!==undefined){
       if(flags.status==='curse')curseHero(state,index);
       else if(flags.status) {
@@ -1442,10 +1443,12 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
   else if (phase === 'combat') {
     if(command.type==='choose-effect') {
       const prompt = state.combat.prompt;
-      const option = prompt?.choices[command.option]?.[0];
-      if (option) withCardLog(state,prompt.context,state.combat.contexts[prompt.context],
-        ()=>note(state,`${prompt.label} · Chose ${option}.`));
-      effects.choose(state,command.option);
+      const selection=command.options??command.option;
+      const chosen=Array.isArray(selection)?selection:[selection];
+      const labels=chosen.map(index=>prompt?.choices[index]?.[0]).filter(Boolean);
+      if (labels.length) withCardLog(state,prompt.context,state.combat.contexts[prompt.context],
+        ()=>note(state,`${prompt.label} · Chose ${labels.join(', ')}.`));
+      effects.choose(state,selection);
     }
     else {
       require(!state.combat.prompt,'Resolve the current card choice first.');

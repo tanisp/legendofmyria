@@ -1,5 +1,5 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.103';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=1.104';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=1.109';
 import { programs, stanceTriggers } from './effects-2027.js?v=1.103';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.69';
 
@@ -110,11 +110,16 @@ export function createEffects(api) {
   function option(state, id, label, choices, source=effectSource(state.combat.contexts[id])) {
     if (choices.length) state.combat.prompt={context:id,label,choices,source};
   }
-  function choose(state,index) {
+  function choose(state,selection) {
     const prompt=state.combat.prompt;
-    if (!Number.isInteger(index)||!prompt?.choices[index]) throw Error('Choose an available option.');
+    const chosen=Array.isArray(selection)?selection:[selection];
+    const count=prompt?.handCount??1;
+    if (!prompt||chosen.length!==count||new Set(chosen).size!==count||
+        chosen.some(index=>!Number.isInteger(index)||!prompt.choices[index])) {
+      throw Error(count>1?`Choose ${count} different cards.`:'Choose an available option.');
+    }
     state.combat.prompt=null;
-    prepend(state,prompt.context,prompt.choices[index].slice(1));
+    prepend(state,prompt.context,chosen.flatMap(index=>prompt.choices[index].slice(1)));
     pump(state);
   }
 
@@ -210,7 +215,10 @@ export function createEffects(api) {
           recipient.hp=Math.min(10,recipient.hp+val(a));
           recordHealing(state,who,recipient.hp-previous);
           const recovered=recipient.hp-previous;
-          if (recovered>0) visual(state, `${heroes[recipient.id].name} recovered ${recovered} HP · ${hpChange(previous,recipient.hp)}`,[actorArt(state,recipient)],'action','hero:'+who);
+          if (recovered>0) {
+            const art=[actorArt(state,recipient)];
+            visual(state,`${heroes[recipient.id].name} recovered ${recovered} HP · ${hpChange(previous,recipient.hp)}`,art,'action','hero:'+who,art);
+          }
         }
         if(val(a)>0) {
           actor.healed=true;
@@ -246,8 +254,12 @@ export function createEffects(api) {
           break;
         }
         if(!c) context.lastCount=0;
-        prompt(a==='top'?'Put a card on top of your deck':a==='loss'?'Choose a card to lose':'Choose a card to discard',
-          actor.hand.map(entry=>[cardName(entry),['remove-hand',a,entry.key],['hand',a,which-1,true]]));
+        const count=Math.min(which,actor.hand.length);
+        const multi=a!=='top'&&count>1;
+        const label=a==='loss'?'lose':'discard';
+        prompt(multi?`Choose ${count} cards to ${label}`:a==='top'?'Put a card on top of your deck':`Choose a card to ${label}`,
+          actor.hand.map(entry=>[cardName(entry),['remove-hand',a,entry.key],...(multi?[]:[['hand',a,which-1,true]])]));
+        if (multi) state.combat.prompt.handCount=count;
         break;
       }
       case 'remove-hand': {
