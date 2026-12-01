@@ -317,7 +317,7 @@ You may activate multiple Energy cards to pay for one ability. Energy you have g
 
 - **Heroic Energy** begins combat in play, separate from your Energy deck. Each Heroic Energy card’s passive applies while that card is in play, including while it is spent. **Improve** can flip it to its upgraded side.
 - **Downgrade.** During the Hero Turn, you may flip any upgraded Heroic Energy card back to its base side to gain **1 floating Energy per card**. If both of your Heroic Energy cards are upgraded, you can downgrade both on the same turn. If a card upgrades again, you can downgrade it again.
-- **Relics** go in your Energy deck. A Relic with a when-played effect resolves that effect when played. Follow the card’s text if its effect asks you to lose it. You can lose an in-play Relic for its effect while it is ready or spent.
+- **Relics** go in your Energy deck. A Relic with a when-played effect resolves that effect when played. A when-refreshed effect resolves each time that Relic turns upright, including during RED and when another card refreshes it. If an activation lists two effects joined by **or**, choose one. Follow the card’s text if its effect asks you to lose it. You can lose an in-play Relic for its effect while it is ready or spent.
 
 ### 11. Actions, damage, and tokens
 
@@ -551,7 +551,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | RED | Refresh cards and Energy, play Energy for the turn, then draw five cards. Resolve the other Hero Turn start-of-turn effects afterward. | [§4](#4-play-a-combat-round), [§10](#10-cards-zones-and-energy) |
 | Refine | A Virtue that permanently removes a card from your deck. | [§13](#13-rewards-travel-and-difficulty) |
 | Region bonus | The bonus shown on the top half-hex of an encounter’s map node. During the following Rewards, each hero adds their chosen cards first, then resolves the bonus in any order with their other Virtues. | [§7](#7-claim-rewards), [§13](#13-rewards-travel-and-difficulty) |
-| Relic | An Energy card with an extra effect that occurs when played or when lost, as indicated on the card. You can lose an in-play Relic for its effect while it’s ready or spent. | [§10](#10-cards-zones-and-energy) |
+| Relic | An Energy card with a printed effect that can trigger when played, refreshed, activated, or lost. You can lose an in-play Relic for its effect while it’s ready or spent. | [§10](#10-cards-zones-and-energy) |
 | Rewards | The procedure for improving decks. Each hero chooses a top pair and a bottom pair from six columns. Solo takes two of each in the first Rewards. | [§7](#7-claim-rewards), [§13](#13-rewards-travel-and-difficulty) |
 | Round | The sequence from round start through the shared Hero and Enemy Turns to round end. | [§4](#4-play-a-combat-round), [§5](#5-resolve-the-shared-enemy-turn), [§12](#12-timing-enemies-and-combat-outcomes) |
 

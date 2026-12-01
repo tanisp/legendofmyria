@@ -70,7 +70,24 @@ for (const mash of catalog.mashes) {
     summons:mash.summons.map(card => card.cardId),
     boss:mash.bagOrder.some(card => card.fields.Role === 'Boss'), final:mash.region === 'Zenith'};
 }
-const relics = Object.fromEntries(catalog.decks.relic.map(card => [card.cardId, {name:card.name,face:faceNo(card.face)}]));
+// Keep each relic's runtime ID tied to its original identity across print renumbering.
+const relicExports = [
+  '001_Focusing_Lantern', '002_Mana_Sea_Gem', '003_Powered_Sunstone',
+  '009_Warding_Web', '007_Bell_of_Toughness', '008_Transportation_Stones',
+  '004_Half-Marked_Staff', '010_Nature_s_Blessing', '005_Broach_of_True_Sight',
+  '006_Heartclaw', '011_Refreshing_Bracelet', '012_Vase_of_Infinity',
+  '013_Refining_Glass', '014_Studded_Protector', '015_Charged_Thread',
+  '016_Tome_of_Slicing_Fire', '017_Lunar_Glowstone', '018_Gift_of_the_Wavetox'
+];
+const printedRelicIds = [1,2,3,7,17,6,4,8,18,10,11,5,13,9,12,15,14,16];
+const relics = Object.fromEntries(catalog.decks.relic.map(card => {
+  const index=Number(card.cardId.slice(1))-1;
+  return [card.cardId,{
+    name:card.cardId==='R018'?'Gift of the Wavetox':card.name, face:faceNo(card.face),
+    printedId:'R'+String(printedRelicIds[index]).padStart(3,'0'),
+    file:`TTS Assets/2027/Relics/${relicExports[index]}.png`
+  }];
+}));
 const data = {
   abilities, foes, mashes, relics, main:catalog.decks.main.map(card => card.cardId),
   relicDeck:catalog.decks.relic.map(card => card.cardId), maps:catalog.mapLayouts

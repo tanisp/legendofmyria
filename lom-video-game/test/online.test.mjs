@@ -63,8 +63,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal((await outsider(path)).room.players[2].confirmed,true);
     await post(outsider,'leave',{});
     assert.equal((await host(path)).room.players.length,2);
-    await post(host,'start',{seed:'4294967296'},400);
-    room=await post(host,'start',{seed:'42'});
+    await post(host,'start',{seed:'too long seed'},400);
+    room=await post(host,'start',{seed:'Myria 🐦'});
     await outsider(path+'/join',{},409);
     assert.equal(room.run.phase,'rewards');
     assert.deepEqual(room.run.party[1].deck,[]);

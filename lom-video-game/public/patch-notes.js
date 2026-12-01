@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.103', notes:['Updated all 18 Relics. Refresh abilities resolve during RED and when another effect refreshes the Relic. Either/or Relics offer both effects on manual activation.','Seeds accept 1 to 12 characters. During Rewards, hover over a card to enlarge it or a Virtue to read its effect.','Player Reference includes a how-to-play guide, keybinds, keywords and card symbols. Travel confirmation previews each unique starting enemy. Click the Intention deck to view undealt Intentions.','Adventure Log groups events by phase and turn. Hover a section for a preview.']},
   {version:'1.102', notes:['Restored the top border of Activate on cards with a Lose or Downgrade action.']},
   {version:'1.101', notes:['Outgoing attack previews show damage ranges and hit odds for each target. Push previews also show follow-up token changes. Strength, Weak, and Blind are spent even when an attack misses.','Spent Heroic Energy shows its Downgrade action when available.']},
   {version:'1.100', notes:['Resuming a second combat started on an Elite’s regular side updates it to the + side and preserves damage already dealt.']},

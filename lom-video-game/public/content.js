@@ -1,5 +1,5 @@
-import data from './data-2027.js?v=1.99';
-import { programs, relicPrograms } from './effects-2027.js?v=1.72';
+import data from './data-2027.js?v=1.103';
+import { programs, relicPrograms } from './effects-2027.js?v=1.103';
 
 export const ranks = ['Front', 'Middle', 'Back'];
 const heroSlotsByCount = [[],[0,1,2],[0,1,2],[0,1,2],[0,1,1,2],[0,0,1,2,2],[0,0,1,1,2,2]];
@@ -10,11 +10,15 @@ export function heroSlotLabel(slots,slot) {
   return ranks[rank]+(slots[slot+1]===rank?' · Forward':slots[slot-1]===rank?' · Rear':'');
 }
 export const ranges = ['Short', 'Medium', 'Long'];
-export const faceURL = face => '/assets/face/' + face + ([307,308].includes(face)?'?v=1.96':[321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
+const relicFaces = new Set(Object.values(data.relics).map(relic=>relic.face));
+export const faceURL = face => '/assets/face/' + face + (relicFaces.has(face)?'?v=1.103':[307,308].includes(face)?'?v=1.96':[321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
 export const virtues = {
-  Add: 'Choose an extra card from the shared reveal.', Alter: 'Remove a non-Core card and draw a replacement.',
-  Discover: 'Add a Relic to your Energy deck.', Hone: 'Replace one Basic Energy with a Relic.',
-  Improve: 'Advance a Core card or flip your Heroic Energy.', Refine: 'Permanently remove a non-Core card.'
+  Add: 'Choose an extra ability card from the shared six-card reveal.',
+  Alter: 'Replace an eligible card with the top Main Deck card. Core cards are protected.',
+  Discover: 'Add the top Relic to your Energy deck.',
+  Hone: 'Replace one Basic Energy with the top Relic.',
+  Improve: 'Advance a Core card to its next tier or upgrade your Heroic Energy.',
+  Refine: 'Permanently remove an eligible card. Core cards are protected.'
 };
 export const virtueFace = { Add:1, Improve:2, Refine:3, Discover:4, Alter:5, Hone:6 };
 export const negativeTokens = ['blind','weak','vulnerable','bleed','poison'];

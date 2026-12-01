@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { enemies } from './public/content.js';
+import { enemies, relics } from './public/content.js';
 
 const downloadManifest = new URL('./download-assets.json',import.meta.url);
 const download = existsSync(downloadManifest) ? JSON.parse(await readFile(downloadManifest,'utf8')) : null;
@@ -11,6 +11,7 @@ export const lomRoot = download ? fileURLToPath(new URL('./',import.meta.url)) :
   : fileURLToPath(new URL('../../', import.meta.url));
 const catalog = JSON.parse(await readFile(new URL('./content/2027-catalog.json', import.meta.url), 'utf8'));
 export const assetURLs = new Map(catalog.faces.map(({index,file}) => [`/assets/face/${index}`,file]));
+for (const {face,file} of Object.values(relics)) assetURLs.set(`/assets/face/${face}`,file);
 for (const name of ['first-rewards.svg','intention-after-swap.svg']) {
   const source = new URL(`../rulebook-diagrams/${name}`,import.meta.url);
   const bundled = new URL(`./content/rulebook-diagrams/${name}`,import.meta.url);

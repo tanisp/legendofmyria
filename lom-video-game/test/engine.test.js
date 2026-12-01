@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, restoreBattleState } from '../public/engine.js';
 import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
+import { parseSeed } from '../public/seed.js';
+import { adventureLogSections, summarizeRun } from '../public/run-history.js';
+import { validOfflineRecap } from '../history-sync.mjs';
 
 const solo = [{ id: 'reaver', mentor: 'spellslinger', rank: 0 }];
 const duo = [...solo, { id: 'tidecaller', mentor: 'shifter', rank: 1 }];
@@ -367,6 +370,38 @@ test('new runs are deterministic and open on a six-column draft with a generated
   assert.equal(state.relicDeck.length,36);
 });
 
+test('custom seeds accept up to twelve characters and remain reusable in recaps', () => {
+  for (const seed of [' ', 'Myria 🐦', '<seed>&!"', '🐦'.repeat(12), '4294967296']) {
+    const state=createRun(solo,seed);
+    assert.equal(state.seed,seed);
+    assert.deepEqual(state,createRun(solo,seed));
+    const recap=summarizeRun(state,'offline','abandoned');
+    assert.equal(recap.seed,seed);
+    assert.ok(validOfflineRecap(recap));
+    assert.ok(!validOfflineRecap({...recap,seed:'other'}));
+  }
+  assert.equal(parseSeed(''),undefined);
+  assert.throws(()=>parseSeed('🐦'.repeat(13)),/1 to 12/);
+  assert.deepEqual(createRun(solo,'42'),createRun(solo,42));
+  assert.deepEqual(createRun(solo,'00042').route,createRun(solo,42).route);
+  assert.notDeepEqual(createRun(solo,'Myria').reward.rows,createRun(solo,'myria').reward.rows);
+});
+
+test('the adventure log groups turns and retains their own visual events', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  const enemy=state.combat.enemies[0];
+  const turn=play(state,'strike',{target:enemy.id});
+  const next=resolveChoices(dispatch(turn,{type:'end'}));
+  const sections=adventureLogSections(next.log,next.visualEvents);
+  assert.deepEqual(sections.slice(0,3).map(section=>section.title),[
+    'Round 2 · Hero Turn','Round 1 · Enemy Turn','Round 1 · Hero Turn'
+  ]);
+  assert.ok(sections[2].events.some(event=>event.label.includes('played Strike')));
+  assert.ok(sections[1].events.some(event=>event.label.includes('Twin')));
+  const legacy=adventureLogSections(next.log,next.visualEvents.map(({logIndex,...event})=>event));
+  assert.ok(legacy[2].events.some(event=>event.label.includes('played Strike')));
+});
+
 test('claims are exclusive and cleanup discards the temporary board', () => {
   let state = createRun(duo, 242);
   state = dispatch(state, { type: 'pick', hero: 0, row: 0, col: 0 });
@@ -619,12 +654,6 @@ test('losing a last in-play Energy defeats the run even while other heroes still
   assert.equal(result.lastCombatMotion.filter(event=>event.mode==='return-intention').length,1);
 });
 
-test('losing your last in-play Energy to a Relic loss effect also defeats the run', () => {
-  const state=encounterFixture('thetwins','BGL2',trio);
-  state.combat.heroes[0].energy=[{id:'R009',name:'Razor Shard',ready:false}];
-  assert.equal(dispatch(state,{type:'lose-relic',hero:0,index:0}).phase,'defeat');
-});
-
 test('seeded Intention deals include the Location, leave no extra copies and reshuffle the full deck', () => {
   const signature=state=>{
     const battle=state.combat;
@@ -743,12 +772,13 @@ test('simultaneous party exhaustion loses even when that attack kills the last e
 test('the Relic deck has all 18 playable card definitions', () => {
   assert.equal(Object.keys(relics).length,18);
   for(const relic of Object.values(relics)) {
-    assert.ok(relic.played||relic.activate||relic.loss,relic.name);
+    assert.ok(relic.played||relic.activate||relic.refreshed,relic.name);
+    assert.match(relic.file,/TTS Assets\/2027\/Relics\//);
     assert.ok(Number.isInteger(relic.face));
   }
 });
 
-test('Relic actions resolve from their current faces, including a spent Relic loss action', () => {
+test('all 18 Relics can be activated using the latest rules', () => {
   const fixture=encounterFixture('hobgoblin','BGL2');
   fixture.combat.heroes[0].hand.push({id:'curse',key:fixture.nextKey++});
   for(const [id,relic] of Object.entries(relics)){
@@ -759,10 +789,7 @@ test('Relic actions resolve from their current faces, including a spent Relic lo
     actor.energy.push({id,name:relic.name,type:'relic',ready:true});
     state=resolveChoices(dispatch(state,{type:'activate',hero:0,index}),()=>0);
     assert.equal(state.combat.heroes[0].energy[index].ready,false,id);
-    if(relic.loss){
-      state=resolveChoices(dispatch(state,{type:'lose-relic',hero:0,index}),()=>0);
-      assert.equal(state.combat.heroes[0].energy.length,index,id);
-    }
+    assert.equal(state.combat.heroes[0].floating,1,id);
   }
 });
 
@@ -1544,7 +1571,7 @@ test('Tome of Slicing Fire offers its optional HP cost before enemy targeting', 
   const index=actor.energy.length;
   actor.energy.push({id:'R016',type:'relic',name:'Tome of Slicing Fire',ready:true});
   const cost=dispatch(state,{type:'activate',hero:0,index});
-  assert.equal(cost.combat.prompt.label,'Lose 2 HP?');
+  assert.equal(cost.combat.prompt.label,'Lose 1 HP?');
   assert.equal(cost.combat.prompt.source,'Tome of Slicing Fire');
   assert.equal(cost.party[0].hp,10);
   const skipped=dispatch(cost,{type:'choose-effect',option:1});
@@ -1553,7 +1580,7 @@ test('Tome of Slicing Fire offers its optional HP cost before enemy targeting', 
   assert.equal(skipped.combat.enemies[0].tokens.bleed??0,0);
   const accepted=dispatch(cost,{type:'choose-effect',option:0});
   assert.equal(accepted.combat.prompt.label,'Choose an enemy');
-  assert.equal(accepted.party[0].hp,8);
+  assert.equal(accepted.party[0].hp,9);
   const target=accepted.combat.prompt.choices[0][1][2];
   const resolved=dispatch(accepted,{type:'choose-effect',option:0});
   assert.equal(resolved.combat.enemies.find(enemy=>enemy.id===target).tokens.bleed,1);
@@ -1595,15 +1622,15 @@ test('automatic payment saves activation relics until needed and forecasts separ
   actor.energy[1].ready=false;
   const forecast=forecastCard(fight,command);
   assert.equal(forecast.changes.find(change=>change.target).damage,1);
-  assert.deepEqual(forecast.activations,[{name:'Tome of Slicing Fire',description:'Lose 2 HP to apply Bleed to a chosen enemy.'}]);
+  assert.deepEqual(forecast.activations,[{name:'Tome of Slicing Fire',description:'Lose 1 HP to apply Bleed to a chosen enemy.'}]);
   assert.equal(fight.combat.enemies[0].hp,first.hp);
 
   const paying=dispatch(fight,command);
-  assert.equal(paying.combat.prompt.label,'Lose 2 HP?');
+  assert.equal(paying.combat.prompt.label,'Lose 1 HP?');
   assert.equal(paying.combat.enemies[0].hp,first.hp);
   assert.equal(paying.combat.heroes[0].played.length,0);
   const targeting=dispatch(paying,{type:'choose-effect',option:0});
-  assert.equal(targeting.party[0].hp,8);
+  assert.equal(targeting.party[0].hp,9);
   const target=targeting.combat.prompt.choices.findIndex(choice=>choice[1][2]===second.id);
   const resolved=dispatch(targeting,{type:'choose-effect',option:target});
   assert.equal(resolved.combat.enemies[1].tokens.bleed,1);
@@ -1615,18 +1642,67 @@ test('automatic payment saves activation relics until needed and forecasts separ
   assert.equal(skipped.party[0].hp,10);
 });
 
-test('losing a ready relic collects its Energy before it leaves play', () => {
-  for (const ready of [true,false]) {
-    const fight=encounterFixture('thetwins','BGL2');
-    const actor=fight.combat.heroes[0];
-    actor.floating=0;
-    actor.energy=[{id:'R009',name:'Razor Shard',ready},{id:'basic',name:'Basic Energy',ready:true}];
-    const result=dispatch(fight,{type:'lose-relic',hero:0,index:0}).combat.heroes[0];
-    assert.equal(result.floating,Number(ready));
-    assert.deepEqual(result.energy.map(source=>source.id),['basic']);
-    assert.deepEqual(result.energyLoss.map(source=>source.id),['R009']);
-    assert.equal(result.tokens.keen,1);
+test('either/or Relics can grant a token or floating Energy, while auto-pay uses Energy', () => {
+  for (const [id,token] of [['R005','tough'],['R009','keen']]) {
+    const state=encounterFixture('thetwins','BGL2');
+    const actor=state.combat.heroes[0];
+    actor.energy=[{id,type:'relic',ready:true}];
+    actor.tokens={};
+    const pending=dispatch(state,{type:'activate',hero:0,index:0});
+    assert.equal(pending.combat.prompt.choices.length,2);
+    const energy=dispatch(pending,{type:'choose-effect',option:0}).combat.heroes[0];
+    const gain=dispatch(pending,{type:'choose-effect',option:1}).combat.heroes[0];
+    assert.equal(energy.floating,1);
+    assert.equal(energy.tokens[token],undefined);
+    assert.equal(gain.floating,0);
+    assert.equal(gain.tokens[token],1);
+    assert.equal(gain.energy[0].ready,false);
+    const card={id:'strike',key:state.nextKey++};
+    actor.hand=[card];
+    const played=dispatch(state,{type:'play',hero:0,key:card.key,target:state.combat.enemies[0].id});
+    assert.equal(played.combat.prompt,null);
+    assert.equal(played.combat.heroes[0].floating,0);
+    assert.equal(played.combat.heroes[0].energy[0].ready,false);
   }
+});
+
+test('manual and RED refreshes resolve Relic triggers before later queued effects', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const entry={id:'AD09',key:state.nextKey++};
+  actor.hand=[entry];
+  actor.energy=[{id:'R001',type:'relic',ready:false},{id:'R007',type:'relic',ready:false}];
+  actor.infiniteEnergy=true;
+  actor.floating=2;
+  const played=dispatch(state,{type:'play',hero:0,key:entry.key,target:null,x:2});
+  assert.equal(played.combat.prompt.label,'Choose Energy to refresh');
+  const first=dispatch(played,{type:'choose-effect',option:0});
+  assert.equal(first.combat.heroes[0].focus,2);
+  const second=dispatch(first,{type:'choose-effect',option:0});
+  assert.equal(second.combat.prompt.source,'Half-Marked Staff');
+  const marked=dispatch(second,{type:'choose-effect',option:0});
+  assert.equal(marked.combat.enemies[0].tokens.mark,1);
+  assert.equal(marked.combat.prompt,null);
+
+  const red=encounterFixture('thetwins','BGL2',duo);
+  red.combat.enemies.forEach(foe=>{foe.intentions=[];});
+  const hero=red.combat.heroes[0];
+  hero.energy=[{id:'R007',type:'relic',ready:false},{id:'R006',type:'relic',ready:false},{id:'R001',type:'relic',ready:true}];
+  hero.energyDeck=['R005'];
+  hero.hand=[];
+  const before=hero.focus;
+  const opening=dispatch(red,{type:'end'});
+  assert.equal(opening.combat.round,2);
+  assert.equal(opening.combat.prompt.source,'Half-Marked Staff');
+  assert.equal(opening.combat.heroes[0].hand.length,0);
+  assert.deepEqual(opening.combat.heroes[0].energyDeck,['R005']);
+  const resolved=dispatch(opening,{type:'choose-effect',option:0});
+  const after=resolved.combat.heroes[0];
+  assert.ok(after.energy.every(source=>source.ready));
+  assert.equal(after.tokens.move,1);
+  assert.equal(after.tokens.tough,1);
+  assert.equal(after.focus,before);
+  assert.equal(after.hand.length,5);
 });
 
 test('condition highlights use the current fight and count Take Cover as a Tactical card on play',()=>{
@@ -1658,7 +1734,7 @@ test('batch Energy activates ready cards without activation effects only',()=>{
     {id:'basic',ready:false},
     {id:'R016',type:'relic',ready:true},
     {id:'basic',ready:true},
-    {id:'R009',type:'relic',ready:true}
+    {id:'R001',type:'relic',ready:true}
   ];
   const command={type:'activate-energy',hero:0};
   const next=dispatch(state,command);

@@ -3,19 +3,21 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.90';
-import { patchNotes } from './patch-notes.js?v=1.102';
-import { parseSeed, summarizeRun } from './run-history.js?v=1.87';
+import { patchNotes } from './patch-notes.js?v=1.103';
+import { adventureLogSections, summarizeRun } from './run-history.js?v=1.103';
+import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.89';
-import { replayView } from './replay-view.js?v=1.93';
+import { replayView } from './replay-view.js?v=1.103';
+import { playerReference } from './player-reference.js?v=1.103';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.95';
 import { debugPile } from './debug-rules.js?v=1.69';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.96';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.103';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
-import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.96';
+import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.101';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.103';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -227,12 +229,15 @@ function menu() {
   return `<main class="title-screen">
     <div class="title-toolbar">
       ${versionButton(true)}
+      <div class="title-tools">
       ${offlineDownload?'':`<div class="title-account" role="group" aria-label="Account">
         <span role="status">${escape(identity)}</span>
         ${online.user?button('Account Settings','online-settings')+button('Sign Out','online-logout'):
           button(online.connection==='unavailable'?'Account':'Sign In','online-account')+
           button('Create Account','online-register')}
       </div>`}
+      ${toolbarButton('reference','reference','Player Reference')}
+      </div>
     </div>
     <div class="title-inner">
       <div class="title-copy">
@@ -356,8 +361,8 @@ function setupScreen() {
       ${lobby?lobby.seat===0?button('Close Lobby','online-confirm-close',{css:'quiet'}):
         button('Leave Lobby','online-leave',{css:'quiet'}):''}
       ${entry?button('Starting Decks','deck',{css:'quiet'}):''}
-      ${!lobby||lobby.seat===0?`<label class="setup-seed">Seed <input data-run-seed type="text" inputmode="numeric"
-        maxlength="10" placeholder="Random" autocomplete="off" value="${escape(adventureSeed)}" aria-label="Adventure seed (optional)"></label>`:''}
+      ${!lobby||lobby.seat===0?`<label class="setup-seed">Seed <input data-run-seed type="text"
+        placeholder="Random" autocomplete="off" spellcheck="false" value="${escape(adventureSeed)}" aria-label="Adventure seed, 1 to 12 characters (optional)"></label>`:''}
       ${lobby?`${confirmed?button('Unready','online-unready',{css:'quiet'}):''}
         ${canBegin?button('Begin Adventure','online-start',{css:'primary',proceed:true}):
           button(confirmed?'Ready ✓':'Ready','online-confirm-hero',{css:'primary',disabled:confirmed||!entry||playerCount<=2&&!mentor,proceed:true})}`:incomplete!==-1&&incomplete!==setupSeat&&entry&&(playerCount>2||mentor)
@@ -375,6 +380,7 @@ const toolbarPaths = {
   map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
   decks:'<rect x="4" y="5" width="12" height="16" rx="2"/><path d="M8 2h10a2 2 0 0 1 2 2v13M8 10h4m-4 4h4"/>',
   log:'<path d="M7 3h13v18H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm1 0v18m3-13h5m-5 4h5m-5 4h3"/>',
+  reference:'<path d="M12 6v15M12 6C9 3 6 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2zM5 8h3m-3 4h3m8-4h3m-3 4h3"/>',
   settings:'<path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.5 1.5 1.7v2.4l-1.5 1.7 2 3.5 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.5-1.5-1.7v-2.4l1.5-1.7-2-3.5-2.1.5-2-.9L13 3z"/><circle cx="11" cy="12" r="3"/>',
   undo:'<path d="M9 8l-5 5 5 5M4 13h11a5 5 0 0 0 0-10"/>',
   debug:'<rect x="7" y="6" width="10" height="14" rx="5"/><path d="M12 11v9M7 11h10M2 10h5m10 0h5M3 17h4m10 0h4M8 3l2 3m6-3-2 3"/>',
@@ -451,6 +457,7 @@ function top() {
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
       </div>
     </div>
+    <div class="top-reference">${toolbarButton('reference','reference','Player Reference')}</div>
     ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">${elapsedRunTime()}</span>`:''}
   </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt))}</div>`:''}</header>`;
 }
@@ -583,7 +590,7 @@ function rewardsBoard(draft) {
 }
 
 function virtueArt(name) {
-  return {name,image:`/assets/virtue/${virtueFace[name]}`};
+  return {name,image:`/assets/virtue/${virtueFace[name]}`,tooltip:`${name} · ${virtues[name]}`};
 }
 
 function rewardPairPreviews(draft, row) {
@@ -600,7 +607,8 @@ function rewardPairPreviews(draft, row) {
 }
 
 function artImage(item, css = '', lazy = false) {
-  return `<img ${css?`class="${css}"`:''} ${lazy?'loading="lazy"':''} src="${escape(gamePath(item.image))}" alt="" title="${escape(item.image.startsWith('/assets/token/') ? tokenHelp(item.name) : item.name)}" draggable="false">`;
+  const help=item.tooltip??(item.image.startsWith('/assets/token/')?tokenHelp(item.name):item.name);
+  return `<img ${css?`class="${css}"`:''} ${lazy?'loading="lazy"':''} src="${escape(gamePath(item.image))}" alt="" title="${escape(help)}" draggable="false">`;
 }
 function artButton(item, action = 'inspect-art', options = {}) {
   const face = options.discountedCost === undefined ? artImage(item,'',options.lazy)
@@ -1028,10 +1036,11 @@ function combatBoard(battle,targets,boardOptions) {
   </div>`;
   const labels=ranges.map((range,index)=>`<span class="board-piece enemy-rank-label" style="${point(enemyRank(index))}">${range}</span>`).join('');
   const undealt=battle.intentionDeck?.length;
-  const pile=`<div class="board-piece intention-stack" style="${point(intentionPile)}">
-    <img class="intention-pile" src="${gamePath('/assets/back/intention')}" alt="Intention deck">
+  const pile=`<button type="button" data-act="intention-deck" class="board-piece intention-stack" style="${point(intentionPile)}"
+    aria-label="Inspect Intention deck${undealt===undefined?'':' · '+undealt+' remaining'}" title="Intention Deck">
+    <img class="intention-pile" src="${gamePath('/assets/back/intention')}" alt="" draggable="false">
     ${undealt===undefined?'':`<span class="intention-count" aria-label="${undealt} undealt Intentions" title="${undealt} undealt Intentions">${undealt}</span>`}
-  </div>`;
+  </button>`;
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
     heroPieces(battle,boardOptions.heroes)+labels+foes+sceneLocation+pile);
@@ -1329,7 +1338,7 @@ function recap(entry) {
       <span>${entry.mode==='online'?'Online':'Offline'} · ${entry.route.length} cleared${time}${entry.detail?.build?' · Beta '+escape(entry.detail.build):''}${entry.detail?.assisted?' · Debug used':''}</span></header>
     <div class="recap-details">
       <p>${escape(new Date(entry.finishedAt).toLocaleString())}
-        ${entry.seed===undefined?'':` · Seed <b>${entry.seed}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}`}
+        ${entry.seed===undefined?'':` · Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}`}
         ${entry.turns===undefined?'':` · ${entry.turns} turns completed`} · Campfire ${entry.campfire?'used':'unused'}</p>
       <p><b>Cleared</b> · ${escape(entry.route.join(' → ')||'No encounters')}${entry.lastEncounter&&entry.outcome!=='victory'?` · Last encounter: ${escape(entry.lastEncounter)}`:''}</p>
       ${entry.detail?'<div class="recap-roster">':''}${entry.party.map(hero=>`<section>${entry.detail&&heroes[hero.id]?heroPortrait(hero.id):''}<div><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
@@ -1563,7 +1572,9 @@ function closePanel() {
   if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
   if (action==='erase-run') root.querySelector('[data-act="erase-run"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
-  if (['map-view','deck','debug','log'].includes(action)) root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
+  if (['map-view','deck','debug','log','reference','intention-deck'].includes(action)) {
+    root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
+  }
 }
 
 function dialog() {
@@ -1598,6 +1609,10 @@ function dialog() {
     title = '2027 Rulebook';
     panelClass = 'large-dialog rulebook-panel';
     body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}?v=${betaVersion}" title="Legend of Myria 2027 Rulebook"></iframe>`;
+  } else if (panel === 'reference') {
+    title = 'Player Reference';
+    panelClass = 'large-dialog reference-panel';
+    body = playerReference({escape,gamePath,button,tokenRules,virtues,virtueFace,settings});
   } else if (panel === 'patch-notes') {
     title = 'Patch Notes';
     panelClass = 'large-dialog patch-notes-panel';
@@ -1616,7 +1631,7 @@ function dialog() {
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
         </div>`).join('')}
         ${rebindingKey?`<p class="sub" role="status">Press ${rebindingKey==='pingKey'?'Tab, ':''}Enter, a letter, or a number. Esc cancels. A and P are used for card actions.</p>`:''}
-      </section>${screen==='run'&&state.seed!==undefined?`<p>Adventure seed · <strong>${state.seed}</strong></p>`:''}${versionButton()}`;
+      </section>${screen==='run'&&state.seed!==undefined?`<p>Adventure seed · <strong>${escape(state.seed)}</strong></p>`:''}${versionButton()}`;
   } else if (panel === 'debug') {
     title = 'Debug';
     panelClass = 'large-dialog debug-panel';
@@ -1631,6 +1646,12 @@ function dialog() {
     panelClass = 'large-dialog deck-panel sized-card-gallery';
     panelStyle = ` style="--gallery-columns:${galleryColumns(pile.length)}"`;
     body = makePileGallery(pile,pileView);
+  } else if (panel === 'intention-deck') {
+    title = 'Intention Deck';
+    const remaining=state.combat?.intentionDeck??[];
+    body = remaining.length ? `<div class="intention-gallery">${[...remaining].sort((a,b)=>a-b).map(rank=>
+      artButton(intentionArt(rank),'deck-card')).join('')}</div>`
+      : '<p class="sub">All Intentions have been dealt.</p>';
   } else if (panel === 'shared-deck') {
     title = sharedDecks[sharedDeck].label;
     panelClass = 'large-dialog deck-panel run-deck-panel shared-deck-panel';
@@ -1642,14 +1663,33 @@ function dialog() {
   } else if (panel === 'travel') {
     const node = availableNodes(state).find(candidate=>candidate.id===focusedNode);
     title = `Travel to ${escape(encounters[node.encounter].name)}?`;
+    panelClass = 'large-dialog travel-panel';
+    const lineup=[...new Set(startingEnemies(node))];
     body = `<div class="travel-confirmation">
       <div class="map-hex travel-hex">${mapHexFaces(node,true)}</div>
+      <section class="travel-lineup" aria-label="Starting enemies">
+        <h3>Starting Enemies</h3>
+        <div class="travel-enemies">${lineup.map(kind=>artButton(enemyArt(kind),'deck-card')).join('')}</div>
+      </section>
       ${proceedButton('Travel '+more,'travel',{type:'travel',id:node.id})}
     </div>`;
   } else if (panel === 'log') {
     title = 'Adventure Log';
     panelClass = 'large-dialog adventure-log';
-    body = `${visibleEvents().length ? visualFeed() : ''}${state.log.length?`<ol class="combat-log">${state.log.map(line => `<li>${escape(line)}</li>`).join('')}</ol>`:'<p class="sub">Adventure events will appear here.</p>'}`;
+    const groups=adventureLogSections(state.log,visibleEvents());
+    body = `${visibleEvents().length?visualFeed():''}${groups.length?groups.map(({title,lines,events},index)=>{
+      const id='log-preview-'+index;
+      const recent=events.length?events.slice(-3):lines.slice(-3).map(label=>({label,art:[]}));
+      return `<section class="adventure-log-section"><h3>
+        ${recent.length?button(escape(title),'log-preview',{value:id,css:'quiet log-section-heading',describedBy:id}):escape(title)}
+        </h3>
+        ${recent.length?`<div id="${id}" class="log-section-preview" role="tooltip" popover="manual">
+          ${recent.map(({label,art})=>`<div class="log-preview-event"><span>${escape(label)}</span>
+            <div>${art.slice(0,3).map(item=>artImage(item)).join('')}</div></div>`).join('')}
+        </div>`:''}
+        ${lines.length?`<ol class="combat-log">${lines.map(line=>`<li>${escape(line)}</li>`).join('')}</ol>`:''}</section>`;
+    }).join('')
+      :'<p class="sub">Adventure events will appear here.</p>'}`;
   } else {
     title = 'Replace the saved adventure?';
     body = `<p>Starting another run replaces your current save after party setup.</p>${button('Continue to Setup','new-confirm',{css:'primary',proceed:true})}`;
@@ -1660,6 +1700,7 @@ function dialog() {
 }
 
 function render(options = {}) {
+  clearRewardHover();
   if (resultTransition&&!options.revealResult) {
     if (screen==='run'&&terminalRun(state)) return;
     stopCombatMotion();
@@ -2203,6 +2244,67 @@ function positionCardPreview(preview) {
   const left=Math.max(inset,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-inset-width));
   Object.assign(preview.style,{width:width+'px',height:height+'px',top:top+'px',left:left+'px'});
 }
+
+const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
+let rewardHoverTimer, rewardHoverFace;
+function clearRewardHover() {
+  clearTimeout(rewardHoverTimer);
+  rewardHoverFace?.remove();
+  rewardHoverFace=null;
+}
+root.addEventListener('pointerover',event=>{
+  const card=event.target.closest(rewardHoverSelector);
+  if (!card||event.pointerType==='touch'||panel||activeDrag||root.querySelector('#card-preview:popover-open')) return;
+  clearRewardHover();
+  rewardHoverTimer=setTimeout(()=>{
+    if (!card.isConnected||!card.matches(':hover')||activeDrag) return;
+    const {left,top,width,height}=card.getBoundingClientRect();
+    if (!width||!height) return;
+    const scale=Math.min(1.3,(innerWidth-12)/width,(innerHeight-12)/height);
+    const sizeX=width*scale,sizeY=height*scale;
+    const x=Math.max(6,Math.min(left+(width-sizeX)/2,innerWidth-sizeX-6));
+    const y=Math.max(6,Math.min(top+(height-sizeY)/2,innerHeight-sizeY-6));
+    const art=card.closest('.virtue-option')?.querySelector('.virtue-upgrade-face')??card;
+    const face=document.createElement('img');
+    face.className='reward-hover-face'+(settings.motion?' reward-hover-motion':'');
+    face.alt='';
+    face.src=art.currentSrc||art.src;
+    face.setAttribute('aria-hidden','true');
+    Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
+    face.style.setProperty('--hover-start',1/scale);
+    rewardHoverFace=face;
+    root.append(face);
+  },100);
+});
+root.addEventListener('pointerout',event=>{
+  if (event.target.closest(rewardHoverSelector)) clearRewardHover();
+});
+root.addEventListener('pointerdown',clearRewardHover,true);
+root.addEventListener('scroll',clearRewardHover,true);
+
+function showLogPreview(section,y) {
+  const preview=section.querySelector('.log-section-preview');
+  if (!preview) return;
+  root.querySelectorAll('.log-section-preview:popover-open').forEach(open=>{
+    if (open!==preview) open.hidePopover();
+  });
+  if (!preview.matches(':popover-open')) preview.showPopover();
+  const dialog=section.closest('dialog').getBoundingClientRect();
+  const left=Math.max(6,Math.min(dialog.right-preview.offsetWidth-14,innerWidth-preview.offsetWidth-6));
+  const above=y-preview.offsetHeight-10;
+  const top=y+preview.offsetHeight+12<=innerHeight?y+10:Math.max(6,above);
+  Object.assign(preview.style,{left:left+'px',top:top+'px'});
+}
+for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEventListener(type,event=>{
+  const section=event.target.closest('.adventure-log-section');
+  if (!section||event.pointerType==='touch'||section.contains(event.relatedTarget)) return;
+  if (type==='pointerover'||type==='focusin') {
+    showLogPreview(section,type==='pointerover'?event.clientY:event.target.getBoundingClientRect().bottom);
+  } else section.querySelector('.log-section-preview:popover-open')?.hidePopover();
+});
+root.addEventListener('scroll',()=>{
+  root.querySelector('.log-section-preview:popover-open')?.hidePopover();
+},true);
 function displayCardPreview(item) {
   const preview=root.querySelector('#card-preview');
   const image=preview.querySelector('img');
@@ -2717,7 +2819,24 @@ root.addEventListener('click', event => {
       root.querySelector('[data-act="shared-deck-zone"][aria-pressed="true"]')?.focus({preventScroll:true});
       return;
     }
-    if (['settings','log','rulebook'].includes(act)) { panel = act; return render(); }
+    if (['settings','log','rulebook','reference','intention-deck'].includes(act)) { panel = act; return render(); }
+    if (act==='log-preview') {
+      const section=control.closest('.adventure-log-section');
+      const preview=section.querySelector('.log-section-preview');
+      if (preview.matches(':popover-open')&&event.pointerType==='touch') preview.hidePopover();
+      else showLogPreview(section,control.getBoundingClientRect().bottom);
+      return;
+    }
+    if (act==='reference-jump') {
+      const heading=root.querySelector('#reference-'+CSS.escape(val));
+      if (heading) {
+        const body=heading.closest('.large-dialog-body');
+        const jumps=body.querySelector('.reference-jumps');
+        body.scrollTop+=heading.getBoundingClientRect().top-jumps.getBoundingClientRect().bottom-8;
+        heading.focus({preventScroll:true});
+      }
+      return;
+    }
     if (act==='patch-notes') {
       patchNotesFromSettings = panel==='settings';
       panel = act;
@@ -2964,7 +3083,7 @@ root.addEventListener('lostpointercapture',event=>{
   if (event.target===root && activeDrag?.pointer===event.pointerId) endBoardDrag();
 });
 root.addEventListener('click',event=>{
-  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle')) {
+  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle,[data-act="intention-deck"]')) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;

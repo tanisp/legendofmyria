@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readReplayExport } from './public/run-replay.js';
+import { parseSeed, seedKey } from './public/seed.js';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string';
@@ -55,11 +56,13 @@ const replayFrame = frame => fields(frame,['phase','encounter','location','card'
     optional(reward.picks,picks=>list(picks,row=>list(row,pick=>reward.summary?numbers(pick):optional(pick,number))))&&
     optional(reward.adds,adds=>list(adds,id=>optional(id,identifier)))&&optional(reward.bonus,text));
 
-export const offlineHistoryId = id => text(id) && /^\d{1,10}:\d{1,16}$/.test(id);
+export const offlineHistoryId = id => text(id) && /^(?:\d{1,10}|s(?:[a-f0-9]{4}){1,24}):\d{1,16}$/.test(id);
 export function validOfflineRecap(run) {
+  let seed;
+  try { seed=parseSeed(run?.seed); } catch { return false; }
   if (!object(run)||run.mode!=='offline'||!['victory','defeat','abandoned'].includes(run.outcome)||
-      !offlineHistoryId(run.id)||!Number.isInteger(run.seed)||run.seed<0||run.seed>0xffffffff||
-      !run.id.startsWith(run.seed+':')||!Number.isSafeInteger(run.finishedAt)||run.finishedAt<=0||
+      !offlineHistoryId(run.id)||seed===undefined||!run.id.startsWith(seedKey(seed)+':')||
+      !Number.isSafeInteger(run.finishedAt)||run.finishedAt<=0||
       !fields(run,['turns','durationMs'],number)||!words(run.route)||!words(run.rewards)||
       !list(run.party,hero=>object(hero)&&identifier(hero.id)&&text(hero.name)&&number(hero.hp)&&ids(hero.modifiers)&&
         fields(hero,['abilities','energy','heroic'],words)&&fields(hero,['deckIds','energyIds'],ids)&&

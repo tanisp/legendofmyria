@@ -1,13 +1,14 @@
 import { dispatchDebug } from './debug-rules.js?v=1.69';
 import { developerTools } from './access.js?v=1.60';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.99';
-import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.72';
-import { createEffects } from './effect-runtime.js?v=1.101';
+import { parseSeed, randomSeedValue } from './seed.js';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.103';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.103';
+import { createEffects } from './effect-runtime.js?v=1.103';
 import { createEnemyRules } from './enemy-rules.js?v=1.89';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual, combatMotion, heroMotionAnchor } from './visual-events.js?v=1.96';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, visual, combatMotion, heroMotionAnchor } from './visual-events.js?v=1.103';
 
 export const saveVersion = 2;
 export function restoreLocationHealth(state) {
@@ -118,15 +119,16 @@ export function startingLoadout(hero,partySize=1) {
   };
 }
 
-export function createRun(setup, seed = Date.now(), build) {
+export function createRun(setup, seed = Date.now()>>>0, build) {
   require(Array.isArray(setup) && setup.length >= 1 && setup.length <= 6, 'Choose one to six heroes.');
   const selected = new Set(setup.map(hero => hero.id));
   require(selected.size === setup.length, 'Choose distinct heroes.');
   const secondEnergy=setup.length<=2;
   const slots=heroSlots(setup.length);
   if(secondEnergy)require(new Set(setup.map(hero=>hero.mentor)).size===setup.length,'Choose distinct second Heroic Energy cards.');
+  const parsedSeed=parseSeed(seed)??0;
   const state = {
-    version: saveVersion, seed: Number(seed) >>> 0, random: Number(seed) >>> 0, nextKey: 1, revision: 0,
+    version: saveVersion, seed: parsedSeed, random: randomSeedValue(parsedSeed), nextKey: 1, revision: 0,
     phase: 'rewards', depth: -1, node: null, history: [], revealedNodes: [], campfire: false, log: [], combat: null, reward: null,
     main: [], mainDiscard: [], virtueDeck: [], relicDeck: [], party: [], route: [], stats:{turns:0,detail:freshRunStats()}
   };
@@ -333,7 +335,7 @@ function startCombat(state,id) {
   enterCombat(state,node,options);
 }
 
-function startingEnemies(node) {
+export function startingEnemies(node) {
   return encounters[node.encounter].foes.map(kind=>
     node.depth===1&&enemies[kind].elite?enemies[kind].alternate??kind:kind);
 }
@@ -569,16 +571,20 @@ function completeCombat(state, won, defeatReason) {
   if(!won){
     state.phase='defeat';
     state.defeatReason=defeatReason??'The party is exhausted';
+    note(state,'Defeat');
     visual(state,state.defeatReason,startingEnemies(state.node).map(enemyArt),'outcome');
     return true;
   }
   recoverExhaustedHeroes(state);
   if (!state.history.includes(state.node.id)) state.history.push(state.node.id);
-  note(state,`Defeated ${encounter.name}.`);
   if (encounter.final) {
     state.phase='victory';
+    note(state,'Victory');
     visual(state,`Defeated ${encounter.name}`,encounter.foes.map(enemyArt),'outcome');
-  } else openRewards(state,encounter.bonus);
+  } else {
+    note(state,`Defeated ${encounter.name}.`);
+    openRewards(state,encounter.bonus);
+  }
   return true;
 }
 
@@ -700,15 +706,13 @@ function nextRound(state) {
     actor.floating=0;actor.aggressive=0;actor.sustains=0;actor.brilliance=false;
     actor.healed=false;actor.discounts={};
     actor.tokens.tough=0;actor.tokens.keen=0;
-    for(const source of actor.energy)source.ready=true;
     for(const card of actor.played)if(!card.done)card.ready=true;
+    effects.start(state,{hero:index},actor.energy.flatMap((source,offset)=>source.ready?[]:[['ready',offset]]));
+  }
+  for(const [index,hero] of state.party.entries()){
     const legendary=hero.modifiers.includes('legendary');
-    if(legendary&&hero.hp===0){
-      if(actor.energy.length)effects.start(state,{hero:index,effectName:'Legendary · Refresh'},[['choose-energy-loss']]);
-    }else{
-      playEnergy(state,index,battle.round===1&&!legendary?2:1);
-    }
-    effects.start(state,{hero:index},[['draw',5]]);
+    const energy=legendary&&hero.hp===0 ? ['choose-energy-loss'] : ['play-energy',battle.round===1&&!legendary?2:1];
+    effects.start(state,{hero:index,...(energy[0]==='choose-energy-loss'?{effectName:'Legendary · Energy'}:{})},[energy,['draw',5]]);
   }
   effects.start(state,{hero:0},[['hero-turn-start']]);
 }
@@ -937,6 +941,7 @@ function queueExhaustionLoss(state) {
 }
 function enemyTurn(state) {
   state.combat.enemyTurn=true;
+  note(state,`Round ${state.combat.round} · Enemy Turn`);
   effects.start(state,{hero:0},[['enemy-stage','start']]);
 }
 function enemyStage(state,stage,id,offset) {
@@ -1072,13 +1077,27 @@ export function playability(state,heroIndex,entry) {
 }
 export const canBatchActivate = source => source.ready&&!relics[source.id]?.activate;
 
-function activate(state,index,source,automatic=false) {
-  source.ready=false;state.combat.heroes[index].floating++;
-  recordAction(state,'Energy activations');
+function refreshEnergy(state,index,source) {
+  if (!source || source.ready) return;
+  source.ready=true;
   const relic=relics[source.id];
+  if (relic?.refreshed) {
+    recordUse(state,'relics',source.id,index,'triggered');
+    effects.start(state,{hero:index,relic:source.id},relic.refreshed,true);
+  }
+  visual(state,`${relic?.name??source.name} refreshed`,[energyArt(source.id,source.upgraded)]);
+}
+
+function activate(state,index,source,automatic=false) {
+  source.ready=false;
+  const relic=relics[source.id];
+  const chooseEnergy=relic?.activationAlternative&&!automatic;
+  if (!chooseEnergy) state.combat.heroes[index].floating++;
+  recordAction(state,'Energy activations');
   if (relic) recordUse(state,'relics',source.id,index,'activated');
-  if (!automatic || relic?.activate) visual(state, `${source.name} activated`, [energyArt(source.id,source.upgraded)]);
-  if (relic?.activate) {
+  if (!automatic || relic?.activate) visual(state, `${relic?.name??source.name} activated`, [energyArt(source.id,source.upgraded)]);
+  // Automatic payment must use the Energy branch of an either/or relic.
+  if (relic?.activate&&(!relic.activationAlternative||chooseEnergy)) {
     const forecast=forecasts.get(state);
     if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview});
     else effects.start(state,{hero:index,relic:source.id},relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
@@ -1156,7 +1175,7 @@ function previewPush(state,target,count,source) {
   forecast.source??=source;
   return true;
 }
-const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,resolveDeaths,
+const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,
   finishIfNeeded,pushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,
   commitPlay,queueExhaustionLoss,enemyStage,endEnemyRound,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});

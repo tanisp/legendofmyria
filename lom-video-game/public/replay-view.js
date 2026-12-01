@@ -64,7 +64,7 @@ export function replayView(run,replay,index,{button,escape,portrait,preview}) {
     ${replay.summary?'<p class="stats-note">Recap timeline. This run predates decision recording.</p>':
       replay.partial?'<p class="stats-note">Partial replay. Only captured decisions and states are available.</p>':''}
     <section class="replay-step" aria-live="polite">
-      <p>${escape(context)}${Number.isInteger(run.seed)?' · Seed '+run.seed:''}</p>
+      <p>${escape(context)}${run.seed===undefined?'':' · Seed '+escape(run.seed)}</p>
       <h2>${escape(frame.title)}</h2>
       ${frame.before?'<p>Snapshot before this decision</p>':''}
       ${frame.prompt?`<p>Pending choice · ${escape(frame.prompt)}</p>`:''}

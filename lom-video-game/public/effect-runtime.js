@@ -1,10 +1,10 @@
-import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.72';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual, combatMotion } from './visual-events.js?v=1.96';
-import { programs, stanceTriggers } from './effects-2027.js?v=1.72';
+import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.103';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, visual, combatMotion } from './visual-events.js?v=1.103';
+import { programs, stanceTriggers } from './effects-2027.js?v=1.103';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.69';
 
 export function createEffects(api) {
-  const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, resolveDeaths,
+  const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, refreshEnergy, resolveDeaths,
     finishIfNeeded, pushEnemy, previewPush, moveHero, drawMain, cardInstance, enterPlay, enemyRules } = api;
   const actorFor = (state, context) => state.combat.heroes[context.hero];
   const enemyFor = (state, context) => [...state.combat.enemies,state.combat.location].find(target=>target.id===context.target);
@@ -328,21 +328,15 @@ export function createEffects(api) {
         if(curses.length) combatMotion(state,'stack','hand:'+context.hero,'loss:'+context.hero,[abilityArt('curse')]);
         break;
       }
-      case 'play-energy': playEnergy(state,context.hero,1);break;
+      case 'play-energy': playEnergy(state,context.hero,a??1);break;
+      case 'add-energy': actor.floating+=a??1;break;
       case 'refresh': {
         const amount=val(a);
         if (amount>0) prompt('Choose Energy to refresh',actor.energy.flatMap((source,i)=>source.ready?[]:[
-          [source.name,['ready',i],['refresh',amount-1]]]));
+          [relics[source.id]?.name??source.name,['ready',i],['refresh',amount-1]]]));
         break;
       }
-      case 'ready': {
-        const source = actor.energy[a];
-        if (source) {
-          source.ready=true;
-          visual(state, `${source.name} refreshed`, [energyArt(source.id,source.upgraded)]);
-        }
-        break;
-      }
+      case 'ready': refreshEnergy(state,context.hero,actor.energy[a]);break;
       case 'discount': actor.discounts[a]=b;break;
       case 'gain-main': {
         const card=drawMain(state);

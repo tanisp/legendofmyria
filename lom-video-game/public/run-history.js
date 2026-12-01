@@ -1,20 +1,44 @@
 import { cards, encounters, heroes, relics } from './content.js?v=1.60';
 import { replayForSeat } from './run-replay.js?v=1.87';
+import { runId } from './seed.js';
 
-export function parseSeed(value) {
-  const seed = String(value ?? '').trim();
-  if (!seed) return undefined;
-  if (!/^\d{1,10}$/.test(seed) || Number(seed)>0xffffffff) {
-    throw Error('Enter a whole-number seed from 0 to 4294967295.');
+export function adventureLogSections(log,events=[]) {
+  const chronological=[...log].reverse();
+  const eventLines=new Map();
+  let cursor=chronological.length-1;
+  for (const event of [...events].reverse()) {
+    let index=event.logIndex;
+    if (index===undefined) {
+      index=cursor;
+      while (index>=0&&chronological[index].replace(/\.$/,'')!==event.label) index--;
+    }
+    if (index<0) continue;
+    cursor=Math.min(cursor,index-1);
+    if (!eventLines.has(index)) eventLines.set(index,[]);
+    eventLines.get(index).unshift(event);
   }
-  return Number(seed);
+  const sections=[{title:'Adventure Setup',lines:[],events:[]}];
+  for (const [index,line] of chronological.entries()) {
+    const title=/^Round \d+ · (Hero|Enemy) Turn$/.test(line)||line==='Defeat'||line==='Victory' ? line
+      : line==='Opened the opening draft.'?'Opening Rewards'
+      : line==='Opened Rewards.'?'Rewards'
+      : line==='Choose the party’s starting ranks.'?'Starting Ranks'
+      : line.startsWith('Opened the map at ')?'Map'
+      : line.startsWith('Entered ')?'Combat · '+line.slice(8).replace(/\.$/,'')
+      : null;
+    if (title) sections.push({title,lines:[],events:[]});
+    const section=sections.at(-1);
+    if (title!==line) section.lines.push(line);
+    if (eventLines.has(index)) section.events.push(...eventLines.get(index));
+  }
+  return sections.filter(section=>section.lines.length||section.title!=='Adventure Setup').reverse();
 }
 
 export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeReplay=true}={}) {
   const route = new Map(run.route.flat().map(node=>[node.id,node.encounter]));
   const finishedAt = run.finishedAt ?? Date.now();
   return {
-    id: `${run.seed}:${run.startedAt ?? finishedAt}`,
+    id: runId({...run,finishedAt}),
     seed:run.seed, mode, outcome, finishedAt,
     durationMs:mode==='offline'?run.elapsedMs:run.startedAt?finishedAt-run.startedAt:null,
     turns:run.stats?.turns,

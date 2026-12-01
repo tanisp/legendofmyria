@@ -1,4 +1,4 @@
-import { cards, enemies, faceURL, heroes, locations, ranks, relics } from './content.js?v=1.96';
+import { cards, enemies, faceURL, heroes, locations, ranks, relics } from './content.js?v=1.103';
 
 export const abilityArt = id => {
   const card = cards[id];
@@ -18,10 +18,10 @@ export const effectSource = context => context?.effectName ?? cards[context?.car
   relics[context?.relic]?.name ?? heroes[context?.heroic]?.energyName;
 export function visual(state, label, art, kind = 'action', anchor) {
   state.visualSerial = (state.visualSerial ?? 0) + 1;
-  (state.visualEvents ??= []).push({
-    id:state.visualSerial, phase:state.phase, label, art:art.filter(Boolean), kind, ...(anchor?{anchor}:{})
-  });
   if (state.log[0]?.replace(/\.$/,'')!==label) state.log.unshift(label+'.');
+  (state.visualEvents ??= []).push({
+    id:state.visualSerial, phase:state.phase, logIndex:state.log.length-1, label, art:art.filter(Boolean), kind, ...(anchor?{anchor}:{})
+  });
   if (state.visualEvents.length > 80) state.visualEvents.shift();
 }
 

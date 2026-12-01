@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSyn
 import { resolve } from 'node:path';
 import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
-import { historyDetail, parseSeed, summarizeRun } from './public/run-history.js';
+import { historyDetail, summarizeRun } from './public/run-history.js';
+import { parseSeed, runId } from './public/seed.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
 import { patchNotes } from './public/patch-notes.js';
 import { eraseOfflineRecap, erasedOfflineRecaps, offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
@@ -22,7 +23,6 @@ const accountName = value => typeof value==='string' ? value.trim().toLowerCase(
 const validUsername = value => /^[a-z0-9][a-z0-9_-]{2,23}$/.test(value);
 const validHistoryAccount = value => typeof value==='string'&&/^(?:studio:\d+|player:[a-z0-9][a-z0-9_-]{2,23})$/.test(value);
 const historyUser = account => account.replace(/^player:/,'');
-const runId = run => `${run.seed}:${run.startedAt??run.finishedAt}`;
 const validPassword = value => typeof value==='string'&&value.length>=10&&value.length<=128;
 const obj = value => value && typeof value==='object' && !Array.isArray(value);
 

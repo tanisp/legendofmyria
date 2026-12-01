@@ -190,17 +190,30 @@ export const startOfTurnAbilities = {
   PF05:[['trap-push',3],apply('vulnerable',1,'trap'),apply('mark',1,'trap')],
   PF06:[['damage',3,'trap'],apply('bleed',1,'trap')]
 };
+const addEnergyOr = (label,token) => ({
+  played:[gain(token)], activationAlternative:true,
+  activate:[choose('Choose an activation effect',['Add 1 Energy',['add-energy']],['Gain '+label,gain(token)])]
+});
 export const relicPrograms = {
-  R001:{played:[gain('focus')]},R002:{played:[gain('mana')]},R003:{played:[gain('power')]},
-  R004:{played:[gain('ward')]},R005:{played:[gain('tough')]},R006:{played:[gain('move')]},
-  R007:{range:2,loss:[apply('mark'),push(3)]},R008:{loss:[heal(2)]},R009:{loss:[gain('keen')]},
-  R010:{range:2,loss:[hit(3)]},R011:{loss:[refresh(1)]},R012:{loss:[draw(3)]},
+  R001:{refreshed:[gain('focus')]},
+  R002:{refreshed:[gain('mana')]},
+  R003:{refreshed:[gain('power')]},
+  R004:{played:[gain('ward')]},
+  R005:addEnergyOr('Tough','tough'),
+  R006:{refreshed:[gain('move')]},
+  R007:{refreshed:[['choose-target',2,[apply('mark')]]]},
+  R008:{refreshed:[heal(1)]},
+  R009:addEnergyOr('Keen','keen'),
+  R010:{activationPreview:'Spend 1 Focus to gain Strength.',activate:[optionalSpend('focus',gain('strength'))]},
+  R011:{activationPreview:'Spend 1 Mana to heal 1 HP.',activate:[optionalSpend('mana',heal(1))]},
+  R012:{refreshed:[draw(1)]},
   R013:{activationPreview:'Spend 1 Power to gain Keen.',activate:[optionalSpend('power',gain('keen'))]},
   R014:{activationPreview:'Spend 1 Focus to gain Tough.',activate:[optionalSpend('focus',gain('tough'))]},
-  R015:{activationPreview:'Spend 1 Mana to gain Ward.',activate:[optionalSpend('mana',gain('ward'))]},
-  R016:{activationPreview:'Lose 2 HP to apply Bleed to a chosen enemy.',activate:[['optional-hp',2,[['choose-target',2,[apply('bleed')]]]]]},
-  R017:{activationPreview:'Lose a Curse from hand to heal 1 HP.',activate:[['lose-curse',heal(1)]]},
-  R018:{activationPreview:'Discard 2 cards to gain Move.',activate:[['optional-discard',2,[gain('move')]]] }
+  R015:{activationPreview:'Spend 1 Mana to gain Block.',activate:[optionalSpend('mana',gain('block'))]},
+  R016:{activationPreview:'Lose 1 HP to apply Bleed to a chosen enemy.',activate:[['optional-hp',1,[['choose-target',2,[apply('bleed')]]]]]},
+  R017:{activationPreview:'Spend 1 Power to gain Stealth.',activate:[optionalSpend('power',gain('stealth'))]},
+  R018:{activationPreview:'Discard 2 cards to apply Poison to a chosen enemy.',
+    activate:[['optional-discard',2,[['choose-target',2,[apply('poison')]]]]]}
 };
 export const stanceTriggers = {
   AD01:[gain('strength')],AD02:[gain('block')],AD03:[track],AD04:[gain('strength')],AD05:[gain('block')],

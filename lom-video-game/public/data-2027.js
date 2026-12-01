@@ -4517,75 +4517,111 @@ export default {
   "relics": {
     "R001": {
       "name": "Focusing Lantern",
-      "face": 238
+      "face": 238,
+      "printedId": "R001",
+      "file": "TTS Assets/2027/Relics/001_Focusing_Lantern.png"
     },
     "R002": {
       "name": "Mana Sea Gem",
-      "face": 239
+      "face": 239,
+      "printedId": "R002",
+      "file": "TTS Assets/2027/Relics/002_Mana_Sea_Gem.png"
     },
     "R003": {
       "name": "Powered Sunstone",
-      "face": 240
+      "face": 240,
+      "printedId": "R003",
+      "file": "TTS Assets/2027/Relics/003_Powered_Sunstone.png"
     },
     "R004": {
       "name": "Warding Web",
-      "face": 249
+      "face": 249,
+      "printedId": "R007",
+      "file": "TTS Assets/2027/Relics/009_Warding_Web.png"
     },
     "R005": {
       "name": "Bell of Toughness",
-      "face": 247
+      "face": 247,
+      "printedId": "R017",
+      "file": "TTS Assets/2027/Relics/007_Bell_of_Toughness.png"
     },
     "R006": {
       "name": "Transportation Stones",
-      "face": 248
+      "face": 248,
+      "printedId": "R006",
+      "file": "TTS Assets/2027/Relics/008_Transportation_Stones.png"
     },
     "R007": {
       "name": "Half-Marked Staff",
-      "face": 241
+      "face": 241,
+      "printedId": "R004",
+      "file": "TTS Assets/2027/Relics/004_Half-Marked_Staff.png"
     },
     "R008": {
       "name": "Nature's Blessing",
-      "face": 250
+      "face": 250,
+      "printedId": "R008",
+      "file": "TTS Assets/2027/Relics/010_Nature_s_Blessing.png"
     },
     "R009": {
       "name": "Broach of True Sight",
-      "face": 242
+      "face": 242,
+      "printedId": "R018",
+      "file": "TTS Assets/2027/Relics/005_Broach_of_True_Sight.png"
     },
     "R010": {
       "name": "Heartclaw",
-      "face": 243
+      "face": 243,
+      "printedId": "R010",
+      "file": "TTS Assets/2027/Relics/006_Heartclaw.png"
     },
     "R011": {
       "name": "Refreshing Bracelet",
-      "face": 251
+      "face": 251,
+      "printedId": "R011",
+      "file": "TTS Assets/2027/Relics/011_Refreshing_Bracelet.png"
     },
     "R012": {
       "name": "Vase of Infinity",
-      "face": 252
+      "face": 252,
+      "printedId": "R005",
+      "file": "TTS Assets/2027/Relics/012_Vase_of_Infinity.png"
     },
     "R013": {
       "name": "Refining Glass",
-      "face": 253
+      "face": 253,
+      "printedId": "R013",
+      "file": "TTS Assets/2027/Relics/013_Refining_Glass.png"
     },
     "R014": {
       "name": "Studded Protector",
-      "face": 254
+      "face": 254,
+      "printedId": "R009",
+      "file": "TTS Assets/2027/Relics/014_Studded_Protector.png"
     },
     "R015": {
       "name": "Charged Thread",
-      "face": 255
+      "face": 255,
+      "printedId": "R012",
+      "file": "TTS Assets/2027/Relics/015_Charged_Thread.png"
     },
     "R016": {
       "name": "Tome of Slicing Fire",
-      "face": 256
+      "face": 256,
+      "printedId": "R015",
+      "file": "TTS Assets/2027/Relics/016_Tome_of_Slicing_Fire.png"
     },
     "R017": {
       "name": "Lunar Glowstone",
-      "face": 257
+      "face": 257,
+      "printedId": "R014",
+      "file": "TTS Assets/2027/Relics/017_Lunar_Glowstone.png"
     },
     "R018": {
-      "name": "Gift of the Waverider",
-      "face": 258
+      "name": "Gift of the Wavetox",
+      "face": 258,
+      "printedId": "R016",
+      "file": "TTS Assets/2027/Relics/018_Gift_of_the_Wavetox.png"
     }
   },
   "main": [
