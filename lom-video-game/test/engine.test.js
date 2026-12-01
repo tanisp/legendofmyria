@@ -791,7 +791,7 @@ test('incoming damage totals attacks by rank without consuming tokens or changin
   assert.deepEqual(intentionAttackValues(state,first),[8,4]);
   assert.deepEqual(intentionAttackValues(state,second),[1,3]);
   assert.deepEqual(intentionAttackValues(state,state.combat.location),[3]);
-  assert.deepEqual(incomingDamage(state),[{attacks:2,damage:3.5},{attacks:2,damage:0},{attacks:1,damage:0}]);
+  assert.deepEqual(incomingDamage(state),[{attacks:2,damage:6},{attacks:2,damage:4},{attacks:1,damage:3}]);
   const [front,middle,back]=incomingDamage(state,{details:true,move:{hero:0,slot:1}});
   assert.equal(front.sources[0].blind,true);
   assert.equal(front.sources[1].blind,false);
@@ -1361,7 +1361,7 @@ test('the hit check reveal shows the actual result after Blind and Stealth',()=>
   assert.equal(result.combat.motionEvents.findLast(event=>event.mode==='check').art[0].verdict,'mixed');
 });
 
-test('slot forecasts use 50% for one hit modifier and 16% for both',()=>{
+test('slot forecasts report hit odds separately from full damage',()=>{
   for (const [blind,stealth,chance] of [[true,false,.5],[false,true,.5],[true,true,.16],[false,false,1]]) {
     const state=encounterFixture('thetwins','BGL2',duo);
     const [first,second]=state.combat.enemies;
@@ -1370,10 +1370,9 @@ test('slot forecasts use 50% for one hit modifier and 16% for both',()=>{
     state.combat.heroes[0].tokens={block:1,stealth:Number(stealth)};
     state.combat.heroes[1].tokens={tough:1};
     const move=incomingDamage(state,{details:true,move:{hero:0,slot:1}})[1];
-    const expected=blind ? .5 : 1;
-    assert.equal(incomingDamage(state,{details:true})[1].damage,4*expected);
+    assert.equal(incomingDamage(state,{details:true})[1].damage,4);
     assert.equal(move.sources[0].chance,chance);
-    assert.equal(move.damage,2*chance);
+    assert.equal(move.damage,2);
   }
 });
 

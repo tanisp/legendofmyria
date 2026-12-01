@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.81';
+import { patchNotes } from './patch-notes.js?v=1.82';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -13,7 +13,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.79';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.81';
+import { createRun, startingLoadout, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreLocationHealth, forecastCard, canReady, isProceed, readinessVote, saveVersion } from './engine.js?v=1.82';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -479,20 +479,24 @@ function partyPills(current=activeHero,locked=false) {
       </button>`:''}</div>`;
   }).join('')}</div>`;
 }
-const formatDamage = value => Number(value.toFixed(2)).toString();
-const uncertainDamage = threat => threat.sources.some(source=>source.chance>0&&source.chance<1);
+const hitPercent = chance => `${Math.round(chance*100)}%`;
+function threatDamageLabel(threat) {
+  const odds=threat.sources.map(source=>source.chance);
+  const damage=`${threat.damage} damage`;
+  if (odds.every(chance=>chance===1)) return damage;
+  return odds.every(chance=>chance===odds[0])
+    ? `${damage} (${hitPercent(odds[0])})`
+    : `${damage} · Hit odds (${odds.map(hitPercent).join(', ')})`;
+}
 function threatBadge(incoming,preview,slot,name,occupant,heroName) {
   const sources=[...new Set(incoming.sources.map(source=>source.id))];
-  const total=occupant?incoming.damage:incoming.sources.reduce((sum,source)=>sum+source.attack*(source.blind ? .5 : 1),0);
-  const uncertain=occupant?uncertainDamage(incoming):incoming.sources.some(source=>source.blind);
-  const base=`${uncertain?'≈':''}${formatDamage(total)}`;
   const heading=occupant?'Incoming to '+occupant:'Total incoming';
-  const personal=preview?`<b class="rank-threat-personal">${escape(heroName)}: ${formatDamage(preview.damage)} ${uncertainDamage(preview)?'expected ':''}damage</b>`:'';
+  const personal=preview?`<b class="rank-threat-personal">${escape(heroName)}: ${threatDamageLabel(preview)}</b>`:'';
   return `<button type="button" class="rank-threat" data-threat-sources="${escape(sources.join(' '))}"
     aria-label="${escape(name+' damage forecast')}" aria-describedby="rank-threat-${slot}">
-    <strong>${base}</strong> DMG
-    <span class="rank-threat-detail" id="rank-threat-${slot}" role="tooltip"><b>${escape(heading)}: ${base} damage</b>
-    ${incoming.sources.map(source=>`<span>${escape(source.name)}: ${formatDamage(source.attack)}${source.blind?' · 50% hit':''}</span>`).join('')||'<span>No attacks aimed here.</span>'}
+    <strong>${incoming.damage}</strong> DMG
+    <span class="rank-threat-detail" id="rank-threat-${slot}" role="tooltip"><b>${escape(heading)}: ${incoming.damage} damage</b>
+    ${incoming.sources.map(source=>`<span>${escape(source.name)}: ${source.damage}${source.chance<1?` (${hitPercent(source.chance)})`:''}</span>`).join('')||'<span>No attacks aimed here.</span>'}
     ${personal}</span>
   </button>`;
 }
@@ -2626,7 +2630,7 @@ root.addEventListener('pointermove',event=>{
       const threat=incomingDamage(state,{details:true,move:{hero:drag.hero,slot}})[slot];
       const forecast=document.createElement('span');
       forecast.className='move-forecast';
-      forecast.textContent=`${formatDamage(threat.damage)} expected damage`;
+      forecast.textContent=threatDamageLabel(threat);
       drag.hover.append(forecast);
       drag.forecast=forecast;
     }

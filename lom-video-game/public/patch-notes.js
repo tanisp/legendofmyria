@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.82', notes:['Rank and movement previews show full damage if attacks land, with Blind and Stealth hit odds in parentheses.']},
   {version:'1.81', notes:[
     'The rank tooltip shows your personal damage forecast only for other slots.',
     'Combat choices stay open after any part of an effect resolves, including after drawing cards.'

@@ -724,46 +724,27 @@ export function incomingDamage(state, {details=false,move}={}) {
     const from = occupants.indexOf(move.hero);
     [occupants[from],occupants[move.slot]]=[occupants[move.slot],occupants[from]];
   }
-  // Each slot tracks its own possible defensive tokens after earlier hits and misses.
-  const defenses=occupants.map(index=>state.party[index]?.hp>0?[{tokens:{...battle.heroes[index].tokens},weight:1}]:[]);
+  // Damage assumes the attacks land in order. Hit odds are shown separately.
+  const defenses=occupants.map(index=>state.party[index]?.hp>0?{tokens:{...battle.heroes[index].tokens}}:null);
   const forecast = (attackRanks,actor,base,status) => {
     for (const [index,{power,strong,weak,blind}] of forecastAttacks(state,actor,base,attackRanks.length).entries()) {
       slots.forEach((rank,slot)=>{
         if (!attackRanks[index].includes(rank)) return;
         const total=totals[slot];
         total.attacks++;
-        let hitChance=0, damage=0, block=false, vulnerable=false, stealth=false;
-        const next=new Map();
-        const remember=(tokens,weight)=>{
-          if (!weight) return;
-          const key=['block','vulnerable','ward','stealth'].map(token=>tokens[token]??0).join(':');
-          const record=next.get(key);
-          if (record) record.weight+=weight;
-          else next.set(key,{tokens,weight});
-        };
-        for (const branch of defenses[slot]) {
-          const defender={tokens:{...branch.tokens}};
-          const hidden=take(state,defender,'stealth');
-          const chance=blind&&hidden ? .16 : blind||hidden ? .5 : 1;
-          const hitWeight=branch.weight*chance;
-          remember(defender.tokens,branch.weight-hitWeight);
-          const onHit={tokens:{...defender.tokens}};
-          stealth||=hidden;
-          block||=onHit.tokens.block>0;
-          vulnerable||=onHit.tokens.vulnerable>0;
-          hitChance+=hitWeight;
-          damage+=hitWeight*damageOnHit(state,power,strong,weak,onHit);
-          if ((status==='curse'||negativeTokens.includes(status))&&!take(state,onHit,'ward')&&status==='vulnerable') {
-            if (!take(state,onHit,'block')) onHit.tokens.vulnerable=(onHit.tokens.vulnerable??0)+1;
-          }
-          remember(onHit.tokens,hitWeight);
+        const defender=defenses[slot];
+        const stealth=Boolean(defender&&take(state,defender,'stealth'));
+        const chance=blind&&stealth ? .16 : blind||stealth ? .5 : 1;
+        const attack=modifiedAttack(power,strong,weak);
+        const {block,vulnerable,tough=0}=defender?.tokens??{};
+        const damage=defender?damageOnHit(state,power,strong,weak,defender):attack;
+        if (defender&&(status==='curse'||negativeTokens.includes(status))&&!take(state,defender,'ward')&&status==='vulnerable') {
+          if (!take(state,defender,'block')) defender.tokens.vulnerable=(defender.tokens.vulnerable??0)+1;
         }
-        defenses[slot]=[...next.values()];
         total.damage+=damage;
         if (details) total.sources.push({
-          id:actor.id,name:actorArt(state,actor).name,base,attack:modifiedAttack(power,strong,weak),
-          keen:actor.tokens.keen??0,strong,weak,blind,stealth,block,vulnerable,tough:battle.heroes[occupants[slot]]?.tokens.tough??0,
-          chance:hitChance,damage,damageOnHit:hitChance?damage/hitChance:0
+          id:actor.id,name:actorArt(state,actor).name,blind,stealth,
+          block:Boolean(block),vulnerable:Boolean(vulnerable),tough,chance,damage
         });
       });
     }
