@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.60';
-import { patchNotes } from './patch-notes.js?v=1.79';
+import { patchNotes } from './patch-notes.js?v=1.80';
 import { parseSeed, summarizeRun } from './run-history.js?v=1.60';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.66';
@@ -481,21 +481,19 @@ function partyPills(current=activeHero,locked=false) {
 }
 const formatDamage = value => Number(value.toFixed(2)).toString();
 const uncertainDamage = threat => threat.sources.some(source=>source.chance>0&&source.chance<1);
-function threatBadge(incoming,preview,name,heroName,alreadyHere) {
-  const factors = source => [
-    source.keen&&`Keen +${source.keen}`,source.strong&&'Strength',source.weak&&'Weak',source.block&&'Block',
-    source.vulnerable&&'Vulnerable',source.tough&&`Tough −${source.tough}`,
-    source.chance>0&&source.chance<1?`${Math.round(100*source.chance)}% hit`:''
-  ].filter(Boolean);
-  const sources=[...new Set(preview.sources.map(source=>source.id))];
-  const base=`${uncertainDamage(incoming)?'≈':''}${formatDamage(incoming.damage)}`;
+function threatBadge(incoming,preview,slot,name,occupant,heroName) {
+  const sources=[...new Set(incoming.sources.map(source=>source.id))];
+  const total=occupant?incoming.damage:incoming.sources.reduce((sum,source)=>sum+source.attack*(source.blind ? .5 : 1),0);
+  const uncertain=occupant?uncertainDamage(incoming):incoming.sources.some(source=>source.blind);
+  const base=`${uncertain?'≈':''}${formatDamage(total)}`;
+  const heading=occupant?'Incoming to '+occupant:'Total incoming';
   const personal=`${formatDamage(preview.damage)} ${uncertainDamage(preview)?'expected ':''}damage`;
   return `<button type="button" class="rank-threat" data-threat-sources="${escape(sources.join(' '))}"
-    aria-label="${escape(name+': '+base+' incoming damage. '+heroName+' would take '+personal+'.')}">
+    aria-label="${escape(name+' damage forecast')}" aria-describedby="rank-threat-${slot}">
     <strong>${base}</strong> DMG
-    <span class="rank-threat-detail"><b>${escape(heroName)} · ${personal}</b>
-    ${alreadyHere?'':'<span>If moved into this slot</span>'}
-    ${preview.sources.map(source=>`<span>${escape(source.name)} · ${formatDamage(source.damageOnHit)} damage on hit${factors(source).length?' · '+escape(factors(source).join(', ')):''}</span>`).join('')||'<span>No attacks aimed here.</span>'}</span>
+    <span class="rank-threat-detail" id="rank-threat-${slot}" role="tooltip"><b>${escape(heading)}: ${base} damage</b>
+    ${incoming.sources.map(source=>`<span>${escape(source.name)}: ${formatDamage(source.attack)}${source.blind?' · 50% hit':''}</span>`).join('')||'<span>No attacks aimed here.</span>'}
+    <b class="rank-threat-personal">${escape(heroName)}: ${personal}</b></span>
   </button>`;
 }
 
@@ -525,7 +523,7 @@ function heroPieces(battle=null,heroOptions=new Map()) {
         <img src="${gamePath(`/assets/hero-mat/${hero.id}`)}" alt="" draggable="false"><span class="mat-hp">${hero.hp}</span>
         ${battle?`<span class="mat-tokens">${tokens(battle.heroes[index],true)}</span>`:''}
       </button>`:''}
-      ${incoming?threatBadge(incoming,preview,name,viewerName,currentSlot===slot):''}
+      ${incoming?threatBadge(incoming,preview,slot,name,hero?.hp>0?heroes[hero.id].name:null,viewerName):''}
       ${canMove?button(hero?'Swap':'Move','move',{value:slot,css:'board-move',label:`${hero?'Swap into':'Move to'} ${name}`}):''}
     </div>`;
   }).join('');
@@ -2115,6 +2113,14 @@ root.addEventListener('scroll',event=>{
 },true);
 
 function markThreatSources(badge) {
+  if (badge?.matches(':hover,:focus-visible')) {
+    badge.style.removeProperty('--threat-offset');
+    const detail=badge.querySelector('.rank-threat-detail').getBoundingClientRect();
+    const board=badge.closest('.tabletop-scroll').getBoundingClientRect();
+    const left=Math.max(0,board.left)+4;
+    const right=Math.min(innerWidth,board.right)-4;
+    badge.style.setProperty('--threat-offset',Math.max(left-detail.left,Math.min(0,right-detail.right))+'px');
+  }
   const ids=new Set(badge?.dataset.threatSources.split(' ')??[]);
   for (const piece of root.querySelectorAll('[data-card-target]')) {
     piece.classList.toggle('threat-source',ids.has(piece.dataset.cardTarget));

@@ -1146,11 +1146,12 @@ body:has(.adventure-viewport) { overflow:hidden; }
   width:max-content; height:auto; border:0; text-align:left; cursor:help;
 }
 .rank-threat-detail {
-  display:none; position:absolute; bottom:calc(100% + .25rem); left:50%; translate:-50% 0; width:min(18rem,57vw); white-space:normal;
+  display:none; position:absolute; bottom:calc(100% + .25rem); left:calc(50% + var(--threat-offset,0px)); translate:-50% 0; width:max-content; max-width:min(18rem,57vw); white-space:normal;
   padding:.44rem .55rem; background:var(--panel); color:var(--ink); border:1px solid var(--accent);
   border-radius:5px; box-shadow:0 4px 16px #0009; font:500 .75rem/1.35 system-ui,sans-serif; pointer-events:none;
 }
 .rank-threat-detail span { display:block; margin-top:.18rem; }
+.rank-threat-personal { display:block; margin-top:.3rem; padding-top:.26rem; border-top:1px solid var(--line); }
 .rank-threat:is(:hover,:focus-visible) .rank-threat-detail { display:block; }
 .board-hero:has(.rank-threat:is(:hover,:focus-visible)) { z-index:8; }
 .threat-source { outline:2px solid #ffd2a0; outline-offset:2px; }

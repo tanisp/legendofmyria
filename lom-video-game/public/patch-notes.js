@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.80', notes:['The incoming damage tooltip lists the slot total, each attacker’s damage, and what your selected hero would take after tokens.']},
   {version:'1.79', notes:[
     'Mixed hit checks mark each target with Hit! or Miss!. Slot damage previews sit below the ranks and hover shows the selected hero’s expected damage if moved there.',
     'Damage previews use a 50% hit chance with Blind or Stealth and 16% with both.',
