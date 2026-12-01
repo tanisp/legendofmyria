@@ -1656,6 +1656,11 @@ body:has(.adventure-viewport) { overflow:hidden; }
 
 .motion-hit-result.target-result { font-size:clamp(.7rem,1.35vw,1.12rem); z-index:1; }
 .motion-sprite.enemy-death { max-height:none; object-fit:fill; }
+.motion-summon-aura {
+  position:absolute; opacity:0; border:2px solid #cfacf6; border-radius:9px;
+  background:radial-gradient(ellipse at 50% 83%,#c792f061,transparent 65%);
+  box-shadow:inset 0 0 20px #c98af47a,0 0 21px #b272e7a6;
+}
 .motion-combat-outro {
   position:fixed; inset:0; overflow:hidden; z-index:47; pointer-events:none; background:#111018;
 }

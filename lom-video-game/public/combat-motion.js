@@ -55,6 +55,7 @@ let resultVeil;
 let availableAt=0;
 const staged=new Set();
 const stagedHP=new Map();
+const stagedSummons=new Set();
 function paintMotionHealth(value,text) {
   value.textContent=text;
   const tray=value.closest('.hero-mat')?.querySelector('img');
@@ -70,6 +71,8 @@ export function stopCombatMotion() {
   staged.clear();
   for (const [node,value] of stagedHP) paintMotionHealth(node,value);
   stagedHP.clear();
+  for (const animation of stagedSummons) animation.cancel();
+  stagedSummons.clear();
   layer?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.remove();
@@ -124,6 +127,29 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       end.anchor.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0,0)'}],
         {delay,duration:280,fill:'backwards',easing:'ease-out'});
       endsAt=Math.max(endsAt,delay+280);
+    } else if (mode==='summon' && end?.anchor) {
+      const {left,top,width,height}=end.box;
+      const aura=document.createElement('div');
+      aura.className='motion-summon-aura';
+      Object.assign(aura.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+      layer.append(aura);
+      const glow=aura.animate([
+        {opacity:0,scale:'.76'},
+        {opacity:1,scale:'1',offset:.34},
+        {opacity:0,scale:'1.13'}
+      ],{duration:580,delay,fill:'both',easing:'ease-out'});
+      glow.finished.then(()=>aura.remove(),()=>aura.remove());
+      const entrance=end.anchor.animate([
+        {opacity:0,scale:'.88',translate:'0 12px',visibility:'hidden'},
+        {opacity:0,scale:'.88',translate:'0 12px',visibility:'visible',offset:.17},
+        {opacity:1,scale:'1.025',translate:'0 -2px',offset:.76},
+        {opacity:1,scale:'1',translate:'0 0'}
+      ],{duration:500,delay,fill:'backwards',easing:'ease-out'});
+      stagedSummons.add(entrance);
+      const release=()=>stagedSummons.delete(entrance);
+      entrance.finished.then(release,release);
+      endsAt=Math.max(endsAt,delay+580);
+      delay+=295;
     } else if (mode==='death' && start) {
       const artImage=start.anchor?.querySelector('.enemy-tray-art, .enemy-card-art');
       const item=artImage?{image:artImage.getAttribute('src')}:art[0];

@@ -1,5 +1,5 @@
 import { enemies } from './content.js?v=1.79';
-import { actorArt, enemyArt, tokenArt, hpChange, visual } from './visual-events.js?v=1.104';
+import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=1.104';
 import { recordEnemy } from './run-stats.js?v=1.69';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
@@ -32,6 +32,11 @@ export function createEnemyRules(api) {
     for (const token of definition.innate) addToken(state,actor,token,1);
     return actor;
   }
+  function placeSummonedEnemy(state,kind,slot,hp) {
+    const enemy=makeEnemy(state,kind,slot,hp);
+    state.combat.enemies.push(enemy);
+    combatMotion(state,'summon',null,'target:'+enemy.id,[enemyArt(kind)]);
+  }
   function summon(state, kind, {count=1, hp=enemies[kind].hp, repeatable=false, location='front'} = {}) {
     let remaining = count;
     while (remaining > 0) {
@@ -53,7 +58,7 @@ export function createEnemyRules(api) {
       else alive.forEach(foe=>{foe.slot += width;});
       if (slot+width>6) break;
       if (!repeatable) battle.summons.splice(supply,1);
-      battle.enemies.push(makeEnemy(state,kind,slot,hp));
+      placeSummonedEnemy(state,kind,slot,hp);
       log(state,`Summoned ${enemies[kind].name}.`);
       visual(state, `Summoned ${enemies[kind].name}`, [enemyArt(kind)]);
       remaining--;
@@ -79,7 +84,7 @@ export function createEnemyRules(api) {
     if (applies(state,'UWL2')) curse(state,'discard');
     if (applies(state,'MAL3')) {
       state.combat.location.hp=0;
-      state.combat.enemies.push(makeEnemy(state,kind,defeated.slot,5));
+      placeSummonedEnemy(state,kind,defeated.slot,5);
       log(state,'The Graveyard returned the defeated enemy at 5 HP.');
       visual(state, `The Graveyard returned ${enemies[kind].name} at 5 HP`, [actorArt(state,state.combat.location),enemyArt(kind)]);
     }

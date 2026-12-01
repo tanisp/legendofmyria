@@ -486,6 +486,7 @@ test('Reinforcements spends HP only on successful summons and stops at zero', ()
     const last = grunts(state).at(-1);
     assert.equal(last.hp,3);
     assert.equal(last.slot,count+1);
+    assert.equal(state.combat.motionEvents.findLast(event=>event.mode==='summon').to,'target:'+last.id);
   }
   state = endTurn(state);
   assert.equal(grunts(state).length,3);
@@ -1035,7 +1036,9 @@ test('debug kill resolves defeat effects and forced wins use normal encounter co
   let state = dispatch(combat,{type:'debug',hero:0,action:'kill-enemy',target:first.id});
   assert.equal(state.phase,'combat');
   assert.equal(state.combat.enemies.find(foe=>foe.id===first.id).dead,true);
-  assert.ok(state.combat.enemies.some(foe=>foe.id!==first.id&&foe.kind===first.kind&&foe.hp===5));
+  const returned=state.combat.enemies.find(foe=>foe.id!==first.id&&foe.kind===first.kind&&foe.hp===5);
+  assert.ok(returned);
+  assert.equal(state.combat.motionEvents.findLast(event=>event.mode==='summon').to,'target:'+returned.id);
   state = dispatch(state,{type:'debug',hero:0,action:'kill-all'});
   assert.equal(state.phase,'rewards');
   assert.deepEqual(state.history,[combat.node.id]);
