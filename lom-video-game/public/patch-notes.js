@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.102', notes:['Restored the top border of Activate on cards with a Lose or Downgrade action.']},
   {version:'1.101', notes:['Outgoing attack previews show damage ranges and hit odds for each target. Push previews also show follow-up token changes. Strength, Weak, and Blind are spent even when an attack misses.','Spent Heroic Energy shows its Downgrade action when available.']},
   {version:'1.100', notes:['Resuming a second combat started on an Elite’s regular side updates it to the + side and preserves damage already dealt.']},
   {version:'1.99', notes:['The adventure’s second combat always starts with every Elite on its harder + side.']},
