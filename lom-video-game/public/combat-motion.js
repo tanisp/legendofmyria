@@ -62,6 +62,8 @@ let outro;
 let resultVeil;
 let campfireRest;
 let availableAt=0;
+let timelineEndAt=0;
+let turnBannerUntil=0;
 const staged=new Set();
 const stagedHP=new Map();
 const stagedSummons=new Set();
@@ -95,6 +97,8 @@ export function stopCombatMotion() {
   layer?.remove();
   layer=null;
   availableAt=0;
+  timelineEndAt=0;
+  turnBannerUntil=0;
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0) {
@@ -104,9 +108,24 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
     layer.setAttribute('aria-hidden','true');
     document.body.append(layer);
   }
-  let delay=Math.max(minimumDelay,Math.min(400,(availableAt-performance.now())/motionScale));
+  const now=performance.now();
+  let delay=Math.max(minimumDelay,Math.min(400,(availableAt-now)/motionScale),(turnBannerUntil-now)/motionScale);
   let endsAt=delay;
+  let enemyFocus;
   const center = [innerWidth*.5,innerHeight*.45];
+
+  function finishEnemyFocus() {
+    if (!enemyFocus) return;
+    const {element,start,length}=enemyFocus;
+    delay=Math.max(delay,start+length);
+    const duration=delay-start;
+    const fade=70/duration;
+    const animation=animateMotion(element,[{opacity:0},{opacity:1,offset:fade},{opacity:1,offset:1-fade},{opacity:0}],
+      {duration,delay:start,fill:'both'});
+    animation.finished.then(()=>element.remove(),()=>element.remove());
+    endsAt=Math.max(endsAt,delay);
+    enemyFocus=null;
+  }
 
   function animate(item,frames,length,wait,kind,width,onEnd,height) {
     const sprite=document.createElement('img');
@@ -131,6 +150,26 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
   const nextHitAt=new Map();
   const flashedHeroes=new Set();
   for (const {mode,from,to,art} of batch) {
+    if (mode==='turn-banner') {
+      finishEnemyFocus();
+      delay=Math.max(delay,endsAt,(timelineEndAt-now)/motionScale);
+      const {team,round}=art[0];
+      const banner=document.createElement('div');
+      banner.className='motion-turn-banner '+team;
+      const title=document.createElement('strong');
+      title.textContent=`${team==='hero'?'Hero':'Enemy'} Turn ${round}`;
+      banner.append(title);
+      layer.append(banner);
+      const duration=820;
+      const animation=animateMotion(banner,[{opacity:0},{opacity:1,offset:.17},{opacity:1,offset:.81},{opacity:0}],
+        {duration,delay,fill:'both',easing:'ease-in-out'});
+      animation.finished.then(()=>banner.remove(),()=>banner.remove());
+      delay+=duration;
+      endsAt=delay;
+      turnBannerUntil=now+motionTime(delay);
+      continue;
+    }
+    if (mode==='enemy-step') finishEnemyFocus();
     const start=before.get(from)??after.get(from);
     const end=after.get(to)??before.get(to);
     if (!start&&!end) continue;
@@ -230,17 +269,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
     } else if (mode==='enemy-step' && start) {
       const focus=document.createElement('div');
       const {left,top,width,height}=start.box;
+      const action=art[0]?.label;
       focus.className='motion-enemy-focus';
+      focus.dataset.action=action;
       Object.assign(focus.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
       const label=document.createElement('span');
       label.textContent=[art[0]?.label,art[0]?.name].filter(Boolean).join(' · ');
       focus.append(label);
       layer.append(focus);
-      const length=art[0]?.label==='Attack'?425:260;
-      const animation=animateMotion(focus,[{opacity:0},{opacity:1,offset:.16},{opacity:1,offset:.82},{opacity:0}],
-        {duration:length,delay,fill:'both'});
-      animation.finished.then(()=>focus.remove(),()=>focus.remove());
-      delay+=art[0]?.label==='Attack'?70:length;
+      enemyFocus={element:focus,start:delay,length:action==='Aggressive'?425:260};
+      delay+=action==='Status effects'?140:85;
     } else if (mode==='deal'||mode==='reward-deal') {
       const destination=end?.element;
       if (destination) {
@@ -308,7 +346,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       delay+=Math.min(150,5200/batch.length);
     }
   }
-  availableAt=performance.now()+motionTime(delay);
+  finishEnemyFocus();
+  availableAt=now+motionTime(delay);
+  timelineEndAt=Math.max(timelineEndAt,now+motionTime(endsAt));
   return endsAt;
 }
 

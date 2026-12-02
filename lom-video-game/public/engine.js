@@ -797,6 +797,7 @@ function nextRound(state) {
   const battle=state.combat;
   battle.turnTransition=true;
   battle.round++;
+  combatMotion(state,'turn-banner',null,null,[{team:'hero',round:battle.round}]);
   combatMotion(state,'shuffle-intention','intention-deck','intention-deck');
   const intentions=battle.intentionDeck=shuffle(state,buildIntentionDeck(state.party.length));
   for(const foe of active(battle)){
@@ -1061,6 +1062,7 @@ function queueExhaustionLoss(state) {
 }
 function enemyTurn(state) {
   state.combat.enemyTurn=true;
+  combatMotion(state,'turn-banner',null,null,[{team:'enemy',round:state.combat.round}]);
   note(state,`Round ${state.combat.round} · Enemy Turn`);
   effects.start(state,{hero:0},[['enemy-stage','start']]);
 }
@@ -1082,6 +1084,7 @@ function enemyStage(state,stage,id,offset) {
       ['enemy-stage','location-attacks']]);
   } else if (stage==='attack') {
     if(!foe||!live(foe))return;
+    focus(foe,'Aggressive');
     const intention=foe.intentions[offset];
     const hits=attack(state,foe,enemies[foe.kind].name,wrap(intention),enemyRules.attackValue(state,foe),
       {status:enemyRules.attackToken(foe.kind),intention,intentionIndex:offset});
@@ -1097,12 +1100,12 @@ function enemyStage(state,stage,id,offset) {
   } else if (stage==='location-attack') {
     const id=state.node.location;
     const location=battle.location;
+    focus(location,'Aggressive');
     if(id==='UWL3'){
       const intention=location.intentions[offset];
       attack(state,location,locations[id].name,wrap(intention),3,{status:'curse',intention,intentionIndex:offset});
       combatMotion(state,'return-intention',`intention:location:${offset}`,'intention-deck',[intentionArt(intention)]);
     } else {
-      focus(location,'Attack');
       attack(state,location,locations[id].name,[...wrap(null),...active(battle).map(actor=>({target:actor,actor,name:foeName(state,actor)}))],1);
     }
     resolveDeaths(state);

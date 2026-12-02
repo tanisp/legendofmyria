@@ -1691,14 +1691,30 @@ html.no-motion .shared-cursor { transition:none; }
 .motion-sprite.placement { max-height:none; }
 .motion-arriving { visibility:hidden; }
 .board-reward:has(.motion-arriving) { pointer-events:none; }
-.motion-enemy-focus {
-  position:absolute; opacity:0; border:2px solid #f3d38a; border-radius:6px;
-  box-shadow:0 0 12px #ebaf57, inset 0 0 14px #ebaf5750;
+.motion-turn-banner {
+  --turn-accent:#90cfff;
+  position:absolute; inset:0; z-index:4; display:grid; place-items:center; opacity:0;
+  background:#070b11a8;
 }
+.motion-turn-banner.enemy { --turn-accent:#ff8a82; }
+.motion-turn-banner strong {
+  box-sizing:border-box; width:100%; padding:.3em .3em .38em; text-align:center;
+  border-block:1px solid var(--turn-accent);
+  background:linear-gradient(90deg,#0d121977,#10151fed 40% 60%,#0d121977);
+  color:#fff; text-shadow:0 2px 8px #000;
+  font:700 clamp(2.25rem,6.6vw,6rem)/1.1 var(--serif);
+}
+.motion-enemy-focus {
+  --focus-color:#f3d38a;
+  position:absolute; opacity:0; border:2px solid var(--focus-color); border-radius:6px;
+  box-shadow:0 0 12px var(--focus-color), inset 0 0 14px color-mix(in srgb,var(--focus-color) 36%,transparent);
+}
+.motion-enemy-focus[data-action="Aggressive"] { --focus-color:#ff625c; }
+.motion-enemy-focus[data-action="Tactical"] { --focus-color:#67baff; }
 .motion-enemy-focus span {
   position:absolute; left:50%; top:-.2rem; translate:-50% -100%; max-width:12rem;
   width:max-content; padding:.16rem .35rem; border-radius:4px;
-  background:#18171af2; color:#fff1d4; font-size:clamp(.65rem,1.5vw,.9rem); text-align:center;
+  background:#18171af2; color:var(--focus-color); font-size:clamp(.65rem,1.5vw,.9rem); text-align:center;
 }
 
 .motion-hp { position:absolute; translate:-50% -100%; opacity:0; padding:.12rem .35rem;
