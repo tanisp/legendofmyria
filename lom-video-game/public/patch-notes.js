@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.126', notes:['Card hover previews no longer show a separate name tooltip.']},
   {version:'1.125', notes:['Numbered Hero Turn and Enemy Turn banners play before the turn animations. Enemies glow red for Aggressive actions and blue for Tactical actions.']},
   {version:'1.124', notes:['The stack waits until the new Hero Turn is ready. Effects triggered during turn setup, including Tidecaller’s Ease, wait until setup finishes.','Multi-hit attacks such as Flurry of Blows show a separate damage box for each hit in rapid succession.']},
   {version:'1.123', notes:['Travel previews show all starting enemy cards at the same height. The encounter’s Region Bonus Virtue appears to the left of the map hex.']},

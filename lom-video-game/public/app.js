@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.125';
+import { patchNotes } from './patch-notes.js?v=1.126';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -789,8 +789,8 @@ function rewardPairPreviews(draft, row) {
 }
 
 function artImage(item, css = '', lazy = false) {
-  const help=item.tooltip??(item.image.startsWith('/assets/token/')?tokenHelp(item.name):item.name);
-  return `<img ${css?`class="${css}"`:''} ${lazy?'loading="lazy"':''} src="${escape(gamePath(item.image))}" alt="" title="${escape(help)}" draggable="false">`;
+  const help=item.tooltip??(item.image.startsWith('/assets/token/')?tokenHelp(item.name):'');
+  return `<img ${css?`class="${css}"`:''} ${lazy?'loading="lazy"':''} src="${escape(gamePath(item.image))}" alt="" ${help?`title="${escape(help)}"`:''} draggable="false">`;
 }
 function artButton(item, action = 'inspect-art', options = {}) {
   const face = options.discountedCost === undefined ? artImage(item,'',options.lazy)
@@ -815,7 +815,7 @@ function resourceFace(item,identity,{spent,activation,bottomAction,condition,tri
       css:'resource-action activation-zone',label:'Activate '+item.name,disabled:!activation
     }):''}
     ${bottomAction?button(actionLabel,bottomAction.action,{
-      css:'resource-action bottom-zone',label:bottomAction.label+' '+item.name,nativeTitle:bottomAction.label+' '+item.name,
+      css:'resource-action bottom-zone',label:bottomAction.label+' '+item.name,
       value:bottomAction.index,disabled:bottomAction.disabled
     }):''}
   </div></div>`;
