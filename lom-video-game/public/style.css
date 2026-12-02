@@ -774,8 +774,11 @@ body:has(.combat-viewport) { overflow:hidden; }
   position:absolute; right:0; bottom:0; min-width:1.2em; padding:0 .14em; border-radius:3px;
   background:#3c2019; color:#fff4dd; font-size:clamp(.48rem,1.1cqw,1rem); font-weight:800;
 }
-.location-intentions { position:absolute; top:0; right:0; }
-.combat-board-cell .board-location .intention-card { width:auto; height:auto; }
+.location-intentions { position:absolute; right:2%; bottom:2%; height:46%; }
+.combat-board-cell .location-intentions .intention-card { width:auto; height:100%; }
+.combat-board-cell .location-intentions .intention-card img { display:block; width:auto; height:100%; }
+.combat-board-cell .location-intentions .intention-card small { font-size:clamp(.46rem,.8cqw,.72rem); }
+.board-location:has(.location-intentions) .health { left:2%; right:auto; }
 .combat-board-cell .mat-tokens .chip img { width:clamp(8px,1cqw,17px); height:auto; }
 .combat-board-cell .mat-tokens .chip { line-height:1; padding:1px 2px; }
 
