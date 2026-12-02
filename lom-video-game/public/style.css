@@ -799,7 +799,7 @@ body:has(.combat-viewport) { overflow:hidden; }
 .popup-art { display:flex; justify-content:center; align-items:center; gap:clamp(.16rem,1vw,.55rem); min-width:0; }
 .popup-art img { height:clamp(68px,24dvmin,215px); min-width:0; max-width:26vw; object-fit:contain; border-radius:var(--card-radius); }
 
-.rewards.shell {
+.rewards.shell,.formation.shell {
   width:100%; max-width:none; padding-inline:clamp(.3rem,.8vw,.8rem);
 }
 
@@ -1180,9 +1180,9 @@ html.no-motion .shared-cursor { transition:none; }
 .hero-settings { display:flex; flex-wrap:wrap; align-items:end; gap:.28rem .6rem; }
 .hero-settings > label { display:grid; gap:.08rem; font-size:.75rem; }
 .hero-settings select { width:100%; min-width:0; font-size:.78rem; }
-.setup-footer,.reward-footer,.deck-switch { display:flex; align-items:center; gap:.4rem; }
-.setup-footer,.reward-footer { justify-content:space-between; }
-.setup-footer .btn,.reward-footer .btn { min-height:29px; padding:.25rem .48rem; font-size:.76rem; }
+.setup-footer,.deck-switch { display:flex; align-items:center; gap:.4rem; }
+.setup-footer { justify-content:space-between; }
+.setup-footer .btn,.phase-footer .btn { min-height:29px; padding:.25rem .48rem; font-size:.76rem; }
 .run-deck { display:grid; gap:.4rem; }
 .run-deck-group { padding:.45rem 0; }
 .run-deck-group + .run-deck-group { border-top:1px solid var(--line); }
@@ -1192,7 +1192,8 @@ html.no-motion .shared-cursor { transition:none; }
 .run-deck-cards .art-button { min-height:0; aspect-ratio:2/3; grid-template-rows:minmax(0,1fr); }
 
 .rewards { display:flex; flex-direction:column; gap:.3rem; }
-.reward-footer { flex:none; }
+.phase-footer { flex:none; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.4rem; }
+.phase-footer > [data-proceed] { grid-column:2; min-inline-size:9rem; }
 .reward-progress,.reward-party-bonus { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem .55rem; }
 .reward-party-bonus { flex-wrap:nowrap; font-size:.74rem; }
 .reward-party-bonus img { width:1.65rem; height:1.65rem; border-radius:3px; }
@@ -1248,19 +1249,25 @@ html.no-motion .shared-cursor { transition:none; }
   grid-template-columns:repeat(6,minmax(0,1fr)); grid-template-rows:minmax(0,1fr); padding:2px; }
 .reward-add-cards .art-button { width:100%; min-width:0; }
 .formation {
-  display:grid; grid-template-rows:auto minmax(0,1fr); gap:.65rem;
+  display:grid; grid-template-rows:minmax(0,1fr) auto; gap:.65rem;
 }
-.formation-heading {
-  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem 1rem;
-  margin-block-start:2.6rem;
+.formation-board {
+  --formation-title-size:clamp(1.35rem,3vw,2.6rem);
+  --formation-title-gap:.5rem;
+  --formation-title-room:calc(var(--formation-title-size) * 2.24 + var(--formation-title-gap));
+  min-width:0; min-height:0; margin-block-start:2.6rem; container-type:size; display:grid; place-items:center;
 }
-.formation-heading h1 { font-size:clamp(1.35rem,3vw,2.6rem); line-height:1.12; }
-.formation-heading .btn { flex:none; }
-.formation-board { min-width:0; min-height:0; container-type:size; display:grid; place-items:center; }
-.formation-board .tabletop-scroll {
-  width:min(100%,calc((100cqh - 2px) * 10 / 3 + 2px));
-  overflow:hidden;
+.formation-stage {
+  --full-width-board-height:calc((100cqw - 2px) * 3 / 10 + 2px);
+  width:min(100%,calc(max(0px,100cqh - var(--formation-title-room) - 2px) * 10 / 3 + 2px));
+  display:grid; gap:var(--formation-title-gap);
+  translate:0 calc(-1 * clamp(0px,(100cqh - var(--full-width-board-height) - var(--formation-title-room)) / 2,9dvh));
 }
+@media (min-width:1000px) and (min-height:700px) {
+  .formation-board { --formation-title-room:calc(var(--formation-title-size) * 1.12 + var(--formation-title-gap)); }
+}
+.formation-stage h1 { font-size:var(--formation-title-size); line-height:1.12; }
+.formation-board .tabletop-scroll { overflow:hidden; }
 .formation-board .tabletop-mat { min-width:0; }
 .formation-board .board-piece .formation-slot-target { position:absolute; inset:0; width:100%; height:100%; min-height:0; }
 .formation-board .formation-slot-target:is(:hover,:focus-visible) {
@@ -1271,7 +1278,7 @@ html.no-motion .shared-cursor { transition:none; }
 
 @media (max-width:700px) {
   :root { --card-min-width: 76px; }
-  .reward-footer .sub { font-size:.64rem; }
+  .phase-footer .sub { font-size:.64rem; }
   .virtue-rack,.reward-decks { padding:.3rem; }
   .map-mat,.map-panel .map-mat { width:max(176vw,108dvh); }
 }

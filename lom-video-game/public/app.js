@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.150';
+import { patchNotes } from './patch-notes.js?v=1.151';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -1085,7 +1085,7 @@ function rewardScreen() {
     <div class="reward-draft-layout">
       ${rewardPairPreviews(draft,0)}${rewardsBoard(draft)}${rewardPairPreviews(draft,1)}
     </div>
-    <div class="reward-footer">
+    <div class="phase-footer">
       <div class="reward-progress">${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
       ${proceedButton('Claim Rewards '+more,'claim',{type:'claim'},!cooperative()&&!canClaimRewards(draft))}
     </div>
@@ -1117,7 +1117,7 @@ function rewardScreen() {
         </div>
       </section>
     </div>
-    <div class="reward-footer">
+    <div class="phase-footer">
       <div class="reward-progress">${partyBonus}<span class="sub">${draft.tasks.flat().length} Virtues remaining</span></div>
       ${proceedButton(next+' '+more,'finish-rewards',{type:'continue'},!cooperative()&&!done)}</div>
   </main>`;
@@ -1127,13 +1127,15 @@ function formationScreen() {
   const name=escape(heroes[state.party[displayedHero()].id].name);
   const title=spectating()?`Starting rank for ${name}`:`Drag ${name} to your desired starting rank.`;
   return `<main class="shell formation">
-    <header class="formation-heading">
-      <h1 tabindex="-1">${title}</h1>
-      ${spectating()?'':proceedButton('Confirm Ranks '+more,'confirm-formation',{type:'confirm-formation'})}
-    </header>
     <div class="formation-board" data-card-play-zone>
-      ${tabletop('Battlefield starting ranks','formation','./art/boards/battlefield.jpg',heroPieces())}
+      <section class="formation-stage" aria-labelledby="formation-title">
+        <h1 id="formation-title" tabindex="-1">${title}</h1>
+        ${tabletop('Battlefield starting ranks','formation','./art/boards/battlefield.jpg',heroPieces())}
+      </section>
     </div>
+    ${spectating()?'':`<footer class="phase-footer">
+      ${proceedButton('Confirm Ranks '+more,'confirm-formation',{type:'confirm-formation'})}
+    </footer>`}
   </main>`;
 }
 

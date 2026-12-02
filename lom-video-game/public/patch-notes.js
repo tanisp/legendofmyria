@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.151', notes:['Confirm Ranks now uses the same bottom-right footer as the Rewards proceed buttons.','The title sits directly above the Starting Ranks board, which sits higher when the screen has room.']},
   {version:'1.150', notes:['Starting Ranks has a hero-specific title and a frame fitted to the board. Choose positions on the board and confirm from the heading.']},
   {version:'1.149', notes:['On mobile, Virtues appear in a row above the decks during Rewards resolution.']},
   {version:'1.148', notes:['During Rewards resolution, Virtues stay in a column on the left and gray out when completed. Deck and Add cards wrap at the 200 px desktop size.']},
