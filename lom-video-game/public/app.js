@@ -3,12 +3,12 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.121';
+import { patchNotes } from './patch-notes.js?v=1.122';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
 import { replayView } from './replay-view.js?v=1.103';
-import { playerReference } from './player-reference.js?v=1.114';
+import { playerReference } from './player-reference.js?v=1.122';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=1.119';
 import { debugPile } from './debug-rules.js?v=1.69';
@@ -65,18 +65,29 @@ let gameRequests=Promise.resolve(), onlineTaskFinished=null;
 const submittingCards=new Map();
 const spectating = () => inRoom()&&spectatedHero!==null;
 
-const defaultKeys = {proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H'};
+const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'openSettingsKey',log:'logKey',deck:'decksKey'};
+const defaultKeys = {
+  proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H',
+  mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',playCardKey:'F'
+};
+const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$/.test(key)||
+  name==='pingKey'&&key==='Tab'||name==='openSettingsKey'&&key==='Escape');
+const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY1234567890'].find(key=>!used.has(key));
 const minPreviewSize = 80;
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,...preferences} = savedSettings;
-let settings = { scale:100, previewSize:130, cardHoverDelay:500, slowMode:false, motion:true, ...defaultKeys, ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
+let settings = { scale:100, previewSize:130, cardHoverDelay:500, slowMode:false, motion:true, ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
 settings.previewSize = Math.max(minPreviewSize, settings.previewSize);
-if (settings.proceedKey===settings.undoKey) Object.assign(settings,defaultKeys);
-if ([settings.proceedKey,settings.undoKey].includes(settings.cycleHeroKey)) {
-  settings.cycleHeroKey=['X','C','V'].find(key=>![settings.proceedKey,settings.undoKey].includes(key));
+const boundKeys=new Set();
+for (const name of Object.keys(defaultKeys)) {
+  if (validKeybind(name,settings[name])&&!boundKeys.has(settings[name])) boundKeys.add(settings[name]);
+  else delete settings[name];
 }
-const otherKeys=Object.keys(defaultKeys).filter(key=>key!=='handFocusKey').map(key=>settings[key]);
-if (otherKeys.includes(settings.handFocusKey)) settings.handFocusKey=['H','J','K','L','M'].find(key=>!otherKeys.includes(key));
+for (const name of Object.keys(defaultKeys)) {
+  if (settings[name]) continue;
+  settings[name]=freeKeybind(name,boundKeys);
+  boundKeys.add(settings[name]);
+}
 const narrowCombat = matchMedia('(max-width:1100px)');
 const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
 let logDockPinned=false, logDockOpen=false, logDockScroll=0;
@@ -168,7 +179,7 @@ function escape(text) {
 }
 const heroPortrait = id => `<img src="${gamePath(`/assets/hero/${id}`)}" alt="">`;
 const button = (text, action, options = {}) => {
-  const { value, css = '', disabled = false, pressed, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, keyshortcuts=proceed?settings.proceedKey:undefined } = options;
+  const { value, css = '', disabled = false, pressed, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, keyshortcuts=proceed?settings.proceedKey:settings[menuKeybinds[action]] } = options;
   return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
     ${disabled ? 'disabled' : ''} ${ariaDisabled?'aria-disabled="true"':''} ${nativeTitle?`title="${escape(nativeTitle)}"`:''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${describedBy?`aria-describedby="${escape(describedBy)}"`:''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
 };
@@ -495,7 +506,7 @@ const toolbarPaths = {
 };
 const toolbarIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${toolbarPaths[name]}</svg>`;
 const toolbarButton = (icon,action,label,options={}) => button(toolbarIcon(icon),action,{
-  ...options,css:'quiet toolbar-button',label,tooltip:label
+  ...options,css:'quiet toolbar-button',label,tooltip:menuKeybinds[action]?`${label} (${settings[menuKeybinds[action]]})`:label
 });
 
 function sharedDeckCards(deck,zone='draw') {
@@ -1451,7 +1462,7 @@ function battlefield() {
           })}</div>`;
           if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'inspect-art',{label:'Inspect '+name,discountedCost})}</div>`;
           const condition=cardConditionReady(state,handIndex,entry);
-          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`Inspect ${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:'P',discountedCost})}
+          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`Inspect ${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost})}
             ${why?`<span class="play-block-reason" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
         ${resourceStrip('energy','Energy',energy,energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources">
@@ -1823,7 +1834,7 @@ function closePanel() {
   if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
   if (action==='erase-run') root.querySelector('[data-act="erase-run"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
-  if (['map-view','deck','debug','log','reference','intention-deck'].includes(action)) {
+  if (['map-view','deck','settings','debug','log','reference','intention-deck'].includes(action)) {
     root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
   }
 }
@@ -1912,12 +1923,14 @@ function dialog() {
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
-        ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Focus Hand']].map(([name,label])=>`<div class="setting"><span>${label}</span>
+        ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Focus Hand'],
+          ['mapKey','Open Map'],['referenceKey','Player Reference'],['openSettingsKey','Settings'],['logKey','Adventure Log'],['decksKey','Decks'],
+          ['playCardKey','Play Focused Card']].map(([name,label])=>`<div class="setting"><span>${label}</span>
           <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
             'rebind-key',{value:name,label:`Change ${label} keybind`})}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
         </div>`).join('')}
-        ${rebindingKey?`<p class="sub" role="status">Press ${rebindingKey==='pingKey'?'Tab, ':''}Enter, a letter, or a number. Esc cancels. A and P are used for card actions.</p>`:''}
+        ${rebindingKey?`<p class="sub" role="status">Press ${rebindingKey==='pingKey'?'Tab, ':''}Enter, a letter, or a number. Esc cancels. A activates a ready card.</p>`:''}
       </section>${screen==='run'&&state.seed!==undefined?`<p>Adventure seed · <strong>${escape(state.seed)}</strong></p>`:''}${versionButton()}`;
   } else if (panel === 'debug') {
     title = 'Debug';
@@ -2444,7 +2457,8 @@ function persistSettings() {
 function updateKeybind(name,key) {
   if (key) {
     const other=Object.keys(defaultKeys).find(binding=>binding!==name&&settings[binding]===key);
-    if (other) settings[other]=settings[name];
+    if (other) settings[other]=validKeybind(other,settings[name])?settings[name]:
+      freeKeybind(other,new Set(Object.keys(defaultKeys).filter(binding=>binding!==name).map(binding=>settings[binding])));
     settings[name] = key;
     persistSettings();
   }
@@ -3685,6 +3699,7 @@ document.addEventListener('keydown',event=>{
     return;
   }
   const key = event.key.toLowerCase();
+  if (key==='escape'&&event.repeat) { event.preventDefault(); return; }
   if (screen==='replay'&&!panel&&(key==='arrowleft'||key==='arrowright')&&!event.target.closest('input')) {
     event.preventDefault();
     moveReplay(replayStep+(key==='arrowleft'?-1:1));
@@ -3740,7 +3755,7 @@ document.addEventListener('keydown',event=>{
     else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
       if (key==='tab') updateKeybind(rebindingKey,'Tab');
       else if (key==='enter') updateKeybind(rebindingKey,defaultKeys.proceedKey);
-      else if (/^[b-oq-z0-9]$/.test(key)) updateKeybind(rebindingKey,key.toUpperCase());
+      else if (validKeybind(rebindingKey,key.toUpperCase())) updateKeybind(rebindingKey,key.toUpperCase());
     }
     return;
   }
@@ -3756,6 +3771,15 @@ document.addEventListener('keydown',event=>{
   }
   if (activeDrag || event.target.closest('input, textarea, select, [contenteditable]') ||
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (!panel) {
+    const action=Object.keys(menuKeybinds).find(action=>settings[menuKeybinds[action]].toLowerCase()===key);
+    const opener=action&&root.querySelector(`[data-act="${action}"]:not(:disabled)`);
+    if (opener) {
+      event.preventDefault();
+      if (!event.repeat) opener.click();
+      return;
+    }
+  }
   if (!panel&&screen==='run'&&key===settings.cycleHeroKey.toLowerCase()&&state.party.length>1&&
       (inRoom()||!state.combat?.prompt)) {
     event.preventDefault();
@@ -3836,7 +3860,7 @@ document.addEventListener('keydown',event=>{
   }
   if (!state.combat || combatActionsBlocked()) return;
   const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-activate]');
-  const playing = key==='p' && control?.classList.contains('hand-card');
+  const playing = key===settings.playCardKey.toLowerCase() && control?.classList.contains('hand-card');
   const activating = key==='a' && control?.hasAttribute('data-drag-activate');
   if (!playing && !activating) return;
   event.preventDefault();

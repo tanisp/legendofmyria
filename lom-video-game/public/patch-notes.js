@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.122', notes:['Open Map with M, Player Reference with P, Settings with Escape, Adventure Log with L, and Decks with D. Escape closes open menus. F now plays a focused card. Change the shortcuts in Settings.']},
   {version:'1.121', notes:['Hero-tab Ability and Energy cards enlarge after the same short hover as Rewards. Small deck thumbnails open at a larger reading size.']},
   {version:'1.120', notes:['Tidecaller’s Ease can be the first private choice in a co-op room. If another hero triggers it for a readied teammate, that teammate can choose the target before readying again.']},
   {version:'1.119', notes:['Select a hero in the run recap for personal damage, DPS, fights, and card usage. Poison and Bleed credit the hero who applied them.','Co-op prepares end-of-turn choices when a hero clicks Ready and applies them when the party ends the turn. Online targeted activations and Tidecaller’s Ease wait for a private target before entering the stack.']},
