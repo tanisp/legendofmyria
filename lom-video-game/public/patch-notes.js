@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.145', notes:['Clicking a hovered card keeps its preview open. Selecting a second Heroic Energy updates the highlight without replaying the preview animation.']},
   {version:'1.144', notes:['Hero selection shows each Core card’s full upgrade path from its starting tier through tier IV.']},
   {version:'1.143', notes:['Card faces no longer open previews when clicked.','Hover previews keep the card highlight and reposition help boxes near screen edges.','Hero portraits fill the selection tiles.']},
   {version:'1.142', notes:['Use the arrow keys to cycle through available heroes. Hero portraits keep the same size before and after selection, and chosen difficulty modifiers highlight their rules. Core upgrades and Heroic Energy cards now resize to fit the desktop setup screen.']},
