@@ -59,6 +59,7 @@ const frame = (point, pose, opacity, offset) => ({
 let layer;
 let outro;
 let resultVeil;
+let campfireRest;
 let availableAt=0;
 const staged=new Set();
 const stagedHP=new Map();
@@ -86,6 +87,9 @@ export function stopCombatMotion() {
   outro=null;
   resultVeil?.getAnimations().forEach(animation=>animation.cancel());
   resultVeil?.remove();
+  campfireRest?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
+  campfireRest?.remove();
+  campfireRest=null;
   resultVeil=null;
   layer?.remove();
   layer=null;
@@ -308,16 +312,49 @@ export function playRewardDeal(board,path,delay=0) {
   playCombatMotion(events,captureCombatAnchors(events),positions,path,delay);
 }
 
-export function playCombatIntro(root) {
+export function playCampfireRest(image,healing) {
+  const veil=document.createElement('div');
+  veil.className='motion-campfire-rest';
+  veil.setAttribute('aria-hidden','true');
+  const flame=document.createElement('img');
+  flame.src=image;
+  flame.alt='';
+  const title=document.createElement('strong');
+  title.textContent='Campfire before the Zenith';
+  const party=document.createElement('div');
+  for (const text of healing.length?healing:['The party is at full HP']) {
+    const hero=document.createElement('span');
+    hero.textContent=text;
+    party.append(hero);
+  }
+  veil.append(flame,title,party);
+  document.body.append(veil);
+  campfireRest=veil;
+  const duration=1450;
+  const scene=animateMotion(veil,[{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.78},{opacity:0}],
+    {duration,fill:'both',easing:'ease-in-out'});
+  animateMotion(flame,[{scale:'.65',rotate:'-8deg'},{scale:'1.15',rotate:'3deg',offset:.52},{scale:'1',rotate:'0deg'}],
+    {duration:670,fill:'both',easing:'ease-out'});
+  animateMotion(party,[{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0'}],
+    {duration:340,delay:365,fill:'both',easing:'ease-out'});
+  const cleanup=()=>{
+    veil.remove();
+    if (campfireRest===veil) campfireRest=null;
+  };
+  scene.finished.then(cleanup,cleanup);
+  return duration;
+}
+
+export function playCombatIntro(root,delay=0) {
   animateMotion(root.querySelector('.combat-board-cell'),[
     {opacity:0,translate:'0 -20px'},{opacity:1,translate:'0 0'}
-  ],{duration:290,fill:'backwards',easing:'ease-out'});
+  ],{duration:290,delay,fill:'backwards',easing:'ease-out'});
   animateMotion(root.querySelector('.hand-area'),[
     {opacity:0,translate:'0 40px'},{opacity:1,translate:'0 0'}
-  ],{duration:290,delay:170,fill:'backwards',easing:'ease-out'});
+  ],{duration:290,delay:delay+170,fill:'backwards',easing:'ease-out'});
   root.querySelectorAll('.enemy-piece').forEach((piece,index)=>animateMotion(piece,[
     {opacity:0,translate:'0 -15px',scale:'.96'},{opacity:1,translate:'0 0',scale:'1'}
-  ],{duration:225,delay:160+Math.min(index,5)*35,fill:'backwards',easing:'ease-out'}));
+  ],{duration:225,delay:delay+160+Math.min(index,5)*35,fill:'backwards',easing:'ease-out'}));
 }
 
 export function captureCombatOutro(root,events) {

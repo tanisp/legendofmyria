@@ -360,12 +360,25 @@ function jumpToEncounter(state,id,location) {
   enterCombat(state,node);
 }
 
+function restAtCampfire(state,beforeZenith=false) {
+  state.campfire=true;
+  const before=state.party.map(hero=>hero.hp);
+  for (const hero of state.party) {
+    hero.hp=hero.modifiers.includes('heroic')?Math.min(heroHP,hero.hp+5):heroHP;
+  }
+  recordCampfire(state,before);
+  const healing=state.party.map((hero,index)=>`${heroes[hero.id].name}: ${hpChange(before[index],hero.hp)}`).join(' · ');
+  note(state,`Campfire${beforeZenith?' before the Zenith':''} · ${healing}.`);
+  return state.party.map((hero,index)=>hero.hp-before[index]);
+}
+
 function enterCombat(state,node,alternatives) {
+  const encounter=encounters[node.encounter], location=locations[node.location];
+  const campfireHealing=encounter.final&&!state.campfire?restAtCampfire(state,true):null;
   delete state.lastCombatMotion;
   if (state.combat) closeFightStats(state,'interrupted');
   state.depth=node.depth;state.node=node;state.phase='combat';
   openFightStats(state,alternatives);
-  const encounter=encounters[node.encounter], location=locations[node.location];
   const lineup=startingEnemies(node);
   let slot=0;
   state.combat={
@@ -382,6 +395,7 @@ function enterCombat(state,node,alternatives) {
       floating:0,discounts:{},aggressive:0,sustains:0
     }))
   };
+  if (campfireHealing) state.combat.campfireHealing=campfireHealing;
   state.party.forEach((hero,index)=>{
     if(hero.curseNext){curseHero(state,index);hero.curseNext=false;}
   });
@@ -1165,8 +1179,8 @@ function checkCardPlay(state,{hero:index,key,target,x},payment) {
   require(combatTargets(state,index,definition,entry.id).includes(target),'Choose a legal target.');
   let cost=payment?.cost??cardCost(state,index,definition,entry.id);
   if(cost==='X'){
-    require(Number.isInteger(x)&&x>=0&&x<=maximumX(actor),'Choose how much Energy to spend.');
-    cost=x;
+    cost=actor.floating>0?actor.floating:x??0;
+    require(Number.isInteger(cost)&&cost>=0&&cost<=maximumX(actor),'Choose how much Energy to spend.');
   }
   return {actor,position,entry,definition,cost};
 }
@@ -1246,7 +1260,7 @@ function playCard(state,command,payment) {
     useCardDiscounts(actor,cardDiscounts(actor,definition));
   }
   actor.hand.splice(position,1);
-  effects.start(state,{hero:index,card:entry.id,key,target,x,entry,cost},
+  effects.start(state,{hero:index,card:entry.id,key,target,x:definition.cost==='X'?cost:x,entry,cost},
     [['commit-play'],...definition.effects,['after-play'],['finish']]);
 }
 function commitPlay(state,{hero:index,entry,cost}) {
@@ -1526,11 +1540,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
   } else if (command.type === 'campfire') {
     require(['rewards', 'map'].includes(phase) && !state.campfire, 'The campfire is unavailable.');
     require(state.party.some(hero => hero.hp < heroHP), 'Everyone is already at full HP.');
-    state.campfire = true;
-    const before=state.party.map(hero=>hero.hp);
-    state.party.forEach(hero=>{hero.hp=hero.modifiers.includes('heroic')?Math.min(10,hero.hp+5):heroHP;});
-    recordCampfire(state,before);
-    note(state,`Campfire · ${state.party.map((hero,index)=>`${heroes[hero.id].name}: ${hpChange(before[index],hero.hp)}`).join(' · ')}.`);
+    restAtCampfire(state);
   } else if (phase === 'rewards') {
     const reward = state.reward;
     if (command.type === 'pick') {

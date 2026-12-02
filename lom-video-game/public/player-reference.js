@@ -16,7 +16,7 @@ const actions = [
 ];
 
 const cardSymbols = [
-  icon('Energy_Gem','Energy','The number is the Energy cost. X lets you choose the amount. Unspent floating Energy stays available until cleanup.'),
+  icon('Energy_Gem','Energy','The number is the Energy cost. X spends all floating Energy. When none is floating, choose how much to spend, including 0. Unspent floating Energy stays available until cleanup.'),
   icon('Rank_Front','Front','A red F indicates the card can be played from the Front hero rank.'),
   icon('Rank_Middle','Middle','A green M indicates the card can be played from the Middle hero rank.'),
   icon('Rank_Back','Back','A blue B indicates the card can be played from the Back hero rank.'),
@@ -45,7 +45,7 @@ const hitChecks = [
 
 const phases = [
   ['Rewards','Draft a top pair and a bottom pair. In solo opening Rewards, draft two of each. Add the paired cards, then complete your Virtues and any region bonus.'],
-  ['Map','Reveal reachable hexes, then select a revealed hex to travel. The party can use the Campfire once outside combat.','/assets/campfire'],
+  ['Map','Reveal reachable hexes, then select a revealed hex to travel. The party can use the Campfire once outside combat. If you save it, the game uses it before the Zenith.','/assets/campfire'],
   ['Round start','Deal an Intention to each attacking enemy and two to each attacking Large Enemy. Intentions target every hero in the marked rank when the enemy attacks.','/assets/intention/Front'],
   ['Hero Turn · RED','Refresh spent cards, play Energy, then draw five ability cards. An exhausted Legendary hero refreshes as usual and loses an Energy in place of playing one.'],
   ['Hero Turn · Play and cleanup','Resolve other start effects after RED. Play cards and activate effects, then resolve end-of-turn effects, discard ordinary cards in play and unused cards in hand, and clear floating Energy.'],

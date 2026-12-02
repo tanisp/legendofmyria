@@ -1,14 +1,14 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion } from './combat-motion.js?v=1.113';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion } from './combat-motion.js?v=1.114';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.113';
+import { patchNotes } from './patch-notes.js?v=1.114';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
 import { replayView } from './replay-view.js?v=1.103';
-import { playerReference } from './player-reference.js?v=1.103';
+import { playerReference } from './player-reference.js?v=1.114';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.95';
 import { debugPile } from './debug-rules.js?v=1.69';
@@ -17,7 +17,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, saveVersion } from './engine.js?v=1.113';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, saveVersion } from './engine.js?v=1.114';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -118,7 +118,7 @@ let sharedDeckOpener = 'main:draw';
 let activeHero = 0;
 let spectatedHero = null;
 let selectedCard = null;
-const chosenX = new Map();
+let pendingXPlay=null;
 let activeDrag = null;
 let keyboardReward = null;
 let backdropPress = null;
@@ -143,6 +143,7 @@ let boardEvents=[];
 let pendingCombatMotion=null;
 let pendingRewardDeal=false;
 let pendingBattleIntro=false;
+let pendingCampfireRest=null;
 let pendingBattleOutro=null;
 let pendingBattleResult=false;
 let resultTransition=null;
@@ -850,6 +851,12 @@ function presentEvents(previous, reset=false) {
   if (settings.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const before=previous?.combat, after=state.combat;
     pendingBattleIntro=Boolean(after&&(!before||previous.node?.id!==state.node?.id||after.motionSerial<before.motionSerial));
+    if (pendingBattleIntro && after.campfireHealing) {
+      pendingCampfireRest=after.campfireHealing.flatMap((amount,index)=>
+        amount>0?[`${heroes[state.party[index].id].name} +${amount} HP`]:[]);
+    } else if (previous && !previous.campfire && state.campfire && ['map','rewards'].includes(state.phase)) {
+      campfireFlipping=true;
+    }
     if (before&&after&&!pendingBattleIntro) {
       const changed=state.party.flatMap((hero,index)=>heroSlot(state.party,hero)===heroSlot(previous.party,previous.party[index])?[]:[`hero:${index}`]);
       const oldSlots=new Map(before.enemies.map(foe=>[foe.id,foe.slot]));
@@ -1094,7 +1101,8 @@ function mapTable(preview = false) {
   const hurt = state.party.some(hero=>hero.hp<10);
   const canRest = canLead()&&['map','rewards'].includes(state.phase);
   const campfireHelp = state.campfire ? 'Campfire used. The party can rest once per run.'
-    : 'Campfire. Heals the party once per run.'+(!canRest?' Available between battles.':hurt?'':' The party is at full HP.');
+    : 'Campfire. Heals the party once per run. If saved, it lights automatically before the Zenith.'
+      +(!canRest?' Available between battles.':hurt?'':' The party is at full HP.');
   return `<div class="map-board-window" role="region" aria-label="Myria hex map" tabindex="0" data-map-scroll="${preview?'preview':'route'}" data-map-focus="${(focusHex.top+focusHex.height/2)/100}">
       <div class="tabletop-mat map-mat" style="--mat:url(./art/boards/map.png)">
         <div class="map-cover map-cover-left" aria-hidden="true"></div><div class="map-cover map-cover-right" aria-hidden="true"></div>
@@ -1438,12 +1446,8 @@ function battlefield() {
           })}</div>`;
           if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'inspect-art',{label:'Inspect '+name,discountedCost})}</div>`;
           const condition=cardConditionReady(state,handIndex,entry);
-          const xControl = definition.cost==='X' && !why
-            ? `<label class="card-x">X <input data-combat-x="${entry.key}" type="number" min="0" max="${maximumX(actor)}" value="${energyForCard(actor,entry.key)}"
-              aria-label="Energy for ${escape(item.name)}"></label>` : '';
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`Inspect ${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:'P',discountedCost})}
-            ${why?`<span class="play-block-reason" aria-hidden="true">${escape(why)}</span>`:''}
-            ${xControl?`<div class="hand-card-tools">${xControl}</div>`:''}</div>`;
+            ${why?`<span class="play-block-reason" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
         ${resourceStrip('energy','Energy',energy,energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources">
             ${energy.map(({entry:source,index,spent},position) => {
@@ -1787,6 +1791,7 @@ function deckGallery() {
 
 function closePanel() {
   const action = panel;
+  if (action==='x-cost') pendingXPlay=null;
   rebindingKey = null;
   panel = action==='patch-notes' && patchNotesFromSettings?'settings':null;
   if (action==='patch-notes') patchNotesFromSettings = false;
@@ -1942,6 +1947,15 @@ function dialog() {
         <div class="travel-enemies">${lineup.map(kind=>artButton(enemyArt(kind),'deck-card')).join('')}</div>
       </section>
     </div>`;
+  } else if (panel==='x-cost') {
+    const {hero,key,amount}=pendingXPlay;
+    const actor=state.combat.heroes[hero];
+    const entry=actor.hand.find(card=>card.key===key);
+    title='Choose Energy for '+escape(entry?describeCard(entry).name:'X');
+    body=`<form data-x-payment class="x-payment">
+      <label>Energy to spend <input name="x" type="number" min="0" max="${maximumX(actor)}" value="${escape(amount)}" required autofocus></label>
+      <button class="btn primary" type="submit" data-proceed>Play Card</button>
+    </form>`;
   } else if (panel === 'log') {
     title = 'Adventure Log';
     panelClass = 'large-dialog adventure-log';
@@ -2143,14 +2157,17 @@ function render(options = {}) {
     if (strip) strip.scrollLeft = scroll;
   }
   let transitionDelay=0;
+  const introDelay=pendingCampfireRest?playCampfireRest(gamePath('/assets/campfire'),pendingCampfireRest):0;
+  pendingCampfireRest=null;
+  campfireFlipping=false;
   if (pendingCombatMotion) {
     const {events,before}=pendingCombatMotion;
     pendingCombatMotion=null;
-    transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,pendingBattleIntro?520:0);
+    transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,pendingBattleIntro?introDelay+520:0);
   }
   if (pendingBattleIntro) {
     pendingBattleIntro=false;
-    playCombatIntro(root);
+    playCombatIntro(root,introDelay);
   }
   if (pendingRewardDeal) {
     pendingRewardDeal=false;
@@ -2360,10 +2377,6 @@ function elapsedRunTime() {
   const seconds = String(elapsed%60).padStart(2,'0');
   return hours?`${hours}:${minutes}:${seconds}`:`${minutes}:${seconds}`;
 }
-function energyForCard(actor,key) {
-  return Math.min(chosenX.get(key) ?? supply(actor),maximumX(actor));
-}
-
 function prepareCard(key) {
   const battle = state?.combat;
   if (screen!=='run' || panel || !battle || combatActionsBlocked()) return null;
@@ -2372,13 +2385,23 @@ function prepareCard(key) {
   if (!entry) return null;
   const why = playability(state,activeHero,entry);
   if (why) throw Error(why);
-  const targets=combatTargets(state,activeHero,describeCard(entry),entry.id);
+  const definition=describeCard(entry);
+  const xCost=definition.cost==='X';
+  const targets=combatTargets(state,activeHero,definition,entry.id);
   const automatic=targets[0]===null||(targets.length===1&&battle.enemies.filter(enemy=>enemy.hp!==0&&!enemy.dead).length===1);
-  return {key,hero:activeHero,x:energyForCard(actor,key),targets,automatic};
+  return {key,hero:activeHero,x:xCost?actor.floating:supply(actor),xCost,targets,automatic};
 }
 
 function playPreparedCard(card,target,keyboard=false) {
-  apply({type:'play',hero:card.hero,key:card.key,target,x:card.x});
+  const actor=state.combat.heroes[card.hero];
+  const command={type:'play',hero:card.hero,key:card.key,target,x:card.xCost?actor.floating:card.x};
+  if (card.xCost&&!actor.floating&&maximumX(actor)>0) {
+    pendingXPlay={...command,amount:'0'};
+    selectedCard=null;
+    panel='x-cost';
+    return render();
+  }
+  apply(command);
   if (keyboard) {
     const next = root.querySelector('.combat-board-cell .piece-targetable[data-act="effect"], .combat-board-cell .piece-targetable [data-act="effect"]')
       ?? root.querySelector('.choice-cards button, .hand-card') ?? root.querySelector('[data-act="end"]:not(:disabled)');
@@ -2992,7 +3015,6 @@ function apply(command) {
     state.finishedAt ??= Date.now();
   }
   if (command.type==='play') {
-    chosenX.delete(command.key);
     selectedCard = null;
   }
   if (command.type==='cancel-card') {
@@ -3008,7 +3030,7 @@ function apply(command) {
   }
   if (before !== state.phase || jumping) {
     panel = null;
-    chosenX.clear();
+    pendingXPlay=null;
     if (!debugPile(state,debugView.hero,debugView.zone)) debugView.zone = 'deck';
     activeHero = 0;
     focusedNode=null;
@@ -3052,7 +3074,6 @@ function undo() {
   focusedNode = null;
   selectedTask = null;
   selectedCard = null;
-  chosenX.clear();
   debugError = '';
   if (!debugPile(state,debugView.hero,debugView.zone)) debugView.zone = 'deck';
   persist();
@@ -3222,9 +3243,7 @@ root.addEventListener('click', event => {
     if (act==='inspect-hex') return showCardPreview(control,(event.target.closest('img')??control.querySelector('img')).getAttribute('src'));
     if (act==='map-campfire') {
       if (control.getAttribute('aria-disabled')==='true') return;
-      campfireFlipping=true;
-      try { return apply({type:'campfire'}); }
-      finally { campfireFlipping=false; }
+      return apply({type:'campfire'});
     }
     if (act==='debug') {
       if (!canDevelop()) return;
@@ -3338,7 +3357,6 @@ root.addEventListener('click', event => {
       state.elapsedMs = 0;
       startReplay(state);
       undoHistory.length = 0;
-      chosenX.clear();
       Object.assign(debugView,{hero:0,zone:'deck',target:'hero',filter:''});
       activeHero = 0; selectedTask = null; selectedCard = null;
       pendingRewardDeal=true;
@@ -3751,6 +3769,23 @@ document.addEventListener('keydown',event=>{
   } catch (problem) { error = problem.message; render(); }
 });
 root.addEventListener('submit', event => {
+  const xPayment=event.target.closest('[data-x-payment]');
+  if (xPayment) {
+    event.preventDefault();
+    if (panel!=='x-cost'||!pendingXPlay) return;
+    const {type,hero,key,target}=pendingXPlay;
+    const x=xPayment.elements.x.valueAsNumber;
+    pendingXPlay=null;
+    panel=null;
+    try {
+      const pending=apply({type,hero,key,target,x});
+      if (pending) render();
+    } catch (problem) {
+      error=problem.message;
+      render();
+    }
+    return;
+  }
   const form = event.target.closest('[data-debug-command]');
   if (!form) return;
   event.preventDefault();
@@ -3770,9 +3805,7 @@ root.addEventListener('input', event => {
     adventureSeed=field.value;
     rememberView();
   }
-  if (field.hasAttribute('data-combat-x') && field.validity.valid && Number.isInteger(field.valueAsNumber)) {
-    chosenX.set(Number(field.dataset.combatX),field.valueAsNumber);
-  }
+  if (field.closest('[data-x-payment]')&&pendingXPlay) pendingXPlay.amount=field.value;
   if (!field.hasAttribute('data-debug-search')) return;
   debugView.filter = field.value;
   const query = field.value.trim().toLowerCase();
@@ -3993,11 +4026,14 @@ function receiveRoom(snapshot,{force=false}={}) {
   if (jump) {
     pingMode=false; activePing=null;
     panel=null; focusedNode=null; selectedTask=null; selectedCard=null;
-    chosenX.clear();
+    pendingXPlay=null;
   }
   if (['victory','defeat'].includes(state.phase)) pauseRunClock();
   if (previous) {
-    if (previous.combat?.round!==state.combat?.round) { pingMode=false; activePing=null; }
+    if (previous.combat?.round!==state.combat?.round) {
+      pingMode=false; activePing=null;
+      if (panel==='x-cost') { panel=null; pendingXPlay=null; }
+    }
     presentEvents(previous,jump);
     if (!pendingBattleResult&&!resultTransition&&state.log[0]!==previous.log[0]) document.querySelector('#announcement').textContent=state.log[0]??'';
     if (activeDrag) endBoardDrag();
@@ -4106,7 +4142,6 @@ function changeRoom(operation,payload={},submission=null) {
       return showClosedLobby(operation==='close'?'Lobby closed.':'You left the lobby.');
     }
     if (payload.command?.type==='play') {
-      chosenX.delete(payload.command.key);
       selectedCard=null;
     }
     if (['cancel-card','undo'].includes(payload.command?.type)) clearPopup();

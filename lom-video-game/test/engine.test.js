@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment } from '../public/engine.js';
 import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { parseSeed } from '../public/seed.js';
@@ -459,6 +459,32 @@ test('campfire restores the whole party and can be used once', () => {
   const rested = dispatch(state, { type: 'campfire' });
   assert.deepEqual(rested.party.map(hero => hero.hp), [10, 10]);
   assert.throws(() => dispatch(rested, { type: 'campfire' }), /unavailable/);
+});
+
+test('the Zenith uses a saved campfire before combat and applies each hero’s difficulty',()=>{
+  const state=draft(createRun([solo[0],{...duo[1],modifiers:['heroic']}],242));
+  state.node=state.route[2][0];
+  state.depth=state.node.depth;
+  state.party[0].hp=3;
+  state.party[1].hp=2;
+  const travel=run=>dispatch(run,{type:'travel',id:availableNodes(run)[0].id});
+  const atZenith=travel(state);
+  assert.equal(atZenith.node.encounter,'theheartofcorruption');
+  assert.deepEqual(atZenith.party.map(hero=>hero.hp),[10,7]);
+  assert.equal(atZenith.campfire,true);
+  assert.deepEqual(atZenith.combat.campfireHealing,[7,5]);
+  assert.equal(atZenith.stats.detail.campfires.length,1);
+  assert.match(atZenith.log.join('\n'),/Campfire before the Zenith/);
+
+  const used=dispatch(state,{type:'campfire'});
+  used.party[0].hp=4;
+  const withoutRest=travel(used);
+  assert.equal(withoutRest.party[0].hp,4);
+  assert.equal(withoutRest.combat.campfireHealing,undefined);
+  assert.equal(withoutRest.stats.detail.campfires.length,1);
+
+  state.party.forEach(hero=>{hero.hp=10;});
+  assert.equal(travel(state).campfire,true);
 });
 
 test('actual Twins have two slots each, printed HP and the Planning Tent Tactical effect', () => {
@@ -1300,15 +1326,38 @@ test('floating Energy pays exact fixed and X costs and clears at cleanup', () =>
   state = playFromHand('TC01');
   assert.equal(actor().floating,2);
   state = playFromHand('CW13',1);
-  assert.equal(actor().floating,1);
+  assert.equal(actor().floating,0);
   assert.equal(actor().energy.filter(source=>source.ready).length,ready);
-  state = playFromHand('PF02');
+  state = playFromHand('defend');
   assert.equal(actor().floating,0);
   assert.equal(actor().energy.filter(source=>source.ready).length,0);
   actor().floating=1;
   state.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
   state = resolveChoices(dispatch(state,{type:'end'}));
   assert.equal(actor().floating,0);
+});
+
+test('X accepts a chosen amount or zero without floating Energy and keeps queued payment fixed',()=>{
+  const initial=encounterFixture('thetwins','BGL2');
+  const key=initial.nextKey++;
+  const target=initial.combat.enemies[0].id;
+  initial.combat.heroes[0].hand.push({id:'CW13',key});
+  const command={type:'play',hero:0,key,target};
+  const ready=state=>state.combat.heroes[0].energy.filter(source=>source.ready).length;
+  for (const x of [undefined,0,2]) {
+    const played=dispatch(initial,{...command,x});
+    assert.equal(ready(played),ready(initial)-(x??0));
+    assert.equal(played.combat.enemies[0].tokens.poison,(x??0)+1);
+  }
+  assert.throws(()=>dispatch(initial,{...command,x:-1}),/how much Energy/);
+  const queued=structuredClone(initial);
+  queued.combat.heroes[0].floating=2;
+  const payment=reserveCardPayment(queued,{...command,x:0});
+  assert.equal(payment.cost,2);
+  queued.combat.heroes[0].floating=1;
+  const resolved=dispatch(queued,command,{payment});
+  assert.equal(resolved.combat.heroes[0].floating,1);
+  assert.equal(resolved.combat.enemies[0].tokens.poison,3);
 });
 
 test('both faces of Shifter’s Cunning draw one after the first Aggressive card each turn', () => {
