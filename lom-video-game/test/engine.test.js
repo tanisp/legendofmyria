@@ -1941,6 +1941,10 @@ test('a planned Push previews both sides of an enemy swap and retains token chan
   const key=state.nextKey++;
   state.combat.heroes[0].hand.push({id:'TC08',key});
   const command={type:'play',hero:0,key,target:front.id};
+  const waiting=forecastCard(state,command,[],undefined,true);
+  assert.equal(waiting.preselectable,null);
+  assert.deepEqual(waiting.changes.find(change=>change.id==='target:'+front.id).pushMoves,
+    [{from:front.slot,to:back.slot,possible:true}]);
   let plan=dispatch(state,command);
   const choose=option=>{
     const command={type:'choose-effect',option};

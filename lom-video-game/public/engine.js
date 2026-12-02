@@ -491,41 +491,74 @@ function compact(state) {
     slot+=enemies[foe.kind].large?2:1;
   }
 }
-function pushEnemy(state,id,direction) {
+function pushPlan(state,id,direction) {
   if (id==='location') {
     const location=state.combat.location, slot=location.slot+2*direction;
-    if (!(location.hp>0)||slot<0||slot>4) return false;
-    location.slot=slot;
-    forecasts.get(state)?.pushed.add(location);
-    const name=locations[state.node.location].name;
-    note(state,`${name} moved to ${ranges[slot/2]}.`);
-    visual(state,`${name} moved to ${ranges[slot/2]}`,[actorArt(state,location)],'action','target:location');
-    return true;
+    return location.hp>0&&slot>=0&&slot<=4?[[location,slot]]:[];
   }
   const sorted=active(state.combat), from=sorted.findIndex(foe=>foe.id===id), target=sorted[from];
-  if(from<0||sorted.length===1||enemyRules.movementBlocked(state))return false;
+  if(from<0||sorted.length===1||enemyRules.movementBlocked(state))return [];
   const width=enemy=>enemies[enemy.kind].large?2:1;
-  const other=sorted[from+direction], old=target.slot, former=other?.slot;
-  const swaps=other&&(direction<0?other.slot+width(other)===target.slot:target.slot+width(target)===other.slot);
-  if(swaps){
-    if(direction<0){target.slot=other.slot;other.slot=target.slot+width(target);}
-    else{other.slot=target.slot;target.slot=other.slot+width(other);}
-  }else{
-    const to=old+direction;
-    if(to<0||to+width(target)>6)return false;
-    target.slot=to;
+  const other=sorted[from+direction], old=target.slot;
+  if (other && (direction<0?other.slot+width(other)===old:old+width(target)===other.slot)) {
+    return direction<0?[[target,other.slot],[other,other.slot+width(target)]]:
+      [[target,old+width(other)],[other,old]];
   }
+  const to=old+direction;
+  return to>=0&&to+width(target)<=6?[[target,to]]:[];
+}
+
+function pushEnemy(state,id,direction) {
+  const plan=pushPlan(state,id,direction);
+  if (!plan.length) return false;
+  const [[target,slot], [other,otherSlot]=[]]=plan;
+  const old=target.slot, former=other?.slot;
   const pushed=forecasts.get(state)?.pushed;
+  target.slot=slot;
   pushed?.add(target);
-  if (swaps) pushed?.add(other);
+  if (id==='location') {
+    const name=locations[state.node.location].name;
+    note(state,`${name} moved to ${ranges[slot/2]}.`);
+    visual(state,`${name} moved to ${ranges[slot/2]}`,[actorArt(state,target)],'action','target:location');
+    return true;
+  }
+  if (other) {
+    other.slot=otherSlot;
+    pushed?.add(other);
+  }
   enemyRules.onMove(state,target,old);
   if (other) enemyRules.onMove(state,other,former);
   const slotName=slot=>`${ranges[Math.floor(slot/2)]} ${slot%2+1}`;
-  const move=swaps?`swapped with ${enemies[other.kind].name}`:'moved';
+  const move=other?`swapped with ${enemies[other.kind].name}`:'moved';
   visual(state,`${enemies[target.kind].name} ${move} · ${slotName(old)} → ${slotName(target.slot)}`,
     [enemyArt(target.kind)],'action','target:'+target.id);
   return true;
 }
+
+function possiblePushMoves(state,id,directions) {
+  const moves=new Map();
+  for (const direction of directions) {
+    for (const [actor,to] of pushPlan(state,id,direction)) {
+      const choices=moves.get(actor)??[];
+      if (!choices.some(move=>move.to===to)) choices.push({from:actor.slot,to,possible:true});
+      moves.set(actor,choices);
+    }
+  }
+  return moves;
+}
+
+const pendingPushSteps=prompt=>prompt?.choices.flatMap(([,step])=>step?.[0]==='do-push'?[step]:[])??[];
+
+export function pendingPushForecast(state) {
+  const steps=pendingPushSteps(state.combat?.prompt);
+  if (!steps.length) return null;
+  const [,id,,count]=steps[0];
+  const changes=[...possiblePushMoves(state,id,steps.map(step=>step[2]))].map(([actor,pushMoves])=>({
+    id:'target:'+actor.id,name:foeName(state,actor),tokens:[],push:actor.id===id?count:0,pushMoves
+  }));
+  return {target:'target:'+id,changes};
+}
+
 function damage(state,target,amount,fromAttack=false,source) {
   const forecast = forecasts.get(state);
   const previous = forecast?.damage.get(target)??0;
@@ -1304,6 +1337,9 @@ function previewPush(state,target,count,source) {
   const forecast=forecasts.get(state);
   if (!forecast||forecast.planChoices) return false;
   forecast.pushes.set(target,(forecast.pushes.get(target)??0)+count);
+  for (const [actor,moves] of possiblePushMoves(state,target.id,[-1,1])) {
+    forecast.possiblePushes.set(actor,moves);
+  }
   forecast.followUp??='Push '+foeName(state,target);
   forecast.source??=source;
   return true;
@@ -1418,7 +1454,8 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const outcomes=[];
   function simulate(icons,weight) {
     const simulated=structuredClone(withoutReplay(state));
-    const forecast={icons,planChoices,checkIndex:0,damage:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),activations:[]};
+    const forecast={icons,planChoices,checkIndex:0,damage:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),
+      possiblePushes:new Map(),activations:[]};
     forecasts.set(simulated,forecast);
     restoreBattleState(simulated);
     const battle=simulated.combat;
@@ -1438,6 +1475,14 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
       for (const [icon,chance] of forecast.nextCheck) simulate([...icons,icon],weight*chance);
       return;
     }
+    const steps=pendingPushSteps(simulated.combat?.prompt);
+    if (steps.length) {
+      const [,id,,count]=steps[0];
+      for (const [actor,moves] of possiblePushMoves(simulated,id,steps.map(step=>step[2]))) {
+        forecast.possiblePushes.set(actor,moves);
+        if (actor.id===id) forecast.pushes.set(actor,count);
+      }
+    }
     outcomes.push({simulated,forecast,weight});
   }
   simulate([],1);
@@ -1448,13 +1493,13 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
       const {actor,damageTarget}=read(simulated);
       const damage=forecast.damage.get(damageTarget);
       const transformed=actor.kind!==before.kind?foeName(simulated,actor):undefined;
-      const pendingPush=simulated.combat?.prompt?.choices.find(([,step])=>step?.[0]==='do-push'&&step[1]===actor.id);
       return {
         actor,damage,weight,transformed,hit:forecast.hits.get(damageTarget),
         healing:transformed?0:Math.max(0,damageTarget.hp-oldHP+(damage??0)),
         defeated:oldHP>0&&damageTarget.hp===0,
-        push:forecast.pushes.get(actor)??pendingPush?.[1][3]??0,
-        destination:forecast.pushed.has(actor)&&actor.slot!==before.slot&&damageTarget.hp!==0?actor.slot:null
+        push:forecast.pushes.get(actor)??0,
+        destination:forecast.pushed.has(actor)&&actor.slot!==before.slot&&damageTarget.hp!==0?actor.slot:null,
+        possiblePushes:forecast.possiblePushes.get(actor)??[]
       };
     });
     const tokenIds=new Set(results.flatMap(({actor})=>Object.keys(actor.tokens)).concat(Object.keys(before.tokens),'focus','mana'));
@@ -1474,6 +1519,11 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     const push=Math.max(...results.map(result=>result.push));
     const destinations=[...new Set(results.flatMap(({destination})=>destination===null?[]:[destination]))];
     const pushMoves=destinations.map(to=>({from:before.slot,to,possible:results.some(result=>result.destination!==to)}));
+    for (const result of results) {
+      for (const move of result.possiblePushes) {
+        if (move.from===before.slot&&!pushMoves.some(entry=>entry.to===move.to)) pushMoves.push(move);
+      }
+    }
     const defeated=results.every(result=>result.defeated);
     const mayDefeat=!defeated&&results.some(result=>result.defeated);
     const transformed=results.find(result=>result.transformed)?.transformed;
@@ -1494,7 +1544,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const {forecast,simulated}=outcomes[0];
   const prompt=simulated.combat.prompt;
   const signature=effectChoiceSignature(prompt);
-  const preselectable=signature&&outcomes.every(outcome=>!outcome.forecast.followUp&&
+  const preselectable=signature&&!pendingPushSteps(prompt).length&&outcomes.every(outcome=>!outcome.forecast.followUp&&
     effectChoiceSignature(outcome.simulated.combat?.prompt)===signature)?signature:null;
   return {changes,check:outcomes.length>1,followUp:forecast.followUp??prompt?.label,
     source:forecast.source??prompt?.source,activations:forecast.activations,preselectable};

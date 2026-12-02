@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, forecastCard, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, forecastCard, pendingPushForecast, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
@@ -104,9 +104,10 @@ function resolvingAction(room,includePrivate=false) {
   const art=context?.card?abilityArt(context.card):context?.relic?energyArt(context.relic):
     context?.heroic?energyArt(context.heroic,battle.heroes[context.hero]?.energy.find(source=>source.id===context.heroic)?.upgraded):null;
   const name=prompt.source??effectSource(context)??origin?.name??'Combat effect';
+  const forecast=pendingPushForecast(room.run)??((origin?.image===art?.image||origin?.name===name)?origin?.forecast:null);
   return {seat:origin?.seat??context?.hero??null,chooser:context?.hero??null,name,
     label:prompt.label,image:art?.image??origin?.image??null,
-    ...(origin?.forecast&&(origin.image===art?.image||origin.name===name)?{forecast:origin.forecast}:{}),
+    ...(forecast?{forecast}:{}),
     ...(origin&&origin.name!==name?{origin:origin.name}:{})};
 }
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -625,8 +626,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
 
       const simulated=simulateAction(state,seat,input,answers);
       const choice=simulated.combat?.prompt;
+      const pushChoice=Boolean(pendingPushForecast(simulated));
       const context=choice&&simulated.combat.contexts[choice.context];
-      if (context?.hero===seat) {
+      if (context?.hero===seat&&!pushChoice) {
         let canChooseNow=choice.cancelable;
         if (!canChooseNow&&input.type==='play') {
           try {
@@ -642,9 +644,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
         }
       }
 
-      const touchesBoard=boardState(state)!==boardState(simulated);
+      const touchesBoard=pushChoice||boardState(state)!==boardState(simulated);
       if (!touchesBoard) face=false;
-      stackPlay=defer&&input.type==='play'&&touchesBoard&&!choice;
+      stackPlay=defer&&(pushChoice||input.type==='play'&&touchesBoard&&!choice);
       independentAction=!touchesBoard&&isIndependent(state,simulated,seat);
       if (state.combat.prompt&&independentAction) {
         const checkpoint=state.cardCheckpoint;
