@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.120';
+import { patchNotes } from './patch-notes.js?v=1.121';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -2682,6 +2682,7 @@ function positionCardPreview(preview) {
   Object.assign(preview.style,{width:width+'px',height:height+'px',top:top+'px',left:left+'px'});
 }
 
+const rewardHoverDelay=100;
 const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
 const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-location button, .intention-card';
 let hoverCard, cardHoverTimer, cardHoverPreview;
@@ -2690,12 +2691,12 @@ function clearCardHover() {
   cardHoverPreview?.remove();
   hoverCard=cardHoverPreview=null;
 }
-function showHoverCard(card, control, magnification, draft) {
+function showHoverCard(card,control,{magnification,draft,minimumWidth}) {
   const {left,top,width,height}=card.getBoundingClientRect();
   if (!width||!height||!card.naturalWidth) return;
   const ratio=card.naturalWidth/card.naturalHeight;
   const baseWidth=draft?width:Math.min(card.offsetWidth,card.offsetHeight*ratio);
-  const minimum=draft?0:Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-min-width'));
+  const minimum=minimumWidth??Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-min-width'));
   const sizeX=Math.min(Math.max(baseWidth*magnification,minimum),innerWidth-12,(innerHeight-12)*ratio);
   const sizeY=sizeX/ratio;
   const x=Math.max(6,Math.min(left+(width-sizeX)/2,innerWidth-sizeX-6));
@@ -2720,11 +2721,12 @@ root.addEventListener('pointerover',event=>{
   if (event.pointerType==='touch'||activeDrag||event.target.closest('.action-stack')||root.querySelector('#card-preview:popover-open')) return;
   const rewards=screen==='run'&&state.phase==='rewards';
   const draft=rewards&&!state.reward?.locked&&!panel;
-  const galleryCard=Boolean(event.target.closest('#party-preview .party-preview-ability, .log-entry-art'));
+  const heroDeck=Boolean(event.target.closest('#party-preview.party-preview-decks .party-preview-cards'));
+  const galleryCard=heroDeck||Boolean(event.target.closest('.log-entry-art'));
   const draftHover=draft&&!galleryCard;
   if (rewards&&!draftHover&&!galleryCard) return;
-  const delay=draftHover?100:settings.cardHoverDelay;
-  if (!delay) return;
+  if (!draftHover&&!settings.cardHoverDelay) return;
+  const delay=draftHover||heroDeck?rewardHoverDelay:settings.cardHoverDelay;
   const control=event.target.closest(cardHoverControls);
   const card=draftHover?event.target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art, img');
@@ -2734,7 +2736,8 @@ root.addEventListener('pointerover',event=>{
   hoverCard=anchor;
   cardHoverTimer=setTimeout(()=>{
     if (anchor.isConnected&&anchor.matches(':hover')&&!activeDrag&&!root.querySelector('#card-preview:popover-open')) {
-      showHoverCard(card,control,draftHover?1.8:2,draftHover);
+      showHoverCard(card,control,{draft:draftHover,magnification:draftHover?1.8:heroDeck?3:2,
+        minimumWidth:draftHover?0:heroDeck?240:undefined});
     }
   },delay);
 });
@@ -2805,6 +2808,7 @@ function closePartyPreview(restoreFocus=false) {
   clearTimeout(partyPreviewTimer);
   const preview=root.querySelector('#party-preview:popover-open');
   if (!preview) return;
+  if (preview.contains(hoverCard)) clearCardHover();
   const member=partyPreviewAnchor(preview);
   const trigger=preview.dataset.inPlay==='true'?member:member?.querySelector('.party-counts, .party-pill:last-child');
   preview.hidePopover();
