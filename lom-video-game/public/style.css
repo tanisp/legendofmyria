@@ -1913,7 +1913,112 @@ html.no-motion .shared-cursor { transition:none; }
 .hover-card-motion .hover-card-help {
   animation:hover-card-help-in calc(140ms * var(--motion-scale,1)) ease-out calc(165ms * var(--motion-scale,1)) both;
 }
+.desktop-hover-motion .hover-card-help { animation-delay:calc(145ms * var(--motion-scale,1)); }
 .reward-hover-motion { animation:reward-face-enlarge calc(145ms * var(--motion-scale,1)) ease-out both; }
 @keyframes reward-face-enlarge { from { transform:scale(var(--hover-start)); } to { transform:scale(1); } }
 @keyframes hover-card-help-in { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .reward-hover-motion,.hover-card-motion .hover-card-help { animation:none; } }
+
+/* Desktop artwork widths. Board-mounted pieces keep the footprint of their slots. */
+@property --combat-face-width {
+  syntax:"<length>";
+  inherits:true;
+  initial-value:100px;
+}
+@media (min-width:900px) and (pointer:fine) {
+  :root {
+    --desktop-card:200px;
+    --desktop-small-card:75px;
+    --desktop-combat-min:100px;
+  }
+
+  .battlefield.shell {
+    grid-template-rows:minmax(0,min(calc((100vw - 1.6rem) * .3 + 4px),60dvh,max(0px,calc(100% - 180px)))) minmax(0,1fr);
+  }
+  .battlefield .hand-area { container-type:size; }
+  .battlefield .combat-cards {
+    --combat-face-width:clamp(var(--desktop-combat-min),
+      min(calc((100cqh - 48px) * 5 / 7),calc((100cqw - 30px) / var(--combat-card-count) - .35rem)),var(--desktop-card));
+  }
+  .battlefield .hand .card-stack,
+  .battlefield .combat-cards .resource-stack,
+  .battlefield .crowded-hand .compact-resource .resource-stack:not(.spent-stack) {
+    width:var(--combat-face-width); height:calc(var(--combat-face-width) * 7 / 5);
+    min-width:0; align-self:center;
+  }
+  .battlefield .combat-cards .resource-stack.spent-stack {
+    --spent-width:calc(var(--combat-face-width) * 7 / 5);
+    width:var(--spent-width); height:var(--combat-face-width);
+  }
+  .battlefield .crowded-hand .compact-resource { --compact-face:var(--combat-face-width); }
+  .battlefield .resource-card { width:100cqw; }
+  .battlefield .resource-card.spent { width:100cqw; }
+  .battlefield .resource-card:not(.spent) .resource-inspect img { width:100cqw; }
+  .battlefield .resource-card.spent .resource-inspect img { width:calc(100cqw * 5 / 7); }
+  .battlefield .choice-cards .choice-art { width:clamp(var(--desktop-combat-min),70cqh,var(--desktop-card)); }
+  .action-stack .stack-face { width:var(--desktop-combat-min); height:auto; }
+  .action-stack .stack-face img { width:100%; max-height:none; }
+
+  .reward-draft-layout { grid-template-columns:auto minmax(0,1fr) auto; }
+  .reward-draft-frame { width:calc(var(--desktop-card) * 322 / 43); min-width:0; }
+  .board-reward .pair-ability { height:auto; }
+  .reward-pair-preview, .reward-pair-preview:has(.reward-preview-pair + .reward-preview-pair) {
+    width:auto; height:min(100%,650px); max-width:min(23vw,416px); overflow:auto;
+    grid-auto-columns:var(--desktop-card); justify-content:start;
+  }
+  .reward-preview-pair { grid-template-rows:var(--desktop-card) calc(var(--desktop-card) * 7 / 5); }
+  .reward-pair-bottom .reward-preview-pair { grid-template-rows:calc(var(--desktop-card) * 7 / 5) var(--desktop-card); }
+  .reward-preview-pair .art-button > img { width:100%; }
+  .reward-drop:popover-open {
+    position:fixed; inset:auto; margin:0; width:var(--reward-drop-width);
+    height:var(--reward-drop-height); left:var(--reward-drop-left); top:var(--reward-drop-top);
+  }
+  .virtue-cards .art-button { width:var(--desktop-card); }
+  .virtue-cards .art-button > img { width:100%; }
+  .rewards-resolution { overflow:auto; }
+  .reward-decks { min-height:clamp(225px,35dvh,340px); }
+  .reward-decks:has(.reward-add-cards) { min-height:390px; }
+  .reward-add-cards {
+    flex:0 0 auto; width:100%; grid-template-columns:repeat(6,var(--desktop-card)); overflow:auto;
+    justify-content:safe center;
+  }
+  .reward-add-cards > .art-button { width:var(--desktop-card); aspect-ratio:5/7; }
+  .reward-decks .run-deck-cards {
+    grid-template-columns:repeat(auto-fill,var(--desktop-card));
+    max-width:calc(8 * var(--desktop-card) + 7 * .35rem + 4px);
+  }
+  .reward-decks .run-deck-cards .art-button { aspect-ratio:5/7; }
+
+  .adventure-viewport > .setup { overflow:auto; grid-template-rows:auto auto auto; }
+  .hero-preview { grid-template-columns:minmax(160px,.4fr) minmax(220px,1fr) minmax(220px,.62fr); }
+  .hero-preview.single-heroic { grid-template-columns:minmax(160px,.4fr) minmax(220px,1fr); }
+  .hero-loadout-faces, .setup-faces { grid-template-rows:auto; align-content:start; }
+  .setup .setup-face-row {
+    grid-template: auto / repeat(auto-fill,var(--desktop-card)); align-content:start; max-width:none;
+  }
+  .setup .setup-face-row .art-button { width:var(--desktop-card); height:auto; aspect-ratio:5/7; }
+  .setup .setup-face-row .art-button > img { width:100%; }
+  .setup .mentor-upgrade { grid-template-rows:auto auto; }
+
+  dialog .run-deck-cards {
+    grid-template-columns:repeat(auto-fill,var(--desktop-small-card));
+    max-width:calc(8 * var(--desktop-small-card) + 7 * .35rem + 4px);
+  }
+  dialog .deck-grid:not(.run-deck-cards), dialog .intention-gallery,
+  #party-preview.sized-card-gallery .party-preview-cards {
+    grid-template-columns:repeat(auto-fill,var(--desktop-small-card)); justify-content:start;
+  }
+  .sized-card-gallery, #party-preview.sized-card-gallery { --gallery-card:var(--desktop-small-card); }
+  #party-preview .party-preview-cards > div { width:var(--desktop-small-card); }
+  #party-preview.party-preview-decks .party-preview-cards { grid-template-columns:repeat(auto-fill,var(--desktop-small-card)); }
+  dialog :is(.deck-grid,.intention-gallery,.run-deck-cards) .art-button { width:var(--desktop-small-card); height:auto; aspect-ratio:auto; }
+  dialog :is(.deck-grid,.intention-gallery,.run-deck-cards) .art-button > img { width:100%; height:auto; max-height:none; }
+  dialog .travel-enemies .art-button, dialog .travel-virtue .art-button { width:var(--desktop-small-card); height:auto; }
+  dialog .travel-enemies .art-button > img { width:100%; height:auto; }
+  dialog .debug-pile-list img,
+  .log-entry-art .art-button, .log-dock-body .log-entry-art .art-button,
+  .stats-thumb.art-button img, .stats-card.art-button img, .recap-deck .stats-art-deck .stats-thumb img {
+    width:var(--desktop-small-card); max-width:none; height:auto;
+  }
+  .log-entry-art .art-button img { width:100%; height:auto; }
+}

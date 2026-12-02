@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.141', notes:['Desktop cards use 200 px faces, with combat scaling down to 100 px. Standard Preview grows to 250 px and Small Preview takes 75 px submenu cards to 200 px. Previews ease out and shrink twice as fast.']},
   {version:'1.140', notes:['Alter only replaces eligible Ability cards. Click a selected Virtue again to deselect it. The resolution area uses card highlights without the instruction panel.']},
   {version:'1.139', notes:['The top bar keeps the Enemy Turn and round visible until the next Hero Turn banner appears.']},
   {version:'1.138', notes:['Ghostly Tendrils keeps its Intention outside its artwork. Intention cards stay in place until they launch, and combat choices wait for queued animations.']},
