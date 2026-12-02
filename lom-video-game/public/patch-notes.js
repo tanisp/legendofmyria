@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.118', notes:['Attack previews show full damage after modifiers, even when it exceeds the target’s remaining HP.']},
   {version:'1.117', notes:['Push directions are chosen when the effect resolves. Queued Push previews show possible destinations and swaps.']},
   {version:'1.116', notes:['Hover or focus a queued Push to see where targets and swapped enemies will land, alongside other effects.','Arcane Brilliance stays highlighted until its double-play effect triggers each turn.']},
   {version:'1.115', notes:['Lightbringer’s Zeal skips the prompt when nobody in range needs healing, heals the only eligible hero automatically, and offers a choice when several eligible heroes are injured.']},

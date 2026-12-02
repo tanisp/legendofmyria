@@ -576,7 +576,10 @@ function damage(state,target,amount,fromAttack=false,source) {
   target.hp-=real;
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
   combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP',hit:fromAttack}]);
-  if (forecast) forecast.damage.set(target,previous+real);
+  if (forecast) {
+    forecast.damage.set(target,previous+real);
+    if (fromAttack&&amount>real) forecast.overkill.set(target,(forecast.overkill.get(target)??0)+amount-real);
+  }
   const causes=[];
   if (Array.isArray(source)) {
     let remaining=real;
@@ -1454,7 +1457,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const outcomes=[];
   function simulate(icons,weight) {
     const simulated=structuredClone(withoutReplay(state));
-    const forecast={icons,planChoices,checkIndex:0,damage:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),
+    const forecast={icons,planChoices,checkIndex:0,damage:new Map(),overkill:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),
       possiblePushes:new Map(),activations:[]};
     forecasts.set(simulated,forecast);
     restoreBattleState(simulated);
@@ -1491,11 +1494,12 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   function compare(id,name,before,oldHP,target,read) {
     const results=outcomes.map(({simulated,forecast,weight})=>{
       const {actor,damageTarget}=read(simulated);
-      const damage=forecast.damage.get(damageTarget);
+      const lostHP=forecast.damage.get(damageTarget);
+      const damage=lostHP===undefined?undefined:lostHP+(forecast.overkill.get(damageTarget)??0);
       const transformed=actor.kind!==before.kind?foeName(simulated,actor):undefined;
       return {
         actor,damage,weight,transformed,hit:forecast.hits.get(damageTarget),
-        healing:transformed?0:Math.max(0,damageTarget.hp-oldHP+(damage??0)),
+        healing:transformed?0:Math.max(0,damageTarget.hp-oldHP+(lostHP??0)),
         defeated:oldHP>0&&damageTarget.hp===0,
         push:forecast.pushes.get(actor)??0,
         destination:forecast.pushed.has(actor)&&actor.slot!==before.slot&&damageTarget.hp!==0?actor.slot:null,

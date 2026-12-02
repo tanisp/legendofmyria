@@ -239,6 +239,43 @@ test('outgoing forecasts show each target’s damage range and hit odds for a sh
   assert.deepEqual(show(),[[0,2,.16],[0,2,.5]]);
 });
 
+test('lethal attack previews count Strength beyond remaining HP without changing combat',()=>{
+  const state=encounterFixture('thetwins','BGL2',[{id:'adept',mentor:'pathfinder',rank:0}]);
+  const actor=state.combat.heroes[0], enemy=state.combat.enemies[0];
+  actor.floating=3;
+  actor.focus=2;
+  actor.mana=1;
+  enemy.hp=5;
+  enemy.tokens={};
+  const soulFist={id:'AD20',key:state.nextKey++};
+  actor.hand.push(soulFist);
+  const command={type:'play',hero:0,key:soulFist.key,target:enemy.id};
+  const preview=()=>forecastCard(state,command).changes.find(change=>change.target);
+  assert.equal(preview().damage,5);
+  actor.tokens={strength:1};
+  const lethal=preview();
+  assert.equal(lethal.damage,10);
+  assert.equal(lethal.healing,0);
+  assert.equal(lethal.defeated,true);
+  assert.equal(enemy.hp,5);
+  assert.equal(actor.tokens.strength,1);
+  const resolved=dispatch(state,command);
+  assert.equal(resolved.combat.enemies[0].hp,0);
+  assert.ok(resolved.log.some(line=>line.includes('Soul Fist for 5 damage')));
+
+  actor.tokens.blind=1;
+  enemy.tokens={stealth:1,vulnerable:1,tough:1};
+  const conditional=preview();
+  assert.deepEqual([conditional.minDamage,conditional.damage,conditional.chance],[0,14,.16]);
+
+  actor.tokens={strength:1};
+  enemy.tokens={};
+  enemy.hp=1;
+  const strike={id:'strike',key:state.nextKey++};
+  actor.hand.push(strike);
+  assert.equal(forecastCard(state,{...command,key:strike.key}).changes.find(change=>change.target).damage,2);
+});
+
 test('Bubble previews Push, Weak and Vulnerable while leaving the push choice in combat', () => {
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];
