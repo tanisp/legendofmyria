@@ -447,7 +447,7 @@ Claim your two paired cards first. Resolve these effects and the region bonus in
 | **Add** | Reveal the top six Main Deck cards in one shared display. Each player with Add gains one card per Add. Choose together who gets each card. If the party needs more than six cards, assign the remaining picks together, then draw those cards blind from the top of the Main Deck. There is no set pick order. |
 | **Alter** | Remove a card from your deck and gain the top card of the Main Deck. |
 | **Discover** | Gain the top card of the Relic Deck and add it to your Energy deck. |
-| **Hone** | Permanently remove one Basic Energy and add the top card of the Relic Deck to your Energy deck in its place. |
+| **Hone** | Permanently remove one Basic Energy and add the top card of the Relic Deck to your Energy deck in its place. If you have no Basic Energy, add the top card of the Relic Deck to your Energy deck. |
 | **Improve** | Upgrade an upgradeable card to its next tier, or flip your Heroic Energy to upgrade it. Core tiers advance I → II → III → IV. |
 | **Refine** | Permanently remove a card from your deck. |
 
@@ -523,7 +523,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Heroic | An optional difficulty modifier that reduces healing from exhaustion recovery and the campfire. | [§13](#13-rewards-travel-and-difficulty) |
 | Heroic Energy | A hero’s special Energy card. While upgraded, it can be downgraded during the Hero Turn to grant 1 extra Energy that turn. | [§10](#10-cards-zones-and-energy) |
 | Heroic Passive | The passive ability associated with a hero’s Heroic Energy. | [§10](#10-cards-zones-and-energy) |
-| Hone | A Virtue that permanently replaces one Basic Energy with the top card of the Relic Deck. | [§13](#13-rewards-travel-and-difficulty) |
+| Hone | A Virtue that permanently replaces one Basic Energy with the top card of the Relic Deck. If you have no Basic Energy, gain the top card of the Relic Deck. | [§13](#13-rewards-travel-and-difficulty) |
 | Improve | A Virtue that upgrades an upgradeable card to its next tier or flips your Heroic Energy to upgrade it. | [§10](#10-cards-zones-and-energy), [§13](#13-rewards-travel-and-difficulty) |
 | Intention | An indication of the rank an enemy attack targets. The attack hits every hero in that rank when it resolves. | [§4](#4-play-a-combat-round), [§5](#5-resolve-the-shared-enemy-turn), [§9](#9-ranks-movement-range-and-intentions) |
 | Legendary | An optional difficulty modifier that reduces starting Energy and requires losing one in-play Energy card instead of playing one during the Energy step while exhausted. | [§13](#13-rewards-travel-and-difficulty) |

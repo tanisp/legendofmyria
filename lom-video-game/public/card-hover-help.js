@@ -1,5 +1,5 @@
 import data from './data-2027.js?v=1.103';
-import { cards, enemies, heroes, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.103';
+import { cards, enemies, heroes, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.131';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});

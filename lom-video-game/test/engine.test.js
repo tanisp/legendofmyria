@@ -10,6 +10,26 @@ import { validOfflineRecap } from '../history-sync.mjs';
 const solo = [{ id: 'reaver', mentor: 'spellslinger', rank: 0 }];
 const duo = [...solo, { id: 'tidecaller', mentor: 'shifter', rank: 1 }];
 
+test('Hone gains the top Relic with or without a Basic Energy to replace', () => {
+  for (const [energy,relicDeck,expected,kind] of [
+    [['R002','basic','basic'],['R001','R003'],['R002','basic','R003'],'transform'],
+    [['R002'],['R001','R003'],['R002','R003'],'relic'],
+    [[],['R001','R003'],['R003'],'relic'],
+    [['basic'],[],['basic'],undefined]
+  ]) {
+    const state=createRun(solo,42);
+    state.reward.locked=true;
+    state.reward.tasks=[['Hone']];
+    state.party[0].energy=energy;
+    state.relicDeck=relicDeck;
+    const result=dispatch(state,{type:'resolve-reward',hero:0,task:0});
+    assert.deepEqual(result.party[0].energy,expected);
+    assert.deepEqual(result.relicDeck,relicDeck.slice(0,-1));
+    assert.deepEqual(result.reward.tasks,[[]]);
+    assert.equal(result.visualEvents?.at(-1)?.kind,kind);
+  }
+});
+
 test('the Intention deck has three of each rank from three through six heroes',()=>{
   for (const count of [1,2,3,4,5,6]) {
     const copies=count<3?2:3;

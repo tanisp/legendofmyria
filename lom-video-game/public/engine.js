@@ -243,15 +243,17 @@ function resolveReward(state, { hero: heroIndex, task, option }) {
   }
   if (virtue === 'Discover' || virtue === 'Hone') {
     const basic = hero.energy.indexOf('basic');
-    if (state.relicDeck.length && (virtue === 'Discover' || basic >= 0)) {
-      if (virtue === 'Hone') hero.energy.splice(basic, 1);
+    const replacesBasic = virtue === 'Hone' && basic >= 0;
+    if (state.relicDeck.length) {
+      if (replacesBasic) hero.energy.splice(basic, 1);
       const relic = state.relicDeck.pop();
       hero.energy.push(relic);
       detail = relics[relic].name;
-      if (virtue==='Hone') beforeCard={type:'energy',id:'basic'};
+      if (replacesBasic) beforeCard={type:'energy',id:'basic'};
       afterCard={type:'energy',id:relic};
-      visual(state, virtue === 'Hone' ? `${heroName} honed Energy into a Relic` : `${heroName} discovered a Relic`,
-        virtue === 'Hone' ? [energyArt('basic'),energyArt(relic)] : [energyArt(relic)], virtue === 'Hone' ? 'transform' : 'relic');
+      const action = replacesBasic ? 'honed Energy into a Relic' : virtue === 'Hone' ? 'gained a Relic from Hone' : 'discovered a Relic';
+      visual(state, `${heroName} ${action}`,
+        replacesBasic ? [energyArt('basic'),energyArt(relic)] : [energyArt(relic)], replacesBasic ? 'transform' : 'relic');
     }
   }
   if (['Improve', 'Alter', 'Refine'].includes(virtue)) {

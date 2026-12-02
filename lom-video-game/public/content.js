@@ -16,7 +16,7 @@ export const virtues = {
   Add: 'Choose an extra ability card from the shared six-card reveal.',
   Alter: 'Replace an eligible card with the top Main Deck card. Core cards are protected.',
   Discover: 'Add the top Relic to your Energy deck.',
-  Hone: 'Replace one Basic Energy with the top Relic.',
+  Hone: 'Replace one Basic Energy with the top card of the Relic Deck. If you have no Basic Energy, gain the top card of the Relic Deck instead.',
   Improve: 'Advance a Core card to its next tier or upgrade your Heroic Energy.',
   Refine: 'Permanently remove an eligible card. Core cards are protected.'
 };
