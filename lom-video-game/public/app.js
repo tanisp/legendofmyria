@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.129';
+import { patchNotes } from './patch-notes.js?v=1.130';
 import { cardHoverHelp } from './card-hover-help.js?v=1.129';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -2731,7 +2731,7 @@ function hoverHelpMarkup(help) {
   return `${boxes(help.left,'ranks')}${boxes(help.right,'effects')}${boxes(help.below,'below')}`;
 }
 
-function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp}) {
+function showHoverCard(card,control,{magnification,draft,centered,minimumWidth,showHelp}) {
   const {left,top,width,height}=card.getBoundingClientRect();
   if (!width||!height||!card.naturalWidth) return;
   const ratio=card.naturalWidth/card.naturalHeight;
@@ -2775,7 +2775,7 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp})
   const sideOverhang=Math.max(0,(sideHeight-sizeY)/2);
   const extraBottom=Math.max(sideOverhang,belowHeight);
   const x=Math.max(inset+leftWidth,Math.min(left+(width-sizeX)/2,innerWidth-sizeX-rightWidth-inset));
-  const y=Math.max(inset+sideOverhang,Math.min(draft?top+(height-sizeY)/2:top+height-sizeY,innerHeight-sizeY-extraBottom-inset));
+  const y=Math.max(inset+sideOverhang,Math.min(centered?top+(height-sizeY)/2:top+height-sizeY,innerHeight-sizeY-extraBottom-inset));
   Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
   if (compact) {
     face.style.setProperty('--hover-help-left',Math.max(inset,Math.min(x+(sizeX-bodyHelpWidth)/2,innerWidth-bodyHelpWidth-inset))-x+'px');
@@ -2795,7 +2795,8 @@ root.addEventListener('pointerover',event=>{
   const draftHover=draft&&!menuPreview;
   const virtue=event.target.closest('img[src*="/assets/virtue/"]');
   if (rewards&&!draftHover&&!menuPreview&&!virtue) return;
-  const delay=draftHover||menuPreview?fastPreviewDelay:settings.cardHoverDelay;
+  const fastPreview=draftHover||menuPreview;
+  const delay=fastPreview?fastPreviewDelay:settings.cardHoverDelay;
   if (!delay) return;
   const control=event.target.closest(cardHoverControls);
   const card=virtue??(draftHover?event.target.closest(rewardHoverSelector):
@@ -2806,7 +2807,7 @@ root.addEventListener('pointerover',event=>{
   hoverCard=anchor;
   cardHoverTimer=setTimeout(()=>{
     if (anchor.isConnected&&anchor.matches(':hover')&&!activeDrag&&!root.querySelector('#card-preview:popover-open')) {
-      showHoverCard(card,control,{draft:draftHover,magnification:draftHover?rewardHoverScale:menuPreview?menuHoverScale:2,
+      showHoverCard(card,control,{draft:draftHover,centered:fastPreview,magnification:draftHover?rewardHoverScale:menuPreview?menuHoverScale:2,
         minimumWidth:draftHover?0:menuPreview?240:undefined,showHelp:!menuPreview});
     }
   },delay);
