@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.143', notes:['Card faces no longer open previews when clicked.','Hover previews keep the card highlight and reposition help boxes near screen edges.','Hero portraits fill the selection tiles.']},
   {version:'1.142', notes:['Use the arrow keys to cycle through available heroes. Hero portraits keep the same size before and after selection, and chosen difficulty modifiers highlight their rules. Core upgrades and Heroic Energy cards now resize to fit the desktop setup screen.']},
   {version:'1.141', notes:['Desktop cards use 200 px faces, with combat scaling down to 100 px. Standard Preview grows to 250 px and Small Preview takes 75 px submenu cards to 200 px. Previews ease out and shrink twice as fast.']},
   {version:'1.140', notes:['Alter only replaces eligible Ability cards. Click a selected Virtue again to deselect it. The resolution area uses card highlights without the instruction panel.']},

@@ -3,13 +3,13 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.142';
+import { patchNotes } from './patch-notes.js?v=1.143';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
 import { replayView } from './replay-view.js?v=1.103';
-import { playerReference } from './player-reference.js?v=1.122';
+import { playerReference } from './player-reference.js?v=1.143';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=1.119';
 import { debugPile } from './debug-rules.js?v=1.69';
@@ -305,8 +305,8 @@ function lobbyRoster(room) {
 
 function setupFaces(heading, faces, style, energy = false) {
   return `<section class="setup-faces ${style}"><h3>${heading}</h3><div class="setup-face-row">
-    ${faces.map((item,index)=>artButton(item,'inspect-art',{
-      label:`Inspect ${item.name}${energy?(index===0?' · Base':' · Upgraded'):''}`
+    ${faces.map((item,index)=>artButton(item,'card-face',{
+      label:`${item.name}${energy?(index===0?' · Base':' · Upgraded'):''}`
     })).join('')}</div></section>`;
 }
 
@@ -482,8 +482,8 @@ function setupScreen() {
           ${mentorChoices(setupSeat).map(id=>artButton(energyArt(id),'choose-mentor',{
             value:id,pressed:entry.mentor===id,disabled:confirmed,css:'mentor-card',label:`Choose ${heroes[id].name} Heroic Energy`
           })).join('')}
-          ${mentor?`<div class="mentor-upgrade"><small>Upgraded</small>${artButton(energyArt(entry.mentor,true),'inspect-art',{
-            label:`Inspect ${mentor.name} Heroic Energy · Upgraded`
+          ${mentor?`<div class="mentor-upgrade"><small>Upgraded</small>${artButton(energyArt(entry.mentor,true),'card-face',{
+            label:`${mentor.name} Heroic Energy · Upgraded`
           })}</div>`:''}
         </div>
       </section>`:''}
@@ -598,7 +598,7 @@ function sharedActionStack() {
         ?escape(JSON.stringify({...entry.forecast,started:status==='Resolving'})):'';
       return `<li style="--stack-color:${heroColors[hero]??'var(--muted)'}" ${forecast?`data-stack-forecast="${forecast}"`:''}
         ${entry.cardKey===undefined?'':`data-stack-card-key="${entry.cardKey}" data-motion-slot="hand:${entry.seat}:${entry.cardKey}"`}>
-        ${entry.image?artButton(entry,'inspect-art',{label:'Inspect '+entry.name,css:'stack-face'}):''}
+        ${entry.image?artButton(entry,'card-face',{label:entry.name,css:'stack-face'}):''}
         <span class="stack-entry-text">
           <small>${status} · ${escape(owner)}</small><strong>${escape(entry.name)}</strong>
           ${entry.origin?`<small>From ${escape(entry.origin)}</small>`:''}
@@ -776,7 +776,7 @@ function rewardsBoard(draft) {
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
     const draggable=!spectating();
     return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''}" style="${point(rewardPair(r,c))}${ownership}"
-      type="button" data-act="inspect-pair" data-val="${r},${c}" ${draggable?'data-drag-reward':''}
+      type="button" data-act="reward-pair" data-val="${r},${c}" ${draggable?'data-drag-reward':''}
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
       aria-label="${escape(label)}" aria-keyshortcuts="${draggable?'I Space':'I'}" aria-pressed="${owner===displayedHero()}">
       ${artImage(entryArt(pair.card),'pair-ability')}
@@ -802,7 +802,7 @@ function rewardPairPreviews(draft, row) {
     ${columns.map(col=>{
       const {card,virtue} = draft.rows[row][col];
       const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
-      return `<div class="reward-preview-pair">${faces.map(face=>artButton(face,'inspect-art',{label:`Inspect ${face.name}`})).join('')}</div>`;
+      return `<div class="reward-preview-pair">${faces.map(face=>artButton(face,'card-face',{label:face.name})).join('')}</div>`;
     }).join('')}
   </section>`;
 }
@@ -811,7 +811,7 @@ function artImage(item, css = '', lazy = false) {
   const help=item.image.startsWith('/assets/token/')?tokenHelp(item.name):'';
   return `<img ${css?`class="${css}"`:''} ${lazy?'loading="lazy"':''} src="${escape(gamePath(item.image))}" alt="" ${help?`title="${escape(help)}"`:''} draggable="false">`;
 }
-function artButton(item, action = 'inspect-art', options = {}) {
+function artButton(item, action = 'card-face', options = {}) {
   const face = options.discountedCost === undefined ? artImage(item,'',options.lazy)
     : `<span class="discounted-face">${artImage(item)}<span class="discounted-cost" aria-hidden="true">${options.discountedCost}</span></span>`;
   return button(face, action, {
@@ -825,9 +825,9 @@ function resourceFace(item,identity,{spent,activation,bottomAction,condition,tri
     : bottomAction?.label;
   return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction&&!bottomAction.disabled?'spent-action-ready':''} ${condition?'condition-ready':''} ${triggerReady?'trigger-ready':''}" data-resource-card="${identity}"
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
-    ${button(artImage(item),'inspect-art',{
+    ${button(artImage(item),'card-face',{
       value:item.image,css:'art-button resource-inspect',
-      label:'Inspect '+item.name+(triggerReady?' · Ready to double the next eligible card':spent?' · Spent':condition?' · Condition met':''),
+      label:item.name+(triggerReady?' · Ready to double the next eligible card':spent?' · Spent':condition?' · Condition met':''),
       keyshortcuts:activation?'A':undefined
     })}
     ${activation||bottomAction?button('Activate','activate-resource',{
@@ -1186,7 +1186,7 @@ function routeScreen() {
 
 function intentionCard(rank, damage, actor, index) {
   const item = intentionArt(rank);
-  return button(`${artImage(item)}<small aria-hidden="true">${damage}</small>`, 'inspect-art', {
+  return button(`${artImage(item)}<small aria-hidden="true">${damage}</small>`, 'card-face', {
     value:item.image, css:`intention-card intention-${CSS.escape(actor.id)}-${index} ${rank===state.party[displayedHero()].rank?'intention-threat':''}`, label:`${item.name} · ${damage} attack${rank===state.party[displayedHero()].rank?' · Targets your rank':''}`
   });
 }
@@ -1206,7 +1206,7 @@ function mobileIntentions(battle) {
   return `<div class="mobile-intentions" aria-label="Enemy Intentions">${sources.map(actor=>{
     const item = actorArt(state,actor);
     return `<div class="mobile-intention-group" aria-label="${escape(item.name)}">
-      ${artButton(item,'inspect-art',{label:'Inspect '+item.name})}
+      ${artButton(item,'card-face',{label:item.name})}
       <div class="board-intentions">${actorIntentions(actor).join('')}</div>
     </div>`;
   }).join('')}</div>`;
@@ -1225,8 +1225,8 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
     const tokenRows=Math.min(Math.ceil(tokenCount/2),3);
     const emptyWells=hasIntentionWell?'<span class="tray-empty-well" aria-hidden="true"></span>'.repeat(Math.max(0,slots-intentions.length)):'';
     return `<div data-card-target="${enemy.id}" data-push-slot="${enemy.slot}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${foe.large?'enemy-large':''} ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
-      <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'inspect'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
-        aria-label="${escape((effect?'Choose ':targetable?'Target ':'Inspect ')+foe.name)}">
+      <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
+        aria-label="${escape((effect?'Choose ':targetable?'Target ':'')+foe.name)}">
         <img class="enemy-tray-art" src="${gamePath(`/assets/enemy-tray/${foe.face}${[276,277].includes(foe.face)?'?v=1.69':[265,266,285,286].includes(foe.face)?'?v=2':''}`)}" alt="">
         <img class="enemy-card-art" src="${gamePath(faceURL(foe.face))}" alt="">
       </button>
@@ -1243,8 +1243,8 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
   const targetable=effect || targets.includes('location')&&!combatActionsBlocked();
   const currentLocationRank=battle.location.slot/2;
   const sceneLocation=battle.location.hp===0?'':`<div data-card-target="location" data-push-slot="${battle.location.slot}" data-event-anchor="target:location" class="board-piece board-location ${targetable?'piece-targetable':''}" style="${point(locationSlot(currentLocationRank))}">
-    <button type="button" data-act="${effect?'effect':targetable?'target':'inspect'}" data-val="${effect?.index??(targetable?'location':location.face)}"
-      aria-label="${escape((effect?'Choose ':targetable?'Target ':'Inspect ')+location.name+', '+ranges[currentLocationRank]+' Location')}"><img src="${gamePath(faceURL(location.face))}" alt=""></button>
+    <button type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?'location':location.face)}"
+      aria-label="${escape((effect?'Choose ':targetable?'Target ':'')+location.name+', '+ranges[currentLocationRank]+' Location')}"><img src="${gamePath(faceURL(location.face))}" alt=""></button>
     ${battle.location.max?health(battle.location.hp,battle.location.max):''}
     ${Object.values(battle.location.tokens).some(count=>count>0)?`<div class="mat-tokens location-tokens">${tokens(battle.location)}</div>`:''}
     ${battle.location.intentions?.length?`<div class="board-intentions location-intentions">${actorIntentions(battle.location).join('')}</div>`:''}
@@ -1272,7 +1272,7 @@ function makePileGallery(pileCards, pile, lazy = false) {
     : {id:entry.id,item:entryArt(entry)});
   entries.sort((left,right)=>left.id.localeCompare(right.id,undefined,{numeric:true}));
   return entries.length ? `<div class="deck-grid pile-gallery" data-pile="${pile}">${entries.map(({id,item})=>
-    `<div class="pile-copy">${artButton(item,'deck-card',{lazy,label:`Inspect ${item.name}`})}</div>`
+    `<div class="pile-copy">${artButton(item,'card-face',{lazy,label:item.name})}</div>`
   ).join('')}</div>` : '<p class="sub">This pile is empty.</p>';
 }
 const galleryColumns = length => Math.min(8,Math.max(1,length));
@@ -1507,9 +1507,9 @@ function battlefield() {
             value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.action.toLowerCase(),label:`${effectChoice.action} ${name}`,discountedCost,
             pressed:battle.prompt.handCount?handSelections.has(effectChoice.index):undefined
           })}</div>`;
-          if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'inspect-art',{label:'Inspect '+name,discountedCost})}</div>`;
+          if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,discountedCost})}</div>`;
           const condition=cardConditionReady(state,handIndex,entry);
-          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`Inspect ${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost})}
+          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost})}
             ${why?`<span class="play-block-reason" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
         ${resourceStrip('energy','Energy',energy,energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources">
@@ -1672,7 +1672,7 @@ function statsScreen() {
     recap,recapSeat,loading:historyLoading,error:historyError,...statsOrder,button,escape,historyAccount,
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
-    preview:(art,css)=>artButton(art,'inspect-art',{label:'Inspect '+art.name,css,lazy:true})});
+    preview:(art,css)=>artButton(art,'card-face',{label:art.name,css,lazy:true})});
 }
 
 async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount=false}={}) {
@@ -1838,7 +1838,7 @@ function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span></h4>
         <div class="run-deck-cards">${faces.map(([item,key,upgrade])=>{
-          if (!choices?.has(key)) return artButton(item,'deck-card',{label:'Inspect '+item.name});
+          if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name});
           const result=task==='Improve'&&upgrade?'Upgrade to '+(key.startsWith('e-')?item.name+'+':upgrade.name):
             task==='Refine'?'Remove permanently':'Replace with the top Main Deck card';
           return `<div class="virtue-option">${artButton(item,'resolve',{
@@ -1899,7 +1899,7 @@ function adventureLogBody() {
         <div>${art.slice(0,3).map(item=>artImage(item)).join('')}</div></div>`).join('')}
     </div>`:''}
     ${rows.length?`<ul class="combat-log">${rows.map(({text,art})=>`<li>
-      ${art.length?`<div class="log-entry-art">${art.map(item=>artButton(item,'inspect-art',{label:'Inspect '+item.name,lazy:true})).join('')}</div>`:''}
+      ${art.length?`<div class="log-entry-art">${art.map(item=>artButton(item,'card-face',{label:item.name,lazy:true})).join('')}</div>`:''}
       <span>${escape(text)}</span></li>`).join('')}</ul>`:''}</section>`;
   }).join(''):'<p class="sub">Adventure events will appear here.</p>';
 }
@@ -1997,7 +1997,7 @@ function dialog() {
     title = 'Intention Deck';
     const remaining=state.combat?.intentionDeck??[];
     body = remaining.length ? `<div class="intention-gallery">${[...remaining].sort((a,b)=>a-b).map(rank=>
-      artButton(intentionArt(rank),'deck-card')).join('')}</div>`
+      artButton(intentionArt(rank),'card-face')).join('')}</div>`
       : '<p class="sub">All Intentions have been dealt.</p>';
   } else if (panel === 'shared-deck') {
     title = sharedDecks[sharedDeck].label;
@@ -2021,14 +2021,14 @@ function dialog() {
       <div class="travel-destination">
         <div class="travel-map-preview">
           ${bonus?`<section class="travel-virtue" aria-label="Region Bonus"><h3>Region Bonus</h3>
-            ${artButton(virtueArt(bonus),'inspect-art',{label:`Inspect ${bonus} Virtue`})}</section>`:''}
+            ${artButton(virtueArt(bonus),'card-face',{label:`${bonus} Virtue`})}</section>`:''}
           <div class="map-hex travel-hex">${mapHexFaces(node,true)}</div>
         </div>
         ${proceedButton('Travel '+more,'travel',{type:'travel',id:node.id})}
       </div>
       <section class="travel-lineup" aria-label="Starting enemies">
         <h3>Starting Enemies</h3>
-        <div class="travel-enemies">${lineup.map(kind=>artButton(enemyArt(kind),'deck-card')).join('')}</div>
+        <div class="travel-enemies">${lineup.map(kind=>artButton(enemyArt(kind),'card-face')).join('')}</div>
       </section>
     </div>`;
   } else if (panel==='x-cost') {
@@ -2203,7 +2203,7 @@ function render(options = {}) {
   else root.style.removeProperty('--hero-color');
   root.classList.toggle('title-backdrop',screen==='menu');
   const body = screen === 'menu' ? menu() : screen==='stats'?statsScreen():screen==='replay'?
-    replayView(runReplay.run,runReplay.replay,replayStep,{button,escape,portrait:heroPortrait,preview:(art,css)=>artButton(art,'inspect-art',{css,lazy:true})}):
+    replayView(runReplay.run,runReplay.replay,replayStep,{button,escape,portrait:heroPortrait,preview:(art,css)=>artButton(art,'card-face',{css,lazy:true})}):
     screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
     : state.phase === 'rewards' ? rewardScreen() : state.phase === 'map' ? routeScreen() : state.phase === 'formation' ? formationScreen()
     : state.phase === 'combat' ? battlefield() : resultScreen();
@@ -2823,7 +2823,73 @@ function hoverHelpMarkup(help) {
   return `${boxes(help.left,'ranks')}${boxes(help.right,'effects')}${boxes(help.below,'below')}`;
 }
 
-function showHoverCard(card,control,{magnification,draft,centered,minimumWidth,showHelp,desktopWidth}) {
+function placeHoverHelp(face, card, inset, gap) {
+  const {left,top,right,bottom,width,height}=card;
+  const bounds={left:inset,top:inset,right:innerWidth-inset,bottom:innerHeight-inset};
+  const lanes={
+    left:{...bounds,right:left-gap},
+    right:{...bounds,left:right+gap},
+    above:{...bounds,bottom:top-gap},
+    below:{...bounds,top:bottom+gap}
+  };
+  const placed=[];
+  const groups=[
+    ['ranks',184,['left','right','above','below']],
+    ['effects',270,['right','left','above','below']],
+    ['below',width,['below','above','right','left']]
+  ];
+  for (const [name,preferredWidth,order] of groups) {
+    const group=face.querySelector('.hover-card-'+name);
+    if (!group) continue;
+    placeGroup:
+    for (const scale of [1,.8,.65]) for (const direction of order) {
+      const lane=lanes[direction];
+      const side=direction==='left'||direction==='right';
+      const roomWidth=lane.right-lane.left;
+      const roomHeight=lane.bottom-lane.top;
+      if (roomWidth<124||roomHeight<26) continue;
+      const wide=!side&&group.children.length>1&&roomWidth>=320;
+      group.classList.toggle('hover-help-columns',wide);
+      group.style.width=Math.min((wide?Math.max(preferredWidth,380):preferredWidth),roomWidth/scale)+'px';
+      const w=group.offsetWidth*scale,h=group.offsetHeight*scale;
+      if (h>roomHeight) continue;
+      const x=direction==='left'?lane.right-w:direction==='right'?lane.left:left+(width-w)/2;
+      const y=direction==='above'?lane.bottom-h:direction==='below'?lane.top:top+(height-h)/2;
+      const horizontal=side?[x]:[x,...placed.flatMap(box=>[box.left-gap-w,box.right+gap]),lane.left,lane.right-w];
+      const vertical=side?[y,...placed.flatMap(box=>[box.top-gap-h,box.bottom+gap]),lane.top,lane.bottom-h]:[y];
+      for (const candidateX of horizontal) for (const candidateY of vertical) {
+        const gx=Math.max(lane.left,Math.min(candidateX,lane.right-w));
+        const gy=Math.max(lane.top,Math.min(candidateY,lane.bottom-h));
+        const box={left:gx,top:gy,right:gx+w,bottom:gy+h};
+        if (placed.some(other=>box.left<other.right+gap&&box.right>other.left-gap&&
+            box.top<other.bottom+gap&&box.bottom>other.top-gap)) continue;
+        Object.assign(group.style,{left:(gx-left)+'px',top:(gy-top)+'px',scale:String(scale)});
+        placed.push(box);
+        break placeGroup;
+      }
+    }
+    if (!group.style.left) group.hidden=true;
+  }
+}
+
+function copyPreviewHighlight(image, card, control) {
+  const target=control?.closest('.piece-targetable, .board-forecast-target');
+  const styles=[...new Set([card,card.closest('.discounted-face'),control])].filter(Boolean)
+    .map(element=>getComputedStyle(element));
+  const outlined=styles.find(style=>style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>0);
+  const shadow=styles.find(style=>style.boxShadow!=='none');
+  if (outlined) {
+    image.style.outline=outlined.outline;
+    image.style.outlineOffset=outlined.outlineOffset;
+  } else if (target) {
+    const ring=getComputedStyle(target,'::after');
+    image.style.outline=ring.borderTop;
+    image.style.outlineOffset='-2px';
+  }
+  if (shadow) image.style.boxShadow=shadow.boxShadow;
+}
+
+function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,desktopWidth}) {
   const source=card.offsetWidth?card:control?.querySelector('.enemy-tray-art');
   if (!source) return;
   const {left,top,width,height}=source.getBoundingClientRect();
@@ -2836,11 +2902,8 @@ function showHoverCard(card,control,{magnification,draft,centered,minimumWidth,s
   const help=showHelp?cardHoverHelp(card.getAttribute('src')):null;
   const inset=8,gap=10;
   const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const compact=innerWidth<740;
-  const leftWidth=!compact&&help?.left?.length?184+gap:0;
-  const rightWidth=!compact&&help?.right?.length?270+gap:0;
   const face=document.createElement('div');
-  face.className='hover-card-face'+(compact?' hover-card-compact':'')+(motion?' hover-card-motion':'');
+  face.className='hover-card-face'+(motion?' hover-card-motion':'');
   if (help?.color) face.style.setProperty('--hover-help-color',help.color);
   face.setAttribute('aria-hidden','true');
   face.setAttribute('popover','manual');
@@ -2849,6 +2912,7 @@ function showHoverCard(card,control,{magnification,draft,centered,minimumWidth,s
   const image=document.createElement('img');
   image.alt='';
   image.src=card.currentSrc||card.src;
+  copyPreviewHighlight(image,card,control);
   artwork.append(image);
   const cost=control?.querySelector('.discounted-cost');
   if (cost) artwork.append(cost.cloneNode(true));
@@ -2857,31 +2921,12 @@ function showHoverCard(card,control,{magnification,draft,centered,minimumWidth,s
   cardHoverPreview=face;
   root.append(face);
   face.showPopover();
-  const maxWidth=innerWidth-2*inset-leftWidth-rightWidth;
-  let sizeX=Math.min(desktopWidth??Math.max(baseWidth*magnification,minimum),maxWidth,(innerHeight-2*inset)*ratio);
-  face.style.width=sizeX+'px';
-  const ranks=face.querySelector('.hover-card-ranks'), effects=face.querySelector('.hover-card-effects');
-  const below=face.querySelector('.hover-card-below');
-  const bodyHelpWidth=Math.min(innerWidth-2*inset,420);
-  if (compact) face.style.setProperty('--hover-help-width',bodyHelpWidth+'px');
-  const belowHeight=(below?below.offsetHeight+gap:0)+(compact?[ranks,effects]
-    .reduce((sum,column)=>sum+(column?column.offsetHeight+gap:0),0):0);
-  sizeX=Math.min(sizeX,Math.max(74,(innerHeight-2*inset-belowHeight)*ratio));
+  const sizeX=Math.min(desktopWidth??Math.max(baseWidth*magnification,minimum),innerWidth-2*inset,(innerHeight-2*inset)*ratio);
   const sizeY=sizeX/ratio;
-  const sideHeight=compact?0:Math.max(ranks?.offsetHeight??0,effects?.offsetHeight??0);
-  const sideOverhang=Math.max(0,(sideHeight-sizeY)/2);
-  const extraBottom=Math.max(sideOverhang,belowHeight);
-  const x=Math.max(inset+leftWidth,Math.min(left+(width-sizeX)/2,innerWidth-sizeX-rightWidth-inset));
-  const y=Math.max(inset+sideOverhang,Math.min(centered?top+(height-sizeY)/2:top+height-sizeY,innerHeight-sizeY-extraBottom-inset));
+  const x=Math.max(inset,Math.min(left+(width-sizeX)/2,innerWidth-inset-sizeX));
+  const y=Math.max(inset,Math.min(top+(height-sizeY)/2,innerHeight-inset-sizeY));
   Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
-  if (compact) {
-    face.style.setProperty('--hover-help-left',Math.max(inset,Math.min(x+(sizeX-bodyHelpWidth)/2,innerWidth-bodyHelpWidth-inset))-x+'px');
-    let offset=gap;
-    for (const column of [ranks,effects,below]) if (column) {
-      column.style.setProperty('--hover-help-offset',offset+'px');
-      offset+=column.offsetHeight+gap;
-    }
-  }
+  if (help) placeHoverHelp(face,{left:x,top:y,right:x+sizeX,bottom:y+sizeY,width:sizeX,height:sizeY},inset,gap);
   face.style.setProperty('--hover-start',Math.min(1,baseWidth/sizeX));
   if (motion&&desktopWidth) {
     const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
@@ -2914,7 +2959,7 @@ root.addEventListener('pointerover',event=>{
   hoverCard=anchor;
   cardHoverTimer=setTimeout(()=>{
     if (anchor.isConnected&&anchor.matches(':hover')&&!activeDrag&&!root.querySelector('#card-preview:popover-open')) {
-      showHoverCard(card,control,{draft:draftHover,centered:fastPreview,magnification:draftHover?rewardHoverScale:menuPreview?menuHoverScale:2,
+      showHoverCard(card,control,{draft:draftHover,magnification:draftHover?rewardHoverScale:menuPreview?menuHoverScale:2,
         minimumWidth:draftHover?0:menuPreview?240:undefined,showHelp:!menuPreview,
         desktopWidth:desktop?(menuPreview?smallPreviewWidth:standardPreviewWidth):undefined});
     }
@@ -3033,7 +3078,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
     faces.length?`<div class="party-preview-cards">${faces.join('')}</div>`:`<p class="sub">${empty}</p>`
   }</section>`;
   const card=(item,spent=false)=>`<div class="${spent?'party-preview-spent':''}">
-    ${artButton(item,'inspect-art',{label:'Inspect '+item.name+(spent?' · '+spent:'')})}
+    ${artButton(item,'card-face',{label:item.name+(spent?' · '+spent:'')})}
     ${spent?`<span>${spent}</span>`:''}
   </div>`;
   const aggressive=inPlay.filter(entry=>describeCard(entry).trait==='Aggressive').length;
@@ -3345,6 +3390,7 @@ root.addEventListener('click', event => {
   const control = event.target.closest('[data-act]');
   if (!control || control.disabled) return;
   const { act, val } = control.dataset;
+  if (['card-face','card','reward-pair'].includes(act)) return;
   if (act==='pin-error') {
     toastPinned=true;
     clearTimeout(toastTimer);
@@ -3494,7 +3540,6 @@ root.addEventListener('click', event => {
     }
     if (act === 'resume') { screen = 'run'; activeHero = 0; selectedTask = null; selectedCard = null; return render({focusHeading:true}); }
     if (act==='activate-resource') return apply(resourceActivation(control.closest('[data-drag-activate]')));
-    if (act==='inspect'||act==='inspect-art'||act==='deck-card') return showCardPreview(control,act==='inspect'?faceURL(Number(val)):val);
     if (act==='map-view') {
       if (state.phase==='map') {
         root.querySelector('main [data-map-scroll]').focus({preventScroll:true});
@@ -3602,7 +3647,7 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act === 'choose-mentor') {
-      if (setup[setupSeat].mentor===val) return showCardPreview(control,energyArt(val).image);
+      if (setup[setupSeat].mentor===val) return;
       setup[setupSeat].mentor=val;
       return render();
     }
@@ -3644,7 +3689,6 @@ root.addEventListener('click', event => {
       panel='travel';
       return render();
     }
-    if (act==='inspect-pair') return showCardPreview(control,(event.target.closest('img')??control.querySelector('.pair-ability')).getAttribute('src'));
     if (act==='drop-reward'&&keyboardReward) {
       const reward=keyboardReward;
       keyboardReward=null;
@@ -3688,11 +3732,6 @@ root.addEventListener('click', event => {
     if (act === 'effect') return control.classList.contains('hand-choice')?
       selectHandOption(Number(val)):apply({type:'choose-effect',option:Number(val)});
     if (act === 'end') { selectedCard = null; return apply({type:'end'}); }
-    if (act === 'card') {
-      const entry = state.combat.heroes[activeHero].hand.find(card=>card.key===Number(val));
-      if (!entry) return;
-      return showCardPreview(control,entryArt(entry).image);
-    }
     if (act === 'cancel') return cancelCard();
     if (act === 'target') {
       const card = prepareCard(selectedCard);
@@ -3702,13 +3741,6 @@ root.addEventListener('click', event => {
 });
 for (const eventName of ['selectstart','dragstart']) root.addEventListener(eventName,event=>{
   if (event.target.closest?.('#card-preview,.art-button,.board-piece')) event.preventDefault();
-});
-root.addEventListener('contextmenu',event=>{
-  const pair=event.target.closest('.board-reward');
-  if (!pair||spectating()) return;
-  event.preventDefault();
-  const face=event.target.closest('img') ?? pair.querySelector('.pair-ability');
-  showCardPreview(pair,face.getAttribute('src'));
 });
 root.addEventListener('pointerdown',event=>{
   suppressDragClick = false;

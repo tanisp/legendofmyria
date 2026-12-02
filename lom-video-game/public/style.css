@@ -1122,12 +1122,12 @@ body:has(.adventure-viewport) { overflow:hidden; }
 .local-seats .btn { white-space:nowrap; }
 .local-seats .btn[aria-pressed=true] { color:var(--gold-light); }
 .hero-line { display:grid; align-self:start; grid-template-columns:repeat(8,minmax(0,1fr)); gap:clamp(.10rem,.6vw,.5rem); }
-.hero-line .hero-tile { display:grid; grid-template-rows:auto auto; align-content:start; position:relative; overflow:hidden; gap:0; min-height:0; padding:0; }
+.hero-line .hero-tile { display:grid; grid-template:auto auto / minmax(0,1fr); align-content:start; position:relative; overflow:hidden; gap:0; min-height:0; padding:0; }
 .hero-line .hero-tile[aria-pressed=true] { border-color:var(--accent); }
 .hero-line .hero-tile[aria-pressed=true]::after {
   content:''; position:absolute; inset:0; pointer-events:none; border:1px solid var(--accent); border-radius:inherit;
 }
-.hero-tile img { height:clamp(38px,12vh,116px); object-position:center 27%; }
+.hero-tile img { width:100%; height:clamp(38px,12vh,116px); object-fit:cover; object-position:center 27%; }
 .hero-tile strong { width:100%; padding:.2rem 0; overflow:hidden; text-overflow:ellipsis; font-size:clamp(.46rem,1.25vw,.9rem); }
 .lobby-setup .mentor-card,.reward-add-cards .art-button { position:relative; }
 .shared-hover-names {
@@ -1888,10 +1888,9 @@ html.no-motion .shared-cursor { transition:none; }
 .hover-card-art { position:relative; width:100%; height:100%; border-radius:inherit; filter:drop-shadow(0 .3rem .55rem #000a); }
 .hover-card-art img { display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit; }
 .hover-card-face .discounted-cost { font-size:clamp(.72rem,12cqw,3.25rem); }
-.hover-card-help { position:absolute; display:grid; gap:8px; color:#eef4f9; }
-.hover-card-ranks { right:calc(100% + 10px); top:50%; translate:0 -50%; width:184px; }
-.hover-card-effects { left:calc(100% + 10px); top:50%; translate:0 -50%; width:270px; }
-.hover-card-below { top:calc(100% + 10px); width:100%; }
+.hover-card-help { position:absolute; display:grid; gap:8px; color:#eef4f9; transform-origin:top left; }
+.hover-card-help[hidden] { display:none; }
+.hover-card-help.hover-help-columns { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
 .hover-help-box {
   --help-accent:var(--hover-help-color,var(--hero-color,#405b78));
   display:flex; gap:9px; align-items:flex-start; padding:8px 10px;
@@ -1905,13 +1904,6 @@ html.no-motion .shared-cursor { transition:none; }
 .hover-help-icons img { display:block; width:24px; height:24px; object-fit:contain; }
 .hover-help-icons img + img,.hover-help-icons:has(img + img) img { width:18px; height:18px; }
 .hover-help-glyph { font:1.4rem/1.08 Myria Symbols,sans-serif; }
-.hover-card-compact :is(.hover-card-ranks,.hover-card-effects,.hover-card-below) {
-  inset:auto; top:calc(100% + var(--hover-help-offset,10px)); left:var(--hover-help-left,0px);
-  translate:none; width:var(--hover-help-width, min(420px,calc(100vw - 16px)));
-}
-.hover-card-compact :is(.hover-card-ranks,.hover-card-effects):has(.hover-help-box + .hover-help-box) {
-  grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start;
-}
 .hover-card-motion .hover-card-help {
   animation:hover-card-help-in calc(140ms * var(--motion-scale,1)) ease-out calc(165ms * var(--motion-scale,1)) both;
 }

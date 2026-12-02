@@ -56,10 +56,10 @@ const phases = [
 
 const guide = [
   ['Start an adventure','Choose Offline or Online, select your hero and difficulty, then begin. At one or two heroes, choose a second Heroic Energy for each hero.'],
-  ['Draft rewards','Drag a top pair and a bottom pair into the center of the Rewards board. In solo opening Rewards, choose two from each row. Click a card to inspect it, claim the pairs, then use the selected Virtues in your deck.'],
+  ['Draft rewards','Drag a top pair and a bottom pair into the center of the Rewards board. In solo opening Rewards, choose two from each row. Hover a card for a preview. Claim the pairs, then use the selected Virtues in your deck.'],
   ['Choose a route','Set your starting rank after opening Rewards. On the map, click a reachable hex once to reveal it. Click again to inspect the Location and enemies, then confirm Travel.'],
   ['Get your cards','At the start of each Hero Turn, RED refreshes spent cards, puts Energy into play, and draws five ability cards into your hand. When the ability deck runs out, the discard is shuffled into a new deck. Card effects can draw more.'],
-  ['Play and inspect cards','Click a card to inspect it. To play an ability, drag it from your hand onto the battlefield or onto a highlighted target. Drag a ready Energy card or click its Activate area to use it.'],
+  ['Play and preview cards','Hover over a card for a preview. To play an ability, drag it from your hand onto the battlefield or onto a highlighted target. Drag a ready Energy card or click its Activate area to use it.'],
   ['Prepare for enemy attacks','Intentions show which ranks the enemies will attack. Hover a rank’s damage number for the breakdown. Drag your hero to an adjacent slot to spend Move. Click the Intention deck to see the undealt cards.'],
   ['Finish and repeat','End your turn to let enemies act. In co-op, use Ready where shown. After a win, take your rewards, return to the map, and continue toward the Zenith.']
 ];
@@ -94,7 +94,7 @@ export function playerReference({escape,gamePath,button,tokenRules,virtues,virtu
     ['guide','How to Play',guide],
     ['controls','Keybinds and controls',[
       ['Proceed',`Press ${settings.proceedKey} to advance. In co-op, Ready when the game shows a Ready button.`],
-      ['Inspect','Click a card to preview its face. Click again or press Escape to dismiss the preview.'],
+      ['Card previews','Hover over cards to enlarge them. In the Rewards draft, focus a pair and press I to preview its ability card. Press Escape to close that preview.'],
       ['Play and activate',`Drag to play or activate. On a focused ability, press ${settings.playCardKey} to play or select a target. Press A on a ready resource to activate it.`],
       ['Open menus',`${settings.mapKey} opens the Map, ${settings.referenceKey} opens Player Reference, ${settings.logKey} opens the Adventure Log, and ${settings.decksKey} opens Decks. ${settings.openSettingsKey} opens Settings from the game screen. Escape closes an open menu.`],
       ['Cycle Heroes',`Press ${settings.cycleHeroKey} to cycle heroes. Online teammate views are read-only.`],
