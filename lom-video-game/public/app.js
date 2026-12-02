@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.143';
+import { patchNotes } from './patch-notes.js?v=1.144';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -303,11 +303,18 @@ function lobbyRoster(room) {
   </div>`;
 }
 
-function setupFaces(heading, faces, style, energy = false) {
-  return `<section class="setup-faces ${style}"><h3>${heading}</h3><div class="setup-face-row">
-    ${faces.map((item,index)=>artButton(item,'card-face',{
-      label:`${item.name}${energy?(index===0?' · Base':' · Upgraded'):''}`
-    })).join('')}</div></section>`;
+function setupFaces(heading, rows, style, energy = false) {
+  return `<section class="setup-faces ${style}"><h3>${heading}</h3>
+    ${rows.map(faces=>`<div class="setup-face-row">
+      ${faces.map((item,index)=>artButton(item,'card-face',{
+        label:`${item.name}${energy?(index===0?' · Base':' · Upgraded'):''}`
+      })).join('')}</div>`).join('')}</section>`;
+}
+
+function coreUpgradePath(start) {
+  const faces=[];
+  for (let id=start; id; id=describeCard({id}).next) faces.push(abilityArt(id));
+  return faces;
 }
 
 function mentorChoices(seat) {
@@ -473,8 +480,8 @@ function setupScreen() {
         </div>
       </div>
       <div class="hero-loadout-faces">
-        ${setupFaces('Core Cards & Upgrades',core.flatMap(id=>[abilityArt(id),abilityArt(describeCard({id}).next)].filter(Boolean)),'core-faces')}
-        ${setupFaces('Heroic Energy',[energyArt(entry.id),energyArt(entry.id,true)],'hero-energy-faces',true)}
+        ${setupFaces('Core Cards & Upgrades',core.map(coreUpgradePath),'core-faces')}
+        ${setupFaces('Heroic Energy',[[energyArt(entry.id),energyArt(entry.id,true)]],'hero-energy-faces',true)}
       </div>
       ${playerCount<=2?`<section class="setup-faces mentor-picker" aria-labelledby="mentor-title">
         <h3 id="mentor-title">Second Heroic Energy</h3>
