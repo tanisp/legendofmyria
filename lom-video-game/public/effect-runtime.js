@@ -611,6 +611,7 @@ export function createEffects(api) {
       case 'check-combat-end':finishIfNeeded(state);break;
       case 'next-round':api.endEnemyRound(state);break;
       case 'hero-turn-start': api.heroTurnStart(state);break;
+      case 'hero-turn-open': delete battle.turnTransition;break;
       case 'end-turn': api.completeHeroTurn(state);break;
       default: throw Error('Unimplemented 2027 action '+op);
     }

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createOnlineService } from '../online.mjs';
-import { rewardOptions, availableNodes, createRun, combatTargets, describeCard } from '../public/engine.js';
+import { rewardOptions, availableNodes, createRun, combatTargets, describeCard, dispatch } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { startReplay } from '../public/run-replay.js';
 
@@ -320,6 +320,33 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.ok(completedQueue.run.combat.heroes[1].hand.some(card=>card.key===strikes[1].key));
     assert.match(completedQueue.actionNotice.message,/Strike returned to your hand/);
     await submit(guest,initial.revision,activate,{...turn,round:turn.round-1},409);
+
+    const transition=dispatch(createRun([
+      {id:'adept',mentor:'tidecaller'},{id:'shifter',mentor:'lightbringer',modifiers:['legendary']}
+    ],124),{type:'debug',action:'jump-encounter',hero:0,encounter:'hobgoblin',location:'BGL2'},{allowDebug:true});
+    transition.concurrentChoices=true;
+    transition.party[1].hp=0;
+    transition.combat.heroes[0].draw=[];
+    for (const foe of transition.combat.enemies) foe.intentions=[];
+    const transitionStorage=JSON.parse(await readFile(storage,'utf8'));
+    Object.assign(transitionStorage.rooms[room.id],{run:transition,ready:[],readyChoices:{},actionQueue:[],selectionPlans:{}});
+    await writeFile(storage,JSON.stringify(transitionStorage));
+    service=createOnlineService({directory,developers:'test-dev'});
+    await act(host,{type:'end'});
+    const duringRED=await act(guest,{type:'end'});
+    assert.equal(duringRED.run.combat.prompt.label,'Choose an Energy card to lose');
+    const waitingHost=(await host(path)).room;
+    assert.ok(waitingHost.run.combat.pendingEase.length>0);
+    assert.equal(waitingHost.run.combat.planId,undefined);
+    assert.deepEqual(waitingHost.stack,{active:null,queued:[]});
+    await act(host,{type:'activate-energy'},409);
+    await act(guest,{type:'choose-effect',option:0});
+    const newTurn=(await host(path)).room;
+    assert.equal(newTurn.run.combat.turnTransition,undefined);
+    assert.equal(newTurn.run.combat.prompt.source,'Tidecaller’s Ease');
+    assert.deepEqual(newTurn.stack,{active:null,queued:[]});
+    const queued=await act(host,{type:'choose-effect',plan:newTurn.run.combat.planId,option:0});
+    assert.equal(queued.stack.queued[0].name,'Tidecaller’s Ease');
 
     await post(host,'close',{},409);
     assert.equal((await host('/rooms',{capacity:3})).room.run.phase,'combat');

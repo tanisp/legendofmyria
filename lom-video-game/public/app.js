@@ -1,9 +1,9 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion } from './combat-motion.js?v=1.114';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion } from './combat-motion.js?v=1.124';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.123';
+import { patchNotes } from './patch-notes.js?v=1.124';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -17,7 +17,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, saveVersion } from './engine.js?v=1.120';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.124';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -57,7 +57,7 @@ const cooperative=()=>state.party.length>1||inRoom();
 const localParty=()=>state.party.length>1&&!inRoom();
 const usesReady=command=>cooperative()&&!(localParty()&&command.type==='travel');
 const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
-const combatActionsBlocked = () => Boolean(!inRoom()&&(state.combat?.prompt||localEndChoice));
+const combatActionsBlocked = () => !heroTurnOpen(state)||Boolean(!inRoom()&&(state.combat?.prompt||localEndChoice));
 function combatPlanningState() {
   return inRoom()&&state.combat?.prompt?{...state,combat:{...state.combat,prompt:null}}:state;
 }
@@ -570,6 +570,7 @@ function stageOnlineCard(command) {
 }
 
 function sharedActionStack() {
+  if (!heroTurnOpen(state)) return '';
   const {active,queued=[]}=online.room.stack??{};
   const pending=pendingStackCards().filter(entry=>!queued.some(item=>item.cardKey===entry.cardKey));
   if (!active&&!queued.length&&!pending.length) return '';

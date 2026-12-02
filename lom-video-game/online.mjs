@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
@@ -115,6 +115,7 @@ function resolvingAction(room,includePrivate=false) {
 const digest = value => createHash('sha256').update(value).digest('hex');
 const easeQueued = (room,key) => room.actionQueue?.some(job=>job.input.type===easeType&&job.input.key===key);
 function currentSelection(room,seat) {
+  if (!heroTurnOpen(room.run)) return null;
   if (room.selectionPlans?.[seat]) return room.selectionPlans[seat];
   const pending=room.run?.combat?.pendingEase?.find(item=>item.hero===seat&&!easeQueued(room,item.key));
   if (!pending) return null;
@@ -126,7 +127,7 @@ function currentSelection(room,seat) {
 
 function queueAutomaticEase(room) {
   const state=room.run;
-  if (!state?.combat?.pendingEase?.length) return;
+  if (!heroTurnOpen(state)||!state.combat.pendingEase?.length) return;
   state.combat.pendingEase=state.combat.pendingEase.filter(({key,hero})=>{
     if (easeQueued(room,key)) return true;
     const {targets}=tidecallerEaseChoice(state,hero,key);
@@ -479,6 +480,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const {user}=login, developer=isDeveloper(login);
     const seat=room?.seats.findIndex(player=>player.user===user);
     const hosted=login.guest?null:hostLobby(user);
+    const stackOpen=heroTurnOpen(room?.run);
     return {
       user:login.guest?null:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',developer,studio:Boolean(login.studio)},
       hostLobby:hosted ? {
@@ -491,8 +493,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
         readyQueued:(room.actionQueue??[]).some(job=>job.seat===seat&&job.input.type==='end'),
-        stackWaiting:Boolean(room.actionQueue?.length&&!room.run?.combat?.prompt),
-        stack:room.run?{active:resolvingAction(room),queued:(room.actionQueue??[]).filter(job=>job.face!==false).map(job=>({
+        stackWaiting:Boolean(stackOpen&&room.actionQueue?.length&&!room.run.combat.prompt),
+        stack:room.run?{active:stackOpen?resolvingAction(room):null,queued:(stackOpen?room.actionQueue??[]:[]).filter(job=>job.face!==false).map(job=>({
           ...(job.face??actionFace(room.run,job.seat,job.input)),
           forecast:stackCardForecast(room.run,job.seat,job.input,job.answers,job.payment),
           ...(job.seat===seat&&job.input.type==='play'?{cardKey:job.input.key}:{})
@@ -664,6 +666,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
       input=plan.input;
     }
 
+    if (state?.phase==='combat'&&combatActions.has(input?.type)) {
+      check(heroTurnOpen(state),409,'Wait for the next Hero Turn to start.');
+    }
     if (state?.phase==='combat'&&input?.type==='end') {
       if (room.ready.includes(seat)) input={type:'end'};
       else {
@@ -772,7 +777,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     while (queue.length) {
       const job=queue[0];
       const sameTurn=job.context.phase?sameStage(room.run,job.context):sameCombat(room.run,job.context);
-      if (sameTurn&&(room.run.combat.prompt||job.eligibleAt>Date.now())) break;
+      if (sameTurn&&(!heroTurnOpen(room.run)||room.run.combat.prompt||job.eligibleAt>Date.now())) break;
       queue.shift();
       processed=true;
       try {

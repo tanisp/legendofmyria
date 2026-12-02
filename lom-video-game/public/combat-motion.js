@@ -51,6 +51,7 @@ export function captureCombatAnchors(events) {
 const cardBack = {image:'/assets/back/main'};
 const intentionBack = {image:'/assets/back/intention'};
 const energyBack = {image:'/assets/back/energy'};
+const rapidHitDuration = 220;
 const translate = ([x,y]) => `translate(${x}px,${y}px)`;
 const frame = (point, pose, opacity, offset) => ({
   transform:`${translate(point)} translate(-50%,-50%) ${pose}`,opacity,offset
@@ -123,6 +124,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
 
   const batch=events.slice(-140);
   const finalHP=new Map(batch.filter(event=>event.mode==='hp').map(event=>[event.from,event.art[0]]));
+  const hitCounts=new Map();
+  for (const event of batch) {
+    if (event.mode==='hp'&&event.art[0]?.hit) hitCounts.set(event.from,(hitCounts.get(event.from)??0)+1);
+  }
+  const nextHitAt=new Map();
+  const flashedHeroes=new Set();
   for (const {mode,from,to,art} of batch) {
     const start=before.get(from)??after.get(from);
     const end=after.get(to)??before.get(to);
@@ -176,6 +183,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       const value=endingAnchor?.querySelector('.mat-hp,.tray-hp,.health span');
       const change=art[0];
       if (!change) continue;
+      const rapidSequence=hitCounts.get(from)>1;
+      if (rapidSequence) {
+        delay=Math.max(delay,nextHitAt.get(from)??0);
+        nextHitAt.set(from,delay+rapidHitDuration);
+      }
       if (value&&!stagedHP.has(value)) {
         stagedHP.set(value,value.textContent.replace(/^\d+/,String(finalHP.get(from).hp)));
         paintMotionHealth(value,value.textContent.replace(/^\d+/,String(change.previous)));
@@ -193,10 +205,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
         {opacity:1,transform:'translateY(-9px) scale(1)',offset:.67},
         {opacity:0,transform:'translateY(-26px) scale(.94)'}
       ]:[{opacity:0},{opacity:1,offset:.3},{opacity:0}];
-      const duration=change.hit?560:360;
+      const duration=rapidSequence?rapidHitDuration:change.hit?560:360;
       const hit=animateMotion(label,frames,{duration,delay,fill:'both',easing:'ease-out'});
       endsAt=Math.max(endsAt,delay+duration);
-      if (change.hit&&from.startsWith('hero:')) {
+      if (change.hit&&from.startsWith('hero:')&&!flashedHeroes.has(from)) {
+        flashedHeroes.add(from);
         const flash=document.createElement('div');
         flash.className='motion-hero-hit';
         Object.assign(flash.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});

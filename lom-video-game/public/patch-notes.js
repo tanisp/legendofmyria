@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.124', notes:['The stack waits until the new Hero Turn is ready. Effects triggered during turn setup, including Tidecaller’s Ease, wait until setup finishes.','Multi-hit attacks such as Flurry of Blows show a separate damage box for each hit in rapid succession.']},
   {version:'1.123', notes:['Travel previews show all starting enemy cards at the same height. The encounter’s Region Bonus Virtue appears to the left of the map hex.']},
   {version:'1.122', notes:['Open Map with M, Player Reference with P, Settings with Escape, Adventure Log with L, and Decks with D. Escape closes open menus. F now plays a focused card. Change the shortcuts in Settings.']},
   {version:'1.121', notes:['Hero-tab Ability and Energy cards enlarge after the same short hover as Rewards. Small deck thumbnails open at a larger reading size.']},

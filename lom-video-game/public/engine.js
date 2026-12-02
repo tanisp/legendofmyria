@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.103';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.103';
-import { createEffects, nearbyHeroes } from './effect-runtime.js?v=1.119';
+import { createEffects, nearbyHeroes } from './effect-runtime.js?v=1.124';
 import { createEnemyRules } from './enemy-rules.js?v=1.109';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.119';
@@ -11,6 +11,11 @@ import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRu
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=1.109';
 
 export const saveVersion = 2;
+export function heroTurnOpen(state) {
+  const battle=state?.combat;
+  return state?.phase==='combat'&&Boolean(battle)&&!battle.enemyTurn&&!battle.turnTransition&&
+    !battle.queue?.some(({step})=>step[0]==='hero-turn-start'||step[0]==='end-turn');
+}
 export function restoreLocationHealth(state) {
   const location = state?.combat?.location;
   if (location?.tokens) {
@@ -482,7 +487,7 @@ function take(state,actor,token,consumed=false) {
 }
 export function canMoveHero(state,index,slot) {
   const battle = state.combat;
-  return Boolean(battle && !battle.prompt && choice(state.party,index) && choice(heroSlots(state.party.length),slot) &&
+  return Boolean(heroTurnOpen(state) && !battle.prompt && choice(state.party,index) && choice(heroSlots(state.party.length),slot) &&
     Math.abs(slot-heroSlot(state.party,state.party[index]))===1 && battle.heroes[index].tokens.move>0);
 }
 function moveHero(state,index,slot) {
@@ -790,6 +795,7 @@ export const buildIntentionDeck = heroCount => ranks.flatMap((_,rank)=>copies([r
 
 function nextRound(state) {
   const battle=state.combat;
+  battle.turnTransition=true;
   battle.round++;
   combatMotion(state,'shuffle-intention','intention-deck','intention-deck');
   const intentions=battle.intentionDeck=shuffle(state,buildIntentionDeck(state.party.length));
@@ -837,7 +843,7 @@ function heroTurnStart(state) {
       if(source.id==='pathfinder'&&source.upgraded&&actor.hand.length&&actor.hand.every(card=>cards[card.id].trait==='Tactical'))draw(state,index,1);
     }
   }
-  finishIfNeeded(state);
+  if (!finishIfNeeded(state)) effects.start(state,{hero:0},[['hero-turn-open']]);
 }
 
 function modifiedAttack(power,strong,weak) {
@@ -1169,6 +1175,7 @@ export function planEndTurn(state,seat,selected={}) {
 
 function endHeroTurn(state,plans) {
   const battle=state.combat;
+  battle.turnTransition=true;
   for(const [index,actor] of battle.heroes.entries()){
     for(const source of actor.energy.filter(source=>source.type==='heroic')){
       const plan=plans?.[index];
@@ -1614,7 +1621,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
 
 export function canReady(state, seat, command) {
   switch (command.type) {
-    case 'end': return state.phase==='combat'&&!state.combat.prompt&&!state.combat.pendingEase?.some(item=>item.hero===seat);
+    case 'end': return heroTurnOpen(state)&&!state.combat.prompt&&!state.combat.pendingEase?.some(item=>item.hero===seat);
     case 'claim': return state.phase==='rewards'&&!state.reward.locked&&state.reward.picks[seat].every(pick=>pick!==null);
     case 'continue': return state.phase==='rewards'&&state.reward.locked&&!state.reward.tasks[seat].length;
     case 'confirm-formation': return state.phase==='formation';
@@ -1728,6 +1735,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     }
     else {
       require(!state.combat.prompt,'Resolve the current card choice first.');
+      require(heroTurnOpen(state),'Wait for the next Hero Turn to start.');
       if (['play','activate','enhancement','lose-relic'].includes(command.type)) {
         state.cardCheckpoint=structuredClone(gameplay);
         if (payment) refundCardPayment(state.cardCheckpoint,payment);
