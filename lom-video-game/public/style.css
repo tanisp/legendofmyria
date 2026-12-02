@@ -261,10 +261,7 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 }
 .party-preview-decks .party-preview-cards > div { width:100%; }
 .party-preview-spent img { opacity:.58; }
-.party-preview-spent span {
-  position:absolute; inset:auto 0 0; padding:.12rem; background:#111d; color:#fff;
-  text-align:center; font-size:.62rem; pointer-events:none;
-}
+
 
 .draft-row { margin-bottom: .9rem; }
 .draft-row h2 { margin-bottom: .45rem; }
@@ -2049,3 +2046,5 @@ html.no-motion .shared-cursor { transition:none; }
   }
   .log-entry-art .art-button img { width:100%; height:auto; }
 }
+
+.resource-flip-out { pointer-events:none; }

@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.156';
+import { patchNotes } from './patch-notes.js?v=1.157';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -829,11 +829,12 @@ function artButton(item, action = 'card-face', options = {}) {
     css:`art-button ${options.discountedCost === undefined?'':'discounted-card'} ${options.css ?? ''}`
   });
 }
-function resourceFace(item,identity,{spent,activation,bottomAction,condition,triggerReady}) {
+function resourceFace(item,identity,{spent,activation,bottomAction,condition,triggerReady,heroicFace}) {
   const actionLabel=bottomAction?.action==='downgrade'
     ? '<span class="downgrade-label">Downgrade</span><span class="downgrade-symbol" aria-hidden="true">↓</span>'
     : bottomAction?.label;
   return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction&&!bottomAction.disabled?'spent-action-ready':''} ${condition?'condition-ready':''} ${triggerReady?'trigger-ready':''}" data-resource-card="${identity}"
+    ${heroicFace?`data-heroic-face="${heroicFace}"`:''}
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
     ${button(artImage(item),'card-face',{
       value:item.image,css:'art-button resource-inspect',
@@ -1522,7 +1523,8 @@ function battlefield() {
                   ? {action:'downgrade',label:'Downgrade',index}
                   : null;
               return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
-                spent,activation:ready?{type:'activate',index}:null,bottomAction
+                spent,activation:ready?{type:'activate',index}:null,bottomAction,
+                heroicFace:source.type==='heroic'?(source.upgraded?'upgraded':'base'):null
               })}</div>`;
             }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`,
           {compact:crowded&&!energyPrompt&&energy.length>0,hidden:handFocused&&!energyPrompt,minimum:energyPrompt?4:1})}
@@ -2122,6 +2124,30 @@ function dismissErrorToast() {
   root.querySelector('.error-toast')?.remove();
 }
 
+function flipHeroicEnergy(image,previousArt) {
+  const holder=image.parentElement;
+  const previous=image.cloneNode(false);
+  previous.src=previousArt;
+  previous.classList.add('resource-flip-out');
+  holder.append(previous);
+  const duration=145;
+  animateMotion(previous,[
+    {transform:'perspective(700px) rotateY(0deg)',visibility:'visible'},
+    {transform:'perspective(700px) rotateY(90deg)',visibility:'hidden'}
+  ],{duration,easing:'ease-in',fill:'forwards'});
+  const arrive=animateMotion(image,[
+    {transform:'perspective(700px) rotateY(-90deg)'},
+    {transform:'perspective(700px) rotateY(0deg)'}
+  ],{duration,delay:duration,easing:'ease-out',fill:'backwards'});
+  const card=holder.closest('.resource-card');
+  card.classList.add('resource-flipping');
+  const finish=()=>{
+    previous.remove();
+    card.classList.remove('resource-flipping');
+  };
+  arrive.finished.then(finish,finish);
+}
+
 function render(options = {}) {
   const previousHover = cardHoverPreview?.dataset.hoverIdentity;
   clearCardHover();
@@ -2181,7 +2207,9 @@ function render(options = {}) {
     const pose = getComputedStyle(image);
     previousPoses.set(card.dataset.resourceCard,{
       angle:parseFloat(pose.rotate)||0,
-      width:image.offsetWidth*(parseFloat(pose.scale)||1)
+      width:image.offsetWidth*(parseFloat(pose.scale)||1),
+      heroicFace:card.dataset.heroicFace,
+      art:image.getAttribute('src')
     });
   }
   const rewardDeckScroll = root.querySelector('.reward-deck-list')?.scrollTop ?? 0;
@@ -2282,9 +2310,11 @@ function render(options = {}) {
     for (const card of root.querySelectorAll('[data-resource-card]')) {
       const pose = previousPoses.get(card.dataset.resourceCard);
       const angle = card.classList.contains('spent') ? 90 : 0;
-      if (!pose || Math.abs(pose.angle-angle)<.5) continue;
+      if (!pose) continue;
       const image = card.querySelector('img');
-      if (image.offsetWidth && pose.width) animateMotion(image,[
+      if (!image.offsetWidth||!pose.width) continue;
+      if (pose.heroicFace==='upgraded'&&card.dataset.heroicFace==='base') flipHeroicEnergy(image,pose.art);
+      else if (Math.abs(pose.angle-angle)>=.5) animateMotion(image,[
         {rotate:`${pose.angle}deg`,scale:pose.width/image.offsetWidth},
         {rotate:`${angle}deg`,scale:1}
       ],{duration:220,easing:'ease-in-out'});
@@ -3009,6 +3039,7 @@ function hoverCardAt(target) {
   const delay=desktop||draftHover||menuPreview?fastPreviewDelay:settings.cardHoverDelay;
   if (!delay) return;
   const control=target.closest('.resource-card')??target.closest(cardHoverControls);
+  if (control?.classList.contains('resource-flipping')) return;
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
   if (!card||desktop&&!card.matches(cardImages)) return;
@@ -3174,14 +3205,13 @@ function openPartyPreview(member,pinned=false,focus=false) {
     faces.length?`<div class="party-preview-cards">${faces.join('')}</div>`:`<p class="sub">${empty}</p>`
   }</section>`;
   const card=(item,spent=false)=>`<div class="${spent?'party-preview-spent':''}">
-    ${artButton(item,'card-face',{label:item.name+(spent?' · '+spent:'')})}
-    ${spent?`<span>${spent}</span>`:''}
+    ${artButton(item,'card-face',{label:item.name})}
   </div>`;
   const aggressive=inPlay.filter(entry=>describeCard(entry).trait==='Aggressive').length;
   const tactical=inPlay.filter(entry=>describeCard(entry).trait==='Tactical').length;
   const playedCards=()=>section(`In Play <span class="in-play-breakdown">
     <span class="aggressive-count">${aggressive} Aggressive</span><span class="tactical-count">${tactical} Tactical</span>
-    </span>`,inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)?'Resolved':abilitySpent(entry)?'Spent':false)));
+    </span>`,inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))));
   preview.dataset.inPlay=inPlayOnly;
   preview.dataset.hero=index;
   preview.dataset.pinned=pinned;
@@ -3194,7 +3224,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
   </div>
   ${inPlayOnly?playedCards():actor?section('Hand',visibleCombatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
     +section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
-      resourceOrder(actor.energy,source=>!source.ready,energyPriority).map(({entry:source,spent})=>card(energyArt(source.id,source.upgraded),spent?'Spent':false)),'No Energy cards in play.')
+      resourceOrder(actor.energy,source=>!source.ready,energyPriority).map(({entry:source,spent})=>card(energyArt(source.id,source.upgraded),spent)),'No Energy cards in play.')
     +(inPlay.length?playedCards():'')
     :partyDeckPreview(hero,inRoom()?online.room.teammateViews?.[index]:null,section,card)}`;
   const widestRow=Math.max(0,...[...preview.querySelectorAll('.party-preview-cards')].map(row=>row.childElementCount));

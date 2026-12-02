@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.157', notes:['Heroic Energy flips to its basic face when downgraded. Combat card previews drop the Resolved and Spent labels.']},
   {version:'1.156', notes:['Desktop card actions appear when the card has finished enlarging and the pointer is over its bottom half.']},
   {version:'1.155', notes:['Hover now enlarges the card itself and returns it to its original slot when you move away.']},
   {version:'1.154', notes:['Card faces and previews now have an 8 px corner radius.']},
