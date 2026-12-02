@@ -78,6 +78,10 @@ export function dispatchDebug(state,command,api) {
     if (rank!==hero.rank) api.moveHero(state,index,rank);
     return;
   }
+  if (action==='infinite-health') {
+    hero.infiniteHealth = !hero.infiniteHealth;
+    return;
+  }
   if (action==='jump-encounter') { api.jumpToEncounter(state,command.encounter,command.location || undefined); return; }
   if (action==='next-phase') { api.advancePhase(state,command.node); return; }
   if (action==='reroll-rewards') { api.rerollRewards(state); return; }

@@ -1772,8 +1772,15 @@ html.no-motion .shared-cursor { transition:none; }
 .battlefield .card-stack > .art-button img { pointer-events:auto; }
 .battlefield .card-stack .discounted-face { display:grid; place-items:center; grid-template:minmax(0,1fr) / minmax(0,1fr); }
 .battlefield .card-stack .discounted-face img { width:auto; height:auto; max-width:100%; max-height:100%; }
-img.card-glow-warning { box-shadow:0 0 8px 1px #ff4b55a6; }
-img.card-glow-ready { box-shadow:0 0 8px 1px #ffdc5ca6; }
+img.card-glow-warning,.art-button:has(img.card-glow-warning) { --card-glow:#ff4b55; }
+img.card-glow-ready,.art-button:has(img.card-glow-ready) { --card-glow:#ffdc5c; }
+/* The button clips its children's shadows, so glow around the composited card in its slot. */
+.art-button:has(img:is(.card-glow-warning,.card-glow-ready)) {
+  filter:drop-shadow(0 0 2px var(--card-glow)) drop-shadow(0 0 5px color-mix(in srgb,var(--card-glow) 60%,transparent));
+}
+img:is(.card-glow-warning,.card-glow-ready):not(.art-button img) {
+  box-shadow:0 0 8px 1px color-mix(in srgb,var(--card-glow) 65%,transparent);
+}
 
 .hand-status .hand-focus-btn {
   min-height:0; padding:0 .2rem; border:1px solid transparent;

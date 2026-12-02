@@ -1,9 +1,9 @@
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=1.139';
-import { debugPanel } from './debug-panel.js?v=1.60';
+import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.159';
+import { patchNotes } from './patch-notes.js?v=1.160';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -18,7 +18,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.148';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.160';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;

@@ -1,4 +1,4 @@
-import { dispatchDebug } from './debug-rules.js?v=1.69';
+import { dispatchDebug } from './debug-rules.js?v=1.160';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.103';
@@ -600,6 +600,7 @@ function damage(state,target,amount,fromAttack=false,source,impact) {
   if (forecast) forecast.damage.set(target,previous);
   if(target.hp===null||!(amount>0)||enemyRules.damageImmune(state,target))return 0;
   const seat=state.party.indexOf(target);
+  if (seat>=0 && target.infiniteHealth) return 0;
   if(target.hp<=0) {
     if(seat<0)return 0;
     const name=heroes[target.id].name;
@@ -929,7 +930,8 @@ export function incomingDamage(state, {details=false,move}={}) {
             minDamage=0;
           }
           block||=defender.tokens.block>0;
-          const hit=damageOnHit(state,power,strong,weak,defender);
+          const adjusted=damageOnHit(state,power,strong,weak,defender);
+          const hit=state.party[occupants[slot]]?.infiniteHealth?0:adjusted;
           if (defenders[slot]&&(status==='curse'||negativeTokens.includes(status))&&!take(state,defender,'ward')&&status==='vulnerable') {
             if (!take(state,defender,'block')) defender.tokens.vulnerable=(defender.tokens.vulnerable??0)+1;
           }

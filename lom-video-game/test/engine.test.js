@@ -1167,6 +1167,24 @@ test('infinite draw generates distinct instances and infinite Energy allows norm
   assert.equal(resolved.combat.enemies[1].hp,state.combat.enemies[1].hp-1);
 });
 
+test('Infinite Health protects only the selected hero and can be toggled off', () => {
+  const state = encounterFixture('thetwins','BGL2',duo);
+  const toggle = {type:'debug',hero:0,action:'infinite-health'};
+  const endTurn = run => resolveChoices(dispatch(run,{type:'end'}));
+  state.combat.enemies.forEach(foe => { foe.intentions=[0]; });
+  state.combat.heroes.forEach(actor => { actor.tokens={poison:1}; });
+
+  const protectedRun = dispatch(state,toggle);
+  const forecast = incomingDamage(protectedRun,{details:true});
+  assert.ok(forecast.some(slot=>slot.attacks>0 && slot.damage===0));
+  const protectedTurn = endTurn(protectedRun);
+  const normalTurn = endTurn(dispatch(protectedRun,toggle));
+  assert.equal(protectedTurn.party[0].hp,state.party[0].hp);
+  assert.ok(normalTurn.party[0].hp<protectedTurn.party[0].hp);
+  assert.ok(protectedTurn.party[1].hp<state.party[1].hp);
+  assert.equal(protectedTurn.party[1].hp,normalTurn.party[1].hp);
+});
+
 test('debug next phase uses normal reward cleanup and opens the selected reachable encounter', () => {
   const rewards = createRun(solo, 242);
   let state = dispatch(rewards,{type:'debug',hero:0,action:'next-phase'});

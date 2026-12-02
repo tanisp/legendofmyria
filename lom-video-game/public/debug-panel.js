@@ -56,6 +56,7 @@ function battlefield(state,view,escape) {
   const actor = battle?.heroes[view.hero];
   const heroForm = `<section class="debug-block"><h3>${heroes[hero.id].name}</h3>
     ${form('hero',`${numberField('HP','hp',hero.hp,0,10)}<label>Rank<select name="rank">${ranks.map((rank,i)=>option(i,rank,hero.rank,escape)).join('')}</select></label>${submit('Set hero')}`)}
+    ${form('infinite-health', `<button class="btn quiet" type="submit" aria-pressed="${Boolean(hero.infiniteHealth)}">Infinite Health</button>`)}
     ${actor?form('resources',`${numberField('Focus','focus',actor.focus,0,10)}${numberField('Mana','mana',actor.mana,0,10)}
       ${numberField('Floating Energy','floating',actor.floating,0,999)}
       ${checkbox('Infinite Energy','infiniteEnergy',actor.infiniteEnergy)}${checkbox('Infinite draw','infiniteDraw',actor.infiniteDraw)}
