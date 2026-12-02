@@ -1,0 +1,142 @@
+import data from './data-2027.js?v=1.103';
+import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.103';
+
+const image = name => '/art/reference/'+name+'.png';
+const glyph=(symbol,color)=>({symbol,color});
+const tokenNotes={
+  strength:'Double the attacks on your next card or all hits of your next enemy attack.',
+  weak:'Reduce the value of the target’s next attack by half (rounded down).',
+  vulnerable:'Double the attack value of the next hit on this target.',
+  block:'Halve the attack value of the next hit (rounded down).',
+  blind:'Spend on the next attack. Hit or Crit connects. Against Stealth, only Crit connects.',
+  stealth:'Spend when targeted by an attack. Hit or Crit connects. With Blind, only Crit connects.',
+  keen:'Add 1 to each attack per Keen.',
+  tough:'Reduce each hit by 1 per Tough. Clear it at the start of your turn.',
+  poison:'Take 1 damage per Poison at the start of your turn.',
+  bleed:'Take 2 damage per Bleed at the start of your turn, then remove half (rounded up).',
+  ward:'Spend 1 to prevent a negative token or Curse.',
+  move:'Spend 1 to move to an adjacent slot during the Hero Turn.',
+  mark:'Remove 1 from the target when the effect calls for Mark.',
+  power:'Gain or spend Power as directed by the card.',
+  focus:'Use Focus for card effects and costs. Maximum 10.',
+  mana:'Use Mana for card effects and costs. Maximum 10.'
+};
+const notes={
+  attack:['Attack','Deal the attack value after hit checks and modifiers.',glyph('@','#ef645d')],
+  damage:['Deal damage','Lose the stated HP without an attack or hit check.'],
+  heal:['Heal','Restore HP up to the character’s maximum.',glyph('$','#72cc70')],
+  draw:['Draw','Take the stated number of Ability cards from your deck.',glyph('&','#23c6eb')],
+  discard:['Discard','Move the specified cards to your discard pile.',glyph('^','#d3d8df')],
+  lose:['Lose','Move the specified cards to the Loss pile for this fight.',glyph('*','#ff735b')],
+  push:['Push','Move the target as indicated. Enemies swap with adjacent enemies.',glyph('%','#e49040')],
+  refresh:['Refresh','Turn a spent card upright. Apply any effect that triggers on refresh.',glyph('}','#e0b83f')],
+  activate:['Activate','Turn the ready card sideways and resolve its activation effect.',glyph('{','#fff47b')],
+  'add-energy':['Add Energy','Add 1 floating Energy. It stays available until spent or cleared at cleanup.',image('Energy_Gem')],
+  'optional-hp':['Optional HP cost','Choose whether to pay the HP cost before resolving the effect.'],
+  consume_mark:['Consume Mark','Remove 1 Mark from the target.',image('Mark_Consume')],
+  spend_power:['Spend Power','Pay the stated amount of Power.',image('Power_Spend')],
+  enhancement:['Enhancement','Stays in play for the fight and can refresh.',image('Type_Enhancement')],
+  sustain:['Sustain','Stays in play until its last effect resolves. Discard it at cleanup.',image('Type_Sustain')],
+  loss:['Loss','This card goes to your Loss pile at cleanup.',image('Type_Loss')],
+  curse:['Curse','Place gained Curses in discard unless the effect specifies another pile.','/assets/curse']
+};
+const glyphKeys={'@':'attack','$':'heal','&':'draw','^':'discard','*':'lose','%':'push','}':'refresh','{':'activate'};
+const wordKeys={lost:'lose'};
+const titleCase=text=>text[0].toUpperCase()+text.slice(1);
+const faces=new Map();
+const face=(number,help)=>faces.set('/assets/face/'+number,help);
+const entry=(title,rule,art)=>({title,rule,art:Array.isArray(art)?art:art?[art]:[]});
+
+function addNote(list,key,amount) {
+  const token=tokenNotes[key];
+  const [title,rule,art]=token?[titleCase(key),token,'/assets/token/'+key]:notes[key]??[];
+  if (!title||list.has(key)) return;
+  list.set(key, key==='push'&&amount
+    ?entry('Push '+amount,`Move the target up to ${amount} times. Enemies swap with adjacent enemies.`,art)
+    :entry(title,rule,art));
+}
+
+function printedNotes(text,list) {
+  for (const match of text.matchAll(/\[([a-z_]+)\]|([@$&^*%{}])(?:\s*(\d+)\b)?/gi)) {
+    const word=match[1]?.toLowerCase();
+    addNote(list,word?wordKeys[word]??word:glyphKeys[match[2]],match[3]);
+  }
+}
+
+function programNotes(steps,list) {
+  if (!Array.isArray(steps)) return;
+  const [op,value]=steps;
+  if (op==='gain'||op==='apply'||op==='optional-spend') addNote(list,value);
+  addNote(list,op==='hit'?'attack':op,op==='push'&&typeof value==='number'?value:null);
+  for (const step of steps) programNotes(step,list);
+}
+
+function rankNote(positions) {
+  const names=positions.map(rank=>ranks[rank]);
+  const label=names.join(' and ');
+  const all=names.length===ranks.length;
+  return entry(all?'All Ranks':label+(names.length===1?' Rank':' Ranks'),
+    all?'Playable from any rank.':`Playable from ${label}.`,names.map(rank=>image('Rank_'+rank)));
+}
+
+function rangeNote(range) {
+  const name=ranges[range];
+  const reaches=['Short','Short and Medium','Short, Medium, and Long'];
+  return entry(name+' Range',`Reaches ${reaches[range]}.`,image('Energy_Range_'+name));
+}
+
+for (const [id,card] of Object.entries(cards)) {
+  const text=data.abilities[id]?.text;
+  const list=new Map();
+  if (text) printedNotes(text,list);
+  else addNote(list,'lose');
+  for (const key of card.subtype.toLowerCase().split('_')) addNote(list,key);
+  const left=card.positions.length?[rankNote(card.positions)]:[];
+  if (card.range!==null) left.push(rangeNote(card.range));
+  const color=heroColors[card.family.toLowerCase()];
+  const help={title:card.name,color,left,right:[...list.values()]};
+  if (card.image) faces.set(card.image,help);
+  else face(card.face,help);
+}
+
+for (const [id,hero] of Object.entries(heroes)) {
+  const uses=new Map();
+  addNote(uses,'activate');
+  addNote(uses,'add-energy');
+  for (const upgraded of [false,true]) {
+    const passive=entry('Heroic Passive',upgraded?'Use the upgraded passive printed on the card.':hero.passive);
+    const right=[passive,...uses.values()];
+    if (upgraded) right.push(entry('Downgrade','Flip to the basic side to add 1 floating Energy.'));
+    face(hero.face+Number(upgraded),{title:hero.energyName+(upgraded?'+':''),color:heroColors[id],right});
+  }
+}
+
+face(235,{title:'Basic Energy',right:[entry(...notes.activate),entry(...notes['add-energy'])]});
+for (const relic of Object.values(relics)) {
+  const list=new Map();
+  addNote(list,'activate');
+  if (!relic.activationAlternative) addNote(list,'add-energy');
+  if (relic.refreshed) addNote(list,'refresh');
+  for (const phase of ['played','refreshed','activate']) programNotes(relic[phase],list);
+  face(relic.face,{title:relic.name,right:[...list.values()]});
+}
+
+for (const [name,number] of Object.entries(virtueFace)) {
+  faces.set('/assets/virtue/'+number,{below:[entry(name,virtues[name])]});
+}
+for (const enemy of Object.values(enemies)) {
+  const list=new Map();
+  if (enemy.power!==null) addNote(list,'attack');
+  for (const token of enemy.innate) addNote(list,token);
+  face(enemy.face,{title:enemy.name,right:[...list.values()]});
+}
+for (const location of Object.values(locations)) {
+  face(location.face,{title:location.name,below:[entry('Location Effect',location.text)]});
+}
+for (const rank of ranks) {
+  faces.set('/assets/intention/'+rank,{below:[entry(rank+' Intention',`The enemy attacks every hero in the ${rank} rank.`,image('Rank_'+rank))]});
+}
+
+export function cardHoverHelp(path) {
+  return faces.get(path.match(/\/assets\/(?:(?:face|virtue)\/\d+|intention\/\w+|curse|corruption)\b/)?.[0]);
+}
