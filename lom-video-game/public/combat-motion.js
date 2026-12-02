@@ -80,8 +80,11 @@ let campfireRest;
 let timelineEndAt=0;
 let enemySequenceUntil=0;
 let turnSequenceUntil=0;
+let presentedTurn=null;
+const turnTimers=new Set();
 export const turnPlaybackRemaining=()=>Math.max(0,turnSequenceUntil-performance.now());
 export const combatPlaybackRemaining=()=>Math.max(0,timelineEndAt-performance.now());
+export const combatTurnOnScreen=()=>turnPlaybackRemaining()?presentedTurn:null;
 const staged=new Set();
 const intentionStages=new Map();
 const stagedIntentions=new Set();
@@ -136,9 +139,12 @@ export function stopCombatMotion() {
   timelineEndAt=0;
   enemySequenceUntil=0;
   turnSequenceUntil=0;
+  presentedTurn=null;
+  for (const timer of turnTimers) clearTimeout(timer);
+  turnTimers.clear();
 }
 
-export function playCombatMotion(events,before,after,path,minimumDelay=0) {
+export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange) {
   if (!layer?.isConnected) {
     layer=document.createElement('div');
     layer.className='combat-motion';
@@ -207,6 +213,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       const animation=animateMotion(banner,[{opacity:0},{opacity:1,offset:.17},{opacity:1,offset:.81},{opacity:0}],
         {duration,delay,fill:'both',easing:'ease-in-out'});
       animation.finished.then(()=>banner.remove(),()=>banner.remove());
+      const timer=setTimeout(()=>{
+        turnTimers.delete(timer);
+        presentedTurn={round,enemyTurn:team==='enemy'};
+        onTurnChange?.(presentedTurn);
+      },Math.max(0,now+motionTime(delay)-performance.now()));
+      turnTimers.add(timer);
       delay+=duration+(serialEnemy?250:0);
       endsAt=delay;
       continue;

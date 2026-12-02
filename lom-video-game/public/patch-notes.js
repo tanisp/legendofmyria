@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.139', notes:['The top bar keeps the Enemy Turn and round visible until the next Hero Turn banner appears.']},
   {version:'1.138', notes:['Ghostly Tendrils keeps its Intention outside its artwork. Intention cards stay in place until they launch, and combat choices wait for queued animations.']},
   {version:'1.137', notes:['Ghostly Tendrils has a smaller Intention card in the bottom-right corner of its battlefield slot.']},
   {version:'1.136', notes:['Enemy actions animate one at a time. Intentions fly to the center of the targeted rank, and damage flashes that rank. Tactical highlights appear only for enemies taking a Tactical action.']},

@@ -1,9 +1,9 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, syncIntentionPresentation } from './combat-motion.js?v=1.138';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=1.139';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.138';
+import { patchNotes } from './patch-notes.js?v=1.139';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -597,8 +597,15 @@ function sharedActionStack() {
   </section>`;
 }
 
+const turnLabel=({round,enemyTurn})=>`Round ${round} · ${enemyTurn?'Enemy Turn':'Hero Turn'}`;
+function paintCombatTurn(turn) {
+  const label=root.querySelector('[data-battle-turn]');
+  if (label) label.textContent=turnLabel(turn);
+}
+
 function top() {
   const battle = screen==='run' ? state.combat : null;
+  const visibleTurn=battle&&(combatTurnOnScreen()??pendingCombatMotion?.previousTurn??battle);
   const encounter = battle ? encounters[state.node.encounter] : null;
   const reward = screen==='run'&&state.phase==='rewards' ? state.reward : null;
   const route = screen==='run'&&state.phase==='map';
@@ -612,7 +619,7 @@ function top() {
     </div>
     ${battle?`<div class="phase-title">
       <h1 tabindex="-1">${escape(encounter.name)}</h1>
-      <p>${regions[encounter.region].name} · Round ${battle.round} · ${battle.enemyTurn?'Enemy Turn':'Hero Turn'}</p></div>`:
+      <p>${regions[encounter.region].name} · <span data-battle-turn>${turnLabel(visibleTurn)}</span></p></div>`:
       reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
         <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':reward.picks[0].length===4?'Drag two top pairs and two bottom pairs to the center.':'Drag a top and bottom pair to the center.'}</p></div>`:
       formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
@@ -895,7 +902,11 @@ function presentEvents(previous, reset=false) {
     }
     if (before&&state.phase==='rewards') pendingBattleOutro=captureCombatOutro(root,unseen);
     pendingBattleResult=Boolean(before&&terminalRun(state)&&root.querySelector('main.battlefield'));
-    if (unseen.length) pendingCombatMotion={events:unseen,before:captureCombatAnchors(unseen)};
+    if (unseen.length) {
+      const previousTurn=sameBoard&&unseen.some(event=>event.mode==='turn-banner')
+        ?{round:before.round,enemyTurn:before.enemyTurn}:null;
+      pendingCombatMotion={events:unseen,before:captureCombatAnchors(unseen),previousTurn};
+    }
   }
   if (pendingBattleResult) return;
   const events=visibleEvents().filter(event=>event.id>(previous?.visualSerial??0)&&event.phase===state.phase);
@@ -2121,7 +2132,7 @@ function render(options = {}) {
     if (pendingCombatMotion) {
       const {events,before}=pendingCombatMotion;
       pendingCombatMotion=null;
-      playCombatMotion(events,before,captureCombatAnchors(events),gamePath);
+      playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn);
     }
     const transition=playResultTransition(root,()=>render({revealResult:true,focusHeading:true}));
     resultTransition=transition;
@@ -2230,7 +2241,8 @@ function render(options = {}) {
   if (pendingCombatMotion) {
     const {events,before}=pendingCombatMotion;
     pendingCombatMotion=null;
-    transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,pendingBattleIntro?introDelay+520:0);
+    transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,
+      pendingBattleIntro?introDelay+520:0,paintCombatTurn);
   } else syncIntentionPresentation();
   scheduleCombatPresentation();
   if (!popupEvent&&visualQueue.length) advanceVisual();
