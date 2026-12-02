@@ -3,13 +3,13 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.152';
+import { patchNotes } from './patch-notes.js?v=1.153';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
 import { replayView } from './replay-view.js?v=1.103';
-import { playerReference } from './player-reference.js?v=1.152';
+import { playerReference } from './player-reference.js?v=1.153';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=1.119';
 import { debugPile } from './debug-rules.js?v=1.69';
@@ -639,7 +639,9 @@ function top() {
       <h1 tabindex="-1">${escape(encounter.name)}</h1>
       <p>${regions[encounter.region].name} · <span data-battle-turn>${turnLabel(visibleTurn)}</span></p></div>`:
       reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
-        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':reward.picks[0].length===4?'Drag two top pairs and two bottom pairs to the center.':'Drag one pair from each row to the center.'}</p></div>`:
+        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':mobileRewards.matches
+          ? reward.picks[0].length===4?'Drag two top pairs and two bottom pairs to the center.':'Drag one pair from each row to the center.'
+          : reward.picks[0].length===4?'Select two top pairs and two bottom pairs.':'Select one top pair and one bottom pair.'}</p></div>`:
       formation?'<span class="top-context">Starting Ranks</span>':
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
       screen==='replay'?'<span class="top-context">Replay</span>':screen==='stats'?'':`<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
@@ -784,7 +786,7 @@ function rewardsBoard(draft) {
     const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', selected by '+ownerName:''}`;
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
     return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''}" style="${point(rewardPair(r,c))}${ownership}"
-      type="button" data-act="reward-pair" data-val="${r},${c}" ${spectating()?'':'data-drag-reward'}
+      type="button" data-act="reward-pair" data-val="${r},${c}" ${mobileRewards.matches&&!spectating()?'data-drag-reward':''}
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
       aria-label="${escape(label)}" aria-keyshortcuts="I Space" aria-pressed="${owner===displayedHero()}">
       ${artImage(entryArt(pair.card),'pair-ability')}
@@ -2755,6 +2757,10 @@ function positionCardPreview(preview) {
 }
 
 const desktopCards=matchMedia('(min-width:900px) and (pointer:fine)');
+const mobileRewards=matchMedia('(pointer:coarse)');
+mobileRewards.addEventListener('change',()=>{
+  if (screen==='run'&&state.phase==='rewards'&&!state.reward.locked) render();
+});
 const fastPreviewDelay=100;
 const previewGrowthTime=145;
 const standardPreviewWidth=250;
@@ -3439,7 +3445,7 @@ root.addEventListener('click', event => {
   const control = event.target.closest('[data-act]');
   if (!control || control.disabled) return;
   const { act, val } = control.dataset;
-  if (['card-face','card','reward-pair'].includes(act)) {
+  if (act==='card-face'||act==='card'||act==='reward-pair'&&mobileRewards.matches) {
     const touch=event.pointerType==='touch'||event.detail>0&&matchMedia('(hover:none)').matches;
     if (touch) {
       const face=control.querySelector('.enemy-card-art')??event.target.closest('img')??control.querySelector('.pair-ability, img');
@@ -3744,6 +3750,10 @@ root.addEventListener('click', event => {
       focusedNode=val;
       panel='travel';
       return render();
+    }
+    if (act==='reward-pair') {
+      const [row,col]=val.split(',').map(Number);
+      return apply({type:'pick',hero:activeHero,row,col});
     }
     if (act==='drop-reward'&&keyboardReward) {
       const reward=keyboardReward;
