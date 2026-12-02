@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.122';
+import { patchNotes } from './patch-notes.js?v=1.123';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -1962,13 +1962,21 @@ function dialog() {
     body = mapTable(true);
   } else if (panel === 'travel') {
     const node = availableNodes(state).find(candidate=>candidate.id===focusedNode);
-    title = `Travel to ${escape(encounters[node.encounter].name)}?`;
+    const {name,bonus}=encounters[node.encounter];
+    title = `Travel to ${escape(name)}?`;
     panelClass = 'large-dialog travel-panel';
     const lineup=[...new Set(startingEnemies(node))];
-    panelStyle = ` style="--travel-enemy-count:${lineup.length}"`;
+    const wideRatio=1425/938, narrowRatio=5/7;
+    const wides=lineup.filter(kind=>enemies[kind].large).length;
+    const span=(lineup.length-wides)*narrowRatio+wides*wideRatio;
+    panelStyle = ` style="--travel-enemy-count:${lineup.length};--travel-enemy-span:${span};--travel-widest:${wides?wideRatio:narrowRatio}"`;
     body = `<div class="travel-confirmation">
       <div class="travel-destination">
-        <div class="map-hex travel-hex">${mapHexFaces(node,true)}</div>
+        <div class="travel-map-preview">
+          ${bonus?`<section class="travel-virtue" aria-label="Region Bonus"><h3>Region Bonus</h3>
+            ${artButton(virtueArt(bonus),'inspect-art',{label:`Inspect ${bonus} Virtue`})}</section>`:''}
+          <div class="map-hex travel-hex">${mapHexFaces(node,true)}</div>
+        </div>
         ${proceedButton('Travel '+more,'travel',{type:'travel',id:node.id})}
       </div>
       <section class="travel-lineup" aria-label="Starting enemies">

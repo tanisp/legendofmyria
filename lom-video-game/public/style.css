@@ -638,27 +638,37 @@ dialog::backdrop { background:#080a10b3; }
 .map-hex img { width:100%; height:50%; }
 .map-hex img:only-child { height:100%; }
 .travel-panel {
-  --travel-enemy-width:clamp(150px,36dvh,270px);
-  --travel-hex-width:clamp(150px,24vw,290px);
-  width:min(calc(100% - 1rem),1480px,calc(var(--travel-hex-width) + var(--travel-enemy-count) * (var(--travel-enemy-width) + .6rem) + 4.5rem));
+  --travel-enemy-height:clamp(165px,37dvh,380px);
+  --travel-hex-width:clamp(148px,18vw,270px);
+  width:min(calc(100% - 1rem),1480px,calc(var(--travel-hex-width) + var(--travel-bonus-width,0px) +
+    var(--travel-enemy-span) * var(--travel-enemy-height) + var(--travel-enemy-count) * .6rem + 4.5rem));
 }
-.travel-confirmation { display:grid; grid-template-columns:var(--travel-hex-width) minmax(0,1fr); align-items:start; gap:.85rem; }
-.travel-destination { display:grid; justify-items:center; gap:.85rem; }
-.travel-hex { width:min(100%,48dvh); aspect-ratio:152/175; }
+.travel-panel:has(.travel-virtue) { --travel-bonus-width:clamp(92px,12vw,160px); }
+.travel-confirmation { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start; gap:.85rem; }
+.travel-destination { display:grid; min-width:0; gap:.85rem; }
+.travel-map-preview { display:grid; grid-template-columns:var(--travel-hex-width); place-items:center; gap:.65rem; }
+.travel-map-preview:has(.travel-virtue) { grid-template-columns:var(--travel-bonus-width) var(--travel-hex-width); }
+.travel-hex { width:100%; aspect-ratio:152/175; }
 .travel-hex img { object-fit:contain; }
 .travel-destination > .btn { width:100%; }
-.travel-lineup { border:1px solid var(--line); border-radius:8px; padding:.65rem; background:var(--surface-dark); }
-.travel-lineup h3 { margin:0 0 .55rem; }
-.travel-enemies { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:.6rem; }
-.travel-enemies .art-button { width:100%; max-width:var(--travel-enemy-width); align-self:start; }
-.travel-enemies img, .intention-gallery img { display:block; width:100%; height:auto; object-fit:contain; }
+.travel-virtue,.travel-lineup { min-width:0; border:1px solid var(--line); border-radius:8px; padding:.65rem; background:var(--surface-dark); }
+.travel-virtue h3,.travel-lineup h3 { margin:0 0 .55rem; }
+.travel-virtue h3 { font-size:clamp(.8rem,1.4vw,1rem); }
+.travel-virtue .art-button { width:100%; }
+.travel-enemies { display:flex; flex-wrap:wrap; align-items:start; gap:.6rem; container-type:inline-size; }
+.travel-enemies .art-button {
+  --travel-fit-height:calc((100cqw - (var(--travel-enemy-count) - 1) * .6rem) / var(--travel-enemy-span));
+  display:block; flex:none; width:auto; height:min(var(--travel-enemy-height),calc(100cqw / var(--travel-widest)),max(165px,var(--travel-fit-height)));
+}
+.travel-enemies .art-button > img { width:auto; height:100%; max-width:none; }
+.intention-gallery img { display:block; width:100%; height:auto; object-fit:contain; }
 .intention-gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(88px,1fr)); gap:.45rem; padding-block:.4rem; }
-@media (max-width:620px) {
+@media (max-width:800px) {
   .travel-confirmation { grid-template-columns:1fr; }
-  .travel-destination { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; }
+  .travel-map-preview { grid-template-columns:minmax(0,1fr); }
+  .travel-map-preview:has(.travel-virtue) { grid-template-columns:minmax(0,.8fr) minmax(0,1fr); }
+  .travel-virtue { width:min(100%,var(--travel-bonus-width)); }
   .travel-hex { width:min(100%,175px,25dvh); }
-  .travel-enemies { grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); }
-  .travel-enemies .art-button { justify-self:center; }
 }
 .map-hex:disabled { opacity:1; }
 .map-hex .location-back { transform:rotate(180deg); }
