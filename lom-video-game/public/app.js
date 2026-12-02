@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.157';
+import { patchNotes } from './patch-notes.js?v=1.158';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -2839,7 +2839,7 @@ function shrinkCardHover() {
   const artwork=face.querySelector('.hover-card-art');
   const current=getComputedStyle(artwork).transform;
   artwork.getAnimations().forEach(animation=>animation.cancel());
-  face.querySelectorAll('.hover-card-help, .hover-resource-actions').forEach(layer=>layer.remove());
+  face.querySelectorAll('.hover-card-help, .hover-resource-actions, .hover-card-note, .hover-card-upgrade').forEach(layer=>layer.remove());
   const shrink=animateMotion(artwork,[{transform:current},{transform:sourcePose}],
     {duration:previewGrowthTime/2,easing:'ease-out',fill:'both'});
   const finish=()=>{
@@ -2970,6 +2970,22 @@ function inCardHoverArea(node) {
   return hoverCard?.contains(node)||cardHoverPreview?.querySelector('.hover-resource-actions')?.contains(node);
 }
 
+function hoverCardDetails(control) {
+  const option=control?.closest('.virtue-option');
+  const message=control?.closest('.card-stack')?.querySelector('.play-block-reason')
+    ??option?.querySelector('.virtue-comparison');
+  if (message) {
+    const note=message.cloneNode(true);
+    note.className='hover-card-note';
+    return note;
+  }
+  const upgrade=option?.querySelector('.virtue-upgrade-face');
+  if (!upgrade) return;
+  const detail=upgrade.cloneNode(false);
+  detail.className='hover-card-upgrade';
+  return detail;
+}
+
 function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,desktopWidth},animate=true) {
   const source=card.offsetWidth?card:control?.querySelector('.enemy-tray-art');
   if (!source) return;
@@ -3002,7 +3018,9 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   const cost=control?.querySelector('.discounted-cost');
   if (cost) artwork.append(cost.cloneNode(true));
   const actions=hoverResourceActions(control);
+  const details=hoverCardDetails(control);
   face.append(artwork);
+  if (details) artwork.append(details);
   if (actions) face.append(actions);
   if (help) face.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
   face.dataset.hoverIdentity=identity??'';
@@ -3018,13 +3036,16 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
   const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
   liftedCards.set(face,{card,placeholder,style,pose});
+  const revealDetails=()=>{
+    if (cardHoverPreview!==face) return;
+    face.dataset.hoverReady='';
+    if (actions) actions.hidden=false;
+  };
   if (motion&&animate) {
     const growth=animateMotion(artwork,[{transform:pose},{transform:'translate(0,0) rotate(0deg) scale(1)'}],
       {duration:previewGrowthTime,easing:'ease-out',fill:'both'});
-    if (actions) growth.finished.then(()=>{
-      if (cardHoverPreview===face) actions.hidden=false;
-    },()=>{});
-  } else if (actions) actions.hidden=false;
+    growth.finished.then(revealDetails,()=>{});
+  } else revealDetails();
 }
 function hoverCardAt(target) {
   if (target.closest('.virtue-complete')) return;
@@ -3133,6 +3154,9 @@ function displayCardPreview(item) {
   const badge=preview.querySelector('.discounted-cost');
   badge.hidden=cost===undefined;
   badge.textContent=cost??'';
+  preview.querySelector('.hover-card-note')?.remove();
+  const detail=hoverCardDetails(item.control);
+  if (detail?.matches('.hover-card-note')) preview.append(detail);
   previewed=item;
   image.alt=source?.title || item.control.getAttribute('aria-label') || 'Card artwork';
   if (cost!==undefined) image.alt+=` · ${cost} Energy`;
