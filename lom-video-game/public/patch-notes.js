@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.155', notes:['Hover now enlarges the card itself and returns it to its original slot when you move away.']},
   {version:'1.154', notes:['Card faces and previews now have an 8 px corner radius.']},
   {version:'1.153', notes:['Desktop Rewards pairs are selected by clicking. On mobile, tap a card to preview it or drag the pair to select it.']},
   {version:'1.152', notes:['On touch screens, tap a card face to preview it. Rewards pairs are selected by dragging them to the center. Intention cards appear beside their enemies on mobile.']},

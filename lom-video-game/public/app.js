@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.154';
+import { patchNotes } from './patch-notes.js?v=1.155';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -2772,11 +2772,24 @@ const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-locati
 const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open, .stats-thumb, .stats-card';
 const cardImages='img[src*="/assets/face/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
 let hoverCard, cardHoverTimer, cardHoverPreview, closingCardPreview, hoverPointer;
-const hoverSourcePoses=new WeakMap();
+const liftedCards=new WeakMap();
+function releaseHoverCard(face) {
+  if (!face) return;
+  const lifted=liftedCards.get(face);
+  if (lifted) {
+    const {card,placeholder,style}=lifted;
+    if (style===null) card.removeAttribute('style');
+    else card.setAttribute('style',style);
+    placeholder.replaceWith(card);
+    if (hoverCard===placeholder) hoverCard=card;
+    liftedCards.delete(face);
+  }
+  face.remove();
+}
 function clearCardHover() {
   clearTimeout(cardHoverTimer);
-  cardHoverPreview?.remove();
-  closingCardPreview?.remove();
+  releaseHoverCard(cardHoverPreview);
+  releaseHoverCard(closingCardPreview);
   hoverCard=cardHoverPreview=null;
   closingCardPreview=null;
 }
@@ -2785,12 +2798,12 @@ function shrinkCardHover() {
   const face=cardHoverPreview;
   hoverCard=cardHoverPreview=null;
   if (!face) return;
-  const sourcePose=hoverSourcePoses.get(face);
+  const sourcePose=liftedCards.get(face)?.pose;
   if (!sourcePose||!settings.motion||matchMedia('(prefers-reduced-motion:reduce)').matches) {
-    face.remove();
+    releaseHoverCard(face);
     return;
   }
-  closingCardPreview?.remove();
+  releaseHoverCard(closingCardPreview);
   closingCardPreview=face;
   const artwork=face.querySelector('.hover-card-art');
   const current=getComputedStyle(artwork).transform;
@@ -2800,7 +2813,7 @@ function shrinkCardHover() {
     {duration:previewGrowthTime/2,easing:'ease-out',fill:'both'});
   const finish=()=>{
     if (closingCardPreview===face) closingCardPreview=null;
-    face.remove();
+    releaseHoverCard(face);
   };
   shrink.finished.then(finish,finish);
 }
@@ -2922,17 +2935,21 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   face.setAttribute('aria-hidden','true');
   face.setAttribute('popover','manual');
   const artwork=document.createElement('div');
-  artwork.className='hover-card-art'+(motion&&animate&&!desktopWidth?' reward-hover-motion':'');
-  const image=document.createElement('img');
-  image.alt='';
-  image.src=card.currentSrc||card.src;
-  copyPreviewHighlight(image,card,control);
-  artwork.append(image);
+  artwork.className='hover-card-art';
+  const identity=hoverIdentity(hoverCard);
+  const angle=parseFloat(getComputedStyle(source).rotate)||0;
+  const placeholder=card.cloneNode(false);
+  placeholder.classList.add('hover-card-slot');
+  const style=card.getAttribute('style');
+  copyPreviewHighlight(card,card,control);
+  card.replaceWith(placeholder);
+  if (hoverCard===card) hoverCard=placeholder;
+  artwork.append(card);
   const cost=control?.querySelector('.discounted-cost');
   if (cost) artwork.append(cost.cloneNode(true));
   face.append(artwork);
   if (help) face.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
-  face.dataset.hoverIdentity=hoverIdentity(hoverCard)??'';
+  face.dataset.hoverIdentity=identity??'';
   cardHoverPreview=face;
   root.append(face);
   face.showPopover();
@@ -2942,17 +2959,12 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   const y=Math.max(inset,Math.min(top+(height-sizeY)/2,innerHeight-inset-sizeY));
   Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
   if (help) placeHoverHelp(face,{left:x,top:y,right:x+sizeX,bottom:y+sizeY,width:sizeX,height:sizeY},inset,gap);
-  face.style.setProperty('--hover-start',Math.min(1,baseWidth/sizeX));
-  if (motion&&desktopWidth) {
-    const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
-    const angle=parseFloat(getComputedStyle(source).rotate)||0;
-    const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
-    hoverSourcePoses.set(face,pose);
-    if (animate) {
-      face.classList.add('desktop-hover-motion');
-      animateMotion(artwork,[{transform:pose},{transform:'translate(0,0) rotate(0deg) scale(1)'}],
-        {duration:previewGrowthTime,easing:'ease-out',fill:'both'});
-    }
+  const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
+  const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
+  liftedCards.set(face,{card,placeholder,style,pose});
+  if (motion&&animate) {
+    animateMotion(artwork,[{transform:pose},{transform:'translate(0,0) rotate(0deg) scale(1)'}],
+      {duration:previewGrowthTime,easing:'ease-out',fill:'both'});
   }
 }
 function hoverCardAt(target) {
@@ -3008,9 +3020,10 @@ root.addEventListener('pointerover',event=>{
   hoverPointer=[event.clientX,event.clientY];
   hoverCard=next.anchor;
   cardHoverTimer=setTimeout(()=>{
-    if (next.anchor.isConnected&&next.anchor.matches(':hover')&&!activeDrag&&!root.querySelector('#card-preview:popover-open')) {
-      showHoverCard(next.card,next.control,next.options);
-    }
+    if (activeDrag||root.querySelector('#card-preview:popover-open')) return;
+    const pointedAt=document.elementFromPoint(...hoverPointer);
+    const current=root.contains(pointedAt)&&hoverCardAt(pointedAt);
+    if (current&&current.anchor===hoverCard) showHoverCard(current.card,current.control,current.options);
   },next.delay);
 });
 root.addEventListener('pointermove',event=>{
