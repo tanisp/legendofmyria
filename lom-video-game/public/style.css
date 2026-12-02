@@ -1271,7 +1271,7 @@ html.no-motion .shared-cursor { transition:none; }
 .online-players img { width:2.55rem; height:2.55rem; border-radius:4px; object-fit:cover; }
 .online-players span { display:block; opacity:.82; }
 .top-party .party-pill[aria-disabled=true] { cursor:default; }
-.party-pill .party-mentor { color:var(--mentor-color); font-weight:700; }
+.party-pill .party-mentor { color:color-mix(in srgb,var(--mentor-color) 72%,white); font-weight:700; }
 
 
 .lobby-setup { grid-template-rows:auto auto auto minmax(0,1fr) auto; }
@@ -1885,8 +1885,11 @@ html.no-motion .shared-cursor { transition:none; }
 .hover-card-effects { left:calc(100% + 10px); top:50%; translate:0 -50%; width:270px; }
 .hover-card-below { top:calc(100% + 10px); width:100%; }
 .hover-help-box {
+  --help-accent:var(--hover-help-color,var(--hero-color,#405b78));
   display:flex; gap:9px; align-items:flex-start; padding:8px 10px;
-  background:#141f2cf5; border:1px solid #3a4a5d; border-radius:8px; box-shadow:0 4px 12px #04081080;
+  background:color-mix(in srgb,var(--help-accent) 32%,#10151e);
+  border:1px solid color-mix(in srgb,var(--help-accent) 55%,#232b36);
+  border-radius:8px; box-shadow:0 4px 12px #04081080;
   font-size:.85rem; line-height:1.28;
 }
 .hover-help-box p { margin:.2rem 0 0; color:#dbe6f0; overflow-wrap:anywhere; }

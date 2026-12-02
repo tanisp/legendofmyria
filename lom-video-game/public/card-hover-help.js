@@ -1,5 +1,5 @@
 import data from './data-2027.js?v=1.103';
-import { cards, enemies, heroes, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.133';
+import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.133';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});
@@ -105,7 +105,7 @@ for (const [id,card] of Object.entries(cards)) {
     left.push(entry(...subtype));
     for (const key of card.subtype.toLowerCase().split('_')) list.delete(key);
   }
-  const help={left,right:[...list.values()]};
+  const help={color:heroColors[card.family.toLowerCase()],left,right:[...list.values()]};
   if (card.image) faces.set(card.image,help);
   else face(card.face,help);
 }
@@ -135,7 +135,7 @@ for (const [id,hero] of Object.entries(heroes)) {
     addNote(uses,'add-energy');
     const right=[passive,...uses.values()];
     if (upgraded) right.push(entry('Downgrade','Flip to the basic side to add 1 floating Energy.'));
-    face(hero.face+Number(upgraded),{right});
+    face(hero.face+Number(upgraded),{color:heroColors[id],right});
   }
 }
 
