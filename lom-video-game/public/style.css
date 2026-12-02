@@ -1476,9 +1476,17 @@ html.no-motion .shared-cursor { transition:none; }
   .reward-draft-layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"draft"; grid-template-rows:minmax(0,1fr); }
   .reward-pair-preview { display:none; }
 }
+@media (max-width:850px) and (orientation:portrait), (pointer:coarse) {
+  .rewards-resolution { grid-template: auto minmax(0,1fr) / minmax(0,1fr); }
+  .virtue-rack { container-type:normal; width:100%; overflow:visible; }
+  .virtue-cards { grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); width:min(100%,calc(var(--virtue-count) * (76px + var(--virtue-gap)))); }
+  .virtue-cards :is(.art-button,.virtue-complete) { width:100%; }
+  .reward-decks { grid-row:2; grid-column:1; }
+}
 @media (max-width:850px) and (orientation:portrait) {
   .reward-draft-layout { grid-template: "draft" minmax(0,1fr) / minmax(0,1fr); }
   .reward-pair-preview { display:none; }
+
 
 
   .top .top-inner {

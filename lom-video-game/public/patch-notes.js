@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.149', notes:['On mobile, Virtues appear in a row above the decks during Rewards resolution.']},
   {version:'1.148', notes:['During Rewards resolution, Virtues stay in a column on the left and gray out when completed. Deck and Add cards wrap at the 200 px desktop size.']},
   {version:'1.147', notes:['Selected Rewards pairs show Virtues and Ability cards at the same width, up to the 200 px desktop standard.','Desktop submenu cards are 100 px wide. Decks, piles, and hero previews size themselves to their visible cards.']},
   {version:'1.146', notes:['The Rewards board scales to fit all twelve reward pairs. Click a pair to select or deselect it. The six Add choices also fit in one row.']},
