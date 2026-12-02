@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.141';
+import { patchNotes } from './patch-notes.js?v=1.142';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -443,8 +443,8 @@ function setupScreen() {
         })).join('')}</div>`:''}
       ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed})}</div>
     ${lobby?lobbyRoster(lobby):''}
-    <div class="hero-line" aria-label="Eight heroes">${Object.entries(heroes).map(([id,profile],index)=>
-      button(`<span class="hero-number">${index+1}</span>${heroPortrait(id)}<strong>${profile.name}</strong>`,
+    <div class="hero-line" aria-label="Eight heroes">${Object.entries(heroes).map(([id,profile])=>
+      button(`${heroPortrait(id)}<strong>${profile.name}</strong>`,
         'hero',{value:id,pressed:entry?.id===id,css:'hero-tile',
           disabled:confirmed||setup.some((choice,seat)=>seat!==setupSeat&&choice?.id===id),label:`Choose ${profile.name}`})
     ).join('')}</div>
@@ -455,10 +455,21 @@ function setupScreen() {
           <h2>${hero.name}</h2>
         </section>
         <div class="hero-settings">
-          <fieldset><legend>Difficulty ${entry.modifiers.length?'':'· Normal'}</legend><div class="difficulty-controls">
-            ${['Heroic','Legendary','Corrupted'].map(name=>
-            `<label><input type="checkbox" data-field="modifier" data-index="${setupSeat}" value="${name.toLowerCase()}" ${entry.modifiers.includes(name.toLowerCase())?'checked':''} ${confirmed?'disabled':''}>${name}</label>`).join('')}</div></fieldset>
-          <dl class="difficulty-rules">${difficultyRules.map(([name,text])=>`<div><dt>${name}</dt><dd>${text}</dd></div>`).join('')}</dl>
+          <fieldset class="difficulty-options"><legend>Difficulty</legend>
+            ${difficultyRules.map(([name,text])=>{
+              const modifier=name.toLowerCase();
+              const normal=modifier==='normal';
+              const selected=normal?!entry.modifiers.length:entry.modifiers.includes(modifier);
+              return `<div class="difficulty-option ${selected?'selected':''}">
+                ${normal?`<strong>Normal</strong>`:`<label>
+                  <input type="checkbox" data-field="modifier" data-index="${setupSeat}" value="${modifier}"
+                    aria-describedby="difficulty-${modifier}" ${selected?'checked':''} ${confirmed?'disabled':''}>
+                  <strong>${name}</strong>
+                </label>`}
+                <p id="difficulty-${modifier}">${text}</p>
+              </div>`;
+            }).join('')}
+          </fieldset>
         </div>
       </div>
       <div class="hero-loadout-faces">
@@ -3931,6 +3942,18 @@ document.addEventListener('keydown',event=>{
   }
   if (activeDrag || event.target.closest('input, textarea, select, [contenteditable]') ||
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (!panel && screen==='setup' && ['arrowleft','arrowright'].includes(key)) {
+    const tiles=[...root.querySelectorAll('.hero-tile:not(:disabled)')];
+    if (!tiles.length) return;
+    event.preventDefault();
+    const selected=tiles.findIndex(tile=>tile.getAttribute('aria-pressed')==='true');
+    const direction=key==='arrowleft'?-1:1;
+    const index=selected<0?(direction===1?0:tiles.length-1):(selected+direction+tiles.length)%tiles.length;
+    const id=tiles[index].dataset.val;
+    tiles[index].click();
+    root.querySelector(`.hero-tile[data-val="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+    return;
+  }
   if (!panel) {
     const action=Object.keys(menuKeybinds).find(action=>settings[menuKeybinds[action]].toLowerCase()===key);
     const opener=action&&root.querySelector(`[data-act="${action}"]:not(:disabled)`);
@@ -4123,6 +4146,7 @@ root.addEventListener('change', event => {
       setup[index].modifiers=control.checked?[...setup[index].modifiers,control.value]:setup[index].modifiers.filter(modifier=>modifier!==control.value);
     } else setup[index][field] = field === 'rank' ? Number(control.value) : control.value;
     render();
+    if (field==='modifier') root.querySelector(`[data-field="modifier"][value="${control.value}"]`)?.focus({preventScroll:true});
   } else if (control.dataset.setting) {
     const key = control.dataset.setting;
     settings[key] = control.type==='checkbox' ? control.checked : Number(control.value);
