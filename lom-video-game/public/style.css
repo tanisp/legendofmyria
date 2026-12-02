@@ -1556,10 +1556,9 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-deck .stats-art-deck .stats-thumb img { width:42px; height:auto; aspect-ratio:5/7; }
 .recap-token.art-button img { width:24px; height:24px; object-fit:contain; }
 .recap-roster { display:flex; flex-wrap:wrap; gap:.5rem; }
-.recap-roster section { display:flex; align-items:center; gap:.45rem; padding:.28rem .5rem; border:1px solid var(--line); border-radius:5px; }
-.recap-roster img { width:37px; height:37px; border-radius:3px; }
-.recap-roster h3 { font-size:.95rem; }
-.recap-roster p { font-size:.75rem; color:var(--muted); }
+.recap-roster .btn { display:flex; align-items:center; gap:.45rem; padding:.28rem .5rem; text-align:start; }
+.recap-roster img { width:37px; height:37px; object-fit:cover; border-radius:3px; }
+.recap-roster small { display:block; font-size:.73rem; color:var(--muted); }
 
 .board-location .location-tokens {
   position:absolute; inset-inline-start:calc(100% + 2px); inset-block-start:0;

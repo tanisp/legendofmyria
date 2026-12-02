@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
-import { filterRuns, runDetail } from '../public/stats-view.js';
+import { filterRuns, heroPerformance, runDetail } from '../public/stats-view.js';
 
 test('abandoned runs enter the stats sample only when included explicitly', () => {
   const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
@@ -73,4 +73,32 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   assert.match(recap,/Damage dealt/);
   assert.match(recap,/Tokens applied/);
   assert.doesNotMatch(recap,/<details/);
+});
+
+test('personal damage includes independently credited Poison and Bleed and older fights retain known damage',()=>{
+  let run=dispatch(createRun([{id:'shifter',mentor:'pathfinder',rank:0},{id:'tidecaller',mentor:'adept',rank:2}],17),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true,elapsedMs:0});
+  const target=run.combat.enemies[0].id;
+  run.combat.enemies[0].tokens={};
+  for (const [hero,id] of [[0,'CW13'],[1,'TCa2']]) {
+    const actor=run.combat.heroes[hero];
+    actor.infiniteEnergy=true;
+    actor.tokens={};
+    const key=run.nextKey++;
+    actor.hand.push({id,key});
+    run=dispatch(run,{type:'play',hero,key,target,x:1},{elapsedMs:1000});
+  }
+  run.combat.enemies.forEach(foe=>{foe.intentions=[];});
+  run=dispatch(run,{type:'end'},{elapsedMs:4000});
+  run=dispatch(run,{type:'debug',hero:0,action:'win'},{allowDebug:true,elapsedMs:6000});
+  const recap=summarizeRun(run,'offline','abandoned');
+  const tracked=recap.detail.fights[0];
+  assert.equal(tracked.damageDealt,5);
+  assert.deepEqual(tracked.party.map(hero=>hero.damageDealt),[2,3]);
+  assert.equal(heroPerformance(recap,1).dps,.5);
+  assert.match(runDetail(recap,{escape:String,preview:art=>art.name},1),/Tidecaller · Personal stats/);
+  assert.doesNotMatch(runDetail(recap,{escape:String,preview:art=>art.name},1),/Plague Wind/);
+  delete tracked.party[1].damageDealt;
+  assert.equal(heroPerformance(recap,1).damage,1);
+  assert.match(runDetail(recap,{escape:String,preview:art=>art.name},1),/Older fights/);
 });

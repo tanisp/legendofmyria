@@ -95,6 +95,7 @@ function describeDecision(state,command,seat) {
     case 'end': return {title:'Ended the Hero Turn'};
     case 'ready': return owned(command.ready?'Readied':'Unreadied');
     case 'hallway': return owned('Spent Move on Neverending Hallway');
+    case 'tidecaller-ease': return owned('Resolved Tidecaller’s Ease');
     case 'undo': return {title:'Undid the previous action'};
     case 'debug': return {title:'Debug · '+command.action};
     default: return {title:command.type};

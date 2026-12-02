@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, forecastCard, pendingPushForecast, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
@@ -16,8 +16,9 @@ const stackDelayMs = 600;
 const sessionLife = 30 * 24 * 60 * 60 * 1000;
 const terminal = new Set(['victory','defeat']);
 const globalActions = new Set(['reveal-map','campfire']);
-const seatActions = new Set(['pick','reveal-add','resolve-reward','formation-move','play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway']);
-const combatActions = new Set(['play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway','end']);
+const easeType='tidecaller-ease';
+const seatActions = new Set(['pick','reveal-add','resolve-reward','formation-move','play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway',easeType]);
+const combatActions = new Set(['play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway','end',easeType]);
 const gameActions = new Set([...seatActions,...globalActions,'end','claim','continue','confirm-formation','travel']);
 const actionNames = {
   move:'Move',hallway:'Spend Move',end:'Ready for Enemy Turn',claim:'Claim Rewards',continue:'Leave Rewards',
@@ -41,7 +42,8 @@ function actionFace(state,seat,input) {
     input.type==='enhancement'?actor?.played.find(card=>card.key===input.key):null;
   const source=energyIndexActions.has(input.type)?(Object.hasOwn(input,'sourceKey')?
     actor?.energy.find(energy=>energy.key===input.sourceKey):actor?.energy[input.index]):null;
-  const art=entry?abilityArt(entry.id):source?energyArt(source.id,source.upgraded):pair?abilityArt(pair.card.id):null;
+  const art=entry?abilityArt(entry.id):source?energyArt(source.id,source.upgraded):pair?abilityArt(pair.card.id):
+    input.type===easeType?{...energyArt('tidecaller'),name:heroes.tidecaller.energyName}:null;
   const virtue=state.reward?.tasks[seat]?.[input.task];
   const destination=input.type==='travel'?state.route.flat().find(node=>node.id===input.id&&state.revealedNodes.includes(node.id)):null;
   const name=source?({
@@ -74,7 +76,7 @@ function simulateAction(state,seat,input,answers=[],payment,matched) {
   }
   return next;
 }
-const forecastActions=new Set(['play','enhancement','activate','lose-relic']);
+const forecastActions=new Set(['play','enhancement','activate','lose-relic',easeType]);
 function stackCardForecast(state,seat,input,answers=[],payment) {
   if (state?.phase!=='combat'||!forecastActions.has(input.type)) return null;
   const target=input.target?'target:'+input.target:null;
@@ -111,6 +113,30 @@ function resolvingAction(room,includePrivate=false) {
     ...(origin&&origin.name!==name?{origin:origin.name}:{})};
 }
 const digest = value => createHash('sha256').update(value).digest('hex');
+const easeQueued = (room,key) => room.actionQueue?.some(job=>job.input.type===easeType&&job.input.key===key);
+function currentSelection(room,seat) {
+  if (room.selectionPlans?.[seat]) return room.selectionPlans[seat];
+  const pending=room.run?.combat?.pendingEase?.find(item=>item.hero===seat&&!easeQueued(room,item.key));
+  if (!pending) return null;
+  const {key,context,targets}=tidecallerEaseChoice(room.run,seat,pending.key);
+  if (targets.length<2) return null;
+  return {id:`ease:${key}:${digest(JSON.stringify(targets)).slice(0,12)}`,stage:actionStage(room.run),context,
+    input:{type:easeType,key},prompt:{context:'ease',label:'Choose an enemy',source:heroes.tidecaller.energyName,choices:targets}};
+}
+
+function queueAutomaticEase(room) {
+  const state=room.run;
+  if (!state?.combat?.pendingEase?.length) return;
+  state.combat.pendingEase=state.combat.pendingEase.filter(({key,hero})=>{
+    if (easeQueued(room,key)) return true;
+    const {targets}=tidecallerEaseChoice(state,hero,key);
+    if (targets.length===1) {
+      const input={type:easeType,key,target:targets[0][1][2]};
+      (room.actionQueue??=[]).push({seat:hero,input,face:actionFace(state,hero,input),context:actionStage(state),eligibleAt:Date.now()+stackDelayMs});
+    }
+    return targets.length>0;
+  });
+}
 const secret = () => randomBytes(24).toString('base64url');
 const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };
 const check = (condition,status,message) => { if (!condition) fail(status,message); };
@@ -473,7 +499,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?
             (owner===user?login.name:username??player.name):owner;
           return {...visible,user:playerName(player),accountName,confirmed:lobbySeatReady(room,player)};
-        }),run:project(room.run,seat,developer,room.selectionPlans?.[seat])
+        }),run:project(room.run,seat,developer,currentSelection(room,seat))
       }
     };
   }
@@ -543,13 +569,16 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const combat=state.phase==='combat';
     let travel=room.travelProposal??null;
     let ready=[...room.ready];
+    const readyChoices={...room.readyChoices};
     let next=state;
     const elapsedMs=state.startedAt?Math.max(0,Date.now()-state.startedAt):undefined;
     if (isProceed(input)) {
       check(canReady(state,seat,input),409,'That hero cannot ready for this step yet.');
       ({ready,travel}=readinessVote({ready,travel},input,seat));
+      if (type==='end'&&ready.includes(seat)) readyChoices[seat]=input.readyChoices;
       if (ready.length===state.party.length) {
-        next=dispatch(state,input,{elapsedMs});
+        const command=type==='end'?{type,endPlans:readyChoices}:input;
+        next=dispatch(state,command,{elapsedMs});
         ready=[];
         travel=null;
       }
@@ -580,6 +609,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       recordDecision(state,state,{type:'ready',ready:ready.includes(seat)},seat,{ready});
     }
     room.ready=ready;
+    room.readyChoices=Object.fromEntries(ready.flatMap(index=>readyChoices[index]?[[index,readyChoices[index]]]:[]));
     room.travelProposal=ready.length?travel:null;
   }
   function resolveAction(room,seat,developer,input,face,independent,payment) {
@@ -590,6 +620,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     if (previous===false&&effect&&boardState(before)!==boardState(room.run)) previous=effect;
     if (room.run?.combat?.prompt) room.resolvingAction=face??previous;
     else delete room.resolvingAction;
+    queueAutomaticEase(room);
   }
 
   function resolvePlanned(room,seat,developer,input,face,answers,payment) {
@@ -603,17 +634,44 @@ export function createOnlineService({directory,origin,developers='',developerPas
 
   function submitAction(room,seat,developer,input,defer=false) {
     const state=room.run;
+    check(input?.type!==easeType,400,'Choose a target for Tidecaller’s Ease first.');
     let answers=[];
+    let readyChoices;
     if (input?.plan) {
-      const plan=room.selectionPlans?.[seat];
+      const plan=currentSelection(room,seat);
       check(plan?.id===input.plan&&sameStage(state,plan.stage)&&promptActions.has(input.type),409,'That card selection has changed.');
       delete room.selectionPlans[seat];
       if (input.type==='cancel-card') return;
       const {option,options}=input;
-      answers=[...plan.answers,{signature:promptSignature(plan.prompt),command:{type:'choose-effect',option,options}}];
+      if (plan.input.type===easeType) {
+        check(Number.isInteger(option)&&plan.prompt.choices[option],400,'Choose an available target.');
+        input={...plan.input,target:plan.prompt.choices[option][1][2]};
+        (room.actionQueue??=[]).push({seat,input,context:actionStage(state),face:actionFace(state,seat,input),eligibleAt:Date.now()+stackDelayMs});
+        return;
+      } else if (plan.input.type==='end') {
+        check(Number.isInteger(option)&&Object.hasOwn(plan.values,option),400,'Choose an available option.');
+        const selected=plan.values[option];
+        const current=planEndTurn(state,seat,plan.choices);
+        readyChoices=current.heroic===plan.heroic&&current.values.includes(selected)
+          ? {...plan.choices,[plan.heroic]:selected}:plan.choices;
+      } else {
+        answers=[...plan.answers,{signature:promptSignature(plan.prompt),command:{type:'choose-effect',option,options}}];
+      }
       input=plan.input;
     }
 
+    if (state?.phase==='combat'&&input?.type==='end') {
+      if (room.ready.includes(seat)) input={type:'end'};
+      else {
+        const plan=planEndTurn(state,seat,readyChoices);
+        if (plan.prompt) {
+          check(!room.selectionPlans?.[seat],409,'Finish your current selection first.');
+          (room.selectionPlans??={})[seat]={...plan,id:secret(),stage:actionStage(state),input:{type:'end'}};
+          return;
+        }
+        input={type:'end',readyChoices:plan.choices};
+      }
+    }
     let face=state&&gameActions.has(input?.type)?actionFace(state,seat,input):null;
     let stackPlay=false, independentAction=false;
     if (state?.phase==='combat'&&plannedTypes.has(input?.type)) {
@@ -630,7 +688,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const context=choice&&simulated.combat.contexts[choice.context];
       if (context?.hero===seat&&!pushChoice) {
         let canChooseNow=choice.cancelable;
-        if (!canChooseNow&&input.type==='play') {
+        if (!canChooseNow&&forecastActions.has(input.type)) {
           try {
             const {preselectable}=forecastCard(planningState(state),ownedCommand(state,seat,input),answers,undefined,true);
             canChooseNow=preselectable===promptSignature(choice);
@@ -646,7 +704,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
 
       const touchesBoard=pushChoice||boardState(state)!==boardState(simulated);
       if (!touchesBoard) face=false;
-      stackPlay=defer&&(pushChoice||input.type==='play'&&touchesBoard&&!choice);
+      stackPlay=defer&&(pushChoice||forecastActions.has(input.type)&&touchesBoard&&!choice);
       independentAction=!touchesBoard&&isIndependent(state,simulated,seat);
       if (state.combat.prompt&&independentAction) {
         const checkpoint=state.cardCheckpoint;
@@ -718,6 +776,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         resolvePlanned(room,job.seat,false,job.input,job.face??actionFace(room.run,job.seat,job.input),job.answers??[],job.payment);
       } catch (error) {
         if (sameTurn&&job.payment) refundCardPayment(room.run,job.payment);
+        if (sameTurn&&job.input.type===easeType) queueAutomaticEase(room);
         const errors=messages.get(job.seat)??[];
         const retained=job.input.type==='play'&&room.run.combat?.heroes[job.seat]?.hand.some(card=>card.key===job.input.key);
         errors.push(retained?`${job.face?.name??actionFace(room.run,job.seat,job.input).name} returned to your hand. ${error.message}`:error.message);
@@ -894,7 +953,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           const context=payload.stage??payload.combat;
           const sameStep=operation==='action'&&(payload.stage?sameStage(room.run,context):sameCombat(room.run,context));
           const liveChoice=sameStep&&promptActions.has(type)&&(
-            input.plan?room.selectionPlans?.[seat]?.id===input.plan:
+            input.plan?currentSelection(room,seat)?.id===input.plan:
               context.choice?context.choice===promptSignature(room.run.combat?.prompt):context.revision===room.run.revision
           );
           if (operation==='action'&&context) {
@@ -952,6 +1011,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
             let seed;
             try { seed=parseSeed(payload.seed); } catch (error) { fail(400,error.message); }
             room.run=createRun(room.seats,seed??randomBytes(4).readUInt32LE(),patchNotes[0].version);
+            room.run.concurrentChoices=true;
             room.run.elapsedMs=0;
             room.run.startedAt=Date.now();
             startReplay(room.run);
@@ -959,7 +1019,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
           } else {
             const {replay,...gameplay}=room.run??{};
             const candidate=structuredClone({...room,run:room.run?gameplay:room.run});
-            if (replay) candidate.run.replay=replay;
+            if (candidate.run) {
+              candidate.run.concurrentChoices=true;
+              if (replay) candidate.run.replay=replay;
+            }
             try { submitAction(candidate,seat,isDeveloper(member),payload.command,payload.defer===true); }
             catch (error) { if (error.status) throw error; fail(400,error.message); }
             Object.assign(room,candidate);

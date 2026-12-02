@@ -59,7 +59,7 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0})),
+    party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,kills:0})),
     cards:[], relics:[], enemies:{}, sources:[], damageDealt:0, tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, biggestHit:null, actions:{}
   });
 }
@@ -120,9 +120,10 @@ export function recordAction(state,name,amount=1) {
 export function recordHit(state,amount,source,target) {
   const current=fight(state);
   if (!current?.actions||!amount||!['cards','relics','hero'].includes(source?.type)) return;
-  if (amount>(current.biggestHit?.amount??0)) {
-    current.biggestHit={amount,source,target:target.kind??state.node.location};
-  }
+  const hit={amount,source,target:target.kind??state.node.location};
+  if (amount>(current.biggestHit?.amount??0)) current.biggestHit=hit;
+  const hero=current.party[source.seat];
+  if (hero?.damageDealt!==undefined&&amount>(hero.biggestHit?.amount??0)) hero.biggestHit=hit;
 }
 
 export function recordDeckChange(state,seat,id,source) {
@@ -144,6 +145,11 @@ export function recordDamage(state,target,amount,source,defeated=false) {
   }
   if (seat===-1&&current.damageDealt!==undefined&&['cards','relics','status','hero'].includes(source?.type)) {
     current.damageDealt+=amount;
+    const hero=current.party[source.seat];
+    if (hero?.damageDealt!==undefined) {
+      hero.damageDealt+=amount;
+      if (defeated&&target.kind) hero.kills++;
+    }
   }
   if (seat===-1&&['cards','relics'].includes(source?.type)) {
     recordUse(state,source.type,source.id,source.seat,'damage',amount);

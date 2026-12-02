@@ -25,7 +25,8 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
   ['won','lost','ongoing'].includes(value.result) && number(value.rounds) &&
   fields(value,['depth','durationMs','damageDealt'],number) &&
   list(value.party,hero=>deck(hero) && number(hero.startHp) && number(hero.damage) && number(hero.healed) &&
-    optional(hero.endHp,number)) &&
+    fields(hero,['endHp','damageDealt','kills'],number) &&
+    optional(hero.biggestHit,hit=>object(hit)&&number(hit.amount)&&source(hit.source)&&identifier(hit.target))) &&
   list(value.cards,use) && list(value.relics,use) && list(value.sources,source) &&
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&counts(row)) &&
   fields(value,['actions','tokenGains','tokensApplied','tokensConsumed'],counts) &&

@@ -3,10 +3,10 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.103';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.103';
-import { createEffects } from './effect-runtime.js?v=1.115';
+import { createEffects, nearbyHeroes } from './effect-runtime.js?v=1.119';
 import { createEnemyRules } from './enemy-rules.js?v=1.109';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
-  openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
+  openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.119';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=1.109';
 
@@ -412,6 +412,13 @@ function targetsInRange(state,range) {
   return [...active(battle).filter(foe=>foe.hp!==null),...(battle.location.hp>0?[battle.location]:[])]
     .filter(foe=>Math.floor(foe.slot/2)<=range).sort((a,b)=>a.slot-b.slot);
 }
+export function tidecallerEaseChoice(state,seat,key) {
+  const pending=state.combat?.pendingEase?.find(item=>item.hero===seat&&(key===undefined||item.key===key));
+  if (!pending) return null;
+  const context={hero:seat,heroic:'tidecaller'};
+  const targets=targetsInRange(state,2).map(foe=>[foeName(state,foe),['set','target',foe.id]]);
+  return {key:pending.key,context,targets};
+}
 function logCardToken(state,actor,token,from,to,action) {
   if (!state.combat||!cardLogActive(state)||from===to) return;
   const anchor=heroMotionAnchor(state,actor);
@@ -420,7 +427,11 @@ function logCardToken(state,actor,token,from,to,action) {
   const art=actorArt(state,seat<0?actor:state.party[seat]);
   visual(state,`${art.name} ${action} ${Math.abs(to-from)} ${token} · ${from} → ${to}`,[tokenArt(token)],'action',anchor,[art]);
 }
-function addToken(state,actor,name,amount,applied=false) {
+function statusOrigins(actor,name,count) {
+  const origins=count?(actor[name+'Origins']??[]).slice(-count):[];
+  return [...Array(count-origins.length).fill(null),...origins];
+}
+function addToken(state,actor,name,amount,applied=false,source) {
   if(!amount||!actor||enemies[actor.kind]?.immunity?.includes(name) ||
     actor.id==='location'&&['poison','bleed'].includes(name))return;
   if(name==='focus'||name==='mana'){
@@ -447,6 +458,11 @@ function addToken(state,actor,name,amount,applied=false) {
   if(amount>cancelled){
     const before=actor.tokens[name]??0;
     actor.tokens[name]=before+amount-cancelled;
+    if (['poison','bleed'].includes(name)&&(source||actor[name+'Origins'])) {
+      const origin=source?.type==='cards'||source?.type==='relics'||source?.type==='hero'
+        ? {type:'status',id:name==='poison'?'Poison':'Bleed',seat:source.seat}:source;
+      actor[name+'Origins']=[...statusOrigins(actor,name,before),...Array(amount-cancelled).fill(origin??null)];
+    }
     recordToken(state,actor,name,amount-cancelled,applied);
     combatMotion(state,'gain',null,heroMotionAnchor(state,actor),[tokenArt(name)]);
     logCardToken(state,actor,name,before,actor.tokens[name],'gained');
@@ -455,6 +471,9 @@ function addToken(state,actor,name,amount,applied=false) {
 function take(state,actor,token,consumed=false) {
   if(!actor?.tokens[token])return false;
   actor.tokens[token]--;
+  if (actor[token+'Origins']) {
+    actor[token+'Origins']=statusOrigins(actor,token,actor.tokens[token]+1).slice(0,-1);
+  }
   recordConsumed(state,actor,token,consumed);
   const anchor=heroMotionAnchor(state,actor);
   if (anchor) combatMotion(state,'spend',anchor,null,[tokenArt(token)]);
@@ -583,13 +602,15 @@ function damage(state,target,amount,fromAttack=false,source) {
   const causes=[];
   if (Array.isArray(source)) {
     let remaining=real;
+    const totals=new Map();
     for (const part of source) {
       const loss=Math.min(remaining,part.amount);
       remaining-=loss;
-      if (loss) causes.push(`${part.target.id} ${loss}`);
+      if (loss) totals.set(part.target.id,(totals.get(part.target.id)??0)+loss);
       recordDamage(state,target,loss,part.target,target.hp===0&&remaining===0);
       if (!remaining) break;
     }
+    causes.push(...Array.from(totals,([name,loss])=>`${name} ${loss}`));
   } else {
     recordDamage(state,target,real,source,target.hp===0);
     if (source) causes.push(cards[source.id]?.name??relics[source.id]?.name??enemies[source.id]?.name??locations[source.id]?.name??source.id);
@@ -710,8 +731,10 @@ function draw(state,index,count) {
       actor.draw=shuffle(state,discard);
       combatMotion(state,'shuffle','draw:'+index,'draw:'+index);
 
-      if(actor.energy.some(source=>source.type==='heroic'&&source.id==='tidecaller')) effects.start(state,{hero:index,heroic:'tidecaller'},
-        [['choose-target',2,[['push',2],['damage',2]]],['finish']]);
+      if(actor.energy.some(source=>source.type==='heroic'&&source.id==='tidecaller')) {
+        if (state.concurrentChoices) (state.combat.pendingEase??=[]).push({hero:index,key:state.nextKey++});
+        else effects.start(state,{hero:index,heroic:'tidecaller'},[['choose-target',2,[['push',2],['damage',2]]],['finish']]);
+      }
     }
     if (actor.infiniteDraw && !actor.draw.length) {
       const templates = state.party[index].deck;
@@ -753,14 +776,14 @@ function startEffects(state,target,actor,isHero=false) {
     h.played.filter(card=>card.id==='SH03'||card.id==='SH08').length,0);
   if(poison+bleed){
     const poisonAmount=poison*(isHero?1:1+extra);
-    const origins=(actor.bleedOrigins??[]).slice(-bleed);
-    const parts=[{amount:poisonAmount,target:{type:'status',id:'Poison'}}];
-    for (let i=0;i<bleed;i++) parts.push({amount:2,target:origins[i]??{type:'status',id:'Bleed'}});
+    const origins=statusOrigins(actor,'bleed',bleed);
+    const parts=statusOrigins(actor,'poison',poison).map(target=>({amount:isHero?1:1+extra,target:target??{type:'status',id:'Poison'}}));
+    for (const target of origins) parts.push({amount:2,target:target??{type:'status',id:'Bleed'}});
     damage(state,target,poisonAmount+2*bleed,false,parts);
     if(bleed&&isHero)enemyRules.onHeroBleed(state);
     if(bleed)actor.tokens.bleed=Math.floor(bleed/2);
-    if (isHero&&bleed) actor.bleedOrigins=actor.tokens.bleed?origins.slice(-actor.tokens.bleed):[];
     if(bleed&&!isHero&&state.combat.heroes.some(h=>h.played.some(card=>card.id==='RV18')))actor.tokens.bleed=bleed;
+    if (actor.bleedOrigins) actor.bleedOrigins=actor.tokens.bleed?origins.slice(-actor.tokens.bleed):[];
   }
 }
 export const buildIntentionDeck = heroCount => ranks.flatMap((_,rank)=>copies([rank],heroCount<=2?2:3));
@@ -991,14 +1014,10 @@ function attack(state,attacker,from,targets,base,flags={}) {
       if(flags.status==='curse')curseHero(state,index);
       else if(flags.status) {
         const previous = actor.tokens[flags.status] ?? 0;
-        addToken(state,actor,flags.status,1);
-        if (flags.status==='bleed'&&actor.tokens.bleed>previous&&statsSource) {
-          actor.bleedOrigins=(actor.bleedOrigins??[]).slice(0,previous);
-          actor.bleedOrigins.push(statsSource);
-        }
+        addToken(state,actor,flags.status,1,false,statsSource);
         if (actor.tokens[flags.status]>previous) visual(state, `${name} gained ${flags.status}`, [actorArt(state,target),tokenArt(flags.status)],'action','hero:'+index);
       }
-      if(attacker.kind&&actor.played.some(card=>card.id==='TC10'&&!card.done))addToken(state,attacker,'bleed',1,true);
+      if(attacker.kind&&actor.played.some(card=>card.id==='TC10'&&!card.done))addToken(state,attacker,'bleed',1,true,{type:'cards',id:'TC10',seat:index});
       if(lost&&actor.played.some(card=>card.id==='CW07'&&!card.done)){
         const armor=actor.played.find(card=>card.id==='CW07'&&!card.done);
         if (target.hp>0) {
@@ -1125,13 +1144,47 @@ function completeHeroTurn(state) {
   }
   if(state.combat.exhaustedHits||!finishIfNeeded(state))enemyTurn(state);
 }
-function endHeroTurn(state) {
+const zealTargets=(state,seat)=>nearbyHeroes(state,seat,true).filter(index=>state.party[index].hp<heroHP);
+
+export function planEndTurn(state,seat,selected={}) {
+  const actor=state.combat.heroes[seat];
+  const choices={...selected};
+  const has=heroic=>actor.energy.some(source=>source.type==='heroic'&&source.id===heroic);
+  const pending=(heroic,label,options,values)=>({choices,values,heroic,context:{hero:seat,heroic},
+    prompt:{context:'ready',label,source:heroes[heroic].energyName,choices:options,cancelable:true}});
+  if (has('reaver')&&!Object.hasOwn(choices,'reaver')) {
+    if (actor.hand.length) return pending('reaver','Lose a card from your hand?',
+      [...actor.hand.map(({id,key})=>[cards[id].name,['remove-hand','loss',key]]),['Skip']],
+      [...actor.hand.map(card=>card.key),null]);
+    choices.reaver=null;
+  }
+  if (has('lightbringer')&&!Object.hasOwn(choices,'lightbringer')) {
+    const slots=zealTargets(state,seat);
+    if (slots.length>1) return pending('lightbringer','Choose a hero to heal',slots.map(index=>
+      [heroes[state.party[index].id].name,['set','ally',index]]),slots);
+    choices.lightbringer=slots[0]??null;
+  }
+  return {choices};
+}
+
+function endHeroTurn(state,plans) {
   const battle=state.combat;
   for(const [index,actor] of battle.heroes.entries()){
     for(const source of actor.energy.filter(source=>source.type==='heroic')){
-      if(source.id==='reaver'&&actor.hand.length)effects.start(state,{hero:index,heroic:'reaver'},
-        [['choice','Lose a card from your hand?',[['Lose a card',['hand','loss',1]],['Skip']]]]);
-      if(source.id==='lightbringer')effects.start(state,{hero:index,heroic:'lightbringer'},[['ally','self-or-adjacent',[['heal',1]],'injured']]);
+      const plan=plans?.[index];
+      if(source.id==='reaver'&&actor.hand.length) {
+        const steps=Object.hasOwn(plan??{},'reaver')?
+          (actor.hand.some(card=>card.key===plan.reaver)?[['remove-hand','loss',plan.reaver]]:[]):
+          [['choice','Lose a card from your hand?',[['Lose a card',['hand','loss',1]],['Skip']]]];
+        if (steps.length) effects.start(state,{hero:index,heroic:'reaver'},steps);
+      }
+      if(source.id==='lightbringer') {
+        const targets=zealTargets(state,index);
+        const steps=Object.hasOwn(plan??{},'lightbringer')?
+          (targets.includes(plan.lightbringer)?[['set','ally',plan.lightbringer],['heal',1]]:[]):
+          [['ally','self-or-adjacent',[['heal',1]],'injured']];
+        if (steps.length) effects.start(state,{hero:index,heroic:'lightbringer'},steps);
+      }
       if(source.id==='pathfinder'&&!actor.aggressive)upgradeEnergy(state,source);
     }
     for(const entry of actor.played)if(entry.id==='PF17')entry.done=true;
@@ -1396,12 +1449,17 @@ function killEnemies(state, target) {
 
 function runCombatAction(state, command, payment) {
   if(command.type==='play')playCard(state,command,payment);
-  else if(command.type==='end')endHeroTurn(state);
+  else if(command.type==='end')endHeroTurn(state,command.endPlans);
   else {
     const index=command.hero;
     require(choice(state.party,index),'Choose a hero.');
     const actor=state.combat.heroes[index];
-    if(command.type==='move'){
+    if(command.type==='tidecaller-ease'){
+      const plan=tidecallerEaseChoice(state,index,command.key);
+      require(plan?.targets.some(([,step])=>step[2]===command.target),'Choose a living target for Tidecaller’s Ease.');
+      state.combat.pendingEase=state.combat.pendingEase.filter(item=>item.key!==plan.key);
+      effects.start(state,{...plan.context,target:command.target},[['push',2],['damage',2],['finish']]);
+    }else if(command.type==='move'){
       const slot=command.slot??command.rank;
       require(canMoveHero(state,index,slot),'Gain a Move and choose an adjacent slot.');
       take(state,actor,'move');
@@ -1556,7 +1614,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
 
 export function canReady(state, seat, command) {
   switch (command.type) {
-    case 'end': return state.phase==='combat'&&!state.combat.prompt;
+    case 'end': return state.phase==='combat'&&!state.combat.prompt&&!state.combat.pendingEase?.some(item=>item.hero===seat);
     case 'claim': return state.phase==='rewards'&&!state.reward.locked&&state.reward.picks[seat].every(pick=>pick!==null);
     case 'continue': return state.phase==='rewards'&&state.reward.locked&&!state.reward.tasks[seat].length;
     case 'confirm-formation': return state.phase==='formation';

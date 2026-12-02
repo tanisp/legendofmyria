@@ -3,21 +3,21 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.118';
+import { patchNotes } from './patch-notes.js?v=1.119';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
-import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
+import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.119';
 import { replayView } from './replay-view.js?v=1.103';
 import { playerReference } from './player-reference.js?v=1.114';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, statsTabs, statsView } from './stats-view.js?v=1.95';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=1.119';
 import { debugPile } from './debug-rules.js?v=1.69';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.103';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, saveVersion } from './engine.js?v=1.118';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, saveVersion } from './engine.js?v=1.119';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -50,13 +50,14 @@ const inRoom = () => Boolean(online.room?.run);
 const canDevelop = () => online.user?.developer===true || (!inRoom()&&developerTools);
 const canLead = () => !inRoom() || online.room.seat===0;
 let localVotes={ready:[],travel:null};
+let localEndChoice=null;
 const votes=()=>inRoom()?{ready:online.room.ready,travel:online.room.travelProposal}:localVotes;
 const isReady=(index=activeHero)=>votes().ready.includes(index);
 const cooperative=()=>state.party.length>1||inRoom();
 const localParty=()=>state.party.length>1&&!inRoom();
 const usesReady=command=>cooperative()&&!(localParty()&&command.type==='travel');
 const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
-const combatActionsBlocked = () => Boolean(state.combat?.prompt&&!inRoom());
+const combatActionsBlocked = () => Boolean(!inRoom()&&(state.combat?.prompt||localEndChoice));
 function combatPlanningState() {
   return inRoom()&&state.combat?.prompt?{...state,combat:{...state.combat,prompt:null}}:state;
 }
@@ -101,6 +102,7 @@ let historySync=Promise.resolve();
 const undoneRecaps=new Map();
 let historyTab='runs';
 let selectedRun=null;
+let recapSeat=null;
 let historyListPosition=null;
 let eraseRunPending=false;
 let eraseRunError='';
@@ -1242,7 +1244,7 @@ function syncHandSelection(prompt) {
   handSelectionContext=key;
 }
 function selectHandOption(index) {
-  const {prompt}=state.combat;
+  const prompt=localEndChoice?.prompt??state.combat.prompt;
   if (!prompt.handCount) return apply({type:'choose-effect',option:index});
   if (submittingHandSelection) return;
   if (handSelections.has(index)) handSelections.delete(index);
@@ -1318,7 +1320,7 @@ function choiceOverlay(battle,handOptions,boardOptions) {
   }).join('');
   return `<section class="combat-choice" aria-label="Card choice">
     <h3>${choiceSourceMarkup(battle)}${escape(battle.prompt.label)}</h3>
-    ${battle.planId?'<p class="sub">Choose before committing this card.</p>':''}
+    ${battle.planId?`<p class="sub">${battle.prompt.context==='ready'?'Your choice resolves when the party ends the turn.':'Choose before committing this effect.'}</p>`:''}
     ${battle.prompt.handCount?`<p class="sub" role="status">${handSelections.size} of ${battle.prompt.handCount} selected</p>`:''}
     ${choosingTarget?'<p class="sub">Select a highlighted target on the battlefield.</p>':''}
     ${options?`<div class="choice-cards" data-combat-scroll="choices">${options}</div>`:''}</section>`;
@@ -1366,7 +1368,8 @@ function positionSharedEffect() {
 
 function battlefield() {
   const readOnly=spectating();
-  const battle = readOnly?{...state.combat,prompt:null}:state.combat;
+  const battle = readOnly?{...state.combat,prompt:null}:localEndChoice?
+    {...state.combat,prompt:localEndChoice.prompt,contexts:{ready:localEndChoice.context},planId:'local-ready'}:state.combat;
   syncHandSelection(battle.prompt);
   const handOptions = handEffectOptions(battle);
   const boardOptions = boardEffectOptions(battle);
@@ -1565,11 +1568,20 @@ function recordOfflineRun(run,outcome=run.phase) {
   }).finally(()=>syncOfflineRecap(owner,entry));
 }
 
-function recap(entry) {
+function recap(entry,seat=null) {
   const result={victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'}[entry.outcome];
   const duration=Math.floor((entry.durationMs??0)/1000);
   const time=entry.durationMs==null?'':` · ${Math.floor(duration/60)}m ${duration%60}s ${entry.mode==='online'?'elapsed':'played'}`;
   const deck=(label,cards)=>cards?.length?`<p><b>${label}</b> · ${escape(cards.join(', '))}</p>`:'';
+  const roster=entry.detail?`<div class="recap-roster" role="group" aria-label="Run stats by hero">
+    ${button('Party overview','recap-seat',{value:'party',pressed:seat===null,css:'recap-party'})}
+    ${entry.party.map((hero,index)=>{
+      const {damage}=heroPerformance(entry,index);
+      const difficulty=hero.modifiers.length?hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · '):'Normal';
+      return button(`${heroes[hero.id]?heroPortrait(hero.id):''}<span><b>${escape(hero.name)}</b>
+        <small>${hero.hp} HP${damage===null?'':` · ${damage.toLocaleString()} damage`}</small><small>${escape(difficulty)}</small></span>`,
+      'recap-seat',{value:index,pressed:index===seat,css:'recap-hero',label:`${hero.name}’s personal stats`});
+    }).join('')}</div>`:'';
   return `<article class="run-recap recap-header">
     <header><strong>${result} · ${escape(entry.party.map(hero=>hero.name).join(', '))}</strong>
       <span>${entry.mode==='online'?'Online':'Offline'} · ${entry.route.length} cleared${time}${entry.detail?.build?' · Beta '+escape(entry.detail.build):''}${entry.detail?.assisted?' · Debug used':''}</span></header>
@@ -1578,9 +1590,9 @@ function recap(entry) {
         ${entry.seed===undefined?'':` · Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}`}
         ${entry.turns===undefined?'':` · ${entry.turns} turns completed`} · Campfire ${entry.campfire?'used':'unused'}</p>
       <p><b>Cleared</b> · ${escape(entry.route.join(' → ')||'No encounters')}${entry.lastEncounter&&entry.outcome!=='victory'?` · Last encounter: ${escape(entry.lastEncounter)}`:''}</p>
-      ${entry.detail?'<div class="recap-roster">':''}${entry.party.map(hero=>`<section>${entry.detail&&heroes[hero.id]?heroPortrait(hero.id):''}<div><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
+      ${roster||entry.party.map(hero=>`<section><div><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
         <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Normal'}</p>
-        ${entry.detail?'':deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</div></section>`).join('')}${entry.detail?'</div>':''}
+        ${deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</div></section>`).join('')}
       ${!entry.detail&&entry.rewards.length?`<h3>Rewards</h3><ul>${entry.rewards.map(line=>`<li>${escape(line)}</li>`).join('')}</ul>`:''}
     </div></article>`;
 }
@@ -1599,7 +1611,7 @@ const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selec
 function statsScreen() {
   const runs=historyRuns();
   return statsView({runs,filter:statsFilter,tab:historyTab,selected:runs.find(run=>run.mode+':'+run.id===selectedRun),
-    recap,loading:historyLoading,error:historyError,...statsOrder,button,escape,historyAccount,
+    recap,recapSeat,loading:historyLoading,error:historyError,...statsOrder,button,escape,historyAccount,
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css)=>artButton(art,'inspect-art',{label:'Inspect '+art.name,css,lazy:true})});
@@ -1607,6 +1619,7 @@ function statsScreen() {
 
 async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount=false}={}) {
   const request=++historyRequest;
+  if (!keepSelection||fromResult) recapSeat=null;
   if (!keepSelection) historyListPosition=null;
   historyAccount=account=online.user?.developer===true?account:'';
   const onlineRun=inRoom();
@@ -2255,7 +2268,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:screen==='replay'?'stats':screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,historyAccount,selectedRun,historyListPosition,statsFilter,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
+      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,focusedNode,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
 }
@@ -2275,6 +2288,7 @@ function restoreView() {
     historyTab=Object.hasOwn(statsTabs,view.historyTab)?view.historyTab:'runs';
     historyAccount=typeof view.historyAccount==='string'?view.historyAccount:'';
     selectedRun=typeof view.selectedRun==='string'?view.selectedRun:null;
+    recapSeat=Number.isInteger(view.recapSeat)&&view.recapSeat>=0&&view.recapSeat<6?view.recapSeat:null;
     const position=view.historyListPosition;
     historyListPosition=Number.isFinite(position?.scroll)&&Number.isFinite(position?.top)?position:null;
     statsFilter=view.statsFilter??statsFilter;
@@ -2440,7 +2454,7 @@ function updateKeybind(name,key) {
 }
 
 function selectActiveHero(index) {
-  if (inRoom() || !state.party[index] || state.combat?.prompt) return;
+  if (inRoom() || !state.party[index] || state.combat?.prompt || localEndChoice) return;
   activeHero=index;
   selectedTask=null;
   selectedCard=null;
@@ -3013,6 +3027,27 @@ function apply(command) {
     });
     return gameRequests;
   }
+  let readyChoices;
+  if (localEndChoice&&command.type==='choose-effect') {
+    const plan=localEndChoice;
+    if (!Object.hasOwn(plan.values,command.option)) throw Error('Choose an available option.');
+    readyChoices={...plan.choices,[plan.heroic]:plan.values[command.option]};
+    localEndChoice=null;
+    command={type:'end'};
+  }
+  if (localEndChoice&&command.type==='cancel-card') {
+    localEndChoice=null;
+    return render();
+  }
+  if (localParty()&&command.type==='end'&&!isReady()&&canReady(state,activeHero,command)) {
+    const plan=planEndTurn(state,activeHero,readyChoices);
+    if (plan.prompt) {
+      localEndChoice=plan;
+      selectedCard=null;
+      return render();
+    }
+    readyChoices=plan.choices;
+  }
   checkpointRunClock();
   const before = state.phase;
   const jumping = command.type==='debug' && command.action==='jump-encounter';
@@ -3021,6 +3056,12 @@ function apply(command) {
   if (voting) {
     if (!canReady(state,activeHero,command)) throw Error('Finish your current choices before readying.');
     const next=readinessVote(localVotes,command,activeHero);
+    if (command.type==='end') {
+      next.endPlans={...localVotes.endPlans};
+      if (next.ready.includes(activeHero)) next.endPlans[activeHero]=readyChoices;
+      else delete next.endPlans[activeHero];
+      if (next.ready.length===state.party.length) command={type:'end',endPlans:next.endPlans};
+    }
     if (command.type==='travel') panel=null;
     if (next.ready.length<state.party.length) {
       localVotes=next.ready.length?next:{ready:[],travel:null};
@@ -3055,6 +3096,7 @@ function apply(command) {
   }
   presentEvents(previous,before!==state.phase||jumping||command.type==='cancel-card');
   if (before!==state.phase||previous.combat?.round!==state.combat?.round||jumping) {
+    localEndChoice=null;
     pingMode=false;
     activePing=null;
   }
@@ -3073,13 +3115,13 @@ function apply(command) {
 }
 function canCancelCard() {
   return screen==='run' && !panel && !spectating() && state?.phase==='combat' &&
-    (selectedCard!==null || Boolean(state.combat.prompt?.cancelable&&state.cardCheckpoint));
+    (selectedCard!==null || localEndChoice!==null || Boolean(state.combat.prompt?.cancelable&&state.cardCheckpoint));
 }
 function cancelCard() {
   if (!canCancelCard()) return;
   const cancelTargeting=selectedCard!==null;
   selectedCard = null;
-  if (state.combat.prompt&&!cancelTargeting) apply({type:'cancel-card'});
+  if ((state.combat.prompt||localEndChoice)&&!cancelTargeting) apply({type:'cancel-card'});
   else render();
 }
 function undo() {
@@ -3098,6 +3140,7 @@ function undo() {
   state = {...undoHistory.pop()};
   restoreBattleState(state);
   localVotes={ready:[],travel:null};
+  localEndChoice=null;
   state.elapsedMs = elapsedMs;
   recordDecision(previous,state,{type:'undo'},activeHero);
   clearPopup();
@@ -3140,6 +3183,7 @@ root.addEventListener('click', event => {
     if (act==='close-party-preview') return closePartyPreview(true);
     if (act.startsWith('online-')) return onlineClick(act,val);
     if (act === 'menu') {
+      localEndChoice=null;
       if (online.room) leaveRoomView();
       if (screen==='online') {
         online.invite='';
@@ -3169,7 +3213,13 @@ root.addEventListener('click', event => {
     if (act==='stats-run') {
       historyListPosition={scroll:window.scrollY,top:control.getBoundingClientRect().top};
       selectedRun=val;
+      recapSeat=null;
       return render({focusHeading:true});
+    }
+    if (act==='recap-seat') {
+      const run=selectedHistoryRun();
+      if (run?.detail&&(val==='party'||run.party[Number(val)])) recapSeat=val==='party'?null:Number(val);
+      return render();
     }
     if (act==='stats-all') {
       const id=selectedRun, position=historyListPosition;

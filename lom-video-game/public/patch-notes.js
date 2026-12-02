@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.119', notes:['Select a hero in the run recap for personal damage, DPS, fights, and card usage. Poison and Bleed credit the hero who applied them.','Co-op prepares end-of-turn choices when a hero clicks Ready and applies them when the party ends the turn. Online targeted activations and Tidecaller’s Ease wait for a private target before entering the stack.']},
   {version:'1.118', notes:['Attack previews show full damage after modifiers, even when it exceeds the target’s remaining HP.']},
   {version:'1.117', notes:['Push directions are chosen when the effect resolves. Queued Push previews show possible destinations and swaps.']},
   {version:'1.116', notes:['Hover or focus a queued Push to see where targets and swapped enemies will land, alongside other effects.','Arcane Brilliance stays highlighted until its double-play effect triggers each turn.']},
