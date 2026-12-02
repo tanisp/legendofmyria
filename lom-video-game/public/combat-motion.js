@@ -14,13 +14,17 @@ const clampedPoint = (x,y) => [
   Math.min(innerWidth-24,Math.max(24,x)),
   Math.min(innerHeight-35,Math.max(35,y))
 ];
+const intentionSelector = id => {
+  const [,source,offset]=id.split(':');
+  return `.intention-${CSS.escape(source)}-${offset}`;
+};
 
 export function captureCombatAnchors(events) {
   const positions = new Map();
   const ids = new Set(events.flatMap(event=>[event.from,event.to,event.art[0]?.impact?.rank,
     ...(event.art[0]?.results??[]).map(result=>result.anchor)]).filter(Boolean));
   for (const id of ids) {
-    const [zone, seat, offset] = id.split(':');
+    const [zone, seat] = id.split(':');
     if (zone==='rank') {
       const slots=[...document.querySelectorAll(`[data-motion-rank="${CSS.escape(seat)}"]`)]
         .map(slot=>slot.getBoundingClientRect()).filter(slot=>slot.width&&slot.height);
@@ -35,7 +39,7 @@ export function captureCombatAnchors(events) {
     const displayed = document.querySelector(`[data-act="view-pile"][data-val="draw:${seat}"]`);
     const actor = document.querySelector(`[data-event-anchor="hero:${seat}"]`);
     const selector = zone==='hero'||zone==='target' ? `[data-event-anchor="${CSS.escape(id)}"]`
-      : zone==='intention' ? `.intention-${CSS.escape(seat)}-${offset}`
+      : zone==='intention' ? intentionSelector(id)
       : zone==='intention-deck' ? '.intention-pile'
       : zone==='main' ? `[data-act="shared-deck"][data-val="${id}"]`
       : zone==='curse' ? '.curse-tracker'
@@ -73,14 +77,31 @@ let layer;
 let outro;
 let resultVeil;
 let campfireRest;
-let availableAt=0;
 let timelineEndAt=0;
-let turnBannerUntil=0;
 let enemySequenceUntil=0;
-export const enemyPlaybackRemaining=()=>Math.max(0,enemySequenceUntil-performance.now());
+let turnSequenceUntil=0;
+export const turnPlaybackRemaining=()=>Math.max(0,turnSequenceUntil-performance.now());
+export const combatPlaybackRemaining=()=>Math.max(0,timelineEndAt-performance.now());
 const staged=new Set();
+const intentionStages=new Map();
+const stagedIntentions=new Set();
 const stagedHP=new Map();
 const stagedSummons=new Set();
+export function syncIntentionPresentation() {
+  for (const node of stagedIntentions) node.classList.remove('motion-arriving');
+  stagedIntentions.clear();
+  const now=performance.now();
+  for (const [id,until] of intentionStages) {
+    if (until<=now) {
+      intentionStages.delete(id);
+      continue;
+    }
+    for (const node of document.querySelectorAll(intentionSelector(id))) {
+      node.classList.add('motion-arriving');
+      stagedIntentions.add(node);
+    }
+  }
+}
 function paintMotionHealth(value,text) {
   value.textContent=text;
   const tray=value.closest('.hero-mat')?.querySelector('img');
@@ -94,6 +115,8 @@ function paintMotionHealth(value,text) {
 export function stopCombatMotion() {
   for (const element of staged) element.classList.remove('motion-arriving');
   staged.clear();
+  intentionStages.clear();
+  syncIntentionPresentation();
   for (const [node,value] of stagedHP) paintMotionHealth(node,value);
   stagedHP.clear();
   for (const animation of stagedSummons) animation.cancel();
@@ -110,10 +133,9 @@ export function stopCombatMotion() {
   resultVeil=null;
   layer?.remove();
   layer=null;
-  availableAt=0;
   timelineEndAt=0;
-  turnBannerUntil=0;
   enemySequenceUntil=0;
+  turnSequenceUntil=0;
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0) {
@@ -124,12 +146,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
     document.body.append(layer);
   }
   const now=performance.now();
-  let delay=Math.max(minimumDelay,Math.min(400,(availableAt-now)/motionScale),
-    (Math.max(turnBannerUntil,enemySequenceUntil)-now)/motionScale);
+  let delay=Math.max(minimumDelay,(timelineEndAt-now)/motionScale);
   let endsAt=delay;
   let enemyFocus;
   let serialEnemy=enemySequenceUntil>now;
   let containedEnemySequence=serialEnemy;
+  let containedTurnSequence=turnSequenceUntil>now;
   const center = [innerWidth*.5,innerHeight*.45];
 
   function finishEnemyFocus() {
@@ -173,6 +195,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       delay=Math.max(delay,endsAt,(timelineEndAt-now)/motionScale);
       const {team,round}=art[0];
       serialEnemy=team==='enemy';
+      containedTurnSequence=true;
       containedEnemySequence ||= serialEnemy;
       const banner=document.createElement('div');
       banner.className='motion-turn-banner '+team;
@@ -186,7 +209,6 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       animation.finished.then(()=>banner.remove(),()=>banner.remove());
       delay+=duration+(serialEnemy?250:0);
       endsAt=delay;
-      turnBannerUntil=now+motionTime(delay);
       continue;
     }
     if (mode==='enemy-step') {
@@ -309,12 +331,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       delay+=140;
     } else if (mode==='deal'||mode==='reward-deal') {
       const destination=end?.element;
-      if (destination) {
+      const intention=to?.startsWith('intention:');
+      if (intention) intentionStages.set(to,now+motionTime(delay+300));
+      else if (destination) {
         staged.add(destination);
         destination.classList.add('motion-arriving');
       }
       const width=destination?end.box.width:undefined;
       const finish=()=>{
+        if (intention) return syncIntentionPresentation();
         if (!destination) return;
         destination.classList.remove('motion-arriving');
         staged.delete(destination);
@@ -360,6 +385,26 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       delay+=145;
     } else if (mode==='attack') {
       if (!end||!art[0]) continue;
+      if (from?.startsWith('intention:')) {
+        const arrival=intentionStages.get(from);
+        const showAfter=Number.isFinite(arrival)?Math.max(0,(arrival-now)/motionScale):0;
+        intentionStages.set(from,Infinity);
+        if (start?.element&&delay>showAfter) {
+          const hold=document.createElement('div');
+          hold.className='motion-intention-hold';
+          const {left,top,width,height}=start.box;
+          Object.assign(hold.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+          const card=document.createElement('img');
+          card.src=path(art[0].image);
+          card.alt='';
+          hold.append(card);
+          const damage=start.element.querySelector('small');
+          if (damage) hold.append(damage.cloneNode(true));
+          layer.append(hold);
+          const wait=animateMotion(hold,[{opacity:1},{opacity:1}],{duration:delay-showAfter,delay:showAfter});
+          wait.finished.then(()=>hold.remove(),()=>hold.remove());
+        }
+      }
       animate(art[0],[frame(a,'scale(1)',0,0),frame(a,'scale(1)',1,.06),frame(b,'scale(1.08)',1,.86),
         frame(b,'scale(.8)',0,1)],365,delay,'strike',start?.box.width);
       delay+=365;
@@ -375,9 +420,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
     }
   }
   finishEnemyFocus();
-  availableAt=now+motionTime(delay);
   timelineEndAt=Math.max(timelineEndAt,now+motionTime(endsAt));
   enemySequenceUntil=containedEnemySequence?now+motionTime(endsAt):0;
+  turnSequenceUntil=containedTurnSequence?now+motionTime(endsAt):0;
+  syncIntentionPresentation();
   return endsAt;
 }
 

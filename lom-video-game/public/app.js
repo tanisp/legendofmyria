@@ -1,9 +1,9 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, enemyPlaybackRemaining } from './combat-motion.js?v=1.136';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, syncIntentionPresentation } from './combat-motion.js?v=1.138';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.137';
+import { patchNotes } from './patch-notes.js?v=1.138';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -57,8 +57,8 @@ const isReady=(index=activeHero)=>votes().ready.includes(index);
 const cooperative=()=>state.party.length>1||inRoom();
 const localParty=()=>state.party.length>1&&!inRoom();
 const usesReady=command=>cooperative()&&!(localParty()&&command.type==='travel');
-const waitingOnChoice = () => Number.isInteger(state.combat?.waitingFor);
-const combatActionsBlocked = () => !heroTurnOpen(state)||Boolean(!inRoom()&&(state.combat?.prompt||localEndChoice));
+const waitingOnChoice = () => !combatPresentationPending()&&Number.isInteger(state.combat?.waitingFor);
+const combatActionsBlocked = () => turnPresentationPending()||!heroTurnOpen(state)||Boolean(!inRoom()&&(state.combat?.prompt||localEndChoice));
 function combatPlanningState() {
   return inRoom()&&state.combat?.prompt?{...state,combat:{...state.combat,prompt:null}}:state;
 }
@@ -155,6 +155,7 @@ const visualQueue = [];
 let visualTimer;
 let boardEvents=[];
 let pendingCombatMotion=null;
+let combatPresentationTimer;
 let pendingRewardDeal=false;
 let pendingBattleIntro=false;
 let pendingCampfireRest=null;
@@ -571,7 +572,7 @@ function stageOnlineCard(command) {
 }
 
 function sharedActionStack() {
-  if (!heroTurnOpen(state)) return '';
+  if (!heroTurnOpen(state)||turnPresentationPending()) return '';
   const {active,queued=[]}=online.room.stack??{};
   const pending=pendingStackCards().filter(entry=>!queued.some(item=>item.cardKey===entry.cardKey));
   if (!active&&!queued.length&&!pending.length) return '';
@@ -634,7 +635,7 @@ function top() {
     </div>
     <div class="top-reference">${toolbarButton('reference','reference','Player Reference')}</div>
     ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">${elapsedRunTime()}</span>`:''}
-  </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt))}
+  </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt)||turnPresentationPending())}
     ${inRoom()?sharedActionStack():''}</div>`:''}</header>`;
 }
 function visibleCombatHand(index,choices=null) {
@@ -659,7 +660,7 @@ function partyPills(current=activeHero,locked=false) {
       (state.party.length===1?'Local player':`Local player ${index+1}`);
     const mentor=state.party.length<=2 ? (player?.mentor??hero.heroic?.[1]?.id) : null;
     const mentorName=mentor&&heroes[mentor]?.name;
-    const choosing=state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
+    const choosing=combatPresentationPending()?null:state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
     const status=state.phase==='combat'?
       (choosing===index?' · Choosing':isReady(index)?' · Ready':room&&!exhausted?' · Playing':''):
@@ -851,8 +852,18 @@ function visibleEvents() {
 }
 
 const featuredEvents = new Set(['transform','relic','outcome']);
-const includesEnemyPlayback=events=>events.some(event=>event.mode==='enemy-step'||
-  event.mode==='turn-banner'&&event.art[0]?.team==='enemy');
+const turnPresentationPending=()=>Boolean(turnPlaybackRemaining()||pendingCombatMotion?.events.some(event=>event.mode==='turn-banner'));
+const combatPresentationPending=()=>Boolean(pendingCombatMotion||combatPlaybackRemaining());
+function scheduleCombatPresentation() {
+  clearTimeout(combatPresentationTimer);
+  if (screen!=='run'||state?.phase!=='combat') return;
+  const wait=combatPlaybackRemaining();
+  if (wait>0&&(turnPresentationPending()||state.combat.prompt||localEndChoice||
+    Number.isInteger(state.combat.waitingFor)||online.room?.resolvingEffect)) {
+    combatPresentationTimer=setTimeout(()=>render(),Math.ceil(wait)+1);
+  }
+}
+
 function presentEvents(previous, reset=false) {
   if (reset) clearPopup();
   if (state.phase==='rewards'&&!state.reward.locked) {
@@ -888,7 +899,7 @@ function presentEvents(previous, reset=false) {
   }
   if (pendingBattleResult) return;
   const events=visibleEvents().filter(event=>event.id>(previous?.visualSerial??0)&&event.phase===state.phase);
-  if ((pendingCombatMotion&&includesEnemyPlayback(unseen))||enemyPlaybackRemaining()) {
+  if (turnPresentationPending()) {
     if (popupEvent) visualQueue.unshift(popupEvent);
     visualQueue.push(...events.filter(event=>featuredEvents.has(event.kind)));
     clearTimeout(visualTimer);
@@ -933,7 +944,7 @@ function popupMarkup() {
 }
 
 function advanceVisual() {
-  const wait=enemyPlaybackRemaining();
+  const wait=turnPlaybackRemaining();
   if (wait>0) {
     clearTimeout(visualTimer);
     visualTimer=setTimeout(advanceVisual,wait);
@@ -1397,14 +1408,15 @@ function positionSharedEffect() {
 
 function battlefield() {
   const readOnly=spectating();
-  const battle = readOnly?{...state.combat,prompt:null}:localEndChoice?
+  const presenting=combatPresentationPending();
+  const battle = readOnly||presenting?{...state.combat,prompt:null}:localEndChoice?
     {...state.combat,prompt:localEndChoice.prompt,contexts:{ready:localEndChoice.context},planId:'local-ready'}:state.combat;
-  syncHandSelection(battle.prompt);
+  syncHandSelection(presenting?localEndChoice?.prompt??state.combat.prompt:battle.prompt);
   const handOptions = handEffectOptions(battle);
   const boardOptions = boardEffectOptions(battle);
   const {heroes:heroTargets,enemies:enemyTargets} = boardOptions;
   const boardOnly = battle.prompt && heroTargets.size+enemyTargets.size===battle.prompt.choices.length;
-  const publicEffect=inRoom()?online.room.resolvingEffect:null;
+  const publicEffect=inRoom()&&!presenting?online.room.resolvingEffect:null;
   const resolvingEffect=publicEffect?{...publicEffect,performer:publicEffect.chooser??publicEffect.seat}:null;
   const anchoredEffect=resolvingEffect&&state.party[resolvingEffect.performer];
   const targetPrompt = boardOnly && selectedCard===null && (!resolvingEffect||battle.planId) && escape(battle.prompt.label);
@@ -1449,7 +1461,7 @@ function battlefield() {
           </div>
         </div>
         <div class="hand-actions">
-          ${!readOnly&&(online.room?.queuedActions||waitingOnChoice())?`<span class="queue-status" role="status">${online.room?.queuedActions?
+          ${!readOnly&&!presenting&&(online.room?.queuedActions||waitingOnChoice())?`<span class="queue-status" role="status">${online.room?.queuedActions?
             `${online.room.queuedActions} queued`:`${heroes[state.party[battle.waitingFor].id].name} is choosing`}</span>`:''}
           ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
             button('Spend Move','hallway',{disabled:actionsBlocked,label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}
@@ -2219,7 +2231,8 @@ function render(options = {}) {
     const {events,before}=pendingCombatMotion;
     pendingCombatMotion=null;
     transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,pendingBattleIntro?introDelay+520:0);
-  }
+  } else syncIntentionPresentation();
+  scheduleCombatPresentation();
   if (!popupEvent&&visualQueue.length) advanceVisual();
   if (pendingBattleIntro) {
     pendingBattleIntro=false;

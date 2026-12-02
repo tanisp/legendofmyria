@@ -774,11 +774,16 @@ body:has(.combat-viewport) { overflow:hidden; }
   position:absolute; right:0; bottom:0; min-width:1.2em; padding:0 .14em; border-radius:3px;
   background:#3c2019; color:#fff4dd; font-size:clamp(.48rem,1.1cqw,1rem); font-weight:800;
 }
-.location-intentions { position:absolute; right:2%; bottom:2%; height:46%; }
+.location-intentions { position:absolute; left:calc(100% + 2px); bottom:-8%; height:46%; }
 .combat-board-cell .location-intentions .intention-card { width:auto; height:100%; }
 .combat-board-cell .location-intentions .intention-card img { display:block; width:auto; height:100%; }
 .combat-board-cell .location-intentions .intention-card small { font-size:clamp(.46rem,.8cqw,.72rem); }
-.board-location:has(.location-intentions) .health { left:2%; right:auto; }
+.motion-intention-hold { position:absolute; opacity:0; }
+.motion-intention-hold img { display:block; width:100%; height:100%; border-radius:var(--card-radius); }
+.motion-intention-hold small {
+  position:absolute; right:0; bottom:0; padding:0 .14em; border-radius:3px;
+  background:#3c2019; color:#fff4dd; font-size:clamp(.48rem,1.1vw,1rem); font-weight:800;
+}
 .combat-board-cell .mat-tokens .chip img { width:clamp(8px,1cqw,17px); height:auto; }
 .combat-board-cell .mat-tokens .chip { line-height:1; padding:1px 2px; }
 
