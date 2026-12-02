@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.116', notes:['Hover or focus a queued Push to see where targets and swapped enemies will land, alongside other effects.','Arcane Brilliance stays highlighted until its double-play effect triggers each turn.']},
   {version:'1.115', notes:['Lightbringer’s Zeal skips the prompt when nobody in range needs healing, heals the only eligible hero automatically, and offers a choice when several eligible heroes are injured.']},
   {version:'1.114', notes:['The unused campfire is highlighted on the map. If you save it for the Zenith, it automatically heals the party before combat and shows each hero’s healing.','X-cost abilities spend all floating Energy. With none floating, choose an amount starting at 0.']},
   {version:'1.113', notes:['Eligible discard and loss cards highlight on hover. The final selection confirms the choice automatically.','Hover previews enlarge small cards in deck previews and the Adventure Log to at least normal card width when space allows.','Enemy attacks send the Intention card flying toward the targeted hero.','Post-combat Rewards shows the Party Region Bonus and its Virtue artwork.']},

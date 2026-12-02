@@ -1935,6 +1935,32 @@ test('a lone enemy is selected automatically for effects and cannot be pushed',(
   assert.equal(state.combat.enemies[0].slot,0);
 });
 
+test('a planned Push previews both sides of an enemy swap and retains token changes',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const [front,back]=state.combat.enemies;
+  const key=state.nextKey++;
+  state.combat.heroes[0].hand.push({id:'TC08',key});
+  const command={type:'play',hero:0,key,target:front.id};
+  let plan=dispatch(state,command);
+  const choose=option=>{
+    const command={type:'choose-effect',option};
+    const answer={signature:effectChoiceSignature(plan.combat.prompt),command};
+    plan=dispatch(plan,command);
+    return answer;
+  };
+  const towardLong=plan.combat.prompt.choices.findIndex(([label])=>label==='Toward Long');
+  const move=choose(towardLong);
+  const skip=choose(plan.combat.prompt.choices.findIndex(([label])=>label==='Skip'));
+  assert.equal(plan.combat.prompt,null);
+  const {changes}=forecastCard(state,command,[move,skip],undefined,true);
+  const pushed=changes.find(change=>change.id==='target:'+front.id);
+  const swapped=changes.find(change=>change.id==='target:'+back.id);
+  assert.deepEqual(pushed.pushMoves,[{from:front.slot,to:back.slot,possible:false}]);
+  assert.deepEqual(swapped.pushMoves,[{from:back.slot,to:front.slot,possible:false}]);
+  assert.ok(pushed.tokens.some(token=>token.id==='vulnerable'));
+  assert.equal(state.combat.enemies[0].slot,0);
+});
+
 test('Push can move a Location alongside a lone enemy, and rank effects follow it',()=>{
   let state=encounterFixture('thetwins','BGL2');
   const [front,back]=state.combat.enemies;

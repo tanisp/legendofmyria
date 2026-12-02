@@ -496,6 +496,7 @@ function pushEnemy(state,id,direction) {
     const location=state.combat.location, slot=location.slot+2*direction;
     if (!(location.hp>0)||slot<0||slot>4) return false;
     location.slot=slot;
+    forecasts.get(state)?.pushed.add(location);
     const name=locations[state.node.location].name;
     note(state,`${name} moved to ${ranges[slot/2]}.`);
     visual(state,`${name} moved to ${ranges[slot/2]}`,[actorArt(state,location)],'action','target:location');
@@ -514,6 +515,9 @@ function pushEnemy(state,id,direction) {
     if(to<0||to+width(target)>6)return false;
     target.slot=to;
   }
+  const pushed=forecasts.get(state)?.pushed;
+  pushed?.add(target);
+  if (swaps) pushed?.add(other);
   enemyRules.onMove(state,target,old);
   if (other) enemyRules.onMove(state,other,former);
   const slotName=slot=>`${ranges[Math.floor(slot/2)]} ${slot%2+1}`;
@@ -1414,7 +1418,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const outcomes=[];
   function simulate(icons,weight) {
     const simulated=structuredClone(withoutReplay(state));
-    const forecast={icons,planChoices,checkIndex:0,damage:new Map(),hits:new Map(),pushes:new Map(),activations:[]};
+    const forecast={icons,planChoices,checkIndex:0,damage:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),activations:[]};
     forecasts.set(simulated,forecast);
     restoreBattleState(simulated);
     const battle=simulated.combat;
@@ -1444,11 +1448,13 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
       const {actor,damageTarget}=read(simulated);
       const damage=forecast.damage.get(damageTarget);
       const transformed=actor.kind!==before.kind?foeName(simulated,actor):undefined;
+      const pendingPush=simulated.combat?.prompt?.choices.find(([,step])=>step?.[0]==='do-push'&&step[1]===actor.id);
       return {
         actor,damage,weight,transformed,hit:forecast.hits.get(damageTarget),
         healing:transformed?0:Math.max(0,damageTarget.hp-oldHP+(damage??0)),
         defeated:oldHP>0&&damageTarget.hp===0,
-        push:forecast.pushes.get(actor)??0
+        push:forecast.pushes.get(actor)??pendingPush?.[1][3]??0,
+        destination:forecast.pushed.has(actor)&&actor.slot!==before.slot&&damageTarget.hp!==0?actor.slot:null
       };
     });
     const tokenIds=new Set(results.flatMap(({actor})=>Object.keys(actor.tokens)).concat(Object.keys(before.tokens),'focus','mana'));
@@ -1466,11 +1472,14 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     const chance=attacks?Number(results.reduce((sum,result)=>sum+(result.hit?result.weight:0),0).toFixed(10)):undefined;
     const healing=Math.max(...results.map(result=>result.healing));
     const push=Math.max(...results.map(result=>result.push));
+    const destinations=[...new Set(results.flatMap(({destination})=>destination===null?[]:[destination]))];
+    const pushMoves=destinations.map(to=>({from:before.slot,to,possible:results.some(result=>result.destination!==to)}));
     const defeated=results.every(result=>result.defeated);
     const mayDefeat=!defeated&&results.some(result=>result.defeated);
     const transformed=results.find(result=>result.transformed)?.transformed;
-    if (damage!==undefined||healing||tokens.length||defeated||mayDefeat||transformed||push) {
-      changes.push({id,name,damage,minDamage,chance,healing,tokens,defeated,mayDefeat,target,transformed,push});
+    if (damage!==undefined||healing||tokens.length||defeated||mayDefeat||transformed||push||pushMoves.length) {
+      changes.push({id,name,damage,minDamage,chance,healing,tokens,defeated,mayDefeat,target,transformed,push,
+        ...(pushMoves.length?{pushMoves}:{})});
     }
   }
   for (const foe of [...state.combat.enemies,state.combat.location]) {
