@@ -751,7 +751,6 @@ body:has(.combat-viewport) { overflow:hidden; }
   background:#1b1e2373; border:1px solid var(--line); border-radius:8px;
 }
 .combat-board-fit { flex:1; min-height:0; min-width:0; container-type:size; display:grid; place-items:center; }
-.mobile-intentions { display:none; }
 .combat-board-cell .tabletop-scroll {
   width:min(100%, calc((100cqh - 2px) * 10 / 3)); overflow:visible;
 }
@@ -899,16 +898,8 @@ body:has(.combat-viewport) { overflow:hidden; }
     grid-template-columns:repeat(auto-fill,minmax(min(100%,74px),1fr)); grid-auto-rows:minmax(99px,1fr);
   }
   .small-hand .energy-area .resource-cards:not(:has(.spent-stack)) .resource-stack { width:100%; min-width:0; }
-  .combat-board-cell .enemy-piece .board-intentions, .combat-board-cell .location-intentions { display:none; }
-  .mobile-intentions {
-    display:flex; align-items:center; gap:.4rem; padding:2px .35rem;
-    flex:none; min-width:0; height:clamp(44px,8dvh,72px); overflow:auto; scrollbar-width:thin;
-  }
-  .mobile-intention-group { display:flex; flex:none; gap:2px; height:100%; padding-right:.35rem; border-right:1px solid var(--line); }
-  .mobile-intention-group .art-button { width:clamp(34px,9vw,52px); }
-  .mobile-intention-group .board-intentions { align-items:center; gap:2px; }
-  .mobile-intention-group .intention-card img { height:clamp(32px,6dvh,54px); width:auto; }
-  .mobile-intention-group .intention-card small { font-size:.65rem; }
+  .combat-board-cell .board-intentions { gap:1px; }
+  .board-intentions .intention-card small { font-size:clamp(.4rem,1.8cqw,.6rem); }
 
 }
 @media (max-height:520px) {
@@ -1486,6 +1477,20 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-use-grid > span { max-width:100%; }
 .stats-screen > .run-recap { background:var(--panel); }
 
+/* The printed pair rows leave the center of the board clear for dropping a pair. */
+.board-reward[data-drag-reward] { cursor:grab; touch-action:none; }
+.reward-drop {
+  position:absolute; z-index:6; inset:43% 2% auto; block-size:14.5%;
+  display:grid; place-items:center; padding:.2rem .5rem;
+  border:2px dashed var(--accent-light); border-radius:6px; background:var(--surface-dark);
+  color:var(--ink); font-size:clamp(.69rem,1.4vw,.96rem); box-shadow:0 4px 16px #0009;
+}
+.reward-drop[hidden] { display:none; }
+.reward-drop.board-drop-hover { background:var(--control-active); border-style:solid; }
+.reward-drop.board-drop-legal::after { content:none; }
+.dragged-reward { display:flex; align-items:center; justify-content:center; gap:.18rem; }
+.dragged-reward img { width:calc(50% - .1rem); border-radius:var(--card-radius); }
+
 .teammate-view {
   flex:none; align-self:center; margin-left:auto; padding:.2rem .38rem; border-radius:4px;
   color:var(--accent-light); background:var(--surface-dark); font-size:clamp(.6rem,1vw,.79rem); white-space:nowrap;
@@ -1658,8 +1663,7 @@ html.no-motion .shared-cursor { transition:none; }
   max-width:max(7px,calc(var(--token-column-width) * .6 - 4px));
   margin-inline-end:1px;
 }
-.board-intentions .intention-threat > img,
-.mobile-intention-group .intention-threat > img {
+.board-intentions .intention-threat > img {
   outline:2px solid var(--accent-light); outline-offset:-2px; box-shadow:0 0 7px var(--accent-light);
 }
 .sized-card-gallery, #party-preview.sized-card-gallery {

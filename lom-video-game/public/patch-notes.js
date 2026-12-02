@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.152', notes:['On touch screens, tap a card face to preview it. Rewards pairs are selected by dragging them to the center. Intention cards appear beside their enemies on mobile.']},
   {version:'1.151', notes:['Confirm Ranks now uses the same bottom-right footer as the Rewards proceed buttons.','The title sits directly above the Starting Ranks board, which sits higher when the screen has room.']},
   {version:'1.150', notes:['Starting Ranks has a hero-specific title and a frame fitted to the board. Choose positions on the board and confirm from the heading.']},
   {version:'1.149', notes:['On mobile, Virtues appear in a row above the decks during Rewards resolution.']},
