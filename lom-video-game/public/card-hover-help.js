@@ -31,6 +31,8 @@ const notes={
   push:['Push','Move the target as indicated. Enemies swap with adjacent enemies.',glyph('%','#e49040')],
   refresh:['Refresh','Turn a spent card upright. Apply any effect that triggers on refresh.',glyph('}','#e0b83f')],
   activate:['Activate','Turn the ready card sideways and resolve its activation effect.',glyph('{','#fff47b')],
+  upgrade:['Upgrade','Flip this Heroic Energy to its upgraded side.',image('Tag_Upgradeable')],
+  'negative-tokens':['Negative Tokens','Blind, Weak, Vulnerable, Poison, and Bleed count as negative tokens.'],
   'add-energy':['Add Energy','Add 1 floating Energy. It stays available until spent or cleared at cleanup.',image('Energy_Gem')],
   'optional-hp':['Optional HP cost','Choose whether to pay the HP cost before resolving the effect.'],
   consume_mark:['Consume Mark','Remove 1 Mark from the target.',image('Mark_Consume')],
@@ -108,12 +110,29 @@ for (const [id,card] of Object.entries(cards)) {
   else face(card.face,help);
 }
 
-for (const hero of Object.values(heroes)) {
-  const uses=new Map();
-  addNote(uses,'activate');
-  addNote(uses,'add-energy');
+// Spell out the symbols printed in each passive, including differences on the upgraded face.
+const heroicPassiveNotes={
+  reaver:['lose'],
+  shifter:['draw'],
+  tidecaller:[['push',2],'damage'],
+  spellslinger:['upgrade'],
+  adept:['sustain','focus','mana'],
+  crow:['draw','negative-tokens'],
+  pathfinder:['upgrade'],
+  lightbringer:['heal']
+};
+const upgradedPassiveNotes={spellslinger:['draw'],pathfinder:['draw']};
+for (const [id,hero] of Object.entries(heroes)) {
   for (const upgraded of [false,true]) {
-    const passive=entry('Heroic Passive',upgraded?'Use the upgraded passive printed on the card.':hero.passive);
+    const passive=entry('Heroic Passive','An ability that is always active and ongoing.');
+    const uses=new Map();
+    const printed=upgraded&&upgradedPassiveNotes[id]?upgradedPassiveNotes[id]:heroicPassiveNotes[id];
+    for (const note of printed) {
+      if (Array.isArray(note)) addNote(uses,...note);
+      else addNote(uses,note);
+    }
+    addNote(uses,'activate');
+    addNote(uses,'add-energy');
     const right=[passive,...uses.values()];
     if (upgraded) right.push(entry('Downgrade','Flip to the basic side to add 1 floating Energy.'));
     face(hero.face+Number(upgraded),{right});

@@ -3,8 +3,8 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.128';
-import { cardHoverHelp } from './card-hover-help.js?v=1.128';
+import { patchNotes } from './patch-notes.js?v=1.129';
+import { cardHoverHelp } from './card-hover-help.js?v=1.129';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -2731,13 +2731,13 @@ function hoverHelpMarkup(help) {
   return `${boxes(help.left,'ranks')}${boxes(help.right,'effects')}${boxes(help.below,'below')}`;
 }
 
-function showHoverCard(card,control,{magnification,draft,minimumWidth}) {
+function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp}) {
   const {left,top,width,height}=card.getBoundingClientRect();
   if (!width||!height||!card.naturalWidth) return;
   const ratio=card.naturalWidth/card.naturalHeight;
   const baseWidth=draft?width:Math.min(card.offsetWidth,card.offsetHeight*ratio);
   const minimum=minimumWidth??Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-min-width'));
-  const help=cardHoverHelp(card.getAttribute('src'));
+  const help=showHelp?cardHoverHelp(card.getAttribute('src')):null;
   const inset=8,gap=10;
   const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const compact=innerWidth<740;
@@ -2807,7 +2807,7 @@ root.addEventListener('pointerover',event=>{
   cardHoverTimer=setTimeout(()=>{
     if (anchor.isConnected&&anchor.matches(':hover')&&!activeDrag&&!root.querySelector('#card-preview:popover-open')) {
       showHoverCard(card,control,{draft:draftHover,magnification:draftHover?rewardHoverScale:menuPreview?menuHoverScale:2,
-        minimumWidth:draftHover?0:menuPreview?240:undefined});
+        minimumWidth:draftHover?0:menuPreview?240:undefined,showHelp:!menuPreview});
     }
   },delay);
 });

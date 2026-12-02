@@ -26,3 +26,13 @@ test('hover help resolves standalone assets and versioned Energy faces', () => {
   assert.ok(cardHoverHelp('/assets/face/310').right.some(note=>note.title==='Downgrade'));
   assert.equal(cardHoverHelp('/assets/back/main'),undefined);
 });
+
+test('Heroic Energy explains the symbols printed on each side of the passive', () => {
+  const notes = face => cardHoverHelp(faceURL(face)).right.map(note=>note.title);
+  assert.equal(cardHoverHelp(faceURL(305)).right[0].rule,'An ability that is always active and ongoing.');
+  assert.ok(notes(305).includes('Lose'));
+  assert.deepEqual(notes(310).slice(1,3),['Push 2','Deal damage']);
+  assert.ok(notes(311).includes('Upgrade'));
+  assert.ok(notes(312).includes('Draw')&&!notes(312).includes('Upgrade'));
+  assert.deepEqual(notes(313).slice(1,4),['Sustain','Focus','Mana']);
+});

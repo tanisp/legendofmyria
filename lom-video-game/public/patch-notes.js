@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.129', notes:['Heroic Energy hover help explains the passive and its printed actions and tokens. Submenu hover previews show the enlarged artwork without help boxes.']},
   {version:'1.128', notes:['Card subtypes sit below ranks and range. Hover previews use the name printed on the artwork.','Fast preview opens after 0.1 seconds in Rewards and submenus. Rewards cards grow to double size, and submenu previews grow by at least half as much when space allows.']},
   {version:'1.127', notes:['Hover help fades in after the card grows. Ranks and range appear on the left, actions and tokens on the right, and Virtue rules below their card.']},
   {version:'1.126', notes:['Card hover previews no longer show a separate name tooltip.']},
