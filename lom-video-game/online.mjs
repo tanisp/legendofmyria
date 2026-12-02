@@ -130,6 +130,10 @@ function queueAutomaticEase(room) {
   state.combat.pendingEase=state.combat.pendingEase.filter(({key,hero})=>{
     if (easeQueued(room,key)) return true;
     const {targets}=tidecallerEaseChoice(state,hero,key);
+    if (targets.length&&room.ready.includes(hero)) {
+      room.ready=room.ready.filter(seat=>seat!==hero);
+      delete room.readyChoices?.[hero];
+    }
     if (targets.length===1) {
       const input={type:easeType,key,target:targets[0][1][2]};
       (room.actionQueue??=[]).push({seat:hero,input,face:actionFace(state,hero,input),context:actionStage(state),eligibleAt:Date.now()+stackDelayMs});
@@ -640,7 +644,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     if (input?.plan) {
       const plan=currentSelection(room,seat);
       check(plan?.id===input.plan&&sameStage(state,plan.stage)&&promptActions.has(input.type),409,'That card selection has changed.');
-      delete room.selectionPlans[seat];
+      delete room.selectionPlans?.[seat];
       if (input.type==='cancel-card') return;
       const {option,options}=input;
       if (plan.input.type===easeType) {

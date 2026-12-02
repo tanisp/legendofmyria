@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.120', notes:['Tidecaller’s Ease can be the first private choice in a co-op room. If another hero triggers it for a readied teammate, that teammate can choose the target before readying again.']},
   {version:'1.119', notes:['Select a hero in the run recap for personal damage, DPS, fights, and card usage. Poison and Bleed credit the hero who applied them.','Co-op prepares end-of-turn choices when a hero clicks Ready and applies them when the party ends the turn. Online targeted activations and Tidecaller’s Ease wait for a private target before entering the stack.']},
   {version:'1.118', notes:['Attack previews show full damage after modifiers, even when it exceeds the target’s remaining HP.']},
   {version:'1.117', notes:['Push directions are chosen when the effect resolves. Queued Push previews show possible destinations and swaps.']},
