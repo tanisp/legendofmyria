@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.149';
+import { patchNotes } from './patch-notes.js?v=1.150';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -639,7 +639,7 @@ function top() {
       <p>${regions[encounter.region].name} · <span data-battle-turn>${turnLabel(visibleTurn)}</span></p></div>`:
       reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
         <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':reward.picks[0].length===4?'Select two top pairs and two bottom pairs.':'Select one top pair and one bottom pair.'}</p></div>`:
-      formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
+      formation?'<span class="top-context">Starting Ranks</span>':
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
       screen==='replay'?'<span class="top-context">Replay</span>':screen==='stats'?'':`<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
     <div class="top-controls" data-combat-scroll="top-controls">
@@ -750,10 +750,12 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
     const incoming=threats?.[slot];
     const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,move:{hero:viewer,slot}})[slot]:null;
     const canMove=battle&&canMoveHero(combatPlanningState(),activeHero,slot);
+    const canSetRank=formation&&!spectating()&&index!==activeHero;
     const canDrag=hero&&(!inRoom()||index===activeHero)&&(formation||battle&&slots.some((_,dest)=>canMoveHero(combatPlanningState(),index,dest)));
     return `<div ${battle||formation?`data-hero-slot="${slot}"`:''} ${battle?`data-motion-rank="${rank}" data-ping="rank:${slot}" data-ping-name="${escape(name)}"`:''}
       ${hero?`data-event-anchor="hero:${index}"`:''}
       class="board-piece board-hero ${side!==null?'split-hero-slot':''} ${side===1?'rear-hero-slot':''} ${incoming?.attacks?'board-threat':''}" style="${point(heroRank(rank,side))}" aria-label="${name} hero slot">
+      ${canSetRank?button('','formation-rank',{value:slot,css:'formation-slot-target',label:`Move ${heroes[state.party[activeHero].id].name} to ${name}`}):''}
       ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${canDrag?'data-drag-hero':''}
         data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?'Exhausted':hero.hp+' HP'}"
         ${effect?'':`aria-pressed="${index===activeHero}"`}>
@@ -1122,18 +1124,15 @@ function rewardScreen() {
 }
 
 function formationScreen() {
-  const hero = state.party[displayedHero()];
-  const slots = heroSlots(state.party.length);
-  const position=heroSlot(state.party,hero);
+  const name=escape(heroes[state.party[displayedHero()].id].name);
+  const title=spectating()?`Starting rank for ${name}`:`Drag ${name} to your desired starting rank.`;
   return `<main class="shell formation">
-    <section class="combat-board-cell" data-card-play-zone>
-      <div class="combat-board-fit">${tabletop('Battlefield starting ranks','formation','./art/boards/battlefield.jpg',heroPieces())}</div>
-    </section>
-    <div class="formation-actions">
-      <div class="formation-ranks" aria-label="Starting slot for ${heroes[hero.id].name}">${slots.map((_,slot)=>button(heroSlotLabel(slots,slot),'formation-rank',{
-        value:slot,pressed:slot===position,disabled:slot===position
-      })).join('')}</div>
-      ${proceedButton('Confirm Ranks '+more,'confirm-formation',{type:'confirm-formation'})}
+    <header class="formation-heading">
+      <h1 tabindex="-1">${title}</h1>
+      ${spectating()?'':proceedButton('Confirm Ranks '+more,'confirm-formation',{type:'confirm-formation'})}
+    </header>
+    <div class="formation-board" data-card-play-zone>
+      ${tabletop('Battlefield starting ranks','formation','./art/boards/battlefield.jpg',heroPieces())}
     </div>
   </main>`;
 }
