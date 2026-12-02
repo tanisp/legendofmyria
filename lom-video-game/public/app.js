@@ -3,13 +3,13 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.145';
+import { patchNotes } from './patch-notes.js?v=1.146';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
 import { replayView } from './replay-view.js?v=1.103';
-import { playerReference } from './player-reference.js?v=1.143';
+import { playerReference } from './player-reference.js?v=1.146';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=1.119';
 import { debugPile } from './debug-rules.js?v=1.69';
@@ -134,7 +134,6 @@ let spectatedHero = null;
 let selectedCard = null;
 let pendingXPlay=null;
 let activeDrag = null;
-let keyboardReward = null;
 let backdropPress = null;
 let suppressDragClick = false;
 let selectedTask = null;
@@ -639,7 +638,7 @@ function top() {
       <h1 tabindex="-1">${escape(encounter.name)}</h1>
       <p>${regions[encounter.region].name} · <span data-battle-turn>${turnLabel(visibleTurn)}</span></p></div>`:
       reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
-        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':reward.picks[0].length===4?'Drag two top pairs and two bottom pairs to the center.':'Drag a top and bottom pair to the center.'}</p></div>`:
+        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':reward.picks[0].length===4?'Select two top pairs and two bottom pairs.':'Select one top pair and one bottom pair.'}</p></div>`:
       formation?`<div class="phase-title"><h1 tabindex="-1">Starting Ranks</h1><p>Drag a hero to a rank.</p></div>`:
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
       screen==='replay'?'<span class="top-context">Replay</span>':screen==='stats'?'':`<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
@@ -781,19 +780,17 @@ function rewardsBoard(draft) {
     const ownerName=owner>=0?heroes[state.party[owner].id].name:'';
     const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', selected by '+ownerName:''}`;
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
-    const draggable=!spectating();
     return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''}" style="${point(rewardPair(r,c))}${ownership}"
-      type="button" data-act="reward-pair" data-val="${r},${c}" ${draggable?'data-drag-reward':''}
+      type="button" data-act="reward-pair" data-val="${r},${c}"
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
-      aria-label="${escape(label)}" aria-keyshortcuts="${draggable?'I Space':'I'}" aria-pressed="${owner===displayedHero()}">
+      aria-label="${escape(label)}" aria-keyshortcuts="I Space" aria-pressed="${owner===displayedHero()}">
       ${artImage(entryArt(pair.card),'pair-ability')}
       ${artImage(virtueArt(pair.virtue),'pair-virtue')}
       ${ownerName?`<span class="pair-owner" aria-hidden="true">${escape(ownerName)}</span>`:''}
     </button>`;
   })).join('');
   return `<div class="reward-draft" role="region" aria-label="Rewards board with six top and six bottom pairs">
-    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div>
-      <button type="button" class="reward-drop" data-act="drop-reward" hidden></button></div>
+    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div></div>
   </div>`;
 }
 
@@ -2136,7 +2133,6 @@ function render(options = {}) {
   if (screen!=='run'||!settings.motion) stopCombatMotion();
   closePartyPreview();
   if (activeDrag) endBoardDrag();
-  keyboardReward=null;
   if (pendingBattleResult) {
     pendingBattleResult=false;
     root.querySelector('#card-preview:popover-open')?.hidePopover();
@@ -2185,8 +2181,6 @@ function render(options = {}) {
       width:image.offsetWidth*(parseFloat(pose.scale)||1)
     });
   }
-  const oldDraft = root.querySelector('.reward-draft');
-  const draftPosition = oldDraft && [oldDraft.scrollLeft,oldDraft.scrollTop];
   const rewardDeckScroll = root.querySelector('.reward-deck-list')?.scrollTop ?? 0;
   const mapScroll = new Map([...root.querySelectorAll('[data-map-scroll]')].map(map=>[map.dataset.mapScroll,[map.scrollTop,map.scrollLeft]]));
   root.classList.toggle('adventure-viewport', ['menu','players','setup'].includes(screen) || screen==='run'&&['rewards','formation','map','victory','defeat'].includes(state.phase));
@@ -2237,10 +2231,6 @@ function render(options = {}) {
   if(table) {
     if(table.dataset.tabletop===previousTable?.dataset.tabletop)table.scrollLeft=previousScroll;
     else if(table.scrollWidth>table.clientWidth) table.scrollLeft=(table.scrollWidth-table.clientWidth)*.42;
-  }
-  const rewardDraft = root.querySelector('.reward-draft');
-  if (rewardDraft && draftPosition) {
-    [rewardDraft.scrollLeft,rewardDraft.scrollTop] = draftPosition;
   }
   const rewardDecks = root.querySelector('.reward-deck-list');
   if (rewardDecks) rewardDecks.scrollTop = rewardDeckScroll;
@@ -2551,32 +2541,6 @@ function cycleHeroView(index) {
   render();
 }
 
-function showRewardDrop(control) {
-  const [row,col]=control.dataset.val.split(',').map(Number);
-  const zone=root.querySelector('.reward-drop');
-  const deselect=state.reward.picks[activeHero].some((pick,index)=>index%2===row&&pick===col);
-  zone.textContent=deselect?'Drag here to deselect':'Drag here to select';
-  zone.setAttribute('aria-label',deselect?'Deselect this reward pair':'Select this reward pair');
-  zone.hidden=false;
-  if (desktopCards.matches) {
-    const board=zone.closest('.reward-draft').getBoundingClientRect();
-    const height=Math.min(112,board.height*.25);
-    zone.style.setProperty('--reward-drop-left',(board.left+board.width*.05)+'px');
-    zone.style.setProperty('--reward-drop-top',(board.top+(board.height-height)/2)+'px');
-    zone.style.setProperty('--reward-drop-width',board.width*.9+'px');
-    zone.style.setProperty('--reward-drop-height',height+'px');
-    zone.popover='manual';
-    zone.showPopover();
-  }
-  return {row,col,zone,control};
-}
-
-function sendRewardDrop(reward) {
-  if (!spectating()&&state.phase==='rewards'&&!state.reward.locked) {
-    apply({type:'pick',hero:activeHero,row:reward.row,col:reward.col});
-  }
-}
-
 function endBoardDrag() {
   const drag = activeDrag;
   activeDrag = null;
@@ -2584,10 +2548,6 @@ function endBoardDrag() {
   drag.ghost.remove();
   drag.forecast?.remove();
   clearCardForecast(drag);
-  if (drag.pair) {
-    if (drag.zone.matches(':popover-open')) drag.zone.hidePopover();
-    drag.zone.hidden=true;
-  }
   drag.zone.classList.remove('card-drop-untargeted','board-drop-hover');
   delete drag.zone.dataset.effectDrop;
   for (const tile of drag.destinations) tile.classList.remove('board-drop-legal','board-drop-hover');
@@ -2869,7 +2829,7 @@ function placeHoverHelp(face, card, inset, gap) {
       for (const candidateX of horizontal) for (const candidateY of vertical) {
         const gx=Math.max(lane.left,Math.min(candidateX,lane.right-w));
         const gy=Math.max(lane.top,Math.min(candidateY,lane.bottom-h));
-        const box={left:gx,top:gy,right:gx+w,bottom:gy+h};
+        const box={left:gx,top:gy,right:gx+w,bottom:gy+h,group,direction};
         if (placed.some(other=>box.left<other.right+gap&&box.right>other.left-gap&&
             box.top<other.bottom+gap&&box.bottom>other.top-gap)) continue;
         Object.assign(group.style,{left:(gx-left)+'px',top:(gy-top)+'px',scale:String(scale)});
@@ -2878,6 +2838,27 @@ function placeHoverHelp(face, card, inset, gap) {
       }
     }
     if (!group.style.left) group.hidden=true;
+  }
+
+  // When ranks and effects share an edge, center them together as one stack.
+  for (const direction of ['left','right']) {
+    const stack=placed.filter(box=>box.direction===direction);
+    if (stack.length<2) continue;
+    const stackTop=Math.min(...stack.map(box=>box.top));
+    const stackBottom=Math.max(...stack.map(box=>box.bottom));
+    let minShift=bounds.top-stackTop,maxShift=bounds.bottom-stackBottom;
+    for (const box of stack) for (const other of placed) {
+      if (other.direction===direction||box.left>=other.right+gap||box.right<=other.left-gap) continue;
+      if (box.top>=other.bottom+gap) minShift=Math.max(minShift,other.bottom+gap-box.top);
+      if (box.bottom<=other.top-gap) maxShift=Math.min(maxShift,other.top-gap-box.bottom);
+    }
+    const centeredShift=(top+bottom-stackTop-stackBottom)/2;
+    const shift=Math.max(minShift,Math.min(centeredShift,maxShift));
+    for (const box of stack) {
+      box.top+=shift;
+      box.bottom+=shift;
+      box.group.style.top=(box.top-top)+'px';
+    }
   }
 }
 
@@ -3438,7 +3419,7 @@ root.addEventListener('click', event => {
   const control = event.target.closest('[data-act]');
   if (!control || control.disabled) return;
   const { act, val } = control.dataset;
-  if (['card-face','card','reward-pair'].includes(act)) return;
+  if (['card-face','card'].includes(act)) return;
   if (act==='pin-error') {
     toastPinned=true;
     clearTimeout(toastTimer);
@@ -3737,11 +3718,9 @@ root.addEventListener('click', event => {
       panel='travel';
       return render();
     }
-    if (act==='drop-reward'&&keyboardReward) {
-      const reward=keyboardReward;
-      keyboardReward=null;
-      reward.zone.hidden=true;
-      return sendRewardDrop(reward);
+    if (act==='reward-pair') {
+      const [row,col]=val.split(',').map(Number);
+      return apply({type:'pick',hero:activeHero,row,col});
     }
     if (act === 'claim') return apply({type:'claim'});
     if (act === 'task') {
@@ -3793,19 +3772,18 @@ for (const eventName of ['selectstart','dragstart']) root.addEventListener(event
 root.addEventListener('pointerdown',event=>{
   suppressDragClick = false;
   backdropPress = outsideDialog(event,event.target) ? event.target : null;
-  if (activeDrag || keyboardReward || pingMode || panel || spectating() || root.querySelector('#card-preview:popover-open') || event.button!==0 || !event.isPrimary ||
+  if (activeDrag || pingMode || panel || spectating() || root.querySelector('#card-preview:popover-open') || event.button!==0 || !event.isPrimary ||
       event.target.closest('.bottom-zone')) return;
-  const control = event.target.closest('.hand-choice,.hand-card:not(.unplayable),[data-drag-hero],[data-drag-activate],[data-drag-reward]');
+  const control = event.target.closest('.hand-choice,.hand-card:not(.unplayable),[data-drag-hero],[data-drag-activate]');
   if (!control) return;
   const hero = control.hasAttribute('data-drag-hero') ? Number(control.dataset.val) : null;
   const activation = control.hasAttribute('data-drag-activate') ? resourceActivation(control) : null;
-  const pair = control.hasAttribute('data-drag-reward');
   const handChoice=control.classList.contains('hand-choice')?{
     option:Number(control.dataset.val),action:control.classList.contains('hand-choice-lose')?'lose':'discard'
   }:null;
-  const card = hero===null && !activation && !pair && !handChoice ? prepareCard(Number(control.dataset.val)) : null;
-  if (hero===null && !card && !activation && !pair && !handChoice) return;
-  activeDrag = {card,hero,activation,pair,handChoice,control,pointer:event.pointerId,x:event.clientX,y:event.clientY};
+  const card = hero===null && !activation && !handChoice ? prepareCard(Number(control.dataset.val)) : null;
+  if (hero===null && !card && !activation && !handChoice) return;
+  activeDrag = {card,hero,activation,handChoice,control,pointer:event.pointerId,x:event.clientX,y:event.clientY};
 });
 root.addEventListener('pointermove',event=>{
   if (previewOrigin && root.querySelector('#card-preview:popover-open')) {
@@ -3820,14 +3798,10 @@ root.addEventListener('pointermove',event=>{
   if (!drag.ghost) {
     if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8) return;
     clearCardHover();
-    const reward=drag.pair?showRewardDrop(drag.control):null;
-    drag.zone = reward?.zone??root.querySelector('[data-card-play-zone]');
+    drag.zone = root.querySelector('[data-card-play-zone]');
     drag.untargeted = Boolean(drag.activation || drag.handChoice) || Boolean(drag.card?.automatic);
     drag.destinations = [];
-    if (reward) {
-      drag.reward=reward;
-      drag.destinations=[reward.zone];
-    } else if (drag.hero!==null) {
+    if (drag.hero!==null) {
       drag.destinations = [...drag.zone.querySelectorAll('[data-hero-slot]')].filter(tile=>{
         const slot=Number(tile.dataset.heroSlot);
         return state.phase==='formation'?heroSlot(state.party,state.party[drag.hero])!==slot:canMoveHero(combatPlanningState(),drag.hero,slot);
@@ -3839,14 +3813,11 @@ root.addEventListener('pointermove',event=>{
     drag.targeted = Boolean(drag.card && !drag.untargeted);
     drag.areaPreview = Boolean(drag.card && drag.untargeted && renderCardForecast(drag,drag.card.targets[0]));
     drag.arrow = drag.targeted || drag.areaPreview;
-    if (reward) {
-      drag.ghost=document.createElement('div');
-      drag.ghost.append(...[...drag.control.querySelectorAll('img')].map(img=>img.cloneNode()));
-    } else if (drag.arrow) drag.ghost = document.createElement('div');
+    if (drag.arrow) drag.ghost = document.createElement('div');
     else drag.ghost = sourceImage.cloneNode();
-    drag.ghost.className = drag.arrow?'target-arrow':reward?'dragged-piece dragged-reward':'dragged-piece';
+    drag.ghost.className = drag.arrow?'target-arrow':'dragged-piece';
     drag.ghost.setAttribute('aria-hidden','true');
-    if (!drag.arrow) drag.ghost.style.width = Math.min(sourceImage.getBoundingClientRect().width*(reward?2:1),140)+'px';
+    if (!drag.arrow) drag.ghost.style.width = Math.min(sourceImage.getBoundingClientRect().width,140)+'px';
     root.append(drag.ghost);
     root.setPointerCapture(event.pointerId);
     if (drag.untargeted) drag.zone.classList.add('card-drop-untargeted');
@@ -3891,8 +3862,7 @@ root.addEventListener('pointerup',event=>{
   if (!tile) return;
   error = '';
   try {
-    if (drag.reward) sendRewardDrop(drag.reward);
-    else if (drag.activation) apply(drag.activation);
+    if (drag.activation) apply(drag.activation);
     else if (drag.handChoice) selectHandOption(drag.handChoice.option);
     else if (drag.card) playPreparedCard(drag.card,drag.untargeted?drag.card.targets[0]:tile.dataset.cardTarget);
     else {
@@ -3979,14 +3949,6 @@ document.addEventListener('keydown',event=>{
   if (previewControl&&['enter',' '].includes(key)) {
     event.preventDefault();
     if (!event.repeat) previewControl.click();
-    return;
-  }
-  if (keyboardReward&&!panel&&key==='escape') {
-    event.preventDefault();
-    if (keyboardReward.zone.matches(':popover-open')) keyboardReward.zone.hidePopover();
-    keyboardReward.zone.hidden=true;
-    keyboardReward.control.focus();
-    keyboardReward=null;
     return;
   }
   if (pingMode&&!panel&&key==='escape') {
@@ -4083,18 +4045,6 @@ document.addEventListener('keydown',event=>{
       const direction=key==='arrowup'||key==='arrowleft'?-1:1;
       targets[(index+direction+targets.length)%targets.length].focus({preventScroll:true});
     }
-    return;
-  }
-  if (!panel&&key===' '&&event.target.closest('[data-drag-reward]')&&!event.repeat) {
-    event.preventDefault();
-    const pair=event.target.closest('[data-drag-reward]');
-    keyboardReward=showRewardDrop(pair);
-    keyboardReward.zone.focus({preventScroll:true});
-    return;
-  }
-  if (!panel&&keyboardReward&&event.target===keyboardReward.zone&&['enter',' '].includes(key)) {
-    event.preventDefault();
-    if (!event.repeat) keyboardReward.zone.click();
     return;
   }
   if (key===settings.proceedKey.toLowerCase()) {
