@@ -449,7 +449,7 @@ Claim your two paired cards first. Resolve these effects and the region bonus in
 | **Discover** | Gain the top card of the Relic Deck and add it to your Energy deck. |
 | **Hone** | Permanently remove one Basic Energy and add the top card of the Relic Deck to your Energy deck in its place. If you have no Basic Energy, add the top card of the Relic Deck to your Energy deck. |
 | **Improve** | Upgrade an upgradeable card to its next tier, or flip your Heroic Energy to upgrade it. Core tiers advance I → II → III → IV. |
-| **Refine** | Permanently remove a card from your deck. |
+| **Refine** | Permanently remove an eligible card from your Ability deck. |
 
 Core cards can be upgraded with Improve. They cannot be permanently removed with Refine or replaced with Alter.
 
@@ -549,7 +549,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Range | How far into the enemy ranks an action can reach. The card’s permitted hero ranks specify where the hero can play it from. | [§9](#9-ranks-movement-range-and-intentions), [§10](#10-cards-zones-and-energy) |
 | Rank | A battlefield position containing one or more slots. Hero ranks are Front, Middle, and Back. Enemy ranks are Short, Medium, and Long. | [§9](#9-ranks-movement-range-and-intentions) |
 | RED | Refresh cards and Energy, play Energy for the turn, then draw five cards. Resolve the other Hero Turn start-of-turn effects afterward. | [§4](#4-play-a-combat-round), [§10](#10-cards-zones-and-energy) |
-| Refine | A Virtue that permanently removes a card from your deck. | [§13](#13-rewards-travel-and-difficulty) |
+| Refine | A Virtue that permanently removes an eligible card from your Ability deck. | [§13](#13-rewards-travel-and-difficulty) |
 | Region bonus | The bonus shown on the top half-hex of an encounter’s map node. During the following Rewards, each hero adds their chosen cards first, then resolves the bonus in any order with their other Virtues. | [§7](#7-claim-rewards), [§13](#13-rewards-travel-and-difficulty) |
 | Relic | An Energy card with a printed effect that can trigger when played, refreshed, activated, or lost. You can lose an in-play Relic for its effect while it’s ready or spent. | [§10](#10-cards-zones-and-energy) |
 | Rewards | The procedure for improving decks. Each hero chooses a top pair and a bottom pair from six columns. Solo takes two of each in the first Rewards. | [§7](#7-claim-rewards), [§13](#13-rewards-travel-and-difficulty) |

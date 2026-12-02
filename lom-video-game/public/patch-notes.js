@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.133', notes:['Updated all six Virtue descriptions. Refine removes eligible Ability cards only.']},
   {version:'1.132', notes:['Solo and two-player hero tabs show the second Heroic Energy hero’s name in that hero’s color.']},
   {version:'1.131', notes:['If you have no Basic Energy, Hone adds the top card of the Relic Deck to your Energy deck. The Virtue help and rulebook explain this fallback.']},
   {version:'1.130', notes:['Fast hover previews center on the source card in Rewards and submenus, with room reserved at the screen edges.']},

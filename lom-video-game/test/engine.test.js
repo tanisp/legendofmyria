@@ -85,6 +85,28 @@ test('Alter and Refine protect both Core cards at every tier', () => {
   assert.equal(improved.party[0].deck.find(entry=>entry.key===upgradable.key).id,'RVa4');
 });
 
+test('Refine can remove an Ability but cannot remove Basic Energy or a Relic', () => {
+  const state=createRun(solo,42);
+  state.reward.locked=true;
+  state.reward.tasks[0]=['Refine','Alter'];
+  const hero=state.party[0];
+  hero.energy=['basic','R001'];
+  const options=rewardOptions(state,0,'Refine');
+  assert.ok(options.length&&options.every(option=>option.key.startsWith('c-')));
+  for (const option of ['r-0','r-1']) {
+    assert.throws(()=>dispatch(state,{type:'resolve-reward',hero:0,task:0,option}),/Choose which card to change/);
+    assert.ok(rewardOptions(state,0,'Alter').some(candidate=>candidate.key===option));
+  }
+  const refined=dispatch(state,{type:'resolve-reward',hero:0,task:0,option:options[0].key});
+  assert.equal(refined.party[0].deck.length,hero.deck.length-1);
+  assert.deepEqual(refined.party[0].energy,hero.energy);
+  hero.deck=hero.deck.filter(card=>cards[card.id].core);
+  const skipped=dispatch(state,{type:'resolve-reward',hero:0,task:0});
+  assert.deepEqual(skipped.party[0].deck,hero.deck);
+  assert.deepEqual(skipped.party[0].energy,hero.energy);
+  assert.deepEqual(skipped.reward.tasks[0],['Alter']);
+});
+
 function draft(state, { confirmRanks = true } = {}) {
   for (let hero = 0; hero < state.party.length; hero++) {
     for (let slot=0; slot<state.reward.picks[hero].length; slot++) {

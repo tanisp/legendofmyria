@@ -207,11 +207,10 @@ export function rewardOptions(state, heroIndex, virtue) {
     ];
   }
   if (virtue === 'Alter' || virtue === 'Refine') {
-    return [
-      ...hero.deck.filter(entry=>entry.id!=='curse'&&entry.id!=='corruption'&&!cards[entry.id].core)
-        .map(entry=>({key:`c-${entry.key}`,label:describeCard(entry).name,art:abilityArt(entry.id)})),
-      ...hero.energy.map((id,index)=>({key:`r-${index}`,label:relics[id]?.name??'Basic Energy',art:energyArt(id)}))
-    ];
+    const abilities = hero.deck.filter(entry=>entry.id!=='curse'&&entry.id!=='corruption'&&!cards[entry.id].core)
+      .map(entry=>({key:`c-${entry.key}`,label:describeCard(entry).name,art:abilityArt(entry.id)}));
+    if (virtue === 'Refine') return abilities;
+    return [...abilities,...hero.energy.map((id,index)=>({key:`r-${index}`,label:relics[id]?.name??'Basic Energy',art:energyArt(id)}))];
   }
   return [];
 }
