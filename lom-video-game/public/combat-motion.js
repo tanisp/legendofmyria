@@ -160,7 +160,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       title.textContent=`${team==='hero'?'Hero':'Enemy'} Turn ${round}`;
       banner.append(title);
       layer.append(banner);
-      const duration=820;
+      const duration=1640;
       const animation=animateMotion(banner,[{opacity:0},{opacity:1,offset:.17},{opacity:1,offset:.81},{opacity:0}],
         {duration,delay,fill:'both',easing:'ease-in-out'});
       animation.finished.then(()=>banner.remove(),()=>banner.remove());

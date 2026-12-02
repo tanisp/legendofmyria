@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.135', notes:['Hero Turn and Enemy Turn banners stay on screen twice as long.']},
   {version:'1.134', notes:['Card preview help boxes use a darkened hero color. Neutral cards use the current hero’s color.','The secondary hero’s name uses a brighter shade on the hero tab.']},
   {version:'1.133', notes:['Updated all six Virtue descriptions. Refine removes eligible Ability cards only.']},
   {version:'1.132', notes:['Solo and two-player hero tabs show the second Heroic Energy hero’s name in that hero’s color.']},
