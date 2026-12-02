@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.158';
+import { patchNotes } from './patch-notes.js?v=1.159';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -822,8 +822,9 @@ function artImage(item, css = '', lazy = false) {
   return `<img ${css?`class="${css}"`:''} ${lazy?'loading="lazy"':''} src="${escape(gamePath(item.image))}" alt="" ${help?`title="${escape(help)}"`:''} draggable="false">`;
 }
 function artButton(item, action = 'card-face', options = {}) {
-  const face = options.discountedCost === undefined ? artImage(item,'',options.lazy)
-    : `<span class="discounted-face">${artImage(item)}<span class="discounted-cost" aria-hidden="true">${options.discountedCost}</span></span>`;
+  const image=artImage(item,options.faceCss,options.lazy);
+  const face = options.discountedCost === undefined ? image
+    : `<span class="discounted-face">${image}<span class="discounted-cost" aria-hidden="true">${options.discountedCost}</span></span>`;
   return button(face, action, {
     ...options, value:options.value ?? item.image, label:options.label ?? item.name,
     css:`art-button ${options.discountedCost === undefined?'':'discounted-card'} ${options.css ?? ''}`
@@ -836,7 +837,7 @@ function resourceFace(item,identity,{spent,activation,bottomAction,condition,tri
   return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction&&!bottomAction.disabled?'spent-action-ready':''} ${condition?'condition-ready':''} ${triggerReady?'trigger-ready':''}" data-resource-card="${identity}"
     ${heroicFace?`data-heroic-face="${heroicFace}"`:''}
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
-    ${button(artImage(item),'card-face',{
+    ${button(artImage(item,condition||triggerReady?'card-glow-ready':''),'card-face',{
       value:item.image,css:'art-button resource-inspect',
       label:item.name+(triggerReady?' · Ready to double the next eligible card':spent?' · Spent':condition?' · Condition met':''),
       keyshortcuts:activation?'A':undefined
@@ -1509,8 +1510,10 @@ function battlefield() {
           })}</div>`;
           if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,discountedCost})}</div>`;
           const condition=cardConditionReady(state,handIndex,entry);
-          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost})}
-            ${why?`<span class="play-block-reason" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
+          const warning=Boolean(why&&why!=='Curse');
+          const faceCss=warning?'card-glow-warning':condition?'card-glow-ready':'';
+          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
+            ${why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
         ${resourceStrip('energy','Energy',energy,energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources">
             ${energy.map(({entry:source,index,spent},position) => {
@@ -2777,11 +2780,14 @@ function positionCardPreview(preview) {
   const ratio = source?.naturalWidth && source.naturalHeight ? source.naturalWidth/source.naturalHeight
     : image.naturalWidth && image.naturalHeight ? image.naturalWidth/image.naturalHeight : 2/3;
   const inset=10, scale=settings.previewSize/100;
-  const width=Math.min(520*scale,innerWidth-inset*2,(innerHeight-inset*2)*ratio,Math.min(470,innerHeight*.65)*scale*ratio);
+  const availableWidth=Math.min(520*scale,innerWidth-inset*2,Math.min(470,innerHeight*.65)*scale*ratio);
+  preview.style.width=availableWidth+'px';
+  const warningSpace=cardWarningSpace(preview.querySelector('.playability-note'));
+  const width=Math.min(availableWidth,(innerHeight-inset*2-warningSpace)*ratio);
   const height=width/ratio;
   const sourceHeight = source && getComputedStyle(source).objectFit==='contain' ? Math.min(anchor.height,anchor.width/ratio) : anchor.height;
   const bottom = anchor.top+(anchor.height+sourceHeight)/2;
-  const top=Math.max(inset,Math.min(bottom-height,innerHeight-inset-height));
+  const top=Math.max(inset+warningSpace,Math.min(bottom-height,innerHeight-inset-height));
   const left=Math.max(inset,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-inset-width));
   Object.assign(preview.style,{width:width+'px',height:height+'px',top:top+'px',left:left+'px'});
 }
@@ -2839,7 +2845,7 @@ function shrinkCardHover() {
   const artwork=face.querySelector('.hover-card-art');
   const current=getComputedStyle(artwork).transform;
   artwork.getAnimations().forEach(animation=>animation.cancel());
-  face.querySelectorAll('.hover-card-help, .hover-resource-actions, .hover-card-note, .hover-card-upgrade').forEach(layer=>layer.remove());
+  face.querySelector('.hover-resource-actions')?.remove();
   const shrink=animateMotion(artwork,[{transform:current},{transform:sourcePose}],
     {duration:previewGrowthTime/2,easing:'ease-out',fill:'both'});
   const finish=()=>{
@@ -2860,13 +2866,13 @@ function hoverHelpMarkup(help) {
   return `${boxes(help.left,'ranks')}${boxes(help.right,'effects')}${boxes(help.below,'below')}`;
 }
 
-function placeHoverHelp(face, card, inset, gap) {
+function placeHoverHelp(face, card, inset, gap, warningSpace) {
   const {left,top,right,bottom,width,height}=card;
   const bounds={left:inset,top:inset,right:innerWidth-inset,bottom:innerHeight-inset};
   const lanes={
     left:{...bounds,right:left-gap},
     right:{...bounds,left:right+gap},
-    above:{...bounds,bottom:top-gap},
+    above:{...bounds,bottom:top-gap-warningSpace},
     below:{...bounds,top:bottom+gap}
   };
   const placed=[];
@@ -2976,7 +2982,9 @@ function hoverCardDetails(control) {
     ??option?.querySelector('.virtue-comparison');
   if (message) {
     const note=message.cloneNode(true);
-    note.className='hover-card-note';
+    if (message.classList.contains('play-block-reason')) note.classList.replace('play-block-reason','playability-note');
+    else note.className='hover-card-note';
+    note.classList.add('hover-card-note');
     return note;
   }
   const upgrade=option?.querySelector('.virtue-upgrade-face');
@@ -2985,6 +2993,8 @@ function hoverCardDetails(control) {
   detail.className='hover-card-upgrade';
   return detail;
 }
+
+const cardWarningSpace=detail=>detail?.matches('.playability-note')?detail.offsetHeight+7:0;
 
 function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,desktopWidth},animate=true) {
   const source=card.offsetWidth?card:control?.querySelector('.enemy-tray-art');
@@ -3022,17 +3032,20 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   face.append(artwork);
   if (details) artwork.append(details);
   if (actions) face.append(actions);
-  if (help) face.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
+  if (help) artwork.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
   face.dataset.hoverIdentity=identity??'';
   cardHoverPreview=face;
   root.append(face);
   face.showPopover();
-  const sizeX=Math.min(desktopWidth??Math.max(baseWidth*magnification,minimum),innerWidth-2*inset,(innerHeight-2*inset)*ratio);
+  const desiredWidth=Math.min(desktopWidth??Math.max(baseWidth*magnification,minimum),innerWidth-2*inset,(innerHeight-2*inset)*ratio);
+  face.style.width=desiredWidth+'px';
+  const warningSpace=cardWarningSpace(details);
+  const sizeX=Math.min(desiredWidth,(innerHeight-2*inset-warningSpace)*ratio);
   const sizeY=sizeX/ratio;
   const x=Math.max(inset,Math.min(left+(width-sizeX)/2,innerWidth-inset-sizeX));
-  const y=Math.max(inset,Math.min(top+(height-sizeY)/2,innerHeight-inset-sizeY));
+  const y=Math.max(inset+warningSpace,Math.min(top+(height-sizeY)/2,innerHeight-inset-sizeY));
   Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
-  if (help) placeHoverHelp(face,{left:x,top:y,right:x+sizeX,bottom:y+sizeY,width:sizeX,height:sizeY},inset,gap);
+  if (help) placeHoverHelp(face,{left:x,top:y,right:x+sizeX,bottom:y+sizeY,width:sizeX,height:sizeY},inset,gap,warningSpace);
   const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
   const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
   liftedCards.set(face,{card,placeholder,style,pose});
@@ -3158,6 +3171,7 @@ function displayCardPreview(item) {
   const detail=hoverCardDetails(item.control);
   if (detail?.matches('.hover-card-note')) preview.append(detail);
   previewed=item;
+  for (const glow of ['card-glow-warning','card-glow-ready']) image.classList.toggle(glow,Boolean(source?.classList.contains(glow)));
   image.alt=source?.title || item.control.getAttribute('aria-label') || 'Card artwork';
   if (cost!==undefined) image.alt+=` · ${cost} Energy`;
   image.onload=()=>positionCardPreview(preview);
@@ -3169,8 +3183,8 @@ function showCardPreview(control,path) {
   clearCardForecast(stackPreview);
   previewOrigin={control,path:gamePath(path)};
   document.getSelection()?.removeAllRanges();
-  displayCardPreview(previewOrigin);
   root.querySelector('#card-preview').showPopover();
+  displayCardPreview(previewOrigin);
 }
 function dismissCardPreview(preview) {
   preview.hidePopover();
