@@ -4,7 +4,7 @@ import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.103';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.103';
 import { createEffects, nearbyHeroes } from './effect-runtime.js?v=1.124';
-import { createEnemyRules } from './enemy-rules.js?v=1.109';
+import { createEnemyRules } from './enemy-rules.js?v=1.136';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.119';
 
@@ -584,7 +584,7 @@ export function pendingPushForecast(state) {
   return {target:'target:'+id,changes};
 }
 
-function damage(state,target,amount,fromAttack=false,source) {
+function damage(state,target,amount,fromAttack=false,source,impact) {
   const forecast = forecasts.get(state);
   const previous = forecast?.damage.get(target)??0;
   if (forecast) forecast.damage.set(target,previous);
@@ -600,7 +600,8 @@ function damage(state,target,amount,fromAttack=false,source) {
   const real=Math.min(target.hp,amount);
   target.hp-=real;
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
-  combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP',hit:fromAttack}]);
+  combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP',hit:fromAttack,
+    ...(impact?{impact,amount:real}:{})}]);
   if (forecast) {
     forecast.damage.set(target,previous+real);
     if (fromAttack&&amount>real) forecast.overkill.set(target,(forecast.overkill.get(target)??0)+amount-real);
@@ -966,11 +967,9 @@ function attack(state,attacker,from,targets,base,flags={}) {
   const attackArt = [source, intention];
   const statsSource=attacker.kind?{type:'enemy',id:attacker.kind}:attacker.id==='location'?
     {type:'location',id:state.node.location}:flags.statsSource;
-  if (intention && flags.intentionIndex !== undefined) {
-    for (const {index} of targets) {
-      combatMotion(state,'attack',`intention:${attacker.id}:${flags.intentionIndex}`,`hero:${index}`,[intention]);
-    }
-  }
+  const impact=intention&&flags.intentionIndex!==undefined?{
+    id:`intention:${attacker.id}:${flags.intentionIndex}`,rank:`rank:${flags.intention}`
+  }:undefined;
   if(check){
     const results=targets.map(({target,actor,index})=>{
       const stealth=Boolean(actor.tokens.stealth);
@@ -988,6 +987,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     note(state,`${from} attacked an empty rank.`);
     visual(state, `${from} attacked an empty rank`, attackArt,'action',undefined,attackArt);
   }
+  if (impact) combatMotion(state,'attack',impact.id,impact.rank,[intention]);
   return targets.map(({target,actor,name,index})=>{
     const targetAnchor=index===undefined?'target:'+target.id:'hero:'+index;
     const weapon=flags.card?` with ${cards[flags.card].name}`:'';
@@ -1008,11 +1008,11 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const beforeHP=target.hp;
     const attackValue=modifiedAttack(modified,strong,weak);
     const adjusted=damageOnHit(state,modified,strong,weak,actor);
-    const lost=damage(state,target,adjusted,true,statsSource);
+    const lost=damage(state,target,adjusted,true,statsSource,impact);
     const afterHP=target.hp;
     if (index!==undefined&&(lost===0||beforeHP===0)) {
       combatMotion(state,'hp',targetAnchor,null,[{
-        previous:beforeHP,hp:afterHP,label:lost?`${lost} damage`:'0 HP',hit:true
+        previous:beforeHP,hp:afterHP,label:lost?`${lost} damage`:'0 HP',hit:true,...(impact?{impact,amount:lost}:{})
       }]);
     }
     const defense=adjusted===attackValue?'':` · Attack ${attackValue} → ${adjusted} after target modifiers`;
@@ -1089,7 +1089,7 @@ function enemyStage(state,stage,id,offset) {
     const intention=foe.intentions[offset];
     const hits=attack(state,foe,enemies[foe.kind].name,wrap(intention),enemyRules.attackValue(state,foe),
       {status:enemyRules.attackToken(foe.kind),intention,intentionIndex:offset});
-    combatMotion(state,'return-intention',`intention:${foe.id}:${offset}`,'intention-deck',[intentionArt(intention)]);
+    combatMotion(state,'return-intention',`rank:${intention}`,'intention-deck',[intentionArt(intention)]);
     if(hits.some(hit=>hit.damage>0))enemyRules.afterDealingDamage(state,foe);
     resolveDeaths(state);
     if(!battle.exhaustedHits)finishIfNeeded(state);
@@ -1105,7 +1105,7 @@ function enemyStage(state,stage,id,offset) {
     if(id==='UWL3'){
       const intention=location.intentions[offset];
       attack(state,location,locations[id].name,wrap(intention),3,{status:'curse',intention,intentionIndex:offset});
-      combatMotion(state,'return-intention',`intention:location:${offset}`,'intention-deck',[intentionArt(intention)]);
+      combatMotion(state,'return-intention',`rank:${intention}`,'intention-deck',[intentionArt(intention)]);
     } else {
       attack(state,location,locations[id].name,[...wrap(null),...active(battle).map(actor=>({target:actor,actor,name:foeName(state,actor)}))],1);
     }
@@ -1116,12 +1116,10 @@ function enemyStage(state,stage,id,offset) {
     add([...active(battle).map(actor=>['enemy-stage','tactical',actor.id]),['enemy-stage','tactical-location']]);
   } else if (stage==='tactical') {
     if(!foe||!live(foe))return;
-    focus(foe,'Tactical');
-    enemyRules.tactical(state,foe);resolveDeaths(state);
+    enemyRules.tactical(state,foe,()=>focus(foe,'Tactical'));resolveDeaths(state);
     if(!battle.exhaustedHits)finishIfNeeded(state);
   } else {
-    if (battle.location.hp!==0 && ['BGL2','BGL3','UWL1','ZL01','MAL1','CRL2'].includes(state.node.location)) focus(battle.location,'Tactical');
-    enemyRules.locationTactical(state);resolveDeaths(state);
+    enemyRules.locationTactical(state,()=>focus(battle.location,'Tactical'));resolveDeaths(state);
     if(!battle.exhaustedHits&&finishIfNeeded(state))return;
     add([['next-round']]);
   }

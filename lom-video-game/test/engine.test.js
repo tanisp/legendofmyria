@@ -1740,11 +1740,33 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   state.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
   const end=state.combat.motionSerial;
   state=resolveChoices(dispatch(state,{type:'end'}));
-  const strike=after(end).find(event=>event.mode==='attack'&&event.to==='hero:0');
+  const strike=after(end).find(event=>event.mode==='attack'&&event.to==='rank:0');
   assert.equal(strike?.from,`intention:${state.combat.enemies[0].id}:0`);
   assert.equal(strike.art[0].image,'/assets/intention/Front');
+  assert.ok(after(end).some(event=>event.mode==='hp'&&event.from==='hero:0'&&event.art[0].impact?.id===strike.from));
   assert.ok(after(end).some(event=>event.mode==='return-intention'&&event.to==='intention-deck'));
   assert.ok(after(end).some(event=>event.from==='played:0'&&event.to==='discard:0'));
+});
+
+test('enemy motion targets an entire rank, including empty ranks, and skips missing Tactical actions', () => {
+  const party=[...duo,{id:'adept',rank:0},{id:'crow',rank:2},{id:'lightbringer',rank:1}];
+  let state=encounterFixture('hobgoblin','BGL2',party);
+  const foe=state.combat.enemies.find(actor=>actor.kind.startsWith('BG07'));
+  const grunt=state.combat.enemies.find(actor=>actor.kind==='BG06');
+  for (const actor of state.combat.enemies) actor.intentions=actor===foe?[0,2]:[];
+  for (const [index,hero] of state.party.entries()) {
+    hero.rank=index<2?0:1;
+    hero.hp=100;
+  }
+  const serial=state.combat.motionSerial;
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  const events=state.combat.motionEvents.filter(event=>event.id>serial);
+  assert.deepEqual(events.filter(event=>event.mode==='attack').map(event=>event.to),['rank:0','rank:2']);
+  assert.deepEqual(events.filter(event=>event.mode==='hp'&&event.art[0].impact?.rank==='rank:0').map(event=>event.from),['hero:0','hero:1']);
+  assert.ok(events.every(event=>event.mode!=='hp'||event.art[0].impact?.rank!=='rank:2'));
+  const tactical=events.filter(event=>event.mode==='enemy-step'&&event.art[0].label==='Tactical');
+  assert.ok(tactical.some(event=>event.from==='target:'+grunt.id));
+  assert.ok(tactical.every(event=>event.from!=='target:'+foe.id));
 });
 
 test('Tome of Slicing Fire offers its optional HP cost before enemy targeting', () => {

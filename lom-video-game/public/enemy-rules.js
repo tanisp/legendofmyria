@@ -124,55 +124,64 @@ export function createEnemyRules(api) {
     if (!hasSlot(foe,rank,previous)&&hasSlot(foe,rank)) curse(state,'shuffle',2);
   }
 
-  function tactical(state, foe) {
+  function tactical(state, foe, focus) {
     const battle = state.combat;
     switch(foe.kind) {
       case 'BG01': {
+        focus();
         addToken(state,foe,'keen',2);
         if(summon(state,'BG06',{count:foe.tokens.keen}) < foe.tokens.keen) flip(state,foe);
         break;
       }
       case 'BG02': case 'BG02+': case 'BG04': case 'BG04+':
         if (battle.round % 2 === (foe.kind.startsWith('BG02')?1:0)) {
+          focus();
           addToken(state,foe,'keen',1);addToken(state,foe,'tough',1);
         }
         break;
-      case 'BG06': addToken(state,foe,'keen',1);break;
-      case 'MA03': case 'MA03+': curse(state,'top');break;
-      case 'MA05+': addToken(state,foe,'keen',foe.tokens.block??0);break;
+      case 'BG06': focus(); addToken(state,foe,'keen',1);break;
+      case 'MA03': case 'MA03+': focus(); curse(state,'top');break;
+      case 'MA05+': if (foe.tokens.block) focus(); addToken(state,foe,'keen',foe.tokens.block??0);break;
       case 'MA07':
+        focus();
         curse(state,'discard',active(battle).filter(enemy=>vampires.has(enemy.kind)).length);
         if (take(state,foe,'power')) summon(state,'MA09');
         break;
       case 'UW01': case 'UW01+':
+        focus();
         if (summon(state,'UW05',{count:foe.kind==='UW01+'?2:1})) loseHP(state,foe,5);
         break;
       case 'UW04': {
+        focus();
         const front = matches(state,'UW03')[0];
         if (front) flip(state,front);
         else flip(state,foe);
         break;
       }
-      case 'UW04+': healFoe(state,foe,10);curse(state,'discard',3);break;
-      case 'UW06': curse(state);break;
-      case 'CR02': summon(state,'CR01');flip(state,foe);break;
+      case 'UW04+': focus(); healFoe(state,foe,10);curse(state,'discard',3);break;
+      case 'UW06': focus(); curse(state);break;
+      case 'CR02': focus(); summon(state,'CR01');flip(state,foe);break;
       case 'CR02+': {
+        focus();
         const target = matches(state,'CR01').sort((a,b)=>a.hp-b.hp)[0];
         if (target) { loseHP(state,target,target.hp);resolveDeaths(state); }
         flip(state,foe,'CR02');
         break;
       }
-      case 'CR03': curse(state,'shuffle');break;
-      case 'CR05': case 'CR05+': addToken(state,foe,'strength',1);break;
+      case 'CR03': focus(); curse(state,'shuffle');break;
+      case 'CR05': case 'CR05+': focus(); addToken(state,foe,'strength',1);break;
       case 'CR07': case 'CR07+':
+        focus();
         summon(state,'CR04',{count:Math.floor((foe.max-foe.hp)/10)});
         loseHP(state,foe,5);
         break;
       case 'Z01':
+        focus();
         addToken(state,foe,'keen',2);
         active(battle).filter(enemy=>enemy.kind.startsWith('Z18')).forEach(enemy=>addToken(state,enemy,'tough',1));
         break;
       case 'Z18':
+        focus();
         addToken(state,foe,'keen',2);
         if (foe.tokens.keen>=8) { foe.tokens={};flip(state,foe); }
         else if (take(state,foe,'power')) {
@@ -181,25 +190,42 @@ export function createEnemyRules(api) {
         }
         break;
       case 'Z18+':
+        focus();
         addToken(state,foe,'ward',1);
         for(const kind of shuffle(state,battle.summons.filter(kind=>['Z06','Z08','Z09','Z14'].includes(kind)))) summon(state,kind);
         break;
     }
   }
-  function locationTactical(state) {
+  function locationTactical(state, focus) {
     const battle = state.combat;
     if (battle.location.hp===0) return;
     const foes = active(battle);
     switch(state.node.location) {
-      case 'BGL2': for(const enemy of inRange(state,locationRank(state))) {addToken(state,enemy,'keen',1);addToken(state,enemy,'tough',1);} break;
+      case 'BGL2': {
+        const targets=inRange(state,locationRank(state));
+        if (targets.length) focus();
+        for (const enemy of targets) {addToken(state,enemy,'keen',1);addToken(state,enemy,'tough',1);}
+        break;
+      }
       case 'BGL3':
+        focus();
         if (summon(state,'BG06',{hp:3,repeatable:true,location:'back'})) loseHP(state,battle.location,1);
         break;
-      case 'UWL1': inRange(state,locationRank(state)).forEach(foe=>addToken(state,foe,'stealth',1));break;
-      case 'ZL01': curse(state,'shuffle');break;
-      case 'MAL1': foes.filter(foe=>foe.hp!==null&&foe.hp<=6).forEach(foe=>addToken(state,foe,'ward',1));break;
+      case 'UWL1': {
+        const targets=inRange(state,locationRank(state));
+        if (targets.length) focus();
+        targets.forEach(foe=>addToken(state,foe,'stealth',1));
+        break;
+      }
+      case 'ZL01': focus(); curse(state,'shuffle');break;
+      case 'MAL1': {
+        const targets=foes.filter(foe=>foe.hp!==null&&foe.hp<=6);
+        if (targets.length) focus();
+        targets.forEach(foe=>addToken(state,foe,'ward',1));
+        break;
+      }
       case 'CRL2':
-        if (foes.length) {addToken(state,foes[0],'block',1);addToken(state,foes.at(-1),'strength',1);}
+        if (foes.length) {focus();addToken(state,foes[0],'block',1);addToken(state,foes.at(-1),'strength',1);}
         break;
     }
   }

@@ -17,9 +17,21 @@ const clampedPoint = (x,y) => [
 
 export function captureCombatAnchors(events) {
   const positions = new Map();
-  const ids = new Set(events.flatMap(event=>[event.from,event.to,...(event.art[0]?.results??[]).map(result=>result.anchor)]).filter(Boolean));
+  const ids = new Set(events.flatMap(event=>[event.from,event.to,event.art[0]?.impact?.rank,
+    ...(event.art[0]?.results??[]).map(result=>result.anchor)]).filter(Boolean));
   for (const id of ids) {
     const [zone, seat, offset] = id.split(':');
+    if (zone==='rank') {
+      const slots=[...document.querySelectorAll(`[data-motion-rank="${CSS.escape(seat)}"]`)]
+        .map(slot=>slot.getBoundingClientRect()).filter(slot=>slot.width&&slot.height);
+      if (slots.length) {
+        const left=Math.min(...slots.map(slot=>slot.left)), right=Math.max(...slots.map(slot=>slot.right));
+        const top=Math.min(...slots.map(slot=>slot.top)), bottom=Math.max(...slots.map(slot=>slot.bottom));
+        positions.set(id,{point:clampedPoint((left+right)/2,(top+bottom)/2),
+          box:{left,top,width:right-left,height:bottom-top}});
+      }
+      continue;
+    }
     const displayed = document.querySelector(`[data-act="view-pile"][data-val="draw:${seat}"]`);
     const actor = document.querySelector(`[data-event-anchor="hero:${seat}"]`);
     const selector = zone==='hero'||zone==='target' ? `[data-event-anchor="${CSS.escape(id)}"]`
@@ -64,6 +76,8 @@ let campfireRest;
 let availableAt=0;
 let timelineEndAt=0;
 let turnBannerUntil=0;
+let enemySequenceUntil=0;
+export const enemyPlaybackRemaining=()=>Math.max(0,enemySequenceUntil-performance.now());
 const staged=new Set();
 const stagedHP=new Map();
 const stagedSummons=new Set();
@@ -99,6 +113,7 @@ export function stopCombatMotion() {
   availableAt=0;
   timelineEndAt=0;
   turnBannerUntil=0;
+  enemySequenceUntil=0;
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0) {
@@ -109,15 +124,18 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
     document.body.append(layer);
   }
   const now=performance.now();
-  let delay=Math.max(minimumDelay,Math.min(400,(availableAt-now)/motionScale),(turnBannerUntil-now)/motionScale);
+  let delay=Math.max(minimumDelay,Math.min(400,(availableAt-now)/motionScale),
+    (Math.max(turnBannerUntil,enemySequenceUntil)-now)/motionScale);
   let endsAt=delay;
   let enemyFocus;
+  let serialEnemy=enemySequenceUntil>now;
+  let containedEnemySequence=serialEnemy;
   const center = [innerWidth*.5,innerHeight*.45];
 
   function finishEnemyFocus() {
     if (!enemyFocus) return;
     const {element,start,length}=enemyFocus;
-    delay=Math.max(delay,start+length);
+    delay=Math.max(delay,endsAt,start+length)+70;
     const duration=delay-start;
     const fade=70/duration;
     const animation=animateMotion(element,[{opacity:0},{opacity:1,offset:fade},{opacity:1,offset:1-fade},{opacity:0}],
@@ -148,12 +166,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
     if (event.mode==='hp'&&event.art[0]?.hit) hitCounts.set(event.from,(hitCounts.get(event.from)??0)+1);
   }
   const nextHitAt=new Map();
-  const flashedHeroes=new Set();
+  const flashed=new Set();
   for (const {mode,from,to,art} of batch) {
     if (mode==='turn-banner') {
       finishEnemyFocus();
       delay=Math.max(delay,endsAt,(timelineEndAt-now)/motionScale);
       const {team,round}=art[0];
+      serialEnemy=team==='enemy';
+      containedEnemySequence ||= serialEnemy;
       const banner=document.createElement('div');
       banner.className='motion-turn-banner '+team;
       const title=document.createElement('strong');
@@ -164,12 +184,17 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       const animation=animateMotion(banner,[{opacity:0},{opacity:1,offset:.17},{opacity:1,offset:.81},{opacity:0}],
         {duration,delay,fill:'both',easing:'ease-in-out'});
       animation.finished.then(()=>banner.remove(),()=>banner.remove());
-      delay+=duration;
+      delay+=duration+(serialEnemy?250:0);
       endsAt=delay;
       turnBannerUntil=now+motionTime(delay);
       continue;
     }
-    if (mode==='enemy-step') finishEnemyFocus();
+    if (mode==='enemy-step') {
+      serialEnemy=containedEnemySequence=true;
+      if (enemyFocus?.from===from&&enemyFocus.action===art[0]?.label) continue;
+      finishEnemyFocus();
+    }
+    if (serialEnemy) delay=Math.max(delay,endsAt);
     const start=before.get(from)??after.get(from);
     const end=after.get(to)??before.get(to);
     if (!start&&!end) continue;
@@ -222,7 +247,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       const value=endingAnchor?.querySelector('.mat-hp,.tray-hp,.health span');
       const change=art[0];
       if (!change) continue;
-      const rapidSequence=hitCounts.get(from)>1;
+      const rapidSequence=!serialEnemy&&hitCounts.get(from)>1;
       if (rapidSequence) {
         delay=Math.max(delay,nextHitAt.get(from)??0);
         nextHitAt.set(from,delay+rapidHitDuration);
@@ -232,11 +257,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
         paintMotionHealth(value,value.textContent.replace(/^\d+/,String(change.previous)));
       }
       const box=after.get(from)?.box??start.box;
+      const rank=change.impact&&(before.get(change.impact.rank)??after.get(change.impact.rank));
       const label=document.createElement('span');
       label.className=change.hit?'motion-hp motion-hp-impact':'motion-hp';
-      label.textContent=change.label;
+      label.textContent=rank?(change.amount?'−'+change.amount:'0'):change.label;
       const left=change.hit?Math.max(65,Math.min(a[0],innerWidth-65)):a[0];
-      Object.assign(label.style,{left:left+'px',top:Math.max(change.hit?85:36,box.top+23)+'px'});
+      Object.assign(label.style,{left:left+'px',top:(rank?rank.point[1]+18:Math.max(change.hit?85:36,box.top+23))+'px'});
       layer.append(label);
       const frames=change.hit?[
         {opacity:0,transform:'translateY(9px) scale(.72)'},
@@ -247,11 +273,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       const duration=rapidSequence?rapidHitDuration:change.hit?560:360;
       const hit=animateMotion(label,frames,{duration,delay,fill:'both',easing:'ease-out'});
       endsAt=Math.max(endsAt,delay+duration);
-      if (change.hit&&from.startsWith('hero:')&&!flashedHeroes.has(from)) {
-        flashedHeroes.add(from);
+      const flashKey=rank?change.impact.id:from;
+      if (change.hit&&from.startsWith('hero:')&&!flashed.has(flashKey)) {
+        flashed.add(flashKey);
         const flash=document.createElement('div');
-        flash.className='motion-hero-hit';
-        Object.assign(flash.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+        flash.className='motion-hero-hit'+(rank?' motion-rank-hit':'');
+        const area=rank?.box??box;
+        Object.assign(flash.style,{left:area.left+'px',top:area.top+'px',width:area.width+'px',height:area.height+'px'});
         layer.append(flash);
         const pulse=animateMotion(flash,[{opacity:0},{opacity:1,offset:.12},{opacity:0}],
           {duration:300,delay,fill:'both',easing:'ease-out'});
@@ -277,8 +305,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       label.textContent=[art[0]?.label,art[0]?.name].filter(Boolean).join(' · ');
       focus.append(label);
       layer.append(focus);
-      enemyFocus={element:focus,start:delay,length:action==='Aggressive'?425:260};
-      delay+=action==='Status effects'?140:85;
+      enemyFocus={element:focus,from,action,start:delay,length:260};
+      delay+=140;
     } else if (mode==='deal'||mode==='reward-deal') {
       const destination=end?.element;
       if (destination) {
@@ -297,9 +325,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
       delay+=mode==='reward-deal'?40:65;
     } else if (mode==='return-intention') {
       const duration=235;
-      animate(art[0]??back,[frame(a,'scale(1)',1,0),frame(a,'scale(1)',1,delay/(delay+duration)),
-        frame(b,'scale(.45)',0,1)],delay+duration,0,'placement',start?.box.width);
-      delay+=165;
+      animate(art[0]??back,[frame(a,'scale(.7)',0,0),frame(a,'scale(.7)',1,.08),
+        frame(b,'scale(.45)',0,1)],duration,delay,'placement');
+      delay+=duration;
     } else if (mode==='check') {
       const face=art[0]??cardBack;
       const duration=1150;
@@ -331,10 +359,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
         frame(a,'scale(.35)',0,1)],340,delay+(fan+1)*38,'card');
       delay+=145;
     } else if (mode==='attack') {
-      if (!from?.startsWith('intention:')||!start||!end||!art[0]) continue;
-      animate(art[0],[frame(a,'scale(1)',1,0),frame(b,'scale(1)',1,.86),
-        frame(b,'scale(1)',0,1)],365,delay,'strike',start.box.width);
-      delay+=315;
+      if (!end||!art[0]) continue;
+      animate(art[0],[frame(a,'scale(1)',0,0),frame(a,'scale(1)',1,.06),frame(b,'scale(1.08)',1,.86),
+        frame(b,'scale(.8)',0,1)],365,delay,'strike',start?.box.width);
+      delay+=365;
     } else {
       const icons=mode==='gain'||mode==='spend';
       const items=art.length?art:[back];
@@ -349,6 +377,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0) {
   finishEnemyFocus();
   availableAt=now+motionTime(delay);
   timelineEndAt=Math.max(timelineEndAt,now+motionTime(endsAt));
+  enemySequenceUntil=containedEnemySequence?now+motionTime(endsAt):0;
   return endsAt;
 }
 

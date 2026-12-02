@@ -1,9 +1,9 @@
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion } from './combat-motion.js?v=1.135';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, enemyPlaybackRemaining } from './combat-motion.js?v=1.136';
 import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.135';
+import { patchNotes } from './patch-notes.js?v=1.136';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -18,7 +18,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.133';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.136';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -726,7 +726,7 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
     const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,move:{hero:viewer,slot}})[slot]:null;
     const canMove=battle&&canMoveHero(combatPlanningState(),activeHero,slot);
     const canDrag=hero&&(!inRoom()||index===activeHero)&&(formation||battle&&slots.some((_,dest)=>canMoveHero(combatPlanningState(),index,dest)));
-    return `<div ${battle||formation?`data-hero-slot="${slot}"`:''} ${battle?`data-ping="rank:${slot}" data-ping-name="${escape(name)}"`:''}
+    return `<div ${battle||formation?`data-hero-slot="${slot}"`:''} ${battle?`data-motion-rank="${rank}" data-ping="rank:${slot}" data-ping-name="${escape(name)}"`:''}
       ${hero?`data-event-anchor="hero:${index}"`:''}
       class="board-piece board-hero ${side!==null?'split-hero-slot':''} ${side===1?'rear-hero-slot':''} ${incoming?.attacks?'board-threat':''}" style="${point(heroRank(rank,side))}" aria-label="${name} hero slot">
       ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${canDrag?'data-drag-hero':''}
@@ -851,6 +851,8 @@ function visibleEvents() {
 }
 
 const featuredEvents = new Set(['transform','relic','outcome']);
+const includesEnemyPlayback=events=>events.some(event=>event.mode==='enemy-step'||
+  event.mode==='turn-banner'&&event.art[0]?.team==='enemy');
 function presentEvents(previous, reset=false) {
   if (reset) clearPopup();
   if (state.phase==='rewards'&&!state.reward.locked) {
@@ -886,6 +888,15 @@ function presentEvents(previous, reset=false) {
   }
   if (pendingBattleResult) return;
   const events=visibleEvents().filter(event=>event.id>(previous?.visualSerial??0)&&event.phase===state.phase);
+  if ((pendingCombatMotion&&includesEnemyPlayback(unseen))||enemyPlaybackRemaining()) {
+    if (popupEvent) visualQueue.unshift(popupEvent);
+    visualQueue.push(...events.filter(event=>featuredEvents.has(event.kind)));
+    clearTimeout(visualTimer);
+    popupEvent=null;
+    clearTimeout(boardEventTimer);
+    boardEvents=[];
+    return;
+  }
   if (!events.length) return;
   visualQueue.push(...events.filter(event=>featuredEvents.has(event.kind)));
   if (!popupEvent&&visualQueue.length) advanceVisual();
@@ -922,6 +933,12 @@ function popupMarkup() {
 }
 
 function advanceVisual() {
+  const wait=enemyPlaybackRemaining();
+  if (wait>0) {
+    clearTimeout(visualTimer);
+    visualTimer=setTimeout(advanceVisual,wait);
+    return;
+  }
   popupEvent = visualQueue.shift() ?? null;
   const layer = root.querySelector('[data-event-popup]');
   if (layer) layer.innerHTML = popupMarkup();
@@ -2203,6 +2220,7 @@ function render(options = {}) {
     pendingCombatMotion=null;
     transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,pendingBattleIntro?introDelay+520:0);
   }
+  if (!popupEvent&&visualQueue.length) advanceVisual();
   if (pendingBattleIntro) {
     pendingBattleIntro=false;
     playCombatIntro(root,introDelay);

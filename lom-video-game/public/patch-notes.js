@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.136', notes:['Enemy actions animate one at a time. Intentions fly to the center of the targeted rank, and damage flashes that rank. Tactical highlights appear only for enemies taking a Tactical action.']},
   {version:'1.135', notes:['Hero Turn and Enemy Turn banners stay on screen twice as long.']},
   {version:'1.134', notes:['Card preview help boxes use a darkened hero color. Neutral cards use the current hero’s color.','The secondary hero’s name uses a brighter shade on the hero tab.']},
   {version:'1.133', notes:['Updated all six Virtue descriptions. Refine removes eligible Ability cards only.']},
