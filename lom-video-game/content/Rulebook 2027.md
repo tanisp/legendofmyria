@@ -445,7 +445,7 @@ Claim your two paired cards first. Resolve these effects and the region bonus in
 | Virtue | Effect |
 | --- | --- |
 | **Add** | Reveal the top six Main Deck cards in one shared display. Each player with Add gains one card per Add. Choose together who gets each card. If the party needs more than six cards, assign the remaining picks together, then draw those cards blind from the top of the Main Deck. There is no set pick order. |
-| **Alter** | Remove a card from your deck and gain the top card of the Main Deck. |
+| **Alter** | Remove an eligible card from your Ability deck and gain the top card of the Main Deck. |
 | **Discover** | Gain the top card of the Relic Deck and add it to your Energy deck. |
 | **Hone** | Permanently remove one Basic Energy and add the top card of the Relic Deck to your Energy deck in its place. If you have no Basic Energy, add the top card of the Relic Deck to your Energy deck. |
 | **Improve** | Upgrade an upgradeable card to its next tier, or flip your Heroic Energy to upgrade it. Core tiers advance I → II → III → IV. |
@@ -488,7 +488,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Add | Reveal six Main Deck cards for a shared selection. Each player gains one card per Add. If more cards are needed, draw the overflow blind. The players decide together who gets each card or blind draw. | [§13](#13-rewards-travel-and-difficulty) |
 | Adjacent | Heroes are adjacent when they occupy neighboring slots. Their slots may be in the same rank or in different ranks. | [§9](#9-ranks-movement-range-and-intentions) |
 | Aggressive | On an ability card, a trait. On an enemy, an action resolved in the Aggressive phase. | [§5](#5-resolve-the-shared-enemy-turn), [§10](#10-cards-zones-and-energy), [§12](#12-timing-enemies-and-combat-outcomes) |
-| Alter | A Virtue that removes a card from your deck and gives you the top card of the Main Deck. | [§13](#13-rewards-travel-and-difficulty) |
+| Alter | A Virtue that removes an eligible card from your Ability deck and gives you the top card of the Main Deck. | [§13](#13-rewards-travel-and-difficulty) |
 | Area of effect (AoE) | An attack or effect that can affect several targets. Reveal at most one card for the attack and use its icon for every target that needs a hit check. Resolve hits individually. | [Hit checks](#hit-checks-with-blind-and-stealth) |
 | Attack | An action that can deal damage to its target. Resolve any hit or miss check and apply relevant modifiers. | [§9](#9-ranks-movement-range-and-intentions), [§11](#11-actions-damage-and-tokens) |
 | Attack Value | The Modified Attack Value after adjusting for Strength or Weak. | [§11](#11-actions-damage-and-tokens) |

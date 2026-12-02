@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.139';
+import { patchNotes } from './patch-notes.js?v=1.140';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -18,7 +18,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.136';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.140';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -1089,11 +1089,6 @@ function rewardScreen() {
         )).join('')}</div>
       </section>`:''}
       <section class="reward-decks" aria-label="${heroes[hero.id].name}’s Decks">
-        ${task?`<div class="reward-deck-instruction"><h2>${task}</h2><p class="sub">${escape(virtues[task])}</p>
-          ${choices?.size?`<div class="reward-deck-jumps">${['ability','energy'].map(section=>{
-            const count=[...choices].filter(key=>key.startsWith('c-')===(section==='ability')).length;
-            return count?button(`${section==='ability'?'Ability':'Energy'} Deck · ${count} eligible`,'reward-section',{value:section,css:'quiet'}):'';
-          }).join('')}</div>`:''}</div>`:''}
         ${task==='Add'?rewardAddCards(draft):''}
         <div class="reward-deck-list ${choices?.size?'reward-deck-choosing':''}">
           ${deckSections(hero,hero.heroic,'rewards',null,task,choices)}
@@ -3587,9 +3582,14 @@ root.addEventListener('click', event => {
       return sendRewardDrop(reward);
     }
     if (act === 'claim') return apply({type:'claim'});
-    if (act==='reward-section') return goToRewardSection(val);
     if (act === 'task') {
       const index=Number(val);
+      if (selectedTask===index) {
+        selectedTask=null;
+        render();
+        root.querySelector(`[data-act="task"][data-val="${index}"]`)?.focus({preventScroll:true});
+        return;
+      }
       const virtue=state.reward.tasks[activeHero][index];
       selectedTask=index;
       if (virtue==='Add' && state.reward.add===null) return apply({type:'reveal-add',hero:activeHero,task:index});

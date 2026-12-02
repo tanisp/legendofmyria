@@ -207,10 +207,8 @@ export function rewardOptions(state, heroIndex, virtue) {
     ];
   }
   if (virtue === 'Alter' || virtue === 'Refine') {
-    const abilities = hero.deck.filter(entry=>entry.id!=='curse'&&entry.id!=='corruption'&&!cards[entry.id].core)
+    return hero.deck.filter(entry=>entry.id!=='curse'&&entry.id!=='corruption'&&!cards[entry.id].core)
       .map(entry=>({key:`c-${entry.key}`,label:describeCard(entry).name,art:abilityArt(entry.id)}));
-    if (virtue === 'Refine') return abilities;
-    return [...abilities,...hero.energy.map((id,index)=>({key:`r-${index}`,label:relics[id]?.name??'Basic Energy',art:energyArt(id)}))];
   }
   return [];
 }
@@ -268,25 +266,18 @@ function resolveReward(state, { hero: heroIndex, task, option }) {
         upgradeEnergy(state,energy);
         afterCard={type:'heroic',id:energy.id,upgraded:true};
       } else {
-        let before, after;
-        if (type === 'r') {
-          const [removed] = hero.energy.splice(Number(id),1);
-          before = energyArt(removed);
-          beforeCard={type:'energy',id:removed};
-          if (relics[removed]) state.relicDiscard.push(removed);
+        const index = hero.deck.findIndex(card => card.key === Number(id));
+        const entry = hero.deck[index];
+        const before = abilityArt(entry.id);
+        beforeCard={type:'card',id:entry.id};
+        let after;
+        if (virtue === 'Improve') {
+          entry.id = cards[entry.id].next;
+          after = abilityArt(entry.id);
+          afterCard={type:'card',id:entry.id};
         } else {
-          const index = hero.deck.findIndex(card => card.key === Number(id));
-          const entry = hero.deck[index];
-          before = abilityArt(entry.id);
-          beforeCard={type:'card',id:entry.id};
-          if (virtue === 'Improve') {
-            entry.id = cards[entry.id].next;
-            after = abilityArt(entry.id);
-            afterCard={type:'card',id:entry.id};
-          } else {
-            hero.deck.splice(index,1);
-            if (cards[entry.id].hit) state.mainDiscard.push({id:entry.id,hit:entry.hit ?? 'Hit'});
-          }
+          hero.deck.splice(index,1);
+          if (cards[entry.id].hit) state.mainDiscard.push({id:entry.id,hit:entry.hit ?? 'Hit'});
         }
         if (virtue === 'Alter') {
           const replacement = drawMain(state);

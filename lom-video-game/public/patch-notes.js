@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.140', notes:['Alter only replaces eligible Ability cards. Click a selected Virtue again to deselect it. The resolution area uses card highlights without the instruction panel.']},
   {version:'1.139', notes:['The top bar keeps the Enemy Turn and round visible until the next Hero Turn banner appears.']},
   {version:'1.138', notes:['Ghostly Tendrils keeps its Intention outside its artwork. Intention cards stay in place until they launch, and combat choices wait for queued animations.']},
   {version:'1.137', notes:['Ghostly Tendrils has a smaller Intention card in the bottom-right corner of its battlefield slot.']},
