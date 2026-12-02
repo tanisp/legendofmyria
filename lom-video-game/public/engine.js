@@ -213,6 +213,23 @@ export function rewardOptions(state, heroIndex, virtue) {
   return [];
 }
 
+export function rewardVirtueRack(reward, seat) {
+  if (reward.virtueRack?.[seat]) return reward.virtueRack[seat];
+  const pending=reward.tasks[seat];
+  const original=reward.picks[seat].flatMap((column,index)=>{
+    const pair=reward.rows[index%2][column];
+    return pair?[pair.virtue]:[];
+  });
+  if (reward.bonus) original.push(reward.bonus);
+  let task=0;
+  const rack=original.map(virtue=>{
+    const completed=virtue!==pending[task];
+    if (!completed) task++;
+    return {virtue,completed};
+  });
+  return task===pending.length?rack:pending.map(virtue=>({virtue,completed:false}));
+}
+
 function resolveReward(state, { hero: heroIndex, task, option }) {
   const reward = state.reward;
   require(reward.locked && choice(state.party, heroIndex) && choice(reward.tasks[heroIndex], task), 'Choose an unresolved reward.');
@@ -293,6 +310,8 @@ function resolveReward(state, { hero: heroIndex, task, option }) {
     }
   }
   recordVirtue(state,heroIndex,task,virtue,{before:beforeCard,after:afterCard,addIndex:option});
+  reward.virtueRack ??= reward.tasks.map((_,seat)=>rewardVirtueRack(reward,seat));
+  reward.virtueRack[heroIndex].filter(tile=>!tile.completed)[task].completed=true;
   reward.tasks[heroIndex].splice(task, 1);
   note(state, `${heroName} resolved ${virtue}${detail?` · ${detail}`:''}.`);
 }

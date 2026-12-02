@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment } from '../public/engine.js';
 import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { parseSeed } from '../public/seed.js';
@@ -9,6 +9,20 @@ import { validOfflineRecap } from '../history-sync.mjs';
 
 const solo = [{ id: 'reaver', mentor: 'spellslinger', rank: 0 }];
 const duo = [...solo, { id: 'tidecaller', mentor: 'shifter', rank: 1 }];
+
+test('Virtues retain their original slots when resolving duplicate rewards out of order', () => {
+  let state=createRun(solo,48);
+  const draft=[[0,0,'Discover'],[1,0,'Add'],[0,1,'Discover'],[1,1,'Improve']];
+  for (const [row,col,virtue] of draft) state.reward.rows[row][col].virtue=virtue;
+  for (const [row,col] of draft) state=dispatch(state,{type:'pick',hero:0,row,col});
+  state=dispatch(state,{type:'claim'});
+  const resolved=dispatch(state,{type:'resolve-reward',hero:0,task:2});
+  assert.deepEqual(resolved.reward.tasks[0],['Discover','Add','Improve']);
+  assert.deepEqual(rewardVirtueRack(resolved.reward,0).map(tile=>tile.completed),[false,false,true,false]);
+  const legacy=structuredClone(resolved);
+  delete legacy.reward.virtueRack;
+  assert.deepEqual(rewardVirtueRack(legacy.reward,0).filter(tile=>!tile.completed).map(tile=>tile.virtue),legacy.reward.tasks[0]);
+});
 
 test('Hone gains the top Relic with or without a Basic Energy to replace', () => {
   for (const [energy,relicDeck,expected,kind] of [

@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.147';
+import { patchNotes } from './patch-notes.js?v=1.148';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -18,7 +18,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.140';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.148';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -1093,19 +1093,24 @@ function rewardScreen() {
   const index=displayedHero();
   const hero={...state.party[index],...(spectating()?online.room.teammateViews?.[index]:null)};
   const current=draft.tasks[index];
+  const rack=rewardVirtueRack(draft,index);
+  let nextTask=0;
   const task=selectedTask===null||spectating()?null:current[selectedTask];
   const choices=task ? new Set(rewardOptions(state,activeHero,task).map(option=>option.key)) : null;
   const next=state.depth===-1?'Choose Starting Ranks':'Open Map';
   return `<main class="shell rewards">
     <div class="rewards-resolution">
-      ${current.length?`<section class="virtue-rack" aria-label="${heroes[hero.id].name}’s Virtues"><h2>Virtues</h2>
-        <div class="virtue-cards">${current.map((virtue,i)=>artButton(virtueArt(virtue),'task',
-          {value:i,pressed:selectedTask===i,label:`Resolve ${virtue}`}
-        )).join('')}</div>
+      ${rack.length?`<section class="virtue-rack" style="--virtue-count:${rack.length}" aria-label="${heroes[hero.id].name}’s Virtues"><h2>Virtues</h2>
+        <div class="virtue-cards">${rack.map(({virtue,completed})=>{
+          if (completed) return `<div class="virtue-complete" role="img" aria-label="${escape(virtue)} completed">
+            ${artImage(virtueArt(virtue))}</div>`;
+          const value=nextTask++;
+          return artButton(virtueArt(virtue),'task',{value,pressed:selectedTask===value,label:`Resolve ${virtue}`});
+        }).join('')}</div>
       </section>`:''}
       <section class="reward-decks" aria-label="${heroes[hero.id].name}’s Decks">
-        ${task==='Add'?rewardAddCards(draft):''}
         <div class="reward-deck-list ${choices?.size?'reward-deck-choosing':''}">
+          ${task==='Add'?`<section class="reward-add-choices"><h4 id="rewards-add" tabindex="-1">Choose a card to add</h4>${rewardAddCards(draft)}</section>`:''}
           ${deckSections(hero,hero.heroic,'rewards',null,task,choices)}
         </div>
       </section>
@@ -2940,6 +2945,7 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   }
 }
 function hoverCardAt(target) {
+  if (target.closest('.virtue-complete')) return;
   const desktop=desktopCards.matches;
   if (!desktop&&target.closest('.action-stack')) return;
   const rewards=screen==='run'&&state.phase==='rewards';
@@ -3742,11 +3748,13 @@ root.addEventListener('click', event => {
       }
       const virtue=state.reward.tasks[activeHero][index];
       selectedTask=index;
-      if (virtue==='Add' && state.reward.add===null) return apply({type:'reveal-add',hero:activeHero,task:index});
+      if (virtue==='Add' && state.reward.add===null) {
+        return Promise.resolve(apply({type:'reveal-add',hero:activeHero,task:index})).then(()=>goToRewardSection('add'));
+      }
       const options=rewardOptions(state,activeHero,virtue);
       if (virtue==='Add'||options.length) {
         render();
-        if (options.length) goToRewardSection(options.some(choice=>choice.key.startsWith('c-'))?'ability':'energy');
+        goToRewardSection(virtue==='Add'?'add':options.some(choice=>choice.key.startsWith('c-'))?'ability':'energy');
         return;
       }
       selectedTask=null;
