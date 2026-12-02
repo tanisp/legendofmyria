@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.103';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.103';
-import { createEffects } from './effect-runtime.js?v=1.109';
+import { createEffects } from './effect-runtime.js?v=1.115';
 import { createEnemyRules } from './enemy-rules.js?v=1.109';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.69';
@@ -1091,7 +1091,7 @@ function endHeroTurn(state) {
     for(const source of actor.energy.filter(source=>source.type==='heroic')){
       if(source.id==='reaver'&&actor.hand.length)effects.start(state,{hero:index,heroic:'reaver'},
         [['choice','Lose a card from your hand?',[['Lose a card',['hand','loss',1]],['Skip']]]]);
-      if(source.id==='lightbringer')effects.start(state,{hero:index,heroic:'lightbringer'},[['ally','self-or-adjacent',[['heal',1]]]]);
+      if(source.id==='lightbringer')effects.start(state,{hero:index,heroic:'lightbringer'},[['ally','self-or-adjacent',[['heal',1]],'injured']]);
       if(source.id==='pathfinder'&&!actor.aggressive)upgradeEnergy(state,source);
     }
     for(const entry of actor.played)if(entry.id==='PF17')entry.done=true;
@@ -1304,7 +1304,7 @@ function previewPush(state,target,count,source) {
   forecast.source??=source;
   return true;
 }
-const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,
+const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
   finishIfNeeded,pushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,
   commitPlay,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});

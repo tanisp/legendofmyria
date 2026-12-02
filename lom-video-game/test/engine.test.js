@@ -199,6 +199,28 @@ test('a targeted card forecast uses combat modifiers and leaves the live state i
   assert.deepEqual(forecastCard(state,command),conditional);
 });
 
+test('Lightbringer’s Zeal only asks when several living heroes in range need healing',()=>{
+  const state=encounterFixture('thetwins','BGL2',[
+    {id:'lightbringer',rank:0},{id:'crow',rank:1},{id:'pathfinder',rank:2}
+  ]);
+  for (const foe of state.combat.enemies) foe.intentions=[];
+  const endWithHP=(hp)=>{
+    const run=structuredClone(state);
+    run.party.forEach((hero,index)=>{hero.hp=hp[index];});
+    return dispatch(run,{type:'end'});
+  };
+  assert.equal(endWithHP([10,10,10]).combat.prompt,null);
+  assert.deepEqual(endWithHP([10,10,7]).party.map(hero=>hero.hp),[10,10,7]);
+  const one=endWithHP([10,8,7]);
+  assert.equal(one.combat.prompt,null);
+  assert.deepEqual(one.party.map(hero=>hero.hp),[10,9,7]);
+  const two=endWithHP([9,8,7]);
+  assert.equal(two.combat.prompt.label,'Choose a hero');
+  assert.deepEqual(two.combat.prompt.choices.map(([name])=>name),['Lightbringer','Crow']);
+  const healed=dispatch(two,{type:'choose-effect',option:1});
+  assert.deepEqual(healed.party.map(hero=>hero.hp),[9,9,7]);
+});
+
 test('outgoing forecasts show each target’s damage range and hit odds for a shared check', () => {
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];

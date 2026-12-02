@@ -4,7 +4,7 @@ import { programs, stanceTriggers } from './effects-2027.js?v=1.103';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.69';
 
 export function createEffects(api) {
-  const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, refreshEnergy, resolveDeaths,
+  const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, refreshEnergy, resolveDeaths, heroHP,
     finishIfNeeded, pushEnemy, previewPush, moveHero, drawMain, cardInstance, enterPlay, enemyRules } = api;
   const actorFor = (state, context) => state.combat.heroes[context.hero];
   const enemyFor = (state, context) => [...state.combat.enemies,state.combat.location].find(target=>target.id===context.target);
@@ -212,7 +212,7 @@ export function createEffects(api) {
       case 'heal':
         for(const who of friendlyScope(state,context,b)) if(state.party[who].hp>0) {
           const recipient = state.party[who], previous = recipient.hp;
-          recipient.hp=Math.min(10,recipient.hp+val(a));
+          recipient.hp=Math.min(heroHP,recipient.hp+val(a));
           recordHealing(state,who,recipient.hp-previous);
           const recovered=recipient.hp-previous;
           if (recovered>0) {
@@ -229,7 +229,8 @@ export function createEffects(api) {
         }
         break;
       case 'ally': {
-        const choices=nearby(state,context.hero,a==='self-or-adjacent');
+        const choices=nearby(state,context.hero,a==='self-or-adjacent')
+          .filter(i=>c!=='injured'||state.party[i].hp<heroHP);
         chooseTarget('Choose a hero',choices.map(i=>[heroes[state.party[i].id].name,['set','ally',i],...b,['set','ally',context.ally??null]]));
         break;
       }
