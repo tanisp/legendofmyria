@@ -1,15 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cards, faceURL, heroColors, relics, virtues } from '../public/content.js';
+import { cards, faceURL, relics, virtues } from '../public/content.js';
 import { cardHoverHelp } from '../public/card-hover-help.js';
 
 test('hover help follows the card’s printed ranks, range, and effects', () => {
   const bubble = cardHoverHelp('/lom/game'+faceURL(cards.TC08.face));
-  assert.equal(bubble.color,heroColors.tidecaller);
+  assert.equal(bubble.title,undefined);
   assert.deepEqual(bubble.left.map(note=>note.title),['All Ranks','Long Range']);
   assert.equal(bubble.left[0].art.length,3);
   assert.deepEqual(bubble.right.map(note=>note.title),['Push 3','Weak','Vulnerable']);
   assert.equal(cardHoverHelp(faceURL(cards.AD17.face)).left[0].title,'Front Rank');
+});
+
+test('subtypes are shown after ranks and range instead of among effects', () => {
+  const spellFlux = cardHoverHelp(faceURL(cards.SSb3.face));
+  assert.equal(spellFlux.left.at(-1).title,'Sustain');
+  assert.ok(spellFlux.right.every(note=>note.title!=='Sustain'));
+  const combined = Object.values(cards).find(card=>card.subtype==='Sustain_Loss');
+  assert.deepEqual(cardHoverHelp(faceURL(combined.face)).left.at(-1).art,['/art/reference/Type_Sustain_Loss.png']);
 });
 
 test('hover help resolves standalone assets and versioned Energy faces', () => {

@@ -1,5 +1,5 @@
 import data from './data-2027.js?v=1.103';
-import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.103';
+import { cards, enemies, heroes, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.103';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});
@@ -42,6 +42,12 @@ const notes={
 };
 const glyphKeys={'@':'attack','$':'heal','&':'draw','^':'discard','*':'lose','%':'push','}':'refresh','{':'activate'};
 const wordKeys={lost:'lose'};
+const subtypes={
+  Enhancement:notes.enhancement,
+  Sustain:notes.sustain,
+  Loss:notes.loss,
+  Sustain_Loss:['Sustain and Loss','Stays in play until its last effect resolves. Send it to Loss at cleanup.',image('Type_Sustain_Loss')]
+};
 const titleCase=text=>text[0].toUpperCase()+text.slice(1);
 const faces=new Map();
 const face=(number,help)=>faces.set('/assets/face/'+number,help);
@@ -90,16 +96,19 @@ for (const [id,card] of Object.entries(cards)) {
   const list=new Map();
   if (text) printedNotes(text,list);
   else addNote(list,'lose');
-  for (const key of card.subtype.toLowerCase().split('_')) addNote(list,key);
   const left=card.positions.length?[rankNote(card.positions)]:[];
   if (card.range!==null) left.push(rangeNote(card.range));
-  const color=heroColors[card.family.toLowerCase()];
-  const help={title:card.name,color,left,right:[...list.values()]};
+  const subtype=subtypes[card.subtype];
+  if (subtype) {
+    left.push(entry(...subtype));
+    for (const key of card.subtype.toLowerCase().split('_')) list.delete(key);
+  }
+  const help={left,right:[...list.values()]};
   if (card.image) faces.set(card.image,help);
   else face(card.face,help);
 }
 
-for (const [id,hero] of Object.entries(heroes)) {
+for (const hero of Object.values(heroes)) {
   const uses=new Map();
   addNote(uses,'activate');
   addNote(uses,'add-energy');
@@ -107,18 +116,18 @@ for (const [id,hero] of Object.entries(heroes)) {
     const passive=entry('Heroic Passive',upgraded?'Use the upgraded passive printed on the card.':hero.passive);
     const right=[passive,...uses.values()];
     if (upgraded) right.push(entry('Downgrade','Flip to the basic side to add 1 floating Energy.'));
-    face(hero.face+Number(upgraded),{title:hero.energyName+(upgraded?'+':''),color:heroColors[id],right});
+    face(hero.face+Number(upgraded),{right});
   }
 }
 
-face(235,{title:'Basic Energy',right:[entry(...notes.activate),entry(...notes['add-energy'])]});
+face(235,{right:[entry(...notes.activate),entry(...notes['add-energy'])]});
 for (const relic of Object.values(relics)) {
   const list=new Map();
   addNote(list,'activate');
   if (!relic.activationAlternative) addNote(list,'add-energy');
   if (relic.refreshed) addNote(list,'refresh');
   for (const phase of ['played','refreshed','activate']) programNotes(relic[phase],list);
-  face(relic.face,{title:relic.name,right:[...list.values()]});
+  face(relic.face,{right:[...list.values()]});
 }
 
 for (const [name,number] of Object.entries(virtueFace)) {
@@ -128,10 +137,10 @@ for (const enemy of Object.values(enemies)) {
   const list=new Map();
   if (enemy.power!==null) addNote(list,'attack');
   for (const token of enemy.innate) addNote(list,token);
-  face(enemy.face,{title:enemy.name,right:[...list.values()]});
+  face(enemy.face,{right:[...list.values()]});
 }
 for (const location of Object.values(locations)) {
-  face(location.face,{title:location.name,below:[entry('Location Effect',location.text)]});
+  face(location.face,{below:[entry('Location Effect',location.text)]});
 }
 for (const rank of ranks) {
   faces.set('/assets/intention/'+rank,{below:[entry(rank+' Intention',`The enemy attacks every hero in the ${rank} rank.`,image('Rank_'+rank))]});

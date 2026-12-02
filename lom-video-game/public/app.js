@@ -3,8 +3,8 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.127';
-import { cardHoverHelp } from './card-hover-help.js?v=1.127';
+import { patchNotes } from './patch-notes.js?v=1.128';
+import { cardHoverHelp } from './card-hover-help.js?v=1.128';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -2706,9 +2706,13 @@ function positionCardPreview(preview) {
   Object.assign(preview.style,{width:width+'px',height:height+'px',top:top+'px',left:left+'px'});
 }
 
-const rewardHoverDelay=100;
+const fastPreviewDelay=100;
+const rewardHoverScale=2;
+const menuHoverScale=1+(rewardHoverScale-1)/2;
 const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
 const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-location button, .intention-card';
+const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open';
+const menuCardImages='img[src*="/assets/face/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
 let hoverCard, cardHoverTimer, cardHoverPreview;
 function clearCardHover() {
   clearTimeout(cardHoverTimer);
@@ -2724,8 +2728,7 @@ function hoverHelpMarkup(help) {
       <div><strong>${escape(title)}</strong><p>${escape(rule)}</p></div>
     </div>`).join('')}
   </div>`:'';
-  return `${help.title?`<strong class="hover-card-help hover-card-title"${help.color?` style="color:${help.color}"`:''}>${escape(help.title)}</strong>`:''}
-    ${boxes(help.left,'ranks')}${boxes(help.right,'effects')}${boxes(help.below,'below')}`;
+  return `${boxes(help.left,'ranks')}${boxes(help.right,'effects')}${boxes(help.below,'below')}`;
 }
 
 function showHoverCard(card,control,{magnification,draft,minimumWidth}) {
@@ -2760,22 +2763,19 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth}) {
   const maxWidth=innerWidth-2*inset-leftWidth-rightWidth;
   let sizeX=Math.min(Math.max(baseWidth*magnification,minimum),maxWidth,(innerHeight-2*inset)*ratio);
   face.style.width=sizeX+'px';
-  const title=face.querySelector('.hover-card-title');
   const ranks=face.querySelector('.hover-card-ranks'), effects=face.querySelector('.hover-card-effects');
   const below=face.querySelector('.hover-card-below');
-  const titleHeight=title?title.offsetHeight+gap:0;
   const bodyHelpWidth=Math.min(innerWidth-2*inset,420);
   if (compact) face.style.setProperty('--hover-help-width',bodyHelpWidth+'px');
   const belowHeight=(below?below.offsetHeight+gap:0)+(compact?[ranks,effects]
     .reduce((sum,column)=>sum+(column?column.offsetHeight+gap:0),0):0);
-  sizeX=Math.min(sizeX,Math.max(74,(innerHeight-2*inset-titleHeight-belowHeight)*ratio));
+  sizeX=Math.min(sizeX,Math.max(74,(innerHeight-2*inset-belowHeight)*ratio));
   const sizeY=sizeX/ratio;
   const sideHeight=compact?0:Math.max(ranks?.offsetHeight??0,effects?.offsetHeight??0);
   const sideOverhang=Math.max(0,(sideHeight-sizeY)/2);
-  const extraTop=Math.max(sideOverhang,titleHeight);
   const extraBottom=Math.max(sideOverhang,belowHeight);
   const x=Math.max(inset+leftWidth,Math.min(left+(width-sizeX)/2,innerWidth-sizeX-rightWidth-inset));
-  const y=Math.max(inset+extraTop,Math.min(draft?top+(height-sizeY)/2:top+height-sizeY,innerHeight-sizeY-extraBottom-inset));
+  const y=Math.max(inset+sideOverhang,Math.min(draft?top+(height-sizeY)/2:top+height-sizeY,innerHeight-sizeY-extraBottom-inset));
   Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
   if (compact) {
     face.style.setProperty('--hover-help-left',Math.max(inset,Math.min(x+(sizeX-bodyHelpWidth)/2,innerWidth-bodyHelpWidth-inset))-x+'px');
@@ -2791,24 +2791,23 @@ root.addEventListener('pointerover',event=>{
   if (event.pointerType==='touch'||activeDrag||event.target.closest('.action-stack')||root.querySelector('#card-preview:popover-open')) return;
   const rewards=screen==='run'&&state.phase==='rewards';
   const draft=rewards&&!state.reward?.locked&&!panel;
-  const heroDeck=Boolean(event.target.closest('#party-preview.party-preview-decks .party-preview-cards'));
-  const galleryCard=heroDeck||Boolean(event.target.closest('.log-entry-art'));
-  const draftHover=draft&&!galleryCard;
+  const menuPreview=Boolean(event.target.closest(fastPreviewMenus));
+  const draftHover=draft&&!menuPreview;
   const virtue=event.target.closest('img[src*="/assets/virtue/"]');
-  if (rewards&&!draftHover&&!galleryCard&&!virtue) return;
-  if (!draftHover&&!settings.cardHoverDelay) return;
-  const delay=draftHover||heroDeck?rewardHoverDelay:settings.cardHoverDelay;
+  if (rewards&&!draftHover&&!menuPreview&&!virtue) return;
+  const delay=draftHover||menuPreview?fastPreviewDelay:settings.cardHoverDelay;
+  if (!delay) return;
   const control=event.target.closest(cardHoverControls);
   const card=virtue??(draftHover?event.target.closest(rewardHoverSelector):
-    control?.querySelector('.enemy-card-art, img'));
-  const anchor=draftHover||virtue?card:control;
+    control?.querySelector('.enemy-card-art, img')??(menuPreview?event.target.closest(menuCardImages):null));
+  const anchor=draftHover||virtue||!control?card:control;
   if (!card||hoverCard===anchor) return;
   clearCardHover();
   hoverCard=anchor;
   cardHoverTimer=setTimeout(()=>{
     if (anchor.isConnected&&anchor.matches(':hover')&&!activeDrag&&!root.querySelector('#card-preview:popover-open')) {
-      showHoverCard(card,control,{draft:draftHover,magnification:draftHover?1.8:heroDeck?3:2,
-        minimumWidth:draftHover?0:heroDeck?240:undefined});
+      showHoverCard(card,control,{draft:draftHover,magnification:draftHover?rewardHoverScale:menuPreview?menuHoverScale:2,
+        minimumWidth:draftHover?0:menuPreview?240:undefined});
     }
   },delay);
 });
