@@ -1271,7 +1271,7 @@ html.no-motion .shared-cursor { transition:none; }
 .online-players img { width:2.55rem; height:2.55rem; border-radius:4px; object-fit:cover; }
 .online-players span { display:block; opacity:.82; }
 .top-party .party-pill[aria-disabled=true] { cursor:default; }
-.party-pill .party-mentor { color:var(--accent-light); }
+.party-pill .party-mentor { color:var(--mentor-color); font-weight:700; }
 
 
 .lobby-setup { grid-template-rows:auto auto auto minmax(0,1fr) auto; }

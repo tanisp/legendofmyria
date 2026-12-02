@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.131';
+import { patchNotes } from './patch-notes.js?v=1.132';
 import { cardHoverHelp } from './card-hover-help.js?v=1.131';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -657,8 +657,8 @@ function partyPills(current=activeHero,locked=false) {
     const player=room?.players[index];
     const account=player?.accountName??player?.user??online.user?.name??
       (state.party.length===1?'Local player':`Local player ${index+1}`);
-    const mentor=state.party.length<=2 ? (room?player?.mentor:hero.heroic?.[1]?.id) : null;
-    const secondEnergy=mentor&&heroes[mentor]?.energyName;
+    const mentor=state.party.length<=2 ? (player?.mentor??hero.heroic?.[1]?.id) : null;
+    const mentorName=mentor&&heroes[mentor]?.name;
     const choosing=state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
     const status=state.phase==='combat'?
@@ -669,14 +669,13 @@ function partyPills(current=activeHero,locked=false) {
     const health=exhausted?'Exhausted':hero.hp+' / 10 HP';
     const ready=isReady(index)||status===' · Ready';
     const statusMarkup=status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
-    const details=`${account}${secondEnergy?' · Second Heroic Energy: '+secondEnergy:''}`;
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small>${health}${statusMarkup}</small>
-      ${secondEnergy?`<small class="party-mentor">${escape(secondEnergy)}</small>`:''}</span>`,
+      ${mentorName?`<small class="party-mentor" style="--mentor-color:${heroColors[mentor]}">${escape(mentorName)}</small>`:''}</span>`,
     'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked||Boolean(room),
-      label:`${name} · ${health}${status} · ${details}`,keyshortcuts:battle?undefined:'I'});
+      label:`${name} · ${health}${status} · ${account}${mentorName?' · '+mentorName+' Heroic Energy':''}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
-    return `<div class="party-member${ready?' party-ready':''}" data-party-hero="${index}" data-party-info="${escape(details)}">
+    return `<div class="party-member${ready?' party-ready':''}" data-party-hero="${index}" data-party-info="${escape(account)}">
       ${tab}${battle?`<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
         aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${count} ${count===1?'card':'cards'} in hand · ${energy} Energy available · View cards">
         <span><b>${count}</b> C</span><span><b>${energy}</b> E</span>
