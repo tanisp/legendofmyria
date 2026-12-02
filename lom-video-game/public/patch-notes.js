@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.147', notes:['Selected Rewards pairs show Virtues and Ability cards at the same width, up to the 200 px desktop standard.','Desktop submenu cards are 100 px wide. Decks, piles, and hero previews size themselves to their visible cards.']},
   {version:'1.146', notes:['The Rewards board scales to fit all twelve reward pairs. Click a pair to select or deselect it. The six Add choices also fit in one row.']},
   {version:'1.145', notes:['Clicking a hovered card keeps its preview open. Selecting a second Heroic Energy updates the highlight without replaying the preview animation.']},
   {version:'1.144', notes:['Hero selection shows each Core card’s full upgrade path from its starting tier through tier IV.']},

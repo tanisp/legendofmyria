@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.146';
+import { patchNotes } from './patch-notes.js?v=1.147';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -1279,7 +1279,8 @@ function makePileGallery(pileCards, pile, lazy = false) {
     `<div class="pile-copy">${artButton(item,'card-face',{lazy,label:item.name})}</div>`
   ).join('')}</div>` : '<p class="sub">This pile is empty.</p>';
 }
-const galleryColumns = length => Math.min(8,Math.max(1,length));
+const galleryColumns = length => Math.ceil(Math.max(1,length)/Math.max(1,Math.ceil(length/8)));
+const gallerySize = length => ` style="--gallery-columns:${galleryColumns(length)}"`;
 
 function sharedDeckGallery() {
   const cards=sharedDeckCards(sharedDeck,sharedDeckZone);
@@ -1860,11 +1861,13 @@ function deckGallery() {
   const hero = configuring ? setup[setupSeat] : state.party[index];
   const loadout = configuring ? startingLoadout(hero,playerCount) : hero;
   const heroic = configuring ? [hero.id,hero.mentor].filter(Boolean).map(id=>({id,upgraded:false})) : hero.heroic;
-  return `<section class="run-deck">
+  const size=Math.max(loadout.deck.length,loadout.energy.length+heroic.length);
+  const markup=`<section class="run-deck">
     ${!configuring&&!inRoom()&&state.party.length>1 ? `<div class="deck-switch" aria-label="Party heroes">${state.party.map((member,i)=>
       button(heroes[member.id].name,'deck-hero',{value:i,pressed:index===i})).join('')}</div>` : `<h3>${heroes[hero.id].name}</h3>`}
     ${deckSections(loadout,heroic,'deck',configuring?null:state.combat?.heroes[index].energy)}
   </section>`;
+  return {size,markup};
 }
 
 function closePanel() {
@@ -1989,23 +1992,28 @@ function dialog() {
     body = debugPanel(state,debugView,escape,button,debugError,state.phase==='map'?availableNodes(state):[]);
   } else if (panel === 'deck') {
     title = screen==='setup'?'Starting Decks':'Party Decks';
-    panelClass = 'large-dialog deck-panel run-deck-panel';
-    body = deckGallery();
+    const gallery=deckGallery();
+    panelClass = 'large-dialog deck-panel sized-card-gallery';
+    panelStyle = gallerySize(gallery.size);
+    body = gallery.markup;
   } else if (panel === 'pile') {
     title = combatPiles[pileView].label;
     const pile=pileEntries(state.combat.heroes[pileHero],pileView);
     panelClass = 'large-dialog deck-panel sized-card-gallery';
-    panelStyle = ` style="--gallery-columns:${galleryColumns(pile.length)}"`;
+    panelStyle = gallerySize(pile.length);
     body = makePileGallery(pile,pileView);
   } else if (panel === 'intention-deck') {
     title = 'Intention Deck';
     const remaining=state.combat?.intentionDeck??[];
+    panelClass = 'large-dialog sized-card-gallery';
+    panelStyle = gallerySize(remaining.length);
     body = remaining.length ? `<div class="intention-gallery">${[...remaining].sort((a,b)=>a-b).map(rank=>
       artButton(intentionArt(rank),'card-face')).join('')}</div>`
       : '<p class="sub">All Intentions have been dealt.</p>';
   } else if (panel === 'shared-deck') {
     title = sharedDecks[sharedDeck].label;
-    panelClass = 'large-dialog deck-panel run-deck-panel shared-deck-panel';
+    panelClass = 'large-dialog deck-panel sized-card-gallery shared-deck-panel';
+    panelStyle = gallerySize(sharedDeckCards(sharedDeck,sharedDeckZone).length);
     body = sharedDeckGallery();
   } else if (panel === 'map-view') {
     title = `Map of Myria · ${escape(mapPosition())}`;
@@ -3119,8 +3127,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
   preview.dataset.hero=index;
   preview.dataset.pinned=pinned;
   preview.classList.toggle('party-preview-decks',!actor);
-  preview.classList.toggle('sized-card-gallery',inPlayOnly);
-  preview.style.setProperty('--gallery-columns',galleryColumns(inPlay.length));
+  preview.classList.add('sized-card-gallery');
   preview.innerHTML=`<div class="party-preview-head">
     <div><h2 id="party-preview-title">${heroes[hero.id].name}</h2>
       ${inPlayOnly?'':`<p class="sub">${escape(member.dataset.partyInfo)}</p>`}</div>
@@ -3131,6 +3138,8 @@ function openPartyPreview(member,pinned=false,focus=false) {
       resourceOrder(actor.energy,source=>!source.ready,energyPriority).map(({entry:source,spent})=>card(energyArt(source.id,source.upgraded),spent?'Spent':false)),'No Energy cards in play.')
     +(inPlay.length?playedCards():'')
     :partyDeckPreview(hero,inRoom()?online.room.teammateViews?.[index]:null,section,card)}`;
+  const widestRow=Math.max(0,...[...preview.querySelectorAll('.party-preview-cards')].map(row=>row.childElementCount));
+  preview.style.setProperty('--gallery-columns',galleryColumns(widestRow));
   preview.showPopover();
   positionPartyPreview(preview);
   const trigger=inPlayOnly?member:member.querySelector('.party-counts')??member.querySelector('.party-pill');
