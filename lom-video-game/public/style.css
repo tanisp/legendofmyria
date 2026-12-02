@@ -1921,6 +1921,22 @@ html.no-motion .shared-cursor { transition:none; }
 .hover-card-art { position:relative; width:100%; height:100%; border-radius:inherit; filter:drop-shadow(0 .3rem .55rem #000a); }
 .hover-card-slot { opacity:0 !important; }
 .hover-card-art img { display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit; }
+@media (hover:hover) and (pointer:fine) {
+  .resource-card .resource-action:not(:focus-visible),
+  .resource-card .resource-action:disabled:not(:focus-visible) { opacity:0; pointer-events:none; }
+}
+.hover-resource-actions {
+  position:absolute; inset:50% 0 0; display:grid; grid-auto-rows:1fr;
+  border-radius:0 0 var(--card-radius) var(--card-radius); overflow:hidden; pointer-events:auto;
+}
+.hover-resource-actions[hidden] { display:none; }
+.hover-resource-actions .btn {
+  min-height:0; border-color:var(--primary); border-radius:0; color:var(--ink);
+  background:color-mix(in srgb,var(--control) 70%,transparent); text-shadow:0 1px 3px #000;
+  opacity:0; font-size:.95rem;
+}
+.hover-resource-actions:hover .btn { opacity:1; }
+.hover-resource-actions .btn:hover { background:color-mix(in srgb,var(--control-hover) 75%,transparent); }
 .hover-card-face .discounted-cost { font-size:clamp(.72rem,12cqw,3.25rem); }
 .hover-card-help { position:absolute; display:grid; gap:8px; color:#eef4f9; transform-origin:top left; }
 .hover-card-help[hidden] { display:none; }

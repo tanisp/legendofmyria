@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.60';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.155';
+import { patchNotes } from './patch-notes.js?v=1.156';
 import { cardHoverHelp } from './card-hover-help.js?v=1.134';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -2757,6 +2757,7 @@ function positionCardPreview(preview) {
 }
 
 const desktopCards=matchMedia('(min-width:900px) and (pointer:fine)');
+const desktopResourceActions=matchMedia('(hover:hover) and (pointer:fine)');
 const mobileRewards=matchMedia('(pointer:coarse)');
 mobileRewards.addEventListener('change',()=>{
   if (screen==='run'&&state.phase==='rewards'&&!state.reward.locked) render();
@@ -2808,7 +2809,7 @@ function shrinkCardHover() {
   const artwork=face.querySelector('.hover-card-art');
   const current=getComputedStyle(artwork).transform;
   artwork.getAnimations().forEach(animation=>animation.cancel());
-  face.querySelectorAll('.hover-card-help').forEach(help=>help.remove());
+  face.querySelectorAll('.hover-card-help, .hover-resource-actions').forEach(layer=>layer.remove());
   const shrink=animateMotion(artwork,[{transform:current},{transform:sourcePose}],
     {duration:previewGrowthTime/2,easing:'ease-out',fill:'both'});
   const finish=()=>{
@@ -2916,6 +2917,29 @@ function copyPreviewHighlight(image, card, control) {
   if (shadow) image.style.boxShadow=shadow.boxShadow;
 }
 
+function hoverResourceActions(control) {
+  if (!desktopResourceActions.matches||!control?.matches('.resource-card')) return;
+  const actions=[...control.querySelectorAll('.resource-action:not(:disabled)')];
+  if (!actions.length) return;
+  const area=document.createElement('div');
+  area.className='hover-resource-actions';
+  area.hidden=true;
+  for (const action of actions) {
+    const proxy=action.cloneNode(true);
+    proxy.className='btn resource-action';
+    proxy.removeAttribute('data-act');
+    proxy.removeAttribute('data-val');
+    proxy.tabIndex=-1;
+    proxy.addEventListener('click',()=>action.click());
+    area.append(proxy);
+  }
+  return area;
+}
+
+function inCardHoverArea(node) {
+  return hoverCard?.contains(node)||cardHoverPreview?.querySelector('.hover-resource-actions')?.contains(node);
+}
+
 function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,desktopWidth},animate=true) {
   const source=card.offsetWidth?card:control?.querySelector('.enemy-tray-art');
   if (!source) return;
@@ -2947,7 +2971,9 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   artwork.append(card);
   const cost=control?.querySelector('.discounted-cost');
   if (cost) artwork.append(cost.cloneNode(true));
+  const actions=hoverResourceActions(control);
   face.append(artwork);
+  if (actions) face.append(actions);
   if (help) face.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
   face.dataset.hoverIdentity=identity??'';
   cardHoverPreview=face;
@@ -2963,9 +2989,12 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
   liftedCards.set(face,{card,placeholder,style,pose});
   if (motion&&animate) {
-    animateMotion(artwork,[{transform:pose},{transform:'translate(0,0) rotate(0deg) scale(1)'}],
+    const growth=animateMotion(artwork,[{transform:pose},{transform:'translate(0,0) rotate(0deg) scale(1)'}],
       {duration:previewGrowthTime,easing:'ease-out',fill:'both'});
-  }
+    if (actions) growth.finished.then(()=>{
+      if (cardHoverPreview===face) actions.hidden=false;
+    },()=>{});
+  } else if (actions) actions.hidden=false;
 }
 function hoverCardAt(target) {
   if (target.closest('.virtue-complete')) return;
@@ -2979,7 +3008,7 @@ function hoverCardAt(target) {
   if (!desktop&&rewards&&!draftHover&&!menuPreview&&!virtue) return;
   const delay=desktop||draftHover||menuPreview?fastPreviewDelay:settings.cardHoverDelay;
   if (!delay) return;
-  const control=target.closest(cardHoverControls);
+  const control=target.closest('.resource-card')??target.closest(cardHoverControls);
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
   if (!card||desktop&&!card.matches(cardImages)) return;
@@ -3013,7 +3042,7 @@ function restoreCardHover(identity) {
 }
 
 root.addEventListener('pointerover',event=>{
-  if (event.pointerType==='touch'||activeDrag||root.querySelector('#card-preview:popover-open')) return;
+  if (event.pointerType==='touch'||activeDrag||inCardHoverArea(event.target)||root.querySelector('#card-preview:popover-open')) return;
   const next=hoverCardAt(event.target);
   if (!next||hoverCard===next.anchor) return;
   shrinkCardHover();
@@ -3030,10 +3059,10 @@ root.addEventListener('pointermove',event=>{
   if (hoverCard&&event.pointerType!=='touch') hoverPointer=[event.clientX,event.clientY];
 });
 root.addEventListener('pointerout',event=>{
-  if (hoverCard?.contains(event.target)&&!hoverCard.contains(event.relatedTarget)) shrinkCardHover();
+  if (inCardHoverArea(event.target)&&!inCardHoverArea(event.relatedTarget)) shrinkCardHover();
 });
 root.addEventListener('pointerdown',event=>{
-  if (event.pointerType==='touch'||!hoverCard?.contains(event.target)) clearCardHover();
+  if (event.pointerType==='touch'||!inCardHoverArea(event.target)) clearCardHover();
   else hoverPointer=[event.clientX,event.clientY];
 },true);
 root.addEventListener('scroll',clearCardHover,true);
