@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.1';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.2';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -2661,7 +2661,7 @@ function dialog() {
     panelStyle = gallerySize(sharedDeckCards(sharedDeck,sharedDeckZone).length);
     body = sharedDeckGallery();
   } else if (panel === 'map-view') {
-    title = `Map of Myria · ${escape(mapPosition())}`;
+    title = `Minimap · ${escape(mapPosition())}`;
     panelClass = 'large-dialog map-panel';
     body = mapTable(true);
   } else if (panel==='x-cost') {
