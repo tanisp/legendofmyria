@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.7';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.8';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -315,6 +315,7 @@ async function playMenuOpening() {
     sessionStorage.setItem(openingKey,'1');
   } catch {}
   const logo=root.querySelector('.title-logo');
+  const subtitle=root.querySelector('.title-subtitle');
   const backdrop=menuBackdrop;
   const controls=root.querySelectorAll('.title-toolbar,.title-actions');
   openingMenu=true;
@@ -330,8 +331,9 @@ async function playMenuOpening() {
     const width=Math.min(bounds.width,bounds.height*ratio);
     const scale=Math.min(innerWidth*1.04,innerHeight*ratio*.72)/width;
     const centered={translate:`${innerWidth/2-bounds.left-bounds.width/2}px ${innerHeight/2-bounds.top-bounds.height/2}px`,scale};
-    const backgroundFade=530, titleFade=360, hold=270, titleMove=540, buttonFade=370;
+    const backgroundFade=530, titleFade=360, hold=270, titleMove=540, subtitleFade=340, buttonFade=370;
     const titleDuration=titleFade+hold+titleMove;
+    const titleSettledAt=backgroundFade+titleDuration;
     const opaque=[{opacity:0},{opacity:1}];
     animateMotion(backdrop,opaque,{duration:backgroundFade,fill:'both',easing:'ease-out'});
     animateMotion(logo,[
@@ -340,8 +342,9 @@ async function playMenuOpening() {
       {...centered,opacity:1,offset:(titleFade+hold)/titleDuration,easing:'cubic-bezier(.3,0,.22,1)'},
       {translate:'0 0',scale:1,opacity:1}
     ],{duration:titleDuration,delay:backgroundFade,fill:'both'});
+    animateMotion(subtitle,opaque,{duration:subtitleFade,delay:titleSettledAt,fill:'both',easing:'ease-out'});
     const reveal=[...controls].map(control=>animateMotion(control,opaque,
-      {duration:buttonFade,delay:backgroundFade+titleDuration,fill:'both',easing:'ease-out'}));
+      {duration:buttonFade,delay:titleSettledAt+subtitleFade,fill:'both',easing:'ease-out'}));
     await Promise.allSettled(reveal.map(animation=>animation.finished));
   } finally {
     openingMenu=false;
@@ -481,6 +484,7 @@ function menu() {
     <div class="title-inner">
       <div class="title-copy">
         <h1 class="title-logo" tabindex="-1"><img src="./art/logo.png" alt="Legend of Myria"></h1>
+        <p class="title-subtitle">The Video Game</p>
         <div class="title-actions">
           ${resume?menuContinue(offlineDownload?'Continue':'Continue Offline','resume',state.party[0]?.id,runAct(state),
             state.phase==='combat'?`Combat · ${place}`:`${place} · ${screenName(state.phase)}`,true):''}
