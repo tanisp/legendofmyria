@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v21.18', kind:'minor', tags:['visual','feature'], notes:['Claimed reward pairs are spotlighted together before moving to the deck and Virtue rack. Refine cuts away the removed card, Alter and Hone flip to the replacement, and Discover and Add spotlight the new card before it joins the deck.']},
   {version:'Beta v21.17', kind:'minor', tags:['visual','ux'], notes:['Exhausted hero tabs are grayscale. Ready heroes show READY in the hand and Energy space without widening the tab.']},
   {version:'Beta v21.16', kind:'minor', tags:['bugfix','visual'], notes:['When an exhausted hero takes damage, the hit animation finishes before the party is prompted to lose Energy.']},
   {version:'Beta v21.15', kind:'minor', tags:['bugfix','visual','ux','multiplayer'], notes:['The first Map transition now fades directly into map creation without flashing the finished map.','On mobile, the Beta label sits beside the title, battlefield zoom cycles through 1×, 1.5×, and 2×, and the map stops at its horizontal edges.','Reaver’s Fervor prompts you to select a card from your hand when readying. The loss resolves when the party ends the turn.']},

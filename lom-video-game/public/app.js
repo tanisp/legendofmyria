@@ -1,10 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v21.16';
+import { planRewardMotion, captureRewardCards, playRewardMotion } from './reward-motion.js?v=v21.18';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v21.16';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.17';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.18';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -199,6 +200,7 @@ let pendingCombatMotion=null;
 let pendingCombatAnnouncement=null;
 let combatPresentationTimer;
 let pendingRewardDeal=false;
+let pendingRewardMotion=null, activeRewardMotion=null;
 let pendingBattleIntro=false;
 let pendingCampfireRest=null;
 let pendingPhaseIntro=null;
@@ -224,9 +226,10 @@ function escape(text) {
 }
 const heroPortrait = id => `<img src="${gamePath(`/assets/hero/${id}`)}" alt="">`;
 const button = (text, action, options = {}) => {
-  const { value, css = '', disabled = false, pressed, expanded, controls, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, keyshortcuts=proceed?settings.proceedKey:settings[menuKeybinds[action]] } = options;
+  const { value, css = '', disabled = false, pressed, expanded, controls, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, rewardCard, keyshortcuts=proceed?settings.proceedKey:settings[menuKeybinds[action]] } = options;
   return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
     ${expanded===undefined?'':`aria-expanded="${expanded}"`} ${controls?`aria-controls="${escape(controls)}"`:''}
+    ${rewardCard?`data-reward-card="${escape(rewardCard)}"`:''}
     ${disabled ? 'disabled' : ''} ${ariaDisabled?'aria-disabled="true"':''} ${nativeTitle?`title="${escape(nativeTitle)}"`:''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${describedBy?`aria-describedby="${escape(describedBy)}"`:''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
 };
 function proceedButton(text,action,command,disabled=false) {
@@ -1300,6 +1303,11 @@ function presentEvents(previous, reset=false) {
   const unseen=motion?.filter(event=>event.id>serial)??[];
   if (settings.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const before=previous?.combat, after=state.combat;
+    if (state.phase==='rewards'&&!spectating()) {
+      const seat=displayedHero();
+      const plan=planRewardMotion(previous,state,seat);
+      if (plan) pendingRewardMotion={plan,before:captureRewardCards(root),hero:heroes[state.party[seat].id].name};
+    }
     if (previous&&state.phase==='map'&&previous.phase!=='map') {
       pendingMapReveal={creating:state.depth===-1,ids:availableNodes(state).map(node=>node.id)};
       if (['rewards','formation'].includes(previous.phase)) pendingPhaseIntro={phase:'map',title:'Map'};
@@ -1331,7 +1339,8 @@ function presentEvents(previous, reset=false) {
     }
   }
   if (pendingBattleResult) return;
-  const events=visibleEvents().filter(event=>event.id>(previous?.visualSerial??0)&&event.phase===state.phase);
+  const events=visibleEvents().filter(event=>event.id>(previous?.visualSerial??0)&&event.phase===state.phase&&
+    (!pendingRewardMotion||!event.label.startsWith(pendingRewardMotion.hero+' ')));
   if (turnPresentationPending()) {
     if (popupEvent) visualQueue.unshift(popupEvent);
     visualQueue.push(...events.filter(event=>featuredEvents.has(event.kind)));
@@ -1476,7 +1485,7 @@ function promptArt(battle, steps) {
 function rewardAddCards(draft) {
   if (!draft.add?.some(Boolean)) return button('Draw an extra card','resolve',{css:'primary'});
   return `<div class="reward-add-cards" aria-label="Cards available to add">${draft.add.map((card,index)=>card?
-    artButton(entryArt(card),'resolve',{value:index,css:'virtue-choice',label:`Add ${describeCard(card).name}`}):'').join('')}</div>`;
+    artButton(entryArt(card),'resolve',{value:index,css:'virtue-choice',label:`Add ${describeCard(card).name}`,rewardCard:'add-'+index}):'').join('')}</div>`;
 }
 
 function canClaimRewards(draft) {
@@ -1509,11 +1518,12 @@ function rewardScreen() {
   return `<main class="shell rewards">
     <div class="rewards-resolution">
       ${rack.length?`<section class="virtue-rack" style="--virtue-count:${rack.length}" aria-label="${heroes[hero.id].name}’s Virtues"><h2>Virtues</h2>
-        <div class="virtue-cards">${rack.map(({virtue,completed})=>{
-          if (completed) return `<div class="virtue-complete" role="img" aria-label="${escape(virtue)} completed">
+        <div class="virtue-cards">${rack.map(({virtue,completed},index)=>{
+          const rewardCard='virtue-'+index;
+          if (completed) return `<div class="virtue-complete" data-reward-card="${rewardCard}" role="img" aria-label="${escape(virtue)} completed">
             ${artImage(virtueArt(virtue))}</div>`;
           const value=nextTask++;
-          return artButton(virtueArt(virtue),'task',{value,pressed:selectedTask===value,label:`Resolve ${virtue}`});
+          return artButton(virtueArt(virtue),'task',{value,pressed:selectedTask===value,label:`Resolve ${virtue}`,rewardCard});
         }).join('')}</div>
       </section>`:''}
       <section class="reward-decks" aria-label="${heroes[hero.id].name}’s Decks">
@@ -2473,11 +2483,12 @@ function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span></h4>
         <div class="run-deck-cards">${faces.map(([item,key,upgrade])=>{
-          if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name});
+          const rewardCard=prefix==='rewards'?key:undefined;
+          if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name,rewardCard});
           const result=task==='Improve'&&upgrade?'Upgrade to '+(key.startsWith('e-')?item.name+'+':upgrade.name):
             task==='Refine'?'Remove permanently':'Replace with the top Main Deck card';
           return `<div class="virtue-option">${artButton(item,'resolve',{
-            value:key,css:'virtue-choice',label:`${task} ${item.name}. ${result}.`
+            value:key,css:'virtue-choice',label:`${task} ${item.name}. ${result}.`,rewardCard
           })}${task==='Improve'&&upgrade
             ?artImage(upgrade,'virtue-upgrade-face')
             :`<span class="virtue-comparison" aria-hidden="true">${escape(result)}</span>`}</div>`;
@@ -2782,6 +2793,15 @@ function render(options = {}) {
     root.inert=false;
   }
   const motion=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (activeRewardMotion) {
+    if (motion&&screen==='run'&&state.phase==='rewards') {
+      activeRewardMotion.renderAgain=true;
+      return;
+    }
+    activeRewardMotion.cancel();
+    activeRewardMotion=null;
+    root.inert=Boolean(menuNavigation||activePhaseIntro||resultTransition);
+  }
   if (!motion||screen!=='run'||state.phase!=='map') document.querySelector('.map-creation')?.remove();
   if (menuNavigation?.leaving) return;
   if (menuNavigation&&(!motion||menuNavigation.screen!==screen)) finishMenuNavigation(menuNavigation);
@@ -3080,7 +3100,23 @@ function render(options = {}) {
   positionSharedEffect();
   showStackForecast(root.querySelector('[data-stack-forecast]:hover, [data-stack-forecast]:focus-within'));
   paintErrorToast();
-  restoreCardHover(previousHover);
+  const rewardMotion=pendingRewardMotion;
+  pendingRewardMotion=null;
+  if (motion&&screen==='run'&&state.phase==='rewards'&&rewardMotion) {
+    const playback=playRewardMotion(root,rewardMotion.plan,rewardMotion.before);
+    if (playback) {
+      activeRewardMotion=playback;
+      root.inert=true;
+      playback.finished.then(()=>{
+        if (activeRewardMotion!==playback) return;
+        activeRewardMotion=null;
+        root.inert=Boolean(menuNavigation||activePhaseIntro||resultTransition);
+        if (playback.renderAgain) render();
+        if (!root.inert) root.querySelector('main .virtue-rack button, main [data-act="finish-rewards"]:not(:disabled)')?.focus({preventScroll:true});
+      });
+    }
+  }
+  if (!activeRewardMotion) restoreCardHover(previousHover);
   if (previousStackCards?.size) animateStackTransfers(previousStackCards);
   paintMenuArrival(revealAt);
   rememberView();
@@ -4947,7 +4983,7 @@ root.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('keydown',event=>{
-  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || phaseBlackout || menuNavigation || openingMenu) return;
+  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || phaseBlackout || activeRewardMotion || menuNavigation || openingMenu) return;
   if (event.key==='Escape'&&mobileRewards.matches&&mapPreview) {
     closeMapPreview();
     event.preventDefault();
