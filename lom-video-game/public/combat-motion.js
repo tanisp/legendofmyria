@@ -512,32 +512,41 @@ export function captureCombatOutro(root,events) {
   return container;
 }
 
-export function playCombatOutro(snapshot,destination,delay) {
+export function playActTransition(act,snapshot,delay=0) {
   outro?.remove();
   const veil=document.createElement('div');
-  veil.className='motion-combat-outro';
+  veil.className='motion-act-transition';
+  veil.dataset.act=act;
   veil.setAttribute('aria-hidden','true');
   veil.inert=true;
-  const banner=document.createElement('strong');
-  banner.textContent='Combat Won!';
-  veil.append(snapshot,banner);
+  if (snapshot) {
+    const banner=document.createElement('strong');
+    banner.className='motion-combat-won';
+    banner.textContent='Combat Won!';
+    veil.append(snapshot,banner);
+    animateMotion(veil,[{backgroundColor:'#111018'},{backgroundColor:'#000'}],
+      {duration:420,delay:delay+640,fill:'both'});
+    animateMotion(snapshot,[{opacity:1},{opacity:.15},{opacity:0}],
+      {duration:460,delay,fill:'both'});
+    animateMotion(banner,[{opacity:0,scale:'.94'},{opacity:1,scale:'1',offset:.22},
+      {opacity:1,offset:.72},{opacity:0}],{duration:920,delay:delay+100,fill:'both'});
+  }
+  const title=document.createElement('strong');
+  title.className='motion-act-title';
+  title.textContent=`Act ${act}`;
+  veil.append(title);
   document.body.append(veil);
   outro=veil;
-  const finish=animateMotion(veil,[{opacity:1},{opacity:1,offset:.78},{opacity:0}],
-    {duration:1210,delay,fill:'both'});
-  animateMotion(snapshot,[{opacity:1},{opacity:.15},{opacity:0}],
-    {duration:430,delay,fill:'both'});
-  animateMotion(banner,[{opacity:0,scale:'.9'},{opacity:1,scale:'1',offset:.24},{opacity:1,scale:'1',offset:.76},{opacity:0,scale:'1.03'}],
-    {duration:1040,delay:delay+100,fill:'both'});
-  animateMotion(destination,[{opacity:0,translate:'0 40px'},{opacity:1,translate:'0 0'}],
-    {duration:330,delay:delay+880,fill:'backwards',easing:'ease-out'});
-  if (destination) destination.inert=true;
+  const titleAt=delay+(snapshot?1060:150);
+  animateMotion(title,[{opacity:0,translate:'0 9px'},{opacity:1,translate:'0 0'}],
+    {duration:325,delay:titleAt,fill:'both',easing:'ease-out'});
+  const finish=animateMotion(veil,[{opacity:1},{opacity:0}],
+    {duration:590,delay:titleAt+860,fill:'both',easing:'ease-in-out'});
   const cleanup=()=>{
     veil.remove();
-    if (destination) destination.inert=false;
     if (outro===veil) outro=null;
   };
-  finish.finished.then(cleanup,cleanup);
+  return finish.finished.then(cleanup,cleanup);
 }
 
 export async function playResultTransition(battlefield,revealResult) {

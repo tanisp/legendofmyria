@@ -1,10 +1,10 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v17.1';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v17';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playActTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v19';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.11';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v19';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -188,7 +188,8 @@ let combatPresentationTimer;
 let pendingRewardDeal=false;
 let pendingBattleIntro=false;
 let pendingCampfireRest=null;
-let pendingBattleOutro=null;
+let pendingActIntro=null;
+let activeActIntro=null;
 let pendingBattleResult=false;
 let resultTransition=null;
 let boardEventTimer;
@@ -689,35 +690,63 @@ function sharedActionStack() {
 }
 
 const turnLabel=({round,enemyTurn})=>`Round ${round} · ${enemyTurn?'Enemy Turn':'Hero Turn'}`;
+const actNumerals=['I','II','III','IV'];
+const runAct = run => {
+  const betweenFights=['rewards','formation','map'].includes(run.phase);
+  return actNumerals[Math.max(0,Math.min(actNumerals.length-1,run.depth+Number(betweenFights)))];
+};
 function paintCombatTurn(turn) {
   const label=root.querySelector('[data-battle-turn]');
   if (label) label.textContent=turnLabel(turn);
 }
 
+function runNavigation() {
+  const {phase,reward,combat,node}=state;
+  const act=runAct(state);
+  const stage=['formation','map'].includes(phase)?'Map':phase==='rewards'?'Rewards':'Combat';
+  const encounter=node&&encounters[node.encounter];
+  let title=stage, detail='';
+  if (combat) {
+    const turn=combatTurnOnScreen()??pendingCombatMotion?.previousTurn??combat;
+    title=encounter.name;
+    detail=`<span data-battle-turn>${turnLabel(turn)}</span> · ${regions[encounter.region].name}`;
+  } else if (reward) {
+    const verb=mobileRewards.matches?'Drag':'Choose';
+    const pairs=reward.picks[0].length===4?'two pairs from each row':'one pair from each row';
+    title=reward.locked?'Performing Virtues':'Choosing Pairs';
+    if (!reward.locked) detail=`${verb} ${pairs}`;
+  } else if (phase==='formation') title='Starting Ranks';
+  else if (phase==='map') {
+    title='Choosing Your Path';
+    detail=`Current location · ${escape(mapPosition())}`;
+  }
+  else {
+    title=phase==='victory'?'Victory!':'Defeat';
+    detail=escape(encounter?.name??'Adventure complete');
+  }
+  const headingTag=terminalRun(state)||phase==='formation'?'h2':'h1';
+  return `<section class="phase-title run-nav" aria-label="Run progress" data-run-act="${act}" data-run-step="${phase}${reward?.locked?'-virtues':''}">
+    <div class="run-act" role="img" aria-label="Act ${act}"><span aria-hidden="true">Act</span><strong aria-hidden="true">${act}</strong></div>
+    <ol class="run-nav-phases" aria-label="Act phases">${['Rewards','Map','Combat'].map(label=>
+      `<li>${label===stage?`<span class="run-nav-phase" aria-current="step">${label}</span>`:
+        `<abbr class="run-nav-phase" title="${label}" aria-label="${label}">${label[0]}</abbr>`}</li>`).join('')}</ol>
+    <div class="run-nav-info">
+      <${headingTag} tabindex="-1">${escape(title)}</${headingTag}>
+      ${detail?`<p>${detail}</p>`:''}
+    </div>
+  </section>`;
+}
+
 function top() {
   const choosingHero=screen==='setup';
   const battle = screen==='run' ? state.combat : null;
-  const visibleTurn=battle&&(combatTurnOnScreen()??pendingCombatMotion?.previousTurn??battle);
-  const encounter = battle ? encounters[state.node.encounter] : null;
-  const reward = screen==='run'&&state.phase==='rewards' ? state.reward : null;
-  const route = screen==='run'&&state.phase==='map';
-  const formation = screen==='run'&&state.phase==='formation';
   const readOnly=spectating();
-  const rewardContext = state?.node ? '' : 'Opening Draft';
   return `<header class="top ${screen==='run'?'top-run':choosingHero?'top-setup':''}"><div class="top-inner">
     <div class="top-brand">
       ${button('<span class="brand-gem" aria-hidden="true">◆</span><span class="brand-name">Legend of Myria</span>', 'menu', {css:'brand',label:'Legend of Myria · Main Menu',tooltip:'Main Menu'})}
       ${screen==='run'||screen==='stats'||choosingHero?versionButton(false,'Patch Notes'):''}
     </div>
-    ${battle?`<div class="phase-title">
-      <h1 tabindex="-1">${escape(encounter.name)}</h1>
-      <p>${regions[encounter.region].name} · <span data-battle-turn>${turnLabel(visibleTurn)}</span></p></div>`:
-      reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
-        <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':mobileRewards.matches
-          ? reward.picks[0].length===4?'Drag two top pairs and two bottom pairs to the center.':'Drag one pair from each row to the center.'
-          : reward.picks[0].length===4?'Choose two top and two bottom pairs by clicking or dragging them to the center.':'Choose one pair from each row by clicking or dragging it to the center.'}</p></div>`:
-      formation?'<span class="top-context">Starting Ranks</span>':
-      route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
+    ${screen==='run'?runNavigation():
       choosingHero?'<div class="phase-title"><h1 tabindex="-1">Choose Your Hero</h1></div>':
       screen==='replay'?'<span class="top-context">Replay</span>':screen==='stats'?'':`<span class="top-context">${screen==='players' ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
     <div class="top-controls" data-combat-scroll="top-controls">
@@ -1004,7 +1033,7 @@ function presentEvents(previous, reset=false) {
       if (after.location.hp!==0&&before.location.slot!==after.location.slot) changed.push('target:location');
       unseen.push(...changed.map(anchor=>({mode:'relocate',from:anchor,to:anchor,art:[]})));
     }
-    if (before&&state.phase==='rewards') pendingBattleOutro=captureCombatOutro(root,unseen);
+    if (before&&state.phase==='rewards') pendingActIntro={act:runAct(state),snapshot:captureCombatOutro(root,unseen)};
     pendingBattleResult=Boolean(before&&terminalRun(state)&&root.querySelector('main.battlefield'));
     if (unseen.length) {
       const previousTurn=sameBoard&&unseen.some(event=>event.mode==='turn-banner')
@@ -2416,6 +2445,13 @@ function render(options = {}) {
     resultTransition=null;
     root.inert=false;
   }
+  const motion=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (activeActIntro&&(!motion||screen!=='run'||state.phase!=='rewards'||state.reward.locked||runAct(state)!==activeActIntro.act)) {
+    activeActIntro=null;
+    root.removeAttribute('data-act-transition');
+    root.inert=false;
+    stopCombatMotion();
+  }
   if (screen!=='run'||!settings.motion) stopCombatMotion();
   closePartyPreview();
   if (activeDrag) endBoardDrag();
@@ -2441,7 +2477,6 @@ function render(options = {}) {
     });
     return;
   }
-  const motion=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
   const previousStackCards=motion?stackCardPositions():null;
   const { focusHeading = false } = options;
   if (state && !Number.isFinite(state.elapsedMs)) {
@@ -2456,6 +2491,7 @@ function render(options = {}) {
   const setupSectionScroll = new Map([...root.querySelectorAll('[data-setup-section]')].map(section=>
     [section.dataset.setupSection,section.scrollTop]));
   const oldDialogBody = root.querySelector('.large-dialog-body');
+  const previousNavStep=root.querySelector('.run-nav')?.dataset.runStep;
   logDockScroll = root.querySelector('.log-dock-body')?.scrollTop ?? logDockScroll;
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
   const stripScroll = [...root.querySelectorAll('[data-combat-scroll]')].map(strip=>[strip.dataset.combatScroll,strip.scrollLeft]);
@@ -2550,16 +2586,38 @@ function render(options = {}) {
     pendingBattleIntro=false;
     playCombatIntro(root,introDelay);
   }
-  if (pendingRewardDeal) {
-    pendingRewardDeal=false;
-    const board=root.querySelector('.reward-draft');
-    if (board && settings.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      playRewardDeal(board,gamePath,transitionDelay+(pendingBattleOutro?1210:0));
+  const actIntro=pendingActIntro;
+  const deal=pendingRewardDeal;
+  pendingActIntro=null;
+  pendingRewardDeal=false;
+  if (actIntro&&motion&&root.querySelector('.reward-draft')) {
+    activeActIntro=actIntro;
+    root.setAttribute('data-act-transition','');
+    root.inert=true;
+    const delay=Math.max(transitionDelay,combatPlaybackRemaining()/motionTime(1));
+    playActTransition(actIntro.act,actIntro.snapshot,delay).then(()=>{
+      if (activeActIntro!==actIntro) return;
+      activeActIntro=null;
+      root.removeAttribute('data-act-transition');
+      root.inert=false;
+      root.querySelector('.run-nav h1')?.focus({preventScroll:true});
+      const board=root.querySelector('.reward-draft');
+      if (board) {
+        playRewardDeal(board,gamePath,320);
+        animateMotion(board,[{translate:'0 16px'},{translate:'0 0'}],{duration:320,easing:'ease-out'});
+      }
+      animateMotion(root.querySelector('.run-act strong'),[{translate:'0 100%',opacity:0},{translate:'0 0',opacity:1}],
+        {duration:280,easing:'ease-out'});
+    });
+  } else if (motion&&!activeActIntro) {
+    const board=deal&&root.querySelector('.reward-draft');
+    if (board) playRewardDeal(board,gamePath,transitionDelay);
+    const nav=root.querySelector('.run-nav');
+    if (nav&&previousNavStep&&nav.dataset.runStep!==previousNavStep) {
+      const frames=[{opacity:.45},{opacity:1}];
+      animateMotion(nav.querySelector('[aria-current="step"]'),frames,{duration:230});
+      animateMotion(nav.querySelector('p'),frames,{duration:230});
     }
-  }
-  if (pendingBattleOutro) {
-    playCombatOutro(pendingBattleOutro,root.querySelector('.reward-draft'),transitionDelay);
-    pendingBattleOutro=null;
   }
   const party = root.querySelector('.top-party .party-pills');
   const selectedHero = party?.querySelector('[aria-pressed="true"]');
@@ -4171,6 +4229,7 @@ root.addEventListener('click', event => {
       Object.assign(debugView,{hero:0,zone:'deck',target:'hero',filter:''});
       activeHero = 0; selectedTask = null; selectedCard = null;
       pendingRewardDeal=true;
+      pendingActIntro={act:runAct(state)};
       screen = 'run'; persist(); return render({focusHeading:true});
     }
     if (act === 'active') {
@@ -4391,7 +4450,7 @@ root.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('keydown',event=>{
-  if (event.isComposing || event.defaultPrevented || resultTransition) return;
+  if (event.isComposing || event.defaultPrevented || resultTransition || activeActIntro) return;
   const preview=root.querySelector('#card-preview:popover-open');
   if (preview) {
     if (event.key==='Escape') {
@@ -4856,7 +4915,10 @@ function receiveRoom(snapshot,{force=false}={}) {
     spectatedHero=null;
   }
   state=room.run;
-  if (first&&screen==='setup'&&state.phase==='rewards') pendingRewardDeal=true;
+  if (first&&screen==='setup'&&state.phase==='rewards') {
+    pendingRewardDeal=true;
+    pendingActIntro={act:runAct(state)};
+  }
   state.elapsedMs=previous?.elapsedMs??(Number(sessionStorage.getItem(onlineClockKey(room)))||0);
   activeHero=room.seat;
   screen='run';

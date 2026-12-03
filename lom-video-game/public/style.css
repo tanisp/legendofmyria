@@ -794,6 +794,35 @@ body:has(.combat-viewport) { overflow:hidden; }
 .phase-title { flex:1; min-width:0; padding:.12rem 0 .12rem .75rem; border-left:1px solid var(--line); }
 .phase-title h1 { font-size:clamp(1rem,2vw,1.8rem); line-height:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .phase-title p { color:var(--muted); font-size:clamp(.58rem,1vw,.72rem); margin-top:.15rem; }
+.top .run-nav {
+  display:flex; align-items:center; gap:.55rem; min-width:0; padding-block:.28rem;
+}
+.run-act {
+  flex:none; display:grid; place-items:center; gap:.08rem; overflow:hidden;
+  width:2.55rem; padding:.2rem 0 .28rem; border:1px solid var(--control-edge); border-radius:6px;
+  background:var(--surface-dark); color:var(--accent-light); line-height:1;
+}
+.run-act span { font-size:.6rem; text-transform:uppercase; font-weight:750; letter-spacing:.08em; }
+.run-act strong { font:700 1.12rem/1 var(--serif); }
+.run-nav-info { min-width:0; }
+.run-nav-info :is(h1,h2) {
+  font-size:clamp(1rem,1.7vw,1.55rem); line-height:1.04;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.run-nav-info p { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.run-nav-phases {
+  flex:none; display:flex; align-items:center; margin:0; padding:0; list-style:none;
+}
+.run-nav-phases li { display:flex; align-items:center; }
+.run-nav-phases li + li { border-inline-start:1px solid var(--control-edge); margin-inline-start:.15rem; padding-inline-start:.15rem; }
+.run-nav-phase {
+  display:block; padding:.22rem .25rem; border:1px solid transparent; border-radius:4px;
+  color:var(--muted); font-size:.68rem; line-height:1; font-weight:750; text-decoration:none;
+}
+.run-nav-phase[aria-current="step"] {
+  border-color:var(--control-edge);
+  background:var(--control-active); color:var(--accent-light);
+}
 .hand-actions { display:flex; align-items:center; gap:.3rem; }
 .queue-status { color:var(--muted); font-size:.72rem; line-height:1.1; }
 .combat-board-cell {
@@ -941,7 +970,7 @@ body:has(.combat-viewport) { overflow:hidden; }
 @media (max-width:700px) {
   .top-inner { min-height:40px; }
   .phase-title { border:0; padding:.1rem 0; }
-  .phase-title:not(.rewards-title) p { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .phase-title p { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .combat-viewport .top-context { display:none; }
   .battlefield.shell { grid-template-rows:minmax(0,clamp(120px,57vw,400px)) minmax(0,1fr); }
   .combat-board-cell .board-enemy-hud .health { font-size:.45rem; }
@@ -1653,6 +1682,13 @@ html.no-motion .shared-cursor { transition:none; }
   }
   .top .phase-title h1 { flex:0 1 auto; font-size:.82rem; }
   .top .phase-title p { min-width:0; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .top .run-nav { gap:.32rem; }
+  .run-act { display:flex; width:auto; gap:.14rem; padding:.15rem .2rem; }
+  .run-act strong { font-size:.75rem; }
+  .run-act span { font-size:.54rem; }
+  .run-nav-phase { font-size:.59rem; padding:.16rem .12rem; }
+  .run-nav-phases li + li { margin-inline-start:.08rem; padding-inline-start:.08rem; }
+  .run-nav-info h2 { font-size:.82rem; }
   .top .run-timer { grid-area:timer; justify-self:end; font-size:.65rem; }
 
   .combat-cards {
@@ -1940,15 +1976,16 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   background:radial-gradient(ellipse at 50% 83%,#c792f061,transparent 65%);
   box-shadow:inset 0 0 20px #c98af47a,0 0 21px #b272e7a6;
 }
-.motion-combat-outro {
-  position:fixed; inset:0; overflow:hidden; z-index:47; pointer-events:none; background:#111018;
+.motion-act-transition {
+  position:fixed; inset:0; overflow:hidden; z-index:47; background:#000;
 }
-.motion-combat-outro > strong {
-  position:absolute; inset:45% auto auto 50%; translate:-50% -50%;
+.motion-act-transition > strong {
+  position:absolute; inset:0; display:grid; place-items:center;
   color:#ffe4ab; white-space:nowrap; font:800 clamp(2.5rem,8vw,6.5rem)/1 var(--serif);
   text-shadow:0 .08em .3em #120806;
 }
-@media (prefers-reduced-motion:reduce) { .motion-combat-outro { display:none; } }
+.motion-act-title { letter-spacing:.04em; }
+[data-act-transition] .reward-draft :is(.pair-ability,.pair-virtue) { visibility:hidden; }
 .motion-result-veil { position:fixed; inset:0; z-index:60; background:#000; opacity:0; }
 .motion-campfire-rest {
   position:fixed; inset:0; z-index:59; display:flex; flex-direction:column; align-items:center;
