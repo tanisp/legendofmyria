@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v22', kind:'major', tags:['feature','visual','ux','multiplayer'], notes:['Rewards slide into Performing Virtues as soon as everyone has chosen their pairs. Heroes ready automatically after completing their Virtues, and the party proceeds once everyone is ready.','The Virtue earned from a fight is spotlighted after the reward board is dealt. Improve spotlights the card and flips it to its upgraded face.','Reward deals and map travel transition smoothly. Attacks end at impact, and Curses and hit checks use spotlights. Hit checks flip and show the result below the card for one second.','Combat piles highlight as cards leave or arrive. Both the Discard and Deck highlight together during a reshuffle.']},
   {version:'Beta v21.18', kind:'minor', tags:['visual','feature'], notes:['Claimed reward pairs are spotlighted together before moving to the deck and Virtue rack. Refine cuts away the removed card, Alter and Hone flip to the replacement, and Discover and Add spotlight the new card before it joins the deck.']},
   {version:'Beta v21.17', kind:'minor', tags:['visual','ux'], notes:['Exhausted hero tabs are grayscale. Ready heroes show READY in the hand and Energy space without widening the tab.']},
   {version:'Beta v21.16', kind:'minor', tags:['bugfix','visual'], notes:['When an exhausted hero takes damage, the hit animation finishes before the party is prompted to lose Energy.']},

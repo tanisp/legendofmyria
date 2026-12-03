@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
@@ -496,7 +496,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
           act:candidate.run?adventureActNumber(candidate.run):null,
           hero:candidate.seats.find(player=>player.user===user)?.id??null})).reverse(),
       room:room&&{
-        id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,travelProposal:room.travelProposal??null,
+        id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,
+        ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
         readyQueued:(room.actionQueue??[]).some(job=>job.seat===seat&&job.input.type==='end'),
         stackWaiting:Boolean(stackOpen&&room.actionQueue?.length&&!room.run.combat.prompt),
@@ -588,7 +589,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const readyChoices={...room.readyChoices};
     let next=state;
     const elapsedMs=state.startedAt?Math.max(0,Date.now()-state.startedAt):undefined;
-    if (isProceed(input)) {
+    if (type==='claim'||type==='continue') {
+      next=dispatch(state,input,{elapsedMs});
+      ready=[];
+      travel=null;
+    } else if (isProceed(input)) {
       check(canReady(state,seat,input),409,'That hero cannot ready for this step yet.');
       ({ready,travel}=readinessVote({ready,travel},input,seat));
       if (type==='end'&&ready.includes(seat)) readyChoices[seat]=input.readyChoices;
@@ -609,7 +614,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');
       if (combat&&seatActions.has(type)) check(!ready.includes(seat),409,'Unready your hero before acting.');
       const command=admin?input:ownedCommand(state,seat,input);
-      next=independent??dispatch(state,command,{allowDebug:developer,elapsedMs,payment,
+      next=independent??dispatch(state,command,{allowDebug:developer,elapsedMs,payment,autoClaimRewards:true,
         phaseCheckpoint:rewinding?previousPhase(room):undefined});
       if (independent&&elapsedMs!==undefined) next.elapsedMs=elapsedMs;
     }
@@ -617,6 +622,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       if (admin||type==='formation-move'||type==='campfire'||next.phase!==state.phase||next.combat?.round!==state.combat?.round) { ready=[]; travel=null; }
       else if (type==='pick') ready=unchangedRewardVotes(ready,state,next);
       else if (!isProceed(input)&&!promptActions.has(type)) ready=ready.filter(index=>index!==seat);
+      if (next.phase==='rewards'&&next.reward.locked) ready=rewardReadySeats(next);
       if (rewinding || type==='undo') {
         if (rewinding) (room.phaseHistory??=[]).pop();
         else while (room.phaseHistory?.at(-1)?.revision>=next.revision) room.phaseHistory.pop();
@@ -988,6 +994,12 @@ export function createOnlineService({directory,origin,developers='',developerPas
           }
           const context=payload.stage??payload.combat;
           const sameStep=operation==='action'&&(payload.stage?sameStage(room.run,context):sameCombat(room.run,context));
+          if (operation==='action'&&room.run&&context?.phase==='rewards'&&context.startedAt===room.run.startedAt&&
+              context.depth===room.run.depth&&(
+                type==='continue'&&['formation','map'].includes(room.run.phase)||
+                type==='claim'&&room.run.phase==='rewards'&&room.run.reward.locked)) {
+            return send(200,answer(member,room));
+          }
           const liveChoice=sameStep&&promptActions.has(type)&&(
             input.plan?currentSelection(room,seat)?.id===input.plan:
               context.choice?context.choice===promptSignature(room.run.combat?.prompt):context.revision===room.run.revision

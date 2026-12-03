@@ -18,6 +18,7 @@ const intentionSelector = id => {
   const [,source,offset]=id.split(':');
   return `.intention-${CSS.escape(source)}-${offset}`;
 };
+const pileID = id => id?.startsWith('played:')?id.split(':').slice(0,2).join(':'):id;
 
 export function captureCombatAnchors(events) {
   const positions = new Map();
@@ -38,6 +39,18 @@ export function captureCombatAnchors(events) {
     }
     const displayed = document.querySelector(`[data-act="view-pile"][data-val="draw:${seat}"]`);
     const actor = document.querySelector(`[data-event-anchor="hero:${seat}"]`);
+    const pile = zone==='played'
+      ? document.querySelector(`[data-preview-pile="played"][data-party-hero="${CSS.escape(seat)}"]`)
+      : zone==='main'||zone==='relic' ? document.querySelector(`[data-act="shared-deck"][data-val="${id}"]`)
+      : zone==='curse' ? document.querySelector('.curse-tracker')
+      : zone==='intention-deck' ? document.querySelector('.intention-pile')
+      : document.querySelector(`[data-act="view-pile"][data-val="${id}"]`);
+    if (pile) {
+      const box=pile.getBoundingClientRect();
+      if (box.width&&box.height&&box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight) {
+        positions.set('pile:'+pileID(id),{anchor:pile,box});
+      }
+    }
     const selector = zone==='hero'||zone==='target' ? `[data-event-anchor="${CSS.escape(id)}"]`
       : zone==='intention' ? intentionSelector(id)
       : zone==='intention-deck' ? '.intention-pile'
@@ -47,6 +60,7 @@ export function captureCombatAnchors(events) {
       : null;
     const precise = document.querySelector(`[data-motion-slot="${CSS.escape(id)}"]`);
     const candidates = selector ? [...document.querySelectorAll(selector)] : [];
+    if (pile&&!candidates.includes(pile)) candidates.push(pile);
     if (precise) candidates.unshift(precise);
     if (actor && zone!=='target') candidates.push(actor);
     for (const element of candidates) {
@@ -68,6 +82,7 @@ const cardBack = {image:'/assets/back/main'};
 const intentionBack = {image:'/assets/back/intention'};
 const energyBack = {image:'/assets/back/energy'};
 const rapidHitDuration = 220;
+const pileGlowTail = 320;
 const translate = ([x,y]) => `translate(${x}px,${y}px)`;
 const frame = (point, pose, opacity, offset) => ({
   transform:`${translate(point)} translate(-50%,-50%) ${pose}`,opacity,offset
@@ -170,6 +185,41 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   let containedEnemySequence=serialEnemy;
   let containedTurnSequence=turnSequenceUntil>now;
   const center = [innerWidth*.5,innerHeight*.45];
+  const pileHighlights=new Map();
+
+  function highlightPile(id,start,end) {
+    id=pileID(id);
+    const key='pile:'+id;
+    const position=after.get(key)??before.get(key);
+    if (!position) return;
+    if (!pileHighlights.has(id)) pileHighlights.set(id,{...position,intervals:[]});
+    pileHighlights.get(id).intervals.push([start,end]);
+  }
+
+  function paintPileHighlights() {
+    for (const [id,{anchor,box,intervals}] of pileHighlights) {
+      const windows=[];
+      for (const interval of intervals.sort((a,b)=>a[0]-b[0])) {
+        const previous=windows.at(-1);
+        if (previous&&interval[0]<=previous[1]) previous[1]=Math.max(previous[1],interval[1]);
+        else windows.push(interval);
+      }
+      for (const [start,end] of windows) {
+        const pulse=document.createElement('div');
+        pulse.className='motion-pile-highlight';
+        pulse.dataset.motionPile=id;
+        const {left,top,width,height}=box;
+        Object.assign(pulse.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px',
+          borderRadius:getComputedStyle(anchor).borderRadius});
+        layer.append(pulse);
+        const duration=end-start;
+        const fadeIn=Math.min(85,duration/3);
+        const animation=animateMotion(pulse,[{opacity:0},{opacity:1,offset:fadeIn/duration},
+          {opacity:1,offset:1-Math.min(185,duration/2)/duration},{opacity:0}],{duration,delay:start,fill:'both'});
+        animation.finished.then(()=>pulse.remove(),()=>pulse.remove());
+      }
+    }
+  }
 
   function finishEnemyFocus() {
     if (!enemyFocus) return;
@@ -198,6 +248,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     animation.finished.then(done,done);
   }
 
+  function spotlightDim(wait,arrival,release,duration) {
+    const dim=document.createElement('div');
+    dim.className='combat-spotlight-dim';
+    layer.append(dim);
+    const motion=animateMotion(dim,[{opacity:0},{opacity:1,offset:arrival/duration},
+      {opacity:1,offset:release/duration},{opacity:0}],{duration,delay:wait,fill:'both'});
+    motion.finished.then(()=>dim.remove(),()=>dim.remove());
+  }
+
   const batch=events.slice(-140);
   const finalHP=new Map(batch.filter(event=>event.mode==='hp').map(event=>[event.from,event.art[0]]));
   const hitCounts=new Map();
@@ -207,6 +266,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const nextHitAt=new Map();
   const flashed=new Set();
   for (const {mode,from,to,art} of batch) {
+    if (mode==='return-intention') continue;
     if (mode==='turn-banner') {
       finishEnemyFocus();
       delay=Math.max(delay,endsAt,(timelineEndAt-now)/motionScale);
@@ -370,40 +430,59 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const arc=clampedPoint((a[0]+b[0])/2,(a[1]+b[1])/2-22);
       animate(art[0]??back,[frame(a,'scale(.3)',0,0),
         frame(arc,'scale(.75)',1,.47),frame(b,'scale(1)',1,1)],300,delay,'placement',width,finish);
+      highlightPile(from,delay,delay+300);
+      highlightPile(to,delay+300,delay+300+pileGlowTail);
       delay+=mode==='reward-deal'?40:65;
-    } else if (mode==='return-intention') {
-      const duration=235;
-      animate(art[0]??back,[frame(a,'scale(.7)',0,0),frame(a,'scale(.7)',1,.08),
-        frame(b,'scale(.45)',0,1)],duration,delay,'placement');
-      delay+=duration;
-    } else if (mode==='check') {
+    } else if (mode==='check'||mode==='curse') {
       const {verdict,results=[]}=art[0]??{};
-      const draw=220,hold=500,discard=220,duration=draw+hold+discard;
-      animate(cardBack,[frame(a,'scale(.32)',0,0),frame(center,'scale(1)',1,draw/duration),
-        frame(center,'scale(1)',1,(draw+hold)/duration),frame(b,'scale(.25)',0,1)],
-        duration,delay,'check');
+      const flip=mode==='check'&&Boolean(art[0]?.image);
+      const draw=260, turn=flip?340:0, hold=1000, release=draw+turn+hold, duration=release+260;
+      const width=Math.min(230,innerWidth*.55,innerHeight*.48*5/7),height=width*7/5;
+      const middle=[innerWidth*.5,innerHeight*.48];
+      const shown=art[0]??cardBack;
+      highlightPile(from,delay,delay+draw);
+      highlightPile(to,delay+duration,delay+duration+pileGlowTail);
+      spotlightDim(delay,draw,release,duration);
+      if (flip) {
+        const half=(draw+turn/2)/duration;
+        animate(cardBack,[frame(a,'scale(.32)',0,0),frame(middle,'rotateY(0deg)',1,draw/duration),
+          frame(middle,'rotateY(90deg)',1,half),frame(middle,'rotateY(90deg)',0,half),frame(middle,'rotateY(90deg)',0,1)],
+          duration,delay,'check',width,null,height);
+        animate(shown,[frame(middle,'rotateY(-90deg)',0,0),frame(middle,'rotateY(-90deg)',0,half),
+          frame(middle,'rotateY(-90deg)',1,half),frame(middle,'rotateY(0deg)',1,(draw+turn)/duration),
+          frame(middle,'rotateY(0deg)',1,release/duration),frame(b,'scale(.25)',0,1)],
+          duration,delay,'check',width,null,height);
+      } else {
+        animate(shown,[frame(a,'scale(.32)',0,0),frame(middle,'scale(1)',1,draw/duration),
+          frame(middle,'scale(1)',1,release/duration),frame(b,'scale(.25)',0,1)],
+          duration,delay,`check ${mode}-spotlight`,width,null,height);
+      }
       const stamp=(verdict,point,target=false)=>{
         const label=document.createElement('span');
         label.className=`motion-hit-result ${verdict}${target?' target-result':''}`;
         label.textContent=verdict==='mixed'?'Hit! · Miss!':verdict==='hit'?'Hit!':'Miss!';
         layer.append(label);
-        const result=animateMotion(label,[frame(point,'scale(1)',1,0),frame(point,'scale(1)',1,1)],
-          {duration:hold,delay:delay+draw});
+        const transform=`${translate(point)} translate(-50%,${target?'-50%':'0'})`;
+        const result=animateMotion(label,[{transform,opacity:1},{transform,opacity:1}],
+          {duration:hold,delay:delay+draw+turn});
         result.finished.then(()=>label.remove(),()=>label.remove());
       };
-      if (verdict) stamp(verdict,[center[0],center[1]-Math.min(52,innerHeight*.07)]);
+      if (verdict) stamp(verdict,[middle[0],middle[1]+height/2+12]);
       if (verdict==='mixed') for (const {anchor,hit} of results) {
         const position=before.get(anchor)??after.get(anchor);
         if (!position) continue;
         const box=position.box;
         const point=clampedPoint(box.left+box.width/2,box.top-9);
-        stamp(hit?'hit':'miss',point,true);
+        if (Math.abs(point[0]-middle[0])>width/2+36||Math.abs(point[1]-middle[1])>height/2+12) {
+          stamp(hit?'hit':'miss',point,true);
+        }
       }
       delay+=duration;
     } else if (mode.startsWith('shuffle')) {
       for (let fan=-1;fan<=1;fan++) animate(back,[frame(a,'scale(.45)',0,0),
         frame([a[0]+fan*34,a[1]-29],`scale(.7) rotate(${fan*24}deg)`,1,.45),
         frame(a,'scale(.35)',0,1)],340,delay+(fan+1)*38,'card');
+      highlightPile(from,delay,delay+416);
       delay+=145;
     } else if (mode==='attack') {
       if (!end||!art[0]) continue;
@@ -433,6 +512,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     } else {
       const icons=mode==='gain'||mode==='spend';
       const items=art.length?art:[back];
+      if (!icons) {
+        const arrival=delay+(items.length-1)*65+430;
+        const reshuffle=mode==='stack'&&((from?.startsWith('discard:')&&to?.startsWith('draw:'))||
+          (from==='main:discard'&&to==='main:draw'));
+        highlightPile(from,delay,arrival);
+        highlightPile(to,reshuffle?delay:delay+430,arrival+pileGlowTail);
+      }
       items.forEach((item,index)=>{
         const arc=clampedPoint((a[0]+b[0])/2+index*10,(a[1]+b[1])/2-(icons?9:32));
         animate(item,[frame(a,'scale(.38)',0,0),frame(arc,'scale(1)',1,.55),
@@ -442,6 +528,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
   }
   finishEnemyFocus();
+  paintPileHighlights();
   timelineEndAt=Math.max(timelineEndAt,now+motionTime(endsAt));
   enemySequenceUntil=containedEnemySequence?now+motionTime(endsAt):0;
   turnSequenceUntil=containedTurnSequence?now+motionTime(endsAt):0;
@@ -459,7 +546,7 @@ export function playRewardDeal(board,path,delay=0) {
     positions.set(id,{point:clampedPoint(box.left+box.width/2,box.top+box.height/2),box,element});
     return [{mode:'reward-deal',from:element.classList.contains('pair-ability')?'main:draw':null,to:id,art:[{image:element.getAttribute('src')}]}];
   });
-  playCombatMotion(events,captureCombatAnchors(events),positions,path,delay);
+  return playCombatMotion(events,captureCombatAnchors(events),positions,path,delay);
 }
 
 export function playCampfireRest(image,healing,delay=0) {

@@ -1,4 +1,4 @@
-import { animateMotion } from './combat-motion.js?v=v21.16';
+import { animateMotion } from './combat-motion.js?v=v22';
 
 const standardMotion = {easing:'ease-out',fill:'both'};
 
@@ -86,30 +86,39 @@ export function captureMapTravel(root, targetId) {
   const source=mat?.querySelector('.map-campfire');
   if (!source||!target) return null;
   const box=window.getBoundingClientRect();
-  return {mat:mat.cloneNode(true),box,width:mat.offsetWidth,left:window.scrollLeft,top:window.scrollTop,
+  const bounds=mat.getBoundingClientRect();
+  return {mat:mat.cloneNode(true),box,source,width:bounds.width,left:bounds.left-box.left,top:bounds.top-box.top,
     x:target.offsetLeft+target.offsetWidth/2-source.offsetLeft-source.offsetWidth/2,
     y:target.offsetTop+target.offsetHeight/2-source.offsetTop-source.offsetHeight/2};
 }
 
-export function playMapTravel(scene) {
-  if (!scene) return 0;
+export function playMapTravel(scene,{hold=false}={}) {
+  if (!scene) return null;
   const veil=document.createElement('div');
   veil.className='map-motion-scene map-travel';
   veil.inert=true;
   veil.setAttribute('aria-hidden','true');
   const window=document.createElement('div');
   window.className='map-travel-window';
-  const {box,mat,width,left,top,x,y}=scene;
+  const {box,mat,width,left,top,x,y,source}=scene;
   Object.assign(window.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
-  Object.assign(mat.style,{width:width+'px',left:-left+'px',top:-top+'px'});
+  Object.assign(mat.style,{width:width+'px',left:left+'px',top:top+'px'});
   mat.querySelectorAll('.map-face-back').forEach(face=>face.remove());
   window.append(mat);
   veil.append(window);
   document.body.append(veil);
+  source.classList.add('map-campfire-in-flight');
   animateMotion(mat.querySelector('.map-campfire'),[
     {transform:'none'},
     {transform:`translate(${x*.54}px,${y*.54-16}px) scale(1.2)`,offset:.55},
     {transform:`translate(${x}px,${y}px)`}
   ],{...standardMotion,duration:510});
-  return fadeScene(veil,590);
+  const remove=()=>{
+    veil.remove();
+    source.classList.remove('map-campfire-in-flight');
+  };
+  if (hold) return {duration:590,remove};
+  const fade=animateMotion(veil,[{opacity:1},{opacity:0}],{...standardMotion,duration:180,delay:590});
+  fade.finished.then(remove,remove);
+  return {duration:770,remove};
 }

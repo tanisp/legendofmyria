@@ -845,8 +845,10 @@ dialog::backdrop { background:#080a10b3; }
 .map-creation-stage { position:absolute; inset:0; display:grid; place-items:center; }
 .map-creation .map-mat { width:min(94vw,91dvh); margin:0; transform-origin:top left; }
 .map-creation .map-card { z-index:5; }
+.map-travel { background:transparent; }
 .map-travel .map-travel-window { position:absolute; overflow:hidden; }
 .map-travel .map-mat { position:absolute; margin:0; }
+.map-campfire-in-flight { visibility:hidden; }
 .map-cover { position:absolute; z-index:-1; pointer-events:none; background:#131714; border-radius:8%; box-shadow:0 0 8px 3px #131714; }
 .map-cover-left { left:11.3%; top:52.5%; width:19.1%; height:21%; }
 .map-cover-right { left:69.5%; top:60.4%; width:13.3%; height:12.6%; }
@@ -1506,12 +1508,20 @@ html.no-motion .shared-cursor { transition:none; }
 .reward-add-choices { padding:.4rem 0 .55rem; border-bottom:1px solid var(--line); }
 .reward-add-choices h4 { margin:0 0 .35rem; }
 .reward-motion { position:fixed; inset:0; z-index:57; overflow:hidden; pointer-events:none; }
+.reward-draft-outgoing { position:fixed; z-index:10; pointer-events:none; }
 .reward-motion-dim { position:absolute; inset:0; background:#0505086b; }
 .reward-motion-card { position:absolute; perspective:1000px; filter:drop-shadow(0 8px 15px #0009); }
 .reward-motion-card img {
   position:absolute; inset:0; object-fit:contain; border-radius:var(--card-radius); backface-visibility:hidden;
 }
 .reward-motion-destination { visibility:hidden; }
+.reward-motion-caption {
+  position:absolute; left:50%; translate:-50% 0; width:max-content; max-width:min(90vw,36rem);
+  margin:0; padding:.55rem .85rem; border:1px solid var(--accent-light,#b4a792); border-radius:8px;
+  background:#191a20f5; box-shadow:0 4px 15px #0009;
+  color:#fff6e6; font:650 clamp(.92rem,3vw,1.45rem)/1.2 var(--serif);
+  text-align:center;
+}
 .reward-cut-upper { clip-path:polygon(0 0,100% 0,100% 85%,0 15%); }
 .reward-cut-lower { clip-path:polygon(0 15%,100% 85%,100% 100%,0 100%); }
 .reward-cut-line {
@@ -1952,7 +1962,12 @@ html.no-motion .shared-cursor { transition:none; }
 .motion-sprite { position:absolute; inset:0 auto auto 0; opacity:0; object-fit:contain; width:clamp(42px,6vw,94px); max-height:135px; border-radius:5px; filter:drop-shadow(0 4px 6px #000a); }
 .motion-sprite.token { width:clamp(30px,5vw,68px); aspect-ratio:1; }
 .motion-sprite.strike { width:clamp(88px,12vw,200px); }
-.motion-sprite.check { width:clamp(125px,17vw,244px); max-height:42vh; }
+.motion-sprite.check { max-height:none; backface-visibility:hidden; }
+.combat-spotlight-dim { position:absolute; inset:0; background:#0505086b; }
+.motion-pile-highlight {
+  position:absolute; opacity:0; border:2px solid #ffe3a0;
+  box-shadow:0 0 8px #ffd377bb,inset 0 0 7px #f2bc554f;
+}
 @media (prefers-reduced-motion:reduce) { .combat-motion { display:none; } }
 
 /* The left card covers two thirds of its right neighbor, exposing that neighbor’s printed bottom. */

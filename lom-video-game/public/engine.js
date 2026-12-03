@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v18';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v18';
-import { createEffects, nearbyHeroes } from './effect-runtime.js?v=v20';
+import { createEffects, nearbyHeroes } from './effect-runtime.js?v=v22';
 import { createEnemyRules } from './enemy-rules.js?v=v18';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -230,6 +230,33 @@ export function rewardVirtueRack(reward, seat) {
     return {virtue,completed};
   });
   return task===pending.length?rack:pending.map(virtue=>({virtue,completed:false}));
+}
+
+export const allRewardPairsSelected = reward => !reward.locked&&reward.picks.every(picks=>picks.every(col=>col!==null));
+
+export function rewardReadySeats(state) {
+  return state.phase==='rewards'&&state.reward.locked
+    ?state.reward.tasks.flatMap((tasks,seat)=>tasks.length?[]:[seat]):[];
+}
+
+function claimRewards(state) {
+  const {reward}=state;
+  require(allRewardPairsSelected(reward), 'Select every required reward pair.');
+  reward.locked=true;
+  claimDraftStats(state);
+  reward.picks.forEach((picks,seat)=>{
+    reward.tasks[seat]=picks.map((col,index)=>{
+      const pair=reward.rows[index%2][col];
+      state.party[seat].deck.push(cardInstance(state,pair.card.id,pair.card.hit));
+      pair.taken=true;
+      return pair.virtue;
+    });
+    if (reward.bonus) reward.tasks[seat].push(reward.bonus);
+    const cards=picks.map((col,index)=>reward.rows[index%2][col].card.id);
+    const name=heroes[state.party[seat].id].name;
+    note(state,`${name} claimed ${cards.map(id=>describeCard({id}).name).join(' and ')}.`);
+    visual(state,`${name} claimed Rewards`,cards.map(abilityArt));
+  });
 }
 
 function resolveReward(state, { hero: heroIndex, task, option }) {
@@ -735,7 +762,7 @@ function curseHero(state,index,zone='discard',count=1) {
     remaining--;
     if(zone==='discard')actor.discard.push(entry);
     else actor.draw.push(entry);
-    combatMotion(state,'move','curse',(zone==='discard'?'discard':'draw')+':'+index,[abilityArt('curse')]);
+    combatMotion(state,'curse','curse',(zone==='discard'?'discard':'draw')+':'+index,[abilityArt('curse')]);
     if(zone==='shuffle'){
       shuffle(state,actor.draw);
       combatMotion(state,'shuffle','draw:'+index,'draw:'+index);
@@ -1723,7 +1750,7 @@ export function readinessVote(votes, command, seat) {
   return {travel,ready:ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat]};
 }
 
-export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint}={}) {
+export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint,autoClaimRewards=false}={}) {
   if (command.type==='debug'&&command.action==='previous-phase') {
     require(allowDebug,'Debug commands require developer access.');
     require(phaseCheckpoint,'There is no previous phase to restore.');
@@ -1781,21 +1808,9 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
       const from=formerOwner>=0?' from '+heroes[state.party[formerOwner].id].name:'';
       chosen[slot]=selected===undefined?col:null;
       note(state,`${heroes[state.party[hero].id].name} ${action} ${describeCard(pair.card).name} · ${pair.virtue}${from}.`);
+      if (autoClaimRewards&&allRewardPairsSelected(reward)) claimRewards(state);
     } else if (command.type === 'claim') {
-      require(!reward.locked && reward.picks.every(picks => picks.every(index => index !== null)), 'Select every required reward pair.');
-      reward.locked = true;
-      claimDraftStats(state);
-      reward.picks.forEach((picks, hero) => {
-        reward.tasks[hero] = picks.map((col, row) => {
-          const pair = reward.rows[row%2][col];
-          state.party[hero].deck.push(cardInstance(state, pair.card.id, pair.card.hit));
-          pair.taken = true;
-          return pair.virtue;
-        });
-        if (reward.bonus) reward.tasks[hero].push(reward.bonus);
-        note(state,`${heroes[state.party[hero].id].name} claimed ${picks.map((col,row)=>describeCard(reward.rows[row%2][col].card).name).join(' and ')}.`);
-        visual(state, `${heroes[state.party[hero].id].name} claimed Rewards`, picks.map((col,row)=>abilityArt(reward.rows[row%2][col].card.id)));
-      });
+      claimRewards(state);
     } else if (command.type === 'reveal-add') {
       const { hero, task } = command;
       require(reward.locked && choice(state.party, hero) && reward.tasks[hero][task] === 'Add', 'Choose an Add reward.');

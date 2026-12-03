@@ -238,6 +238,7 @@ export function createEffects(api) {
         for(const smite of actor.played.filter(entry=>entry.id==='LB11')) {
           actor.played.splice(actor.played.indexOf(smite),1);
           actor.hand.push(smite);
+          combatMotion(state,'move',`played:${context.hero}:${smite.key}`,`hand:${context.hero}:${smite.key}`,[abilityArt(smite.id)]);
         }
         break;
       }
@@ -305,6 +306,7 @@ export function createEffects(api) {
         if (index>=0) {
           const [entry]=actor.loss.splice(index,1);
           enterPlay(actor,entry);
+          combatMotion(state,'deal','loss:'+context.hero,`played:${context.hero}:${entry.key}`,[abilityArt(entry.id)]);
           more(programs.RV06);
         }
         break;
@@ -314,6 +316,7 @@ export function createEffects(api) {
         if(c) {
           for(const entry of options) actor.hand.push(...zone.splice(zone.indexOf(entry),1));
           if(options.length) {
+            combatMotion(state,'stack',a+':'+context.hero,'hand:'+context.hero,options.slice(0,3).map(entry=>abilityArt(entry.id)),context.hero);
             measure('Recover Ability',options.length);
             visual(state, `${heroes[hero.id].name} returned cards to hand`, options.map(entry=>abilityArt(entry.id)));
           }
@@ -326,6 +329,7 @@ export function createEffects(api) {
         if(index>=0) {
           const [entry] = actor[a].splice(index,1);
           actor.hand.push(entry);
+          combatMotion(state,'move',a+':'+context.hero,`hand:${context.hero}:${entry.key}`,[abilityArt(entry.id)],context.hero);
           measure('Recover Ability',1);
           visual(state, `${heroes[hero.id].name} returned a card to hand`, [abilityArt(entry.id)]);
         }
@@ -380,6 +384,7 @@ export function createEffects(api) {
         if(card) {
           const entry=cardInstance(state,card.id,card.hit);
           hero.deck.push(entry);actor.hand.push(entry);
+          combatMotion(state,'deal','main:draw',`hand:${context.hero}:${entry.key}`,[abilityArt(entry.id)],context.hero);
           recordDeckChange(state,context.hero,entry.id,context.card);
           measure('Add Ability',1);
         }

@@ -121,33 +121,35 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(firstPick.room.run.reward.picks[1][0],1);
     assert.equal(secondPick.room.run.reward.picks[0][0],0);
     assert.deepEqual(secondPick.room.stack,{active:null,queued:[]});
-    await act(guest,{type:'pick',row:1,col:1});
     room=(await host(path)).room;
-    const obsolete=room.revision;
     room=await act(host,{type:'pick',row:1,col:0});
-    assert.deepEqual(room.run.reward.picks,[[0,0],[1,1]]);
-    await host(path+'/action',{revision:obsolete,command:{type:'claim'}},409);
-    const pendingClaim=await act(host,{type:'claim'});
-    assert.deepEqual(pendingClaim.ready,[0]);
-    assert.equal(pendingClaim.run.reward.locked,false);
+    assert.deepEqual(room.run.reward.picks,[[0,0],[1,null]]);
+    assert.equal(room.run.reward.locked,false);
     const transfer=await act(guest,{type:'pick',row:0,col:0});
     assert.deepEqual(transfer.ready,[]);
-    assert.deepEqual(transfer.run.reward.picks,[[null,0],[0,1]]);
+    assert.deepEqual(transfer.run.reward.picks,[[null,0],[0,null]]);
     await act(guest,{type:'pick',row:0,col:1});
     await act(host,{type:'pick',row:0,col:0});
-    await act(host,{type:'claim'});
-    await act(guest,{type:'claim'});
+    room=await act(guest,{type:'pick',row:1,col:1});
+    assert.equal(room.run.reward.locked,true);
+    assert.deepEqual(room.run.reward.picks,[[0,0],[1,1]]);
+    assert.deepEqual(room.ready,[]);
     for (const [seat,player] of [host,guest].entries()) {
       let run=(await player(path)).room.run;
       while (run.reward.tasks[seat].length) {
         const virtue=run.reward.tasks[seat][0];
         if (virtue==='Add'&&!run.reward.add) run=(await act(player,{type:'reveal-add',task:0})).run;
         const option=virtue==='Add'?run.reward.add.findIndex(Boolean):rewardOptions(run,seat,virtue)[0]?.key;
-        run=(await act(player,{type:'resolve-reward',task:0,option})).run;
+        room=await act(player,{type:'resolve-reward',task:0,option});
+        run=room.run;
       }
+      assert.deepEqual(room.ready,seat===0?[0]:[0,1]);
     }
-    assert.equal((await act(host,{type:'continue'})).run.phase,'rewards');
-    assert.equal((await act(guest,{type:'continue'})).run.phase,'formation');
+    const completedRewards=room;
+    assert.equal((await act(host,{type:'continue'})).run.phase,'formation');
+    const duplicate=await guest(path+'/action',{revision:completedRewards.revision,command:{type:'continue'},
+      stage:{phase:'rewards',startedAt:completedRewards.run.startedAt,depth:completedRewards.run.depth,locked:true}});
+    assert.equal(duplicate.room.run.phase,'formation');
     assert.equal((await act(host,{type:'confirm-formation'})).run.phase,'formation');
     const map=await act(guest,{type:'confirm-formation'});
     const paths=availableNodes(map.run);
