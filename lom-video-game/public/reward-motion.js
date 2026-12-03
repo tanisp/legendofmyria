@@ -1,4 +1,4 @@
-import { rewardVirtueRack } from './engine.js?v=v22';
+import { rewardVirtueRack } from './engine.js?v=v22.4';
 import { animateMotion } from './combat-motion.js?v=v22';
 
 const hold = 1000;
@@ -77,6 +77,46 @@ export function captureRewardCards(root) {
   return cards;
 }
 
+export function captureRewardView(root,selector) {
+  const view=root.querySelector(selector);
+  if (!view) return null;
+  const outgoing=view.cloneNode(true);
+  const {left,top,width,height}=view.getBoundingClientRect();
+  outgoing.classList.add('reward-draft-outgoing');
+  outgoing.inert=true;
+  outgoing.setAttribute('aria-hidden','true');
+  Object.assign(outgoing.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+  for (const name of ['.virtue-rack','.reward-deck-list']) {
+    const source=view.querySelector(name);
+    if (source) outgoing.querySelector(name).dataset.restoreScroll=source.scrollTop;
+  }
+  return outgoing;
+}
+
+const slideTime=420;
+function slideRewardViews(root,outgoing,incoming) {
+  root.append(outgoing);
+  for (const element of outgoing.querySelectorAll('[data-restore-scroll]')) {
+    element.scrollTop=Number(element.dataset.restoreScroll);
+  }
+  const timing={duration:slideTime,easing:viewEase,fill:'both'};
+  return [
+    animateMotion(outgoing,[{translate:'0 0'},{translate:'-105vw 0'}],timing),
+    animateMotion(incoming,[{translate:'105vw 0'},{translate:'0 0'}],timing)
+  ].filter(Boolean);
+}
+
+export function playFormationSlide(root,outgoing) {
+  const incoming=root.querySelector('main.formation');
+  if (!outgoing||!incoming) return null;
+  const animations=slideRewardViews(root,outgoing,incoming);
+  const cancel=()=>{
+    for (const animation of animations) animation.cancel();
+    outgoing.remove();
+  };
+  return {finished:Promise.allSettled(animations.map(animation=>animation.finished)).then(cancel),cancel};
+}
+
 function centeredCards(cards) {
   const count=cards.length;
   const gap=Math.min(12,innerWidth*.027);
@@ -141,12 +181,9 @@ export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
   const play=(element,frames,duration,wait=0,easing=viewEase)=>{
     animations.push(animateMotion(element,frames,{duration,delay:delay+wait,easing,fill:'both'}));
   };
-  const slide=outgoing?420:0;
+  const slide=outgoing?slideTime:0;
   if (outgoing) {
-    root.append(outgoing);
-    const incoming=root.querySelector('.rewards-resolution');
-    play(outgoing,[{translate:'0 0'},{translate:'-105vw 0'}],slide);
-    if (incoming) play(incoming,[{translate:'105vw 0'},{translate:'0 0'}],slide);
+    animations.push(...slideRewardViews(root,outgoing,root.querySelector('.rewards-resolution')));
   }
   const sprite=(box)=>{
     const card=document.createElement('div');

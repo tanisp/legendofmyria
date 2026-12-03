@@ -131,6 +131,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await act(guest,{type:'pick',row:0,col:1});
     await act(host,{type:'pick',row:0,col:0});
     room=await act(guest,{type:'pick',row:1,col:1});
+    assert.equal(room.run.reward.locked,false);
+    room=await act(host,{type:'claim'});
     assert.equal(room.run.reward.locked,true);
     assert.deepEqual(room.run.reward.picks,[[0,0],[1,1]]);
     assert.deepEqual(room.ready,[]);
@@ -426,6 +428,28 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(rewards.run.phase,'rewards');
     assert.deepEqual(rewards.run.reward,undone.run.reward);
     assert.equal(rewards.previousPhaseAvailable,false);
+    for (const [player,col] of [[guest,0],[developer,1]]) {
+      for (const row of [0,1]) await devRoom(player,'action',{command:{type:'pick',row,col}});
+    }
+    let resolving=await devRoom(guest,'action',{command:{type:'claim'}});
+    for (const [seat,player] of [guest,developer].entries()) {
+      while (resolving.run.reward.tasks[seat].length) {
+        const virtue=resolving.run.reward.tasks[seat][0];
+        if (virtue==='Add'&&!resolving.run.reward.add) {
+          resolving=await devRoom(player,'action',{command:{type:'reveal-add',task:0}});
+        }
+        const {run}=(await player(devPath)).room;
+        const option=virtue==='Add'?run.reward.add.findIndex(Boolean):rewardOptions(run,seat,virtue)[0]?.key;
+        resolving=await devRoom(player,'action',{command:{type:'resolve-reward',task:0,option}});
+      }
+    }
+    assert.equal((await devRoom(guest,'action',{command:{type:'continue'}})).run.phase,'formation');
+    const reopenedVirtues=await devRoom(developer,'action',{command:{type:'undo'}});
+    assert.equal(reopenedVirtues.run.phase,'rewards');
+    assert.equal(reopenedVirtues.run.reward.manualAdvance,true);
+    assert.deepEqual(reopenedVirtues.run.reward.tasks,[[],[]]);
+    assert.equal((await guest(devPath)).room.run.reward.manualAdvance,true);
+    assert.equal((await devRoom(guest,'action',{command:{type:'continue'}})).run.phase,'formation');
     await devRoom(developer,'action',{
       command:{type:'debug',hero:1,action:'jump-encounter',encounter:'theheartofcorruption'}
     });

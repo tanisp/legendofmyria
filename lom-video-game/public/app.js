@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v22';
-import { planRewardMotion, captureRewardCards, playRewardMotion } from './reward-motion.js?v=v22';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v22.4';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v22';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.3';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.4';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v21';
 import { abilitiesOnActivate } from './effects-2027.js?v=v18';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, allRewardPairsSelected, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v22';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v22.4';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -965,7 +965,7 @@ function prepareRunResume() {
   const {phase,combat,reward,node}=state;
   pendingPhaseIntro={
     phase,act:runAct(state),resuming:true,
-    title:phase==='formation'?'Map':phase==='combat'?'Combat':screenName(phase),
+    title:phase==='formation'?'Rewards':phase==='combat'?'Combat':screenName(phase),
     subtitle:combat?encounters[node.encounter].name:
       reward?(reward.locked?'Performing Virtues':'Choosing Pairs'):phase==='formation'?'Starting Ranks':undefined
   };
@@ -983,7 +983,7 @@ function runNavigation() {
   const {phase,reward,combat,node}=state;
   const act=runAct(state);
   const phases=['Rewards','Map','Combat'];
-  const step=phase==='rewards'?0:['formation','map'].includes(phase)?1:2;
+  const step=phase==='rewards'||phase==='formation'?0:phase==='map'?1:2;
   const encounter=node&&encounters[node.encounter];
   let title, turn;
   if (combat) {
@@ -1308,15 +1308,7 @@ function presentEvents(previous, reset=false) {
       const seat=displayedHero();
       const plan=planRewardMotion(previous,state,seat);
       if (plan) {
-        const layout=plan.type==='claim'?root.querySelector('.reward-draft-layout'):null;
-        const outgoing=layout?.cloneNode(true);
-        if (outgoing) {
-          const {left,top,width,height}=layout.getBoundingClientRect();
-          outgoing.classList.add('reward-draft-outgoing');
-          outgoing.inert=true;
-          outgoing.setAttribute('aria-hidden','true');
-          Object.assign(outgoing.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
-        }
+        const outgoing=plan.type==='claim'?captureRewardView(root,'.reward-draft-layout'):null;
         pendingRewardMotion={plan,before:captureRewardCards(root),hero:heroes[state.party[seat].id].name,outgoing};
       }
       if (before&&state.reward.bonus&&state.node) pendingRewardBonus=encounters[state.node.encounter].name;
@@ -1503,6 +1495,9 @@ function rewardAddCards(draft) {
 
 function rewardScreen() {
   const draft=state.reward;
+  const advance=draft.manualAdvance&&!spectating()?completedRewardAction(state):null;
+  const advanceButton=advance?proceedButton(advance==='claim'?'Perform Virtues':state.depth===-1?'Choose Starting Ranks':'Continue to Map',
+    'advance-rewards',{type:advance}):'';
   const partyBonus=draft.bonus?`<span class="reward-party-bonus" data-reward-card="region-bonus">${artImage(virtueArt(draft.bonus))}
     <span>Party Region Bonus <strong>${escape(draft.bonus)}</strong></span></span>`:'';
   if (!draft.locked) return `<main class="shell rewards">
@@ -1511,6 +1506,7 @@ function rewardScreen() {
     </div>
     <div class="phase-footer">
       <div class="reward-progress">${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
+      ${advanceButton}
     </div>
   </main>`;
 
@@ -1541,6 +1537,7 @@ function rewardScreen() {
     </div>
     <div class="phase-footer">
       <div class="reward-progress">${partyBonus}<span class="sub">${draft.tasks.flat().length} Virtues remaining</span></div>
+      ${advanceButton}
     </div>
   </main>`;
 }
@@ -2861,6 +2858,7 @@ function render(options = {}) {
     });
     return;
   }
+  const outgoingVirtues=motion&&screen==='run'&&state.phase==='formation'?captureRewardView(root,'.rewards-resolution'):null;
   const previousStackCards=motion?stackCardPositions():null;
   const { focusHeading = false } = options;
   if (state && !Number.isFinite(state.elapsedMs)) {
@@ -3117,7 +3115,10 @@ function render(options = {}) {
   const rewardMotion=pendingRewardMotion;
   pendingRewardMotion=null;
   if (motion&&screen==='run'&&state.phase==='rewards'&&rewardMotion) {
-    startRewardPlayback(rewardMotion.plan,rewardMotion.before,{outgoing:rewardMotion.outgoing});
+    holdRewardPlayback(playRewardMotion(root,rewardMotion.plan,rewardMotion.before,{outgoing:rewardMotion.outgoing}),
+      completedRewardAction(state)==='continue');
+  } else if (outgoingVirtues) {
+    holdRewardPlayback(playFormationSlide(root,outgoingVirtues));
   }
   if (!activeRewardMotion) restoreCardHover(previousHover);
   if (previousStackCards?.size) animateStackTransfers(previousStackCards);
@@ -3126,18 +3127,21 @@ function render(options = {}) {
   advanceCompletedRewards();
 }
 
-function startRewardPlayback(plan,before,options) {
-  const playback=playRewardMotion(root,plan,before,options);
+function holdRewardPlayback(playback,finalVirtue=false) {
   if (!playback) return;
   activeRewardMotion=playback;
   root.inert=true;
-  playback.finished.then(()=>{
+  const release=()=>{
     if (activeRewardMotion!==playback) return;
     activeRewardMotion=null;
     root.inert=Boolean(menuNavigation||activePhaseIntro||resultTransition);
     if (playback.renderAgain) render();
-    if (!root.inert) root.querySelector('main .virtue-rack button, main .board-reward')?.focus({preventScroll:true});
+    if (!root.inert) root.querySelector('main .virtue-rack button, main .board-reward, main.formation h1')?.focus({preventScroll:true});
     advanceCompletedRewards();
+  };
+  playback.finished.then(()=>{
+    if (finalVirtue&&['formation','map'].includes(state?.phase)) setTimeout(release,rewardAdvanceDelay);
+    else release();
   });
 }
 
@@ -3147,29 +3151,32 @@ function playRewardsArrival(board,delay) {
   pendingRewardBonus=null;
   if (!bonus) return;
   const before=captureRewardCards(root);
-  startRewardPlayback({type:'region-bonus',cards:[{from:'region-bonus',to:'region-bonus'}],
-    caption:`Gained from defeating ${bonus}`},before,{delay:duration});
+  holdRewardPlayback(playRewardMotion(root,{type:'region-bonus',cards:[{from:'region-bonus',to:'region-bonus'}],
+    caption:`Gained from defeating ${bonus}`},before,{delay:duration}));
 }
 
+const rewardAdvanceDelay=1000;
 function advanceCompletedRewards() {
-  if (screen!=='run'||state?.phase!=='rewards'||root.inert||panel||spectating()||automaticRewardAction===state) return;
-  const {reward}=state;
-  const type=reward.locked?(reward.tasks.every(tasks=>!tasks.length)?'continue':null):
-    allRewardPairsSelected(reward)?'claim':null;
+  const type=screen==='run'&&!root.inert&&!panel&&!spectating()&&!state?.reward?.manualAdvance
+    ?completedRewardAction(state):null;
+  if (type&&automaticRewardAction?.run===state) return;
+  clearTimeout(automaticRewardAction?.timer);
+  automaticRewardAction=null;
   if (!type) return;
   const run=state;
-  automaticRewardAction=run;
-  queueMicrotask(async()=>{
+  const advance={run,timer:setTimeout(async()=>{
+    if (automaticRewardAction!==advance) return;
     try {
       if (state===run&&screen==='run'&&!root.inert&&!panel&&!spectating()) await apply({type});
     } catch (problem) {
       error=problem.message;
       paintErrorToast();
     } finally {
-      if (automaticRewardAction===run) automaticRewardAction=null;
-      if (state===run&&inRoom()) setTimeout(advanceCompletedRewards,1250);
+      if (automaticRewardAction===advance) automaticRewardAction=null;
+      if (state===run&&inRoom()) advanceCompletedRewards();
     }
-  });
+  },rewardAdvanceDelay)};
+  automaticRewardAction=advance;
 }
 
 function rememberView() {
@@ -4361,7 +4368,7 @@ function apply(command) {
   }
   const rewinding=command.type==='debug'&&command.action==='previous-phase';
   const phaseCheckpoint=rewinding?phaseHistory.at(-1):undefined;
-  state = dispatch(previous,command,{allowDebug:canDevelop(),phaseCheckpoint,autoClaimRewards:true});
+  state = dispatch(previous,command,{allowDebug:canDevelop(),phaseCheckpoint});
   if (voting||before!==state.phase||state.combat?.prompt||previous.combat?.round!==state.combat?.round||
       ['formation-move','campfire','debug'].includes(command.type)) localVotes={ready:[],travel:null};
   else if (command.type==='pick') localVotes.ready=unchangedRewardVotes(localVotes.ready,previous,state);
@@ -4439,6 +4446,7 @@ function undo() {
   const previous=state;
   removeUndoneRecap(previous);
   state = {...undoHistory.pop()};
+  holdRewardAdvanceAfterUndo(state);
   while (phaseHistory.at(-1)?.revision>=state.revision) phaseHistory.pop();
   restoreBattleState(state);
   localVotes={ready:[],travel:null};
@@ -4814,6 +4822,10 @@ root.addEventListener('click', event => {
         return openPartyPreview(member,true);
       }
       return selectActiveHero(Number(val));
+    }
+    if (act==='advance-rewards'&&state.reward?.manualAdvance) {
+      const type=completedRewardAction(state);
+      if (type) return apply({type});
     }
     if (act==='reward-pair') {
       const [row,col]=val.split(',').map(Number);

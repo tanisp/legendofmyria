@@ -234,6 +234,17 @@ export function rewardVirtueRack(reward, seat) {
 
 export const allRewardPairsSelected = reward => !reward.locked&&reward.picks.every(picks=>picks.every(col=>col!==null));
 
+export function completedRewardAction(state) {
+  if (state?.phase!=='rewards') return null;
+  const {reward}=state;
+  if (allRewardPairsSelected(reward)) return 'claim';
+  return reward.locked&&reward.tasks.every(tasks=>!tasks.length)?'continue':null;
+}
+
+export function holdRewardAdvanceAfterUndo(state) {
+  if (completedRewardAction(state)) state.reward={...state.reward,manualAdvance:true};
+}
+
 export function rewardReadySeats(state) {
   return state.phase==='rewards'&&state.reward.locked
     ?state.reward.tasks.flatMap((tasks,seat)=>tasks.length?[]:[seat]):[];
@@ -242,6 +253,7 @@ export function rewardReadySeats(state) {
 function claimRewards(state) {
   const {reward}=state;
   require(allRewardPairsSelected(reward), 'Select every required reward pair.');
+  delete reward.manualAdvance;
   reward.locked=true;
   claimDraftStats(state);
   reward.picks.forEach((picks,seat)=>{
@@ -1750,7 +1762,7 @@ export function readinessVote(votes, command, seat) {
   return {travel,ready:ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat]};
 }
 
-export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint,autoClaimRewards=false}={}) {
+export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint}={}) {
   if (command.type==='debug'&&command.action==='previous-phase') {
     require(allowDebug,'Debug commands require developer access.');
     require(phaseCheckpoint,'There is no previous phase to restore.');
@@ -1807,8 +1819,8 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
       const action=selected!==undefined?'deselected':formerOwner>=0?'took':chosen[slot]===null?'selected':'changed their pick to';
       const from=formerOwner>=0?' from '+heroes[state.party[formerOwner].id].name:'';
       chosen[slot]=selected===undefined?col:null;
+      delete reward.manualAdvance;
       note(state,`${heroes[state.party[hero].id].name} ${action} ${describeCard(pair.card).name} · ${pair.virtue}${from}.`);
-      if (autoClaimRewards&&allRewardPairsSelected(reward)) claimRewards(state);
     } else if (command.type === 'claim') {
       claimRewards(state);
     } else if (command.type === 'reveal-add') {

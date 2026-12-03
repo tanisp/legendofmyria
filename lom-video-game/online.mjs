@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
@@ -607,6 +607,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(room.previous,409,'There is no action to undo.');
       next=room.previous;
       restoreBattleState(next);
+      holdRewardAdvanceAfterUndo(next);
       next.elapsedMs=elapsedMs??state.elapsedMs;
       trackPhaseTiming(state,next);
       ready=[];
@@ -614,7 +615,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');
       if (combat&&seatActions.has(type)) check(!ready.includes(seat),409,'Unready your hero before acting.');
       const command=admin?input:ownedCommand(state,seat,input);
-      next=independent??dispatch(state,command,{allowDebug:developer,elapsedMs,payment,autoClaimRewards:true,
+      next=independent??dispatch(state,command,{allowDebug:developer,elapsedMs,payment,
         phaseCheckpoint:rewinding?previousPhase(room):undefined});
       if (independent&&elapsedMs!==undefined) next.elapsedMs=elapsedMs;
     }

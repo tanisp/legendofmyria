@@ -1505,7 +1505,7 @@ html.no-motion .shared-cursor { transition:none; }
 .reward-add-choices { padding:.4rem 0 .55rem; border-bottom:1px solid var(--line); }
 .reward-add-choices h4 { margin:0 0 .35rem; }
 .reward-motion { position:fixed; inset:0; z-index:57; overflow:hidden; pointer-events:none; }
-.reward-draft-outgoing { position:fixed; z-index:10; pointer-events:none; }
+.reward-draft-outgoing { position:fixed; z-index:10; pointer-events:none; margin:0; }
 .reward-motion-dim { position:absolute; inset:0; background:#0505086b; }
 .reward-motion-card { position:absolute; perspective:1000px; filter:drop-shadow(0 8px 15px #0009); }
 .reward-motion-card img {

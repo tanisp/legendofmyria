@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v22.4', kind:'minor', tags:['ux','visual','bugfix'], notes:['Rewards pause for one second before Performing Virtues and after the final Virtue. Starting Ranks slides in as part of Act I Rewards. Undo returns to Performing Virtues and waits for you to proceed.']},
   {version:'Beta v22.3', kind:'minor', tags:['ux'], notes:['Settings use the standard card preview size and hover timing.']},
   {version:'Beta v22.2', kind:'minor', tags:['ux'], notes:['The map submenu is now titled Minimap.']},
   {version:'Beta v22.1', kind:'minor', tags:['visual'], notes:['Enemy cards with trays now use tray-free artwork in map previews.']},
