@@ -4,13 +4,13 @@ import { debugPanel } from './debug-panel.js?v=v18';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.1';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v18';
 import { replayView } from './replay-view.js?v=v18';
-import { playerReference } from './player-reference.js?v=v18';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v18';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v18';
 import { debugPile } from './debug-rules.js?v=v18';
@@ -3514,11 +3514,12 @@ function openPartyPreview(member,pinned=false,focus=false) {
   const card=(item,spent=false)=>`<div class="${spent?'party-preview-spent':''}">
     ${artButton(item,'card-face',{label:item.name})}
   </div>`;
-  const aggressive=inPlay.filter(entry=>describeCard(entry).type==='Aggressive').length;
-  const tactical=inPlay.filter(entry=>describeCard(entry).type==='Tactical').length;
-  const playedCards=()=>section(`In Play <span class="in-play-breakdown">
-    <span class="aggressive-count">${aggressive} Aggressive</span><span class="tactical-count">${tactical} Tactical</span>
-    </span>`,inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))));
+  const typeCounts=Object.keys(abilityTypeHelp).flatMap(type=>{
+    const count=inPlay.filter(entry=>describeCard(entry).type===type).length;
+    return count?[`<span class="${type.toLowerCase()}-count">${count} ${type}</span>`]:[];
+  });
+  const playedCards=()=>section(`In Play${typeCounts.length?` <span class="in-play-breakdown">${typeCounts.join('')}</span>`:''}`,
+    inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))));
   preview.dataset.inPlay=inPlayOnly;
   preview.dataset.hero=index;
   preview.dataset.pinned=pinned;
@@ -3527,7 +3528,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
   preview.innerHTML=`<div class="party-preview-head">
     <div><h2 id="party-preview-title">${heroes[hero.id].name}</h2>
       ${inPlayOnly?'':`<p class="sub">${escape(member.dataset.partyInfo)}</p>`}</div>
-    ${button('Close','close-party-preview',{css:'quiet'})}
+    ${inPlayOnly?'':button('Close','close-party-preview',{css:'quiet'})}
   </div>
   ${inPlayOnly?playedCards():actor?section('Hand',visibleCombatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
     +section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
@@ -3541,7 +3542,8 @@ function openPartyPreview(member,pinned=false,focus=false) {
   const trigger=inPlayOnly?member:member.querySelector('.party-counts')??member.querySelector('.party-pill');
   trigger.setAttribute('aria-controls','party-preview');
   trigger.setAttribute('aria-expanded','true');
-  if (focus) preview.querySelector('[data-act="close-party-preview"]').focus({preventScroll:true});
+  if (focus) (preview.querySelector(inPlayOnly?'.party-preview-cards button':'[data-act="close-party-preview"]')??trigger)
+    .focus({preventScroll:true});
 }
 
 function partyDeckPreview(hero,teammate,section,card) {
