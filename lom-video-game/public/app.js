@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.5';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.6';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.5';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -111,8 +111,12 @@ const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$
 const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY1234567890'].find(key=>!used.has(key));
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,...preferences} = savedSettings;
+const hoverGrowthOptions=[25,50,75,100,150,200];
 let settings = { scale:100, previewHelp:true, slowMode:false, motion:true, combatPilesRight:false,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
+if (!hoverGrowthOptions.includes(settings.hoverPreviewGrowth)) settings.hoverPreviewGrowth=100;
+const adjustedHoverSize=(base,standard)=>standard<=base?standard:
+  base+(standard-base)*settings.hoverPreviewGrowth/100;
 const boundKeys=new Set();
 for (const name of Object.keys(defaultKeys)) {
   if (validKeybind(name,settings[name])&&!boundKeys.has(settings[name])) boundKeys.add(settings[name]);
@@ -1698,7 +1702,7 @@ function placeMapDetails(hex,viewport,details,virtue,widths,confirmation) {
   }
 }
 
-function openMapPreview(control,{travel=false}={}) {
+function openMapPreview(control,{travel=false,hover=false}={}) {
   if (mapPreviewControl===control||control.querySelector('.map-face-back')||document.querySelector('.map-creation')) return;
   closeMapPreview();
   const anchor=control.getBoundingClientRect();
@@ -1706,7 +1710,9 @@ function openMapPreview(control,{travel=false}={}) {
   const isHex=control.dataset.mapPreview==='hex';
   const screenWidth=document.documentElement.clientWidth,screenHeight=document.documentElement.clientHeight;
   const reserve=travel?gap+buttonWidth:0;
-  const scale=Math.min(1.5,(screenWidth-2*inset-reserve)/anchor.width,(screenHeight*.48)/anchor.height);
+  const scaleLimit=Math.min((screenWidth-2*inset-reserve)/anchor.width,(screenHeight*.48)/anchor.height);
+  const standardScale=Math.min(1.5,scaleLimit);
+  const scale=hover?Math.min(scaleLimit,adjustedHoverSize(1,standardScale)):standardScale;
   if (!(anchor.width>0&&anchor.height>0&&scale>0)) return;
   const width=anchor.width*scale,height=anchor.height*scale;
   const center=anchor.left+anchor.width/2,middle=anchor.top+anchor.height/2;
@@ -1799,7 +1805,7 @@ for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEv
   const control=event.target.closest('[data-map-preview]');
   if (!control||event.pointerType==='touch'||control.contains(event.relatedTarget)) return;
   if (mobileRewards.matches&&control.dataset.mapPreview==='hex') return;
-  if (type==='pointerover'||type==='focusin') openMapPreview(control);
+  if (type==='pointerover'||type==='focusin') openMapPreview(control,{hover:true});
   else if (mapPreviewControl===control) closeMapPreview();
 });
 root.addEventListener('scroll',closeMapPreview,true);
@@ -2624,6 +2630,9 @@ function dialog() {
   } else if (panel === 'settings') {
     title = 'Settings';
     body = `<label class="setting">Text size <select data-setting="scale"><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
+      <label class="setting">Hover preview growth <select data-setting="hoverPreviewGrowth">
+        ${hoverGrowthOptions.map(percent=>`<option value="${percent}" ${settings.hoverPreviewGrowth===percent?'selected':''}>${percent}%</option>`).join('')}
+      </select></label>
       <label class="setting">Preview help boxes <input type="checkbox" data-setting="previewHelp" ${settings.previewHelp?'checked':''}></label>
       <label class="setting">Slow Mode <input type="checkbox" data-setting="slowMode" ${settings.slowMode?'checked':''}></label>
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
@@ -3926,9 +3935,16 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   cardHoverPreview=face;
   root.append(face);
   face.showPopover();
-  const desiredWidth=Math.min(desktopWidth??Math.max(baseWidth*magnification,minimum),innerWidth-2*inset,(innerHeight-2*inset)*ratio);
-  face.style.width=desiredWidth+'px';
-  const warningSpace=cardWarningSpace(details);
+  const widthLimit=Math.min(innerWidth-2*inset,(innerHeight-2*inset)*ratio);
+  const standardWidth=Math.min(desktopWidth??Math.max(baseWidth*magnification,minimum),widthLimit);
+  face.style.width=standardWidth+'px';
+  let warningSpace=cardWarningSpace(details);
+  const standardSize=Math.min(standardWidth,(innerHeight-2*inset-warningSpace)*ratio);
+  const desiredWidth=Math.min(widthLimit,adjustedHoverSize(baseWidth,standardSize));
+  if (settings.hoverPreviewGrowth!==100&&desiredWidth!==standardWidth) {
+    face.style.width=desiredWidth+'px';
+    warningSpace=cardWarningSpace(details);
+  }
   const sizeX=Math.min(desiredWidth,(innerHeight-2*inset-warningSpace)*ratio);
   const sizeY=sizeX/ratio;
   const x=Math.max(inset,Math.min(left+(width-sizeX)/2,innerWidth-inset-sizeX));

@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v22.6', kind:'minor', tags:['ux','accessibility'], notes:['Hover preview growth can be adjusted from 25% to 200% of the standard increase.']},
   {version:'Beta v22.5', kind:'minor', tags:['bugfix','rules','visual'], notes:['Light Ripple asks separately where to deal 3 damage and where to apply Blind. Locations count for targeting and area effects in their current rank, and are adjacent to enemies only in that rank.','Enemy summons and flips play during the action that caused them, before the next enemy starts.','Combat cards expand to fill the available tray space, spent cards stay visible, and empty piles have no hover preview. Settings can move the pile buttons beside End Turn.','Either-or effects automatically resolve the sole usable option. Ward blocks one Mark, other negative token, or Curse per Ward spent.','Single-hero runs use a Proceed button for both Rewards handoffs. Parties with multiple heroes still advance automatically.']},
   {version:'Beta v22.4', kind:'minor', tags:['ux','visual','bugfix'], notes:['Rewards pause for one second before Performing Virtues and after the final Virtue. Starting Ranks slides in as part of Act I Rewards. Undo returns to Performing Virtues and waits for you to proceed.']},
   {version:'Beta v22.3', kind:'minor', tags:['ux'], notes:['Settings use the standard card preview size and hover timing.']},
