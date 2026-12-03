@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes } from './patch-notes.js?v=v164';
+import { formatGameVersion, patchNotes } from './patch-notes.js?v=v165';
 import { cardHoverHelp } from './card-hover-help.js?v=1.163';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -1202,8 +1202,10 @@ function routeScreen() {
 
 function intentionCard(rank, damage, actor, index) {
   const item = intentionArt(rank);
-  return button(`${artImage(item)}<small aria-hidden="true">${damage}</small>`, 'card-face', {
-    value:item.image, css:`intention-card intention-${CSS.escape(actor.id)}-${index} ${rank===state.party[displayedHero()].rank?'intention-threat':''}`, label:`${item.name} · ${damage} attack${rank===state.party[displayedHero()].rank?' · Targets your rank':''}`
+  const targetsRank=rank===state.party[displayedHero()].rank;
+  return button(`${artImage(item,targetsRank?'card-glow-warning':'')}<small aria-hidden="true">${damage}</small>`, 'card-face', {
+    value:item.image, css:`intention-card intention-${CSS.escape(actor.id)}-${index}`,
+    label:`${item.name} · ${damage} attack${targetsRank?' · Targets your rank':''}`
   });
 }
 

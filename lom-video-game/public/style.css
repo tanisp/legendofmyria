@@ -775,7 +775,8 @@ body:has(.combat-viewport) { overflow:hidden; }
 .board-intentions .intention-card {
   position:relative; padding:0; min-height:0; border-radius:var(--card-radius); outline:none; box-shadow:none;
 }
-.board-intentions .intention-card:hover, .board-intentions .intention-card:focus-visible { outline:2px solid var(--accent); }
+.board-intentions .intention-card:hover:not(:has(> img.card-glow-warning)),
+.board-intentions .intention-card:focus-visible { outline:2px solid var(--accent); }
 .board-intentions .intention-card img { width:auto; height:clamp(19px,5.2cqw,100px); }
 .board-intentions .intention-card small, .hover-card-art > small, #card-preview > small {
   position:absolute; right:0; bottom:0; min-width:1.2em; padding:0 .14em; border-radius:3px;
@@ -1676,9 +1677,6 @@ html.no-motion .shared-cursor { transition:none; }
   max-width:max(7px,calc(var(--token-column-width) * .6 - 4px));
   margin-inline-end:1px;
 }
-.board-intentions .intention-threat > img {
-  outline:2px solid var(--accent-light); outline-offset:-2px; box-shadow:0 0 7px var(--accent-light);
-}
 .sized-card-gallery, #party-preview.sized-card-gallery {
   --gallery-card:clamp(var(--card-min-width),10vw,134px);
   --gallery-gap:.4rem;
@@ -1788,13 +1786,13 @@ html.no-motion .shared-cursor { transition:none; }
 .battlefield .card-stack > .art-button img { pointer-events:auto; }
 .battlefield .card-stack .discounted-face { display:grid; place-items:center; grid-template:minmax(0,1fr) / minmax(0,1fr); }
 .battlefield .card-stack .discounted-face img { width:auto; height:auto; max-width:100%; max-height:100%; }
-img.card-glow-warning,.art-button:has(img.card-glow-warning) { --card-glow:#ff4b55; }
-img.card-glow-ready,.art-button:has(img.card-glow-ready) { --card-glow:#ffdc5c; }
+img.card-glow-warning,:is(.art-button,.intention-card):has(img.card-glow-warning) { --card-glow:#ff4b55; }
+img.card-glow-ready,:is(.art-button,.intention-card):has(img.card-glow-ready) { --card-glow:#ffdc5c; }
 /* The button clips its children's shadows, so glow around the composited card in its slot. */
-.art-button:has(img:is(.card-glow-warning,.card-glow-ready)) {
+:is(.art-button,.intention-card):has(img:is(.card-glow-warning,.card-glow-ready)) {
   filter:drop-shadow(0 0 1px var(--card-glow)) drop-shadow(0 0 2.5px color-mix(in srgb,var(--card-glow) 60%,transparent));
 }
-img:is(.card-glow-warning,.card-glow-ready):not(.art-button img) {
+img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card) img) {
   box-shadow:0 0 4px .5px color-mix(in srgb,var(--card-glow) 65%,transparent);
 }
 
