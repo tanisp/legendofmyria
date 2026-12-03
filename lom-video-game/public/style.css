@@ -125,7 +125,7 @@ body:has(#app[data-menu-arrival]) { overflow:hidden; }
   border-color:var(--muted);
   box-shadow:inset 0 0 0 2px #17151b52;
 }
-.main-menu .menu-continue.primary { --primary:var(--gold); --primary-hover:var(--gold-light); }
+.main-menu .menu-continue.primary { --primary:#f6f1e7; --primary-hover:#fffbf2; }
 .main-menu :is(.menu-action,.menu-icon,.title-account):hover:not(:disabled) { border-color:var(--ink); }
 .main-menu .menu-action[aria-expanded="true"]:not(.primary) {
   background:var(--control-active);

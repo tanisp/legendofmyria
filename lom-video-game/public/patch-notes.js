@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v21.4', kind:'minor', tags:['visual'], notes:['Continue uses an almost-white highlight with a soft gold tint.']},
   {version:'Beta v21.3', kind:'minor', tags:['visual'], notes:['Continue uses gold again, menu buttons have light gray outlines, and the logo’s black glow is half as strong.']},
   {version:'Beta v21.2', kind:'minor', tags:['visual','ux'], notes:['The main menu slides away before the adventure or stats screen arrives. Returning to the menu fades through black.','Continuing a save shows the current phase and, in combat, the current turn and round. The Continue subtitle lists Combat before the encounter.','The desktop logo is larger with a black outer glow, and gray borders frame the menu buttons.']},
   {version:'Beta v21.1', kind:'minor', tags:['visual','ux'], notes:['Continue takes the top spot and the main highlight when a run is saved. The main menu uses the same button and submenu styles as the rest of the game.']},
