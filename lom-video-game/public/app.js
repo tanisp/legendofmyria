@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.1';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.2';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -3508,7 +3508,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
   const inPlay=actor?.played??[];
   const ongoing=new Set(actor?abilitiesInPlay(actor):[]);
   const hero=state.party[index];
-  const section=(label,faces,empty,css='')=>`<section class="${css}"><h3>${label}</h3>${
+  const section=(label,faces,empty,css='')=>`<section class="${css}">${label?`<h3>${label}</h3>`:''}${
     faces.length?`<div class="party-preview-cards">${faces.join('')}</div>`:`<p class="sub">${empty}</p>`
   }</section>`;
   const card=(item,spent=false)=>`<div class="${spent?'party-preview-spent':''}">
@@ -3518,7 +3518,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
     const count=inPlay.filter(entry=>describeCard(entry).type===type).length;
     return count?[`<span class="${type.toLowerCase()}-count">${count} ${type}</span>`]:[];
   });
-  const playedCards=()=>section(`In Play${typeCounts.length?` <span class="in-play-breakdown">${typeCounts.join('')}</span>`:''}`,
+  const playedCards=()=>section(`${inPlayOnly?'':'In Play'}${typeCounts.length?` <span class="in-play-breakdown">${typeCounts.join('')}</span>`:''}`,
     inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))));
   preview.dataset.inPlay=inPlayOnly;
   preview.dataset.hero=index;
@@ -3526,7 +3526,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
   preview.classList.toggle('party-preview-decks',!actor);
   preview.classList.add('sized-card-gallery');
   preview.innerHTML=`<div class="party-preview-head">
-    <div><h2 id="party-preview-title">${heroes[hero.id].name}</h2>
+    <div><h2 id="party-preview-title">${inPlayOnly?'In-Play':heroes[hero.id].name}</h2>
       ${inPlayOnly?'':`<p class="sub">${escape(member.dataset.partyInfo)}</p>`}</div>
     ${inPlayOnly?'':button('Close','close-party-preview',{css:'quiet'})}
   </div>
