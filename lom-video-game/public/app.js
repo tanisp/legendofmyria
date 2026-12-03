@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.5';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.6';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -134,6 +134,7 @@ let setup = [];
 let playerCount = 1;
 let adventureMode=null;
 let adventureSeed='';
+let replaceAdventurePending=false;
 let menuSection=null;
 let menuRoomCode='';
 let menuCodeCopied=false;
@@ -373,6 +374,14 @@ function menuExpander(id,label,content,primary=false) {
     <div id="${target}" class="submenu-surface menu-dropdown" ${expanded?'':'hidden'}>${expanded?content():''}</div>`;
 }
 
+function replaceAdventurePrompt() {
+  if (!replaceAdventurePending||!state||terminalRun(state)) return '';
+  return `<div class="replace-adventure" id="replace-adventure" role="group" aria-labelledby="replace-adventure-label" tabindex="-1">
+    <p id="replace-adventure-label">Replace the Saved Adventure?</p>
+    <div>${button('Yes','new-confirm',{css:'primary'})}${button('No','new-cancel')}</div>
+  </div>`;
+}
+
 function menuStartOptions() {
   return `${offlineDownload?'':`<div class="menu-modes" role="group" aria-label="Play mode">
     ${button('Offline','menu-mode',{value:'offline',pressed:adventureMode==='offline'})}
@@ -380,7 +389,8 @@ function menuStartOptions() {
   </div>`}
   ${adventureMode==='offline'?`<p id="menu-hero-count">How many heroes?</p>
     <div class="menu-hero-count" role="group" aria-labelledby="menu-hero-count">${Array.from({length:6},(_,i)=>
-      button(String(i+1),'menu-player-count',{value:i+1,label:i===0?'1 hero':`${i+1} heroes`})).join('')}</div>`:
+      button(String(i+1),'menu-player-count',{value:i+1,pressed:replaceAdventurePending&&i+1===playerCount,label:i===0?'1 hero':`${i+1} heroes`})).join('')}</div>
+    ${replaceAdventurePrompt()}`:
     adventureMode==='online'?(online.user?button('Open Lobby','online-host',{css:'primary'}):online.connection==='ready'?
       `<p class="sub">Sign in to host an online adventure.</p>${signInForm()}`:
       onlineConnection({...online,hosting:true,button,escape})):''}`;
@@ -439,6 +449,7 @@ function screenName(phase) {
 }
 
 function playerCountScreen() {
+  const replacement=adventureMode==='offline'?replaceAdventurePrompt():'';
   return `<main class="shell player-count">
     ${button('← Back','menu',{css:'quiet setup-back'})}
     ${heading('Start Adventure')}
@@ -450,7 +461,7 @@ function playerCountScreen() {
       <div class="player-count-options" role="group" aria-label="Number of heroes">${Array.from({length:6},(_,i)=>
         button(String(i+1),'player-count',{value:i+1,pressed:i+1===playerCount,label:i===0?'1 hero':`${i+1} heroes`})
       ).join('')}</div>`:''}
-    ${button('Confirm','confirm-adventure',{css:'primary',disabled:!adventureMode,proceed:true})}
+    ${replacement||button('Confirm','confirm-adventure',{css:'primary',disabled:!adventureMode,proceed:true})}
   </main>`;
 }
 
@@ -2494,10 +2505,7 @@ function dialog() {
     panelClass = 'large-dialog adventure-log';
     panelActions = desktopLog.matches&&screen==='run'?button('Pin to Right','log-pin',{css:'quiet'}):'';
     body = adventureLogBody();
-  } else {
-    title = 'Replace the saved adventure?';
-    body = `<p>Starting another run replaces your current save after party setup.</p>${button('Continue to Setup','new-confirm',{css:'primary',proceed:true})}`;
-  }
+  } else return '';
   const useSubmenuSurface=['patch-notes','settings','reference','deck','upgrades','shared-deck','map-view','log','debug'].includes(panel);
   return `<dialog id="panel" class="${panelClass}${useSubmenuSurface?' submenu-surface':''}"${panelStyle} aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
     ${panelActions}${button('Close','close',{css:'quiet'})}</div></div>
@@ -2938,8 +2946,8 @@ function restoreView() {
     panel = view.panel;
     patchNotesFromSettings = view.patchNotesFromSettings===true;
   }
+  if (view.panel==='replace'&&screen==='players'&&state&&!terminalRun(state)) replaceAdventurePending=true;
   if (view.panel==='settings' || view.panel==='rulebook' && screen==='menu' ||
-    view.panel==='replace' && screen==='players' && state && !['victory','defeat'].includes(state.phase) ||
     view.panel==='deck' && screen==='setup' && setup[setupSeat]) panel = view.panel;
   if (screen!=='run' || state.seed!==view.seed || state.revision!==view.revision) return;
 
@@ -4209,10 +4217,11 @@ root.addEventListener('click', event => {
         url.searchParams.delete('room');
         history.replaceState(null,'',url);
       }
-      clearPopup(); pingMode=false; activePing=null; screen='menu'; panel=null; menuSection=null;
+      clearPopup(); pingMode=false; activePing=null; screen='menu'; panel=null; menuSection=null; replaceAdventurePending=false;
       return render({focusHeading:true});
     }
     if (act==='menu-expand') {
+      replaceAdventurePending=false;
       menuSection=menuSection===val?null:val;
       if (menuSection==='start') {
         setup=[];
@@ -4224,6 +4233,7 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act==='menu-mode') {
+      replaceAdventurePending=false;
       adventureMode=val;
       if (val==='online'&&online.user) return onlineClick('online-host');
       return render();
@@ -4281,25 +4291,36 @@ root.addEventListener('click', event => {
       if (online.room) leaveRoomView();
       setup=[]; playerCount=1; setupSeat=0;
       adventureSeed=val; adventureMode=offlineDownload?'offline':null;
-      panel=null; screen='players';
+      panel=null; screen='players'; replaceAdventurePending=false;
       return render({focusHeading:true});
     }
-    if (act==='adventure-mode') { adventureMode=val; return render(); }
+    if (act==='adventure-mode') { adventureMode=val; replaceAdventurePending=false; return render(); }
     if (act==='player-count') {
       playerCount=Number(val);
       if (setup.length!==playerCount) { setup=[]; setupSeat=0; }
       return render();
     }
     if (act==='confirm-adventure'&&adventureMode==='online') return onlineClick('online-host');
+    if (act==='new-cancel') {
+      replaceAdventurePending=false;
+      render();
+      const countAction=screen==='menu'?'menu-player-count':'player-count';
+      root.querySelector(`[data-act="${countAction}"][data-val="${playerCount}"]`)?.focus();
+      return;
+    }
     if (act==='confirm-adventure'||act==='menu-player-count'||act==='new-confirm') {
+      if (act==='new-confirm'&&!replaceAdventurePending) return;
       if (act==='menu-player-count') {
         playerCount=Number(val);
         if (setup.length!==playerCount) { setup=[]; setupSeat=0; }
       }
       if (act!=='new-confirm'&&state&&!terminalRun(state)) {
-        panel='replace';
-        return render();
+        replaceAdventurePending=true;
+        render();
+        root.querySelector('#replace-adventure')?.focus();
+        return;
       }
+      replaceAdventurePending=false;
       if (setup.length!==playerCount) setup=Array.from({length:playerCount},()=>null);
       screen='setup';
       panel=null;
@@ -4322,6 +4343,7 @@ root.addEventListener('click', event => {
     if (act==='reset-key') return updateKeybind(val,defaultKeys[val]);
     if (act === 'resume') {
       screen='run'; activeHero=0; selectedTask=null; selectedCard=null;
+      replaceAdventurePending=false;
       prepareRunResume();
       return render({focusHeading:true});
     }
@@ -4689,6 +4711,11 @@ document.addEventListener('keydown',event=>{
   }
   const key = event.key.toLowerCase();
   if (key==='escape'&&event.repeat) { event.preventDefault(); return; }
+  if (key==='escape'&&!panel&&replaceAdventurePending&&root.querySelector('#replace-adventure')) {
+    event.preventDefault();
+    root.querySelector('#replace-adventure [data-act="new-cancel"]')?.click();
+    return;
+  }
   if (key==='escape'&&screen==='menu'&&!panel&&menuSection) {
     event.preventDefault();
     const section=menuSection;

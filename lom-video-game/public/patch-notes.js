@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v21.6', kind:'minor', tags:['ux'], notes:['The saved-adventure replacement question appears below the hero count with Yes and No buttons.']},
   {version:'Beta v21.5', kind:'minor', tags:['ux'], notes:['Continue shows the hero you’ll return to in offline and online adventures.']},
   {version:'Beta v21.4', kind:'minor', tags:['visual'], notes:['Continue uses an almost-white highlight with a soft gold tint.']},
   {version:'Beta v21.3', kind:'minor', tags:['visual'], notes:['Continue uses gold again, menu buttons have light gray outlines, and the logo’s black glow is half as strong.']},
