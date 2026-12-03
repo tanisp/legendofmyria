@@ -1,6 +1,7 @@
 import data from './data-2027.js?v=1.103';
 import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.133';
 import { enemyAttackToken } from './enemy-rules.js?v=1.161';
+import { curseDescription } from './player-reference.js?v=1.163';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});
@@ -41,7 +42,7 @@ const notes={
   enhancement:['Enhancement','Stays in play for the fight and can refresh.',image('Type_Enhancement')],
   sustain:['Sustain','Stays in play until its last effect resolves. Discard it at cleanup.',image('Type_Sustain')],
   loss:['Loss','This card goes to your Loss pile at cleanup.',image('Type_Loss')],
-  curse:['Curse','Place gained Curses in discard unless the effect specifies another pile.','/assets/curse'],
+  curse:['Curse',curseDescription,'/assets/curse'],
   summon:['Summon','Add the enemy to the battlefield. It gets Intentions next round and can act this Tactical phase if summoned before it starts.'],
   'grey-hp':['Grey HP','You can win without defeating this piece. It is immune to Bleed and Poison.', ['/assets/token/bleed','/assets/token/poison']],
   'no-hp':['No HP','This piece can remain on the battlefield when you win.']
@@ -101,6 +102,7 @@ for (const [id,card] of Object.entries(cards)) {
   const text=data.abilities[id]?.text;
   const list=new Map();
   if (text) printedNotes(text,list);
+  else if (id==='curse') addNote(list,'curse');
   else addNote(list,'lose');
   const left=card.positions.length?[rankNote(card.positions)]:[];
   if (card.range!==null) left.push(rangeNote(card.range));

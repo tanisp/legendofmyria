@@ -41,6 +41,9 @@ test('enemy and location hover help explains effect keywords, current tokens, an
   const notes = (definition, tokens) => cardHoverHelp(faceURL(definition.face),tokens).right;
   const mask = notes(enemies.UW06,['poison','weak']);
   assert.deepEqual(mask.map(note=>note.title),['Attack','Curse','Poison','Weak']);
+  const curse=cardHoverHelp('/assets/curse').right.find(note=>note.title==='Curse');
+  assert.equal(curse.rule,'A bad card that takes up hand space. Removed after Combat. Can be played to lose it.');
+  assert.equal(mask.find(note=>note.title==='Curse').rule,curse.rule);
   assert.ok(notes(enemies.CR07).some(note=>note.title==='Summon'));
   const disrupter = notes(enemies['UW07+'],['tough']);
   assert.equal(disrupter.filter(note=>note.title==='Tough').length,1);

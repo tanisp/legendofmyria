@@ -1,6 +1,7 @@
 const art = file => '/art/reference/'+file+'.png';
 const icon = (file,name,rule) => [name,rule,art(file)];
 const glyph = (character,color,name,rule) => [name,rule,{character,color}];
+export const curseDescription = 'A bad card that takes up hand space. Removed after Combat. Can be played to lose it.';
 
 const actions = [
   glyph('@','#ef645d','Attack','Use the number as the base value. Add modifiers and Keen, apply Strength or Weak, check for a hit, apply Block or Vulnerable, then subtract Tough.'),
@@ -32,7 +33,7 @@ const cardSymbols = [
   icon('Tag_Upgradeable','Upgradeable','Improve advances a Core card one tier or flips a Heroic Energy card to its upgraded side.'),
   icon('Tag_Unremovable','Protected Core card','Core cards stay in your deck when resolving Refine or Alter.'),
   ['Relic','Shuffle it into your Energy deck when gained. Resolve the printed play, refresh, or activation effect when its condition occurs.','/assets/back/energy'],
-  ['Curse','Curses gained during combat go to the hero’s discard unless an effect specifies another destination. Remove combat Curses after the fight.','/assets/curse']
+  ['Curse',curseDescription,'/assets/curse']
 ];
 
 const hitChecks = [
