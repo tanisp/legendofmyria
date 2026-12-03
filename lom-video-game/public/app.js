@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.11';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.12';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -318,9 +318,13 @@ async function playMenuOpening() {
   const subtitle=root.querySelector('.title-subtitle');
   const backdrop=menuBackdrop;
   const controls=root.querySelectorAll('.title-toolbar,.title-actions');
+  const credit=document.createElement('p');
+  credit.className='menu-opening-credit';
+  credit.textContent='Created by Tanis Perez';
   openingMenu=true;
   root.inert=true;
   root.setAttribute('data-menu-opening','');
+  root.querySelector('.main-menu').append(credit);
   try {
     const logoImage=logo.querySelector('img');
     const images=[logoImage,backdrop.querySelector('img')];
@@ -331,12 +335,14 @@ async function playMenuOpening() {
     const width=Math.min(bounds.width,bounds.height*ratio);
     const scale=Math.min(innerWidth*1.04,innerHeight*ratio*.72)/width;
     const centered={translate:`${innerWidth/2-bounds.left-bounds.width/2}px ${innerHeight/2-bounds.top-bounds.height/2}px`,scale};
-    const fadeDuration=2000, gap=1000, buttonFade=370;
-    const titleStart=fadeDuration+gap;
+    const creditDuration=3000, fadeDuration=1500, gap=500, buttonFade=370;
+    const titleStart=creditDuration+fadeDuration+gap;
     const titleDuration=fadeDuration+gap;
     const subtitleStart=titleStart+titleDuration;
     const opaque=[{opacity:0},{opacity:1}];
-    animateMotion(backdrop,opaque,{duration:fadeDuration,fill:'both',easing:'ease-out'});
+    animateMotion(credit,[{opacity:0},{opacity:1,offset:1/3},{opacity:1,offset:2/3},{opacity:0}],
+      {duration:creditDuration,fill:'both'});
+    animateMotion(backdrop,opaque,{duration:fadeDuration,delay:creditDuration,fill:'both',easing:'ease-out'});
     animateMotion(logo,[
       {...centered,opacity:0},
       {...centered,opacity:1,offset:fadeDuration/titleDuration,easing:'cubic-bezier(.3,0,.22,1)'},
@@ -348,6 +354,7 @@ async function playMenuOpening() {
     await Promise.allSettled(reveal.map(animation=>animation.finished));
   } finally {
     openingMenu=false;
+    credit.remove();
     root.removeAttribute('data-menu-opening');
     root.inert=false;
     render();
