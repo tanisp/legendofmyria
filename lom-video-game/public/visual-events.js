@@ -55,6 +55,12 @@ export function combatMotion(state, mode, from, to, art=[], privateSeat=null) {
   if (events.length>140) events.shift();
 }
 
+export function pulseCard(state,index,source,zone='played') {
+  if (!source) return;
+  const art=zone==='energy'?energyArt(source.id,source.upgraded):abilityArt(source.id);
+  combatMotion(state,'card-trigger',`${zone}:${index}:${source.key}`,`hero:${index}`,[art]);
+}
+
 export const heroMotionAnchor = (state,actor) => {
   const seat=state.combat?.heroes.indexOf(actor)??-1;
   return seat>=0?'hero:'+seat:actor.id?'target:'+actor.id:null;

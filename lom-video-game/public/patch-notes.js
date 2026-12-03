@@ -16,6 +16,14 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23', kind:'major', tags:['feature','ux','visual','bugfix'], notes:[
+    'RED plays at the start of the Hero Turn. Ready Energy and new cards arrive during RED, and cards animate into their spent stacks.',
+    'Auto-Activate Energy works on all ready Energy cards without an activation effect.',
+    'X-cost cards offer zero, a custom amount, or the maximum in the Energy area. With no Energy, they play for zero.',
+    'Campfire healing has a five-second scene with a flipping token and HP gains on the hero tabs.',
+    'Cards glow as their triggered effects resolve. Heroic Energy glows when it can downgrade, and pending card effects glow while they wait.',
+    'Empty combat piles are grey and disabled. Mobile shows counts beside nonempty pile icons. Location HP sits outside the artwork.'
+  ]},
   {version:'Beta v22.11', kind:'minor', tags:['bugfix','visual','ux'], notes:['Zenith flips from its two region fronts to the Heart of Corruption and Cursed Pillar. Completed hexes no longer open previews.','The clock shows the total time for each act alongside its phase times.']},
   {version:'Beta v22.10', kind:'minor', tags:['feature','ux'], notes:['Settings can auto-activate ready relics without a “When Activated” effect at the start of each Hero Turn.']},
   {version:'Beta v22.9', kind:'minor', tags:['rules','balance','bugfix','ux'], notes:['Lightbringer’s Zeal now heals at the start of the Hero Turn. Both sides show the new timing.','Unleashed Spirits can be targeted, hit, and gain tokens without taking damage.','Adjacent and consecutive effects prioritize enemies with HP, Locations with HP, enemies without HP, then Locations without HP.','Required hand choices resolve automatically when only one card remains.']},

@@ -1,5 +1,5 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v22.9';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=v22.9';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23';
 import { programs, stanceTriggers } from './effects-2027.js?v=v22.5';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v20';
 
@@ -192,7 +192,7 @@ export function createEffects(api) {
       const battle=state.combat;
       const {context,step}=battle.queue.shift();
       // Card placement and its payment are reversible until an effect changes play.
-      const before=state.cardCheckpoint&&step[0]!=='commit-play'?resolvedState(state,battle):null;
+      const before=state.cardCheckpoint&&!['commit-play','trigger-card'].includes(step[0])?resolvedState(state,battle):null;
       withCardLog(state,context,battle.contexts[context],()=>run(state,context,step));
       if(state.phase==='combat')api.queueExhaustionLoss(state);
       if (before!==null && before!==resolvedState(state,battle)) delete state.cardCheckpoint;
@@ -220,7 +220,11 @@ export function createEffects(api) {
     const gain=(who,token,amount)=>{
       const recipient = battle.heroes[who];
       addToken(state,recipient,token,amount);
-      if (token==='stealth'&&amount&&battle.heroes[who].played.some(entry=>entry.id==='SH02')) addToken(state,battle.heroes[who],'keen',1);
+      const unseen=token==='stealth'&&amount&&recipient.played.find(entry=>entry.id==='SH02');
+      if (unseen) {
+        pulseCard(state,who,unseen);
+        addToken(state,recipient,'keen',1);
+      }
     };
     const pay=(resource)=>{
       if(resource==='mark') return target&&take(state,target,'mark',true,context.hero);
@@ -285,7 +289,11 @@ export function createEffects(api) {
       case 'pay':
         if (pay(a)) {
           if(a==='focus'||a==='mana') visual(state,`${heroes[hero.id].name} spent 1 ${a} · ${actor[a]+1} → ${actor[a]}`,[tokenArt(a)],'action','hero:'+context.hero);
-          if ((a==='power'||a==='mark') && actor.played.some(entry=>entry.id==='LB02')) more([['heal',1]]);
+          const light=(a==='power'||a==='mark')&&actor.played.find(entry=>entry.id==='LB02');
+          if (light) {
+            pulseCard(state,context.hero,light);
+            more([['heal',1]]);
+          }
         }
         break;
       case 'gain': friendlyScope(state,context,c).forEach(i=>gain(i,a,val(b)));break;
@@ -314,12 +322,16 @@ export function createEffects(api) {
           recordHealing(state,who,recipient.hp-previous,context.hero);
           const recovered=recipient.hp-previous;
           if (recovered>0) {
+            if (context.heroic==='lightbringer') {
+              pulseCard(state,context.hero,actor.energy.find(source=>source.type==='heroic'&&source.id==='lightbringer'),'energy');
+            }
             const art=[actorArt(state,recipient)];
             visual(state,`${heroes[recipient.id].name} recovered ${recovered} HP · ${hpChange(previous,recipient.hp)}`,art,'action','hero:'+who,art);
           }
         }
         actor.healed=true;
         for(const smite of actor.played.filter(entry=>entry.id==='LB11')) {
+          pulseCard(state,context.hero,smite);
           actor.played.splice(actor.played.indexOf(smite),1);
           actor.hand.push(smite);
           combatMotion(state,'move',`played:${context.hero}:${smite.key}`,`hand:${context.hero}:${smite.key}`,[abilityArt(smite.id)]);
@@ -367,6 +379,9 @@ export function createEffects(api) {
         const index=actor.hand.findIndex(entry=>entry.key===b);
         if(index<0) break;
         const [entry]=actor.hand.splice(index,1);
+        if (context.heroic==='reaver') {
+          pulseCard(state,context.hero,actor.energy.find(source=>source.type==='heroic'&&source.id==='reaver'),'energy');
+        }
         const movement = a==='top' ? 'put a card on top of the deck' : a==='loss' ? 'lost a card' : 'discarded a card';
         visual(state, `${heroes[hero.id].name} ${movement}`, [abilityArt(entry.id)]);
         context.lastCost=Number(cards[entry.id]?.cost)||0;
@@ -637,7 +652,11 @@ export function createEffects(api) {
           }
           if(specification.conditionalApply&&evaluate(state,context,specification.conditionalApply[1])) applyToken(foe,specification.conditionalApply[0],1);
           if(specification.bleedDamage&&result.damage) applyToken(foe,'bleed',1);
-          if(actor.played.some(entry=>entry.id==='TC03')&&result.damage) applyToken(foe,'bleed',1);
+          const predator=result.damage&&actor.played.find(entry=>entry.id==='TC03');
+          if(predator) {
+            pulseCard(state,context.hero,predator);
+            applyToken(foe,'bleed',1);
+          }
           if(specification.focusPerDamage&&!specification.focusOnce&&result.damage) gain(context.hero,'focus',Math.floor(result.damage/specification.focusPerDamage));
           const pushCount=(specification.push??0)+(specification.paid?(specification.bonusPush??0):0);
           if(pushCount) effects.push(['set','target',foe.id],['push',pushCount],['set','target',context.target]);
@@ -671,34 +690,50 @@ export function createEffects(api) {
         break;
       }
       case 'commit-play': api.commitPlay(state,context);break;
+      case 'trigger-card': {
+        const energy=context.heroic||context.relic;
+        const source=energy
+          ?actor.energy.find(item=>context.energyKey===undefined?item.id===energy:item.key===context.energyKey)
+          :actor.played.find(entry=>entry.key===context.key);
+        pulseCard(state,context.hero,source,energy?'energy':'played');
+        break;
+      }
       case 'after-play': {
         const played=actor.played.find(entry=>entry.key===context.key), definition=cards[context.card];
         if(definition.type==='Aggressive') {
           actor.aggressive++;
-          if(actor.aggressive===1&&actor.energy.some(source=>source.type==='heroic'&&source.id==='shifter')) more([['draw',1]]);
+          if(actor.aggressive===1&&actor.energy.some(source=>source.type==='heroic'&&source.id==='shifter')) {
+            start(state,{hero:context.hero,heroic:'shifter'},[['trigger-card'],['draw',1]],true);
+          }
         }
         if(played&&definition.type==='Sustain') {
           actor.sustains++;
-          if(actor.sustains===1&&actor.energy.some(source=>source.type==='heroic'&&source.id==='adept')) more([
-            ['choice','Choose Focus or Mana',[['Focus',['gain','focus',1]],['Mana',['gain','mana',1]]],heroes.adept.energyName]]);
+          if(actor.sustains===1&&actor.energy.some(source=>source.type==='heroic'&&source.id==='adept')) {
+            start(state,{hero:context.hero,heroic:'adept'},[['trigger-card'],
+              ['choice','Choose Focus or Mana',[['Focus',['gain','focus',1]],['Mana',['gain','mana',1]]],heroes.adept.energyName]],true);
+          }
           for(const entry of actor.played.filter(item=>item.key!==played.key&&!item.done&&stanceTriggers[item.id])) {
             const def=cards[entry.id];
             const steps=def.range===null?stanceTriggers[entry.id]:[['choose-target',def.range,stanceTriggers[entry.id]]];
-            start(state,{hero:context.hero,card:entry.id,key:entry.key},[...steps,['spend-sustain']]);
+            start(state,{hero:context.hero,card:entry.id,key:entry.key},[['trigger-card'],...steps,['spend-sustain']]);
           }
         }
         if(definition.type==='Tactical') {
-          const follow=actor.played.filter(entry=>entry.id==='PF17'&&!entry.done&&entry.key!==context.key).length;
-          if(follow) more([['draw',follow]]);
+          const follow=actor.played.filter(entry=>entry.id==='PF17'&&!entry.done&&entry.key!==context.key);
+          for (const entry of follow) pulseCard(state,context.hero,entry);
+          if(follow.length) more([['draw',follow.length]]);
         }
         if(definition.type==='Enhancement') {
-          const flow=actor.played.filter(entry=>entry.id==='SS05').length;
-          if(flow) more([['draw',flow*2]]);
-          const burn=actor.played.filter(entry=>entry.id==='SS06').length;
-          if(burn) more([['choose-target',2,[['apply','vulnerable',burn]],cards.SS06.name]]);
+          const flow=actor.played.filter(entry=>entry.id==='SS05');
+          const burn=actor.played.filter(entry=>entry.id==='SS06');
+          for (const entry of [...flow,...burn]) pulseCard(state,context.hero,entry);
+          if(flow.length) more([['draw',flow.length*2]]);
+          if(burn.length) more([['choose-target',2,[['apply','vulnerable',burn.length]],cards.SS06.name]]);
         }
-        if(!actor.brilliance&&['Aggressive','Tactical'].includes(definition.type)&&actor.played.some(entry=>entry.id==='SS01')) {
+        const brilliance=!actor.brilliance&&['Aggressive','Tactical'].includes(definition.type)&&actor.played.find(entry=>entry.id==='SS01');
+        if(brilliance) {
           actor.brilliance=true;
+          pulseCard(state,context.hero,brilliance);
           more(programs[context.card]??[]);
         }
         break;

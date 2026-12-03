@@ -3,13 +3,13 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v22.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v22.10';
+import { createEffects } from './effect-runtime.js?v=v23';
 import { createEnemyRules } from './enemy-rules.js?v=v22.5';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v20';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v22.9';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23';
 
 export const saveVersion = 2;
 export function heroTurnOpen(state) {
@@ -71,7 +71,7 @@ const copies = (items, count) => Array.from({ length: count }, () => items).flat
 const choice = (items, index) => Number.isInteger(index) && index >= 0 && index < items.length;
 const require = (ok, message) => { if (!ok) throw new Error(message); };
 const forecasts = new WeakMap();
-const autoRelicPreferences = new WeakMap();
+const autoEnergyPreferences = new WeakMap();
 const forecastBoundary = Symbol('forecast boundary');
 const hitChance = (blind,stealth) => blind&&stealth ? .16 : blind||stealth ? .5 : 1;
 
@@ -802,7 +802,7 @@ function draw(state,index,count) {
 
       if(actor.energy.some(source=>source.type==='heroic'&&source.id==='tidecaller')) {
         if (state.concurrentChoices) (state.combat.pendingEase??=[]).push({hero:index,key:state.nextKey++});
-        else effects.start(state,{hero:index,heroic:'tidecaller'},[['choose-target',2,[['push',2],['damage',2]]],['finish']]);
+        else effects.start(state,{hero:index,heroic:'tidecaller'},[['choose-target',2,[['trigger-card'],['push',2],['damage',2]]],['finish']]);
       }
     }
     if (actor.infiniteDraw && !actor.draw.length) {
@@ -847,9 +847,16 @@ function playEnergy(state,index,count) {
 function startEffects(state,target,actor,isHero=false) {
   if(!isHero)actor.tokens.tough=0;
   const poison=actor.tokens.poison??0,bleed=actor.tokens.bleed??0;
-  const extra=active(state.combat).length&&state.combat.heroes.reduce((sum,h)=>sum+
-    h.played.filter(card=>card.id==='SH03'||card.id==='SH08').length,0);
   if(poison+bleed){
+    let extra=0;
+    if (poison&&!isHero&&active(state.combat).length) {
+      for (const [index,hero] of state.combat.heroes.entries()) {
+        for (const source of hero.played.filter(card=>card.id==='SH03'||card.id==='SH08')) {
+          pulseCard(state,index,source);
+          extra++;
+        }
+      }
+    }
     const poisonAmount=poison*(isHero?1:1+extra);
     const origins=statusOrigins(actor,'bleed',bleed);
     const parts=statusOrigins(actor,'poison',poison).map(target=>({token:'poison',amount:isHero?1:1+extra,target:target??{type:'status',id:'Poison'}}));
@@ -857,7 +864,15 @@ function startEffects(state,target,actor,isHero=false) {
     damage(state,target,poisonAmount+2*bleed,false,parts);
     if(bleed&&isHero)enemyRules.onHeroBleed(state);
     if(bleed)actor.tokens.bleed=Math.floor(bleed/2);
-    if(bleed&&!isHero&&state.combat.heroes.some(h=>h.played.some(card=>card.id==='RV18')))actor.tokens.bleed=bleed;
+    if(bleed&&!isHero) {
+      for (const [index,hero] of state.combat.heroes.entries()) {
+        const source=hero.played.find(card=>card.id==='RV18');
+        if (source) {
+          pulseCard(state,index,source);
+          actor.tokens.bleed=bleed;
+        }
+      }
+    }
     if (actor.bleedOrigins) actor.bleedOrigins=actor.tokens.bleed?origins.slice(-actor.tokens.bleed):[];
   }
 }
@@ -877,6 +892,7 @@ function nextRound(state) {
   for (const source of [...active(battle),battle.location]) source.intentions.forEach((rank,index)=>
     combatMotion(state,'deal','intention-deck',`intention:${source.id}:${index}`,[intentionArt(rank)]));
   note(state,`Round ${battle.round} · Hero Turn`);
+  combatMotion(state,'red-start',null,null);
   for(const [index,hero] of state.party.entries()){
     const actor=battle.heroes[index];
     actor.floating=0;actor.aggressive=0;actor.sustains=0;actor.brilliance=false;
@@ -900,30 +916,45 @@ function heroTurnStart(state) {
     for(const card of actor.played){
       const steps=startOfTurnAbilities[card.id];
       if(steps&&!card.done){
-        effects.start(state,{hero:index,card:card.id,key:card.key,trap:card.trap},[...steps,['spend-sustain'],['finish']]);
+        effects.start(state,{hero:index,card:card.id,key:card.key,trap:card.trap},[['trigger-card'],...steps,['spend-sustain'],['finish']]);
       }
       if(['LB10','SH08','RV18','TC10'].includes(card.id))card.done=true;
     }
     for(const source of actor.energy.filter(source=>source.type==='heroic')){
       if(source.id==='lightbringer') effects.start(state,{hero:index,heroic:'lightbringer'},
         [['ally','self-or-adjacent',[['heal',1]],'injured']]);
-      if(source.id==='crow')draw(state,index,active(battle).filter(foe=>negativeTokens.reduce((n,t)=>n+(foe.tokens[t]??0),0)>=2).length);
+      if(source.id==='crow'){
+        const count=active(battle).filter(foe=>negativeTokens.reduce((n,t)=>n+(foe.tokens[t]??0),0)>=2).length;
+        if (count) {
+          pulseCard(state,index,source,'energy');
+          draw(state,index,count);
+        }
+      }
       if(source.id==='spellslinger'){
         const inPlay=actor.played.length;
-        if(source.upgraded&&inPlay>=3)draw(state,index,1);
-        else if(!source.upgraded&&inPlay>=2)upgradeEnergy(state,source);
+        if(source.upgraded&&inPlay>=3) {
+          pulseCard(state,index,source,'energy');
+          draw(state,index,1);
+        } else if(!source.upgraded&&inPlay>=2) {
+          pulseCard(state,index,source,'energy');
+          upgradeEnergy(state,source);
+        }
       }
-      if(source.id==='pathfinder'&&source.upgraded&&!actor.hand.some(card=>cards[card.id].type==='Aggressive'))draw(state,index,1);
+      if(source.id==='pathfinder'&&source.upgraded&&!actor.hand.some(card=>cards[card.id].type==='Aggressive')) {
+        pulseCard(state,index,source,'energy');
+        draw(state,index,1);
+      }
     }
   }
   if (!finishIfNeeded(state)) effects.start(state,{hero:0},[['hero-turn-open']]);
 }
 
 function openHeroTurn(state) {
-  const preferences=autoRelicPreferences.get(state);
+  const preferences=autoEnergyPreferences.get(state);
   state.combat.heroes.forEach((actor,index)=>{
     if (!preferences?.[index]) return;
-    const sources=actor.energy.filter(source=>source.type==='relic'&&canBatchActivate(source));
+    const sources=actor.energy.filter(canBatchActivate);
+    if (sources.length) combatMotion(state,'auto-energy',null,null,[{seat:index,keys:sources.map(source=>source.key)}]);
     activateBatch(state,index,sources);
   });
   delete state.combat.turnTransition;
@@ -1119,8 +1150,18 @@ function attack(state,attacker,from,targets,base,flags={}) {
       const checkReason=[blind?'Blind':'',stealth?'Stealth':''].filter(Boolean).join(' + ');
       visual(state,`${from} missed ${name}${weapon} · ${checkReason} · 0 damage`,
         targetArt,'action',targetAnchor,targetArt);
-      if(index!==undefined&&actor.played.some(card=>card.id==='LB10'&&!card.done))addToken(state,actor,'stealth',1);
-      if(index!==undefined&&actor.played.some(card=>card.id==='PF01'))addToken(state,actor,'focus',1);
+      if(index!==undefined){
+        const dodge=actor.played.find(card=>card.id==='LB10'&&!card.done);
+        if(dodge) {
+          pulseCard(state,index,dodge);
+          addToken(state,actor,'stealth',1);
+        }
+      }
+      const reflex=index!==undefined&&actor.played.find(card=>card.id==='PF01');
+      if(reflex) {
+        pulseCard(state,index,reflex);
+        addToken(state,actor,'focus',1);
+      }
       return {target,hit:false,damage:0};
     }
     const modified=attackBase+keen;
@@ -1145,9 +1186,14 @@ function attack(state,attacker,from,targets,base,flags={}) {
         addToken(state,actor,flags.status,1,false,statsSource);
         if (actor.tokens[flags.status]>previous) visual(state, `${name} gained ${flags.status}`, [actorArt(state,target),tokenArt(flags.status)],'action','hero:'+index);
       }
-      if(attacker.kind&&actor.played.some(card=>card.id==='TC10'&&!card.done))addToken(state,attacker,'bleed',1,true,{type:'cards',id:'TC10',seat:index});
+      const scales=attacker.kind&&actor.played.find(card=>card.id==='TC10'&&!card.done);
+      if(scales) {
+        pulseCard(state,index,scales);
+        addToken(state,attacker,'bleed',1,true,{type:'cards',id:'TC10',seat:index});
+      }
       if(lost&&actor.played.some(card=>card.id==='CW07'&&!card.done)){
         const armor=actor.played.find(card=>card.id==='CW07'&&!card.done);
+        pulseCard(state,index,armor);
         if (target.hp>0) {
           const previous=target.hp;
           target.hp=Math.min(heroHP,target.hp+actor.mana);
@@ -1305,7 +1351,10 @@ function endHeroTurn(state,plans) {
           [['choice','Lose a card from your hand?',[['Lose a card',['hand','loss',1]],['Skip']]]];
         if (steps.length) effects.start(state,{hero:index,heroic:'reaver'},steps);
       }
-      if(source.id==='pathfinder'&&!actor.aggressive)upgradeEnergy(state,source);
+      if(source.id==='pathfinder'&&!source.upgraded&&!actor.aggressive) {
+        pulseCard(state,index,source,'energy');
+        upgradeEnergy(state,source);
+      }
     }
     for(const entry of actor.played)if(entry.id==='PF17')entry.done=true;
   }
@@ -1355,7 +1404,7 @@ function refreshEnergy(state,index,source) {
   if (relic?.refreshed) {
     recordUse(state,'relics',source.id,index,'triggered');
     const context={hero:index,relic:source.id};
-    const id=effects.start(state,context,relic.refreshed,true);
+    const id=effects.start(state,{...context,energyKey:source.key},[['trigger-card'],...relic.refreshed],true);
     withCardLog(state,id,context,announce);
   } else announce();
 }
@@ -1401,7 +1450,7 @@ function checkCardPlay(state,{hero:index,key,target,x},payment) {
   require(combatTargets(state,index,definition,entry.id).includes(target),'Choose a legal target.');
   let cost=payment?.cost??cardCost(state,index,definition,entry.id);
   if(cost==='X'){
-    cost=actor.floating>0?actor.floating:x??0;
+    cost=x??0;
     require(Number.isInteger(cost)&&cost>=0&&cost<=maximumX(actor),'Choose how much Energy to spend.');
   }
   return {actor,position,entry,definition,cost};
@@ -1592,7 +1641,7 @@ function runCombatAction(state, command, payment) {
       const plan=tidecallerEaseChoice(state,index,command.key);
       require(plan?.targets.some(([,step])=>step[2]===command.target),'Choose a living target for Tidecaller’s Ease.');
       state.combat.pendingEase=state.combat.pendingEase.filter(item=>item.key!==plan.key);
-      effects.start(state,{...plan.context,target:command.target},[['push',2],['damage',2],['finish']]);
+      effects.start(state,{...plan.context,target:command.target},[['trigger-card'],['push',2],['damage',2],['finish']]);
     }else if(command.type==='move'){
       const slot=command.slot??command.rank;
       require(canMoveHero(state,index,slot),'Gain a Move and choose an adjacent slot.');
@@ -1767,7 +1816,7 @@ export function readinessVote(votes, command, seat) {
   return {travel,ready:ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat]};
 }
 
-export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint,autoActivateRelics}={}) {
+export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint,autoActivateEnergy}={}) {
   if (command.type==='debug'&&command.action==='previous-phase') {
     require(allowDebug,'Debug commands require developer access.');
     require(phaseCheckpoint,'There is no previous phase to restore.');
@@ -1790,7 +1839,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
   }
   const gameplay = withoutReplay(previous);
   const state = structuredClone(gameplay);
-  if (autoActivateRelics) autoRelicPreferences.set(state,autoActivateRelics);
+  if (autoActivateEnergy) autoEnergyPreferences.set(state,autoActivateEnergy);
   if (!state.combat?.prompt?.cancelable) delete state.cardCheckpoint;
   if (elapsedMs!==undefined) state.elapsedMs=elapsedMs;
   restoreBattleState(state);

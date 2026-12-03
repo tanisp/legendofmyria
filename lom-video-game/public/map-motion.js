@@ -1,4 +1,4 @@
-import { animateMotion } from './combat-motion.js?v=v22.5';
+import { animateMotion } from './combat-motion.js?v=v23';
 
 const standardMotion = {easing:'ease-out',fill:'both'};
 

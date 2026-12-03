@@ -373,12 +373,16 @@ test('Lightbringer’s Zeal only asks when several living heroes in range need h
   assert.equal(heroTurnOpen(two),false);
   assert.equal(two.combat.prompt.label,'Choose a hero to heal');
   assert.deepEqual(two.combat.prompt.choices.map(([name])=>name),['Lightbringer','Crow']);
+  const zeal=two.combat.heroes[0].energy.find(source=>source.id==='lightbringer');
+  const pulse=event=>event.mode==='card-trigger'&&event.from===`energy:0:${zeal.key}`;
+  assert.equal(two.combat.motionEvents.some(pulse),false);
   const healed=dispatch(two,{type:'choose-effect',option:1});
   assert.equal(heroTurnOpen(healed),true);
+  assert.equal(healed.combat.motionEvents.some(pulse),true);
   assert.deepEqual(healed.party.map(hero=>hero.hp),[9,9,7]);
 });
 
-test('optional turn-start auto-activation spends only relics without an activation effect',()=>{
+test('RED refreshes and deals Energy before turn-start auto-activation',()=>{
   const map=draft(createRun(solo,242));
   const node=map.route[0][0];
   node.encounter='thetwins';
@@ -389,21 +393,27 @@ test('optional turn-start auto-activation spends only relics without an activati
   assert.equal(manual.floating,0);
   assert.ok(manual.energy.every(source=>source.ready));
 
-  const options={autoActivateRelics:[true]};
+  const options={autoActivateEnergy:[true]};
   const fight=dispatch(map,travel,options);
-  const check=run=>{
+  const check=(run,floating)=>{
     const actor=run.combat.heroes[0];
-    assert.equal(actor.floating,1);
-    assert.deepEqual(actor.energy.filter(source=>!source.ready).map(source=>source.id),['R001']);
+    assert.equal(actor.floating,floating);
+    assert.deepEqual(actor.energy.filter(source=>source.ready).map(source=>source.id),['R010']);
     assert.ok(heroTurnOpen(run));
+    const events=run.combat.motionEvents;
+    const banner=events.findLastIndex(event=>event.mode==='turn-banner'&&event.art[0].team==='hero');
+    const red=events.findLastIndex(event=>event.mode==='red-start');
+    const energy=events.findLastIndex(event=>event.from==='energyDeck:0'&&event.mode==='deal');
+    const auto=events.findLastIndex(event=>event.mode==='auto-energy');
+    assert.ok(banner<red&&red<energy&&energy<auto);
   };
-  check(fight);
+  check(fight,3);
   fight.combat.heroes[0].energyDeck=['basic'];
   for (const foe of fight.combat.enemies) foe.intentions=[];
   const next=dispatch(fight,{type:'end',endPlans:{0:{reaver:null}}},options);
-  check(next);
+  check(next,4);
   assert.equal(next.combat.heroes[0].focus,1);
-  assert.ok(next.combat.heroes[0].energy.find(source=>source.id==='basic').ready);
+  assert.equal(next.combat.heroes[0].energy.find(source=>source.id==='basic').ready,false);
 });
 
 test('Unleashed Spirits are legal targets and receive on-hit tokens without taking damage',()=>{
@@ -1685,18 +1695,18 @@ test('floating Energy pays exact fixed and X costs and clears at cleanup', () =>
   state = playFromHand('TC01');
   assert.equal(actor().floating,2);
   state = playFromHand('CW13',1);
-  assert.equal(actor().floating,0);
+  assert.equal(actor().floating,1);
   assert.equal(actor().energy.filter(source=>source.ready).length,ready);
   state = playFromHand('defend');
   assert.equal(actor().floating,0);
-  assert.equal(actor().energy.filter(source=>source.ready).length,0);
+  assert.equal(actor().energy.filter(source=>source.ready).length,ready);
   actor().floating=1;
   state.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
   state = resolveChoices(dispatch(state,{type:'end'}));
   assert.equal(actor().floating,0);
 });
 
-test('X accepts a chosen amount or zero without floating Energy and keeps queued payment fixed',()=>{
+test('X accepts zero and exact selections even with floating Energy and keeps queued payment fixed',()=>{
   const initial=encounterFixture('thetwins','BGL2');
   const key=initial.nextKey++;
   const target=initial.combat.enemies[0].id;
@@ -1711,7 +1721,10 @@ test('X accepts a chosen amount or zero without floating Energy and keeps queued
   assert.throws(()=>dispatch(initial,{...command,x:-1}),/how much Energy/);
   const queued=structuredClone(initial);
   queued.combat.heroes[0].floating=2;
-  const payment=reserveCardPayment(queued,{...command,x:0});
+  const zero=dispatch(queued,{...command,x:0});
+  assert.equal(zero.combat.heroes[0].floating,2);
+  assert.equal(zero.combat.enemies[0].tokens.poison,1);
+  const payment=reserveCardPayment(queued,{...command,x:2});
   assert.equal(payment.cost,2);
   queued.combat.heroes[0].floating=1;
   const resolved=dispatch(queued,command,{payment});
@@ -1995,6 +2008,8 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   assert.ok(after(serial).some(event=>event.mode==='spend'&&event.art[0]?.name==='blind'));
   assert.ok(after(serial).some(event=>event.mode==='shuffle'&&event.to==='main:draw'));
   assert.ok(after(serial).some(event=>event.mode==='check'&&event.art[0]?.image===faceURL(cards.TC04.face)));
+  const scales={id:'TC10',key:state.nextKey++};
+  state.combat.heroes[0].played.push(scales);
   state.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
   const end=state.combat.motionSerial;
   state=resolveChoices(dispatch(state,{type:'end'}));
@@ -2002,8 +2017,22 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   assert.equal(strike?.from,`intention:${state.combat.enemies[0].id}:0`);
   assert.equal(strike.art[0].image,'/assets/intention/Front');
   assert.ok(after(end).some(event=>event.mode==='hp'&&event.from==='hero:0'&&event.art[0].impact?.id===strike.from));
+  assert.ok(after(end).some(event=>event.mode==='card-trigger'&&event.from===`played:0:${scales.key}`));
   assert.ok(after(end).some(event=>event.mode==='return-intention'&&event.to==='intention-deck'));
   assert.ok(after(end).some(event=>event.from==='played:0'&&event.to==='discard:0'));
+});
+
+test('Tidecaller’s Ease highlights its Energy when the shuffle effect resolves',()=>{
+  const state=encounterFixture('thetwins','BGL2',[{id:'lightbringer',mentor:'tidecaller'}]);
+  const actor=state.combat.heroes[0];
+  const source=actor.energy.find(card=>card.id==='tidecaller');
+  actor.discard=actor.draw.splice(0);
+  const triggered=dispatch(state,{type:'debug',action:'draw',hero:0,count:1},{allowDebug:true});
+  const isPulse=event=>event.mode==='card-trigger'&&event.from===`energy:0:${source.key}`;
+  assert.equal(triggered.combat.prompt.source,'Tidecaller’s Ease');
+  assert.equal(triggered.combat.motionEvents.some(isPulse),false);
+  const next=dispatch(triggered,{type:'choose-effect',option:0});
+  assert.equal(next.combat.motionEvents.some(isPulse),true);
 });
 
 test('enemy motion targets an entire rank, including empty ranks, and skips missing Tactical actions', () => {
@@ -2230,9 +2259,14 @@ test('Arcane Brilliance waits for an Aggressive or Tactical card and skips Curse
   assert.ok(!state.combat.heroes[0].brilliance);
   state=play(state,'AD03');
   assert.ok(!state.combat.heroes[0].brilliance);
+  const brilliance=state.combat.heroes[0].played.find(entry=>entry.id==='SS01');
+  const pulses=run=>run.combat.motionEvents.filter(event=>event.mode==='card-trigger'&&event.from===`played:0:${brilliance.key}`);
+  assert.equal(pulses(state).length,0);
   state=play(state,'defend');
+  assert.equal(pulses(state).length,1);
   assert.equal(state.combat.heroes[0].brilliance,true);
   assert.equal(state.combat.heroes[0].tokens.tough,2);
+  assert.equal(pulses(play(state,'defend')).length,1);
 });
 
 test('condition highlights use the current fight and count Take Cover as a Tactical card on play',()=>{

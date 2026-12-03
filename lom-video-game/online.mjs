@@ -20,6 +20,7 @@ const previousPhase = room => room.phaseHistory?.at(-1)??
   (!room.phaseHistory&&room.previous?.phase!==room.run?.phase?room.previous:undefined);
 const globalActions = new Set(['reveal-map','campfire']);
 const easeType='tidecaller-ease';
+const autoEnergyEnabled=player=>(player?.autoActivateEnergy??player?.autoActivateRelics)===true;
 const seatActions = new Set(['pick','reveal-add','resolve-reward','formation-move','play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway',easeType]);
 const combatActions = new Set(['play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway','end',easeType]);
 const gameActions = new Set([...seatActions,...globalActions,'end','claim','continue','confirm-formation','travel']);
@@ -497,7 +498,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           hero:candidate.seats.find(player=>player.user===user)?.id??null})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,
-        autoActivateRelics:room.seats[seat]?.autoActivateRelics===true,
+        autoActivateEnergy:autoEnergyEnabled(room.seats[seat]),
         ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
         readyQueued:(room.actionQueue??[]).some(job=>job.seat===seat&&job.input.type==='end'),
@@ -590,9 +591,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const readyChoices={...room.readyChoices};
     let next=state;
     const elapsedMs=state.startedAt?Math.max(0,Date.now()-state.startedAt):undefined;
-    const autoActivateRelics=room.seats.map(player=>player.autoActivateRelics===true);
+    const autoActivateEnergy=room.seats.map(autoEnergyEnabled);
     if (type==='claim'||type==='continue') {
-      next=dispatch(state,input,{elapsedMs,autoActivateRelics});
+      next=dispatch(state,input,{elapsedMs,autoActivateEnergy});
       ready=[];
       travel=null;
     } else if (isProceed(input)) {
@@ -601,7 +602,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       if (type==='end'&&ready.includes(seat)) readyChoices[seat]=input.readyChoices;
       if (ready.length===state.party.length) {
         const command=type==='end'?{type,endPlans:readyChoices}:input;
-        next=dispatch(state,command,{elapsedMs,autoActivateRelics});
+        next=dispatch(state,command,{elapsedMs,autoActivateEnergy});
         ready=[];
         travel=null;
       }
@@ -617,7 +618,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');
       if (combat&&seatActions.has(type)) check(!ready.includes(seat),409,'Unready your hero before acting.');
       const command=admin?input:ownedCommand(state,seat,input);
-      next=independent??dispatch(state,command,{allowDebug:developer,elapsedMs,payment,autoActivateRelics,
+      next=independent??dispatch(state,command,{allowDebug:developer,elapsedMs,payment,autoActivateEnergy,
         phaseCheckpoint:rewinding?previousPhase(room):undefined});
       if (independent&&elapsedMs!==undefined) next.elapsedMs=elapsedMs;
     }
@@ -943,7 +944,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           commit();
           return send(hosted?200:201,answer(login,room));
         }
-        const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|close|action|ping|hover|relic-preference)$/.exec(path);
+        const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|close|action|ping|hover|energy-preference|relic-preference)$/.exec(path);
         check(match,404,'Room endpoint not found.');
         const [,id,operation]=match;
         let member=login??guestSession(request);
@@ -969,9 +970,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
           room.seats.push(player);
         } else {
           check(seat!==-1,403,'Join the room first.');
-          if (operation==='relic-preference') {
-            check(typeof payload.enabled==='boolean',400,'Choose whether to auto-activate relics.');
-            room.seats[seat].autoActivateRelics=payload.enabled;
+          if (operation==='energy-preference'||operation==='relic-preference') {
+            check(typeof payload.enabled==='boolean',400,'Choose whether to auto-activate Energy.');
+            room.seats[seat].autoActivateEnergy=payload.enabled;
             commit();
             return response.writeHead(204).end();
           }

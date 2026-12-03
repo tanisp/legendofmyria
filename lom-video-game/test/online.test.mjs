@@ -358,11 +358,11 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     Object.assign(transitionStorage.rooms[room.id],{run:transition,ready:[],readyChoices:{},actionQueue:[],selectionPlans:{}});
     await writeFile(storage,JSON.stringify(transitionStorage));
     service=createOnlineService({directory,developers:'test-dev'});
-    await outsider(path+'/relic-preference',{enabled:true},403);
-    await guest(path+'/relic-preference',{enabled:'true'},400);
-    await guest(path+'/relic-preference',{enabled:true},204);
-    assert.equal((await guest(path)).room.autoActivateRelics,true);
-    assert.equal((await host(path)).room.autoActivateRelics,false);
+    await outsider(path+'/energy-preference',{enabled:true},403);
+    await guest(path+'/energy-preference',{enabled:'true'},400);
+    await guest(path+'/energy-preference',{enabled:true},204);
+    assert.equal((await guest(path)).room.autoActivateEnergy,true);
+    assert.equal((await host(path)).room.autoActivateEnergy,false);
     await act(host,{type:'end'});
     const duringRED=await act(guest,{type:'end'});
     assert.equal(duringRED.run.combat.prompt.label,'Choose an Energy card to lose');
