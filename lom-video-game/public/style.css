@@ -2359,10 +2359,14 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   .battlefield-zoomed .combat-board-cell .tabletop-scroll {
     overflow:auto hidden; overscroll-behavior-inline:contain; scrollbar-width:none;
   }
-  .battlefield-zoomed .combat-board-cell .tabletop-mat { width:150%; }
-  .hand-actions .battlefield-zoom { display:inline-grid; place-items:center; width:32px; padding:0; }
-  .battlefield-zoom svg { width:1rem; height:1rem; }
-  .battlefield-zoom[aria-pressed=true] { color:var(--accent-light); border-color:var(--accent-light); }
+  .battlefield-zoomed .combat-board-cell .tabletop-mat { width:calc(100% * var(--battlefield-zoom)); }
+  .hand-actions .battlefield-zoom {
+    display:inline-grid; place-items:center; align-content:center; gap:0; width:32px; padding:0;
+  }
+  .battlefield-zoom svg { width:.9rem; height:.9rem; }
+  .battlefield-zoom small { font-size:.55rem; line-height:1; }
+  .battlefield-zoomed .battlefield-zoom { color:var(--accent-light); border-color:var(--accent-light); }
+  .map-board-window { overscroll-behavior-x:none; }
   .intention-stack .intention-count { display:none; }
   .hand-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.18rem; }
   .hand-info,.hand-actions { display:contents; }
@@ -2429,11 +2433,22 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   .starter-deck .starter-stack-preview .art-button { width:var(--starter-face-width); }
 }
 
-@media (pointer:coarse) and (max-width:400px) {
-  .top .top-brand { display:grid; justify-items:start; gap:.12rem; }
-  .top .brand {
-    max-width:62px; min-height:0; padding:0; font-size:.69rem;
-  }
-  .top .top-brand .version-entry { min-height:0; padding:0; font-size:.56rem; line-height:1; }
+@media (pointer:coarse) and (max-width:430px) {
+  .top .top-brand { gap:.15rem; }
+  .top .brand { max-width:55px; min-height:0; padding:0; font-size:.68rem; }
+  .top .top-brand .version-entry { padding:0; font-size:.56rem; line-height:1; }
   .top .deck-tracker { min-width:19px; padding-inline:.08rem; font-size:.56rem; }
+}
+
+@media (pointer:coarse) and (max-width:370px) {
+  .top .brand { max-width:47px; font-size:.62rem; }
+  .top .top-brand .version-entry { font-size:.52rem; }
+  .top .toolbar-button { width:21px; }
+  .top .tools { gap:0; }
+  .top .deck-tracker { min-width:17px; font-size:.52rem; }
+  .top .top-controls,.top .shared-deck-trackers { gap:.08rem; }
+}
+
+@media (pointer:coarse) and (orientation:landscape) and (max-height:520px) {
+  .combat-board-cell .tabletop-scroll { width:min(100%,calc(26dvh * 10 / 3)); }
 }

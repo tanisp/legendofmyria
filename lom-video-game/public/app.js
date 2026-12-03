@@ -1,10 +1,10 @@
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v17.1';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v21.15';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v21.14';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.14';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.15';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -127,7 +127,8 @@ const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer
 let logDockPinned=false, logDockOpen=false, logDockScroll=0;
 const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
 let handFocused = false;
-let battlefieldZoomed = false;
+const battlefieldScales = [1,1.5,2];
+let battlefieldZoomIndex = 0;
 const expandedSpent = new Set();
 let rebindingKey = null;
 let screen = 'menu';
@@ -2023,7 +2024,8 @@ function battlefield() {
   const resolvingEffect=publicEffect?{...publicEffect,performer:publicEffect.chooser??publicEffect.seat}:null;
   const anchoredEffect=resolvingEffect&&state.party[resolvingEffect.performer];
   const targetPrompt = boardOnly && selectedCard===null && (!resolvingEffect||battle.planId) && escape(battle.prompt.label);
-  const energyPrompt = battle.prompt && !boardOnly;
+  const readyHandPrompt = battle.prompt?.context==='ready'&&handOptions.size>0;
+  const energyPrompt = battle.prompt && !boardOnly && !readyHandPrompt;
   const handIndex = displayedHero();
   const hero = state.party[handIndex];
   const teammate=readOnly?online.room.teammateViews?.[handIndex]:null;
@@ -2041,7 +2043,8 @@ function battlefield() {
   const energyCount = `${actor.floating}/${maxEnergy}`;
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
   const energyMeter = `<img class="energy-gem" src="./art/reference/Combat_Energy_Gem.png" alt="">${energyCount}`;
-  return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${battlefieldZoomed?' battlefield-zoomed':''}">
+  const zoom=battlefieldScales[battlefieldZoomIndex];
+  return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" style="--battlefield-zoom:${zoom}">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null&&inRoom()?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
     ${targetPrompt?`<div class="target-prompt"><div class="event-popup" role="status"><p>${choiceSourceMarkup(battle)}${targetPrompt}</p></div></div>`:''}
@@ -2084,12 +2087,18 @@ function battlefield() {
           ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
             button('Spend Move','hallway',{disabled:actionsBlocked,label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}</div>
           <div class="hand-turn-actions">
-          ${button(toolbarIcon('zoom'),'battlefield-zoom',{css:'battlefield-zoom',label:'Battlefield zoom',pressed:battlefieldZoomed,controls:'combat-tabletop'})}
+          ${button(`${toolbarIcon('zoom')}<small aria-hidden="true">${zoom}×</small>`,'battlefield-zoom',{
+            css:'battlefield-zoom',label:`Battlefield zoom, ${zoom} times. Activate to cycle.`,controls:'combat-tabletop'
+          })}
           ${!readOnly?proceedButton(mobileRewards.matches?'End Turn':'End Hero Turn','end',
-            {type:'end'},actionsBlocked||Boolean(online.room?.readyQueued)):''}
+            {type:'end'},actionsBlocked||battle.prompt?.context==='ready'||Boolean(online.room?.readyQueued)):''}
           </div>
         </div>
       </div>
+      ${readyHandPrompt?`<div class="target-bar ready-hand-prompt" role="group" aria-label="${escape(battle.prompt.source)}">
+        <span role="status"><strong>${escape(battle.prompt.source)}</strong> · Choose a card in your hand to lose when the party ends the turn.</span>
+        ${button('Skip','effect',{value:battle.prompt.choices.findIndex(([label])=>label==='Skip')})}
+      </div>`:''}
       ${definition && targets[0]!==null && !actionsBlocked ? `<div class="target-bar"><span>Choose a highlighted target</span>
         ${button('Cancel','cancel')}</div>` : ''}
       <div class="combat-cards ${actor.hand.length<=2?'small-hand':''} ${crowded?'crowded-hand':''}" style="--combat-card-count:${Math.max(1,actor.hand.length+(handFocused?0:energy.length)+inPlay.length)}">
@@ -2755,6 +2764,7 @@ function render(options = {}) {
     root.inert=false;
   }
   const motion=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (!motion||screen!=='run'||state.phase!=='map') document.querySelector('.map-creation')?.remove();
   if (menuNavigation?.leaving) return;
   if (menuNavigation&&(!motion||menuNavigation.screen!==screen)) finishMenuNavigation(menuNavigation);
   if (!menuNavigation&&motion&&renderedScreen&&(renderedScreen==='menu')!==(screen==='menu')) {
@@ -2910,6 +2920,11 @@ function render(options = {}) {
     const strip = root.querySelector(`[data-combat-scroll="${key}"]`);
     if (strip) strip.scrollLeft = scroll;
   }
+  for (const map of root.querySelectorAll('[data-map-scroll]')) {
+    const position = mapScroll.get(map.dataset.mapScroll);
+    map.scrollTop = position?.[0] ?? map.firstElementChild.offsetHeight*Number(map.dataset.mapFocus)-map.clientHeight/2;
+    map.scrollLeft = position?.[1] ?? (map.scrollWidth-map.clientWidth)/2;
+  }
   let transitionDelay=0;
   const travelDelay=playMapTravel(pendingMapTravel);
   pendingMapTravel=null;
@@ -2923,6 +2938,11 @@ function render(options = {}) {
     if (!intro.resuming) root.dataset.phaseTransition=intro.phase;
     root.inert=true;
     const timing=playPhaseTransition({...intro,delay,instantBlack:Boolean(phaseBlackout||intro.resuming&&menuNavigation)});
+    if (!intro.resuming&&intro.phase==='map'&&pendingMapReveal?.creating) {
+      // During the fade, reveal the staged creation scene. Start its card animation once the fade ends.
+      playMapReveal(root.querySelector('main .map-mat'),true,timing.duration);
+      pendingMapReveal=null;
+    }
     timing.finished.then(()=>{
       if (activePhaseIntro!==intro) return;
       activePhaseIntro=null;
@@ -3019,11 +3039,6 @@ function render(options = {}) {
       const field = focusedDebugField && modal.querySelector(`[data-debug-field="${focusedDebugField}"]`);
       (field ?? (focusedDebugToken ? modal.querySelector('[data-debug-token]') : null))?.focus({preventScroll:true});
     }
-  }
-  for (const map of root.querySelectorAll('[data-map-scroll]')) {
-    const position = mapScroll.get(map.dataset.mapScroll);
-    map.scrollTop = position?.[0] ?? map.firstElementChild.offsetHeight*Number(map.dataset.mapFocus)-map.clientHeight/2;
-    map.scrollLeft = position?.[1] ?? (map.scrollWidth-map.clientWidth)/2;
   }
   if (pendingMapReveal&&!activePhaseIntro) {
     playMapReveal(root.querySelector('main .map-mat'),pendingMapReveal.creating);
@@ -4368,9 +4383,13 @@ root.addEventListener('click', event => {
     if (act==='battlefield-zoom') {
       const table=root.querySelector('#combat-tabletop');
       const center=(table.scrollLeft+table.clientWidth/2)/table.scrollWidth;
-      battlefieldZoomed=!battlefieldZoomed;
-      table.closest('.battlefield').classList.toggle('battlefield-zoomed',battlefieldZoomed);
-      control.setAttribute('aria-pressed',String(battlefieldZoomed));
+      battlefieldZoomIndex=(battlefieldZoomIndex+1)%battlefieldScales.length;
+      const zoom=battlefieldScales[battlefieldZoomIndex];
+      const field=table.closest('.battlefield');
+      field.classList.toggle('battlefield-zoomed',zoom>1);
+      field.style.setProperty('--battlefield-zoom',zoom);
+      control.querySelector('small').textContent=`${zoom}×`;
+      control.setAttribute('aria-label',`Battlefield zoom, ${zoom} times. Activate to cycle.`);
       table.scrollLeft=center*table.scrollWidth-table.clientWidth/2;
       positionSharedEffect();
       return;

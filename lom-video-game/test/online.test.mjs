@@ -67,7 +67,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
       return (await client(path+'/'+operation,{revision:latest.revision,...payload},code))?.room;
     };
     const act=(client,command,code)=>post(client,'action',{command},code);
-    await post(host,'hero',{id:'adept',mentor:'tidecaller'});
+    await post(host,'hero',{id:'adept',mentor:'reaver'});
     await post(host,'start',{},409);
     await post(guest,'hero',{id:'adept',mentor:'lightbringer'},409);
     await post(guest,'hero',{id:'shifter',mentor:'lightbringer'});
@@ -182,14 +182,27 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(room.teammateViews[1].draw,undefined);
     const guestBefore=fromGuest.room.run.combat.heroes[1];
     const hostEnergyBefore=room.run.combat.heroes[0].energy;
+    const fervor=await act(host,{type:'end'});
+    const {prompt,planId}=fervor.run.combat;
+    const lostByFervor=fervor.run.combat.heroes[0].hand[0];
+    assert.equal(prompt.source,'Reaver’s Fervor');
+    assert.ok(planId);
+    assert.deepEqual(fervor.ready,[]);
+    assert.deepEqual(prompt.choices.slice(0,-1).map(([,step])=>step),fervor.run.combat.heroes[0].hand.map(
+      card=>['remove-hand','loss',card.key]));
+    assert.deepEqual(prompt.choices.at(-1),['Skip']);
     room=await act(guest,{type:'activate-energy',hero:0});
     assert.ok(room.run.combat.heroes[1].floating>guestBefore.floating);
     assert.deepEqual(room.run.combat.heroes[0].energy,hostEnergyBefore);
-    room=await act(guest,{type:'end'});
-    assert.deepEqual(room.ready,[1]);
+    assert.equal(room.run.combat.prompt,null);
+    room=await act(host,{type:'choose-effect',plan:planId,option:0});
+    assert.deepEqual(room.ready,[0]);
     assert.equal(room.run.combat.round,firstRound);
-    await act(guest,{type:'activate',index:0},409);
-    room=await act(host,{type:'end'});
+    assert.ok(room.run.combat.heroes[0].hand.some(card=>card.key===lostByFervor.key));
+    assert.ok(!room.run.combat.heroes[0].loss.some(card=>card.key===lostByFervor.key));
+    await act(host,{type:'activate',index:0},409);
+    await act(guest,{type:'end'});
+    room=(await host(path)).room;
     for (let remaining=8;room.run.combat?.round===firstRound&&remaining;remaining--) {
       const latest=(await host(path)).room;
       const player=latest.run.combat.waitingFor===1?guest:host;
@@ -197,6 +210,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     }
     assert.equal(room.run.combat.round,firstRound+1);
     assert.deepEqual(room.ready,[]);
+    room=(await host(path)).room;
+    assert.ok(room.run.combat.heroes[0].loss.some(card=>card.key===lostByFervor.key));
     service=createOnlineService({directory,developers:'test-dev'});
     const restored=(await guest(path)).room;
     assert.equal(restored.run.combat.round,room.run.combat.round);

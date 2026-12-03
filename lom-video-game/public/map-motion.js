@@ -1,4 +1,4 @@
-import { animateMotion } from './combat-motion.js?v=v17';
+import { animateMotion } from './combat-motion.js?v=v21.14';
 
 const standardMotion = {easing:'ease-out',fill:'both'};
 
@@ -22,7 +22,7 @@ function fadeScene(scene, delay) {
   return delay+180;
 }
 
-export function playMapReveal(board, creating) {
+export function playMapReveal(board, creating, startDelay=0) {
   if (!board) return;
   const flips=mat=>[...mat.querySelectorAll('.map-face-back')].map(face=>face.closest('.map-hex')).reverse();
   if (!creating) {
@@ -35,6 +35,7 @@ export function playMapReveal(board, creating) {
   scene.inert=true;
   scene.setAttribute('aria-hidden','true');
   scene.style.background=getComputedStyle(board.closest('#app')).background;
+  scene.style.backgroundColor='#101319';
   const stage=document.createElement('div');
   stage.className='map-creation-stage';
   const overview=board.cloneNode(true);
@@ -47,15 +48,15 @@ export function playMapReveal(board, creating) {
     {opacity:0,transform:`translate(${innerWidth/2-bounds.x-bounds.width/2}px,${innerHeight/2-bounds.y-bounds.height/2}px) scale(3.1) rotateY(-90deg)`},
     {opacity:1,transform:`translate(${innerWidth/2-bounds.x-bounds.width/2}px,${innerHeight/2-bounds.y-bounds.height/2}px) scale(3.1) rotateY(0deg)`,offset:.48},
     {opacity:1,transform:'none'}
-  ],{...standardMotion,duration:680});
+  ],{...standardMotion,duration:680,delay:startDelay});
   const tiles=[...overview.querySelectorAll('.map-start,.map-hex')].sort((a,b)=>b.offsetTop-a.offsetTop||a.offsetLeft-b.offsetLeft);
   tiles.forEach((tile,index)=>{
     const x=card.offsetLeft+card.offsetWidth/2-tile.offsetLeft-tile.offsetWidth/2;
     const y=card.offsetTop+card.offsetHeight/2-tile.offsetTop-tile.offsetHeight/2;
     animateMotion(tile,[{opacity:0,transform:`translate(${x}px,${y}px) scale(.35) rotate(-13deg)`},
-      {opacity:1,transform:'none'}],{...standardMotion,duration:380,delay:610+index*64});
+      {opacity:1,transform:'none'}],{...standardMotion,duration:380,delay:startDelay+610+index*64});
   });
-  const revealAt=610+Math.max(0,tiles.length-1)*64+285;
+  const revealAt=startDelay+610+Math.max(0,tiles.length-1)*64+285;
   const finished=Math.max(revealAt,...flips(overview).map((tile,index)=>flipHex(tile,revealAt+index*100)));
   const campfire=overview.querySelector('.map-campfire');
   animateMotion(campfire,[{opacity:0,transform:'translateY(-56px) scale(.55)'},
