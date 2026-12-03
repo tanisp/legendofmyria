@@ -187,7 +187,8 @@ for (const location of Object.values(locations)) {
   }
   if (location.hp!==null) addNote(list,'grey-hp');
   else list.set('no-hp',entry('No HP','This Location can remain when you win. It is immune to Bleed and Poison.'));
-  face(location.face,{right:[...list.values()],below:[entry('Location Effect',location.text)]});
+  face(location.face,{right:[...list.values()],below:[entry('Location',
+    'Locations are enemies, can be targeted, can be pushed, can gain tokens and are considered in this rank so they can hit by AOE effects.')]});
 }
 for (const rank of ranks) {
   faces.set('/assets/intention/'+rank,{below:[entry(rank+' Intention',`The enemy attacks every hero in the ${rank} rank.`,image('Rank_'+rank))]});

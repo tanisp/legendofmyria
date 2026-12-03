@@ -1,6 +1,7 @@
 export const formatGameVersion = version => version.replace(/^1\.(\d+)$/, 'v$1');
 
 export const patchNotes = [
+  {version:'v166', notes:['The Location help box explains targeting, Push, tokens, and area effects.']},
   {version:'v165', notes:['Intentions targeting your rank glow red.']},
   {version:'v164', notes:['Version labels now use v followed by the release number. Locations highlight when hovered and carry that highlight into the preview.']},
   {version:'v163', notes:['Battlefield previews keep live HP, tokens, and Intention damage visible. Enemy hover outlines cover the whole tray, and Intention help only describes the Intention.','Move and Swap span the bottom third of eligible slots. Removed the soft rank border. Updated the Curse description.']},
