@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.1';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -303,10 +303,10 @@ function syncMenuBackdrop() {
   },60000);
 }
 
-function menuExpander(id,label,content) {
+function menuExpander(id,label,content,primary=false) {
   const expanded=menuSection===id, target=`menu-${id}-options`;
-  return `${button(label,'menu-expand',{value:id,css:`fantasy-button ${id==='start'?'menu-start':''}`,expanded,controls:target})}
-    <div id="${target}" class="menu-dropdown" ${expanded?'':'hidden'}>${expanded?content():''}</div>`;
+  return `${button(label,'menu-expand',{value:id,css:primary?'menu-action primary':'menu-action',expanded,controls:target})}
+    <div id="${target}" class="submenu-surface menu-dropdown" ${expanded?'':'hidden'}>${expanded?content():''}</div>`;
 }
 
 function menuStartOptions() {
@@ -334,6 +334,9 @@ function menu() {
   const place = state?.node ? encounters[state.node.encounter].name : 'Start';
   const onlineSaves=activeOnlineRooms();
   const onlineAct=onlineSaves.length===1?actNumerals[onlineSaves[0].act-1]:null;
+  const hasOnlineRun=onlineSaves.some(room=>room.act);
+  const continueOnline=onlineSaves.length?button(`<span>Continue Online</span>${onlineAct?`<small>Act ${onlineAct}</small>`:''}`,
+    'online-resume',{css:`menu-action menu-continue${hasOnlineRun&&!resume?' primary':''}`}):'';
   return `<main class="title-screen main-menu">
     <div class="title-toolbar">
       ${versionButton(true)}
@@ -345,16 +348,16 @@ function menu() {
       <div class="title-copy">
         <h1 class="title-logo" tabindex="-1"><img src="./art/logo.png" alt="Legend of Myria"></h1>
         <div class="title-actions">
-          ${menuExpander('start','Start Adventure',menuStartOptions)}
           ${resume?button(`<span>Continue${offlineDownload?'':' Offline'}</span><small>Act ${runAct(state)} · ${escape(place)} · ${screenName(state.phase)}</small>`,
-            'resume',{css:'fantasy-button menu-continue'}):''}
-          ${onlineSaves.length?button(`<span>Continue Online</span>${onlineAct?`<small>Act ${onlineAct}</small>`:''}`,
-            'online-resume',{css:'fantasy-button menu-continue'}):''}
+            'resume',{css:'menu-action menu-continue primary'}):''}
+          ${hasOnlineRun?continueOnline:''}
+          ${menuExpander('start','Start Adventure',menuStartOptions,!resume&&!hasOnlineRun)}
+          ${hasOnlineRun?'':continueOnline}
           ${offlineDownload?'':menuExpander('join','Join Adventure',menuJoinOptions)}
-          ${button('Stats &amp; History','stats-history',{css:'fantasy-button'})}
+          ${button('Stats &amp; History','stats-history',{css:'menu-action'})}
           <div class="menu-tools">
-            ${button(toolbarIcon('settings'),'settings',{css:'fantasy-button menu-icon',label:'Settings',nativeTitle:'Settings'})}
-            ${button(toolbarIcon('reference'),'rulebook',{css:'fantasy-button menu-icon',label:'Rulebook',nativeTitle:'Rulebook'})}
+            ${button(toolbarIcon('settings'),'settings',{css:'menu-icon',label:'Settings',nativeTitle:'Settings'})}
+            ${button(toolbarIcon('reference'),'rulebook',{css:'menu-icon',label:'Rulebook',nativeTitle:'Rulebook'})}
           </div>
         </div>
       </div>

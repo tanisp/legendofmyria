@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v21.1', kind:'minor', tags:['visual','ux'], notes:['Continue takes the top spot and the main highlight when a run is saved. The main menu uses the same button and submenu styles as the rest of the game.']},
   {version:'Beta v21', kind:'major', tags:['visual','ux'], notes:['The main menu centers the title and menu buttons over brighter region art that crossfades once a minute.','Start Adventure and Join Adventure expand in place. Continue shows the act, the account button opens Account Settings, and Settings and Rulebook use icons below the main options.']},
   {version:'Beta v20.5', kind:'minor', tags:['rules'], notes:['An enemy attack on an empty rank is an automatic miss. It spends Blind and any other applicable attacker tokens and skips the Main Deck hit check.']},
   {version:'Beta v20.4', kind:'minor', tags:['visual'], notes:['Transition cards share the nav bar palette. Rewards is teal, Map is purple, and Combat is red. Act titles stay gold.']},

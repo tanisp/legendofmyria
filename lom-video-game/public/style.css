@@ -99,7 +99,7 @@ small { font-size: .77rem; }
   padding:clamp(.5rem,1.5vw,1rem) clamp(.55rem,2vw,1.2rem) 0;
 }
 .title-toolbar > .version-entry { white-space:nowrap; }
-.title-toolbar .title-account { max-width:60%; overflow-wrap:anywhere; background:#211918eb; border-color:#ad8756; color:#ffe8c1; }
+.title-toolbar .title-account { max-width:60%; overflow-wrap:anywhere; }
 .title-prose { width: min(380px, 96%); font-size: clamp(.9rem, 1.6vw, 1.17rem); line-height: 1.5; color:var(--ink); margin: 2rem 0 1rem; }
 .title-actions { display: grid; gap: .55rem; width: min(285px, 100%); padding-top: .55rem; }
 .title-actions .btn { min-height: 47px; justify-content: space-between; text-align: left; }
@@ -115,48 +115,34 @@ small { font-size: .77rem; }
   filter:drop-shadow(0 .28rem .35rem #130b09a6);
 }
 .main-menu .title-actions { width:min(23rem,100%); margin-inline:auto; gap:.58rem; padding-top:0; }
-.main-menu .fantasy-button {
-  position:relative; min-height:46px; justify-content:center; text-align:center; padding:.5rem 2.4rem;
-  color:#ffeacf; border:1px solid #a07a4d; border-radius:4px;
-  background:linear-gradient(178deg,#54372b,#2b1d22 53%,#221821);
-  box-shadow:inset 0 0 0 3px #271a20,inset 0 0 0 4px #ac80555e,0 4px 12px #0c080c91;
-  font:700 1.08rem/1.2 var(--serif); text-shadow:0 1px 2px #0d090c;
+.main-menu { --primary:var(--gold); --primary-hover:var(--gold-light); }
+.main-menu .menu-action {
+  position:relative; min-height:46px; justify-content:center; text-align:center; padding:.55rem 2rem;
 }
-.main-menu .fantasy-button:hover:not(:disabled),.main-menu .fantasy-button[aria-expanded="true"] {
-  color:#fff5e2; border-color:#f4c98e; background:linear-gradient(178deg,#694638,#39242a 55%,#291e24);
+.main-menu .menu-action[aria-expanded="true"]:not(.primary) {
+  background:var(--control-active); border-color:var(--control-edge);
 }
-.main-menu .fantasy-button::before,.main-menu .fantasy-button::after {
-  content:""; position:absolute; inset-block-start:50%; width:.42rem; height:.42rem;
-  background:#d6a96f; transform:translateY(-50%) rotate(45deg);
+.main-menu .menu-action[aria-controls]::after {
+  content:""; position:absolute; inset:50% .9rem auto auto; width:.4rem; height:.4rem;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-70%) rotate(45deg);
 }
-.main-menu .fantasy-button::before { inset-inline-start:1rem; }
-.main-menu .fantasy-button::after { inset-inline-end:1rem; }
-.main-menu .fantasy-button[aria-controls]::after {
-  background:none; border:solid #f1c48c; border-width:0 2px 2px 0;
-}
-.main-menu .fantasy-button[aria-expanded="true"]::after { transform:translateY(-20%) rotate(225deg); }
-.main-menu .menu-start { background:linear-gradient(178deg,#785035,#4d2925 60%,#382321); border-color:#e1b277; }
+.main-menu .menu-action[aria-expanded="true"]::after { transform:translateY(-25%) rotate(225deg); }
 .main-menu .menu-continue { flex-direction:column; gap:.2rem; }
-.main-menu .menu-continue small { color:#f3d4a8; font:500 .71rem/1.2 var(--sans); }
-.menu-dropdown {
-  display:grid; gap:.65rem; padding:.8rem; text-align:center; background:#21181ef5;
-  border:1px solid #96724b; border-radius:5px; color:#f5e6d1; box-shadow:0 4px 15px #0a070ac7;
-}
+.main-menu .menu-continue.primary small { color:inherit; }
+.menu-dropdown { display:grid; gap:.65rem; padding:.8rem; text-align:center; }
 .menu-dropdown[hidden] { display:none; }
 .menu-dropdown .btn { justify-content:center; text-align:center; min-height:38px; padding:.4rem .6rem; }
 .menu-dropdown :is(form,label) { display:grid; gap:.45rem; text-align:left; }
 .menu-dropdown input {
-  min-width:0; width:100%; padding:.5rem .6rem; color:inherit; background:#130f14;
-  border:1px solid #a2876d; border-radius:4px;
+  min-width:0; width:100%; padding:.5rem .6rem; color:inherit; background:var(--coal);
+  border:1px solid var(--control-edge); border-radius:6px;
 }
-.menu-dropdown .sub { color:#e6d2b8; }
 .menu-modes,.menu-hero-count { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.36rem; }
 .menu-room-code { display:flex; align-items:center; justify-content:space-between; gap:.5rem; text-align:left; font-size:.85rem; }
 .menu-room-code code { display:block; }
 .menu-tools { display:flex; justify-content:center; gap:.68rem; margin-top:.2rem; }
 .main-menu .menu-icon { min-height:46px; width:46px; padding:.55rem; }
 .menu-icon svg { width:1.35rem; height:1.35rem; }
-.main-menu .menu-icon::before,.main-menu .menu-icon::after { content:none; }
 .account-signout { display:flex; justify-content:flex-end; border-top:1px solid var(--line); padding-top:.7rem; margin-top:.7rem; }
 .result h1 { font-size: clamp(3rem, 7.3vw, 7rem); line-height: .89; }
 
