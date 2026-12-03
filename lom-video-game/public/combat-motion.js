@@ -115,7 +115,18 @@ const staged=new Set();
 const intentionStages=new Map();
 const stagedIntentions=new Set();
 const stagedHP=new Map();
-const stagedSummons=new Set();
+const stagedSummons=new Map();
+const hiddenSummons=new Set();
+export function syncSummonPresentation() {
+  for (const piece of hiddenSummons) piece.classList.remove('motion-arriving');
+  hiddenSummons.clear();
+  for (const id of stagedSummons.keys()) {
+    const piece=document.querySelector(`main .enemy-piece[data-event-anchor="${CSS.escape(id)}"]`);
+    if (!piece) continue;
+    piece.classList.add('motion-arriving');
+    hiddenSummons.add(piece);
+  }
+}
 export function syncIntentionPresentation() {
   for (const node of stagedIntentions) node.classList.remove('motion-arriving');
   stagedIntentions.clear();
@@ -148,8 +159,9 @@ export function stopCombatMotion() {
   syncIntentionPresentation();
   for (const [node,value] of stagedHP) paintMotionHealth(node,value);
   stagedHP.clear();
-  for (const animation of stagedSummons) animation.cancel();
+  for (const animation of stagedSummons.values()) animation.cancel();
   stagedSummons.clear();
+  syncSummonPresentation();
   layer?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.remove();
@@ -194,6 +206,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (!position) return;
     if (!pileHighlights.has(id)) pileHighlights.set(id,{...position,intervals:[]});
     pileHighlights.get(id).intervals.push([start,end]);
+    if (serialEnemy) endsAt=Math.max(endsAt,end);
   }
 
   function paintPileHighlights() {
@@ -257,6 +270,18 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     motion.finished.then(()=>dim.remove(),()=>dim.remove());
   }
 
+  function enemyEffectLabel(text,box,wait,duration) {
+    const label=document.createElement('span');
+    label.className='motion-enemy-effect';
+    label.textContent=text;
+    const [x,y]=clampedPoint(box.left+box.width/2,box.bottom);
+    Object.assign(label.style,{left:`${x}px`,top:`${y}px`});
+    layer.append(label);
+    const fade=animateMotion(label,[{opacity:0},{opacity:1,offset:.24},{opacity:1,offset:.77},{opacity:0}],
+      {duration,delay:wait,fill:'both'});
+    fade.finished.then(()=>label.remove(),()=>label.remove());
+  }
+
   const batch=events.slice(-140);
   const finalHP=new Map(batch.filter(event=>event.mode==='hp').map(event=>[event.from,event.art[0]]));
   const hitCounts=new Map();
@@ -315,6 +340,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {delay,duration:280,fill:'backwards',easing:'ease-out'});
       endsAt=Math.max(endsAt,delay+280);
     } else if (mode==='summon' && end?.anchor) {
+      const duration=580;
       const {left,top,width,height}=end.box;
       const aura=document.createElement('div');
       aura.className='motion-summon-aura';
@@ -324,19 +350,45 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {opacity:0,scale:'.76'},
         {opacity:1,scale:'1',offset:.34},
         {opacity:0,scale:'1.13'}
-      ],{duration:580,delay,fill:'both',easing:'ease-out'});
+      ],{duration,delay,fill:'both',easing:'ease-out'});
       glow.finished.then(()=>aura.remove(),()=>aura.remove());
-      const entrance=animateMotion(end.anchor,[
-        {opacity:0,scale:'.88',translate:'0 12px',visibility:'hidden'},
-        {opacity:0,scale:'.88',translate:'0 12px',visibility:'visible',offset:.17},
+      // Render the entrance on the motion layer so a board refresh cannot reveal it early.
+      const piece=end.anchor.cloneNode(true);
+      piece.classList.remove('motion-arriving');
+      piece.classList.add('motion-summon-piece');
+      piece.removeAttribute('data-event-anchor');
+      piece.querySelector('.board-intentions')?.remove();
+      Object.assign(piece.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+      const overlay=document.createElement('div');
+      overlay.className='combat-board-cell motion-summon-overlay';
+      overlay.append(piece);
+      layer.append(overlay);
+      const entrance=animateMotion(piece,[
+        {opacity:0,scale:'.88',translate:'0 12px'},
+        {opacity:0,scale:'.88',translate:'0 12px',offset:.17},
         {opacity:1,scale:'1.025',translate:'0 -2px',offset:.76},
         {opacity:1,scale:'1',translate:'0 0'}
-      ],{duration:500,delay,fill:'backwards',easing:'ease-out'});
-      stagedSummons.add(entrance);
-      const release=()=>stagedSummons.delete(entrance);
+      ],{duration,delay,fill:'both',easing:'ease-out'});
+      stagedSummons.set(to,entrance);
+      const release=()=>{
+        overlay.remove();
+        if (stagedSummons.get(to)===entrance) stagedSummons.delete(to);
+        syncSummonPresentation();
+      };
       entrance.finished.then(release,release);
-      endsAt=Math.max(endsAt,delay+580);
-      delay+=295;
+      enemyEffectLabel('Summoned '+art[0].name,end.box,delay,duration);
+      endsAt=Math.max(endsAt,delay+duration);
+      delay+=serialEnemy?duration:295;
+    } else if (mode==='enemy-flip') {
+      const box=end?.box??start.box;
+      const duration=440;
+      enemyEffectLabel(art[0].name+' → '+art[1].name,box,delay,duration);
+      const point=end?.point??start.point;
+      animate(art[0],[frame(point,'rotateY(0deg)',1,0),frame(point,'rotateY(90deg)',1,1)],
+        duration/2,delay,'enemy-death',box.width,null,box.height);
+      animate(art[1],[frame(point,'rotateY(-90deg)',1,0),frame(point,'rotateY(0deg)',1,1)],
+        duration/2,delay+duration/2,'enemy-death',box.width,null,box.height);
+      delay+=duration;
     } else if (mode==='death' && start) {
       const artImage=start.anchor?.querySelector('.enemy-tray-art, .enemy-card-art');
       const item=artImage?{image:artImage.getAttribute('src')}:art[0];
@@ -533,6 +585,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   enemySequenceUntil=containedEnemySequence?now+motionTime(endsAt):0;
   turnSequenceUntil=containedTurnSequence?now+motionTime(endsAt):0;
   syncIntentionPresentation();
+  syncSummonPresentation();
   return endsAt;
 }
 

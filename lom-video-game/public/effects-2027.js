@@ -64,7 +64,7 @@ const main = {
   LB14:[hit(3),when(hasHealed,draw(1,'self-and-adjacent'),['group-discard',1])],
   LB15:[hit(3),selectAlly('self-or-adjacent',heal(1),gain('strength'))],
   LB16:[hit(2),spend('power',gain('strength'))], LB17:[hit(1,{push:3,markApply:'blind'})],
-  LB18:[hit(3,{markDamage:3}),spend('power',apply('blind',1,'neighbor-choice'))],
+  LB18:[hit(3,{markDamage:3}),['choose-neighbor','Choose an adjacent enemy to apply Blind to',[apply('blind')],'power']],
   LB19:[hit(3,{scope:all,guaranteed:true,blindBonus:3})],
   LB20:[hit(3,{apply:['weak','vulnerable','blind']})],
 

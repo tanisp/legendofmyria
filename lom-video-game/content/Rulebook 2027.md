@@ -98,7 +98,7 @@ For the first game, we recommend **Reaver, Shifter, Tidecaller, and Spellslinger
 
 ### 3. Set up an encounter
 
-1. Read the revealed node. Its combat half-hex shows which enemies to set out and where they go. Place the Location in the slot below the enemy rank shown on its half-hex. A Location with grey HP counts as an enemy for targeting at its printed range.
+1. Read the revealed node. Its combat half-hex shows which enemies to set out and where they go. Place the Location in the slot below the enemy rank shown on its half-hex. A Location counts as an enemy for targeting at its current rank.
 2. In the party’s second combat, always set out every Elite on its harder **+** side. Set each enemy’s HP and innate tokens from the side in play. Set any Location HP its piece displays.
 3. Shuffle each hero’s ability deck and Energy deck separately. Set Heroic Energy in play and shuffle the Intention deck. Then begin round one.
 
@@ -245,7 +245,7 @@ Enemies move forward to fill empty slots ahead of them. After an enemy dies, res
 - **Range** tells you which enemies the card can reach. Short reaches Short. Medium reaches Short and Medium. Long reaches all three ranks. If an enemy spans slots, it is in range if any part of it is within range.
 - Unless the card gives a different instruction, actions on the same card that target enemies share one enemy target. Positive effects such as healing, drawing, and gaining tokens apply to the acting hero unless the effect says otherwise.
 
-**Targeting Locations.** Treat a Location with grey HP as an enemy at its current rank when choosing targets. Attacks, effects such as Mark that target one enemy, and area effects that target enemies can all affect it when it is in range and meets the effect’s targeting requirements. For example, a Medium-range attack can target Makeshift Barricade in Short. An area effect that targets all enemies in Short also includes the Barricade. It sits below the battlefield and takes up no enemy slot. Its Location timing and grey-HP victory rules still apply.
+**Targeting Locations.** Treat a Location as an enemy in its current rank. It can be targeted, pushed, and given tokens. Area effects that include its rank can affect it. A Location is adjacent to every enemy in its rank and to no enemies outside that rank, even across a slot boundary. A Location sits below the battlefield and takes up no enemy slot. A Location with no HP takes no damage.
 
 #### Enemy targeting
 
@@ -403,7 +403,7 @@ Spend a circular token when its condition applies. Spending is mandatory, and sp
 | **Tough** | Reduce damage from each hit by 1 per Tough, after other modifiers. Remove all Tough at the character’s start of turn. |
 | **Poison** | At start of turn, take 1 damage per Poison. |
 | **Bleed** | At start of turn, take 2 damage per Bleed, then remove half your Bleed tokens, rounded up. |
-| **Ward** | Spend one Ward to prevent one negative token or Curse you would gain. |
+| **Ward** | Spend one Ward to prevent one Mark, other negative token, or Curse you would gain. |
 | **Move** | Spend during the Hero Turn between effects to enter an adjacent slot. |
 | **Mark** | Place on the indicated target. Spend it from that target when an effect calls for it. |
 | **Power** | Gain or spend it as directed by effects, usually on the character using the effect. |
@@ -529,7 +529,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Improve | A Virtue that upgrades an upgradeable card to its next tier or flips your Heroic Energy to upgrade it. | [§10](#10-cards-zones-and-energy), [§13](#13-rewards-travel-and-difficulty) |
 | Intention | An indication of the rank an enemy attack targets. The attack hits every hero in that rank when it resolves. | [§4](#4-play-a-combat-round), [§5](#5-resolve-the-shared-enemy-turn), [§9](#9-ranks-movement-range-and-intentions) |
 | Legendary | An optional difficulty modifier that reduces starting Energy and requires losing one in-play Energy card instead of playing one during the Energy step while exhausted. | [§13](#13-rewards-travel-and-difficulty) |
-| Location | The site of a fight. Place it below the battlefield. A Location with grey HP counts as an enemy for targeting at its printed range. Locations act after enemies in each applicable phase of the Enemy Turn. | [§3](#3-set-up-an-encounter), [Targeting](#hero-targeting), [§12](#12-timing-enemies-and-combat-outcomes) |
+| Location | The site of a fight. Place it below the battlefield. A Location counts as an enemy for targeting at its current rank. Locations act after enemies in each applicable phase of the Enemy Turn. | [§3](#3-set-up-an-encounter), [Targeting](#hero-targeting), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Loss | A card trait. A Loss card goes to the loss pile at its cleanup and returns after combat. | [§10](#10-cards-zones-and-energy) |
 
 #### M–R

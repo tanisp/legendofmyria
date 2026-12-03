@@ -259,6 +259,91 @@ test('a targeted card forecast uses combat modifiers and leaves the live state i
   assert.deepEqual(forecastCard(state,command),conditional);
 });
 
+test('Light Ripple chooses damage and Blind separately and includes same-rank Locations', () => {
+  for (const [damageLocation,blindLocation,locationSlot] of [[true,true,0],[false,true,0],[false,false,2]]) {
+    const state=encounterFixture('hobgoblin','BGL2');
+    state.party[0].rank=2;
+    state.combat.heroes[0].tokens={power:1};
+    const original=state.combat.enemies.find(foe=>foe.kind==='BG07');
+    const adjacent=state.combat.enemies.find(foe=>foe.kind==='BG06');
+    state.combat.enemies=[original,adjacent];
+    original.slot=0;
+    original.tokens={mark:1};
+    original.hp=3;
+    adjacent.slot=2;
+    adjacent.hp=10;
+    adjacent.tokens={};
+    state.combat.location.slot=locationSlot;
+    const candidates=locationSlot===0?[adjacent.id,'location']:[adjacent.id];
+    const ids=run=>run.combat.prompt.choices.map(([,step])=>step[2]);
+    let run=play(state,'LB18',{target:original.id});
+    assert.equal(run.combat.prompt.label,'Choose an adjacent enemy to deal 3 damage to');
+    assert.deepEqual(ids(run).sort(),candidates.sort());
+    const chosenDamage=damageLocation?'location':adjacent.id;
+    run=dispatch(run,{type:'choose-effect',option:ids(run).indexOf(chosenDamage)});
+    assert.equal(run.combat.prompt.label,'Choose an adjacent enemy to apply Blind to');
+    assert.deepEqual(ids(run).sort(),candidates.sort());
+    assert.equal(run.combat.location.hp,damageLocation?3:6);
+    assert.equal(run.combat.enemies.find(foe=>foe.id===adjacent.id).hp,damageLocation?10:7);
+    const chosenBlind=blindLocation?'location':adjacent.id;
+    run=dispatch(run,{type:'choose-effect',option:ids(run).indexOf(chosenBlind)});
+    assert.equal(run.combat.prompt,null);
+    assert.equal(run.combat.heroes[0].tokens.power,0);
+    assert.equal(run.combat.location.tokens.blind??0,Number(blindLocation));
+    assert.equal(run.combat.enemies.find(foe=>foe.id===adjacent.id).tokens.blind??0,Number(!blindLocation));
+  }
+  const state=encounterFixture('hobgoblin','BGL2');
+  state.party[0].rank=2;
+  state.combat.heroes[0].tokens={power:1};
+  const large=state.combat.enemies.find(foe=>foe.kind==='BG07');
+  const grunts=state.combat.enemies.filter(foe=>foe.kind==='BG06').slice(0,2);
+  large.slot=2;
+  grunts[0].slot=0;
+  grunts[1].slot=1;
+  state.combat.location.slot=0;
+  state.combat.location.tokens={mark:1};
+  const result=play(state,'LB18',{target:'location'});
+  assert.deepEqual(result.combat.prompt.choices.map(([,step])=>step[2]).sort(),grunts.map(foe=>foe.id).sort());
+});
+
+test('area effects hit Locations in range and can apply tokens to a Location without HP', () => {
+  const state=encounterFixture('hobgoblin','UWL1');
+  state.party[0].rank=2;
+  const short=play(structuredClone(state),'LB04',{target:null});
+  assert.equal(short.combat.location.hp,null);
+  assert.equal(short.combat.location.tokens.blind,1);
+  state.combat.location.slot=4;
+  const long=play(state,'LB04',{target:null});
+  assert.equal(long.combat.location.tokens.blind??0,0);
+});
+
+test('Ward spends one charge per Mark, other negative token, or incoming Curse', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  state.party[0].rank=2;
+  state.combat.location.slot=0;
+  state.combat.location.hp=state.combat.location.max=15;
+  state.combat.location.tokens={ward:2};
+  let run=play(state,'LB13',{target:'location'});
+  assert.equal(run.combat.location.tokens.ward,1);
+  assert.equal(run.combat.location.tokens.mark??0,0);
+  run=play(run,'LB20',{target:'location'});
+  assert.equal(run.combat.location.tokens.ward,0);
+  assert.equal(run.combat.location.tokens.weak??0,0);
+  assert.equal(run.combat.location.tokens.blind,1);
+
+  run=encounterFixture('thetwins','ZL01');
+  run.combat.heroes[0].tokens={ward:1};
+  const nextRound=()=>{
+    for (const foe of run.combat.enemies) foe.intentions=[];
+    return resolveChoices(dispatch(run,{type:'end'}));
+  };
+  run=nextRound();
+  assert.equal(run.combat.heroes[0].tokens.ward??0,0);
+  assert.equal(curseCardsRemaining(run),30);
+  run=nextRound();
+  assert.equal(curseCardsRemaining(run),29);
+});
+
 test('Lightbringer’s Zeal only asks when several living heroes in range need healing',()=>{
   const state=encounterFixture('thetwins','BGL2',[
     {id:'lightbringer',rank:0},{id:'crow',rank:1},{id:'pathfinder',rank:2}
@@ -1378,13 +1463,13 @@ test('activation-only targets are deferred and on-play targets still apply', () 
   const played = () => state.combat.heroes[0].played.find(card=>card.id==='CW01');
   assert.equal(state.combat.prompt,null);
   assert.equal(foe().tokens.blind??0,0);
+  state.combat.enemies[1].tokens.poison=2;
   state = activate('CW01');
   assert.equal(played().ready,true);
   assert.equal(state.combat.prompt.label,'Creeping Darkness');
   assert.deepEqual(state.combat.prompt.choices.map(([label])=>label),['Apply Blind','Copy adjacent tokens']);
   const copyMode = dispatch(state,{type:'choose-effect',option:1});
   assert.equal(copyMode.combat.prompt.label,'Choose an enemy');
-  copyMode.combat.enemies[1].tokens.poison=2;
   const copyTarget = dispatch(copyMode,{type:'choose-effect',option:0});
   assert.match(copyTarget.combat.prompt.label,/Copy a token from/);
   const copied = dispatch(copyTarget,{type:'choose-effect',option:0});
@@ -1401,6 +1486,7 @@ test('activation-only targets are deferred and on-play targets still apply', () 
   assert.throws(()=>play(structuredClone(state),'TC02',{target:null}),/Choose a legal target/);
   state = play(state,'TC02',{target:foe().id});
   assert.equal(foe().tokens.weak,1);
+  state.combat.heroes[0].discard=[{id:'strike',key:state.nextKey++}];
   state = activate('TC02');
   assert.equal(state.combat.prompt.label,'Under the Sea');
   state = activateChoice();
@@ -1411,6 +1497,29 @@ test('activation-only targets are deferred and on-play targets still apply', () 
   state = activate('SS04');
   assert.equal(state.combat.prompt,null);
   assert.deepEqual(state.combat.enemies.map(enemy=>enemy.hp),health.map(hp=>hp-1));
+});
+
+test('either-or abilities automatically use the only branch that can resolve', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  const original=state.combat.enemies[0];
+  const played=play(state,'TC02',{target:original.id});
+  const actor=played.combat.heroes[0];
+  actor.discard=[];
+  const key=actor.played.find(entry=>entry.id==='TC02').key;
+  const power=actor.tokens.power??0;
+  const gained=dispatch(played,{type:'enhancement',hero:0,key});
+  assert.equal(gained.combat.prompt,null);
+  assert.equal(gained.combat.heroes[0].tokens.power,power+1);
+
+  const skills=play(encounterFixture('thetwins','BGL2'),'PF02');
+  const ranger=skills.combat.heroes[0];
+  ranger.discard=[{id:'strike',key:skills.nextKey++}];
+  ranger.draw=[{id:'defend',key:skills.nextKey++}];
+  const skillKey=ranger.played.find(entry=>entry.id==='PF02').key;
+  const draw=dispatch(skills,{type:'enhancement',hero:0,key:skillKey});
+  assert.equal(draw.combat.prompt,null);
+  assert.equal(draw.combat.heroes[0].draw.length,0);
+  assert.equal(draw.combat.heroes[0].discard.length,1);
 });
 
 test('canceling a saved pending card restores its Energy, hand position, and effects', () => {
@@ -1442,6 +1551,7 @@ test('resolved draws and discards cannot be canceled while the next choice is op
 
 test('activation choices stay cancelable until a branch actually resolves', () => {
   const initial = play(encounterFixture('thetwins','BGL2'),'CW01',{target:null});
+  initial.combat.enemies[1].tokens.poison=2;
   const key=initial.combat.heroes[0].played.find(card=>card.id==='CW01').key;
   const pending=dispatch(initial,{type:'enhancement',hero:0,key});
   const targeting=dispatch(pending,{type:'choose-effect',option:0});
@@ -1811,6 +1921,21 @@ test('enemy motion targets an entire rank, including empty ranks, and skips miss
   const tactical=events.filter(event=>event.mode==='enemy-step'&&event.art[0].label==='Tactical');
   assert.ok(tactical.some(event=>event.from==='target:'+grunt.id));
   assert.ok(tactical.every(event=>event.from!=='target:'+foe.id));
+});
+
+test('Tactical summons play before innate tokens and the next Tactical action', () => {
+  const state=encounterFixture('balefulspirit','CRL2');
+  const spirit=state.combat.enemies.find(foe=>foe.kind==='UW01');
+  for (const foe of state.combat.enemies) foe.intentions=[];
+  const serial=state.combat.motionSerial;
+  const result=resolveChoices(dispatch(state,{type:'end'}));
+  const events=result.combat.motionEvents.filter(event=>event.id>serial);
+  const focus=events.findIndex(event=>event.mode==='enemy-step'&&event.from==='target:'+spirit.id);
+  const summon=events.findIndex(event=>event.mode==='summon');
+  const innate=events.findIndex(event=>event.mode==='gain'&&event.to===events[summon].to);
+  const location=events.findIndex(event=>event.mode==='enemy-step'&&event.from==='target:location');
+  const next=events.findIndex(event=>event.mode==='turn-banner'&&event.art[0].team==='hero');
+  assert.ok(focus>=0&&focus<summon&&summon<innate&&innate<location&&location<next);
 });
 
 test('a Blind enemy spends attack tokens against an empty rank without drawing a hit check', () => {

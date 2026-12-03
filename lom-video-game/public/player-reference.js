@@ -80,7 +80,7 @@ const costs = [
 ];
 
 const keywords = [
-  ['Adjacent','Occupying neighboring battlefield slots. Hero slots can be adjacent within one rank or across two ranks.'],
+  ['Adjacent','Occupying neighboring battlefield slots. A Location is adjacent to enemies in its current rank only.'],
   ['Consecutive','Choose an unbroken group of targets in battlefield order, within the card’s range.'],
   ['Core','A hero’s tiered ability. Improve advances its tier. Refine and Alter cannot remove it.'],
   ['Deal damage','Damage outside an Attack action bypasses hit checks, Block, Vulnerable, and Tough.'],

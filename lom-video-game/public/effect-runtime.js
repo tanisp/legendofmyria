@@ -1,6 +1,6 @@
-import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v18';
+import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v22.5';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=v18';
-import { programs, stanceTriggers } from './effects-2027.js?v=v18';
+import { programs, stanceTriggers } from './effects-2027.js?v=v22.5';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v20';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
@@ -77,10 +77,17 @@ export function createEffects(api) {
     if (scope==='poisoned') return targetsInRange(state,2).filter(foe=>foe.tokens.poison);
     if (scope==='neighbors'||scope==='neighbor-choice') {
       if (!target) return [];
-      const adjacent=foe=>foe!==target&&(foe.slot===target.slot+(enemies[target.kind]?.large?2:1)
-        || target.slot===foe.slot+(enemies[foe.kind]?.large?2:1));
-      const neighbors=foes.filter(adjacent);
-      return neighbors.length || battle.location.hp<=0 || !adjacent(battle.location)?neighbors:[battle.location];
+      return targetsInRange(state,2).filter(foe=>{
+        if (foe===target) return false;
+        const location=target.id==='location'?target:foe.id==='location'?foe:null;
+        if (location) {
+          const enemy=location===target?foe:target;
+          const rank=location.slot/2;
+          return Math.floor(enemy.slot/2)<=rank&&Math.floor((enemy.slot+(enemies[enemy.kind]?.large?1:0))/2)>=rank;
+        }
+        return foe.slot===target.slot+(enemies[target.kind]?.large?2:1)||
+          target.slot===foe.slot+(enemies[foe.kind]?.large?2:1);
+      });
     }
     if (Array.isArray(scope)&&scope[0]==='consecutive') {
       const candidates=targetsInRange(state,cards[context.card]?.range??2);
@@ -185,11 +192,45 @@ export function createEffects(api) {
     };
     const canSpend=resource=>resource==='mark'?target?.tokens.mark:tokenCount(actor,resource);
     const namedTarget=foe=>foe.kind?enemies[foe.kind].name:locations[state.node.location].name;
+    const chooseNeighbor=(label,steps,resource)=>{
+      if (resource&&!canSpend(resource)) return;
+      prompt(label,enemyScope(state,context,'neighbors').map(foe=>[
+        namedTarget(foe),['set','target',foe.id],...(resource?[['pay',resource]]:[]),...steps,['set','target',context.target]
+      ]));
+    };
     const checkDeaths=()=>{resolveDeaths(state);return finishIfNeeded(state);};
+    const recoverable=(zone,type)=>actor[zone].filter(entry=>entry.key!==context.key&&available(entry,type));
+    function canResolve([effect,first,second,scope],selection=context) {
+      const value=expression=>evaluate(state,selection,expression);
+      switch(effect) {
+        case 'recover': return recoverable(first,second).length>0;
+        case 'draw': return value(first)>0&&friendlyScope(state,selection,second).some(index=>{
+          const recipient=battle.heroes[index];
+          return recipient.draw.length||recipient.discard.length||recipient.infiniteDraw;
+        });
+        case 'play-energy': return (first??1)>0&&actor.energyDeck.length>0;
+        case 'gain': return value(second)>0&&(!['focus','mana'].includes(first)||
+          friendlyScope(state,selection,scope).some(index=>battle.heroes[index][first]<10));
+        case 'heal': return value(first)>0&&friendlyScope(state,selection,second).some(index=>{
+          const hp=state.party[index].hp;
+          return hp>0&&hp<heroHP;
+        });
+        case 'apply': return value(second)>0&&enemyScope(state,selection,scope).some(foe=>
+          !enemies[foe.kind]?.immunity?.includes(first)&&!(foe.id==='location'&&['poison','bleed'].includes(first)));
+        case 'choose-target': return targetsInRange(state,first??cards[context.card]?.range??2)
+          .some(foe=>second.some(step=>canResolve(step,{...selection,target:foe.id})));
+        case 'copy-negative': return first==='in'?enemyScope(state,selection,'neighbors').some(foe=>
+          negativeTokens.some(token=>foe.tokens[token])):true;
+        default: return true;
+      }
+    }
 
     switch(op) {
       case 'set': context[a]=b;break;
-      case 'choice': prompt(a,b,c);break;
+      case 'choice':
+        if (b.length===1) prompt(a,b,c);
+        else chooseTarget(a,b.filter(([, ...steps])=>!steps.length||steps.some(step=>canResolve(step))),c);
+        break;
       case 'when': if(evaluate(state,context,a)) more(b);break;
       case 'repeat': more(Array.from({length:Math.min(20,val(a))},()=>b).flat());break;
       case 'spend':
@@ -206,11 +247,11 @@ export function createEffects(api) {
         break;
       case 'gain': friendlyScope(state,context,c).forEach(i=>gain(i,a,val(b)));break;
       case 'apply': {
-        const foes=enemyScope(state,context,c);
-        if(c==='neighbor-choice') chooseEnemy('Choose an adjacent enemy',foes.map(foe=>[namedTarget(foe),['set','target',foe.id],['apply',a,b],['set','target',context.target]]));
-        else for(const foe of foes) applyToken(foe,a,val(b));
+        if(c==='neighbor-choice') chooseNeighbor('Choose an adjacent enemy to apply '+a.charAt(0).toUpperCase()+a.slice(1)+' to',[['apply',a,b]]);
+        else for(const foe of enemyScope(state,context,c)) applyToken(foe,a,val(b));
         break;
       }
+      case 'choose-neighbor': chooseNeighbor(a,b,c);break;
       case 'any-token': {
         const tokens=['strength','block','stealth','keen','tough','ward','move','power'];
         prompt('Choose a token',tokens.map(token=>[token,['gain',token,a]]));
@@ -312,7 +353,7 @@ export function createEffects(api) {
         break;
       }
       case 'recover': {
-        const zone=actor[a], options=zone.filter(entry=>entry.key!==context.key&&available(entry,b));
+        const zone=actor[a], options=recoverable(a,b);
         if(c) {
           for(const entry of options) actor.hand.push(...zone.splice(zone.indexOf(entry),1));
           if(options.length) {
@@ -542,6 +583,7 @@ export function createEffects(api) {
           card:context.card,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,targetBonuses:specification.targetBonuses});
         const effects=[];
         for(const result of results) {
+          if(result.hit&&specification.paid&&specification.markDamage) effects.push(['adjacent-damage',specification.markDamage]);
           if(!result.hit||result.target.hp===0)continue;
           const foe=result.target;
           if(specification.apply?.length) {
@@ -558,7 +600,6 @@ export function createEffects(api) {
           if(specification.paid) {
             if(specification.powerApply||specification.markApply) applyToken(foe,specification.powerApply??specification.markApply,1);
             if(specification.markSteps) effects.push(...specification.markSteps);
-            if(specification.markDamage) effects.push(['adjacent-damage',specification.markDamage]);
             if(specification.markReplay) effects.push(['neighbor-replay',context.card]);
           }
         }
@@ -568,10 +609,10 @@ export function createEffects(api) {
         break;
       }
       case 'adjacent-damage':
-        chooseEnemy('Choose an adjacent enemy to damage',enemyScope(state,context,'neighbors').map(foe=>[
-          namedTarget(foe),['set','target',foe.id],['damage',a],['set','target',context.target]]));break;
+        chooseNeighbor('Choose an adjacent enemy to deal '+a+' damage to',[['damage',a]]);break;
       case 'neighbor-replay':
-        chooseEnemy('Choose an adjacent enemy',enemyScope(state,context,'neighbors').map(foe=>[namedTarget(foe),['replay-at',a,foe.id]]));break;
+        chooseEnemy('Choose an adjacent enemy to replay '+cards[a].name+' against',enemyScope(state,context,'neighbors').map(foe=>[
+          namedTarget(foe),['replay-at',a,foe.id]]));break;
       case 'finish':
         if(!checkDeaths()) api.compact(state);
         break;

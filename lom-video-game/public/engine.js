@@ -1,10 +1,10 @@
 import { dispatchDebug } from './debug-rules.js?v=v18';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v18';
-import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v18';
-import { createEffects, nearbyHeroes } from './effect-runtime.js?v=v22';
-import { createEnemyRules } from './enemy-rules.js?v=v18';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v22.5';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
+import { createEffects, nearbyHeroes } from './effect-runtime.js?v=v22.5';
+import { createEnemyRules } from './enemy-rules.js?v=v22.5';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v20';
@@ -466,7 +466,7 @@ const live=actor=>!actor.dead&&actor.hp!==0;
 const active=battle=>battle.enemies.filter(live).sort((a,b)=>a.slot-b.slot);
 function targetsInRange(state,range) {
   const battle=state.combat;
-  return [...active(battle).filter(foe=>foe.hp!==null),...(battle.location.hp>0?[battle.location]:[])]
+  return [...active(battle).filter(foe=>foe.hp!==null),...(live(battle.location)?[battle.location]:[])]
     .filter(foe=>Math.floor(foe.slot/2)<=range).sort((a,b)=>a.slot-b.slot);
 }
 export function tidecallerEaseChoice(state,seat,key) {
@@ -488,6 +488,7 @@ function statusOrigins(actor,name,count) {
   const origins=count?(actor[name+'Origins']??[]).slice(-count):[];
   return [...Array(count-origins.length).fill(null),...origins];
 }
+const wardBlocksToken = token => token==='mark'||negativeTokens.includes(token);
 function addToken(state,actor,name,amount,applied=false,source) {
   if(!amount||!actor||enemies[actor.kind]?.immunity?.includes(name) ||
     actor.id==='location'&&['poison','bleed'].includes(name))return;
@@ -499,7 +500,7 @@ function addToken(state,actor,name,amount,applied=false,source) {
     logCardToken(state,actor,name,before,actor[name],'gained');
     return;
   }
-  if(negativeTokens.includes(name)&&actor.tokens.ward) {
+  if(wardBlocksToken(name)&&actor.tokens.ward) {
     const cancelled=Math.min(amount,actor.tokens.ward);
     logCardToken(state,actor,'ward',actor.tokens.ward,actor.tokens.ward-cancelled,'spent');
     actor.tokens.ward-=cancelled;amount-=cancelled;
@@ -571,7 +572,7 @@ function compact(state) {
 function pushPlan(state,id,direction) {
   if (id==='location') {
     const location=state.combat.location, slot=location.slot+2*direction;
-    return location.hp>0&&slot>=0&&slot<=4?[[location,slot]]:[];
+    return live(location)&&slot>=0&&slot<=4?[[location,slot]]:[];
   }
   const sorted=active(state.combat), from=sorted.findIndex(foe=>foe.id===id), target=sorted[from];
   if(from<0||sorted.length===1||enemyRules.movementBlocked(state))return [];
@@ -765,11 +766,11 @@ export function curseCardsRemaining(state) {
 
 function curseHero(state,index,zone='discard',count=1) {
   const actor=state.combat.heroes[index];
-  stopForecast(state,'A Curse may be added');
   let remaining = curseCardsRemaining(state);
   const before=remaining;
   for(let i=0;i<count&&remaining>0;i++){
     if(take(state,actor,'ward'))continue;
+    stopForecast(state,'A Curse may be added');
     const entry=cardInstance(state,'curse');
     remaining--;
     if(zone==='discard')actor.discard.push(entry);
@@ -1018,7 +1019,7 @@ export function incomingDamage(state, {details=false,move}={}) {
           block||=defender.tokens.block>0;
           const adjusted=damageOnHit(state,power,strong,weak,defender);
           const hit=state.party[occupants[slot]]?.infiniteHealth?0:adjusted;
-          if (defenders[slot]&&(status==='curse'||negativeTokens.includes(status))&&!take(state,defender,'ward')&&status==='vulnerable') {
+          if (defenders[slot]&&(status==='curse'||wardBlocksToken(status))&&!take(state,defender,'ward')&&status==='vulnerable') {
             if (!take(state,defender,'block')) defender.tokens.vulnerable=(defender.tokens.vulnerable??0)+1;
           }
           rememberDamage(outcomes,defender.tokens,previous.minDamage+hit,previous.damage+hit);

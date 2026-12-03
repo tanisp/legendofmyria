@@ -1010,6 +1010,7 @@ body:has(.combat-viewport) { overflow:hidden; }
 .tracker-token b { padding:0 .12em; min-width:1.1em; text-align:center; color:#fff; background:#12151bcc; text-shadow:0 1px 2px #000; border-radius:50%; font-size:clamp(.65rem,1.3vw,1rem); line-height:1.1; }
 .hand-head .btn { min-height:32px; padding:.24rem .55rem; flex:none; }
 .battlefield .target-bar { margin:0; flex:none; padding:.15rem .4rem; }
+.combat-cards-frame { display:flex; flex:1; min-height:0; min-width:0; }
 .combat-cards { flex:1; min-height:0; min-width:0; display:flex; gap:.45rem; }
 .battlefield .hand, .choice-cards, .resource-cards {
   display:flex; gap:.35rem; min-width:0; min-height:0; overflow:auto; scrollbar-width:thin;
@@ -1039,11 +1040,14 @@ body:has(.combat-viewport) { overflow:hidden; }
   font-size:clamp(.67rem,1.05vw,.8rem); white-space:nowrap;
 }
 .piles .trackers { display:flex; gap:.15rem; padding-inline:.12rem; margin-inline-end:.12rem; border-inline-end:1px solid var(--line); }
+[data-piles-right] .hand-info,[data-piles-right] .piles { flex:1; }
+[data-piles-right] .piles { justify-content:flex-end; }
+[data-piles-right] .piles .trackers { margin-inline-end:auto; }
 .piles :is(.pile-preview-trigger,.energy-count) {
   display:inline-flex; align-items:center; justify-content:center; gap:.24rem; min-height:28px; padding:.12rem .37rem;
   border:1px solid var(--control-edge); border-radius:5px; background:var(--control); color:var(--ink); font-size:inherit;
 }
-.piles .pile-preview-trigger:is(:hover,:focus-visible,[aria-expanded=true]):not(:disabled) {
+.piles .pile-preview-trigger:is(:hover:not([data-preview-empty]),:focus-visible,[aria-expanded=true]):not(:disabled) {
   background:var(--control-hover); border-color:var(--accent-light);
 }
 .piles :is(.pile-icon,svg,.energy-gem) { width:1em; height:1.2em; object-fit:contain; flex:none; }
@@ -2072,27 +2076,6 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
 }
 .energy-area[hidden] { display:none; }
 
-.crowded-hand { --compact-face:clamp(74px,8vw,145px); }
-.crowded-hand .compact-resource {
-  --resource-width:calc(var(--ready-count) * (var(--compact-face) + .35rem) - .35rem + .85rem);
-  flex:0 0 min(var(--resource-width),30%);
-}
-.crowded-hand .compact-resource .resource-stack:not(.spent-stack) {
-  width:var(--compact-face); min-width:0;
-}
-.crowded-hand .resource-cards { overscroll-behavior-inline:contain; }
-.crowded-hand .compact-resource.spent-only {
-  --resource-width:calc(var(--compact-face) * 1.65);
-  grid-template-rows:auto minmax(0,1fr);
-}
-.crowded-hand .compact-resource.spent-collapsed {
-  --resource-width:4.35rem;
-  grid-template-rows:minmax(0,1fr);
-  align-items:center;
-}
-.spent-strip-toggle {
-  min-height:0; padding:.25rem .3rem; text-align:center; white-space:normal; font-size:.71rem;
-}
 @media (max-width:850px) and (orientation:portrait) {
   .combat-cards:has(.energy-area[hidden]):has(.play-area) {
     grid-template:"hand" minmax(0,1fr) "play" minmax(0,1fr) / minmax(0,1fr);
@@ -2100,12 +2083,7 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   .combat-cards:has(.energy-area[hidden]):not(:has(.play-area)) {
     grid-template:"hand" minmax(0,1fr) / minmax(0,1fr);
   }
-  .crowded-hand .compact-resource {
-    width:min(var(--resource-width),100%); max-width:100%; justify-self:start;
-  }
-  .crowded-hand:not(:has(.combat-resources:not([hidden],.spent-collapsed))) {
-    grid-template-rows:minmax(0,1fr) auto;
-  }
+
 }
 
 .motion-hit-result {
@@ -2122,6 +2100,13 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   position:absolute; opacity:0; border:2px solid #cfacf6; border-radius:9px;
   background:radial-gradient(ellipse at 50% 83%,#c792f061,transparent 65%);
   box-shadow:inset 0 0 20px #c98af47a,0 0 21px #b272e7a6;
+}
+.motion-summon-overlay { position:absolute; inset:0; background:none; border:0; }
+.motion-summon-piece { position:absolute; opacity:0; }
+.motion-enemy-effect {
+  position:absolute; translate:-50% -105%; z-index:2; opacity:0;
+  max-width:min(65vw,19rem); padding:.28rem .55rem; border:1px solid #b997dc; border-radius:6px;
+  background:#20172bea; color:#fff; text-align:center; font-weight:750;
 }
 .motion-act-transition {
   position:fixed; inset:0; overflow:hidden; z-index:47; pointer-events:none;
@@ -2308,6 +2293,8 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   inherits:true;
   initial-value:100px;
 }
+@property --combat-face-width { syntax:"<length>"; inherits:true; initial-value:100px; }
+
 @media (min-width:900px) and (pointer:fine) {
   :root {
     --desktop-card:200px;
@@ -2315,17 +2302,21 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
     --desktop-combat-min:100px;
   }
 
-  .battlefield.shell {
-    grid-template-rows:minmax(0,min(calc((100vw - 1.6rem) * .3 + 4px),60dvh,max(0px,calc(100% - 180px)))) minmax(0,1fr);
+  .battlefield.shell,.run-dock-layout .battlefield.shell {
+    --combat-board-width:calc(100vw - var(--log-dock-width,0px) - 1.6rem);
+    --combat-ideal-face:clamp(var(--desktop-combat-min),
+      calc((var(--combat-board-width) - var(--combat-fixed-width)) / var(--combat-card-count)),var(--desktop-card));
+    --combat-tray-room:min(48dvh,max(180px,calc(var(--combat-ideal-face) * 7 / 5 + 52px)));
+    grid-template-rows:minmax(0,min(calc(var(--combat-board-width) * .3 + 4px),60dvh,max(0px,calc(100% - var(--combat-tray-room))))) minmax(0,1fr);
   }
-  .battlefield .hand-area { container-type:size; }
+  .battlefield .combat-cards-frame { container-type:size; }
   .battlefield .combat-cards {
     --combat-face-width:clamp(var(--desktop-combat-min),
-      min(calc((100cqh - 48px) * 5 / 7),calc((100cqw - 30px) / var(--combat-card-count) - .35rem)),var(--desktop-card));
+      min(calc((100cqh - 10px) * 5 / 7),calc((100cqw - var(--combat-fixed-width)) / var(--combat-card-count))),var(--desktop-card));
   }
+  .battlefield .hand,.battlefield .combat-resources { flex:var(--strip-weight,1) 1 var(--strip-basis,0px); }
   .battlefield .hand .card-stack,
-  .battlefield .combat-cards .resource-stack,
-  .battlefield .crowded-hand .compact-resource .resource-stack:not(.spent-stack) {
+  .battlefield .combat-cards .resource-stack {
     width:var(--combat-face-width); height:calc(var(--combat-face-width) * 7 / 5);
     min-width:0; align-self:center;
   }
@@ -2333,7 +2324,6 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
     --spent-width:calc(var(--combat-face-width) * 7 / 5);
     width:var(--spent-width); height:var(--combat-face-width);
   }
-  .battlefield .crowded-hand .compact-resource { --compact-face:var(--combat-face-width); }
   .battlefield .resource-card { width:100cqw; }
   .battlefield .resource-card.spent { width:100cqw; }
   .battlefield .resource-card:not(.spent) .resource-inspect img { width:100cqw; }

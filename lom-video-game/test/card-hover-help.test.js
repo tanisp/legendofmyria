@@ -56,5 +56,6 @@ test('enemy and location hover help explains effect keywords, current tokens, an
   assert.ok(notes(locations.UWL2).some(note=>note.title==='Curse'));
   const locationHelp=cardHoverHelp(faceURL(locations.UWL2.face));
   assert.equal(locationHelp.below[0].title,'Location');
-  assert.match(locationHelp.below[0].rule,/targeted.*pushed.*tokens.*AOE/);
+  assert.match(locationHelp.below[0].rule,/targeted.*pushed.*tokens.*area effects/);
+  assert.match(locationHelp.below[0].rule,/adjacent only to enemies in their rank/);
 });

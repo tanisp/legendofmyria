@@ -1,7 +1,7 @@
 import data from './data-2027.js?v=v18';
 import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=v18';
 import { enemyAttackToken } from './enemy-rules.js?v=v18';
-import { abilityTypeHelp, curseDescription, lossHelp } from './player-reference.js?v=v18';
+import { abilityTypeHelp, curseDescription, lossHelp } from './player-reference.js?v=v22.5';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});
@@ -16,7 +16,7 @@ const tokenNotes={
   tough:'Reduce each hit by 1 per Tough. Clear it at the start of your turn.',
   poison:'Take 1 damage per Poison at the start of your turn.',
   bleed:'Take 2 damage per Bleed at the start of your turn, then remove half (rounded up).',
-  ward:'Spend 1 to prevent a negative token or Curse.',
+  ward:'Spend 1 to prevent one Mark, other negative token, or Curse.',
   move:'Spend 1 to move to an adjacent slot during the Hero Turn.',
   mark:'Remove 1 from the target when the effect calls for Mark.',
   power:'Gain or spend Power as directed by the card.',
@@ -181,7 +181,7 @@ for (const location of Object.values(locations)) {
   if (location.hp!==null) addNote(list,'grey-hp');
   else list.set('no-hp',entry('No HP','This Location can remain when you win. It is immune to Bleed and Poison.'));
   face(location.face,{right:[...list.values()],below:[entry('Location',
-    'Locations are enemies, can be targeted, can be pushed, can gain tokens and are considered in this rank so they can hit by AOE effects.')]});
+    'Locations count as enemies in their current rank. They can be targeted, pushed, and given tokens, and area effects can hit them. They are adjacent only to enemies in their rank.')]});
 }
 for (const rank of ranks) {
   faces.set('/assets/intention/'+rank,{below:[entry(rank+' Intention',`The enemy attacks every hero in the ${rank} rank.`,image('Rank_'+rank))]});

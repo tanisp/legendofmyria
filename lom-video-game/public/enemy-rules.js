@@ -23,20 +23,22 @@ export function createEnemyRules(api) {
     if (enemy.hp === null) return;
     const previous = enemy.hp;
     enemy.hp = Math.min(enemy.max,previous+amount);
-    if (enemy.hp>previous) visual(state, `${enemies[enemy.kind].name} recovered ${enemy.hp-previous} HP · ${hpChange(previous,enemy.hp)}`, [enemyArt(enemy.kind)]);
+    if (enemy.hp>previous) {
+      combatMotion(state,'hp','target:'+enemy.id,null,[{previous,hp:enemy.hp,label:`+${enemy.hp-previous} HP`,hit:false}]);
+      visual(state, `${enemies[enemy.kind].name} recovered ${enemy.hp-previous} HP · ${hpChange(previous,enemy.hp)}`, [enemyArt(enemy.kind)]);
+    }
   };
 
-  function makeEnemy(state, kind, slot, hp = enemies[kind].hp) {
+  function makeEnemy(state, kind, slot, hp = enemies[kind].hp, summoned = false) {
     recordEnemy(state,kind,'seen');
     const definition = enemies[kind];
     const actor = {id:'enemy-'+state.nextKey++,kind,slot,max:hp,hp,tokens:{},intentions:[],dead:false};
+    if (summoned) combatMotion(state,'summon',null,'target:'+actor.id,[enemyArt(kind)]);
     for (const token of definition.innate) addToken(state,actor,token,1);
     return actor;
   }
   function placeSummonedEnemy(state,kind,slot,hp) {
-    const enemy=makeEnemy(state,kind,slot,hp);
-    state.combat.enemies.push(enemy);
-    combatMotion(state,'summon',null,'target:'+enemy.id,[enemyArt(kind)]);
+    state.combat.enemies.push(makeEnemy(state,kind,slot,hp,true));
   }
   function summon(state, kind, {count=1, hp=enemies[kind].hp, repeatable=false, location='front'} = {}) {
     let remaining = count;
@@ -61,7 +63,7 @@ export function createEnemyRules(api) {
       if (!repeatable) battle.summons.splice(supply,1);
       placeSummonedEnemy(state,kind,slot,hp);
       log(state,`Summoned ${enemies[kind].name}.`);
-      visual(state, `Summoned ${enemies[kind].name}`, [enemyArt(kind)]);
+      visual(state, `Summoned ${enemies[kind].name}`, [enemyArt(kind)],'summon');
       remaining--;
     }
     return count-remaining;
@@ -72,9 +74,12 @@ export function createEnemyRules(api) {
     foe.kind = next;
     recordEnemy(state,next,'seen');
     if (enemies[next].hp === null) foe.hp = null;
+    const art=[previous,enemyArt(next)];
+    if (state.combat.enemyTurn) combatMotion(state,'enemy-flip','target:'+foe.id,'target:'+foe.id,art);
     for (const token of enemies[next].innate) addToken(state,foe,token,1);
     log(state,`${enemies[next].name} flipped.`);
-    visual(state, `${previous.name} flipped to ${enemies[next].name}`, [previous,enemyArt(next)], 'transform');
+    visual(state, `${previous.name} flipped to ${enemies[next].name}`, art,'transform',
+      state.combat.enemyTurn?'target:'+foe.id:undefined);
     if (applies(state,'UWL2')) curse(state,'discard');
     if (next === 'MA07+') summon(state,'MA02',{count:3});
     if (next === 'UW03+') curse(state);
@@ -87,7 +92,7 @@ export function createEnemyRules(api) {
       state.combat.location.hp=0;
       placeSummonedEnemy(state,kind,defeated.slot,5);
       log(state,'The Graveyard returned the defeated enemy at 5 HP.');
-      visual(state, `The Graveyard returned ${enemies[kind].name} at 5 HP`, [actorArt(state,state.combat.location),enemyArt(kind)]);
+      visual(state, `The Graveyard returned ${enemies[kind].name} at 5 HP`, [actorArt(state,state.combat.location),enemyArt(kind)],'summon');
     }
     const foes = active(state.combat);
     if (kind==='BG06'&&!state.combat.enemyTurn) {
