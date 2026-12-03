@@ -352,7 +352,7 @@ dialog::backdrop { background:#080a10b3; }
 .preview-size-setting input { width:clamp(70px,22vw,155px); accent-color:var(--primary); }
 .preview-size-setting output { min-width:3.3em; text-align:right; font-variant-numeric:tabular-nums; }
 .btn.version-entry { min-height:28px; padding:.15rem .25rem; font-size:.72rem; color:var(--muted); }
-.btn.version-entry.eyebrow { color:var(--gold-light); }
+.btn.version-entry.eyebrow { color:var(--gold-light); text-transform:none; }
 .version-entry .diamond { margin:0; }
 .patch-notes-panel { width:min(740px,calc(100% - 1rem)); }
 .patch-entry { padding:.7rem .35rem; border-top:1px solid var(--line); }
@@ -573,7 +573,7 @@ dialog::backdrop { background:#080a10b3; }
 .enemy-piece { display:flex; flex-direction:column; align-items:stretch; gap:3px; }
 .enemy-face { display:block; width:100%; height:64%; border-radius:4px; }
 .enemy-face img { height:100%; object-fit:contain; }
-.enemy-face:hover, .board-location button:hover { filter:brightness(1.12); }
+.enemy-face:hover { filter:brightness(1.12); }
 .enemy-piece:not(.piece-targetable,.board-forecast-target,.board-drop-legal):is(
   [data-enemy-preview], :has(> .enemy-face:is(:hover,:focus-visible), .mat-tokens .chip:hover)
 )::after {
@@ -588,6 +588,9 @@ dialog::backdrop { background:#080a10b3; }
 .board-location { display:grid; place-items:center; }
 .board-location button { height:100%; width:100%; border-radius:5px; }
 .board-location img { height:100%; }
+.board-location > button:is(:hover,:focus-visible) > img, .hover-location > img {
+  filter:drop-shadow(0 0 1px var(--accent-light)) drop-shadow(0 0 3px var(--accent-light));
+}
 .board-location .health {
   position:absolute; bottom:1%; right:2%; min-width:0; padding-inline:.2rem; pointer-events:none;
   background:#31353a; border:1px solid #a9afb7;
@@ -1535,7 +1538,7 @@ html.no-motion .shared-cursor { transition:none; }
     max-width:67px; font-size:.76rem; line-height:1; text-align:left;
   }
   .top .brand span.brand-name { display:block; white-space:normal; }
-  .top .brand .brand-gem,.top-brand .version-prefix { display:none; }
+  .top .brand .brand-gem { display:none; }
   .top-brand .version-entry { padding-inline:.1rem; font-size:.62rem; }
   .top-controls {
     grid-area:controls; display:flex; align-items:center; min-width:0; gap:.15rem;

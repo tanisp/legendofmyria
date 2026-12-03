@@ -3,11 +3,20 @@ import { test } from 'node:test';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { filterRuns, heroPerformance, runDetail } from '../public/stats-view.js';
+import { patchNotes } from '../public/patch-notes.js';
 
 test('abandoned runs enter the stats sample only when included explicitly', () => {
   const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
   assert.deepEqual(filterRuns(runs,{sample:'all'}),runs.slice(0,2));
   assert.deepEqual(filterRuns(runs,{sample:'all',abandoned:'include'}),runs);
+});
+
+test('version filters match older runs and current runs using v-prefixed labels', () => {
+  const runs=['1.163','v163',patchNotes[0].version].map(build=>({outcome:'victory',party:[],detail:{build}}));
+  assert.ok(patchNotes.every(patch=>/^v\d+$/.test(patch.version)));
+  assert.deepEqual(filterRuns(runs,{sample:'all',build:'v163'}),runs.slice(0,2));
+  assert.deepEqual(filterRuns(runs,{sample:'all',build:'1.163'}),runs.slice(0,2));
+  assert.deepEqual(filterRuns(runs,{sample:'all',build:patchNotes[0].version}),runs.slice(2));
 });
 
 test('run stats preserve draft passes, Virtue targets, fight results, and actual damage', () => {

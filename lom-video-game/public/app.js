@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.163';
+import { formatGameVersion, patchNotes } from './patch-notes.js?v=v164';
 import { cardHoverHelp } from './card-hover-help.js?v=1.163';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -11,7 +11,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=1.103';
 import { playerReference } from './player-reference.js?v=1.163';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=1.119';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v164';
 import { debugPile } from './debug-rules.js?v=1.69';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.133';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
@@ -24,7 +24,7 @@ const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
 const gamePath = path => /^\/(assets|art|rulebook)(\/|$)/.test(path) ? gameBase+path : path;
-const betaVersion = patchNotes[0].version;
+const gameVersion = patchNotes[0].version;
 const saveKey = 'myria-beta-save-v2';
 const settingsKey = 'myria-beta-settings';
 const viewKey = 'myria-beta-view';
@@ -224,8 +224,8 @@ function tokens(actor, iconsOnly=false) {
 }
 
 function versionButton(menu = false, tooltip) {
-  return button(`${menu?'<span class="diamond" aria-hidden="true"></span>':''}<span><span class="version-prefix">Beta </span>${betaVersion}</span>`,'patch-notes',{
-    css:`quiet version-entry ${menu?'eyebrow':''}`,label:`Beta ${betaVersion} patch notes`,tooltip
+  return button(`${menu?'<span class="diamond" aria-hidden="true"></span>':''}<span>${gameVersion}</span>`,'patch-notes',{
+    css:`quiet version-entry ${menu?'eyebrow':''}`,label:`${gameVersion} patch notes`,tooltip
   });
 }
 
@@ -1651,7 +1651,7 @@ function recap(entry,seat=null) {
     }).join('')}</div>`:'';
   return `<article class="run-recap recap-header">
     <header><strong>${result} · ${escape(entry.party.map(hero=>hero.name).join(', '))}</strong>
-      <span>${entry.mode==='online'?'Online':'Offline'} · ${entry.route.length} cleared${time}${entry.detail?.build?' · Beta '+escape(entry.detail.build):''}${entry.detail?.assisted?' · Debug used':''}</span></header>
+      <span>${entry.mode==='online'?'Online':'Offline'} · ${entry.route.length} cleared${time}${entry.detail?.build?' · '+escape(formatGameVersion(entry.detail.build)):''}${entry.detail?.assisted?' · Debug used':''}</span></header>
     <div class="recap-details">
       <p>${escape(new Date(entry.finishedAt).toLocaleString())}
         ${entry.seed===undefined?'':` · Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}`}
@@ -1959,7 +1959,7 @@ function dialog() {
   } else if (panel === 'rulebook') {
     title = '2027 Rulebook';
     panelClass = 'large-dialog rulebook-panel';
-    body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}?v=${betaVersion}" title="Legend of Myria 2027 Rulebook"></iframe>`;
+    body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}?v=${gameVersion}" title="Legend of Myria 2027 Rulebook"></iframe>`;
   } else if (panel === 'reference') {
     title = 'Player Reference';
     panelClass = 'large-dialog reference-panel';
@@ -1967,7 +1967,7 @@ function dialog() {
   } else if (panel === 'patch-notes') {
     title = 'Patch Notes';
     panelClass = 'large-dialog patch-notes-panel';
-    body = patchNotes.map(({version,notes})=>`<section class="patch-entry"><h3>Beta ${escape(version)}</h3>
+    body = patchNotes.map(({version,notes})=>`<section class="patch-entry"><h3>${escape(version)}</h3>
       <ul>${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul></section>`).join('');
   } else if (panel === 'settings') {
     title = 'Settings';
@@ -3032,6 +3032,7 @@ function appendTrayOverlays(container,tray) {
 
 function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,desktopWidth,board},animate=true) {
   const enemy=board&&control?.matches('.enemy-face')?control.closest('.enemy-uses-tray'):null;
+  const location=board&&control?.matches('.board-location > button');
   const source=enemy?.querySelector('.enemy-tray-art')??card;
   if (!source) return;
   const {left,top,width,height}=source.getBoundingClientRect();
@@ -3040,7 +3041,7 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   const baseWidth=draft?width:board?Math.min(width,height*ratio):
     Math.min(source.offsetWidth,source.offsetHeight*ratio);
   const minimum=board?0:minimumWidth??Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-min-width'));
-  const target=board&&control?.matches('.enemy-face, .board-location > button:not(.intention-card)')
+  const target=board&&(location||control?.matches('.enemy-face'))
     ?control.closest('[data-card-target]')?.dataset.cardTarget:undefined;
   const unit=target==='location'?state.combat?.location:state.combat?.enemies.find(enemy=>enemy.id===target);
   const tokens=unit?Object.keys(unit.tokens).filter(token=>unit.tokens[token]>0):[];
@@ -3054,6 +3055,7 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   face.setAttribute('popover','manual');
   const artwork=document.createElement('div');
   artwork.className='hover-card-art';
+  if (location) artwork.classList.add('hover-location');
   const identity=hoverIdentity(hoverCard);
   const angle=parseFloat(getComputedStyle(source).rotate)||0;
   let placeholder,style;
@@ -3883,7 +3885,7 @@ root.addEventListener('click', event => {
     }
     if (act === 'begin') {
       const seed=parseSeed(adventureSeed);
-      const next=createRun(setup,seed??crypto.getRandomValues(new Uint32Array(1))[0],betaVersion);
+      const next=createRun(setup,seed??crypto.getRandomValues(new Uint32Array(1))[0],gameVersion);
       if (state) {
         try { recordOfflineRun(state,terminalRun(state)?state.phase:'abandoned'); } catch {}
       }

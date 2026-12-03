@@ -16,9 +16,9 @@ const sharp = optimize ? createRequire(import.meta.url)(process.env.MYRIA_SHARP_
 const version = patchNotes[0].version;
 const filename = 'Legend-of-Myria-Local.zip';
 const repo = process.env.MYRIA_GITHUB_REPO ?? 'tanisp/legendofmyria';
-const tag = 'video-game-beta-'+version;
-const releaseTitle = 'Legend of Myria · Beta '+version;
-const launch = `Legend of Myria · Beta ${version}
+const tag = 'video-game-'+version;
+const releaseTitle = 'Legend of Myria · '+version;
+const launch = `Legend of Myria · ${version}
 
 Extract the whole ZIP. Install Node.js 22 or newer once, then use
 Play Legend of Myria.command on macOS or Play Legend of Myria.cmd on Windows.
@@ -122,7 +122,7 @@ try {
   const checksum=archive+'.sha256';
   await rename(temporaryArchive,archive);
   await writeFile(checksum,hash.digest('hex')+'  '+filename+'\n');
-  console.log(`Beta ${version}: packaged ${routes} asset routes in ${archive}`);
+  console.log(`${version}: packaged ${routes} asset routes in ${archive}`);
   if (publish) publishArchive(archive,checksum);
 } finally {
   await rm(scratch,{recursive:true,force:true});

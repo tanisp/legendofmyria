@@ -1,4 +1,5 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=1.60';
+import { formatGameVersion } from './patch-notes.js?v=v164';
 import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=1.60';
 
 export const statsTabs = {runs:'Runs',cards:'Cards',fights:'Fights',enemies:'Enemies',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
@@ -39,7 +40,7 @@ export function filterRuns(runs,filters) {
     (!filters.count||run.party.length===Number(filters.count))&&
     (!filters.hero||run.party.some(hero=>hero.id===filters.hero||hero.name===heroes[filters.hero]?.name))&&
     (!filters.difficulty||run.party.some(hero=>difficulty(hero)===filters.difficulty))&&
-    (!filters.build||(run.detail?.build??'legacy')===filters.build));
+    (!filters.build||formatGameVersion(run.detail?.build??'legacy')===formatGameVersion(filters.build)));
 }
 
 function aggregates(runs,includeAbandoned) {
@@ -384,8 +385,9 @@ export function runDetail(run, options, seat=null) {
 }
 
 function filterSelect(label,key,values,filter,escape) {
+  const selected=key==='build'?formatGameVersion(filter[key]??''):filter[key]??'';
   return `<label>${label}<select data-stats-filter="${key}">
-    ${values.map(([value,name])=>`<option value="${escape(value)}" ${value===(filter[key]??'')?'selected':''}>${escape(name)}</option>`).join('')}
+    ${values.map(([value,name])=>`<option value="${escape(value)}" ${value===selected?'selected':''}>${escape(name)}</option>`).join('')}
     </select></label>`;
 }
 
@@ -414,8 +416,8 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
     ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),String(i+1)])]],
     ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
     ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,title(id)])]],
-    ['build','Game version',[['','Any version'],...[...new Set(runs.map(run=>run.detail?.build??'legacy'))].sort().reverse()
-      .map(id=>[id,id==='legacy'?'Earlier recap':'Beta '+id])]]];
+    ['build','Game version',[['','Any version'],...[...new Set(runs.map(run=>formatGameVersion(run.detail?.build??'legacy')))].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}))
+      .map(id=>[id,id==='legacy'?'Earlier recap':id])]]];
   const metrics=[
     ['Runs',`${matching.length} · ${wins} wins`],['Run win rate',decided.length?`${number(100*wins/decided.length)}% (${wins}/${decided.length})`:'—'],
     ['Tracked fights',`${fights.length} taken · ${fights.filter(fight=>fight.result==='won').length} won`],
@@ -433,7 +435,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
     }).join('')}</div>
     ${button(`<strong>${escape(outcomes[run.outcome]??run.outcome)} · ${escape(run.party.map(hero=>hero.name).join(', '))}</strong>
       <small>${escape(new Date(run.finishedAt).toLocaleDateString())} · ${run.mode==='online'?'Online':'Offline'} · ${run.route.length} cleared ·
-        ${combat?'Combat '+combat:'No combat'}${run.detail?.build?' · Beta '+escape(run.detail.build):''} ·
+        ${combat?'Combat '+combat:'No combat'}${run.detail?.build?' · '+escape(formatGameVersion(run.detail.build)):''} ·
         ${time(run.durationMs)}${run.seed===undefined?'':' · Seed '+escape(run.seed)}${run.detail?.assisted?' · Debug':''}</small>`,
       'stats-run',{value:run.mode+':'+run.id,css:'quiet'})}</div>`;
   }).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';

@@ -2,7 +2,7 @@
 
 Double-click **Play Legend of Myria.command** on Mac, or run `node server.mjs` with Node 22 or newer from this folder and open [the local beta](http://localhost:8787/). Keep the server running while playing. The game saves one 2027 adventure in the current browser. The earlier prototype used a separate save.
 
-The player-facing version starts at **Beta 1.0**. Increment the second number for minor updates (Beta 1.1) and increment the first number and reset the second for major updates (Beta 2.0). Add the newest version and its notes at the top of `public/patch-notes.js`.
+The game uses sequential version labels such as **v164**. Increment the number on each release and add its notes at the top of `public/patch-notes.js`.
 
 ## GitHub checkout
 
@@ -51,7 +51,7 @@ MYRIA_ASSET_ROOT="/path/to/Legend of Myria" node tools/package-download.mjs
 
 The maintainer command uses `zip` and `unzip`. Add `--optimize` with the `sharp` Node package installed to make a smaller WebP archive. A local Sharp installation can instead be supplied with `MYRIA_SHARP_MODULE=/absolute/path/to/sharp`. The player only needs Node.js and a browser.
 
-After pushing the matching `video-game-beta-<version>` Git tag, run the same command with `--publish` and an authenticated GitHub CLI. It creates the release if needed and attaches the ZIP and SHA-256 checksum. Running it again on the same version refreshes both attachments. Each new beta tag can have its own download.
+After pushing the matching `video-game-<version>` Git tag, run the same command with `--publish` and an authenticated GitHub CLI. It creates the release if needed and attaches the ZIP and SHA-256 checksum. Running it again on the same version refreshes both attachments. Each new beta tag can have its own download.
 
 ## Tabletop source and effects
 
