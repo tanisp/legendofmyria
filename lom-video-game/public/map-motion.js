@@ -34,8 +34,12 @@ export function playMapReveal(board, creating) {
   scene.className='map-motion-scene map-creation';
   scene.inert=true;
   scene.setAttribute('aria-hidden','true');
+  scene.style.background=getComputedStyle(board.closest('#app')).background;
+  const stage=document.createElement('div');
+  stage.className='map-creation-stage';
   const overview=board.cloneNode(true);
-  scene.append(overview);
+  stage.append(overview);
+  scene.append(stage);
   document.body.append(scene);
   const card=overview.querySelector('.map-card');
   const bounds=card.getBoundingClientRect();
@@ -59,7 +63,19 @@ export function playMapReveal(board, creating) {
   {...standardMotion,duration:310,delay:finished});
   // The overview has played the flips. Leave the live map on its revealed face.
   board.querySelectorAll('.map-face-back').forEach(face=>face.remove());
-  fadeScene(scene,finished+480);
+  const initial=overview.getBoundingClientRect();
+  const destination=board.getBoundingClientRect();
+  const viewport=board.parentElement.getBoundingClientRect();
+  const glide={...standardMotion,delay:finished+450,duration:1200,easing:'cubic-bezier(.4,0,.2,1)'};
+  animateMotion(overview,[
+    {transform:'none'},
+    {transform:`translate(${destination.left-initial.left}px,${destination.top-initial.top}px) scale(${destination.width/initial.width})`}
+  ],glide);
+  animateMotion(stage,[
+    {clipPath:'inset(0px)'},
+    {clipPath:`inset(${viewport.top}px ${innerWidth-viewport.right}px ${innerHeight-viewport.bottom}px ${viewport.left}px)`}
+  ],glide);
+  fadeScene(scene,glide.delay+glide.duration);
 }
 
 export function captureMapTravel(root, targetId) {

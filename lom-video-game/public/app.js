@@ -1,10 +1,10 @@
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v17';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v17.1';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v17';
 import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v17';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v17.1';
 import { cardHoverHelp } from './card-hover-help.js?v=v166';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -1232,9 +1232,13 @@ function openMapPreview(control) {
   closeMapPreview();
   const anchor=control.getBoundingClientRect();
   const inset=8,gap=10;
+  const isHex=control.dataset.mapPreview==='hex';
   const scale=Math.min(1.5,(innerWidth-2*inset)/anchor.width,(innerHeight*.48)/anchor.height);
   if (!(anchor.width>0&&anchor.height>0&&scale>0)) return;
   const width=anchor.width*scale,height=anchor.height*scale;
+  const center=anchor.left+anchor.width/2,middle=anchor.top+anchor.height/2;
+  const left=Math.max(inset,Math.min(center-width/2,innerWidth-inset-width));
+  const top=Math.max(inset,Math.min(middle-(isHex?height:height/2),innerHeight-inset-height));
   const preview=document.createElement('div');
   preview.className='map-hover-preview map-hover-'+control.dataset.mapPreview;
   preview.popover='manual';
@@ -1242,10 +1246,8 @@ function openMapPreview(control) {
   const art=document.createElement('div');
   art.className='map-hover-art';
   const image=control.matches('img')?control:control.querySelector('img');
-  const center=anchor.left+anchor.width/2;
-  let above=0;
   let fitLineup;
-  if (control.dataset.mapPreview==='hex') {
+  if (isHex) {
     const node=state.route.flat().find(node=>node.id===control.dataset.val);
     const lineup=[...new Set(startingEnemies(node))];
     const bonus=encounters[node.encounter].bonus;
@@ -1256,22 +1258,37 @@ function openMapPreview(control) {
     details.className='map-hover-lineup';
     details.innerHTML=lineup.map(kind=>artImage(enemyArt(kind),'map-hover-enemy')).join('')+
       (bonus?artImage(virtueArt(bonus),'map-hover-virtue'):'');
-    preview.append(details);
-    const space=innerWidth-inset*2;
     const ratios=[...lineup.map(kind=>enemies[kind].large?1425/938:5/7),...(bonus?[1]:[])];
     const images=[...details.querySelectorAll('img')];
+    const heights=[...lineup.map(()=>300),...(bonus?[200]:[])];
+    if (images.length) preview.append(details);
     fitLineup=()=>{
-      const widths=images.map((img,index)=>(img.naturalHeight?img.naturalWidth/img.naturalHeight:ratios[index])*(img.classList.contains('map-hover-virtue')?200:300));
-      const spacing=Math.max(0,images.length-1)*6+16;
-      const factor=Math.min(1,(space-spacing)/widths.reduce((sum,value)=>sum+value,0),(innerHeight-height-gap-inset*2-16)/300);
+      if (!images.length) return;
+      const widths=images.map((img,index)=>(img.naturalHeight?img.naturalWidth/img.naturalHeight:ratios[index])*heights[index]);
+      const imageWidth=widths.reduce((sum,value)=>sum+value,0),imageHeight=Math.max(...heights);
+      const spacing=(images.length-1)*6+16;
+      const screenWidth=innerWidth-2*inset,screenHeight=innerHeight-2*inset;
+      const spaces=[
+        {side:'above',width:screenWidth,height:top-gap-inset},
+        {side:'right',width:innerWidth-inset-left-width-gap,height:screenHeight},
+        {side:'left',width:left-gap-inset,height:screenHeight},
+        {side:'below',width:screenWidth,height:innerHeight-inset-top-height-gap}
+      ];
+      const placements=spaces.map(space=>({...space,
+        scale:Math.max(0,Math.min(1,(space.width-spacing)/imageWidth,(space.height-16)/imageHeight))
+      }));
+      // Keep the cards as large as possible. Prefer above when two sides fit equally well.
+      const {side,scale:factor}=placements.reduce((best,placement)=>placement.scale>best.scale?placement:best);
+      const groupWidth=imageWidth*factor+spacing,groupHeight=imageHeight*factor+16;
       images.forEach((img,index)=>{
-        img.style.height=(img.classList.contains('map-hover-virtue')?200:300)*factor+'px';
+        img.style.height=heights[index]*factor+'px';
         img.style.width=widths[index]*factor+'px';
       });
-      const groupWidth=widths.reduce((sum,value)=>sum+value,0)*factor+spacing;
-      details.style.left=Math.max(inset,Math.min(center-groupWidth/2,innerWidth-inset-groupWidth))-parseFloat(preview.style.left)+'px';
+      const centeredLeft=Math.max(inset,Math.min(left+(width-groupWidth)/2,innerWidth-inset-groupWidth))-left;
+      const centeredTop=Math.max(inset,Math.min(top+(height-groupHeight)/2,innerHeight-inset-groupHeight))-top;
+      details.style.left=({left:-groupWidth-gap,right:width+gap}[side]??centeredLeft)+'px';
+      details.style.top=({above:-groupHeight-gap,below:height+gap}[side]??centeredTop)+'px';
     };
-    above=Math.min(300,innerHeight-height-gap-inset*2-16)+16+gap;
     for (const img of images) img.addEventListener('load',()=>{if (preview.isConnected) fitLineup();});
   } else {
     art.append(image.cloneNode(false));
@@ -1285,8 +1302,6 @@ function openMapPreview(control) {
     if (control.classList.contains('used')) preview.classList.add('used');
   }
   preview.append(art);
-  const left=Math.max(inset,Math.min(center-width/2,innerWidth-inset-width));
-  const top=Math.max(inset+above,Math.min(anchor.top+(anchor.height-height)/2,innerHeight-inset-height));
   Object.assign(preview.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
   const help=preview.querySelector('.hover-card-help');
   if (help) help.style.left=Math.max(inset,Math.min(center-120,innerWidth-248))-left+'px';
