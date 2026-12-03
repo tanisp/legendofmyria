@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v18.8', kind:'minor', tags:['visual','ux'], notes:['Hero selection shows the full-width portrait, each player’s difficulty modifiers, and separate Ability and Energy rows for the starter deck.','Second Heroic Energy has a single row of choices. The Upgrades submenu shows each card’s progression and dims tiers below the starting tier.','The setup toolbar shows the version and Choose Your Hero, with the shared decks on the right.']},
   {version:'Beta v18.7', kind:'minor', tags:['tools','visual','ux'], notes:['Hex previews appear on the route-selection map only.','Combat hero tabs put the portrait, hero details, hand count, and Energy count in one hero-colored frame.','Debug has a Previous Phase button that restores the run to the point just before the phase changed.']},
   {version:'Beta v18.6', kind:'minor', tags:['visual','ux'], notes:['Combat hero tabs show hand and Energy counts in separate grey and green badges, with the card back and Energy gem to the left of the numbers.','Player Reference uses the same spacing as the other top-bar icons. The map uses a hexagon, and a grey badge shows the run time next to a clock. The Ping and Decks shortcuts still work with their top-bar buttons removed.']},
   {version:'Beta v18.5', kind:'minor', tags:['visual'], notes:['Top-bar menus now share the dark submenu surface, outline, and header divider. The combat dashboard button is labeled In-Play.','End Hero Turn displays just its label. The Proceed shortcut still works.']},

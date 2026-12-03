@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.7';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.8';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -332,18 +332,26 @@ function lobbyRoster(room) {
   </div>`;
 }
 
-function setupFaces(heading, rows, style, energy = false) {
-  return `<section class="setup-faces ${style}"><h3>${heading}</h3>
-    ${rows.map(faces=>`<div class="setup-face-row">
-      ${faces.map((item,index)=>artButton(item,'card-face',{
-        label:`${item.name}${energy?(index===0?' · Base':' · Upgraded'):''}`
-      })).join('')}</div>`).join('')}</section>`;
-}
+const setupHeroics = entry => [entry.id,...(playerCount<=2&&entry.mentor?[entry.mentor]:[])];
 
-function coreUpgradePath(start) {
-  const faces=[];
-  for (let id=start; id; id=describeCard({id}).next) faces.push(abilityArt(id));
-  return faces;
+function setupUpgrades(entry) {
+  const core=startingLoadout(entry,playerCount).core.map(start=>{
+    const first=start.replace(/\d+$/,'1');
+    const faces=[];
+    let available=false;
+    for (let id=first; id; id=describeCard({id}).next) {
+      if (id===start) available=true;
+      const item=abilityArt(id);
+      faces.push(artButton(item,'card-face',available?{}:{
+        faceCss:'setup-unused-card',label:`${item.name} · Below starting tier`
+      }));
+    }
+    return [cards[first].name.replace(/ I$/,''),faces];
+  });
+  const energy=setupHeroics(entry).map(id=>[heroes[id].energyName,[false,true].map(upgraded=>
+    artButton(energyArt(id,upgraded),'card-face',{label:`${heroes[id].energyName} · ${upgraded?'Upgraded':'Base'}`}))]);
+  return [...core,...energy].map(([name,faces])=>`<section class="run-deck-group setup-upgrade-path">
+    <h3>${escape(name)}</h3><div class="setup-upgrade-cards">${faces.join('')}</div></section>`).join('');
 }
 
 function mentorChoices(seat) {
@@ -466,68 +474,70 @@ function setupScreen() {
   const entry = setup[setupSeat];
   const hero = entry && heroes[entry.id];
   const mentor = entry?.mentor && heroes[entry.mentor];
-  const core = entry?startingLoadout(entry,playerCount).core:[];
+  const loadout = entry && startingLoadout(entry,playerCount);
+  const [[,normalRules],...difficultyModifiers]=difficultyRules;
   const lobby=online.room;
   const confirmed=lobby?.players[lobby.seat]?.confirmed;
   const canBegin=lobby?.seat===0&&lobby.players.every(player=>player.confirmed);
   const incomplete = setup.findIndex(choice=>!choice || playerCount<=2&&!choice.mentor);
   return `<main class="shell setup ${lobby?'lobby-setup':''}">
-    <div class="setup-heading">${heading(lobby?'Online Lobby':playerCount===1?'Choose your hero':`Choose Player ${setupSeat+1}’s hero`)}
-      ${playerCount>1&&!online.room?`<div class="local-seats" role="group" aria-label="Players">${setup.map((choice,index)=>button(
+    ${playerCount>1&&!lobby?`<div class="local-seats" role="group" aria-label="Players">${setup.map((choice,index)=>button(
         escape(choice?heroes[choice.id].name:`Player ${index+1}`),'setup-seat',{
           value:index,pressed:index===setupSeat,label:`Player ${index+1}${choice?' · '+heroes[choice.id].name:''}`
         })).join('')}</div>`:''}
-      ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed})}</div>
     ${lobby?lobbyRoster(lobby):''}
     <div class="hero-line" aria-label="Eight heroes">${Object.entries(heroes).map(([id,profile])=>
       button(`${heroPortrait(id)}<strong>${profile.name}</strong>`,
         'hero',{value:id,pressed:entry?.id===id,css:'hero-tile',
           disabled:confirmed||setup.some((choice,seat)=>seat!==setupSeat&&choice?.id===id),label:`Choose ${profile.name}`})
     ).join('')}</div>
-    ${hero?`<div class="hero-preview ${playerCount>2?'single-heroic':''}">
-      <div class="hero-loadout">
+    ${hero?`<div class="hero-preview">
+      <div class="hero-loadout setup-frame submenu-surface" data-setup-section="${entry.id}:profile">
         <section class="hero-profile">
           ${heroPortrait(entry.id)}
           <h2>${hero.name}</h2>
         </section>
         <div class="hero-settings">
-          <fieldset class="difficulty-options"><legend>Difficulty</legend>
-            ${difficultyRules.map(([name,text])=>{
+          <div class="difficulty-option ${entry.modifiers.length?'':'selected'}">
+            <strong>Normal</strong><p>${normalRules}</p>
+          </div>
+          <fieldset class="difficulty-modifiers" aria-describedby="difficulty-modifiers-help">
+            <legend>Difficulty Modifiers</legend>
+            <p id="difficulty-modifiers-help" class="sub">You may choose any number of these to make the game harder. These modifiers are individual.</p>
+            ${difficultyModifiers.map(([name,text])=>{
               const modifier=name.toLowerCase();
-              const normal=modifier==='normal';
-              const selected=normal?!entry.modifiers.length:entry.modifiers.includes(modifier);
+              const selected=entry.modifiers.includes(modifier);
               return `<div class="difficulty-option ${selected?'selected':''}">
-                ${normal?`<strong>Normal</strong>`:`<label>
+                <label>
                   <input type="checkbox" data-field="modifier" data-index="${setupSeat}" value="${modifier}"
                     aria-describedby="difficulty-${modifier}" ${selected?'checked':''} ${confirmed?'disabled':''}>
                   <strong>${name}</strong>
-                </label>`}
+                </label>
                 <p id="difficulty-${modifier}">${text}</p>
               </div>`;
             }).join('')}
           </fieldset>
         </div>
       </div>
-      <div class="hero-loadout-faces">
-        ${setupFaces('Core Cards & Upgrades',core.map(coreUpgradePath),'core-faces')}
-        ${setupFaces('Heroic Energy',[[energyArt(entry.id),energyArt(entry.id,true)]],'hero-energy-faces',true)}
-      </div>
-      ${playerCount<=2?`<section class="setup-faces mentor-picker" aria-labelledby="mentor-title">
-        <h3 id="mentor-title">Second Heroic Energy</h3>
-        <div class="setup-face-row mentor-faces">
+      <section class="setup-frame submenu-surface starter-deck" data-setup-section="${entry.id}:deck" aria-labelledby="starter-deck-title" style="--starter-card-count:${loadout.deck.length}">
+        <h2 id="starter-deck-title" tabindex="-1">Starter Deck</h2>
+        ${deckSections(loadout,setupHeroics(entry).map(id=>({id})),'starter')}
+      </section>
+      ${playerCount<=2?`<section class="setup-frame submenu-surface mentor-picker" aria-labelledby="mentor-title">
+        <h2 id="mentor-title">Second Heroic Energy</h2>
+        <p class="sub">In 1- and 2-player games, choose a second Heroic Energy to gain its Heroic Passive.</p>
+        <div class="mentor-faces" data-combat-scroll="setup-mentor">
           ${mentorChoices(setupSeat).map(id=>artButton(energyArt(id),'choose-mentor',{
             value:id,pressed:entry.mentor===id,disabled:confirmed,css:'mentor-card',label:`Choose ${heroes[id].name} Heroic Energy`
           })).join('')}
-          ${mentor?`<div class="mentor-upgrade"><small>Upgraded</small>${artButton(energyArt(entry.mentor,true),'card-face',{
-            label:`${mentor.name} Heroic Energy · Upgraded`
-          })}</div>`:''}
         </div>
       </section>`:''}
-    </div>`:'<div></div>'}
-    <div class="setup-footer">${button(lobby?'Main Menu':'Back',lobby?'menu':'choose-players',{css:'quiet'})}
+    </div>`:''}
+    <div class="setup-footer"><div class="setup-navigation">${button(lobby?'Main Menu':'Back',lobby?'menu':'choose-players',{css:'quiet'})}
+      ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed})}
       ${lobby?lobby.seat===0?button('Close Lobby','online-confirm-close',{css:'quiet'}):
         button('Leave Lobby','online-leave',{css:'quiet'}):''}
-      ${entry?button('Starting Decks','deck',{css:'quiet'}):''}
+      </div>${entry?button('Upgrades','upgrades',{css:'quiet'}):''}
       ${!lobby||lobby.seat===0?`<label class="setup-seed">Seed <input data-run-seed type="text"
         placeholder="Random" autocomplete="off" spellcheck="false" value="${escape(adventureSeed)}" aria-label="Adventure seed, 1 to 12 characters (optional)"></label>`:''}
       ${lobby?`${confirmed?button('Unready','online-unready',{css:'quiet'}):''}
@@ -652,6 +662,7 @@ function paintCombatTurn(turn) {
 }
 
 function top() {
+  const choosingHero=screen==='setup';
   const battle = screen==='run' ? state.combat : null;
   const visibleTurn=battle&&(combatTurnOnScreen()??pendingCombatMotion?.previousTurn??battle);
   const encounter = battle ? encounters[state.node.encounter] : null;
@@ -660,10 +671,10 @@ function top() {
   const formation = screen==='run'&&state.phase==='formation';
   const readOnly=spectating();
   const rewardContext = state?.node ? '' : 'Opening Draft';
-  return `<header class="top ${screen==='run'?'top-run':''}"><div class="top-inner">
+  return `<header class="top ${screen==='run'?'top-run':choosingHero?'top-setup':''}"><div class="top-inner">
     <div class="top-brand">
       ${button('<span class="brand-gem" aria-hidden="true">◆</span><span class="brand-name">Legend of Myria</span>', 'menu', {css:'brand',label:'Legend of Myria · Main Menu',tooltip:'Main Menu'})}
-      ${screen==='run'||screen==='stats'?versionButton(false,'Patch Notes'):''}
+      ${screen==='run'||screen==='stats'||choosingHero?versionButton(false,'Patch Notes'):''}
     </div>
     ${battle?`<div class="phase-title">
       <h1 tabindex="-1">${escape(encounter.name)}</h1>
@@ -674,7 +685,8 @@ function top() {
           : reward.picks[0].length===4?'Choose two top and two bottom pairs by clicking or dragging them to the center.':'Choose one pair from each row by clicking or dragging it to the center.'}</p></div>`:
       formation?'<span class="top-context">Starting Ranks</span>':
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
-      screen==='replay'?'<span class="top-context">Replay</span>':screen==='stats'?'':`<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
+      choosingHero?'<div class="phase-title"><h1 tabindex="-1">Choose Your Hero</h1></div>':
+      screen==='replay'?'<span class="top-context">Replay</span>':screen==='stats'?'':`<span class="top-context">${screen==='players' ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
     <div class="top-controls" data-combat-scroll="top-controls">
       ${readOnly?`<span class="teammate-view" role="status">Viewing ${escape(heroes[state.party[displayedHero()].id].name)} · Read only</span>`:['stats','replay'].includes(screen)?'':sharedDeckTrackers()}
       <div class="tools">
@@ -2077,7 +2089,7 @@ function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
   return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span></h4>
-        <div class="run-deck-cards">${faces.map(([item,key,upgrade])=>{
+        <div class="run-deck-cards"${prefix==='starter'?` data-combat-scroll="${prefix}-${id}"`:''}>${faces.map(([item,key,upgrade])=>{
           if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name});
           const result=task==='Improve'&&upgrade?'Upgrade to '+(key.startsWith('e-')?item.name+'+':upgrade.name):
             task==='Refine'?'Remove permanently':'Replace with the top Main Deck card';
@@ -2091,16 +2103,12 @@ function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
 }
 
 function deckGallery() {
-  const configuring = screen==='setup';
-  const index = configuring ? 0 : deckHero;
-  const hero = configuring ? setup[setupSeat] : state.party[index];
-  const loadout = configuring ? startingLoadout(hero,playerCount) : hero;
-  const heroic = configuring ? [hero.id,hero.mentor].filter(Boolean).map(id=>({id,upgraded:false})) : hero.heroic;
-  const size=Math.max(loadout.deck.length,loadout.energy.length+heroic.length);
+  const hero = state.party[deckHero];
+  const size=Math.max(hero.deck.length,hero.energy.length+hero.heroic.length);
   const markup=`<section class="run-deck">
-    ${!configuring&&!inRoom()&&state.party.length>1 ? `<div class="deck-switch" aria-label="Party heroes">${state.party.map((member,i)=>
-      button(heroes[member.id].name,'deck-hero',{value:i,pressed:index===i})).join('')}</div>` : `<h3>${heroes[hero.id].name}</h3>`}
-    ${deckSections(loadout,heroic,'deck',configuring?null:state.combat?.heroes[index].energy)}
+    ${!inRoom()&&state.party.length>1 ? `<div class="deck-switch" aria-label="Party heroes">${state.party.map((member,i)=>
+      button(heroes[member.id].name,'deck-hero',{value:i,pressed:deckHero===i})).join('')}</div>` : `<h3>${heroes[hero.id].name}</h3>`}
+    ${deckSections(hero,hero.heroic,'deck',state.combat?.heroes[deckHero].energy)}
   </section>`;
   return {size,markup};
 }
@@ -2121,7 +2129,7 @@ function closePanel() {
   if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
   if (action==='erase-run') root.querySelector('[data-act="erase-run"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
-  if (['map-view','deck','settings','debug','log','reference','intention-deck'].includes(action)) {
+  if (['map-view','deck','upgrades','settings','debug','log','reference','intention-deck'].includes(action)) {
     root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
   }
 }
@@ -2228,11 +2236,15 @@ function dialog() {
     body = debugPanel(state,debugView,escape,button,debugError,state.phase==='map'?availableNodes(state):[],
       inRoom()?online.room.previousPhaseAvailable:phaseHistory.length>0);
   } else if (panel === 'deck') {
-    title = screen==='setup'?'Starting Decks':'Party Decks';
+    title = 'Party Decks';
     const gallery=deckGallery();
     panelClass = 'large-dialog deck-panel sized-card-gallery';
     panelStyle = gallerySize(gallery.size);
     body = gallery.markup;
+  } else if (panel === 'upgrades') {
+    title = 'Upgrades';
+    panelClass = 'large-dialog setup-upgrades';
+    body = setupUpgrades(setup[setupSeat]);
   } else if (panel === 'intention-deck') {
     title = 'Intention Deck';
     const remaining=state.combat?.intentionDeck??[];
@@ -2268,8 +2280,8 @@ function dialog() {
     title = 'Replace the saved adventure?';
     body = `<p>Starting another run replaces your current save after party setup.</p>${button('Continue to Setup','new-confirm',{css:'primary',proceed:true})}`;
   }
-  const topBarMenu=['patch-notes','settings','reference','deck','shared-deck','map-view','log','debug'].includes(panel);
-  return `<dialog id="panel" class="${panelClass}${topBarMenu?' submenu-surface':''}"${panelStyle} aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
+  const useSubmenuSurface=['patch-notes','settings','reference','deck','upgrades','shared-deck','map-view','log','debug'].includes(panel);
+  return `<dialog id="panel" class="${panelClass}${useSubmenuSurface?' submenu-surface':''}"${panelStyle} aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
     ${panelActions}${button('Close','close',{css:'quiet'})}</div></div>
     ${panelClass?`<div class="large-dialog-body">${body}</div>`:body}</dialog>`;
 }
@@ -2408,6 +2420,8 @@ function render(options = {}) {
   previewOrigin = previewed = null;
   const scrolled = window.scrollY;
   const setupScroll = root.querySelector('main.setup')?.scrollTop ?? 0;
+  const setupSectionScroll = new Map([...root.querySelectorAll('[data-setup-section]')].map(section=>
+    [section.dataset.setupSection,section.scrollTop]));
   const oldDialogBody = root.querySelector('.large-dialog-body');
   logDockScroll = root.querySelector('.log-dock-body')?.scrollTop ?? logDockScroll;
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
@@ -2478,6 +2492,9 @@ function render(options = {}) {
   }
   const rewardDecks = root.querySelector('.reward-deck-list');
   if (rewardDecks) rewardDecks.scrollTop = rewardDeckScroll;
+  for (const section of root.querySelectorAll('[data-setup-section]')) {
+    section.scrollTop=setupSectionScroll.get(section.dataset.setupSection)??0;
+  }
   for (const [key,scroll] of stripScroll) {
     const strip = root.querySelector(`[data-combat-scroll="${key}"]`);
     if (strip) strip.scrollLeft = scroll;
@@ -4022,6 +4039,7 @@ root.addEventListener('click', event => {
       return;
     }
 
+    if (act==='upgrades') { panel=act; return render(); }
     if (act==='deck') {
       deckHero=activeHero;
       panel=act;
@@ -4436,6 +4454,11 @@ document.addEventListener('keydown',event=>{
   }
   if (!panel) {
     const action=Object.keys(menuKeybinds).find(action=>settings[menuKeybinds[action]].toLowerCase()===key);
+    if (action==='deck'&&screen==='setup') {
+      const heading=root.querySelector('#starter-deck-title');
+      if (heading) { event.preventDefault(); heading.focus(); }
+      return;
+    }
     if (action==='deck'&&screen==='run'&&!spectating()) {
       event.preventDefault();
       if (!event.repeat) {
