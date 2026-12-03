@@ -89,7 +89,7 @@ export function createEnemyRules(api) {
     const kind = defeated.kind;
     if (applies(state,'UWL2')) curse(state,'discard');
     if (applies(state,'MAL3')) {
-      state.combat.location.hp=0;
+      loseHP(state,state.combat.location,state.combat.location.hp);
       placeSummonedEnemy(state,kind,defeated.slot,5);
       log(state,'The Graveyard returned the defeated enemy at 5 HP.');
       visual(state, `The Graveyard returned ${enemies[kind].name} at 5 HP`, [actorArt(state,state.combat.location),enemyArt(kind)],'summon');

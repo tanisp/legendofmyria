@@ -4,7 +4,7 @@ import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v22.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
 import { createEffects } from './effect-runtime.js?v=v23';
-import { createEnemyRules } from './enemy-rules.js?v=v22.5';
+import { createEnemyRules } from './enemy-rules.js?v=v23.1';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v20';
@@ -693,6 +693,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0)
     actor.energyDeck=[];
     note(state,`${heroes[target.id].name} is exhausted.`);
   }
+  if (target.hp===0&&target.id==='location') combatMotion(state,'death',anchor,null,[actorArt(state,target)]);
   enemyRules.onDamage(state,target,real,fromAttack);
   return real;
 }
@@ -864,6 +865,9 @@ function startEffects(state,target,actor,isHero=false) {
     damage(state,target,poisonAmount+2*bleed,false,parts);
     if(bleed&&isHero)enemyRules.onHeroBleed(state);
     if(bleed)actor.tokens.bleed=Math.floor(bleed/2);
+    if (isHero&&bleed) {
+      combatMotion(state,'hero-token-update',null,null,[{hero:state.party.indexOf(target),before:{bleed}}]);
+    }
     if(bleed&&!isHero) {
       for (const [index,hero] of state.combat.heroes.entries()) {
         const source=hero.played.find(card=>card.id==='RV18');
@@ -897,6 +901,8 @@ function nextRound(state) {
     const actor=battle.heroes[index];
     actor.floating=0;actor.aggressive=0;actor.sustains=0;actor.brilliance=false;
     actor.healed=false;actor.discounts={};
+    const before=Object.fromEntries(['tough','keen'].filter(token=>actor.tokens[token]>0).map(token=>[token,actor.tokens[token]]));
+    if (Object.keys(before).length) combatMotion(state,'hero-token-update',null,null,[{hero:index,before}]);
     actor.tokens.tough=0;actor.tokens.keen=0;
     for(const card of actor.played)if(!card.done)card.ready=true;
     effects.start(state,{hero:index},actor.energy.flatMap((source,offset)=>source.ready?[]:[['ready',offset]]));

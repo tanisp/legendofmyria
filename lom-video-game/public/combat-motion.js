@@ -182,7 +182,7 @@ export function stopCombatMotion() {
   turnTimers.clear();
 }
 
-export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy) {
+export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onHeroTokens) {
   if (!layer?.isConnected) {
     layer=document.createElement('div');
     layer.className='combat-motion';
@@ -332,6 +332,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       endsAt=delay+260;
       continue;
     }
+    if (mode==='hero-token-update') {
+      const {before:tokens}=art[0];
+      const at=Object.hasOwn(tokens,'bleed')?Math.max(delay,endsAt):delay;
+      onHeroTokens?.(art[0],at);
+      continue;
+    }
     if (mode==='enemy-step') {
       serialEnemy=containedEnemySequence=true;
       if (enemyFocus?.from===from&&enemyFocus.action===art[0]?.label) continue;
@@ -424,7 +430,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         duration/2,delay+duration/2,'enemy-death',box.width,null,box.height);
       delay+=duration;
     } else if (mode==='death' && start) {
-      const artImage=start.anchor?.querySelector('.enemy-tray-art, .enemy-card-art');
+      const artImage=start.anchor?.querySelector('.enemy-tray-art, .enemy-card-art, .board-location > button > img');
       const item=artImage?{image:artImage.getAttribute('src')}:art[0];
       if (!item) continue;
       const defeated=after.get(from)?.anchor;

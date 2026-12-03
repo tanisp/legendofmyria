@@ -1416,6 +1416,8 @@ test('debug kill resolves defeat effects and forced wins use normal encounter co
   assert.equal(state.combat.enemies.find(foe=>foe.id===first.id).dead,true);
   const returned=state.combat.enemies.find(foe=>foe.id!==first.id&&foe.kind===first.kind&&foe.hp===5);
   assert.ok(returned);
+  const destruction=state.combat.motionEvents.find(event=>event.mode==='death'&&event.from==='target:location');
+  assert.ok(destruction&&destruction.id<state.combat.motionEvents.findLast(event=>event.mode==='summon').id);
   assert.equal(state.combat.motionEvents.findLast(event=>event.mode==='summon').to,'target:'+returned.id);
   state = dispatch(state,{type:'debug',hero:0,action:'kill-all'});
   assert.equal(state.phase,'rewards');
@@ -1501,6 +1503,10 @@ test('an adjacent occupied rank swaps heroes and spends only the moving hero’s
   state = move(state,0,1);
   assert.deepEqual(state.party.map(hero=>hero.rank),[1,0]);
   assert.equal(state.combat.heroes[0].tokens.move,0);
+  state.combat.location.hp=1;
+  state=play(state,'strike',{target:'location'});
+  assert.equal(state.combat.location.hp,0);
+  assert.ok(state.combat.motionEvents.some(event=>event.mode==='death'&&event.from==='target:location'));
   assert.throws(()=>move(state,1,1),/Gain a Move/);
 });
 
@@ -2010,6 +2016,7 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   assert.ok(after(serial).some(event=>event.mode==='check'&&event.art[0]?.image===faceURL(cards.TC04.face)));
   const scales={id:'TC10',key:state.nextKey++};
   state.combat.heroes[0].played.push(scales);
+  state.combat.heroes[0].tokens.tough=1;
   state.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
   const end=state.combat.motionSerial;
   state=resolveChoices(dispatch(state,{type:'end'}));
@@ -2018,6 +2025,9 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   assert.equal(strike.art[0].image,'/assets/intention/Front');
   assert.ok(after(end).some(event=>event.mode==='hp'&&event.from==='hero:0'&&event.art[0].impact?.id===strike.from));
   assert.ok(after(end).some(event=>event.mode==='card-trigger'&&event.from===`played:0:${scales.key}`));
+  const nextHero=after(end).find(event=>event.mode==='turn-banner'&&event.art[0].team==='hero');
+  const tough=after(end).find(event=>event.mode==='hero-token-update'&&event.art[0].before.tough===1);
+  assert.ok(tough&&tough.id>nextHero.id);
   assert.ok(after(end).some(event=>event.mode==='return-intention'&&event.to==='intention-deck'));
   assert.ok(after(end).some(event=>event.from==='played:0'&&event.to==='discard:0'));
 });

@@ -1035,6 +1035,7 @@ body:has(.combat-viewport) { overflow:hidden; }
   min-height:0; height:100%; aspect-ratio:2/3;
 }
 .battlefield .hand, .choice-cards, .resource-cards { container-type:size; }
+.spent-strip-spacer { flex:none; width:0; pointer-events:none; }
 .battlefield .card-stack, .resource-stack {
   width:clamp(clamp(var(--card-min-width),6vw,112px),min(70cqh,calc((100cqw + .35rem) / var(--strip-weight,1) - .35rem - 2px)),220px);
 }
@@ -2088,11 +2089,11 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   box-shadow:0 0 4px .5px color-mix(in srgb,var(--card-glow) 65%,transparent);
 }
 
-.hand-status .hand-focus-btn {
+.hand-status .hide-spent-btn {
   min-height:0; padding:0 .2rem; border:1px solid transparent;
   font:inherit; line-height:1.2; background:transparent; color:inherit;
 }
-.hand-status .hand-focus-btn:is(:hover,:focus-visible,[aria-pressed=true]) {
+.hand-status .hide-spent-btn:is(:hover,:focus-visible,[aria-pressed=true]) {
   border-color:var(--control-edge); background:var(--control-hover);
 }
 .energy-area[hidden] { display:none; }
