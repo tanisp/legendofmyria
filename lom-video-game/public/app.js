@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.1';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -1740,7 +1740,12 @@ function openMapPreview(control,{travel=false}={}) {
     if (lineup.length) {
       details=document.createElement('div');
       details.className='map-hover-lineup';
-      details.innerHTML=lineup.map(kind=>artImage(enemyArt(kind),'map-hover-enemy')).join('');
+      details.innerHTML=lineup.map(kind=>{
+        const face=enemyArt(kind);
+        const {tray,face:assetID}=enemies[kind];
+        if (tray) face.image=`/art/map-enemies/${assetID}.jpg`;
+        return artImage(face,'map-hover-enemy');
+      }).join('');
       preview.append(details);
     }
     const images=[...(details?.children??[])];
