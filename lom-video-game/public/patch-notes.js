@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.2', kind:'minor', tags:['ux'], notes:['The combat hand button shows the current hero’s name and still toggles Hide Spent.']},
   {version:'Beta v23.1', kind:'minor', tags:['bugfix','ux','visual'], notes:[
     'Destroyed Locations use the enemy death animation.',
     'Hero Tough and Keen stay visible through the Enemy Turn and clear during the next Hero Turn.',

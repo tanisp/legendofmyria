@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.1';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.2';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -2194,7 +2194,7 @@ function battlefield() {
     <section class="hand-area">
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
-          <div class="hand-status"><h2>${button('Hide Spent','hide-spent',{
+          <div class="hand-status"><h2>${button(escape(heroes[state.party[handIndex].id].name+'’s Hand'),'hide-spent',{
             css:'quiet hide-spent-btn',pressed:hideSpent,keyshortcuts:settings.handFocusKey,
             nativeTitle:`Hide or show sideways cards (${settings.handFocusKey})`
           })}</h2></div>
