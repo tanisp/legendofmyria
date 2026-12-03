@@ -383,6 +383,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const edited=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'reroll-rewards'}});
     assert.equal(edited.undoAvailable,true);
     assert.equal(edited.run.log[0],'Rerolled Rewards.');
+    assert.equal((await developer(devPath)).room.undoAvailable,true);
+    assert.equal((await guest(devPath)).room.undoAvailable,false);
     const undone=await devRoom(developer,'action',{command:{type:'undo'}});
     assert.equal(undone.undoAvailable,false);
     assert.equal(undone.run.log[0],'Opened the opening draft.');

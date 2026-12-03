@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v17.2', kind:'minor', tags:['bugfix','tools','visual','ux'], notes:['Developer Undo history for offline adventures now survives a page refresh.','Map previews center the hex and place the starting enemies and Virtue on opposite sides.']},
   {version:'Beta v17.1', kind:'minor', tags:['visual','ux'], notes:['Hovering a map hex lifts it above its original center. Enemy and Virtue cards use the surrounding space that keeps them fully visible and as large as possible.','The map intro keeps the current hero’s background and glides into the starting view after the campfire lands.']},
   {version:'Beta v17', kind:'major', tags:['feature','visual','ux','multiplayer'], notes:['The map assembles on first entry. Reachable routes flip open automatically. Hover a whole hex to see its enemies and Region Bonus, then click to travel. Online parties travel after everyone chooses the same path.','The campfire moves with the party, glows yellow while available and red after use, and explains Party Heal on hover. The map distinguishes skipped paths and completed fights.']},
   {version:'Beta v16.9', kind:'minor', tags:['ux','tools'], notes:['Patch Notes now classifies and tags every release. Historical builds follow the Major and Minor numbering rules, and old run versions link to their new labels.']},

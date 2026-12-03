@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v17.1';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v17.2';
 import { cardHoverHelp } from './card-hover-help.js?v=v166';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -34,15 +34,37 @@ function read(key, storage = 'localStorage') {
 }
 const offlineOwnerKey='myria-offline-owner';
 const legacySaveOwnerKey='myria-legacy-save-owner';
+const undoLimit=40;
+let undoHistory=[];
 let offlineOwner=read(offlineOwnerKey);
 const offlineSaveKey = owner => owner ? `${saveKey}:${owner}` : saveKey;
 function readOfflineSave(owner=offlineOwner) {
   const saved=read(offlineSaveKey(owner));
   if (saved?.version!==saveVersion) return null;
-  restoreBattleState(saved);
-  return saved;
+  const {undoHistory:history,...run}=saved;
+  restoreBattleState(run);
+  return {run,history:Array.isArray(history)?history.slice(-undoLimit).filter(snapshot=>
+    snapshot?.version===saveVersion&&snapshot.seed===run.seed&&snapshot.startedAt===run.startedAt&&
+    Number.isInteger(snapshot.revision)&&snapshot.revision<run.revision&&Array.isArray(snapshot.party)):[]};
 }
-let state = readOfflineSave();
+function restoreOfflineSave(saved=readOfflineSave()) {
+  undoHistory=saved?.history??[];
+  return saved?.run??null;
+}
+function writeOfflineSave(owner,run,history) {
+  const key=offlineSaveKey(owner);
+  // Save the run and the matching undo stack together. Keep the most recent steps if storage is tight.
+  for (let count=history.length;count>0;count=Math.floor(count/2)) {
+    try {
+      localStorage.setItem(key,JSON.stringify({...run,undoHistory:history.slice(-count)}));
+      return;
+    } catch (error) {
+      if (error.name!=='QuotaExceededError') throw error;
+    }
+  }
+  localStorage.setItem(key,JSON.stringify(run));
+}
+let state = restoreOfflineSave();
 const onlineQuery = new URLSearchParams(location.search);
 
 let accountMode='login';
@@ -149,7 +171,6 @@ let error = '';
 let toastMessage='', toastTimer, toastPinned=false;
 let debugError = '';
 const debugView = {tab:'piles',hero:0,zone:'deck',target:'hero',token:'bleed',filter:''};
-const undoHistory = [];
 let saveIssue = false;
 let popupEvent = null;
 const visualQueue = [];
@@ -1233,12 +1254,13 @@ function openMapPreview(control) {
   const anchor=control.getBoundingClientRect();
   const inset=8,gap=10;
   const isHex=control.dataset.mapPreview==='hex';
-  const scale=Math.min(1.5,(innerWidth-2*inset)/anchor.width,(innerHeight*.48)/anchor.height);
+  const screenWidth=document.documentElement.clientWidth,screenHeight=document.documentElement.clientHeight;
+  const scale=Math.min(1.5,(screenWidth-2*inset)/anchor.width,(screenHeight*.48)/anchor.height);
   if (!(anchor.width>0&&anchor.height>0&&scale>0)) return;
   const width=anchor.width*scale,height=anchor.height*scale;
   const center=anchor.left+anchor.width/2,middle=anchor.top+anchor.height/2;
-  const left=Math.max(inset,Math.min(center-width/2,innerWidth-inset-width));
-  const top=Math.max(inset,Math.min(middle-(isHex?height:height/2),innerHeight-inset-height));
+  const left=isHex?(screenWidth-width)/2:Math.max(inset,Math.min(center-width/2,screenWidth-inset-width));
+  const top=isHex?(screenHeight-height)/2:Math.max(inset,Math.min(middle-height/2,screenHeight-inset-height));
   const preview=document.createElement('div');
   preview.className='map-hover-preview map-hover-'+control.dataset.mapPreview;
   preview.popover='manual';
@@ -1254,42 +1276,47 @@ function openMapPreview(control) {
     art.append(control.querySelector('.map-face-front').cloneNode(true));
     const cross=control.querySelector('.map-cleared-mark');
     if (cross) art.append(cross.cloneNode(true));
-    const details=document.createElement('div');
-    details.className='map-hover-lineup';
-    details.innerHTML=lineup.map(kind=>artImage(enemyArt(kind),'map-hover-enemy')).join('')+
-      (bonus?artImage(virtueArt(bonus),'map-hover-virtue'):'');
-    const ratios=[...lineup.map(kind=>enemies[kind].large?1425/938:5/7),...(bonus?[1]:[])];
-    const images=[...details.querySelectorAll('img')];
-    const heights=[...lineup.map(()=>300),...(bonus?[200]:[])];
-    if (images.length) preview.append(details);
-    fitLineup=()=>{
-      if (!images.length) return;
-      const widths=images.map((img,index)=>(img.naturalHeight?img.naturalWidth/img.naturalHeight:ratios[index])*heights[index]);
-      const imageWidth=widths.reduce((sum,value)=>sum+value,0),imageHeight=Math.max(...heights);
-      const spacing=(images.length-1)*6+16;
-      const screenWidth=innerWidth-2*inset,screenHeight=innerHeight-2*inset;
-      const spaces=[
-        {side:'above',width:screenWidth,height:top-gap-inset},
-        {side:'right',width:innerWidth-inset-left-width-gap,height:screenHeight},
-        {side:'left',width:left-gap-inset,height:screenHeight},
-        {side:'below',width:screenWidth,height:innerHeight-inset-top-height-gap}
-      ];
-      const placements=spaces.map(space=>({...space,
-        scale:Math.max(0,Math.min(1,(space.width-spacing)/imageWidth,(space.height-16)/imageHeight))
-      }));
-      // Keep the cards as large as possible. Prefer above when two sides fit equally well.
-      const {side,scale:factor}=placements.reduce((best,placement)=>placement.scale>best.scale?placement:best);
-      const groupWidth=imageWidth*factor+spacing,groupHeight=imageHeight*factor+16;
-      images.forEach((img,index)=>{
-        img.style.height=heights[index]*factor+'px';
-        img.style.width=widths[index]*factor+'px';
-      });
-      const centeredLeft=Math.max(inset,Math.min(left+(width-groupWidth)/2,innerWidth-inset-groupWidth))-left;
-      const centeredTop=Math.max(inset,Math.min(top+(height-groupHeight)/2,innerHeight-inset-groupHeight))-top;
-      details.style.left=({left:-groupWidth-gap,right:width+gap}[side]??centeredLeft)+'px';
-      details.style.top=({above:-groupHeight-gap,below:height+gap}[side]??centeredTop)+'px';
-    };
-    for (const img of images) img.addEventListener('load',()=>{if (preview.isConnected) fitLineup();});
+    const vertical=screenWidth<screenHeight;
+    preview.classList.toggle('map-hover-vertical',vertical);
+    const availableWidth=vertical?screenWidth-2*inset:left-inset-gap;
+    const availableHeight=vertical?top-inset-gap:screenHeight-2*inset;
+    if (bonus) {
+      const size=Math.max(0,Math.min(200,availableWidth,availableHeight));
+      preview.insertAdjacentHTML('beforeend',artImage(virtueArt(bonus),'map-hover-virtue'));
+      preview.querySelector('.map-hover-virtue').style.width=size+'px';
+    }
+    if (lineup.length) {
+      const details=document.createElement('div');
+      details.className='map-hover-lineup';
+      details.innerHTML=lineup.map(kind=>artImage(enemyArt(kind),'map-hover-enemy')).join('');
+      preview.append(details);
+      const images=[...details.children];
+      fitLineup=()=>{
+        const widths=images.map((img,index)=>300*(img.naturalHeight?img.naturalWidth/img.naturalHeight:
+          enemies[lineup[index]].large?1425/938:5/7));
+        const spacing=6;
+        let best={scale:0,width:0};
+        // Compare row lengths so large cards can stack while keeping every card the same height.
+        for (let columns=images.length;columns>=1;columns--) {
+          const rows=Math.ceil(images.length/columns);
+          const rowWidths=[],gaps=[];
+          for (let i=0;i<widths.length;i+=columns) {
+            const row=widths.slice(i,i+columns);
+            rowWidths.push(row.reduce((sum,value)=>sum+value,0));
+            gaps.push((row.length-1)*spacing);
+          }
+          const scale=Math.max(0,Math.min(1,(availableHeight-(rows-1)*spacing)/(rows*300),
+            ...rowWidths.map((rowWidth,i)=>(availableWidth-gaps[i])/rowWidth)));
+          if (scale>best.scale) best={scale,width:Math.max(...rowWidths.map((rowWidth,i)=>rowWidth*scale+gaps[i]))};
+        }
+        details.style.width=Math.ceil(best.width)+'px';
+        images.forEach((img,index)=>{
+          img.style.width=widths[index]*best.scale+'px';
+          img.style.height=300*best.scale+'px';
+        });
+      };
+      for (const img of images) img.addEventListener('load',()=>{if (preview.isConnected) fitLineup();});
+    }
   } else {
     art.append(image.cloneNode(false));
     art.firstElementChild.removeAttribute('data-map-preview');
@@ -1319,8 +1346,9 @@ function openMapPreview(control) {
     const x=center-left-width/2,y=anchor.top+anchor.height/2-top-height/2;
     animateMotion(art,[{transform:`translate(${x}px,${y}px) scale(${1/scale})`},{transform:'none'}],
       {duration:160,easing:'ease-out'});
-    animateMotion(preview.querySelector('.map-hover-lineup,.hover-card-help'),[{opacity:0},{opacity:1}],
-      {duration:150,delay:150,fill:'backwards'});
+    for (const detail of preview.querySelectorAll('.map-hover-lineup,.map-hover-virtue,.hover-card-help')) {
+      animateMotion(detail,[{opacity:0},{opacity:1}],{duration:150,delay:150,fill:'backwards'});
+    }
   }
 }
 
@@ -2600,7 +2628,7 @@ function persist() {
     return;
   }
   try {
-    localStorage.setItem(offlineSaveKey(offlineOwner), JSON.stringify(state));
+    writeOfflineSave(offlineOwner,state,undoHistory);
     if (terminalRun(state)) recordOfflineRun(state);
     saveIssue = false;
   }
@@ -3688,8 +3716,9 @@ function apply(command) {
   if (command.type==='cancel-card') {
     while (undoHistory.at(-1)?.revision>=previous.cardCheckpoint.revision) undoHistory.pop();
   } else if (canDevelop()) {
-    undoHistory.push(previous);
-    if (undoHistory.length>40) undoHistory.shift();
+    const {replay,...snapshot}=previous;
+    undoHistory.push(snapshot);
+    if (undoHistory.length>undoLimit) undoHistory.shift();
   }
   presentEvents(previous,before!==state.phase||jumping||command.type==='cancel-card');
   if (before!==state.phase||previous.combat?.round!==state.combat?.round||jumping) {
@@ -4632,7 +4661,7 @@ function leaveRoomView() {
   delete online.room;
   spectatedHero=null;
   clearTimeout(roomPollTimer);
-  state=readOfflineSave();
+  state=restoreOfflineSave();
   const url=new URL(location.href);
   url.searchParams.delete('room');
   history.replaceState(null,'',url);
@@ -4649,11 +4678,11 @@ function setOfflineAccount(user) {
   try {
     localStorage.setItem(offlineOwnerKey,JSON.stringify(owner));
     if (adopt) {
-      localStorage.setItem(offlineSaveKey(owner),JSON.stringify(legacy));
+      writeOfflineSave(owner,legacy.run,legacy.history);
       localStorage.setItem(legacySaveOwnerKey,JSON.stringify(owner));
     }
   } catch {}
-  if (!inRoom()) state=readOfflineSave()??(adopt?legacy:null);
+  if (!inRoom()) state=restoreOfflineSave(readOfflineSave()??(adopt?legacy:null));
   if (viewingOfflineRun&&(!adopt||!state)) { screen='menu'; panel=null; }
 }
 
