@@ -378,6 +378,34 @@ test('Lightbringer’s Zeal only asks when several living heroes in range need h
   assert.deepEqual(healed.party.map(hero=>hero.hp),[9,9,7]);
 });
 
+test('optional turn-start auto-activation spends only relics without an activation effect',()=>{
+  const map=draft(createRun(solo,242));
+  const node=map.route[0][0];
+  node.encounter='thetwins';
+  node.location='BGL2';
+  map.party[0].energy=['R001','R010'];
+  const travel={type:'travel',id:node.id};
+  const manual=dispatch(map,travel).combat.heroes[0];
+  assert.equal(manual.floating,0);
+  assert.ok(manual.energy.every(source=>source.ready));
+
+  const options={autoActivateRelics:[true]};
+  const fight=dispatch(map,travel,options);
+  const check=run=>{
+    const actor=run.combat.heroes[0];
+    assert.equal(actor.floating,1);
+    assert.deepEqual(actor.energy.filter(source=>!source.ready).map(source=>source.id),['R001']);
+    assert.ok(heroTurnOpen(run));
+  };
+  check(fight);
+  fight.combat.heroes[0].energyDeck=['basic'];
+  for (const foe of fight.combat.enemies) foe.intentions=[];
+  const next=dispatch(fight,{type:'end',endPlans:{0:{reaver:null}}},options);
+  check(next);
+  assert.equal(next.combat.heroes[0].focus,1);
+  assert.ok(next.combat.heroes[0].energy.find(source=>source.id==='basic').ready);
+});
+
 test('Unleashed Spirits are legal targets and receive on-hit tokens without taking damage',()=>{
   let state=encounterFixture('cessariospiritwarden','UWL1');
   const spirit=state.combat.enemies.find(foe=>foe.kind==='UW03'&&foe.slot===0);

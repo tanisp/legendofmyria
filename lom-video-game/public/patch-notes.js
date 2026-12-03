@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v22.10', kind:'minor', tags:['feature','ux'], notes:['Settings can auto-activate ready relics without a “When Activated” effect at the start of each Hero Turn.']},
   {version:'Beta v22.9', kind:'minor', tags:['rules','balance','bugfix','ux'], notes:['Lightbringer’s Zeal now heals at the start of the Hero Turn. Both sides show the new timing.','Unleashed Spirits can be targeted, hit, and gain tokens without taking damage.','Adjacent and consecutive effects prioritize enemies with HP, Locations with HP, enemies without HP, then Locations without HP.','Required hand choices resolve automatically when only one card remains.']},
   {version:'Beta v22.8', kind:'minor', tags:['bugfix','visual'], notes:['The damage breakdown opens above the battlefield and Move controls.']},
   {version:'Beta v22.7', kind:'minor', tags:['rules','bugfix'], notes:['When a Location is the starting target, consecutive effects include enemies in its rank first. An empty rank leaves the Location as the only target.']},

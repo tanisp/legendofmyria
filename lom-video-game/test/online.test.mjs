@@ -350,11 +350,19 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     transition.concurrentChoices=true;
     transition.party[1].hp=0;
     transition.combat.heroes[0].draw=[];
+    for (const actor of transition.combat.heroes) {
+      actor.energy.push({key:transition.nextKey++,id:'R001',type:'relic',ready:false});
+    }
     for (const foe of transition.combat.enemies) foe.intentions=[];
     const transitionStorage=JSON.parse(await readFile(storage,'utf8'));
     Object.assign(transitionStorage.rooms[room.id],{run:transition,ready:[],readyChoices:{},actionQueue:[],selectionPlans:{}});
     await writeFile(storage,JSON.stringify(transitionStorage));
     service=createOnlineService({directory,developers:'test-dev'});
+    await outsider(path+'/relic-preference',{enabled:true},403);
+    await guest(path+'/relic-preference',{enabled:'true'},400);
+    await guest(path+'/relic-preference',{enabled:true},204);
+    assert.equal((await guest(path)).room.autoActivateRelics,true);
+    assert.equal((await host(path)).room.autoActivateRelics,false);
     await act(host,{type:'end'});
     const duringRED=await act(guest,{type:'end'});
     assert.equal(duringRED.run.combat.prompt.label,'Choose an Energy card to lose');
@@ -366,6 +374,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await act(guest,{type:'choose-effect',option:0});
     const newTurn=(await host(path)).room;
     assert.equal(newTurn.run.combat.turnTransition,undefined);
+    assert.equal(newTurn.run.combat.heroes[0].energy.find(source=>source.id==='R001').ready,true);
+    assert.equal(newTurn.run.combat.heroes[1].energy.find(source=>source.id==='R001').ready,false);
     assert.equal(newTurn.run.combat.prompt.source,'Tidecaller’s Ease');
     assert.deepEqual(newTurn.stack,{active:null,queued:[]});
     const queued=await act(host,{type:'choose-effect',plan:newTurn.run.combat.planId,option:0});

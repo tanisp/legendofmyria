@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.9';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.10';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v21';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v22.9';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v22.10';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -112,7 +112,7 @@ const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY123456
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,...preferences} = savedSettings;
 const hoverGrowthOptions=[25,50,75,100,150,200];
-let settings = { scale:100, previewHelp:true, slowMode:false, motion:true, combatPilesRight:false,
+let settings = { scale:100, previewHelp:true, slowMode:false, motion:true, combatPilesRight:false, autoActivateRelics:false,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
 if (!hoverGrowthOptions.includes(settings.hoverPreviewGrowth)) settings.hoverPreviewGrowth=100;
 const adjustedHoverSize=(base,standard)=>standard<=base?standard:
@@ -2637,6 +2637,8 @@ function dialog() {
       <label class="setting">Slow Mode <input type="checkbox" data-setting="slowMode" ${settings.slowMode?'checked':''}></label>
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
       <label class="setting">Pile buttons beside End Turn <input type="checkbox" data-setting="combatPilesRight" ${settings.combatPilesRight?'checked':''}></label>
+      <label class="setting"><span>Auto-activate relics at turn start<br><small class="sub">Relics without a “When Activated” effect</small></span>
+        <input type="checkbox" data-setting="autoActivateRelics" ${settings.autoActivateRelics?'checked':''}></label>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
         ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Focus Hand'],
@@ -4408,7 +4410,8 @@ function apply(command) {
   }
   const rewinding=command.type==='debug'&&command.action==='previous-phase';
   const phaseCheckpoint=rewinding?phaseHistory.at(-1):undefined;
-  state = dispatch(previous,command,{allowDebug:canDevelop(),phaseCheckpoint});
+  const autoActivateRelics=previous.party.map(()=>settings.autoActivateRelics===true);
+  state = dispatch(previous,command,{allowDebug:canDevelop(),phaseCheckpoint,autoActivateRelics});
   if (voting||before!==state.phase||state.combat?.prompt||previous.combat?.round!==state.combat?.round||
       ['formation-move','campfire','debug'].includes(command.type)) localVotes={ready:[],travel:null};
   else if (command.type==='pick') localVotes.ready=unchangedRewardVotes(localVotes.ready,previous,state);
@@ -5399,7 +5402,9 @@ root.addEventListener('change', event => {
     const key = control.dataset.setting;
     settings[key] = control.type==='checkbox' ? control.checked : Number(control.value);
     persistSettings();
+    if (key==='autoActivateRelics'&&online.room) syncRelicPreference(online.room.id);
     render();
+    if (key==='autoActivateRelics') root.querySelector('[data-setting="autoActivateRelics"]')?.focus({preventScroll:true});
   }
 });
 root.addEventListener('cancel', event => {
@@ -5500,6 +5505,17 @@ function setOfflineAccount(user) {
 
 const onlineClockKey=room=>`myria-clock-${room.id}${room.run?.startedAt?`:${room.run.startedAt}`:''}`;
 
+function syncRelicPreference(id) {
+  const enabled=settings.autoActivateRelics===true;
+  gameRequests=gameRequests.then(async()=>{
+    if (online.room?.id===id) await onlineRequest(`rooms/${id}/relic-preference`,{enabled});
+  }).catch(problem=>{
+    if (online.room?.id!==id) return;
+    error='Could not update auto-activation for this room. '+problem.message;
+    paintErrorToast();
+  });
+}
+
 function receiveRoom(snapshot,{force=false}={}) {
   const previousUser=online.user;
   setOfflineAccount(snapshot.user);
@@ -5522,6 +5538,7 @@ function receiveRoom(snapshot,{force=false}={}) {
   if (old?.id!==room.id||phase!==room.run?.phase||old?.run?.depth!==room.run?.depth||
       old?.run?.reward?.locked!==room.run?.reward?.locked) setSharedHover(null,null);
   online.room=room;
+  if (old?.id!==room.id&&room.autoActivateRelics!==(settings.autoActivateRelics===true)) syncRelicPreference(room.id);
   online.invite='';
   const url=new URL(location.href);
   url.searchParams.delete('host');

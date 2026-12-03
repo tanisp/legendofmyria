@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v22.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v22.9';
+import { createEffects } from './effect-runtime.js?v=v22.10';
 import { createEnemyRules } from './enemy-rules.js?v=v22.5';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -71,6 +71,7 @@ const copies = (items, count) => Array.from({ length: count }, () => items).flat
 const choice = (items, index) => Number.isInteger(index) && index >= 0 && index < items.length;
 const require = (ok, message) => { if (!ok) throw new Error(message); };
 const forecasts = new WeakMap();
+const autoRelicPreferences = new WeakMap();
 const forecastBoundary = Symbol('forecast boundary');
 const hitChance = (blind,stealth) => blind&&stealth ? .16 : blind||stealth ? .5 : 1;
 
@@ -918,6 +919,16 @@ function heroTurnStart(state) {
   if (!finishIfNeeded(state)) effects.start(state,{hero:0},[['hero-turn-open']]);
 }
 
+function openHeroTurn(state) {
+  const preferences=autoRelicPreferences.get(state);
+  state.combat.heroes.forEach((actor,index)=>{
+    if (!preferences?.[index]) return;
+    const sources=actor.energy.filter(source=>source.type==='relic'&&canBatchActivate(source));
+    activateBatch(state,index,sources);
+  });
+  delete state.combat.turnTransition;
+}
+
 function modifiedAttack(power,strong,weak) {
   return strong ? power*2 : weak ? Math.floor(power/2) : power;
 }
@@ -1372,6 +1383,13 @@ function activate(state,index,source,automatic=false,prepaid=false) {
     }
   } else if (!automatic||relic?.activate) announce();
 }
+
+function activateBatch(state,index,sources) {
+  if (!sources.length) return;
+  for (const source of sources) activate(state,index,source,true);
+  visual(state,`${heroes[state.party[index].id].name} activated ${sources.length} Energy`,
+    sources.map(source=>energyArt(source.id,source.upgraded)),'action','hero:'+index);
+}
 function checkCardPlay(state,{hero:index,key,target,x},payment) {
   require(choice(state.party,index),'Choose a hero.');
   const actor=state.combat.heroes[index];
@@ -1516,7 +1534,7 @@ function previewPush(state,target,count,source) {
   return true;
 }
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
-  finishIfNeeded,pushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,
+  finishIfNeeded,pushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
   commitPlay,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});
 
@@ -1587,9 +1605,7 @@ function runCombatAction(state, command, payment) {
     }else if(command.type==='activate-energy'){
       const sources=actor.energy.filter(canBatchActivate);
       require(sources.length,'No ready Energy without an activation effect.');
-      for(const source of sources) activate(state,index,source,true);
-      visual(state,`${heroes[state.party[index].id].name} activated ${sources.length} Energy`,
-        sources.map(source=>energyArt(source.id,source.upgraded)),'action','hero:'+index);
+      activateBatch(state,index,sources);
     }else if(command.type==='lose-relic')useRelicLoss(state,index,command.index);
     else if(command.type==='enhancement')activateAbility(state,index,command.key);
     else if(command.type==='downgrade'){
@@ -1751,7 +1767,7 @@ export function readinessVote(votes, command, seat) {
   return {travel,ready:ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat]};
 }
 
-export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint}={}) {
+export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint,autoActivateRelics}={}) {
   if (command.type==='debug'&&command.action==='previous-phase') {
     require(allowDebug,'Debug commands require developer access.');
     require(phaseCheckpoint,'There is no previous phase to restore.');
@@ -1774,6 +1790,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
   }
   const gameplay = withoutReplay(previous);
   const state = structuredClone(gameplay);
+  if (autoActivateRelics) autoRelicPreferences.set(state,autoActivateRelics);
   if (!state.combat?.prompt?.cancelable) delete state.cardCheckpoint;
   if (elapsedMs!==undefined) state.elapsedMs=elapsedMs;
   restoreBattleState(state);
