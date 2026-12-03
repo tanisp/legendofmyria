@@ -574,6 +574,9 @@ dialog::backdrop { background:#080a10b3; }
 .enemy-face { display:block; width:100%; height:64%; border-radius:4px; }
 .enemy-face img { height:100%; object-fit:contain; }
 .enemy-face:hover, .board-location button:hover { filter:brightness(1.12); }
+.enemy-piece:not(.piece-targetable,.board-forecast-target) .enemy-face:is(:hover,:focus-visible) {
+  outline:2px solid var(--accent-light); outline-offset:-2px;
+}
 .board-enemy-hud { display:flex; flex-direction:column; gap:2px; }
 .board-enemy-hud .health { margin:0; min-width:0; }
 .board-intentions { display:flex; justify-content:center; gap:4px; }
@@ -582,7 +585,12 @@ dialog::backdrop { background:#080a10b3; }
 .board-location { display:grid; place-items:center; }
 .board-location button { height:100%; width:100%; border-radius:5px; }
 .board-location img { height:100%; }
-.board-location .health { position:absolute; bottom:1%; right:2%; min-width:0; padding-inline:.2rem; pointer-events:none; }
+.board-location .health {
+  position:absolute; bottom:1%; right:2%; min-width:0; padding-inline:.2rem; pointer-events:none;
+  background:#31353a; border:1px solid #a9afb7;
+}
+.board-location .health i { background:#646b74; }
+.board-location .health span { color:#fff; }
 .intention-pile { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 1px 3px #000b); }
 .intention-count {
   position:absolute; right:0; bottom:0;
@@ -762,7 +770,7 @@ body:has(.combat-viewport) { overflow:hidden; }
 }
 .board-intentions .intention-card:hover, .board-intentions .intention-card:focus-visible { outline:2px solid var(--accent); }
 .board-intentions .intention-card img { width:auto; height:clamp(19px,5.2cqw,100px); }
-.board-intentions .intention-card small {
+.board-intentions .intention-card small, .hover-card-art > small {
   position:absolute; right:0; bottom:0; min-width:1.2em; padding:0 .14em; border-radius:3px;
   background:#3c2019; color:#fff4dd; font-size:clamp(.48rem,1.1cqw,1rem); font-weight:800;
 }
@@ -1776,10 +1784,10 @@ img.card-glow-warning,.art-button:has(img.card-glow-warning) { --card-glow:#ff4b
 img.card-glow-ready,.art-button:has(img.card-glow-ready) { --card-glow:#ffdc5c; }
 /* The button clips its children's shadows, so glow around the composited card in its slot. */
 .art-button:has(img:is(.card-glow-warning,.card-glow-ready)) {
-  filter:drop-shadow(0 0 2px var(--card-glow)) drop-shadow(0 0 5px color-mix(in srgb,var(--card-glow) 60%,transparent));
+  filter:drop-shadow(0 0 1px var(--card-glow)) drop-shadow(0 0 2.5px color-mix(in srgb,var(--card-glow) 60%,transparent));
 }
 img:is(.card-glow-warning,.card-glow-ready):not(.art-button img) {
-  box-shadow:0 0 8px 1px color-mix(in srgb,var(--card-glow) 65%,transparent);
+  box-shadow:0 0 4px .5px color-mix(in srgb,var(--card-glow) 65%,transparent);
 }
 
 .hand-status .hand-focus-btn {

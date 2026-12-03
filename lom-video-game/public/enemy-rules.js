@@ -9,6 +9,7 @@ const hits = {
   UW01:'blind', 'UW01+':'blind', CR01:'blind', CR04:'weak', CR05:'curse', 'CR05+':'curse',
   Z18:'curse', Z06:'blind', Z08:'vulnerable', Z09:'curse', Z14:'weak'
 };
+export const enemyAttackToken = kind => hits[kind];
 
 export function createEnemyRules(api) {
   const { active, addToken, take, log, shuffle, loseHP, curse, resolveDeaths } = api;
@@ -237,7 +238,7 @@ export function createEnemyRules(api) {
   }
   return {
     makeEnemy, onDeath, onDamage, afterDealingDamage, onHeroBleed, onMove, tactical,
-    locationTactical, attackValue, attackToken:kind=>hits[kind],
+    locationTactical, attackValue, attackToken:enemyAttackToken,
     damageImmune:(state,target)=>applies(state,'BGL1')&&target.kind&&hasSlot(target,locationRank(state)),
     movementBlocked:state=>applies(state,'MAL2')
   };

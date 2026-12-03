@@ -49,9 +49,17 @@ export function createEffects(api) {
     const value=expr=>evaluate(state,context,expr,actor);
     const attackCondition=amount=>Array.isArray(amount)&&(amount[0]==='if'
       ?value(amount[1]):amount.slice(1).some(attackCondition));
+    const breakpointReady=expr=>{
+      if (!Array.isArray(expr)) return Boolean(expr&&typeof expr==='object'&&Object.values(expr).some(breakpointReady));
+      if (expr[0]==='per') return value(expr)>0;
+      if (expr[0]==='if') return breakpointReady(value(expr[1])?expr[2]:expr[3]);
+      if (expr[0]==='when') return value(expr[1])&&breakpointReady(expr[2]);
+      return expr.some(breakpointReady);
+    };
     for (const [op,a,b,scope] of steps) {
       if (op==='when'&&value(a)) return true;
       if (op==='hit'&&(attackCondition(a)||b?.conditionalApply&&value(b.conditionalApply[1]))) return true;
+      if (breakpointReady([op,a,b,scope])) return true;
       // These self-gains can put the card over its own printed threshold.
       if (op==='gain'&&(!scope||scope==='self-and-adjacent')) {
         if (a==='focus'||a==='mana') actor[a]=Math.min(10,actor[a]+value(b));

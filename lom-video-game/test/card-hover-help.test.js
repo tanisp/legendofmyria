@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cards, faceURL, relics, virtues } from '../public/content.js';
+import { cards, enemies, faceURL, locations, relics, virtues } from '../public/content.js';
 import { cardHoverHelp } from '../public/card-hover-help.js';
 
 test('hover help follows the card’s printed ranks, range, and effects', () => {
@@ -35,4 +35,18 @@ test('Heroic Energy explains the symbols printed on each side of the passive', (
   assert.ok(notes(311).includes('Upgrade'));
   assert.ok(notes(312).includes('Draw')&&!notes(312).includes('Upgrade'));
   assert.deepEqual(notes(313).slice(1,4),['Sustain','Focus','Mana']);
+});
+
+test('enemy and location hover help explains effect keywords, current tokens, and grey HP', () => {
+  const notes = (definition, tokens) => cardHoverHelp(faceURL(definition.face),tokens).right;
+  const mask = notes(enemies.UW06,['poison','weak']);
+  assert.deepEqual(mask.map(note=>note.title),['Attack','Curse','Poison','Weak']);
+  assert.ok(notes(enemies.CR07).some(note=>note.title==='Summon'));
+  const disrupter = notes(enemies['UW07+'],['tough']);
+  assert.equal(disrupter.filter(note=>note.title==='Tough').length,1);
+  for (const piece of [enemies.CR04,enemies.UW03,locations.UWL2,locations.BGL3]) {
+    assert.match(notes(piece).find(note=>note.title==='Grey HP').rule,/win without defeating.*immune to Bleed and Poison/);
+  }
+  assert.ok(notes(locations.BGL3).some(note=>note.title==='Summon'));
+  assert.ok(notes(locations.UWL2).some(note=>note.title==='Curse'));
 });

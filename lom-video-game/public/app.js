@@ -3,8 +3,8 @@ import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.160';
-import { cardHoverHelp } from './card-hover-help.js?v=1.134';
+import { patchNotes } from './patch-notes.js?v=1.161';
+import { cardHoverHelp } from './card-hover-help.js?v=1.161';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
@@ -18,7 +18,7 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
 import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.160';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=1.161';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -2803,9 +2803,11 @@ const previewGrowthTime=145;
 const standardPreviewWidth=250;
 const smallPreviewWidth=200;
 const rewardHoverScale=2;
+const boardHoverScale=1.5;
 const menuHoverScale=1+(rewardHoverScale-1)/2;
 const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
 const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-location button, .intention-card';
+const boardHoverControls='.hero-mat, .intention-stack';
 const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open, .stats-thumb, .stats-card';
 const cardImages='img[src*="/assets/face/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
 let hoverCard, cardHoverTimer, cardHoverPreview, closingCardPreview, hoverPointer;
@@ -2996,17 +2998,19 @@ function hoverCardDetails(control) {
 
 const cardWarningSpace=detail=>detail?.matches('.playability-note')?detail.offsetHeight+7:0;
 
-function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,desktopWidth},animate=true) {
+function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,desktopWidth,board},animate=true) {
   const source=card.offsetWidth?card:control?.querySelector('.enemy-tray-art');
   if (!source) return;
   const {left,top,width,height}=source.getBoundingClientRect();
   if (!width||!height||!card.naturalWidth) return;
   const ratio=card.naturalWidth/card.naturalHeight;
-  const baseWidth=desktopWidth&&source===card
-    ?Math.min(card.offsetWidth,card.offsetHeight*ratio)
-    :draft?width:Math.min(source.offsetWidth,source.offsetHeight*ratio);
-  const minimum=minimumWidth??Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-min-width'));
-  const help=showHelp?cardHoverHelp(card.getAttribute('src')):null;
+  const baseWidth=draft?width:board?Math.min(width,height*ratio):
+    Math.min(source.offsetWidth,source.offsetHeight*ratio);
+  const minimum=board?0:minimumWidth??Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-min-width'));
+  const target=board&&control?.closest('[data-card-target]')?.dataset.cardTarget;
+  const unit=target==='location'?state.combat?.location:state.combat?.enemies.find(enemy=>enemy.id===target);
+  const tokens=unit?Object.keys(unit.tokens).filter(token=>unit.tokens[token]>0):[];
+  const help=showHelp?cardHoverHelp(card.getAttribute('src'),tokens):null;
   const inset=8,gap=10;
   const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const face=document.createElement('div');
@@ -3027,6 +3031,8 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   artwork.append(card);
   const cost=control?.querySelector('.discounted-cost');
   if (cost) artwork.append(cost.cloneNode(true));
+  const intentionDamage=board&&control?.matches('.intention-card')&&control.querySelector('small');
+  if (intentionDamage) artwork.append(intentionDamage.cloneNode(true));
   const actions=hoverResourceActions(control);
   const details=hoverCardDetails(control);
   face.append(artwork);
@@ -3072,16 +3078,17 @@ function hoverCardAt(target) {
   if (!desktop&&rewards&&!draftHover&&!menuPreview&&!virtue) return;
   const delay=desktop||draftHover||menuPreview?fastPreviewDelay:settings.cardHoverDelay;
   if (!delay) return;
-  const control=target.closest('.resource-card')??target.closest(cardHoverControls);
+  const control=target.closest('.resource-card')??target.closest(cardHoverControls+', '+boardHoverControls);
+  const board=Boolean(control?.closest('[data-tabletop="battle"], [data-tabletop="formation"]'));
   if (control?.classList.contains('resource-flipping')) return;
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
-  if (!card||desktop&&!card.matches(cardImages)) return;
+  if (!card||desktop&&!board&&!card.matches(cardImages)) return;
   return {
     anchor:draftHover||virtue||!control?card:control, card, control, delay,
-    options:{draft:draftHover,magnification:draftHover?rewardHoverScale:menuPreview?menuHoverScale:2,
+    options:{board,draft:draftHover,magnification:board?boardHoverScale:draftHover?rewardHoverScale:menuPreview?menuHoverScale:2,
       minimumWidth:draftHover?0:menuPreview?240:undefined,showHelp:!menuPreview,
-      desktopWidth:desktop?(menuPreview?smallPreviewWidth:standardPreviewWidth):undefined}
+      desktopWidth:desktop&&!board?(menuPreview?smallPreviewWidth:standardPreviewWidth):undefined}
   };
 }
 

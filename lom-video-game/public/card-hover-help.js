@@ -1,5 +1,6 @@
 import data from './data-2027.js?v=1.103';
 import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.133';
+import { enemyAttackToken } from './enemy-rules.js?v=1.161';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});
@@ -40,7 +41,10 @@ const notes={
   enhancement:['Enhancement','Stays in play for the fight and can refresh.',image('Type_Enhancement')],
   sustain:['Sustain','Stays in play until its last effect resolves. Discard it at cleanup.',image('Type_Sustain')],
   loss:['Loss','This card goes to your Loss pile at cleanup.',image('Type_Loss')],
-  curse:['Curse','Place gained Curses in discard unless the effect specifies another pile.','/assets/curse']
+  curse:['Curse','Place gained Curses in discard unless the effect specifies another pile.','/assets/curse'],
+  summon:['Summon','Add the enemy to the battlefield. It gets Intentions next round and can act this Tactical phase if summoned before it starts.'],
+  'grey-hp':['Grey HP','You can win without defeating this piece. It is immune to Bleed and Poison.', ['/assets/token/bleed','/assets/token/poison']],
+  'no-hp':['No HP','This piece can remain on the battlefield when you win.']
 };
 const glyphKeys={'@':'attack','$':'heal','&':'draw','^':'discard','*':'lose','%':'push','}':'refresh','{':'activate'};
 const wordKeys={lost:'lose'};
@@ -152,19 +156,47 @@ for (const relic of Object.values(relics)) {
 for (const [name,number] of Object.entries(virtueFace)) {
   faces.set('/assets/virtue/'+number,{below:[entry(name,virtues[name])]});
 }
-for (const enemy of Object.values(enemies)) {
+// Additional symbols used by enemy effects, beyond starting tokens and attack riders.
+const enemyEffectNotes={
+  BG01:['keen','summon'], 'BG01+':['strength','tough'],
+  BG02:['keen','tough'], 'BG02+':['keen','tough'], BG04:['keen','tough'], 'BG04+':['keen','tough'],
+  BG06:['keen'], BG07:['tough'], 'BG07+':['tough'],
+  MA01:['weak'], MA03:['curse'], 'MA03+':['curse'], MA05:['block'], 'MA05+':['block','keen'],
+  MA07:['curse','power','summon'], 'MA07+':['summon'], MA09:['summon','heal'], MA10:['summon'],
+  UW01:['summon'], 'UW01+':['summon'], UW03:['curse'], 'UW03+':['curse','heal'],
+  'UW04+':['heal','curse'], UW06:['curse'], UW07:['tough'], 'UW07+':['tough'],
+  CR02:['summon'], 'CR02+':['strength'], CR03:['curse'], CR04:['ward'],
+  CR05:['strength'], 'CR05+':['strength','keen'], CR07:['summon'], 'CR07+':['summon'],
+  Z01:['keen','tough'], Z18:['keen','power','summon'], 'Z18+':['ward','summon']
+};
+for (const [id,enemy] of Object.entries(enemies)) {
   const list=new Map();
   if (enemy.power!==null) addNote(list,'attack');
-  for (const token of enemy.innate) addNote(list,token);
+  for (const keyword of [...enemy.innate,enemyAttackToken(id),...(enemyEffectNotes[id]??[])]) addNote(list,keyword);
+  if (enemy.grey) addNote(list,'grey-hp');
+  else if (enemy.hp===null) addNote(list,'no-hp');
   face(enemy.face,{right:[...list.values()]});
 }
 for (const location of Object.values(locations)) {
-  face(location.face,{below:[entry('Location Effect',location.text)]});
+  const list=new Map();
+  for (const word of location.text.toLowerCase().match(/\b[a-z]+\b/g)) {
+    const keyword=word==='curses'?'curse':word;
+    if (Object.hasOwn(tokenNotes,keyword)||['attack','curse','summon'].includes(keyword)) addNote(list,keyword);
+  }
+  if (location.hp!==null) addNote(list,'grey-hp');
+  else list.set('no-hp',entry('No HP','This Location can remain when you win. It is immune to Bleed and Poison.'));
+  face(location.face,{right:[...list.values()],below:[entry('Location Effect',location.text)]});
 }
 for (const rank of ranks) {
   faces.set('/assets/intention/'+rank,{below:[entry(rank+' Intention',`The enemy attacks every hero in the ${rank} rank.`,image('Rank_'+rank))]});
 }
 
-export function cardHoverHelp(path) {
-  return faces.get(path.match(/\/assets\/(?:(?:face|virtue)\/\d+|intention\/\w+|curse|corruption)\b/)?.[0]);
+export function cardHoverHelp(path, tokens=[]) {
+  const help=faces.get(path.match(/\/assets\/(?:(?:face|virtue)\/\d+|intention\/\w+|curse|corruption)\b/)?.[0]);
+  if (!tokens.length) return help;
+  const current=new Map();
+  for (const token of tokens) addNote(current,token);
+  const printed=help?.right??[];
+  const extra=[...current.values()].filter(note=>!printed.some(existing=>existing.title===note.title));
+  return {...help,right:[...printed,...extra]};
 }

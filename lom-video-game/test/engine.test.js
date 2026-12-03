@@ -1965,6 +1965,28 @@ test('condition highlights use the current fight and count Take Cover as a Tacti
   assert.equal(cardConditionReady(state,0,entry('strike')),false);
 });
 
+test('card readiness detects Mana and Focus breakpoints in damage, draws, and token effects',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const ready=id=>cardConditionReady(state,0,{id,key:state.nextKey});
+
+  actor.mana=1;
+  assert.equal(ready('SS12'),false);
+  actor.mana=2;
+  assert.equal(ready('SS12'),true);
+  assert.equal(ready('SSa2'),false);
+  actor.mana=3;
+  assert.equal(ready('SSa2'),true);
+  assert.equal(ready('CW20'),false);
+  actor.mana=5;
+  assert.equal(ready('CW20'),true);
+
+  actor.focus=2;
+  assert.equal(ready('RV13'),false);
+  actor.focus=3;
+  assert.equal(ready('RV13'),true);
+});
+
 test('batch Energy activates ready cards without activation effects only',()=>{
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];
