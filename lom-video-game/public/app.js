@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v19';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v19.1';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -703,36 +703,26 @@ function paintCombatTurn(turn) {
 function runNavigation() {
   const {phase,reward,combat,node}=state;
   const act=runAct(state);
-  const stage=['formation','map'].includes(phase)?'Map':phase==='rewards'?'Rewards':'Combat';
+  const phases=['Rewards','Map','Combat'];
+  const step=phase==='rewards'?0:['formation','map'].includes(phase)?1:2;
   const encounter=node&&encounters[node.encounter];
-  let title=stage, detail='';
+  let title, turn;
   if (combat) {
-    const turn=combatTurnOnScreen()??pendingCombatMotion?.previousTurn??combat;
+    turn=combatTurnOnScreen()??pendingCombatMotion?.previousTurn??combat;
     title=encounter.name;
-    detail=`<span data-battle-turn>${turnLabel(turn)}</span> · ${regions[encounter.region].name}`;
-  } else if (reward) {
-    const verb=mobileRewards.matches?'Drag':'Choose';
-    const pairs=reward.picks[0].length===4?'two pairs from each row':'one pair from each row';
-    title=reward.locked?'Performing Virtues':'Choosing Pairs';
-    if (!reward.locked) detail=`${verb} ${pairs}`;
-  } else if (phase==='formation') title='Starting Ranks';
-  else if (phase==='map') {
-    title='Choosing Your Path';
-    detail=`Current location · ${escape(mapPosition())}`;
-  }
-  else {
-    title=phase==='victory'?'Victory!':'Defeat';
-    detail=escape(encounter?.name??'Adventure complete');
-  }
+  } else if (reward) title=reward.locked?'Performing Virtues':'Choosing Pairs';
+  else if (phase==='formation') title='Starting Ranks';
+  else if (phase==='map') title='Choosing Your Path';
+  else title=phase==='victory'?'Victory!':'Defeat';
   const headingTag=terminalRun(state)||phase==='formation'?'h2':'h1';
   return `<section class="phase-title run-nav" aria-label="Run progress" data-run-act="${act}" data-run-step="${phase}${reward?.locked?'-virtues':''}">
     <div class="run-act" role="img" aria-label="Act ${act}"><span aria-hidden="true">Act</span><strong aria-hidden="true">${act}</strong></div>
-    <ol class="run-nav-phases" aria-label="Act phases">${['Rewards','Map','Combat'].map(label=>
-      `<li>${label===stage?`<span class="run-nav-phase" aria-current="step">${label}</span>`:
-        `<abbr class="run-nav-phase" title="${label}" aria-label="${label}">${label[0]}</abbr>`}</li>`).join('')}</ol>
+    <ol class="run-nav-phases" aria-label="Act phases">${phases.map((label,index)=>
+      `<li>${index===step?`<span class="run-nav-phase" data-nav-phase="${label.toLowerCase()}" aria-current="step">${label}</span>`:
+        `<span class="run-nav-direction" role="img" title="${label}" aria-label="${label}">${index<step?'‹':'›'}</span>`}</li>`).join('')}</ol>
     <div class="run-nav-info">
       <${headingTag} tabindex="-1">${escape(title)}</${headingTag}>
-      ${detail?`<p>${detail}</p>`:''}
+      ${turn?`<span class="run-nav-turn" data-battle-turn>${turnLabel(turn)}</span>`:''}
     </div>
   </section>`;
 }
@@ -881,6 +871,8 @@ function tabletop(label, id, mat, pieces) {
 }
 
 function rewardsBoard(draft) {
+  const verb=mobileRewards.matches?'Drag':'Choose';
+  const pairs=draft.picks[0].length===4?'two pairs from each row':'one pair from each row';
   const pieces=draft.rows.flatMap((row,r)=>row.map((pair,c)=>{
     const owner=draft.picks.findIndex(picks=>picks.some((pick,index)=>index%2===r&&pick===c));
     const definition=describeCard(pair.card);
@@ -898,6 +890,7 @@ function rewardsBoard(draft) {
   })).join('');
   return `<div class="reward-draft" role="region" aria-label="Rewards board with six top and six bottom pairs">
     <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div>
+      <p class="reward-draft-instruction">${verb} ${pairs}</p>
       <button type="button" class="reward-drop" data-act="drop-reward" hidden></button></div>
   </div>`;
 }
@@ -2616,7 +2609,7 @@ function render(options = {}) {
     if (nav&&previousNavStep&&nav.dataset.runStep!==previousNavStep) {
       const frames=[{opacity:.45},{opacity:1}];
       animateMotion(nav.querySelector('[aria-current="step"]'),frames,{duration:230});
-      animateMotion(nav.querySelector('p'),frames,{duration:230});
+      animateMotion(nav.querySelector('.run-nav-info'),frames,{duration:230});
     }
   }
   const party = root.querySelector('.top-party .party-pills');
