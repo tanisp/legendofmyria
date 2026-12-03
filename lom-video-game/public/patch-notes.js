@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.3', kind:'minor', tags:['bugfix','visual','ux'], notes:[
+    'Wavecaller and other cards glow yellow when their conditional effects are met, including Power costs, marked targets, and tracker thresholds.',
+    'Cards and separators slide when Hide Spent changes the combat layout.',
+    'The Energy display sits beside Focus and Mana regardless of where the pile buttons are placed.'
+  ]},
   {version:'Beta v23.2', kind:'minor', tags:['ux'], notes:['The combat hand button shows the current hero’s name and still toggles Hide Spent.']},
   {version:'Beta v23.1', kind:'minor', tags:['bugfix','ux','visual'], notes:[
     'Destroyed Locations use the enemy death animation.',

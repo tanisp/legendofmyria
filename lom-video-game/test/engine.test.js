@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, heroTurnOpen, planEndTurn } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, energyConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, heroTurnOpen, planEndTurn } from '../public/engine.js';
 import { cards, enemies, encounters, faceURL, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { parseSeed } from '../public/seed.js';
@@ -2319,6 +2319,30 @@ test('card readiness detects Mana and Focus breakpoints in damage, draws, and to
   assert.equal(ready('RV13'),false);
   actor.focus=3;
   assert.equal(ready('RV13'),true);
+});
+
+test('conditional glows recognize Power costs and eligible targets without spending tokens',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const [near,far]=state.combat.enemies;
+  near.slot=0; far.slot=4;
+  state.combat.location.slot=2;
+  near.tokens={}; far.tokens={mark:1,bleed:1};
+  const ready=(id,inPlay)=>cardConditionReady(state,0,{id,key:state.nextKey},inPlay);
+  const relic={id:'R013',ready:true};
+  for (const id of ['TC15','TC11','SH13','TC14']) assert.equal(ready(id),false,id);
+  assert.equal(energyConditionReady(state,0,relic),false);
+  actor.tokens.power=1;
+  const prior=structuredClone(state);
+  for (const id of ['TC15','TC11']) assert.equal(ready(id),true,id);
+  assert.equal(energyConditionReady(state,0,relic),true);
+  assert.equal(energyConditionReady(state,0,{...relic,ready:false}),false);
+  assert.deepEqual(state,prior);
+  delete actor.tokens.power;
+  near.tokens={mark:1,bleed:1};
+  assert.equal(ready('SH13'),true);
+  assert.equal(ready('SH01',true),true);
+  assert.equal(ready('TC14'),true);
 });
 
 test('batch Energy activates ready cards without activation effects only',()=>{

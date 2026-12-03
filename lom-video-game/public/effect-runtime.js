@@ -56,6 +56,10 @@ function consecutiveEnemyTargets(candidates,target,count) {
   return group;
 }
 
+const hitSpendResource = options => options.spend?.[0]??(options.powerApply?'power':
+  options.markApply||options.markSteps||options.markDamage||options.markReplay?'mark':null);
+const scaledEffect = new Set(['per','half-up','stat','count-played','count-enemies','enemy-has','enemy-negatives','enemy-negative-count']);
+
 export function createEffects(api) {
   const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, refreshEnergy, resolveDeaths, heroHP,
     finishIfNeeded, pushEnemy, previewPush, moveHero, drawMain, cardInstance, enterPlay, enemyRules } = api;
@@ -90,32 +94,72 @@ export function createEffects(api) {
       default: throw Error('Unknown 2027 effect value '+JSON.stringify(expr));
     }
   }
-  // Read deterministic conditions without drawing cards, picking targets, or mutating the fight.
-  function hasReadyCondition(state, hero, entry, steps, inPlay) {
+  // Conditions apply to the current hero and selectable targets. Choices and draws stay unresolved.
+  function hasReadyCondition(state,hero,entry,steps,inPlay,targets) {
+    const current=state.combat.heroes[hero];
     const context={hero,card:entry.id,key:entry.key};
-    const current=actorFor(state,context);
-    const actor={...current,tokens:{...current.tokens},played:inPlay?current.played:[...current.played,entry]};
-    const value=expr=>evaluate(state,context,expr,actor);
-    const attackCondition=amount=>Array.isArray(amount)&&(amount[0]==='if'
-      ?value(amount[1]):amount.slice(1).some(attackCondition));
-    const breakpointReady=expr=>{
-      if (!Array.isArray(expr)) return Boolean(expr&&typeof expr==='object'&&Object.values(expr).some(breakpointReady));
-      if (expr[0]==='per') return value(expr)>0;
-      if (expr[0]==='if') return breakpointReady(value(expr[1])?expr[2]:expr[3]);
-      if (expr[0]==='when') return value(expr[1])&&breakpointReady(expr[2]);
-      return expr.some(breakpointReady);
-    };
-    for (const [op,a,b,scope] of steps) {
-      if (op==='when'&&value(a)) return true;
-      if (op==='hit'&&(attackCondition(a)||b?.conditionalApply&&value(b.conditionalApply[1]))) return true;
-      if (breakpointReady([op,a,b,scope])) return true;
-      // These self-gains can put the card over its own printed threshold.
-      if (op==='gain'&&(!scope||scope==='self-and-adjacent')) {
-        if (a==='focus'||a==='mana') actor[a]=Math.min(10,actor[a]+value(b));
-        if (a==='stealth') actor.tokens.stealth=(actor.tokens.stealth??0)+value(b);
+    const cloneActor=actor=>({...actor,tokens:{...actor.tokens}});
+    function ready(program,context,actor) {
+      const value=expr=>evaluate(state,context,expr,actor);
+      const canSpend=resource=>resource==='mark'?enemyFor(state,context)?.tokens.mark>0:tokenCount(actor,resource)>0;
+      const valueCondition=expr=>{
+        if (!Array.isArray(expr)) return false;
+        if (scaledEffect.has(expr[0])) return value(expr)>0;
+        if (expr[0]==='if') return Boolean(value(expr[1]))||valueCondition(expr[3]);
+        return expr.slice(1).some(valueCondition);
+      };
+      const childReady=(program,next=context)=>ready(program,next,cloneActor(actor));
+      for (const [op,a,b,scope] of program) {
+        switch(op) {
+          case 'when': if(value(a)) return true; break;
+          case 'spend':
+          case 'optional-spend': if (canSpend(a)) return true; break;
+          case 'optional-hp': if (state.party[hero].hp>0) return true; break;
+          case 'optional-discard': if ((actor.hand?.length??0)-(inPlay?0:1)>=a) return true; break;
+          case 'choose-neighbor':
+            if (scope&&canSpend(scope)&&enemyScope(state,context,'neighbors').length) return true;
+            break;
+          case 'hit': {
+            const options=b??{};
+            const resource=hitSpendResource(options);
+            if (resource&&canSpend(resource)||valueCondition(a)||valueCondition(options.apply?.[1])||
+                options.conditionalApply&&value(options.conditionalApply[1])) return true;
+            if ((options.markEach||options.blindBonus)&&enemyScope(state,context,options.scope)
+              .some(foe=>options.markEach&&foe.tokens.mark>0||options.blindBonus&&foe.tokens.blind>0)) return true;
+            break;
+          }
+          case 'choice': if (b.some(([, ...steps])=>childReady(steps))) return true; break;
+          case 'choose-target':
+            if (targetsInRange(state,a??cards[context.card]?.range??2)
+              .some(foe=>childReady(b,{...context,target:foe.id}))) return true;
+            break;
+          case 'ally':
+            if (nearbyHeroes(state,hero,a==='self-or-adjacent').length&&childReady(b)) return true;
+            break;
+          case 'repeat': if (valueCondition(a)||value(a)>0&&childReady(b)) return true; break;
+          case 'apply':
+            if (valueCondition(b)||scope==='poisoned'&&enemyScope(state,context,scope).length) return true;
+            break;
+          case 'gain':
+            if (valueCondition(b)) return true;
+            if (!scope||scope==='self-and-adjacent') {
+              if (a==='focus'||a==='mana') actor[a]=Math.min(10,actor[a]+value(b));
+              if (a==='stealth'||a==='power') actor.tokens[a]=(actor.tokens[a]??0)+value(b);
+            }
+            break;
+          case 'damage':
+          case 'draw':
+          case 'execute':
+          case 'heal':
+          case 'push':
+          case 'refresh': if (valueCondition(a)) return true; break;
+        }
       }
+      return false;
     }
-    return false;
+    return targets.some(target=>ready(steps,{...context,target},{
+      ...cloneActor(current),played:inPlay?current.played:[...current.played,entry]
+    }));
   }
   function enemyScope(state, context, scope) {
     if (scope==='neighbors'||scope==='neighbor-choice'||scope?.[0]==='consecutive') api.requirePushDirection(state);
@@ -618,8 +662,7 @@ export function createEffects(api) {
         const specification=b??{};
         const foes=enemyScope(state,context,specification.scope);
         if(!foes.length) break;
-        const spendable=specification.spend?.[0]??(specification.powerApply?'power':
-          specification.markApply||specification.markSteps||specification.markDamage||specification.markReplay?'mark':null);
+        const spendable=hitSpendResource(specification);
         if (spendable&&canSpend(spendable)&&!specification.decided) {
           more([['pay',spendable],['hit',a,{...specification,decided:true,paid:true}]]);
           break;

@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.1';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.3';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation } from './combat-motion.js?v=v23.1';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.2';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.3';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v21';
 import { abilitiesOnActivate, startOfTurnAbilities, stanceTriggers } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.1';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.3';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -1318,7 +1318,22 @@ function fitSpentStrips() {
 window.addEventListener('resize',fitSpentStrips);
 function resourceStrip(zone,label,size,contents) {
   return `<section class="combat-resources ${zone}-area" aria-label="${label}"
-    style="${combatStripStyle(size)}">${contents}</section>`;
+    style="${combatStripStyle(size)}"><span class="combat-strip-separator" data-combat-divider="${zone}" aria-hidden="true"></span>${contents}</section>`;
+}
+
+const spentLayoutSelector='.hand [data-motion-slot], [data-combat-divider]';
+const spentLayoutKey=node=>node.dataset.motionSlot??node.dataset.combatDivider;
+function animateSpentLayout(before) {
+  for (const node of root.querySelectorAll(spentLayoutSelector)) {
+    const old=before.get(spentLayoutKey(node));
+    const box=node.getBoundingClientRect();
+    if (!old?.width||!old.height||!box.width||!box.height) continue;
+    const x=old.x+old.width/2-box.x-box.width/2;
+    const y=old.y+old.height/2-box.y-box.height/2;
+    if (Math.abs(x)<1&&Math.abs(y)<1&&Math.abs(old.width-box.width)<1&&Math.abs(old.height-box.height)<1) continue;
+    animateMotion(node,[{translate:`${x}px ${y}px`,scale:`${old.width/box.width} ${old.height/box.height}`},
+      {translate:'0 0',scale:'1 1'}],{duration:260,easing:'ease-in-out',fill:'backwards'});
+  }
 }
 
 function entryArt(entry) {
@@ -2204,6 +2219,10 @@ function battlefield() {
               const label=`${name} ${actor[id]}`;
               return `<span class="tracker-token" role="img" aria-label="${label}" aria-description="${escape(tokenRules[id])}" title="${escape(tokenHelp(id,actor[id]))}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${actor[id]}</b></span>`;
             }).join('')}
+            ${readOnly?`<span class="energy-count" role="img" aria-label="${energyLabel}">${energyMeter}</span>`:button(energyMeter,'activate-energy',{
+              css:'energy-count',label:`Activate ready Energy without activation effects. ${energyLabel}`,
+              nativeTitle:`${energyLabel}. Click to activate all ready Energy without activation effects.`,disabled:batchDisabled
+            })}
           </div>
             ${[...Object.entries(combatPiles),['played',{label:'In-Play'}]].map(([id,pile])=>{
               const played=id==='played';
@@ -2217,10 +2236,6 @@ function battlefield() {
                 `<span class="pile-icon pile-glyph ${id}" aria-hidden="true">${pile.glyph}</span>`}
               <span class="pile-label">${escape(label)}</span>${size>0?`<span class="pile-count-mobile" aria-hidden="true">${size}</span>`:''}</button>`;
             }).join('')}
-            ${readOnly?`<span class="energy-count" role="img" aria-label="${energyLabel}">${energyMeter}</span>`:button(energyMeter,'activate-energy',{
-              css:'energy-count',label:`Activate ready Energy without activation effects. ${energyLabel}`,
-              nativeTitle:`${energyLabel}. Click to activate all ready Energy without activation effects.`,disabled:batchDisabled
-            })}
           </div>
         </div>
         <div class="hand-actions">
@@ -2255,7 +2270,9 @@ function battlefield() {
           const costGlow = costChange>0 ? 'card-glow-warning' : costChange<0||spellFluxTarget ? 'card-glow-ready' : '';
           const costLabel = costChange ? `, ${costChange>0?'increased':'reduced'} from ${definition.cost}` : '';
           const name = discountedCost===undefined ? item.name : `${item.name} · ${discountedCost} Energy${costLabel}`;
-          const costFace = {discountedCost,faceCss:costGlow};
+          const condition=cardConditionReady(state,handIndex,entry);
+          const glow=condition?'card-glow-ready':'';
+          const costFace = {discountedCost,faceCss:`${costGlow} ${glow}`};
           if (readOnly) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,...costFace})}</div>`;
           const effectChoice = handOptions.get(entry.key);
           if (effectChoice) return `<div class="card-stack" ${handSlot}>${artButton(item,'effect',{
@@ -2264,9 +2281,8 @@ function battlefield() {
           })}</div>`;
           if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,...costFace})}</div>`;
           const why = playability(state, handIndex, entry);
-          const condition=cardConditionReady(state,handIndex,entry);
           const warning=Boolean(why&&why!=='Curse');
-          const faceCss=costGlow||(warning?'card-glow-warning':condition?'card-glow-ready':'');
+          const faceCss=`${costFace.faceCss} ${warning?'card-glow-warning':''}`;
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
             ${why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
@@ -2281,7 +2297,8 @@ function battlefield() {
                   ? {action:'downgrade',label:'Downgrade',index}
                   : null;
               return `${spentDivider(energy,position)}<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
-                spent,activation:ready?{type:'activate',index}:null,bottomAction,condition:canDowngradeHeroicEnergy(source),
+                spent,activation:ready?{type:'activate',index}:null,bottomAction,
+                condition:canDowngradeHeroicEnergy(source)||energyConditionReady(state,handIndex,source),
                 heroicFace:source.type==='heroic'?(source.upgraded?'upgraded':'base'):null
               })}</div>`;
             }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`)}
@@ -2292,7 +2309,7 @@ function battlefield() {
               const ready=canActivate&&!spent&&!actionsBlocked&&!readOnly;
               return `${spentDivider(inPlay,position)}<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
                 spent,activation:ready?{type:'enhancement',key:entry.key}:null,
-                condition:ready&&cardConditionReady(state,handIndex,entry,true),
+                condition:canActivate&&!spent&&cardConditionReady(state,handIndex,entry,true),
                 triggerReady:pendingAbilityTrigger(actor,entry)
               })}</div>`;
             }).join('')}
@@ -3004,6 +3021,8 @@ function render(options = {}) {
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
   const stripScroll = [...root.querySelectorAll('[data-combat-scroll]')].map(strip=>[strip.dataset.combatScroll,strip.scrollLeft]);
   const animateResources = screen==='run'&&state.phase==='combat'&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previousSpentLayout=options.animateSpentLayout&&animateResources
+    ?new Map([...root.querySelectorAll(spentLayoutSelector)].map(node=>[spentLayoutKey(node),node.getBoundingClientRect()])):null;
   if (!animateResources&&redStripHold) {
     redStripHold.remove();
     redStripHold=null;
@@ -3013,7 +3032,7 @@ function render(options = {}) {
   const autoEnergyMoves=new Map();
   const previousPoses = hiddenEnergyPoses;
   hiddenEnergyPoses = new Map();
-  if (animateResources&&!options.skipResourceMotion) for (const card of root.querySelectorAll('[data-resource-card]')) {
+  if (animateResources) for (const card of root.querySelectorAll('[data-resource-card]')) {
     const image = card.querySelector('img');
     const pose = getComputedStyle(image);
     const box=image.getBoundingClientRect();
@@ -3095,7 +3114,7 @@ function render(options = {}) {
   fitSpentStrips();
   for (const [key,scroll] of stripScroll) {
     const strip = root.querySelector(`[data-combat-scroll="${key}"]`);
-    if (strip) strip.scrollLeft = scroll;
+    if (strip) strip.scrollLeft = options.animateSpentLayout&&strip.matches('.resource-cards')?0:scroll;
   }
   for (const map of root.querySelectorAll('[data-map-scroll]')) {
     const position = mapScroll.get(map.dataset.mapScroll);
@@ -3253,6 +3272,7 @@ function render(options = {}) {
     const battlefield=root.querySelector('main.battlefield');
     if (battlefield) battlefield.style.gridTemplateRows=redStripHold.dataset.rows;
   }
+  if (previousSpentLayout) animateSpentLayout(previousSpentLayout);
   const modal = document.querySelector('#panel');
   if (modal) {
     modal.showModal();
@@ -3561,8 +3581,7 @@ function resourceActivation(control) {
 
 function toggleHideSpent() {
   hideSpent=!hideSpent;
-  for (const strip of root.querySelectorAll('.resource-cards')) strip.scrollLeft=0;
-  render({skipResourceMotion:true});
+  render({animateSpentLayout:true});
 }
 
 function persistSettings() {

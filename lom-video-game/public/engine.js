@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v22.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v23';
+import { createEffects } from './effect-runtime.js?v=v23.3';
 import { createEnemyRules } from './enemy-rules.js?v=v23.1';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1385,8 +1385,17 @@ export function combatTargets(state,heroIndex,definition,id) {
   return targetsInRange(state,definition.range).map(foe=>foe.id);
 }
 export function cardConditionReady(state,hero,entry,inPlay=false) {
-  const steps=inPlay?abilitiesOnActivate[entry.id]:describeCard(entry)?.effects;
-  return Boolean(steps&&effects.hasReadyCondition(state,hero,entry,steps,inPlay));
+  const def=describeCard(entry);
+  const steps=inPlay?abilitiesOnActivate[entry.id]:def?.effects;
+  return Boolean(steps?.length&&effects.hasReadyCondition(state,hero,entry,steps,inPlay,
+    inPlay?[null]:combatTargets(state,hero,def,entry.id)));
+}
+export function energyConditionReady(state,hero,source) {
+  const relic=relics[source.id];
+  if (!relic) return false;
+  const targets=relic.range===undefined?[null]:targetsInRange(state,relic.range).map(foe=>foe.id);
+  return [source.ready?relic.activate:null,relic.loss].some(steps=>
+    steps?.length&&effects.hasReadyCondition(state,hero,source,steps,true,targets));
 }
 export function playability(state,heroIndex,entry,prepaid=false) {
   const hero=state.party[heroIndex], definition=describeCard(entry);
