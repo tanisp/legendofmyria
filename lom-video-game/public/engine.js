@@ -36,6 +36,7 @@ export function restoreLocationHealth(state) {
 }
 
 export function restoreBattleState(state) {
+  if (state?.phase==='map') revealReachable(state);
   restoreLocationHealth(state);
   const battle=state?.combat;
   if (state?.phase!=='combat'||state.node?.depth!==1||!battle||battle.eliteFacesReady) return;
@@ -1429,6 +1430,7 @@ const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeA
 function openMap(state) {
   state.phase = 'map';
   note(state,`Opened the map at ${state.node?encounters[state.node.encounter].name:'Start'}.`);
+  revealReachable(state);
 }
 
 function closeRewards(state, chooseFormation=false) {
@@ -1680,8 +1682,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
       advancePhase,jumpToEncounter,completeCombat,killEnemies,rerollRewards
     });
   } else if (command.type === 'campfire') {
-    require(['rewards', 'map'].includes(phase) && !state.campfire, 'The campfire is unavailable.');
-    require(state.party.some(hero => hero.hp < heroHP), 'Everyone is already at full HP.');
+    require(['rewards', 'map', 'formation'].includes(phase) && !state.campfire, 'The campfire is unavailable.');
     restAtCampfire(state);
   } else if (phase === 'rewards') {
     const reward = state.reward;

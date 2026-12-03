@@ -452,7 +452,7 @@ export function playRewardDeal(board,path,delay=0) {
   playCombatMotion(events,captureCombatAnchors(events),positions,path,delay);
 }
 
-export function playCampfireRest(image,healing) {
+export function playCampfireRest(image,healing,delay=0) {
   const veil=document.createElement('div');
   veil.className='motion-campfire-rest';
   veil.setAttribute('aria-hidden','true');
@@ -472,11 +472,11 @@ export function playCampfireRest(image,healing) {
   campfireRest=veil;
   const duration=1450;
   const scene=animateMotion(veil,[{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.78},{opacity:0}],
-    {duration,fill:'both',easing:'ease-in-out'});
+    {duration,delay,fill:'both',easing:'ease-in-out'});
   animateMotion(flame,[{scale:'.65',rotate:'-8deg'},{scale:'1.15',rotate:'3deg',offset:.52},{scale:'1',rotate:'0deg'}],
-    {duration:670,fill:'both',easing:'ease-out'});
+    {duration:670,delay,fill:'both',easing:'ease-out'});
   animateMotion(party,[{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0'}],
-    {duration:340,delay:365,fill:'both',easing:'ease-out'});
+    {duration:340,delay:delay+365,fill:'both',easing:'ease-out'});
   const cleanup=()=>{
     veil.remove();
     if (campfireRest===veil) campfireRest=null;

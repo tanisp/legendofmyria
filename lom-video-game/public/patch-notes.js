@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v17', kind:'major', tags:['feature','visual','ux','multiplayer'], notes:['The map assembles on first entry. Reachable routes flip open automatically. Hover a whole hex to see its enemies and Region Bonus, then click to travel. Online parties travel after everyone chooses the same path.','The campfire moves with the party, glows yellow while available and red after use, and explains Party Heal on hover. The map distinguishes skipped paths and completed fights.']},
   {version:'Beta v16.9', kind:'minor', tags:['ux','tools'], notes:['Patch Notes now classifies and tags every release. Historical builds follow the Major and Minor numbering rules, and old run versions link to their new labels.']},
   {version:'Beta v16.8', kind:'minor', tags:['visual','ux'], notes:['Move and Swap controls are smaller and more transparent. Desktop players can click or drag reward pairs to select them. Click either card in a selected side pair to deselect it.']},
   {version:'Beta v16.7', legacy:'v167', kind:'minor', tags:['visual','ux','feature'], notes:['Enemy trays preview as one piece with their Intention help and scaled damage badges. The highlight wraps over the entire tray.','Hero trays enlarge to 120% with aligned HP, tokens, and token help.','Settings can hide preview help boxes.']},

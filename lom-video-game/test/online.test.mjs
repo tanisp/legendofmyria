@@ -144,10 +144,11 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal((await act(host,{type:'continue'})).run.phase,'rewards');
     assert.equal((await act(guest,{type:'continue'})).run.phase,'formation');
     assert.equal((await act(host,{type:'confirm-formation'})).run.phase,'formation');
-    await act(guest,{type:'confirm-formation'});
-    const first=availableNodes((await host(path)).room.run)[0].id;
-    await act(host,{type:'travel',id:first},409);
-    await act(host,{type:'reveal-map'});
+    const map=await act(guest,{type:'confirm-formation'});
+    const paths=availableNodes(map.run);
+    assert.deepEqual(map.run.revealedNodes,paths.map(node=>node.id));
+    assert.ok(paths.every(node=>node.encounter&&node.location));
+    const first=paths[0].id;
     room=await act(host,{type:'travel',id:first});
     assert.equal(room.run.phase,'map');
     assert.equal(room.travelProposal,first);

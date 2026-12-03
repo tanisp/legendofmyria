@@ -1094,19 +1094,19 @@ test('a saved second combat upgrades living Elites without resetting actions alr
   assert.deepEqual(saved.combat.heroes[0].hand,hand);
 });
 
-test('map reveal only flips reachable slots and remembers them after a save', () => {
+test('opening the map reveals only reachable slots and upgrades an older unrevealed save', () => {
   const map=draft(createRun(solo,242));
-  assert.deepEqual(map.revealedNodes,[]);
   const reachable=availableNodes(map).map(node=>node.id);
-  const next=dispatch(map,{type:'reveal-map'});
-  assert.deepEqual(next.revealedNodes,reachable);
-  assert.deepEqual(map.revealedNodes,[]);
-  assert.equal(next.phase,'map');
-  const reload=JSON.parse(JSON.stringify(next));
-  assert.deepEqual(dispatch(reload,{type:'reveal-map'}).revealedNodes,reachable);
+  assert.deepEqual(map.revealedNodes,reachable);
+  const reload=JSON.parse(JSON.stringify(map));
+  reload.revealedNodes=[];
+  restoreBattleState(reload);
+  assert.deepEqual(reload.revealedNodes,reachable);
   const battle=dispatch(reload,{type:'travel',id:reachable[0]});
   assert.deepEqual(battle.revealedNodes,reachable);
   assert.ok(!battle.revealedNodes.includes('Zenith'));
+  const nextMap=dispatch(dispatch(battle,{type:'debug',hero:0,action:'win'}),{type:'debug',hero:0,action:'next-phase'});
+  assert.deepEqual(nextMap.revealedNodes,[...reachable,...availableNodes(nextMap).map(node=>node.id)]);
 });
 
 test('debug pile editing separates the permanent deck from ordered live piles', () => {

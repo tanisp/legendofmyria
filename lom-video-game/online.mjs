@@ -185,7 +185,7 @@ function project(run,seat,developer,plan) {
     view.relicDeck.sort();
   }
   delete view.virtueDeck;
-  const revealed=new Set([...(run.revealedNodes??[]),...run.history,run.node?.id]);
+  const revealed=new Set([...(view.revealedNodes??[]),...run.history,run.node?.id]);
   view.route=view.route.map(row=>row.map(node=>{
     if (revealed.has(node.id)||developer) return node;
     const {region,boss,final}=encounters[node.encounter];
