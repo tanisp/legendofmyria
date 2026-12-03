@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=1.60';
-import { formatGameVersion } from './patch-notes.js?v=v16.7';
+import { formatGameVersion } from './patch-notes.js?v=v16.9';
 import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=1.60';
 
 export const statsTabs = {runs:'Runs',cards:'Cards',fights:'Fights',enemies:'Enemies',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};

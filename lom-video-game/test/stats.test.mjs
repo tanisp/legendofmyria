@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { filterRuns, heroPerformance, runDetail } from '../public/stats-view.js';
-import { nextGameVersion, patchNotes } from '../public/patch-notes.js';
+import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
 
 test('abandoned runs enter the stats sample only when included explicitly', () => {
   const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
@@ -13,12 +13,28 @@ test('abandoned runs enter the stats sample only when included explicitly', () =
 
 test('version filters match legacy and renamed runs without conflating whole-number Beta releases', () => {
   const runs=['1.163','v163','1.167','v167','Beta v16.7','v17','Beta v17'].map(build=>({outcome:'victory',party:[],detail:{build}}));
-  assert.ok(patchNotes.every(patch=>/^v\d+$|^Beta v\d+(?:\.\d+)?$/.test(patch.version)));
   assert.deepEqual(filterRuns(runs,{sample:'all',build:'v163'}),runs.slice(0,2));
   assert.deepEqual(filterRuns(runs,{sample:'all',build:'1.163'}),runs.slice(0,2));
   assert.deepEqual(filterRuns(runs,{sample:'all',build:'Beta v16.7'}),runs.slice(2,5));
   assert.deepEqual(filterRuns(runs,{sample:'all',build:'v167'}),runs.slice(2,5));
   assert.deepEqual(filterRuns(runs,{sample:'all',build:'Beta v17'}),runs.slice(6));
+});
+
+test('the archive preserves legacy labels and gives every patch a kind, tags, and sequential Beta version', () => {
+  assert.equal(patchNotes.at(-1).version,'Beta v0');
+  const archived=patchNotes.filter(patch=>patch.legacy);
+  assert.deepEqual(archived.map(patch=>patch.legacy),Array.from({length:168},(_,index)=>'v'+(167-index)));
+  for (const [index,patch] of patchNotes.entries()) {
+    assert.ok(['major','minor'].includes(patch.kind));
+    assert.ok(patch.tags.length && patch.tags.every(tag=>Object.hasOwn(patchTags,tag)));
+    assert.equal(new Set(patch.tags).size,patch.tags.length);
+    if (patch.legacy) {
+      assert.equal(formatGameVersion(patch.legacy),patch.version);
+      assert.equal(formatGameVersion('1.'+patch.legacy.slice(1)),patch.version);
+    }
+    const prior=patchNotes[index+1];
+    if (prior) assert.equal(patch.version,nextGameVersion(prior.version,patch.kind));
+  }
 });
 
 test('minor and major Beta releases increment the correct version component', () => {

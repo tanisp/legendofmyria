@@ -5,7 +5,7 @@ import { copyFile, cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/pro
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, resolve } from 'node:path';
 import { assetURLs, lomRoot } from '../assets.mjs';
-import { nextGameVersion, patchNotes } from '../public/patch-notes.js';
+import { nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
 import { rulebookSource } from '../rulebook.mjs';
 
 const flags = process.argv.slice(2);
@@ -13,7 +13,8 @@ const output = resolve(flags.find(flag=>!flag.startsWith('--')) ?? 'dist');
 const optimize = flags.includes('--optimize');
 const publish = flags.includes('--publish');
 const sharp = optimize ? createRequire(import.meta.url)(process.env.MYRIA_SHARP_MODULE ?? 'sharp') : null;
-const [{version,kind},previous] = patchNotes;
+const [{version,kind,tags},previous] = patchNotes;
+if (!tags?.length || tags.some(tag=>!Object.hasOwn(patchTags,tag))) throw Error('Choose at least one valid patch tag.');
 if (previous?.version.startsWith('Beta ')) {
   const expectedVersion = nextGameVersion(previous.version,kind);
   if (version!==expectedVersion) throw Error(`Expected ${expectedVersion} for this ${kind} release.`);

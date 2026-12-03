@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes } from './patch-notes.js?v=v16.8';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v16.9';
 import { cardHoverHelp } from './card-hover-help.js?v=v166';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -11,7 +11,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=1.103';
 import { playerReference } from './player-reference.js?v=1.163';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v16.7';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v16.9';
 import { debugPile } from './debug-rules.js?v=1.69';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.133';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
@@ -1971,9 +1971,10 @@ function dialog() {
   } else if (panel === 'patch-notes') {
     title = 'Patch Notes';
     panelClass = 'large-dialog patch-notes-panel';
-    body = patchNotes.map(({version,kind,notes})=>`<section class="patch-entry${kind==='major'?' patch-major':''}">
-      <header><h3>${escape(version)}</h3>${kind?`<span class="patch-kind">${kind==='major'?'Major update':'Minor update'}</span>`:''}</header>
-      <ul>${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul></section>`).join('');
+    body = patchNotes.map(({version,kind,tags,notes})=>`<section class="patch-entry${kind==='major'?' patch-major':''}">
+      <header><h3>${escape(version)}</h3><span class="patch-kind">${kind==='major'?'Major update':'Minor update'}</span></header>
+      <ul class="patch-tags" aria-label="Change categories">${tags.map(tag=>`<li>${escape(patchTags[tag])}</li>`).join('')}</ul>
+      <ul class="patch-changes">${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul></section>`).join('');
   } else if (panel === 'settings') {
     title = 'Settings';
     body = `<label class="setting">Text size <select data-setting="scale"><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>

@@ -2,10 +2,10 @@
 
 Double-click **Play Legend of Myria.command** on Mac, or run `node server.mjs` with Node 22 or newer from this folder and open [the local beta](http://localhost:8787/). Keep the server running while playing. The game saves one 2027 adventure in the current browser. The earlier prototype used a separate save.
 
-Game releases use labels such as **Beta v16.7**. Add each release at the top of `public/patch-notes.js` and set its `kind`:
+Game releases use labels such as **Beta v16.9**. Add each release at the top of `public/patch-notes.js` with its `kind` and one or more `tags` from `patchTags`:
 
 - `minor` for small changes, visual tweaks, and bug fixes. Increment the number after the dot, such as **Beta v16.7 → Beta v16.8** or **Beta v23.45 → Beta v23.46**. The first minor after a whole-number release uses `.1`.
-- `major` for new mechanics or substantial system changes, reworks, and removals. Increment the whole number and drop the suffix, such as **Beta v16.7 → Beta v17** or **Beta v89.445 → Beta v90**. Patch Notes gives these releases a bordered entry.
+- `major` for new mechanics, substantial system changes, reworks, removals, or releases that bundle many meaningful changes. Increment the whole number and drop the suffix, such as **Beta v16.7 → Beta v17** or **Beta v89.445 → Beta v90**. Patch Notes gives these releases a bordered entry.
 
 ## GitHub checkout
 
