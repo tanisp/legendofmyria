@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v20.5', kind:'minor', tags:['rules'], notes:['An enemy attack on an empty rank is an automatic miss. It spends Blind and any other applicable attacker tokens and skips the Main Deck hit check.']},
   {version:'Beta v20.4', kind:'minor', tags:['visual'], notes:['Transition cards share the nav bar palette. Rewards is teal, Map is purple, and Combat is red. Act titles stay gold.']},
   {version:'Beta v20.3', kind:'minor', tags:['visual'], notes:['Act transitions display Rewards beneath the act title. Map stands alone, and Combat displays the encounter name beneath it. Each title card holds for one second at normal speed.']},
   {version:'Beta v20.2', kind:'minor', tags:['visual'], notes:['Act titles appear after the screen fades fully to black, followed by Rewards. Phase banners introduce Map and Combat, then show the encounter name before the fight begins.']},

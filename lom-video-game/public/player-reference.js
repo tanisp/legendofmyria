@@ -46,7 +46,8 @@ const hitChecks = [
   icon('Tag_Hit','Hit','Succeeds when either Blind or Stealth applies.'),
   icon('Tag_Crit','Crit','Succeeds even when both Blind and Stealth apply.'),
   icon('Tag_Miss','Miss','Misses targets that require a check. Targets that would be hit automatically still take the attack.'),
-  ['Shared check','Reveal one Main Deck card per attack and discard it afterward. Use its result for every target. Hit odds are 50% with either Blind or Stealth and 16% with both.'],
+  ['Shared check','Reveal one Main Deck card for an attack that needs a check. Use its result for every target, then discard it. Hit odds are 50% with either Blind or Stealth and 16% with both.'],
+  ['Empty rank','An enemy attack against an empty rank automatically misses and spends its attacker tokens, including Blind. Skip the Main Deck hit check.'],
   ['Spend on the attack','Spend Strength, Weak, and Blind whether the attack hits or misses. The target spends Stealth on the check and keeps Block and Vulnerable on a miss.']
 ];
 

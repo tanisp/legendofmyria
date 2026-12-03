@@ -1004,7 +1004,21 @@ const passesHitCheck = (icon,blind,stealth) => icon==='Crit'||(icon==='Hit'&&!(b
 
 function attack(state,attacker,from,targets,base,flags={}) {
   const {strong,weak,blind}=spendAttackTokens(state,attacker,flags.strength);
-  const needsCheck=!flags.guaranteed&&targets.some(({actor})=>blind||actor.tokens.stealth);
+  const source = flags.card ? abilityArt(flags.card) : attacker.kind || attacker.id === 'location' ? actorArt(state,attacker) : undefined;
+  const intention = flags.intention === undefined ? undefined : intentionArt(flags.intention);
+  const attackArt = [source, intention];
+  const impact=intention&&flags.intentionIndex!==undefined?{
+    id:`intention:${attacker.id}:${flags.intentionIndex}`,rank:`rank:${flags.intention}`
+  }:undefined;
+  if (!targets.length) {
+    const miss=`${from} attacked an empty rank and missed.`;
+    note(state,miss);
+    visual(state,miss,attackArt,'action',undefined,attackArt);
+    if (impact) combatMotion(state,'attack',impact.id,impact.rank,[intention]);
+    if (!attacker.kind&&attacker.id!=='location') recordActionValue(state,'Attack',0,flags.statsSource?.seat);
+    return [];
+  }
+  const needsCheck=!flags.guaranteed&&(blind||targets.some(({actor})=>actor.tokens.stealth));
   const forecast=forecasts.get(state);
   const forecastIcon=forecast&&needsCheck?forecast.icons[forecast.checkIndex++]:undefined;
   if(forecast&&needsCheck&&!forecastIcon) {
@@ -1017,14 +1031,8 @@ function attack(state,attacker,from,targets,base,flags={}) {
     throw forecastBoundary;
   }
   const check=needsCheck&&!forecast?drawMain(state):null;
-  const source = flags.card ? abilityArt(flags.card) : attacker.kind || attacker.id === 'location' ? actorArt(state,attacker) : undefined;
-  const intention = flags.intention === undefined ? undefined : intentionArt(flags.intention);
-  const attackArt = [source, intention];
   const statsSource=attacker.kind?{type:'enemy',id:attacker.kind}:attacker.id==='location'?
     {type:'location',id:state.node.location}:flags.statsSource;
-  const impact=intention&&flags.intentionIndex!==undefined?{
-    id:`intention:${attacker.id}:${flags.intentionIndex}`,rank:`rank:${flags.intention}`
-  }:undefined;
   if(check){
     const results=targets.map(({target,actor,index})=>{
       const stealth=Boolean(actor.tokens.stealth);
@@ -1037,10 +1045,6 @@ function attack(state,attacker,from,targets,base,flags={}) {
     state.mainDiscard.push(check);
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
     visual(state, `Hit check · ${check.hit}`, [abilityArt(check.id)]);
-  }
-  if(!targets.length){
-    note(state,`${from} attacked an empty rank.`);
-    visual(state, `${from} attacked an empty rank`, attackArt,'action',undefined,attackArt);
   }
   if (impact) combatMotion(state,'attack',impact.id,impact.rank,[intention]);
   const results=targets.map(({target,actor,name,index})=>{

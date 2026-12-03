@@ -1805,6 +1805,30 @@ test('enemy motion targets an entire rank, including empty ranks, and skips miss
   assert.ok(tactical.every(event=>event.from!=='target:'+foe.id));
 });
 
+test('a Blind enemy spends attack tokens against an empty rank without drawing a hit check', () => {
+  for (const occupied of [false,true]) {
+    const state=encounterFixture('thetwins','BGL2');
+    const [foe]=state.combat.enemies;
+    const hero=state.party[0];
+    const rank=occupied?hero.rank:(hero.rank+1)%3;
+    for (const enemy of state.combat.enemies) enemy.intentions=enemy===foe?[rank]:[];
+    foe.tokens={blind:1,strength:1};
+    const card={id:'TC04',hit:'Hit'};
+    state.main=[card];
+    state.mainDiscard=[];
+    const serial=state.combat.motionSerial;
+    const next=resolveChoices(dispatch(state,{type:'end'}));
+    const events=next.combat.motionEvents.filter(event=>event.id>serial);
+    assert.deepEqual(next.main,occupied?[]:[card]);
+    assert.deepEqual(next.mainDiscard,occupied?[card]:[]);
+    assert.equal(events.filter(event=>event.mode==='check').length,Number(occupied));
+    for (const token of ['blind','strength']) {
+      assert.ok(events.some(event=>event.mode==='spend'&&event.from===`target:${foe.id}`&&event.art[0].name===token));
+    }
+    assert.ok(events.some(event=>event.mode==='attack'&&event.to===`rank:${rank}`));
+  }
+});
+
 test('Tome of Slicing Fire offers its optional HP cost before enemy targeting', () => {
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];

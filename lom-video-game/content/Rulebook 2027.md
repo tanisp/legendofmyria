@@ -249,7 +249,7 @@ Enemies move forward to fill empty slots ahead of them. After an enemy dies, res
 
 #### Enemy targeting
 
-An Intention marks a **rank**. At resolution, the attack targets every hero currently in that rank. At one or two players, an attack against an empty rank misses and consumes the applicable attacker tokens. A Large Enemy resolves its two Intention attacks separately.
+An Intention marks a **rank**. At resolution, the attack targets every hero currently in that rank. An attack against an empty rank automatically misses and spends applicable attacker tokens, including Blind. Skip the Main Deck hit check. A Large Enemy resolves its two Intention attacks separately.
 
 | When Front or Middle is targeted | At the reveal | When the attack resolves | Result |
 | --- | --- | --- | --- |
@@ -257,7 +257,7 @@ An Intention marks a **rank**. At resolution, the attack targets every hero curr
 | Front, two heroes | Reaver is in Front. Shifter is in Middle. | They swap. | The attack targets Shifter. |
 | Front, one hero | Reaver is in Front. | Reaver moves to Middle. | The attack misses and spends the applicable attacker tokens. |
 
-Use the [same hit check](#hit-checks-with-blind-and-stealth) when Blind or Stealth affects a rank attack, regardless of how many heroes occupy the rank.
+Use the [same hit check](#hit-checks-with-blind-and-stealth) when Blind or Stealth affects a rank attack that has at least one target.
 
 ### 10. Cards, zones, and Energy
 
@@ -345,7 +345,7 @@ With a plain hit and no modifiers, deal the printed attack value as damage. Deci
 | --- | --- |
 | 1. **Modified Attack Value** | Add the attack’s base value, any other attack modifiers, and Keen. |
 | 2. **Attack Value** | Apply Strength or Weak. |
-| 3. **Hit check** | If the attacker has Blind or a target has Stealth, reveal the top Main Deck card and use its Hit, Miss, or Crit icon. Discard the card after checking. |
+| 3. **Hit check** | If the attack has a target and the attacker has Blind or a target has Stealth, reveal the top Main Deck card and use its Hit, Miss, or Crit icon. Discard the card after checking. |
 | 4. **Final Attack Value** | For each hit, apply the defender’s Block or Vulnerable, including any combination below. |
 | 5. **Damage Taken** | Subtract Tough last. Damage can go as low as 0. |
 
@@ -353,7 +353,7 @@ With a plain hit and no modifiers, deal the printed attack value as damage. Deci
 
 #### Hit checks with Blind and Stealth
 
-If the attacker has Blind or any target has Stealth, reveal **one** card from the top of the Main Deck for the attack. Use that icon for each target that needs a check, then discard the revealed card. Determine whether each target is hit individually.
+First identify the targets. If the attack has a target and Blind or Stealth applies, reveal **one** card from the top of the Main Deck for the attack. Use that icon for each target that needs a check, then discard the revealed card. Determine whether each target is hit individually.
 
 | Attacker and target | What hits |
 | --- | --- |
@@ -378,7 +378,7 @@ Spend a circular token when its condition applies. Spending is mandatory, and sp
 | --- | --- |
 | **Strength** | +100% damage. On a hero, apply one Strength to the whole card and all its attack actions. On an enemy, apply it to one attack, including all targets of that attack. |
 | **Weak** | Halve the attacker’s applicable attack value, rounding the result down. |
-| **Blind** | The attacker makes a hit check. |
+| **Blind** | The attacker makes a hit check when attacking at least one target. |
 | **Stealth** | The target can evade the attack. Apply the single-target or area hit rule as appropriate. |
 | **Block** | Halve the Attack Value of a hit, rounding the result down. |
 | **Vulnerable** | Double the Attack Value of a hit. |
@@ -510,7 +510,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 
 | Term | Meaning | Full rule |
 | --- | --- | --- |
-| Empty rank | A rank with no heroes in it. In one- and two-player games, an attack aimed at an empty hero rank misses and still consumes tokens. A hero can move into that rank and leave their previous rank empty. | [§9](#9-ranks-movement-range-and-intentions) |
+| Empty rank | A rank with no heroes in it. An attack aimed at an empty hero rank automatically misses and spends applicable attacker tokens. Skip the Main Deck hit check. A hero can move into that rank and leave their previous rank empty. | [§9](#9-ranks-movement-range-and-intentions) |
 | Enemy Turn | The enemies’ shared turn. Resolve start-of-turn effects, Aggressive actions, Tactical actions, and end-of-turn effects. Enemies act front to back in each phase. | [§5](#5-resolve-the-shared-enemy-turn), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Energy | The resource used to pay for ability cards. Energy cards provide it. | [§10](#10-cards-zones-and-energy) |
 | Energy deck | A hero’s separate deck of Energy cards, including any Basic Energy and Relics it contains. | [§2](#2-set-up-the-game), [§10](#10-cards-zones-and-energy) |
@@ -601,7 +601,7 @@ Legend of Myria began as a tabletop prototype Tanis playtested with friends. Tan
 | Quick check | Rule |
 | --- | --- |
 | **Targeting** | Determine the targets of a rank attack from the rank’s occupants when it resolves. An empty rank misses and still spends applicable attacker tokens. A hero’s rank determines which cards they can play. An action’s range determines what it can reach. |
-| **Hit check** | Reveal one Main Deck card if the attacker has Blind or any target has Stealth. Use the icon for each target that needs a check. An attacker without Blind automatically hits a target without Stealth. Blind or Stealth alone requires Hit or Crit. Together they require Crit. |
+| **Hit check** | Reveal one Main Deck card when the attack has at least one target and Blind or Stealth applies. Use the icon for each target that needs a check. An attacker without Blind automatically hits a target without Stealth. Blind or Stealth alone requires Hit or Crit. Together they require Crit. |
 | **Damage** | Base + modifiers + Keen → Strength or Weak → hit check → Block or Vulnerable → subtract Tough. |
 | **Rewards** | Claim one top and one bottom pair from six columns. Add the two Main Deck cards first, then resolve the Virtues and any region bonus in any order. |
 | **Campfire** | The party can use it once per game, at any time outside combat. Each hero heals according to their difficulty. |
