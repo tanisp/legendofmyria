@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes } from './patch-notes.js?v=v16.7';
+import { formatGameVersion, patchNotes } from './patch-notes.js?v=v16.8';
 import { cardHoverHelp } from './card-hover-help.js?v=v166';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -641,7 +641,7 @@ function top() {
       reward?`<div class="phase-title rewards-title"><h1 tabindex="-1">Rewards</h1>
         <p>${rewardContext?`${escape(rewardContext)} · `:''}${reward.locked?'Resolve your Virtues.':mobileRewards.matches
           ? reward.picks[0].length===4?'Drag two top pairs and two bottom pairs to the center.':'Drag one pair from each row to the center.'
-          : reward.picks[0].length===4?'Select two top pairs and two bottom pairs.':'Select one top pair and one bottom pair.'}</p></div>`:
+          : reward.picks[0].length===4?'Choose two top and two bottom pairs by clicking or dragging them to the center.':'Choose one pair from each row by clicking or dragging it to the center.'}</p></div>`:
       formation?'<span class="top-context">Starting Ranks</span>':
       route?`<div class="phase-title"><h1 tabindex="-1">Map of Myria</h1><p>Current location · ${escape(mapPosition())}</p></div>`:
       screen==='replay'?'<span class="top-context">Replay</span>':screen==='stats'?'':`<span class="top-context">${['setup','players'].includes(screen) ? 'Adventure Setup' : screenName(state?.phase) ?? ''}</span>`}
@@ -786,7 +786,7 @@ function rewardsBoard(draft) {
     const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', selected by '+ownerName:''}`;
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
     return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''}" style="${point(rewardPair(r,c))}${ownership}"
-      type="button" data-act="reward-pair" data-val="${r},${c}" ${mobileRewards.matches&&!spectating()?'data-drag-reward':''}
+      type="button" data-act="reward-pair" data-val="${r},${c}" ${spectating()?'':'data-drag-reward'}
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
       aria-label="${escape(label)}" aria-keyshortcuts="I Space" aria-pressed="${owner===displayedHero()}">
       ${artImage(entryArt(pair.card),'pair-ability')}
@@ -812,7 +812,9 @@ function rewardPairPreviews(draft, row) {
     ${columns.map(col=>{
       const {card,virtue} = draft.rows[row][col];
       const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
-      return `<div class="reward-preview-pair">${faces.map(face=>artButton(face,'card-face',{label:face.name})).join('')}</div>`;
+      return `<div class="reward-preview-pair">${faces.map(face=>artButton(face,'reward-pair',{
+        value:`${row},${col}`,label:`Deselect reward pair · ${face.name}`
+      })).join('')}</div>`;
     }).join('')}
   </section>`;
 }
@@ -3629,7 +3631,7 @@ root.addEventListener('click', event => {
   const control = event.target.closest('[data-act]');
   if (!control || control.disabled) return;
   const { act, val } = control.dataset;
-  if (act==='card-face'||act==='card'||act==='reward-pair'&&mobileRewards.matches) {
+  if (act==='card-face'||act==='card'||act==='reward-pair'&&control.classList.contains('board-reward')&&mobileRewards.matches) {
     const touch=event.pointerType==='touch'||event.detail>0&&matchMedia('(hover:none)').matches;
     if (touch) {
       const previewControl=control.closest('.enemy-piece')?.querySelector('.enemy-face')??control;
@@ -4290,7 +4292,7 @@ document.addEventListener('keydown',event=>{
     }
     return;
   }
-  if (!panel&&key===' '&&event.target.closest('[data-drag-reward]')&&!event.repeat) {
+  if (!panel&&mobileRewards.matches&&key===' '&&event.target.closest('[data-drag-reward]')&&!event.repeat) {
     event.preventDefault();
     const pair=event.target.closest('[data-drag-reward]');
     keyboardReward=showRewardDrop(pair);

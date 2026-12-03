@@ -562,12 +562,15 @@ dialog::backdrop { background:#080a10b3; }
 .board-hero:not(.board-threat) .rank-threat { background:#272a30ed; box-shadow:0 0 0 1px var(--line); }
 .rank-threat strong { font-size:1.13em; font-variant-numeric:tabular-nums; }
 .board-hero .board-move {
-  position:absolute; inset:auto 0 0; height:calc(100% / 3); min-height:0; z-index:3;
-  padding:.17rem .25rem; border:0; border-top:1px solid var(--accent-light); border-radius:0;
-  background:color-mix(in srgb,var(--control) 83%,transparent); color:var(--ink);
-  font-size:clamp(.65rem,1.65cqw,1.4rem);
+  position:absolute; inset:auto auto 7.5% 50%; translate:-50% 0; z-index:3;
+  width:min(100%,calc(50% + 1.625rem)); height:calc(100% / 6 + 12.5px); min-height:0;
+  padding:.17rem .25rem; border:1px solid color-mix(in srgb,var(--accent-light) 55%,transparent); border-radius:5px;
+  background:color-mix(in srgb,var(--control) 53%,transparent); color:var(--ink);
+  font-size:clamp(.65rem,1.25cqw,1rem);
 }
-.board-hero .board-move:is(:hover,:focus-visible) { background:var(--control-hover); color:var(--accent-light); }
+.board-hero .board-move:is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--control-hover) 70%,transparent); color:var(--accent-light);
+}
 .mat-tokens { display:flex; justify-content:center; flex-wrap:wrap; gap:2px; }
 .board-hero .mat-tokens { position:absolute; left:0; bottom:0; width:100%; }
 .mat-tokens .chip { font-size:clamp(.52rem,.72cqw,.68rem); background:#272a30ed; }

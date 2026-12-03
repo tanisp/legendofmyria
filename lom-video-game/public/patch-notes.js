@@ -11,6 +11,7 @@ export function nextGameVersion(version, kind) {
 }
 
 export const patchNotes = [
+  {version:'Beta v16.8', kind:'minor', notes:['Move and Swap controls are smaller and more transparent. Desktop players can click or drag reward pairs to select them. Click either card in a selected side pair to deselect it.']},
   {version:'Beta v16.7', kind:'minor', notes:['Enemy trays preview as one piece with their Intention help and scaled damage badges. The highlight wraps over the entire tray.','Hero trays enlarge to 120% with aligned HP, tokens, and token help.','Settings can hide preview help boxes.']},
   {version:'v166', notes:['The Location help box explains targeting, Push, tokens, and area effects.']},
   {version:'v165', notes:['Intentions targeting your rank glow red.']},
