@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v19.1';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v19.2';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -718,8 +718,8 @@ function runNavigation() {
   return `<section class="phase-title run-nav" aria-label="Run progress" data-run-act="${act}" data-run-step="${phase}${reward?.locked?'-virtues':''}">
     <div class="run-act" role="img" aria-label="Act ${act}"><span aria-hidden="true">Act</span><strong aria-hidden="true">${act}</strong></div>
     <ol class="run-nav-phases" aria-label="Act phases">${phases.map((label,index)=>
-      `<li>${index===step?`<span class="run-nav-phase" data-nav-phase="${label.toLowerCase()}" aria-current="step">${label}</span>`:
-        `<span class="run-nav-direction" role="img" title="${label}" aria-label="${label}">${index<step?'‹':'›'}</span>`}</li>`).join('')}</ol>
+      `<li data-nav-phase="${label.toLowerCase()}">${index===step?`<span class="run-nav-phase" aria-current="step">${label}</span>`:
+        `<span class="run-nav-phase run-nav-direction" role="img" title="${label}" aria-label="${label}">${index<step?'‹':'›'}</span>`}</li>`).join('')}</ol>
     <div class="run-nav-info">
       <${headingTag} tabindex="-1">${escape(title)}</${headingTag}>
       ${turn?`<span class="run-nav-turn" data-battle-turn>${turnLabel(turn)}</span>`:''}

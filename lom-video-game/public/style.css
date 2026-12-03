@@ -814,18 +814,23 @@ body:has(.combat-viewport) { overflow:hidden; }
   flex:none; display:flex; align-items:center; gap:.12rem; margin:0; padding:0; list-style:none;
 }
 .run-nav-phases li { display:flex; align-items:center; }
-.run-nav-direction { color:var(--muted); padding-inline:.2rem; font-size:.92rem; line-height:1; }
 .run-nav-phase {
-  display:block; padding:.22rem .25rem; border:1px solid transparent; border-radius:4px;
+  display:grid; place-items:center; min-block-size:1.25rem; padding:.1rem .25rem; border:1px solid transparent; border-radius:4px;
   color:var(--muted); font-size:.68rem; line-height:1; font-weight:750; text-decoration:none;
+}
+.run-nav-phase.run-nav-direction {
+  inline-size:1.05rem; padding:0; font-size:.92rem;
+  border-color:color-mix(in srgb,var(--nav-phase-color) 62%,white);
+  background:color-mix(in srgb,var(--nav-phase-color) 40%,var(--surface-dark));
+  color:color-mix(in srgb,var(--nav-phase-color) 32%,white);
 }
 .run-nav-phase[aria-current="step"] {
   border-color:color-mix(in srgb,var(--nav-phase-color) 65%,white);
   background:var(--nav-phase-color); color:#fff;
 }
-.run-nav-phase[data-nav-phase="rewards"] { --nav-phase-color:#29756a; }
-.run-nav-phase[data-nav-phase="map"] { --nav-phase-color:#664785; }
-.run-nav-phase[data-nav-phase="combat"] { --nav-phase-color:#8b3e49; }
+.run-nav-phases [data-nav-phase="rewards"] { --nav-phase-color:#29756a; }
+.run-nav-phases [data-nav-phase="map"] { --nav-phase-color:#664785; }
+.run-nav-phases [data-nav-phase="combat"] { --nav-phase-color:#8b3e49; }
 .hand-actions { display:flex; align-items:center; gap:.3rem; }
 .queue-status { color:var(--muted); font-size:.72rem; line-height:1.1; }
 .combat-board-cell {
@@ -1694,8 +1699,8 @@ html.no-motion .shared-cursor { transition:none; }
   .run-act { display:flex; width:auto; gap:.14rem; padding:.15rem .2rem; }
   .run-act strong { font-size:.75rem; }
   .run-act span { font-size:.54rem; }
-  .run-nav-phase { font-size:.59rem; padding:.16rem .12rem; }
-  .run-nav-direction { padding-inline:.12rem; }
+  .run-nav-phase { font-size:.59rem; min-block-size:1rem; padding:.08rem .12rem; }
+  .run-nav-phase.run-nav-direction { font-size:.75rem; inline-size:.85rem; }
   .run-nav-info { gap:.25rem; }
   .run-nav-info h2 { font-size:.82rem; }
   .top .run-timer { grid-area:timer; justify-self:end; font-size:.65rem; }

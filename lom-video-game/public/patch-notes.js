@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v19.2', kind:'minor', tags:['visual'], notes:['Nav bar chevrons are framed in the colors of their phases.']},
   {version:'Beta v19.1', kind:'minor', tags:['visual','ux'], notes:['The nav bar highlights Rewards in blue-green, Map in purple, and Combat in red, with chevrons indicating where the current phase sits.','Reward selection instructions appear above the arrow on the reward board. The combat round and turn sit beside the encounter name.']},
   {version:'Beta v19', kind:'major', tags:['feature','visual','ux'], notes:['The run nav bar marks four acts and shows the current Rewards, Map, or Combat step. It distinguishes choosing rewards from performing Virtues and shows the encounter and round during combat.','Each act opens with a title card. Between fights, combat animations finish before Combat Won, the act title, and the next reward deal.']},
   {version:'Beta v18.11', kind:'minor', tags:['visual','ux'], notes:['Second Heroic Energy sits below the starter deck on desktop. The uncropped portrait fills the width of the left column above the difficulty options.']},
