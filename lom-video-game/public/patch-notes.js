@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v21.11', kind:'minor', tags:['visual'], notes:['The opening background, title, and subtitle each fade in over two seconds, with one second between fades. The menu fades in after the final pause.']},
   {version:'Beta v21.10', kind:'minor', tags:['visual'], notes:['The other menu buttons fade out during the dropdown slide and fade back in after the selected button returns. The Video Game subtitle is 3 pixels larger.']},
   {version:'Beta v21.9', kind:'minor', tags:['visual','ux'], notes:['Start and Join slide into the first spot below the main menu subtitle before the dropdown appears. The logo stays visible.']},
   {version:'Beta v21.8', kind:'minor', tags:['visual'], notes:['The Video Game subtitle fades in above the main menu buttons after the logo settles.']},
