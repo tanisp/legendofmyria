@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v18.6', kind:'minor', tags:['visual','ux'], notes:['Combat hero tabs show hand and Energy counts in separate grey and green badges, with the card back and Energy gem to the left of the numbers.','Player Reference uses the same spacing as the other top-bar icons. The map uses a hexagon, and a grey badge shows the run time next to a clock. The Ping and Decks shortcuts still work with their top-bar buttons removed.']},
   {version:'Beta v18.5', kind:'minor', tags:['visual'], notes:['Top-bar menus now share the dark submenu surface, outline, and header divider. The combat dashboard button is labeled In-Play.','End Hero Turn displays just its label. The Proceed shortcut still works.']},
   {version:'Beta v18.4', kind:'minor', tags:['visual'], notes:['Combat dashboard buttons have individual borders and sit directly over the battlefield background.']},
   {version:'Beta v18.3', kind:'minor', tags:['visual','ux'], notes:['The framed combat dashboard groups Focus, Mana, the Energy tracker, and the card piles. Deck, Energy Deck, Discard, and Loss use the same hover preview as In-Play, with icons beside each pile label.']},

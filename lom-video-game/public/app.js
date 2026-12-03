@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.5';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.6';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -535,7 +535,8 @@ const sharedDecks = {
 };
 
 const toolbarPaths = {
-  map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+  map:'<path d="m12 2 8.7 5v10L12 22l-8.7-5V7z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   decks:'<rect x="4" y="5" width="12" height="16" rx="2"/><path d="M8 2h10a2 2 0 0 1 2 2v13M8 10h4m-4 4h4"/>',
   log:'<path d="M7 3h13v18H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm1 0v18m3-13h5m-5 4h5m-5 4h3"/>',
   reference:'<path d="M12 6v15M12 6C9 3 6 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2zM5 8h3m-3 4h3m8-4h3m-3 4h3"/>',
@@ -669,19 +670,15 @@ function top() {
       ${readOnly?`<span class="teammate-view" role="status">Viewing ${escape(heroes[state.party[displayedHero()].id].name)} · Read only</span>`:['stats','replay'].includes(screen)?'':sharedDeckTrackers()}
       <div class="tools">
         ${screen==='run'&&!readOnly?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
-        ${screen==='run'&&!readOnly?toolbarButton('decks','deck','Decks'):''}
-        ${screen==='run'&&!readOnly&&(battle||reward&&!reward.locked)?button('◎','ping-mode',{
-          css:'quiet toolbar-button ping-tool',pressed:pingMode,tooltip:`Ping (${settings.pingKey})`,
-          label:'Ping an enemy, rank, or reward pair',keyshortcuts:settings.pingKey
-        }):''}
         ${screen==='run'?toolbarButton('log','log','Adventure Log',{pressed:panel==='log'||showingLogDock()}):''}
         ${toolbarButton('settings','settings','Settings')}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{keyshortcuts:settings.undoKey,disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length}):''}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
+        ${toolbarButton('reference','reference','Player Reference')}
       </div>
     </div>
-    <div class="top-reference">${toolbarButton('reference','reference','Player Reference')}</div>
-    ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">${elapsedRunTime()}</span>`:''}
+    ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">
+      ${toolbarIcon('clock')}<span class="run-timer-value">${elapsedRunTime()}</span></span>`:''}
   </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt)||turnPresentationPending())}
     ${inRoom()?sharedActionStack():''}</div>`:''}</header>`;
 }
@@ -726,7 +723,8 @@ function partyPills(current=activeHero,locked=false) {
     return `<div class="party-member${ready?' party-ready':''}" data-party-hero="${index}" data-party-info="${escape(account)}">
       ${tab}${battle?`<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
         aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${count} ${count===1?'card':'cards'} in hand · ${energy} Energy available · View cards">
-        <span><b>${count}</b> C</span><span><b>${energy}</b> E</span>
+        <span class="party-hand-count"><img src="${gamePath('/assets/back/main')}" alt=""><b>${count}</b></span>
+        <span class="party-energy-count"><img src="./art/reference/Combat_Energy_Gem.png" alt=""><b>${energy}</b></span>
       </button>`:''}</div>`;
   }).join('')}</div>`;
 }
@@ -1035,8 +1033,6 @@ function clearPopup() {
 
 function paintPing() {
   root.toggleAttribute('data-pinging',pingMode);
-  const tool=root.querySelector('[data-act="ping-mode"]');
-  tool?.setAttribute('aria-pressed',String(pingMode));
   for (const target of root.querySelectorAll('.party-ping')) {
     target.classList.remove('party-ping');
     target.querySelector('.ping-marker')?.remove();
@@ -2681,7 +2677,7 @@ function pauseRunClock() {
 
 function syncRunClock() {
   clearInterval(runTimer);
-  const timer = root.querySelector('.run-timer');
+  const timer = root.querySelector('.run-timer-value');
   if (timer && state.finishedAt==null && document.visibilityState==='visible' && document.hasFocus()) {
     runClockStarted ??= performance.now();
     runTimer=setInterval(()=>{timer.textContent=elapsedRunTime();},1000);
@@ -3933,12 +3929,6 @@ root.addEventListener('click', event => {
       panel=null; screen='players';
       return render({focusHeading:true});
     }
-    if (act==='ping-mode') {
-      pingMode=!pingMode;
-      paintPing();
-      document.querySelector('#announcement').textContent=pingMode?'Select an enemy, rank, or reward pair to ping.':'Ping canceled.';
-      return;
-    }
     if (act==='adventure-mode') { adventureMode=val; return render(); }
     if (act==='player-count') {
       playerCount=Number(val);
@@ -4416,6 +4406,15 @@ document.addEventListener('keydown',event=>{
   }
   if (!panel) {
     const action=Object.keys(menuKeybinds).find(action=>settings[menuKeybinds[action]].toLowerCase()===key);
+    if (action==='deck'&&screen==='run'&&!spectating()) {
+      event.preventDefault();
+      if (!event.repeat) {
+        deckHero=activeHero;
+        panel='deck';
+        render();
+      }
+      return;
+    }
     const opener=action&&root.querySelector(`[data-act="${action}"]:not(:disabled)`);
     if (opener) {
       event.preventDefault();
@@ -4441,18 +4440,18 @@ document.addEventListener('keydown',event=>{
     }
     return;
   }
-  if (!panel&&key===settings.pingKey.toLowerCase()) {
-    const ping=root.querySelector('[data-act="ping-mode"]');
-    if (ping) {
-      event.preventDefault();
-      if (!event.repeat) {
-        ping.click();
-        if (pingMode&&!event.target.closest('[data-ping]')) {
-          root.querySelector('button[data-ping], [data-ping] button')?.focus({preventScroll:true});
-        }
+  if (!panel&&key===settings.pingKey.toLowerCase()&&screen==='run'&&
+      (state.phase==='combat'||state.phase==='rewards'&&!state.reward.locked)) {
+    event.preventDefault();
+    if (!event.repeat) {
+      pingMode=!pingMode;
+      paintPing();
+      document.querySelector('#announcement').textContent=pingMode?'Select an enemy, rank, or reward pair to ping.':'Ping canceled.';
+      if (pingMode&&!event.target.closest('[data-ping]')) {
+        root.querySelector('button[data-ping], [data-ping] button')?.focus({preventScroll:true});
       }
-      return;
     }
+    return;
   }
   if (pingMode&&!panel&&['arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
     const targets=[...root.querySelectorAll('button[data-ping], [data-ping] button.rank-threat, [data-ping] button.enemy-face')];
