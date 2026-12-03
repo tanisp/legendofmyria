@@ -867,7 +867,6 @@ body:has(.combat-viewport) { overflow:hidden; }
 .energy-area:has(.combat-choice) { min-width:min(39%,240px); }
 .piles {
   display:flex; flex-wrap:wrap; align-items:center; gap:.22rem; min-width:0; max-width:100%;
-  padding:.22rem; border:1px solid var(--control-edge); border-radius:7px; background:var(--surface-dark);
   font-size:clamp(.67rem,1.05vw,.8rem); white-space:nowrap;
 }
 .piles .trackers { display:flex; gap:.15rem; padding-inline:.12rem; margin-inline-end:.12rem; border-inline-end:1px solid var(--line); }
