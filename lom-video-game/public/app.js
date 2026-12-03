@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.9';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.10';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -334,6 +334,37 @@ function lobbyRoster(room) {
 
 const setupHeroics = entry => [entry.id,...(playerCount<=2&&entry.mentor?[entry.mentor]:[])];
 
+function starterDeck(loadout,heroic) {
+  const stackStep=1/5;
+  const sections=[
+    ['ability','Ability Deck',loadout.deck,abilityArt],
+    ['energy','Energy Deck',[...loadout.energy,...heroic],energyArt]
+  ].map(([id,name,cards,art])=>{
+    const piles=new Map();
+    for (const card of cards) piles.set(card,(piles.get(card)??0)+1);
+    return {id,name,cards,piles,art};
+  });
+  const slots=Math.max(...sections.map(({cards,piles})=>piles.size+(cards.length-piles.size)*stackStep));
+  const gaps=Math.max(...sections.map(({piles})=>piles.size-1));
+  return sections.map(({id,name,cards,piles,art})=>`<section class="run-deck-group" aria-labelledby="starter-${id}">
+    <h4 id="starter-${id}">${name} <span class="sub">${cards.length} cards</span></h4>
+    <div class="run-deck-cards" data-combat-scroll="starter-${id}"
+      style="--starter-card-count:${loadout.deck.length};--starter-slots:${slots};--starter-gaps:${gaps}">
+      ${[...piles].map(([card,count])=>{
+        const item=art(card);
+        if (count===1) return artButton(item);
+        return `<div class="starter-card-stack" style="--starter-offset:${(count-1)*stackStep}">
+          <div class="starter-stack-preview">
+            ${Array.from({length:count-1},(_,index)=>`<span class="starter-stack-copy" style="--copy-offset:${(count-1-index)*stackStep}">${artImage(item)}</span>`).join('')}
+            ${artButton(item,'card-face',{label:`${item.name} · ${count} copies`})}
+            <span class="starter-stack-count" aria-hidden="true">×${count}</span>
+          </div>
+          <div class="starter-stack-expanded">${Array.from({length:count},()=>artButton(item)).join('')}</div>
+        </div>`;
+      }).join('')}
+    </div></section>`).join('');
+}
+
 function setupUpgrades(entry) {
   const core=startingLoadout(entry,playerCount).core.map(start=>{
     const first=start.replace(/\d+$/,'1');
@@ -519,9 +550,9 @@ function setupScreen() {
           </fieldset>
         </div>
       </div>
-      <section class="setup-frame submenu-surface starter-deck" data-setup-section="${entry.id}:deck" aria-labelledby="starter-deck-title" style="--starter-card-count:${loadout.deck.length}">
+      <section class="setup-frame submenu-surface starter-deck" data-setup-section="${entry.id}:deck" aria-labelledby="starter-deck-title">
         <h2 id="starter-deck-title" tabindex="-1">Starter Deck</h2>
-        ${deckSections(loadout,setupHeroics(entry).map(id=>({id})),'starter')}
+        ${starterDeck(loadout,setupHeroics(entry))}
       </section>
       ${playerCount<=2?`<section class="setup-frame submenu-surface mentor-picker" aria-labelledby="mentor-title">
         <h2 id="mentor-title">Second Heroic Energy</h2>
@@ -2089,7 +2120,7 @@ function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
   return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span></h4>
-        <div class="run-deck-cards"${prefix==='starter'?` data-combat-scroll="${prefix}-${id}"`:''}>${faces.map(([item,key,upgrade])=>{
+        <div class="run-deck-cards">${faces.map(([item,key,upgrade])=>{
           if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name});
           const result=task==='Improve'&&upgrade?'Upgrade to '+(key.startsWith('e-')?item.name+'+':upgrade.name):
             task==='Refine'?'Remove permanently':'Replace with the top Main Deck card';

@@ -1230,6 +1230,8 @@ html.no-motion .shared-cursor { transition:none; }
 .starter-deck .run-deck-cards .art-button {
   flex:0 0 clamp(64px,calc((100% - (var(--starter-card-count) - 1) * .25rem) / var(--starter-card-count)),clamp(105px,18dvh,164px));
 }
+.starter-card-stack,.starter-stack-expanded { display:contents; }
+.starter-stack-preview { display:none; }
 .hero-preview :is(.run-deck-cards,.mentor-faces) .art-button { aspect-ratio:5/7; }
 .hero-preview :is(.run-deck-cards,.mentor-faces) .art-button img { width:100%; height:100%; }
 .mentor-picker { grid-column:1 / -1; }
@@ -1260,7 +1262,29 @@ html.no-motion .shared-cursor { transition:none; }
   .setup .hero-preview:has(.mentor-picker) { grid-template-rows:minmax(min-content,1fr) auto; }
   .starter-deck { min-height:0; overflow:auto; scrollbar-width:thin; }
   .hero-profile { flex:none; }
-  .hero-profile img { max-height:clamp(64px,calc(23dvh - 102px),102px); object-position:center 35%; }
+  .hero-profile img {
+    max-height:clamp(64px,calc(30dvh - 168px),168px); object-fit:contain;
+    background:linear-gradient(#101219cc,#101219cc),var(--scene) center 36% / cover;
+  }
+  .starter-deck { container-type:inline-size; }
+  .starter-deck .run-deck-cards {
+    --starter-face-width:clamp(58px,min(calc((100cqw - var(--starter-gaps) * .25rem - 4px) / var(--starter-slots)),12.7dvh),155px);
+  }
+  .starter-deck .run-deck-cards .art-button { flex:0 0 var(--starter-face-width); }
+  .starter-card-stack { display:block; flex:0 0 calc(var(--starter-face-width) * (1 + var(--starter-offset))); }
+  .starter-stack-expanded { display:none; }
+  .starter-stack-preview { display:flex; position:relative; width:100%; }
+  .starter-stack-preview .art-button { position:relative; }
+  .starter-stack-copy {
+    position:absolute; inset-block:0; inset-inline-start:calc(var(--starter-face-width) * var(--copy-offset));
+    width:var(--starter-face-width); pointer-events:none;
+  }
+  .starter-stack-copy img { border-radius:var(--card-radius); object-fit:contain; filter:brightness(.7); }
+  .starter-stack-count {
+    position:absolute; inset:auto auto 5px 5px; pointer-events:none;
+    padding:.14rem .26rem; background:var(--surface-dark); border:1px solid var(--control-edge);
+    border-radius:4px; font-size:.7rem; font-weight:750; line-height:1;
+  }
   .hero-loadout .difficulty-option {
     grid-template-columns:6rem minmax(0,1fr); gap:.3rem;
     align-items:start;
