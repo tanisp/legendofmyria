@@ -1,6 +1,7 @@
 export const formatGameVersion = version => version.replace(/^1\.(\d+)$/, 'v$1');
 
 export const patchNotes = [
+  {version:'v167', notes:['Enemy trays preview as one piece with their Intention help and scaled damage badges. The highlight wraps over the entire tray.','Hero trays enlarge to 120% with aligned HP, tokens, and token help.','Settings can hide preview help boxes.']},
   {version:'v166', notes:['The Location help box explains targeting, Push, tokens, and area effects.']},
   {version:'v165', notes:['Intentions targeting your rank glow red.']},
   {version:'v164', notes:['Version labels now use v followed by the release number. Locations highlight when hovered and carry that highlight into the preview.']},
