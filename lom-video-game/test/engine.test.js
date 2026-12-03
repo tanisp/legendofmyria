@@ -777,6 +777,14 @@ test('a positive hit on an already exhausted hero makes each hero lose one in-pl
   assert.equal(pending.combat.prompt.label,'Choose an Energy card to lose');
   assert.equal(pending.combat.contexts[pending.combat.prompt.context].hero,0);
   assert.equal(pending.combat.prompt.choices.length,oldEnergy[0].length);
+  const motion=pending.combat.motionEvents.filter(event=>event.id>state.combat.motionSerial);
+  const strikes=motion.filter(event=>event.mode==='attack');
+  const impacts=motion.filter(event=>event.mode==='hp'&&event.from==='hero:0');
+  assert.equal(strikes.length,1);
+  assert.equal(impacts.length,1);
+  assert.ok(strikes[0].id<impacts[0].id);
+  assert.ok(impacts[0].art[0].amount>0);
+  assert.equal(impacts[0].art[0].hp,0);
   const choice={type:'choose-effect',option:0};
   assert.deepEqual(dispatch(pending,choice),dispatch(JSON.parse(JSON.stringify(pending)),choice));
   pending=dispatch(pending,choice);

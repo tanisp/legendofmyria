@@ -83,7 +83,18 @@ let turnSequenceUntil=0;
 let presentedTurn=null;
 const turnTimers=new Set();
 export const turnPlaybackRemaining=()=>Math.max(0,turnSequenceUntil-performance.now());
-export const combatPlaybackRemaining=()=>Math.max(0,timelineEndAt-performance.now());
+export function combatPlaybackRemaining() {
+  const scheduled=timelineEndAt-performance.now();
+  if (scheduled>0) return scheduled;
+  // Animations can start a frame late. Keep choices hidden until the visible motion finishes.
+  let remaining=0;
+  for (const animation of layer?.getAnimations({subtree:true})??[]) {
+    if (!animation.pending&&animation.playState!=='running') continue;
+    const end=animation.effect.getComputedTiming().endTime;
+    if (Number.isFinite(end)) remaining=Math.max(remaining,end-(animation.currentTime??0),1);
+  }
+  return remaining;
+}
 export const combatTurnOnScreen=()=>turnPlaybackRemaining()?presentedTurn:null;
 const staged=new Set();
 const intentionStages=new Map();

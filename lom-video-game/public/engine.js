@@ -607,7 +607,11 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0)
   if(target.hp<=0) {
     if(seat<0)return 0;
     const name=heroes[target.id].name;
-    visual(state,`${name} took ${amount} damage while exhausted · each hero loses 1 in-play Energy`,[actorArt(state,target)],'action','hero:'+seat);
+    const anchor='hero:'+seat;
+    combatMotion(state,'hp',anchor,null,[{previous:0,hp:0,label:`${amount} damage`,hit:fromAttack,
+      ...(impact?{impact,amount}:{})}]);
+    visual(state,`${name} took ${amount} damage while exhausted · each hero loses 1 in-play Energy`,
+      [actorArt(state,target)],'exhausted-hit',anchor);
     state.combat.exhaustedHits=(state.combat.exhaustedHits??0)+1;
     return amount;
   }
@@ -1072,7 +1076,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const adjusted=damageOnHit(state,modified,strong,weak,actor);
     const lost=damage(state,target,adjusted,true,statsSource,impact,tokenBonus);
     const afterHP=target.hp;
-    if (index!==undefined&&(lost===0||beforeHP===0)) {
+    if (index!==undefined&&lost===0) {
       combatMotion(state,'hp',targetAnchor,null,[{
         previous:beforeHP,hp:afterHP,label:lost?`${lost} damage`:'0 HP',hit:true,...(impact?{impact,amount:lost}:{})
       }]);

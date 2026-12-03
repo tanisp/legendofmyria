@@ -1,10 +1,10 @@
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v21.15';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v21.14';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v21.16';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v21.16';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.15';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.16';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -20,7 +20,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v21';
 import { abilitiesOnActivate } from './effects-2027.js?v=v18';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v20.5';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v21.16';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -196,6 +196,7 @@ const visualQueue = [];
 let visualTimer;
 let boardEvents=[];
 let pendingCombatMotion=null;
+let pendingCombatAnnouncement=null;
 let combatPresentationTimer;
 let pendingRewardDeal=false;
 let pendingBattleIntro=false;
@@ -1259,13 +1260,24 @@ function visibleEvents() {
 const featuredEvents = new Set(['transform','relic','outcome']);
 const turnPresentationPending=()=>Boolean(turnPlaybackRemaining()||pendingCombatMotion?.events.some(event=>event.mode==='turn-banner'));
 const combatPresentationPending=()=>Boolean(pendingCombatMotion||combatPlaybackRemaining());
+function announceRunLog(message) {
+  const latest=state.visualEvents?.at(-1);
+  if (latest?.kind==='exhausted-hit'&&message===latest.label+'.'&&combatPresentationPending()) {
+    pendingCombatAnnouncement=message;
+    return;
+  }
+  pendingCombatAnnouncement=null;
+  document.querySelector('#announcement').textContent=message;
+}
 function scheduleCombatPresentation() {
   clearTimeout(combatPresentationTimer);
   if (screen!=='run'||state?.phase!=='combat') return;
   const wait=combatPlaybackRemaining();
-  if (wait>0&&(turnPresentationPending()||state.combat.prompt||localEndChoice||
+  if (wait>0&&(turnPresentationPending()||state.combat.prompt||localEndChoice||pendingCombatAnnouncement||
     Number.isInteger(state.combat.waitingFor)||online.room?.resolvingEffect)) {
     combatPresentationTimer=setTimeout(()=>render(),Math.ceil(wait)+1);
+  } else if (!wait&&pendingCombatAnnouncement) {
+    announceRunLog(pendingCombatAnnouncement);
   }
 }
 
@@ -1329,7 +1341,9 @@ function presentEvents(previous, reset=false) {
   if (!events.length) return;
   visualQueue.push(...events.filter(event=>featuredEvents.has(event.kind)));
   if (!popupEvent&&visualQueue.length) advanceVisual();
-  const routine=events.filter(event=>!featuredEvents.has(event.kind));
+  const routine=events.filter(event=>!featuredEvents.has(event.kind)&&
+    // Playback shows the hit, then the choice explains the Energy loss.
+    (event.kind!=='exhausted-hit'||!combatPresentationPending()));
   if (!routine.length) return;
   const latest=new Map([...boardEvents,...routine].map(event=>[event.anchor??'summary',event]));
   boardEvents=[...latest.values()].sort((a,b)=>b.id-a.id).slice(0,5);
@@ -1386,6 +1400,7 @@ function clearPopup() {
   popupEvent = null;
   clearTimeout(boardEventTimer);
   boardEvents=[];
+  pendingCombatAnnouncement=null;
   paintBoardEvents();
 }
 
@@ -4303,7 +4318,7 @@ function apply(command) {
     selectedCard = null;
   }
   persist();
-  if (!pendingBattleResult) document.querySelector('#announcement').textContent = command.type==='cancel-card'?'Card action canceled.':state.log[0] ?? '';
+  if (!pendingBattleResult) announceRunLog(command.type==='cancel-card'?'Card action canceled.':state.log[0] ?? '');
   render({focusHeading:before !== state.phase || jumping || command.type==='claim'});
 }
 function canCancelCard() {
@@ -5434,7 +5449,7 @@ function receiveRoom(snapshot,{force=false}={}) {
       stopCombatMotion();
       clearPopup();
     } else presentEvents(previous,jump);
-    if (!pendingBattleResult&&!resultTransition&&state.log[0]!==previous.log[0]) document.querySelector('#announcement').textContent=state.log[0]??'';
+    if (!pendingBattleResult&&!resultTransition&&state.log[0]!==previous.log[0]) announceRunLog(state.log[0]??'');
     if (activeDrag) endBoardDrag();
   }
   render({focusHeading:jump});
