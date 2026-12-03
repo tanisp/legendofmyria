@@ -1,16 +1,16 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v17.1';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v21.2';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v21.14';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.13';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.14';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v18.7';
 import { replayView } from './replay-view.js?v=v18';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v20.5';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v21.14';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v20.1';
 import { debugPile } from './debug-rules.js?v=v18';
@@ -127,6 +127,7 @@ const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer
 let logDockPinned=false, logDockOpen=false, logDockScroll=0;
 const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
 let handFocused = false;
+let battlefieldZoomed = false;
 const expandedSpent = new Set();
 let rebindingKey = null;
 let screen = 'menu';
@@ -261,7 +262,20 @@ function tokenHelp(id, count) {
 }
 function tokens(actor, iconsOnly=false) {
   return Object.entries(actor.tokens).filter(([, count]) => count > 0)
-    .map(([name, count]) => `<span class="chip token token-${name}" title="${escape(tokenHelp(name,count))}"><img src="${gamePath(`/assets/token/${name}`)}" alt="${iconsOnly?name:''}">${count}${iconsOnly?'':' '+name}</span>`).join('');
+    .map(([name, count]) => `<span class="chip token token-${name}" role="img" aria-label="${escape(name+' '+count)}"
+      title="${escape(tokenHelp(name,count))}"><img src="${gamePath(`/assets/token/${name}`)}" alt=""><span>${count}</span>${iconsOnly?'':`<span class="token-name"> ${name}</span>`}</span>`).join('');
+}
+
+function boardTokens(actor,location=false) {
+  const counts=Object.values(actor.tokens).filter(count=>count>0);
+  if (!counts.length) return '';
+  const desktopRows=Math.min(Math.ceil(counts.length/2),3);
+  const maxColumns=location&&counts.length>9?4:3;
+  const compactColumns=Math.min(counts.length,maxColumns,Math.max(2,Math.ceil(counts.length/2)));
+  const maxDigits=String(Math.max(...counts)).length;
+  return `<span class="mat-tokens${location?' location-tokens':''}" style="--token-rows:${desktopRows};--token-columns:${Math.ceil(counts.length/desktopRows)};
+    --token-wide-columns:${compactColumns};--token-wide-rows:${Math.ceil(counts.length/compactColumns)};
+    --token-narrow-columns:${Math.min(2,counts.length)};--token-narrow-rows:${Math.ceil(counts.length/2)};--token-digits:${maxDigits}">${tokens(actor,!location)}</span>`;
 }
 
 function versionButton(menu = false, tooltip) {
@@ -839,6 +853,7 @@ const toolbarPaths = {
   settings:'<path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.5 1.5 1.7v2.4l-1.5 1.7 2 3.5 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.5-1.5-1.7v-2.4l1.5-1.7-2-3.5-2.1.5-2-.9L13 3z"/><circle cx="11" cy="12" r="3"/>',
   undo:'<path d="M9 8l-5 5 5 5M4 13h11a5 5 0 0 0 0-10"/>',
   debug:'<rect x="7" y="6" width="10" height="14" rx="5"/><path d="M12 11v9M7 11h10M2 10h5m10 0h5M3 17h4m10 0h4M8 3l2 3m6-3-2 3"/>',
+  zoom:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/>',
   discard:'<path d="M12 3v10m-4-4 4 4 4-4M4 14v6h16v-6"/>'
 };
 const toolbarIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${toolbarPaths[name]}</svg>`;
@@ -1117,7 +1132,7 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
         data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?'Exhausted':hero.hp+' HP'}"
         ${effect?'':`aria-pressed="${index===activeHero}"`}>
         <img src="${exhausted?exhaustedTray:activeTray}" data-active-tray="${activeTray}" data-exhausted-tray="${exhaustedTray}" alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
-        ${battle?`<span class="mat-tokens">${tokens(battle.heroes[index],true)}</span>`:''}
+        ${battle?boardTokens(battle.heroes[index]):''}
       </button>`:''}
       ${resolvingEffect?.performer===index?sharedEffectPopup(resolvingEffect):''}
       ${incoming?threatBadge(incoming,preview,slot,name,hero?.hp>0?heroes[hero.id].name:null,viewerName):''}
@@ -1127,7 +1142,7 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
 }
 
 function tabletop(label, id, mat, pieces) {
-  return `<div class="tabletop-scroll" data-tabletop="${id}" tabindex="0" role="region" aria-label="${label}">
+  return `<div class="tabletop-scroll" data-tabletop="${id}"${id==='battle'?' id="combat-tabletop"':''} tabindex="0" role="region" aria-label="${label}">
     <div class="tabletop-mat" style="--mat:url(${mat})">${pieces}</div>
   </div>`;
 }
@@ -1795,8 +1810,6 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
     const slots=foe.large?2:1;
     const hasIntentionWell=foe.power!==null||enemy.intentions.length>0;
     const intentions=actorIntentions(enemy);
-    const tokenCount=Object.values(enemy.tokens).filter(count=>count>0).length;
-    const tokenRows=Math.min(Math.ceil(tokenCount/2),3);
     const emptyWells=hasIntentionWell?'<span class="tray-empty-well" aria-hidden="true"></span>'.repeat(Math.max(0,slots-intentions.length)):'';
     return `<div data-card-target="${enemy.id}" data-push-slot="${enemy.slot}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${foe.large?'enemy-large':''} ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
       <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
@@ -1807,7 +1820,7 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
       ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
       <div class="board-enemy-hud"><div class="enemy-card-hp">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
         <div class="board-intentions ${intentions.length>slots?'extra-intentions':''}">${intentions.join('')}${emptyWells}</div>
-        ${tokenCount?`<div class="mat-tokens" style="--token-rows:${tokenRows};--token-columns:${Math.ceil(tokenCount/tokenRows)}">${tokens(enemy,true)}</div>`:''}
+        ${boardTokens(enemy)}
       </div>
     </div>`;
 
@@ -1820,15 +1833,15 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
     <button type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?'location':location.face)}"
       aria-label="${escape((effect?'Choose ':targetable?'Target ':'')+location.name+', '+ranges[currentLocationRank]+' Location')}"><img src="${gamePath(faceURL(location.face))}" alt=""></button>
     ${battle.location.max?health(battle.location.hp,battle.location.max):''}
-    ${Object.values(battle.location.tokens).some(count=>count>0)?`<div class="mat-tokens location-tokens">${tokens(battle.location)}</div>`:''}
+    ${boardTokens(battle.location,true)}
     ${battle.location.intentions?.length?`<div class="board-intentions location-intentions">${actorIntentions(battle.location).join('')}</div>`:''}
   </div>`;
   const undealt=battle.intentionDeck?.length;
-  const pile=`<button type="button" data-act="intention-deck" class="board-piece intention-stack" style="${point(intentionPile)}"
-    aria-label="Inspect Intention deck${undealt===undefined?'':' · '+undealt+' remaining'}" title="Intention Deck">
+  const pile=`<div class="board-piece intention-stack" style="${point(intentionPile)}"
+    role="img" aria-label="Intention Deck${undealt===undefined?'':' · '+undealt+' remaining'}">
     <img class="intention-pile" src="${gamePath('/assets/back/intention')}" alt="" draggable="false">
-    ${undealt===undefined?'':`<span class="intention-count" aria-label="${undealt} undealt Intentions" title="${undealt} undealt Intentions">${undealt}</span>`}
-  </button>`;
+    ${undealt===undefined?'':`<span class="intention-count" aria-hidden="true">${undealt}</span>`}
+  </div>`;
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
     heroPieces(battle,boardOptions.heroes,resolvingEffect)+foes+sceneLocation+pile);
@@ -2028,7 +2041,7 @@ function battlefield() {
   const energyCount = `${actor.floating}/${maxEnergy}`;
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
   const energyMeter = `<img class="energy-gem" src="./art/reference/Combat_Energy_Gem.png" alt="">${energyCount}`;
-  return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}">
+  return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${battlefieldZoomed?' battlefield-zoomed':''}">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null&&inRoom()?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
     ${targetPrompt?`<div class="target-prompt"><div class="event-popup" role="status"><p>${choiceSourceMarkup(battle)}${targetPrompt}</p></div></div>`:''}
@@ -2066,12 +2079,15 @@ function battlefield() {
           </div>
         </div>
         <div class="hand-actions">
-          ${!readOnly&&!presenting&&(online.room?.queuedActions||waitingOnChoice())?`<span class="queue-status" role="status">${online.room?.queuedActions?
+          <div class="hand-extras">${!readOnly&&!presenting&&(online.room?.queuedActions||waitingOnChoice())?`<span class="queue-status" role="status">${online.room?.queuedActions?
             `${online.room.queuedActions} queued`:`${heroes[state.party[battle.waitingFor].id].name} is choosing`}</span>`:''}
           ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
-            button('Spend Move','hallway',{disabled:actionsBlocked,label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}
-          ${!readOnly?proceedButton('End Hero Turn','end',
+            button('Spend Move','hallway',{disabled:actionsBlocked,label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}</div>
+          <div class="hand-turn-actions">
+          ${button(toolbarIcon('zoom'),'battlefield-zoom',{css:'battlefield-zoom',label:'Battlefield zoom',pressed:battlefieldZoomed,controls:'combat-tabletop'})}
+          ${!readOnly?proceedButton(mobileRewards.matches?'End Turn':'End Hero Turn','end',
             {type:'end'},actionsBlocked||Boolean(online.room?.readyQueued)):''}
+          </div>
         </div>
       </div>
       ${definition && targets[0]!==null && !actionsBlocked ? `<div class="target-bar"><span>Choose a highlighted target</span>
@@ -2469,7 +2485,7 @@ function closePanel() {
   if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
   if (action==='erase-run') root.querySelector('[data-act="erase-run"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
-  if (['map-view','deck','upgrades','settings','debug','log','reference','intention-deck'].includes(action)) {
+  if (['map-view','deck','upgrades','settings','debug','log','reference'].includes(action)) {
     root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
   }
 }
@@ -2588,14 +2604,6 @@ function dialog() {
     title = 'Upgrades';
     panelClass = 'large-dialog setup-upgrades';
     body = setupUpgrades(setup[setupSeat]);
-  } else if (panel === 'intention-deck') {
-    title = 'Intention Deck';
-    const remaining=state.combat?.intentionDeck??[];
-    panelClass = 'large-dialog sized-card-gallery';
-    panelStyle = gallerySize(remaining.length);
-    body = remaining.length ? `<div class="intention-gallery">${[...remaining].sort((a,b)=>a-b).map(rank=>
-      artButton(intentionArt(rank),'card-face')).join('')}</div>`
-      : '<p class="sub">All Intentions have been dealt.</p>';
   } else if (panel === 'shared-deck') {
     title = sharedDecks[sharedDeck].label;
     panelClass = 'large-dialog deck-panel sized-card-gallery shared-deck-panel';
@@ -2872,7 +2880,7 @@ function render(options = {}) {
   if (dockBody) dockBody.scrollTop=logDockScroll;
   root.toggleAttribute('data-spectating',spectating());
   if (spectating()) {
-    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle), main select, main input')) control.disabled=true;
+    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle,.battlefield-zoom), main select, main input')) control.disabled=true;
   }
   const popupLayer = root.querySelector('[data-event-popup]');
   const clock=root.querySelector('.run-clock');
@@ -3496,7 +3504,7 @@ const heroTrayHoverScale=1.2;
 const menuHoverScale=1+(rewardHoverScale-1)/2;
 const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
 const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-location button, .intention-card';
-const boardHoverControls='.hero-mat, .intention-stack';
+const boardHoverControls='.hero-mat';
 const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open, .stats-thumb, .stats-card';
 const cardImages='img[src*="/assets/face/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
 let hoverCard, cardHoverTimer, cardHoverPreview, closingCardPreview, hoverPointer;
@@ -3909,9 +3917,15 @@ function displayCardPreview(item) {
   const image=preview.querySelector('img');
   const source=item.control.querySelector('img');
   const enemy=item.control.matches('.enemy-face')?item.control.closest('.enemy-uses-tray'):null;
+  const location=mobileRewards.matches?item.control.closest('.board-location'):null;
   preview.querySelectorAll('.tray-preview-overlay, :scope > small').forEach(overlay=>overlay.remove());
   preview.classList.remove('enemy-preview','enemy-large','tray-has-intentions');
   if (enemy) appendTrayOverlays(preview,enemy);
+  const locationTokens=location?.querySelector('.location-tokens')?.cloneNode(true);
+  if (locationTokens) {
+    locationTokens.classList.add('tray-preview-overlay');
+    preview.append(locationTokens);
+  }
   const damage=item.control.matches('.intention-card')&&item.control.querySelector('small');
   if (damage) preview.append(damage.cloneNode(true));
   const cost=item.control.querySelector('.discounted-cost')?.textContent;
@@ -4351,6 +4365,16 @@ root.addEventListener('click', event => {
   if (!toastPinned) error = '';
   try {
     if (act==='hand-focus') return toggleHandFocus();
+    if (act==='battlefield-zoom') {
+      const table=root.querySelector('#combat-tabletop');
+      const center=(table.scrollLeft+table.clientWidth/2)/table.scrollWidth;
+      battlefieldZoomed=!battlefieldZoomed;
+      table.closest('.battlefield').classList.toggle('battlefield-zoomed',battlefieldZoomed);
+      control.setAttribute('aria-pressed',String(battlefieldZoomed));
+      table.scrollLeft=center*table.scrollWidth-table.clientWidth/2;
+      positionSharedEffect();
+      return;
+    }
     if (act==='toggle-spent') {
       if (expandedSpent.has(val)) expandedSpent.delete(val);
       else expandedSpent.add(val);
@@ -4592,7 +4616,7 @@ root.addEventListener('click', event => {
       if (act==='log-hide') root.querySelector('[data-act="log"]')?.focus({preventScroll:true});
       return;
     }
-    if (['settings','log','rulebook','reference','intention-deck'].includes(act)) { panel = act; return render(); }
+    if (['settings','log','rulebook','reference'].includes(act)) { panel = act; return render(); }
     if (act==='log-preview') {
       const section=control.closest('.adventure-log-section');
       const preview=section.querySelector('.log-section-preview');
@@ -4854,7 +4878,7 @@ root.addEventListener('lostpointercapture',event=>{
   if (event.target===root && activeDrag?.pointer===event.pointerId) endBoardDrag();
 });
 root.addEventListener('click',event=>{
-  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle,[data-act="intention-deck"]')) {
+  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle,.battlefield-zoom')) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;

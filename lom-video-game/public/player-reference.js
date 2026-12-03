@@ -68,7 +68,7 @@ const guide = [
   ['Choose a route','Set your starting rank after opening Rewards. On the map, click a reachable hex once to reveal it. Click again to inspect the Location and enemies, then confirm Travel.'],
   ['Get your cards','At the start of each Hero Turn, RED refreshes spent cards, puts Energy into play, and draws five ability cards into your hand. When the ability deck runs out, the discard is shuffled into a new deck. Card effects can draw more.'],
   ['Play and preview cards','Hover over a card or tap its face for a preview. To play an ability, drag it from your hand onto the battlefield or onto a highlighted target. Drag a ready Energy card or click its Activate area to use it.'],
-  ['Prepare for enemy attacks','Intentions show which ranks the enemies will attack. Hover a rank’s damage number for the breakdown. Drag your hero to an adjacent slot to spend Move. Click the Intention deck to see the undealt cards.'],
+  ['Prepare for enemy attacks','Intentions show which ranks the enemies will attack. Hover a rank’s damage number for the breakdown. Drag your hero to an adjacent slot to spend Move.'],
   ['Finish and repeat','End your turn to let enemies act. In co-op, use Ready where shown. After a win, take your rewards, return to the map, and continue toward the Zenith.']
 ];
 

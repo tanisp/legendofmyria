@@ -366,30 +366,29 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         frame(b,'scale(.45)',0,1)],duration,delay,'placement');
       delay+=duration;
     } else if (mode==='check') {
-      const face=art[0]??cardBack;
-      const duration=1150;
-      animate(cardBack,[frame(a,'scale(.32)',0,0),frame(center,'rotateY(0deg)',1,.2),
-        frame(center,'rotateY(90deg)',1,.31),frame(center,'rotateY(90deg)',0,.32)],duration,delay,'check');
-      animate(face,[frame(center,'rotateY(-90deg)',0,0),frame(center,'rotateY(-90deg)',0,.31),
-        frame(center,'rotateY(0deg)',1,.42),frame(center,'rotateY(0deg)',1,.8),frame(b,'scale(.25)',0,1)],duration,delay,'check');
+      const {verdict,results=[]}=art[0]??{};
+      const draw=220,hold=500,discard=220,duration=draw+hold+discard;
+      animate(cardBack,[frame(a,'scale(.32)',0,0),frame(center,'scale(1)',1,draw/duration),
+        frame(center,'scale(1)',1,(draw+hold)/duration),frame(b,'scale(.25)',0,1)],
+        duration,delay,'check');
       const stamp=(verdict,point,target=false)=>{
         const label=document.createElement('span');
         label.className=`motion-hit-result ${verdict}${target?' target-result':''}`;
         label.textContent=verdict==='mixed'?'Hit! · Miss!':verdict==='hit'?'Hit!':'Miss!';
         layer.append(label);
-        const result=animateMotion(label,[frame(point,'scale(.8)',0,0),frame(point,'scale(.8)',0,.4),
-          frame(point,'scale(1)',1,.47),frame(point,'scale(1)',1,.76),frame(point,'scale(1)',0,.8)],{duration,delay,fill:'both'});
+        const result=animateMotion(label,[frame(point,'scale(1)',1,0),frame(point,'scale(1)',1,1)],
+          {duration:hold,delay:delay+draw});
         result.finished.then(()=>label.remove(),()=>label.remove());
       };
-      if (face.verdict) stamp(face.verdict,[center[0],center[1]-Math.min(52,innerHeight*.07)]);
-      if (face.verdict==='mixed') for (const {anchor,hit} of face.results??[]) {
+      if (verdict) stamp(verdict,[center[0],center[1]-Math.min(52,innerHeight*.07)]);
+      if (verdict==='mixed') for (const {anchor,hit} of results) {
         const position=before.get(anchor)??after.get(anchor);
         if (!position) continue;
         const box=position.box;
         const point=clampedPoint(box.left+box.width/2,box.top-9);
         stamp(hit?'hit':'miss',point,true);
       }
-      delay+=1050;
+      delay+=duration;
     } else if (mode.startsWith('shuffle')) {
       for (let fan=-1;fan<=1;fan++) animate(back,[frame(a,'scale(.45)',0,0),
         frame([a[0]+fan*34,a[1]-29],`scale(.7) rotate(${fan*24}deg)`,1,.45),

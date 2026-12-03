@@ -769,8 +769,6 @@ dialog::backdrop { background:#080a10b3; }
 .map-mat { aspect-ratio:1; width:min(94vw,1680px); margin-inline:auto; }
 .map-panel .map-board-window { height:min(76dvh,790px); }
 .map-panel .map-mat { width:min(100%,1160px); }
-.intention-gallery img { display:block; width:100%; height:auto; object-fit:contain; }
-.intention-gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(88px,1fr)); gap:.45rem; padding-block:.4rem; }
 .map-hex { perspective:650px; }
 .map-hex-face {
   position:absolute; inset:0; display:flex; flex-direction:column;
@@ -930,6 +928,8 @@ body:has(.combat-viewport) { overflow:hidden; }
 [data-nav-phase="map"] { --nav-phase-color:#664785; }
 [data-nav-phase="combat"] { --nav-phase-color:#8b3e49; }
 .hand-actions { display:flex; align-items:center; gap:.3rem; }
+.hand-extras,.hand-turn-actions { display:contents; }
+.hand-actions .battlefield-zoom { display:none; }
 .queue-status { color:var(--muted); font-size:.72rem; line-height:1.1; }
 .combat-board-cell {
   display:flex; flex-direction:column; min-width:0; min-height:0;
@@ -2314,15 +2314,15 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   .hero-tile img { height:clamp(38px,8.6dvh,100px); }
 
   .sized-card-gallery, #party-preview.sized-card-gallery { --gallery-card:var(--desktop-small-card); }
-  .sized-card-gallery :is(.pile-gallery,.run-deck-cards,.intention-gallery),
+  .sized-card-gallery :is(.pile-gallery,.run-deck-cards),
   #party-preview.sized-card-gallery .party-preview-cards {
     grid-template-columns:repeat(auto-fill,var(--gallery-card));
     max-width:calc(var(--gallery-columns) * (var(--gallery-card) + var(--gallery-gap)) - var(--gallery-gap));
     gap:var(--gallery-gap); padding-inline:0; justify-content:start; overflow-x:visible;
   }
   .sized-card-gallery :is(.pile-copy,.party-preview-cards > div):only-child { justify-self:start; }
-  dialog :is(.deck-grid,.intention-gallery,.run-deck-cards) .art-button { width:var(--desktop-small-card); height:auto; aspect-ratio:auto; }
-  dialog :is(.deck-grid,.intention-gallery,.run-deck-cards) .art-button > img { width:100%; height:auto; max-height:none; }
+  dialog :is(.deck-grid,.run-deck-cards) .art-button { width:var(--desktop-small-card); height:auto; aspect-ratio:auto; }
+  dialog :is(.deck-grid,.run-deck-cards) .art-button > img { width:100%; height:auto; max-height:none; }
   dialog .debug-pile-list img,
   .log-entry-art .art-button, .log-dock-body .log-entry-art .art-button,
   .stats-thumb.art-button img, .stats-card.art-button img, .recap-deck .stats-art-deck .stats-thumb img {
@@ -2335,17 +2335,16 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
 
 @media (pointer:coarse) {
   .top .top-inner {
-    display:grid; grid-template:"brand brand timer" auto "controls controls controls" auto / auto minmax(0,1fr) auto;
-    gap:.12rem .28rem; align-items:center; padding:.16rem .35rem;
+    display:grid; grid-template:"brand controls controls" auto "phase phase timer" auto / auto minmax(0,1fr) auto;
+    gap:.08rem .25rem; align-items:center; padding:.16rem .35rem;
   }
-  .top:is(.top-run,.top-setup) .top-inner { grid-template-areas:"brand brand timer" "controls controls controls" "phase phase phase"; }
   .top-brand { grid-area:brand; min-width:0; }
   .top .run-clock { grid-area:timer; justify-self:end; }
   .top .phase-title { grid-area:phase; min-width:0; padding:.18rem 0; border:0; }
   .top .top-context { display:none; }
-  .top .top-controls { grid-area:controls; display:flex; align-items:center; flex-wrap:wrap; overflow:visible; gap:.12rem .22rem; }
-  .top .tools { min-width:0; flex-wrap:wrap; margin-inline-start:auto; gap:.06rem; }
-  .top .toolbar-button { width:clamp(25px,7vw,32px); min-height:32px; padding:.12rem; }
+  .top .top-controls { grid-area:controls; display:flex; align-items:center; justify-content:flex-end; overflow:visible; gap:.2rem; }
+  .top .tools { flex:none; min-width:0; flex-wrap:nowrap; margin-inline-start:auto; gap:.06rem; }
+  .top .toolbar-button { width:clamp(24px,6.5vw,32px); min-height:32px; padding:.12rem; }
   .top .toolbar-button svg { width:1rem; height:1rem; }
   .top .shared-deck-trackers { gap:.15rem; }
 
@@ -2357,13 +2356,64 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   .combat-board-cell { border:0; background:transparent; }
   .combat-board-fit { container-type:normal; }
   .combat-board-cell .tabletop-scroll { width:min(100%,calc(43dvh * 10 / 3)); }
+  .battlefield-zoomed .combat-board-cell .tabletop-scroll {
+    overflow:auto hidden; overscroll-behavior-inline:contain; scrollbar-width:none;
+  }
+  .battlefield-zoomed .combat-board-cell .tabletop-mat { width:150%; }
+  .hand-actions .battlefield-zoom { display:inline-grid; place-items:center; width:32px; padding:0; }
+  .battlefield-zoom svg { width:1rem; height:1rem; }
+  .battlefield-zoom[aria-pressed=true] { color:var(--accent-light); border-color:var(--accent-light); }
   .intention-stack .intention-count { display:none; }
-  .piles { flex-wrap:nowrap; gap:.18rem; }
+  .hand-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.18rem; }
+  .hand-info,.hand-actions { display:contents; }
+  .hand-info .hand-status { display:none; }
+  .hand-turn-actions { grid-area:1 / 2; display:flex; align-items:center; justify-content:flex-end; gap:.18rem; }
+  .hand-turn-actions .btn { min-height:30px; white-space:nowrap; }
+  .hand-extras:has(> *) { grid-column:1 / -1; display:flex; justify-content:flex-end; align-items:center; gap:.3rem; }
+  .piles { grid-area:1 / 1; flex-wrap:nowrap; gap:.14rem; }
+  .piles .trackers { gap:.08rem; padding-inline:0 .12rem; margin:0; }
+  .piles .tracker-token { width:clamp(17px,5.5vw,23px); }
   .piles .pile-label { display:none; }
-  .piles .pile-preview-trigger { width:clamp(27px,7vw,36px); min-height:30px; padding:.13rem; }
+  .piles .pile-preview-trigger { width:clamp(22px,6.5vw,33px); min-height:30px; padding:.13rem; }
   .piles .pile-preview-trigger :is(.pile-icon,svg) { width:1rem; height:1.15rem; }
   .piles .pile-glyph { font-size:1.2rem; line-height:1; }
   .piles .energy-count { padding-inline:.28rem; }
+
+  .board-location .health {
+    inset:50% calc(100% + 2px) auto auto; translate:0 -50%;
+    width:max-content; white-space:nowrap; margin:0; padding:.12rem .16rem;
+    font-size:clamp(.48rem,1.65cqw,.69rem); line-height:1;
+  }
+  :is(.combat-board-cell .mat-tokens,#card-preview > .mat-tokens,.hover-card-art > .mat-tokens) {
+    --fit-cols:var(--token-wide-columns);
+    --fit-rows:var(--token-wide-rows);
+    position:absolute; display:grid; container-type:size; grid-auto-flow:row;
+    grid-template-columns:repeat(var(--fit-cols),minmax(0,1fr));
+    grid-template-rows:repeat(var(--fit-rows),minmax(0,1fr));
+    gap:1px; place-items:center; overflow:visible; z-index:2;
+  }
+  :is(.battlefield .board-hero .hero-mat .mat-tokens,#card-preview.hero-tray-preview > .mat-tokens,.hover-card-art.hero-tray-preview > .mat-tokens) {
+    --fit-cols:var(--token-narrow-columns);
+    --fit-rows:var(--token-narrow-rows);
+    inset:50% 4% auto; width:auto; height:62%; translate:0 -50%; gap:1px;
+  }
+  .combat-board-cell .enemy-uses-tray .mat-tokens:has(> .chip:nth-child(4)) { top:19%; height:49%; }
+  .combat-board-cell .enemy-uses-tray.enemy-large .mat-tokens:has(> .chip:nth-child(7)) { inset-inline:8% 12%; }
+  :is(.board-location,#card-preview) > .location-tokens {
+    inset:50% 6% auto; height:86%; translate:0 -50%; pointer-events:none;
+  }
+  :is(.combat-board-cell .mat-tokens,#card-preview > .mat-tokens,.hover-card-art > .mat-tokens) > .chip {
+    --icon-size:min(26px,
+      calc((100cqw - var(--fit-cols) * 4px + 1px) / (var(--fit-cols) * (1 + var(--token-digits) * .45))),
+      calc((100cqh + 1px) / var(--fit-rows) - 3px));
+    display:inline-flex; justify-content:center; align-items:center; gap:1px;
+    padding:0; font-size:min(14px,calc(var(--icon-size) * .7)); font-weight:700; line-height:1;
+    font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none;
+  }
+  :is(.combat-board-cell .mat-tokens,#card-preview > .mat-tokens,.hover-card-art > .mat-tokens) > .chip img {
+    width:var(--icon-size); height:var(--icon-size); max-width:none; margin:0; object-fit:contain;
+  }
+  :is(.combat-board-cell,#card-preview,.hover-card-art) .mat-tokens .token-name { display:none; }
 
   .starter-deck .run-deck-cards,.mentor-faces {
     display:grid; grid-template-columns:repeat(var(--starter-mobile-columns,4),minmax(0,1fr));
@@ -2377,4 +2427,13 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
     display:block; position:relative; width:100%;
   }
   .starter-deck .starter-stack-preview .art-button { width:var(--starter-face-width); }
+}
+
+@media (pointer:coarse) and (max-width:400px) {
+  .top .top-brand { display:grid; justify-items:start; gap:.12rem; }
+  .top .brand {
+    max-width:62px; min-height:0; padding:0; font-size:.69rem;
+  }
+  .top .top-brand .version-entry { min-height:0; padding:0; font-size:.56rem; line-height:1; }
+  .top .deck-tracker { min-width:19px; padding-inline:.08rem; font-size:.56rem; }
 }
