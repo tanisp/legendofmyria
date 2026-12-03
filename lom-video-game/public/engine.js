@@ -1,15 +1,15 @@
 import { dispatchDebug } from './debug-rules.js?v=v18';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v22.5';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v22.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects, nearbyHeroes } from './effect-runtime.js?v=v22.7';
+import { createEffects } from './effect-runtime.js?v=v22.9';
 import { createEnemyRules } from './enemy-rules.js?v=v22.5';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v20';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v18';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v22.9';
 
 export const saveVersion = 2;
 export function heroTurnOpen(state) {
@@ -466,7 +466,7 @@ const live=actor=>!actor.dead&&actor.hp!==0;
 const active=battle=>battle.enemies.filter(live).sort((a,b)=>a.slot-b.slot);
 function targetsInRange(state,range) {
   const battle=state.combat;
-  return [...active(battle).filter(foe=>foe.hp!==null),...(live(battle.location)?[battle.location]:[])]
+  return [...active(battle),...(live(battle.location)?[battle.location]:[])]
     .filter(foe=>Math.floor(foe.slot/2)<=range).sort((a,b)=>a.slot-b.slot);
 }
 export function tidecallerEaseChoice(state,seat,key) {
@@ -904,6 +904,8 @@ function heroTurnStart(state) {
       if(['LB10','SH08','RV18','TC10'].includes(card.id))card.done=true;
     }
     for(const source of actor.energy.filter(source=>source.type==='heroic')){
+      if(source.id==='lightbringer') effects.start(state,{hero:index,heroic:'lightbringer'},
+        [['ally','self-or-adjacent',[['heal',1]],'injured']]);
       if(source.id==='crow')draw(state,index,active(battle).filter(foe=>negativeTokens.reduce((n,t)=>n+(foe.tokens[t]??0),0)>=2).length);
       if(source.id==='spellslinger'){
         const inPlay=actor.played.length;
@@ -1122,7 +1124,8 @@ function attack(state,attacker,from,targets,base,flags={}) {
       }]);
     }
     const defense=adjusted===attackValue?'':` · Attack ${attackValue} → ${adjusted} after target modifiers`;
-    visual(state,`${from} hit ${name}${weapon} for ${lost} damage · ${hpChange(beforeHP,afterHP)}${defense}`,
+    const outcome=beforeHP===null?' · No HP to lose':` for ${lost} damage · ${hpChange(beforeHP,afterHP)}${defense}`;
+    visual(state,`${from} hit ${name}${weapon}${outcome}`,
       targetArt,'action',targetAnchor,targetArt);
     if(index!==undefined){
       if(flags.status==='curse')curseHero(state,index);
@@ -1264,8 +1267,6 @@ function completeHeroTurn(state) {
   }
   if(state.combat.exhaustedHits||!finishIfNeeded(state))enemyTurn(state);
 }
-const zealTargets=(state,seat)=>nearbyHeroes(state,seat,true).filter(index=>state.party[index].hp<heroHP);
-
 export function planEndTurn(state,seat,selected={}) {
   const actor=state.combat.heroes[seat];
   const choices={...selected};
@@ -1277,12 +1278,6 @@ export function planEndTurn(state,seat,selected={}) {
       [...actor.hand.map(({id,key})=>[cards[id].name,['remove-hand','loss',key]]),['Skip']],
       [...actor.hand.map(card=>card.key),null]);
     choices.reaver=null;
-  }
-  if (has('lightbringer')&&!Object.hasOwn(choices,'lightbringer')) {
-    const slots=zealTargets(state,seat);
-    if (slots.length>1) return pending('lightbringer','Choose a hero to heal',slots.map(index=>
-      [heroes[state.party[index].id].name,['set','ally',index]]),slots);
-    choices.lightbringer=slots[0]??null;
   }
   return {choices};
 }
@@ -1298,13 +1293,6 @@ function endHeroTurn(state,plans) {
           (actor.hand.some(card=>card.key===plan.reaver)?[['remove-hand','loss',plan.reaver]]:[]):
           [['choice','Lose a card from your hand?',[['Lose a card',['hand','loss',1]],['Skip']]]];
         if (steps.length) effects.start(state,{hero:index,heroic:'reaver'},steps);
-      }
-      if(source.id==='lightbringer') {
-        const targets=zealTargets(state,index);
-        const steps=Object.hasOwn(plan??{},'lightbringer')?
-          (targets.includes(plan.lightbringer)?[['set','ally',plan.lightbringer],['heal',1]]:[]):
-          [['ally','self-or-adjacent',[['heal',1]],'injured']];
-        if (steps.length) effects.start(state,{hero:index,heroic:'lightbringer'},steps);
       }
       if(source.id==='pathfinder'&&!actor.aggressive)upgradeEnergy(state,source);
     }

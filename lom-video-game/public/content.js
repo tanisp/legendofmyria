@@ -11,7 +11,7 @@ export function heroSlotLabel(slots,slot) {
 }
 export const ranges = ['Short', 'Medium', 'Long'];
 export const faceURL = face => '/assets/face/' + face +
-  (face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
+  ([319,320].includes(face)?'?v=v22.9':face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
     [321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
 export const virtues = {
   Add: 'Gain a card from the Add pile (6 cards revealed to all players).',
@@ -71,7 +71,7 @@ export const heroes = {
   adept:{name:'Adept',role:'Disciple',rank:0,prefix:'AD',face:313,energyName:'Adept’s Concentration',passive:'After playing your first Sustain each turn, gain 1 Focus or 1 Mana.'},
   crow:{name:'Crow',role:'Hexer',rank:1,prefix:'CW',face:315,energyName:'Crow’s Acuity',passive:'At start of turn, draw 1 for each enemy with 2 or more negative tokens.'},
   pathfinder:{name:'Pathfinder',role:'Scout',rank:1,prefix:'PF',face:317,energyName:'Pathfinder’s Perception',passive:'Upgrade after a turn with zero Aggressive plays. Upgraded: draw 1 at the start of your turn if your hand has no Aggressive cards.'},
-  lightbringer:{name:'Lightbringer',role:'Protector',rank:2,prefix:'LB',face:319,energyName:'Lightbringer’s Zeal',passive:'At end of turn, heal yourself or an adjacent ally for 1.'}
+  lightbringer:{name:'Lightbringer',role:'Protector',rank:2,prefix:'LB',face:319,energyName:'Lightbringer’s Zeal',passive:'At the start of the Hero Turn, heal yourself or an adjacent ally for 1.'}
 };
 // Selection accents matched to the 2027 card frames.
 export const heroColors = {

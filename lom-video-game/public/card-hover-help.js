@@ -1,5 +1,5 @@
 import data from './data-2027.js?v=v18';
-import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=v18';
+import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=v22.9';
 import { enemyAttackToken } from './enemy-rules.js?v=v18';
 import { abilityTypeHelp, curseDescription, lossHelp } from './player-reference.js?v=v22.7';
 
@@ -44,7 +44,7 @@ const notes={
   curse:['Curse',curseDescription,'/assets/curse'],
   summon:['Summon','Add the enemy to the battlefield. It gets Intentions next round and can act this Tactical phase if summoned before it starts.'],
   'grey-hp':['Grey HP','You can win without defeating this piece. It is immune to Bleed and Poison.', ['/assets/token/bleed','/assets/token/poison']],
-  'no-hp':['No HP','This piece can remain on the battlefield when you win.']
+  'no-hp':['No HP','This enemy can be targeted, hit, and gain tokens. It takes no damage and can remain on the battlefield when you win.']
 };
 const glyphKeys={'@':'attack','$':'heal','&':'draw','^':'discard','*':'lose','%':'push','}':'refresh','{':'activate'};
 const wordKeys={lost:'lose'};

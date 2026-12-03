@@ -1,5 +1,5 @@
-import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v22.5';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=v18';
+import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v22.9';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=v22.9';
 import { programs, stanceTriggers } from './effects-2027.js?v=v22.5';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v20';
 
@@ -12,12 +12,48 @@ function sharesLocationRank(enemy,location) {
   return Math.floor(enemy.slot/2)<=rank&&Math.floor(lastSlot/2)>=rank;
 }
 
+function targetPriority(target) {
+  return (target.hp===null?2:0)+Number(target.id==='location');
+}
+
 function consecutiveTargets(candidates,anchor,count) {
   const offset=candidates.indexOf(anchor);
   if (offset<0||count<=0) return [];
   const length=Math.min(candidates.length,count);
   const start=Math.min(offset,candidates.length-length);
   return candidates.slice(start,start+length);
+}
+
+function consecutiveEnemyTargets(candidates,target,count) {
+  if (!candidates.includes(target)||count<=0) return [];
+  const foes=candidates.filter(foe=>foe.kind);
+  const location=candidates.find(foe=>foe.id==='location');
+  const anchor=target===location?foes.filter(foe=>sharesLocationRank(foe,location))
+    .sort((left,right)=>targetPriority(left)-targetPriority(right))[0]:target;
+  const group=[target];
+  if (!anchor||count===1) return group;
+  if (anchor!==target) group.push(anchor);
+  const fillEnemies=hasHP=>{
+    const eligible=foes.filter(foe=>foe===anchor||(!group.includes(foe)&&(foe.hp!==null)===hasHP));
+    group.push(...consecutiveTargets(eligible,anchor,count-group.length+1).filter(foe=>foe!==anchor));
+  };
+  const fillLocation=()=>{
+    if (location&&!group.includes(location)&&group.length<count&&group.some(foe=>sharesLocationRank(foe,location))) {
+      group.push(location);
+    }
+  };
+  fillEnemies(true);
+  if (location?.hp>0&&target!==location) {
+    // If no selected enemy shares the Location's rank, including it requires room for a neighbor as well.
+    if (count-group.length>=2&&!group.some(foe=>sharesLocationRank(foe,location))) {
+      const neighbor=foes.find(foe=>sharesLocationRank(foe,location));
+      if (neighbor) group.push(neighbor);
+    }
+    fillLocation();
+  }
+  fillEnemies(false);
+  fillLocation();
+  return group;
 }
 
 export function createEffects(api) {
@@ -92,29 +128,18 @@ export function createEffects(api) {
     if (scope==='neighbors'||scope==='neighbor-choice') {
       if (!target) return [];
       const candidates=targetsInRange(state,2);
-      if (target.id==='location') return candidates.filter(foe=>foe.kind&&sharesLocationRank(foe,target));
       return candidates.filter(foe=>{
         if (foe===target) return false;
+        if (target.id==='location') return sharesLocationRank(foe,target);
         if (foe.id==='location') return sharesLocationRank(target,foe);
         return foe.slot===target.slot+(enemies[target.kind]?.large?2:1)||
           target.slot===foe.slot+(enemies[foe.kind]?.large?2:1);
-      });
+      }).sort((left,right)=>targetPriority(left)-targetPriority(right));
     }
     if (Array.isArray(scope)&&scope[0]==='consecutive') {
       const candidates=targetsInRange(state,cards[context.card]?.range??2);
       const count=Math.floor(evaluate(state,context,scope[1]));
-      if (target?.id==='location') {
-        if (count<=0||!candidates.includes(target)) return [];
-        const ranked=candidates.filter(foe=>foe.kind);
-        const sameRank=foe=>sharesLocationRank(foe,target);
-        const anchor=ranked.find(sameRank);
-        const group=consecutiveTargets(ranked,anchor,count-1);
-        group.sort((left,right)=>Number(sameRank(right))-Number(sameRank(left)));
-        return [target,...group];
-      }
-      const ranked=!candidates.some(foe=>foe.kind&&foe!==target)
-        ?candidates:candidates.filter(foe=>foe.kind);
-      return consecutiveTargets(ranked,target,count);
+      return consecutiveEnemyTargets(candidates,target,count);
     }
     return target && !target.dead && target.hp!==0?[target]:[];
   }
@@ -304,7 +329,8 @@ export function createEffects(api) {
       case 'ally': {
         const choices=nearbyHeroes(state,context.hero,a==='self-or-adjacent')
           .filter(i=>c!=='injured'||state.party[i].hp<heroHP);
-        chooseTarget('Choose a hero',choices.map(i=>[heroes[state.party[i].id].name,['set','ally',i],...b,['set','ally',context.ally??null]]));
+        chooseTarget(c==='injured'?'Choose a hero to heal':'Choose a hero',
+          choices.map(i=>[heroes[state.party[i].id].name,['set','ally',i],...b,['set','ally',context.ally??null]]));
         break;
       }
       case 'buff-distinct': {
@@ -332,7 +358,7 @@ export function createEffects(api) {
         const count=Math.min(which,actor.hand.length);
         const multi=a!=='top'&&count>1;
         const label=a==='loss'?'lose':'discard';
-        prompt(multi?`Choose ${count} cards to ${label}`:a==='top'?'Put a card on top of your deck':`Choose a card to ${label}`,
+        chooseTarget(multi?`Choose ${count} cards to ${label}`:a==='top'?'Put a card on top of your deck':`Choose a card to ${label}`,
           actor.hand.map(entry=>[cardName(entry),['remove-hand',a,entry.key,true],...(multi?[]:[['hand',a,which-1,true]])]));
         if (multi) state.combat.prompt.handCount=count;
         break;

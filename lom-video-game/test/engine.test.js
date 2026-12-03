@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, heroTurnOpen, planEndTurn } from '../public/engine.js';
 import { cards, enemies, encounters, faceURL, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { parseSeed } from '../public/seed.js';
@@ -360,6 +360,7 @@ test('Lightbringer’s Zeal only asks when several living heroes in range need h
   const endWithHP=(hp)=>{
     const run=structuredClone(state);
     run.party.forEach((hero,index)=>{hero.hp=hp[index];});
+    assert.equal(planEndTurn(run,0).prompt,undefined);
     return dispatch(run,{type:'end'});
   };
   assert.equal(endWithHP([10,10,10]).combat.prompt,null);
@@ -368,10 +369,33 @@ test('Lightbringer’s Zeal only asks when several living heroes in range need h
   assert.equal(one.combat.prompt,null);
   assert.deepEqual(one.party.map(hero=>hero.hp),[10,9,7]);
   const two=endWithHP([9,8,7]);
-  assert.equal(two.combat.prompt.label,'Choose a hero');
+  assert.equal(two.combat.round,2);
+  assert.equal(heroTurnOpen(two),false);
+  assert.equal(two.combat.prompt.label,'Choose a hero to heal');
   assert.deepEqual(two.combat.prompt.choices.map(([name])=>name),['Lightbringer','Crow']);
   const healed=dispatch(two,{type:'choose-effect',option:1});
+  assert.equal(heroTurnOpen(healed),true);
   assert.deepEqual(healed.party.map(hero=>hero.hp),[9,9,7]);
+});
+
+test('Unleashed Spirits are legal targets and receive on-hit tokens without taking damage',()=>{
+  let state=encounterFixture('cessariospiritwarden','UWL1');
+  const spirit=state.combat.enemies.find(foe=>foe.kind==='UW03'&&foe.slot===0);
+  Object.assign(spirit,{kind:'UW03+',hp:null,max:null,tokens:{}});
+  const actor=state.combat.heroes[0];
+  actor.infiniteEnergy=true;
+  const entry={id:'SH16',key:state.nextKey++};
+  actor.hand.push(entry);
+  assert.ok(combatTargets(state,0,cards[entry.id],entry.id).includes(spirit.id));
+  const command={type:'play',hero:0,key:entry.key,target:spirit.id};
+  const forecast=forecastCard(state,command).changes.find(change=>change.id==='target:'+spirit.id);
+  assert.equal(forecast.damage,0);
+  state=dispatch(state,command);
+  const target=state.combat.enemies.find(foe=>foe.id===spirit.id);
+  assert.equal(target.hp,null);
+  assert.equal(target.tokens.mark,1);
+  assert.equal(target.tokens.poison,1);
+  assert.ok(state.visualEvents.some(event=>event.label?.includes('hit Unleashed Spirit')));
 });
 
 test('outgoing forecasts show each target’s damage range and hit odds for a shared check', () => {
@@ -446,20 +470,40 @@ test('Bubble previews Push, Weak and Vulnerable while leaving the push choice in
   assert.deepEqual(next.combat.enemies[0].tokens,{});
 });
 
-test('Dragonrend skips the Location with multiple enemy targets, and includes it when selected', () => {
+test('Tsunami fills extra targets by HP priority and can include a Location after an enemy', () => {
+  const state=encounterFixture('hobgoblin','BGL2');
+  state.party[0].rank=2;
+  const [first,second,third]=state.combat.enemies.filter(foe=>foe.kind==='BG06');
+  state.combat.enemies=[first,second,third];
+  [first,second,third].forEach((foe,index)=>Object.assign(foe,{slot:index,tokens:{}}));
+  const location=state.combat.location;
+  location.slot=0;
+  const hit=(count)=>{
+    const run=structuredClone(state);
+    run.combat.heroes[0].hand=Array.from({length:count},()=>({id:'strike',key:run.nextKey++}));
+    const result=play(run,'TC17',{target:first.id});
+    return [first,second,third,location].filter(foe=>result.visualEvents.some(event=>
+      event.label?.includes(' with Tsunami')&&event.anchor==='target:'+foe.id)).map(foe=>foe.id);
+  };
+  assert.deepEqual(hit(3),[first.id,second.id,third.id]);
+  Object.assign(third,{kind:'UW03+',hp:null,max:null});
+  assert.deepEqual(hit(3),[first.id,second.id,'location']);
+  state.node.location='UWL1';
+  location.hp=location.max=null;
+  assert.deepEqual(hit(3),[first.id,second.id,third.id]);
+  assert.deepEqual(hit(4),[first.id,second.id,third.id,'location']);
+  location.slot=4;
+  assert.deepEqual(hit(4),[first.id,second.id,third.id]);
+});
+
+test('mandatory hand effects automatically choose the only remaining card',()=>{
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];
-  actor.infiniteEnergy=true;
-  const card={id:'AD18',key:state.nextKey++};
-  actor.hand.push(card);
-  state.combat.enemies.forEach(foe=>{foe.tokens={};});
-  const [first,second]=state.combat.enemies;
-  const preview=target=>forecastCard(state,{hero:0,key:card.key,target}).changes.map(change=>change.id);
-  assert.ok(!preview(first.id).includes('target:location'));
-  assert.ok(preview('location').includes('target:location'));
-  second.hp=0;
-  second.dead=true;
-  assert.ok(preview(first.id).includes('target:location'));
+  const strike=actor.hand.find(entry=>entry.id==='strike')??{id:'strike',key:state.nextKey++};
+  actor.hand=[strike];
+  const result=play(state,'TC07');
+  assert.equal(result.combat.prompt,null);
+  assert.ok(result.combat.heroes[0].discard.some(entry=>entry.key===strike.key));
 });
 
 test('a Location starts a consecutive effect with enemies in its own rank', () => {

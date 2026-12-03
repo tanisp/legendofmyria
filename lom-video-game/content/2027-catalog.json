@@ -1646,13 +1646,13 @@
     },
     {
       "index": 319,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/270_Lightbringer_s_Zeal_Front.png",
+      "file": "public/art/heroic-energy/lightbringers-zeal.png",
       "name": "Lightbringer s Zeal",
       "side": "front"
     },
     {
       "index": 320,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/271_Lightbringer_s_Zeal_Back.png",
+      "file": "public/art/heroic-energy/lightbringers-zeal-upgraded.png",
       "name": "Lightbringer s Zeal",
       "side": "back"
     },

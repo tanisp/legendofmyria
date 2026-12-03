@@ -207,12 +207,13 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await act(host,{type:'activate',index:0},409);
     await act(guest,{type:'end'});
     room=(await host(path)).room;
-    for (let remaining=8;room.run.combat?.round===firstRound&&remaining;remaining--) {
+    for (let remaining=8;room.run.combat?.turnTransition&&remaining;remaining--) {
       const latest=(await host(path)).room;
       const player=latest.run.combat.waitingFor===1?guest:host;
       room=await act(player,{type:'choose-effect',option:0});
     }
     assert.equal(room.run.combat.round,firstRound+1);
+    assert.ok(!room.run.combat.turnTransition);
     assert.deepEqual(room.ready,[]);
     room=(await host(path)).room;
     assert.ok(room.run.combat.heroes[0].loss.some(card=>card.key===lostByFervor.key));
@@ -318,14 +319,11 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.ok(sharedQueue.stack.queued.every(({forecast})=>forecast.target==='target:'+foe.id&&
       forecast.changes.some(change=>change.id===forecast.target&&change.damage===1)));
     assert.deepEqual((await guest(path)).room.stack.queued.map(entry=>entry.cardKey),strikes.map(entry=>entry.key));
-    const zeal=(await submit(guest,initial.revision,{type:'end'})).room;
-    assert.equal(zeal.run.combat.prompt.source,'Lightbringer’s Zeal');
-    assert.ok(zeal.run.combat.planId);
-    assert.deepEqual(zeal.ready,[]);
-    assert.notEqual((await host(path)).room.stack.active.name,'Lightbringer’s Zeal');
-    const pendingHeal=zeal.run.party.map(hero=>hero.hp);
-    await submit(guest,zeal.revision,{type:'choose-effect',plan:zeal.run.combat.planId,option:0},
-      {...turn,revision:zeal.run.revision});
+    const ending=(await submit(guest,initial.revision,{type:'end'})).room;
+    assert.equal(ending.run.combat.prompt,null);
+    assert.equal(ending.run.combat.planId,undefined);
+    assert.equal((await host(path)).room.stack.active.name,describeCard({id:'TC04'}).name);
+    const beforeEnd=ending.run.party.map(hero=>hero.hp);
     const {label,source,choices}=choosing.run.combat.prompt;
     choosing=(await host(path+'/action',{revision:choosing.revision,command:{type:'choose-effect',options:[0,1]},
       stage:{...turn,phase:'combat',depth:run.depth,locked:null,choice:JSON.stringify([label,source,choices])}})).room;
@@ -338,7 +336,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
       activated.run.combat.heroes[1].energy.filter(source=>source.ready).length+1);
     assert.equal(choosing.run.combat.heroes[0].floating,ownActivation.run.combat.heroes[0].floating);
     assert.deepEqual(choosing.ready,[1]);
-    assert.deepEqual(choosing.run.party.map(hero=>hero.hp),pendingHeal);
+    assert.deepEqual(choosing.run.party.map(hero=>hero.hp),beforeEnd);
     const completedQueue=(await guest(path)).room;
     assert.equal(completedQueue.queuedActions,0);
     assert.ok(!completedQueue.run.combat.heroes[1].hand.some(card=>card.key===strikes[0].key));
