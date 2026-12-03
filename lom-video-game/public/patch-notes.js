@@ -1,4 +1,5 @@
 export const patchNotes = [
+  {version:'1.162', notes:['Cards with lower Energy costs glow yellow, and cards with higher costs glow red. The current cost stays visible in previews.']},
   {version:'1.161', notes:['Battlefield previews scale with their pieces. Enemies highlight on hover and explain their effects, and Location HP uses a grey frame.','Cards glow yellow when a bonus breakpoint is met. Card glows are half as wide.']},
   {version:'1.160', notes:['Red playability and yellow conditional glows are visible on cards in the hand before hovering.','Debug can toggle Infinite Health for individual heroes.']},
   {version:'1.159', notes:['Playability warnings appear above the card. Blocked cards glow red and ready conditional effects glow yellow. Glows move with the card.']},

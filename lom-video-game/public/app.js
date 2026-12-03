@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { patchNotes } from './patch-notes.js?v=1.161';
+import { patchNotes } from './patch-notes.js?v=1.162';
 import { cardHoverHelp } from './card-hover-help.js?v=1.161';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -1496,22 +1496,27 @@ function battlefield() {
       <div class="combat-cards ${actor.hand.length<=2?'small-hand':''} ${crowded?'crowded-hand':''}" style="--combat-card-count:${Math.max(1,actor.hand.length+(handFocused?0:energy.length)+inPlay.length)}">
         <div class="hand" style="${stripWeight(actor.hand.length)}" data-combat-scroll="hand" aria-label="Ability cards">${actor.hand.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
-          if (readOnly) return `<div class="card-stack" ${handSlot}>${artButton(entryArt(entry))}</div>`;
-          const why = playability(state, handIndex, entry);
-          const item = entryArt(entry), effectChoice = handOptions.get(entry.key);
+          const item = entryArt(entry);
           const definition = describeCard(entry);
           const cost = cardCost(state,handIndex,definition,entry.id);
           const spellFluxTarget = definition.subtype==='Enhancement' && actor.discounts?.Enhancement;
           const discountedCost = Number.isFinite(cost) && (cost!==definition.cost || spellFluxTarget) ? cost : undefined;
-          const name = discountedCost===undefined ? item.name : `${item.name} · ${discountedCost} Energy`;
+          const costChange = discountedCost===undefined ? 0 : cost-definition.cost;
+          const costGlow = costChange>0 ? 'card-glow-warning' : costChange<0||spellFluxTarget ? 'card-glow-ready' : '';
+          const costLabel = costChange ? `, ${costChange>0?'increased':'reduced'} from ${definition.cost}` : '';
+          const name = discountedCost===undefined ? item.name : `${item.name} · ${discountedCost} Energy${costLabel}`;
+          const costFace = {discountedCost,faceCss:costGlow};
+          if (readOnly) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,...costFace})}</div>`;
+          const effectChoice = handOptions.get(entry.key);
           if (effectChoice) return `<div class="card-stack" ${handSlot}>${artButton(item,'effect',{
-            value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.action.toLowerCase(),label:`${effectChoice.action} ${name}`,discountedCost,
+            value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.action.toLowerCase(),label:`${effectChoice.action} ${name}`,...costFace,
             pressed:battle.prompt.handCount?handSelections.has(effectChoice.index):undefined
           })}</div>`;
-          if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,discountedCost})}</div>`;
+          if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,...costFace})}</div>`;
+          const why = playability(state, handIndex, entry);
           const condition=cardConditionReady(state,handIndex,entry);
           const warning=Boolean(why&&why!=='Curse');
-          const faceCss=warning?'card-glow-warning':condition?'card-glow-ready':'';
+          const faceCss=costGlow||(warning?'card-glow-warning':condition?'card-glow-ready':'');
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
             ${why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
