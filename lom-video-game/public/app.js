@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.2';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.3';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -119,8 +119,6 @@ const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&
 let handFocused = false;
 const expandedSpent = new Set();
 let rebindingKey = null;
-let pileView = null;
-let pileHero = 0;
 let screen = 'menu';
 let setup = [];
 let playerCount = 1;
@@ -1486,14 +1484,13 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
 const pileEntries = (actor,id) => id==='loss'?[...actor.loss,...(actor.energyLoss??[])]:actor[id];
 const combatPiles = {
   draw:{label:'Deck',back:'main'}, energyDeck:{label:'Energy Deck',back:'energy'},
-  discard:{label:'Discard'}, loss:{label:'Loss'}
+  discard:{label:'Discard',glyph:'^'}, loss:{label:'Loss',glyph:'*'}
 };
+const sortedPileArt = pileCards => [...pileCards]
+  .sort((a,b)=>(a.id??a).localeCompare(b.id??b,undefined,{numeric:true}))
+  .map(entry=>typeof entry==='string'?energyArt(entry):entryArt(entry));
 function makePileGallery(pileCards, pile, lazy = false) {
-  const entries = pileCards.map(entry=>typeof entry==='string'
-    ? {id:entry,item:energyArt(entry)}
-    : {id:entry.id,item:entryArt(entry)});
-  entries.sort((left,right)=>left.id.localeCompare(right.id,undefined,{numeric:true}));
-  return entries.length ? `<div class="deck-grid pile-gallery" data-pile="${pile}">${entries.map(({id,item})=>
+  return pileCards.length ? `<div class="deck-grid pile-gallery" data-pile="${pile}">${sortedPileArt(pileCards).map(item=>
     `<div class="pile-copy">${artButton(item,'card-face',{lazy,label:item.name})}</div>`
   ).join('')}</div>` : '<p class="sub">This pile is empty.</p>';
 }
@@ -1677,6 +1674,7 @@ function battlefield() {
   const maxEnergy = energyLeft(actor);
   const energyCount = `${actor.floating}/${maxEnergy}`;
   const energyLabel = `${actor.floating} floating Energy out of ${actor.infiniteEnergy?'unlimited':maxEnergy} available`;
+  const energyMeter = `<img class="energy-gem" src="./art/reference/Combat_Energy_Gem.png" alt="">${energyCount}`;
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null&&inRoom()?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
@@ -1687,17 +1685,26 @@ function battlefield() {
           <div class="hand-status"><h2>${button(heroes[hero.id].name+'’s Hand','hand-focus',{
             css:'quiet hand-focus-btn',pressed:handFocused,keyshortcuts:settings.handFocusKey,
             nativeTitle:`Toggle hand focus (${settings.handFocusKey})`
-          })}</h2><div class="trackers">
+          })}</h2></div>
+          <div class="piles" role="group" aria-label="Combat dashboard">
+          <div class="trackers">
             ${[['focus','Focus'],['mana','Mana']].map(([id,name])=>{
               const label=`${name} ${actor[id]}`;
               return `<span class="tracker-token" role="img" aria-label="${label}" aria-description="${escape(tokenRules[id])}" title="${escape(tokenHelp(id,actor[id]))}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${actor[id]}</b></span>`;
             }).join('')}
-          </div></div>
-          <div class="piles" aria-label="Card piles">${Object.entries(combatPiles).map(([id,pile])=>button(
-            `${pile.back?`<img src="${gamePath(`/assets/back/${pile.back}`)}" alt="">`:''}${pile.label} · ${readOnly?teammate?.piles?.[id]??'—':pileEntries(actor,id).length}`,
-            'view-pile',{value:`${id}:${handIndex}`,css:'quiet'})).join('')}
-            ${actor.played.length?`<button type="button" class="btn quiet in-play-preview-trigger" data-act="in-play-preview" data-party-hero="${handIndex}"
-            aria-expanded="false" aria-controls="party-preview">In Play · ${actor.played.length}</button>`: ''}
+          </div>
+            ${Object.entries(combatPiles).map(([id,pile])=>`<button type="button" class="btn pile-preview-trigger" data-act="view-pile"
+              data-val="${id}:${handIndex}" data-party-hero="${handIndex}" data-preview-pile="${id}"
+              aria-expanded="false" aria-controls="party-preview" ${readOnly?'disabled':''}>
+              ${pile.back?`<img class="pile-icon" src="${gamePath(`/assets/back/${pile.back}`)}" alt="">`:
+                `<span class="pile-icon pile-glyph ${id}" aria-hidden="true">${pile.glyph}</span>`}
+              ${pile.label} · ${readOnly?teammate?.piles?.[id]??'—':pileEntries(actor,id).length}</button>`).join('')}
+            <button type="button" class="btn pile-preview-trigger in-play-preview-trigger" data-act="in-play-preview" data-party-hero="${handIndex}"
+              data-preview-pile="played" aria-expanded="false" aria-controls="party-preview">${toolbarIcon('decks')} In Play · ${actor.played.length}</button>
+            ${readOnly?`<span class="energy-count" role="img" aria-label="${energyLabel}">${energyMeter}</span>`:button(energyMeter,'activate-energy',{
+              css:'energy-count',label:`Activate ready Energy without activation effects. ${energyLabel}`,
+              nativeTitle:`${energyLabel}. Click to activate all ready Energy without activation effects.`,disabled:batchDisabled
+            })}
           </div>
         </div>
         <div class="hand-actions">
@@ -1705,10 +1712,6 @@ function battlefield() {
             `${online.room.queuedActions} queued`:`${heroes[state.party[battle.waitingFor].id].name} is choosing`}</span>`:''}
           ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
             button('Spend Move','hallway',{disabled:actionsBlocked,label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}
-          ${readOnly?`<span class="energy-count" role="img" aria-label="${energyLabel}">${energyCount}</span>`:button(energyCount,'activate-energy',{
-            css:'energy-count',label:`Activate ready Energy without activation effects. ${energyLabel}`,
-            nativeTitle:`${energyLabel}. Click to activate all ready Energy without activation effects.`,disabled:batchDisabled
-          })}
           ${!readOnly?proceedButton(`End Hero Turn <kbd>${escape(settings.proceedKey)}</kbd>`,'end',
             {type:'end'},actionsBlocked||Boolean(online.room?.readyQueued)):''}
         </div>
@@ -2104,7 +2107,6 @@ function closePanel() {
   if (action==='patch-notes') patchNotesFromSettings = false;
   render();
   if (action==='patch-notes') (panel?root.querySelector('#panel'):root).querySelector('[data-act="patch-notes"]')?.focus({preventScroll:true});
-  if (action==='pile') root.querySelector(`[data-act="view-pile"][data-val="${pileView}:${pileHero}"]`)?.focus({preventScroll:true});
   if (action==='rulebook') root.querySelector('[data-act="rulebook"]')?.focus({preventScroll:true});
   if (action==='account') {
     const opener=online.user?'online-settings':accountMode==='register'?'online-register':'online-account';
@@ -2224,12 +2226,6 @@ function dialog() {
     panelClass = 'large-dialog deck-panel sized-card-gallery';
     panelStyle = gallerySize(gallery.size);
     body = gallery.markup;
-  } else if (panel === 'pile') {
-    title = combatPiles[pileView].label;
-    const pile=pileEntries(state.combat.heroes[pileHero],pileView);
-    panelClass = 'large-dialog deck-panel sized-card-gallery';
-    panelStyle = gallerySize(pile.length);
-    body = makePileGallery(pile,pileView);
   } else if (panel === 'intention-deck') {
     title = 'Intention Deck';
     const remaining=state.combat?.intentionDeck??[];
@@ -2581,7 +2577,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:screen==='replay'?'stats':screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      deckHero,pileView,pileHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
+      deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
 }
@@ -2643,10 +2639,6 @@ function restoreView() {
   if (state.reward?.locked && state.reward.tasks[activeHero]?.[view.selectedTask]) selectedTask = view.selectedTask;
   if (view.panel==='deck') {
     deckHero = Number.isInteger(view.deckHero) && state.party[view.deckHero] ? view.deckHero : activeHero;
-    panel = view.panel;
-  } else if (view.panel==='pile' && state.combat?.heroes[view.pileHero] && Object.hasOwn(combatPiles,view.pileView)) {
-    pileView = view.pileView;
-    pileHero = view.pileHero;
     panel = view.panel;
   } else if (view.panel==='shared-deck' && Object.hasOwn(sharedDecks,view.sharedDeck)) {
     sharedDeck = view.sharedDeck;
@@ -3468,15 +3460,17 @@ function closePartyPreview(restoreFocus=false) {
   if (!preview) return;
   if (preview.contains(hoverCard)) clearCardHover();
   const member=partyPreviewAnchor(preview);
-  const trigger=preview.dataset.inPlay==='true'?member:member?.querySelector('.party-counts, .party-pill:last-child');
+  const trigger=preview.dataset.pile?member:member?.querySelector('.party-counts, .party-pill:last-child');
   preview.hidePopover();
   trigger?.setAttribute('aria-expanded','false');
   if (restoreFocus) trigger?.focus({preventScroll:true});
 }
 
 function partyPreviewAnchor(preview) {
-  return preview.dataset.inPlay==='true'?root.querySelector('.in-play-preview-trigger')
-    :root.querySelector(`.party-member[data-party-hero="${preview.dataset.hero}"]`);
+  const hero=`[data-party-hero="${preview.dataset.hero}"]`;
+  return preview.dataset.pile
+    ?root.querySelector(`${hero}[data-preview-pile="${preview.dataset.pile}"]`)
+    :root.querySelector(`.party-member${hero}`);
 }
 
 function positionPartyPreview(preview) {
@@ -3494,11 +3488,12 @@ function positionPartyPreview(preview) {
 function openPartyPreview(member,pinned=false,focus=false) {
   clearTimeout(partyPreviewTimer);
   const preview=root.querySelector('#party-preview');
-  if (!member || !preview || panel || activeDrag || previewOrigin) return;
+  if (!member || member.disabled || !preview || panel || activeDrag || previewOrigin) return;
   const index=Number(member.dataset.partyHero);
-  const inPlayOnly=member.matches('.in-play-preview-trigger');
+  const pile=member.dataset.previewPile??'';
+  const inPlayOnly=pile==='played';
   if (preview.matches(':popover-open')) {
-    const sameView=preview.dataset.hero===String(index)&&preview.dataset.inPlay===String(inPlayOnly);
+    const sameView=preview.dataset.hero===String(index)&&preview.dataset.pile===pile;
     if (!pinned && (sameView || preview.dataset.pinned==='true')) return;
     const same=sameView && preview.dataset.pinned==='true';
     closePartyPreview(same && focus);
@@ -3519,18 +3514,19 @@ function openPartyPreview(member,pinned=false,focus=false) {
     return count?[`<span class="${type.toLowerCase()}-count">${count} ${type}</span>`]:[];
   });
   const playedCards=()=>section(`${inPlayOnly?'':'In Play'}${typeCounts.length?` <span class="in-play-breakdown">${typeCounts.join('')}</span>`:''}`,
-    inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))));
-  preview.dataset.inPlay=inPlayOnly;
+    inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))),'No cards in play.');
+  preview.dataset.pile=pile;
   preview.dataset.hero=index;
   preview.dataset.pinned=pinned;
   preview.classList.toggle('party-preview-decks',!actor);
   preview.classList.add('sized-card-gallery');
   preview.innerHTML=`<div class="party-preview-head">
-    <div><h2 id="party-preview-title">${inPlayOnly?'In-Play':heroes[hero.id].name}</h2>
-      ${inPlayOnly?'':`<p class="sub">${escape(member.dataset.partyInfo)}</p>`}</div>
-    ${inPlayOnly?'':button('Close','close-party-preview',{css:'quiet'})}
+    <div><h2 id="party-preview-title">${inPlayOnly?'In-Play':combatPiles[pile]?.label??heroes[hero.id].name}</h2>
+      ${pile?'':`<p class="sub">${escape(member.dataset.partyInfo)}</p>`}</div>
+    ${pile?'':button('Close','close-party-preview',{css:'quiet'})}
   </div>
-  ${inPlayOnly?playedCards():actor?section('Hand',visibleCombatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
+  ${inPlayOnly?playedCards():pile?section('',sortedPileArt(pileEntries(actor,pile)).map(item=>card(item)),'This pile is empty.')
+    :actor?section('Hand',visibleCombatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
     +section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
       resourceOrder(actor.energy,source=>!source.ready,energyPriority).map(({entry:source,spent})=>card(energyArt(source.id,source.upgraded),spent)),'No Energy cards in play.')
     +(inPlay.length?playedCards():'')
@@ -3539,10 +3535,10 @@ function openPartyPreview(member,pinned=false,focus=false) {
   preview.style.setProperty('--gallery-columns',galleryColumns(widestRow));
   preview.showPopover();
   positionPartyPreview(preview);
-  const trigger=inPlayOnly?member:member.querySelector('.party-counts')??member.querySelector('.party-pill');
+  const trigger=pile?member:member.querySelector('.party-counts')??member.querySelector('.party-pill');
   trigger.setAttribute('aria-controls','party-preview');
   trigger.setAttribute('aria-expanded','true');
-  if (focus) (preview.querySelector(inPlayOnly?'.party-preview-cards button':'[data-act="close-party-preview"]')??trigger)
+  if (focus) (preview.querySelector(pile?'.party-preview-cards button':'[data-act="close-party-preview"]')??trigger)
     .focus({preventScroll:true});
 }
 
@@ -3850,7 +3846,7 @@ root.addEventListener('click', event => {
       else expandedSpent.add(val);
       return render();
     }
-    if (act==='in-play-preview') return openPartyPreview(control,true,event.detail===0);
+    if (control.hasAttribute('data-preview-pile')) return openPartyPreview(control,true,event.detail===0);
     if (act==='party-preview') return openPartyPreview(control.closest('[data-party-hero]'),true,event.detail===0);
     if (act==='close-party-preview') return closePartyPreview(true);
     if (act.startsWith('online-')) return onlineClick(act,val);
@@ -3974,13 +3970,6 @@ root.addEventListener('click', event => {
       return;
     }
     if (act==='reset-key') return updateKeybind(val,defaultKeys[val]);
-    if (act==='view-pile') {
-      const [pile,hero] = val.split(':');
-      pileView = pile;
-      pileHero = Number(hero);
-      panel = 'pile';
-      return render();
-    }
     if (act === 'resume') { screen = 'run'; activeHero = 0; selectedTask = null; selectedCard = null; return render({focusHeading:true}); }
     if (act==='activate-resource') return apply(resourceActivation(control.closest('[data-drag-activate]')));
     if (act==='map-view') {
@@ -4365,7 +4354,7 @@ document.addEventListener('keydown',event=>{
       return;
     }
   }
-  const previewControl=event.target.closest('#party-preview button, [data-act="party-preview"], .in-play-preview-trigger');
+  const previewControl=event.target.closest('#party-preview button, [data-act="party-preview"], [data-preview-pile]');
   if (previewControl&&['enter',' '].includes(key)) {
     event.preventDefault();
     if (!event.repeat) previewControl.click();

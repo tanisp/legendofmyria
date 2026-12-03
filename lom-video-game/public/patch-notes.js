@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v18.3', kind:'minor', tags:['visual','ux'], notes:['The framed combat dashboard groups Focus, Mana, the Energy tracker, and the card piles. Deck, Energy Deck, Discard, and Loss use the same hover preview as In-Play, with icons beside each pile label.']},
   {version:'Beta v18.2', kind:'minor', tags:['visual'], notes:['The dedicated combat preview is titled In-Play, with the card counts directly below.']},
   {version:'Beta v18.1', kind:'minor', tags:['ux'], notes:['The In Play preview shows counts for the card types present. Dismiss the preview by clicking away or pressing Escape.']},
   {version:'Beta v18', kind:'major', tags:['visual','balance','rules','bugfix'], notes:['Updated 271 ability, Energy, and Relic faces to the December 2 exports.','Aggressive, Tactical, Enhancement, and Sustain are distinct ability types. Loss is the only trait. The rulebook and player reference explain the new card labels.','Updated type-based effects for Pathfinder, Spellslinger, and Adept. Warding Web grants Ward when refreshed, including during RED.']},

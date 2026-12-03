@@ -505,9 +505,6 @@ dialog::backdrop { background:#080a10b3; }
 .map-pieces { display:grid; grid-template-columns:1fr; width:min(140px,100%); justify-self:start; }
 .map-pieces img { width:100%; height:auto; object-fit:contain; }
 .map-pieces img + img { margin-top:-2px; }
-.piles { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.45rem; color:var(--muted); font-size:.72rem; }
-.piles span { display:inline-flex; gap:.2rem; align-items:center; }
-.piles img { width:14px; height:20px; object-fit:contain; }
 
 /* The original mats establish the coordinate space for the pieces above them. */
 .tabletop-scroll {
@@ -834,7 +831,7 @@ body:has(.combat-viewport) { overflow:hidden; }
 
 .battlefield .hand-area { display:flex; flex-direction:column; gap:.25rem; min-height:0; min-width:0; }
 .battlefield .hand-head { flex:none; min-width:0; }
-.hand-info { display:flex; align-items:center; gap:clamp(.4rem,1vw,.85rem); min-width:0; overflow:auto hidden; scrollbar-width:none; }
+.hand-info { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem clamp(.4rem,1vw,.85rem); min-width:0; }
 .hand-status { display:flex; flex:none; align-items:center; gap:.4rem; white-space:nowrap; }
 .hand-status h2 { font-size:clamp(.85rem,1.45vw,1.2rem); }
 .battlefield .trackers { flex-wrap:nowrap; gap:.2rem; }
@@ -867,11 +864,28 @@ body:has(.combat-viewport) { overflow:hidden; }
 .combat-resources h3 { font-size:.82rem; line-height:1.2; color:var(--gold); }
 .combat-resources .sub { font-size:.75rem; }
 .energy-area, .play-area { grid-template-rows:minmax(0,1fr); }
-.energy-count { flex:none; min-width:1.25em; padding:.08em .22em; border-radius:5px; border:1px solid #7da478; background:#263c2b; color:#eeffeb; font-weight:750; text-align:center; }
 .energy-area:has(.combat-choice) { min-width:min(39%,240px); }
-.battlefield .piles { flex:none; flex-wrap:nowrap; margin:0; gap:.28rem; font-size:clamp(.61rem,1vw,.78rem); white-space:nowrap; }
-.battlefield .piles img { height:16px; width:12px; }
-.battlefield .piles .btn { min-height:23px; padding:.08rem .35rem; font-size:inherit; }
+.piles {
+  display:flex; flex-wrap:wrap; align-items:center; gap:.22rem; min-width:0; max-width:100%;
+  padding:.22rem; border:1px solid var(--control-edge); border-radius:7px; background:var(--surface-dark);
+  font-size:clamp(.67rem,1.05vw,.8rem); white-space:nowrap;
+}
+.piles .trackers { display:flex; gap:.15rem; padding-inline:.12rem; margin-inline-end:.12rem; border-inline-end:1px solid var(--line); }
+.piles :is(.pile-preview-trigger,.energy-count) {
+  display:inline-flex; align-items:center; justify-content:center; gap:.24rem; min-height:28px; padding:.12rem .37rem;
+  border:1px solid var(--control-edge); border-radius:5px; background:var(--control); color:var(--ink); font-size:inherit;
+}
+.piles .pile-preview-trigger:is(:hover,:focus-visible,[aria-expanded=true]):not(:disabled) {
+  background:var(--control-hover); border-color:var(--accent-light);
+}
+.piles :is(.pile-icon,svg,.energy-gem) { width:1em; height:1.2em; object-fit:contain; flex:none; }
+.piles .pile-glyph { font:1.23em/1 Myria Symbols,sans-serif; }
+.piles .pile-glyph.discard { color:#d3d8df; }
+.piles .pile-glyph.loss { color:#ff735b; }
+.piles .energy-count { border-color:#7da478; background:#263c2b; color:#eeffeb; font-weight:750; }
+.piles .energy-count:disabled { opacity:1; cursor:default; }
+.piles .energy-count:is(:hover,:focus-visible):not(:disabled) { background:#3a5840; }
+.piles .energy-gem { width:1.3em; height:1.3em; }
 .pile-copy { display:grid; min-width:0; gap:.25rem; text-align:center; }
 .combat-choice {
   display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden;
@@ -916,10 +930,11 @@ body:has(.combat-viewport) { overflow:hidden; }
   .hand-head { gap:.2rem; }
   .hand-head .btn { padding-inline:.22rem; }
   .hand-actions .btn { font-size:.67rem; gap:.2rem; }
-  .battlefield .piles { gap:.08rem; }
-  .battlefield .piles img { display:none; }
-  .battlefield .piles .btn { padding-inline:.2rem; }
-  .energy-count { font-size:.74rem; }
+  .hand-head { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .hand-info { display:contents; }
+  .hand-status { grid-column:1; }
+  .hand-actions { grid-column:2; grid-row:1; }
+  .piles { grid-column:1 / -1; }
   .energy-area { min-width:23%; }
   .play-area { min-width:17%; }
   .energy-area:has(.combat-choice) { min-width:51%; }
@@ -935,8 +950,6 @@ body:has(.combat-viewport) { overflow:hidden; }
 @media (max-height:520px) {
   .battlefield.shell { grid-template-rows:minmax(0,1.45fr) minmax(0,1fr); }
 
-  .battlefield .piles { font-size:.55rem; }
-  .battlefield .piles img { height:12px; }
 }
 
 .dialog-actions { display:flex; align-items:center; gap:.35rem; }
@@ -1595,10 +1608,6 @@ html.no-motion .shared-cursor { transition:none; }
 }
 
 
-.in-play-preview-trigger {
-  padding:0; border:0; color:inherit; font:inherit; background:none; cursor:pointer;
-}
-.in-play-preview-trigger:is(:hover,:focus-visible) { text-decoration:underline; }
 .recap-header header { display:grid; gap:.2rem; }
 .recap-header header span,.recap-chip small,.recap-hp small,.recap-changes small { color:var(--muted); }
 .recap-metrics { margin:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
@@ -1642,7 +1651,6 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .board-location .location-tokens .chip { white-space:nowrap; }
 
-.piles .in-play-preview-trigger { border:0; background:transparent; min-height:inherit; }
 .battlefield :is(.board-hero .hero-mat, .enemy-uses-tray) .mat-tokens {
   position:absolute; z-index:2; pointer-events:none; display:grid;
 }
@@ -1815,11 +1823,6 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
 .hand-status .hand-focus-btn:is(:hover,:focus-visible,[aria-pressed=true]) {
   border-color:var(--control-edge); background:var(--control-hover);
 }
-.hand-actions .btn.energy-count {
-  min-height:0; padding:.08em .22em; border-color:#7da478; background:#263c2b; color:#eeffeb;
-}
-.hand-actions .btn.energy-count:disabled { opacity:1; cursor:default; }
-.hand-actions .btn.energy-count:is(:hover,:focus-visible):not(:disabled) { background:#3a5840; }
 .energy-area[hidden] { display:none; }
 
 .crowded-hand { --compact-face:clamp(74px,8vw,145px); }
