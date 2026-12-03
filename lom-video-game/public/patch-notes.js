@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v18', kind:'major', tags:['visual','balance','rules','bugfix'], notes:['Updated 271 ability, Energy, and Relic faces to the December 2 exports.','Aggressive, Tactical, Enhancement, and Sustain are distinct ability types. Loss is the only trait. The rulebook and player reference explain the new card labels.','Updated type-based effects for Pathfinder, Spellslinger, and Adept. Warding Web grants Ward when refreshed, including during RED.']},
   {version:'Beta v17.3', kind:'minor', tags:['visual','ux'], notes:['Map previews grow from the hovered hex and dim the board behind it. The starting enemies and Virtue adapt to the space around that hex.']},
   {version:'Beta v17.2', kind:'minor', tags:['bugfix','tools','visual','ux'], notes:['Developer Undo history for offline adventures now survives a page refresh.','Map previews center the hex and place the starting enemies and Virtue on opposite sides.']},
   {version:'Beta v17.1', kind:'minor', tags:['visual','ux'], notes:['Hovering a map hex lifts it above its original center. Enemy and Virtue cards use the surrounding space that keeps them fully visible and as large as possible.','The map intro keeps the current hero’s background and glides into the starting view after the campfire lands.']},

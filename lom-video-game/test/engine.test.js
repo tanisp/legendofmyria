@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment } from '../public/engine.js';
-import { cards, enemies, encounters, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
+import { cards, enemies, encounters, faceURL, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { parseSeed } from '../public/seed.js';
 import { adventureLogSections, summarizeRun } from '../public/run-history.js';
@@ -404,7 +404,7 @@ test('the shared Curse supply stops at 30 and is restored after combat', () => {
   for (let turn=0;turn<2;turn++) {
     state.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
     state.combat.heroes[0].hand = state.combat.heroes[0].hand.filter(card=>{
-      if (cards[card.id].trait!=='Curse') return true;
+      if (cards[card.id].type!=='Curse') return true;
       state.combat.heroes[0].discard.push(card);
       return false;
     });
@@ -711,7 +711,7 @@ test('Improve records both printed forms for Event History', () => {
   state.reward.tasks[0] = ['Improve'];
   const upgrade = state.party[0].deck.find(entry => cards[entry.id].next);
   const next = cards[upgrade.id].next;
-  const expected = [cards[upgrade.id].face, cards[next].face].map(face=>'/assets/face/'+face);
+  const expected = [cards[upgrade.id].face, cards[next].face].map(faceURL);
   delete state.visualEvents;
   delete state.visualSerial;
   state = dispatch(state, {type:'resolve-reward',hero:0,task:0,option:'c-'+upgrade.key});
@@ -941,7 +941,7 @@ test('the Relic deck has all 18 playable card definitions', () => {
   assert.equal(Object.keys(relics).length,18);
   for(const relic of Object.values(relics)) {
     assert.ok(relic.played||relic.activate||relic.refreshed,relic.name);
-    assert.match(relic.file,/TTS Assets\/2027\/Relics\//);
+    assert.match(relic.file,/LOM Cards 2027 12-02-2026\//);
     assert.ok(Number.isInteger(relic.face));
   }
 });
@@ -1772,7 +1772,7 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   assert.ok(after(serial).some(event=>event.from?.startsWith('hand:0:')&&event.to?.startsWith('played:0:')));
   assert.ok(after(serial).some(event=>event.mode==='spend'&&event.art[0]?.name==='blind'));
   assert.ok(after(serial).some(event=>event.mode==='shuffle'&&event.to==='main:draw'));
-  assert.ok(after(serial).some(event=>event.mode==='check'&&event.art[0]?.image==='/assets/face/'+cards.TC04.face));
+  assert.ok(after(serial).some(event=>event.mode==='check'&&event.art[0]?.image===faceURL(cards.TC04.face)));
   state.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
   const end=state.combat.motionSerial;
   state=resolveChoices(dispatch(state,{type:'end'}));
@@ -1927,7 +1927,8 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   const red=encounterFixture('thetwins','BGL2',duo);
   red.combat.enemies.forEach(foe=>{foe.intentions=[];});
   const hero=red.combat.heroes[0];
-  hero.energy=[{id:'R007',type:'relic',ready:false},{id:'R006',type:'relic',ready:false},{id:'R001',type:'relic',ready:true}];
+  hero.energy=[{id:'R007',type:'relic',ready:false},{id:'R006',type:'relic',ready:false},
+    {id:'R001',type:'relic',ready:true},{id:'R004',type:'relic',ready:false}];
   hero.energyDeck=['R005'];
   hero.hand=[];
   const before=hero.focus;
@@ -1941,8 +1942,36 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   assert.ok(after.energy.every(source=>source.ready));
   assert.equal(after.tokens.move,1);
   assert.equal(after.tokens.tough,1);
+  assert.equal(after.tokens.ward,1);
   assert.equal(after.focus,before);
   assert.equal(after.hand.length,5);
+});
+
+test('Pathfinder’s upgraded Perception draws when Sustains and Enhancements are in a hand without Aggressive cards',()=>{
+  for (const [last,expected] of [['AD01',6],['strike',5]]) {
+    const state=encounterFixture('thetwins','BGL2',[{id:'pathfinder',mentor:'shifter',rank:1}]);
+    for (const foe of state.combat.enemies) foe.intentions=[];
+    const actor=state.combat.heroes[0];
+    actor.energy.find(source=>source.id==='pathfinder').upgraded=true;
+    actor.hand=[];
+    actor.draw=['defend',last,'SS03','PF17','mend','defend'].map(id=>({id,key:state.nextKey++}));
+    const next=resolveChoices(dispatch(state,{type:'end'}));
+    assert.equal(next.combat.heroes[0].hand.length,expected,last);
+  }
+});
+
+test('Arcane Brilliance waits for an Aggressive or Tactical card and skips Curses and Sustains',()=>{
+  let state=encounterFixture('thetwins','BGL2');
+  state.combat.heroes[0].played=[{id:'SS01',key:state.nextKey++}];
+  assert.equal(cards.curse.type,'Curse');
+  assert.equal(cards.AD03.type,'Sustain');
+  state=play(state,'curse');
+  assert.ok(!state.combat.heroes[0].brilliance);
+  state=play(state,'AD03');
+  assert.ok(!state.combat.heroes[0].brilliance);
+  state=play(state,'defend');
+  assert.equal(state.combat.heroes[0].brilliance,true);
+  assert.equal(state.combat.heroes[0].tokens.tough,2);
 });
 
 test('condition highlights use the current fight and count Take Cover as a Tactical card on play',()=>{

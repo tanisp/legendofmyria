@@ -1,5 +1,5 @@
-import { cards, encounters, heroes, relics } from './content.js?v=1.60';
-import { replayForSeat } from './run-replay.js?v=1.109';
+import { cards, encounters, heroes, relics } from './content.js?v=v18';
+import { replayForSeat } from './run-replay.js?v=v18';
 import { runId } from './seed.js';
 
 export function adventureLogSections(log,events=[],cardAt={},artAt={}) {

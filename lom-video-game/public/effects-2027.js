@@ -24,7 +24,7 @@ const affliction = ['enemy-negatives'];
 const hpLost = ['last-count'];
 const hasSustain = ['in-play', 'Sustain', 1];
 const hasHealed = ['flag', 'healed'];
-const tactics = ['count-played', 'Tactical', 'non-enhancement'];
+const tactics = ['count-played', 'Tactical'];
 const adjacent = 'adjacent';
 const all = 'all';
 const reach = 'range';
@@ -198,7 +198,7 @@ export const relicPrograms = {
   R001:{refreshed:[gain('focus')]},
   R002:{refreshed:[gain('mana')]},
   R003:{refreshed:[gain('power')]},
-  R004:{played:[gain('ward')]},
+  R004:{refreshed:[gain('ward')]},
   R005:addEnergyOr('Tough','tough'),
   R006:{refreshed:[gain('move')]},
   R007:{refreshed:[['choose-target',2,[apply('mark')]]]},

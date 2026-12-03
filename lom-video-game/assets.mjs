@@ -10,7 +10,8 @@ export const lomRoot = download ? fileURLToPath(new URL('./',import.meta.url)) :
   ? resolve(process.env.MYRIA_ASSET_ROOT)
   : fileURLToPath(new URL('../../', import.meta.url));
 const catalog = JSON.parse(await readFile(new URL('./content/2027-catalog.json', import.meta.url), 'utf8'));
-export const assetURLs = new Map(catalog.faces.map(({index,file}) => [`/assets/face/${index}`,file]));
+export const assetURLs = new Map(catalog.faces.map(({index,file}) => [`/assets/face/${index}`,
+  file.startsWith('public/')?fileURLToPath(new URL('./'+file,import.meta.url)):file]));
 for (const {face,file} of Object.values(relics)) assetURLs.set(`/assets/face/${face}`,file);
 for (const name of ['first-rewards.svg','intention-after-swap.svg']) {
   const source = new URL(`../rulebook-diagrams/${name}`,import.meta.url);

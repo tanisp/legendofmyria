@@ -1,7 +1,7 @@
-import data from './data-2027.js?v=1.103';
-import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=1.133';
-import { enemyAttackToken } from './enemy-rules.js?v=1.161';
-import { curseDescription } from './player-reference.js?v=1.163';
+import data from './data-2027.js?v=v18';
+import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=v18';
+import { enemyAttackToken } from './enemy-rules.js?v=v18';
+import { abilityTypeHelp, curseDescription, lossHelp } from './player-reference.js?v=v18';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});
@@ -39,9 +39,8 @@ const notes={
   'optional-hp':['Optional HP cost','Choose whether to pay the HP cost before resolving the effect.'],
   consume_mark:['Consume Mark','Remove 1 Mark from the target.',image('Mark_Consume')],
   spend_power:['Spend Power','Pay the stated amount of Power.',image('Power_Spend')],
-  enhancement:['Enhancement','Stays in play for the fight and can refresh.',image('Type_Enhancement')],
-  sustain:['Sustain','Stays in play until its last effect resolves. Discard it at cleanup.',image('Type_Sustain')],
-  loss:['Loss','This card goes to your Loss pile at cleanup.',image('Type_Loss')],
+  ...Object.fromEntries(Object.entries(abilityTypeHelp).map(([type,note])=>[type.toLowerCase(),note])),
+  loss:lossHelp,
   curse:['Curse',curseDescription,'/assets/curse'],
   summon:['Summon','Add the enemy to the battlefield. It gets Intentions next round and can act this Tactical phase if summoned before it starts.'],
   'grey-hp':['Grey HP','You can win without defeating this piece. It is immune to Bleed and Poison.', ['/assets/token/bleed','/assets/token/poison']],
@@ -49,12 +48,6 @@ const notes={
 };
 const glyphKeys={'@':'attack','$':'heal','&':'draw','^':'discard','*':'lose','%':'push','}':'refresh','{':'activate'};
 const wordKeys={lost:'lose'};
-const subtypes={
-  Enhancement:notes.enhancement,
-  Sustain:notes.sustain,
-  Loss:notes.loss,
-  Sustain_Loss:['Sustain and Loss','Stays in play until its last effect resolves. Send it to Loss at cleanup.',image('Type_Sustain_Loss')]
-};
 const titleCase=text=>text[0].toUpperCase()+text.slice(1);
 const faces=new Map();
 const face=(number,help)=>faces.set('/assets/face/'+number,help);
@@ -70,8 +63,8 @@ function addNote(list,key,amount) {
 }
 
 function printedNotes(text,list) {
-  for (const match of text.matchAll(/\[([a-z_]+)\]|([@$&^*%{}])(?:\s*(\d+)\b)?/gi)) {
-    const word=match[1]?.toLowerCase();
+  for (const match of text.matchAll(/\[([a-z_]+)\]|([@$&^*%{}])(?:\s*(\d+)\b)?|\b(Aggressive|Tactical|Enhancement|Sustain)\b/gi)) {
+    const word=(match[1]??match[4])?.toLowerCase();
     addNote(list,word?wordKeys[word]??word:glyphKeys[match[2]],match[3]);
   }
 }
@@ -106,11 +99,11 @@ for (const [id,card] of Object.entries(cards)) {
   else addNote(list,'lose');
   const left=card.positions.length?[rankNote(card.positions)]:[];
   if (card.range!==null) left.push(rangeNote(card.range));
-  const subtype=subtypes[card.subtype];
-  if (subtype) {
-    left.push(entry(...subtype));
-    for (const key of card.subtype.toLowerCase().split('_')) list.delete(key);
+  if (abilityTypeHelp[card.type]) {
+    left.push(entry(...abilityTypeHelp[card.type]));
+    list.delete(card.type.toLowerCase());
   }
+  if (card.trait==='Loss') left.push(entry(...lossHelp));
   const help={color:heroColors[card.family.toLowerCase()],left,right:[...list.values()]};
   if (card.image) faces.set(card.image,help);
   else face(card.face,help);
@@ -119,15 +112,15 @@ for (const [id,card] of Object.entries(cards)) {
 // Spell out the symbols printed in each passive, including differences on the upgraded face.
 const heroicPassiveNotes={
   reaver:['lose'],
-  shifter:['draw'],
+  shifter:['aggressive','draw'],
   tidecaller:[['push',2],'damage'],
   spellslinger:['upgrade'],
   adept:['sustain','focus','mana'],
   crow:['draw','negative-tokens'],
-  pathfinder:['upgrade'],
+  pathfinder:['aggressive','upgrade'],
   lightbringer:['heal']
 };
-const upgradedPassiveNotes={spellslinger:['draw'],pathfinder:['draw']};
+const upgradedPassiveNotes={spellslinger:['draw'],pathfinder:['aggressive','draw']};
 for (const [id,hero] of Object.entries(heroes)) {
   for (const upgraded of [false,true]) {
     const passive=entry('Heroic Passive','An ability that is always active and ongoing.');

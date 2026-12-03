@@ -1,6 +1,6 @@
-import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=1.103';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=1.109';
-import { programs, stanceTriggers } from './effects-2027.js?v=1.103';
+import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v18';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=v18';
+import { programs, stanceTriggers } from './effects-2027.js?v=v18';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.119';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
@@ -12,8 +12,7 @@ export function createEffects(api) {
   const actorFor = (state, context) => state.combat.heroes[context.hero];
   const enemyFor = (state, context) => [...state.combat.enemies,state.combat.location].find(target=>target.id===context.target);
   const cardName = entry => cards[entry.id]?.name ?? entry.id;
-  const available = (entry, type) => type==='any' || cards[entry.id]?.trait===type || cards[entry.id]?.subtype===type;
-  const isSustain = entry => cards[entry.id].subtype.includes('Sustain');
+  const available = (entry, type) => type==='any' || cards[entry.id]?.type===type;
   const tokenCount = (actor, name) => name==='focus'||name==='mana'?actor[name]:actor.tokens[name]??0;
   function evaluate(state, context, expr, actor=actorFor(state,context)) {
     if (typeof expr==='number' || typeof expr==='boolean') return expr;
@@ -35,7 +34,7 @@ export function createEffects(api) {
       case 'count-enemies': return active(state.combat).filter(enemy=>negativeTokens.some(token=>enemy.tokens[token])).length;
       case 'in-play': return actor.played.filter(entry=>entry.key!==context.key&&available(entry,expr[1])).length>=expr[2];
       case 'count-played': return actor.played.filter(entry=>available(entry,expr[1])&&
-        (expr[2]!=='other'||entry.key!==context.key)&&(expr[2]!=='non-enhancement'||cards[entry.id].subtype!=='Enhancement')).length;
+        (expr[2]!=='other'||entry.key!==context.key)).length;
       case 'last-count': return context.lastCount ?? 0;
       case 'last-cost': return context.lastCost ?? 0;
       default: throw Error('Unknown 2027 effect value '+JSON.stringify(expr));
@@ -335,12 +334,12 @@ export function createEffects(api) {
         if(actor.hand.length>=a) prompt('Discard '+a+' cards?', [['Discard '+a,['hand','discard',a],...b],['Skip']]);
         break;
       case 'lose-curse': {
-        const curses=actor.hand.filter(entry=>cards[entry.id].trait==='Curse');
+        const curses=actor.hand.filter(entry=>cards[entry.id].type==='Curse');
         if(curses.length) prompt('Lose a Curse?', [...curses.map(entry=>['Lose Curse',['remove-hand','loss',entry.key],a]),['Skip']]);
         break;
       }
       case 'purity': {
-        const curses=actor.hand.filter(entry=>cards[entry.id].trait==='Curse');
+        const curses=actor.hand.filter(entry=>cards[entry.id].type==='Curse');
         if(curses.length) gain(context.hero,'power',1);
         for(const entry of curses) actor.loss.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
         if(curses.length) combatMotion(state,'stack','hand:'+context.hero,'loss:'+context.hero,[abilityArt('curse')]);
@@ -458,8 +457,7 @@ export function createEffects(api) {
         }
         break;
       case 'replay': {
-        const entry=actor.played.filter(entry=>entry.key!==context.key&&cards[entry.id].trait==='Tactical'&&
-          !isSustain(entry)&&cards[entry.id].subtype!=='Enhancement').at(-1);
+        const entry=actor.played.findLast(entry=>entry.key!==context.key&&cards[entry.id].type==='Tactical');
         if(entry) more([['replay-card',entry.id]]);
         break;
       }
@@ -564,11 +562,11 @@ export function createEffects(api) {
       case 'commit-play': api.commitPlay(state,context);break;
       case 'after-play': {
         const played=actor.played.find(entry=>entry.key===context.key), definition=cards[context.card];
-        if(definition.trait==='Aggressive') {
+        if(definition.type==='Aggressive') {
           actor.aggressive++;
           if(actor.aggressive===1&&actor.energy.some(source=>source.type==='heroic'&&source.id==='shifter')) more([['draw',1]]);
         }
-        if(played&&isSustain(played)) {
+        if(played&&definition.type==='Sustain') {
           actor.sustains++;
           if(actor.sustains===1&&actor.energy.some(source=>source.type==='heroic'&&source.id==='adept')) more([
             ['choice','Choose Focus or Mana',[['Focus',['gain','focus',1]],['Mana',['gain','mana',1]]],heroes.adept.energyName]]);
@@ -578,17 +576,17 @@ export function createEffects(api) {
             start(state,{hero:context.hero,card:entry.id,key:entry.key},[...steps,['spend-sustain']]);
           }
         }
-        if(definition.trait==='Tactical'&&definition.subtype!=='Enhancement') {
+        if(definition.type==='Tactical') {
           const follow=actor.played.filter(entry=>entry.id==='PF17'&&!entry.done&&entry.key!==context.key).length;
           if(follow) more([['draw',follow]]);
         }
-        if(definition.subtype==='Enhancement') {
+        if(definition.type==='Enhancement') {
           const flow=actor.played.filter(entry=>entry.id==='SS05').length;
           if(flow) more([['draw',flow*2]]);
           const burn=actor.played.filter(entry=>entry.id==='SS06').length;
           if(burn) more([['choose-target',2,[['apply','vulnerable',burn]],cards.SS06.name]]);
         }
-        if(!actor.brilliance&&definition.subtype==='None'&&actor.played.some(entry=>entry.id==='SS01')) {
+        if(!actor.brilliance&&['Aggressive','Tactical'].includes(definition.type)&&actor.played.some(entry=>entry.id==='SS01')) {
           actor.brilliance=true;
           more(programs[context.card]??[]);
         }

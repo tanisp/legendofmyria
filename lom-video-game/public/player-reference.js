@@ -2,6 +2,13 @@ const art = file => '/art/reference/'+file+'.png';
 const icon = (file,name,rule) => [name,rule,art(file)];
 const glyph = (character,color,name,rule) => [name,rule,{character,color}];
 export const curseDescription = 'A bad card that takes up hand space. Removed after Combat. Can be played to lose it.';
+export const abilityTypeHelp = {
+  Aggressive:icon('Type_Aggressive','Aggressive','This type counts for effects that refer to Aggressive cards. Discard it at cleanup unless it has Loss.'),
+  Tactical:icon('Type_Tactical','Tactical','This type counts for effects that refer to Tactical cards. Discard it at cleanup unless it has Loss.'),
+  Enhancement:icon('Type_Enhancement_V18','Enhancement','Stays in play for the rest of combat. An activated effect can be used while the card is ready and again after it refreshes.'),
+  Sustain:icon('Type_Sustain_V18','Sustain','Stays in play until its last effect resolves. Turn it sideways, then discard it at cleanup unless it has Loss.')
+};
+export const lossHelp=icon('Trait_Loss','Loss','This trait sends the played card to your Loss pile at its cleanup. A Sustain stays in play until its last effect resolves.');
 
 const actions = [
   glyph('@','#ef645d','Attack','Use the number as the base value. Add modifiers and Keen, apply Strength or Weak, check for a hit, apply Block or Vulnerable, then subtract Tough.'),
@@ -24,16 +31,15 @@ const cardSymbols = [
   icon('Energy_Range_Short','Short range','Reaches enemies and eligible Locations in Short.'),
   icon('Energy_Range_Medium','Medium range','Reaches Short and Medium.'),
   icon('Energy_Range_Long','Long range','Reaches Short, Medium, and Long.'),
-  icon('Type_Enhancement','Enhancement','Stays in play for the fight and can activate again after a refresh.'),
-  icon('Type_Sustain','Sustain','Stays in play until its last effect resolves, then turns sideways and goes to discard at cleanup.'),
-  icon('Type_Loss','Loss','The played card goes to your Loss pile during cleanup.'),
-  icon('Type_Sustain_Loss','Sustain and Loss','Stays in play until its last effect resolves, then goes to Loss at cleanup.'),
-  icon('Trait_Aggressive','Aggressive','A card trait tracked by effects. Enemies also have a separate Aggressive phase for attacks.'),
-  icon('Trait_Tactical','Tactical','A card trait tracked by effects. Enemy Tactical abilities resolve after their Aggressive phase.'),
   icon('Tag_Upgradeable','Upgradeable','Improve advances a Core card one tier or flips a Heroic Energy card to its upgraded side.'),
   icon('Tag_Unremovable','Protected Core card','Core cards stay in your deck when resolving Refine or Alter.'),
   ['Relic','Shuffle it into your Energy deck when gained. Resolve the printed play, refresh, or activation effect when its condition occurs.','/assets/back/energy'],
   ['Curse',curseDescription,'/assets/curse']
+];
+
+const classification = [...Object.values(abilityTypeHelp),
+  ['Energy','Basic Energy, Relics, and Heroic Energy all use the Energy type. They stay in play and refresh during RED.','/assets/back/energy'],
+  lossHelp
 ];
 
 const hitChecks = [
@@ -108,6 +114,7 @@ export function playerReference({escape,gamePath,button,tokenRules,virtues,virtu
     ['tokens','Tokens and trackers',Object.keys(tokenRules).map(token)],
     ['checks','Hit checks',hitChecks],
     ['cards','Card symbols',cardSymbols],
+    ['card-types','Card types and traits',classification],
     ['keywords','Keywords',keywords],
     ['costs','Cost symbols',costs],
     ['virtues','Virtues',Object.entries(virtues).map(([name,rule])=>[name,rule,'/assets/virtue/'+virtueFace[name]])]

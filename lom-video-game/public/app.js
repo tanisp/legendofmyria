@@ -1,25 +1,25 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v17.1';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playCombatOutro, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v17';
-import { debugPanel } from './debug-panel.js?v=1.160';
+import { debugPanel } from './debug-panel.js?v=v18';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v17.3';
-import { cardHoverHelp } from './card-hover-help.js?v=v166';
-import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18';
+import { cardHoverHelp } from './card-hover-help.js?v=v18';
+import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
-import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=1.109';
-import { replayView } from './replay-view.js?v=1.103';
-import { playerReference } from './player-reference.js?v=1.163';
+import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v18';
+import { replayView } from './replay-view.js?v=v18';
+import { playerReference } from './player-reference.js?v=v18';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v16.9';
-import { debugPile } from './debug-rules.js?v=1.69';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.133';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v18';
+import { debugPile } from './debug-rules.js?v=v18';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=v18';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
-import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=1.103';
-import { abilitiesOnActivate } from './effects-2027.js?v=1.72';
+import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v18';
+import { abilitiesOnActivate } from './effects-2027.js?v=v18';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v17';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v18';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -899,8 +899,8 @@ function resourceStrip(zone,label,cards,contents,{compact,hidden=false,minimum=1
 function entryArt(entry) {
   return entry.type?energyArt(entry.id,entry.upgraded):abilityArt(entry.id);
 }
-const abilitiesInPlay = actor => actor.played.filter(entry=>['Sustain','Sustain_Loss','Enhancement'].includes(describeCard(entry).subtype));
-const abilitySpent = entry => Boolean(entry.done && describeCard(entry).subtype.includes('Sustain') || supportsActivation(entry.id) && !entry.ready);
+const abilitiesInPlay = actor => actor.played.filter(entry=>['Sustain','Enhancement'].includes(describeCard(entry).type));
+const abilitySpent = entry => Boolean(entry.done && describeCard(entry).type==='Sustain' || supportsActivation(entry.id) && !entry.ready);
 function visibleEvents() {
   return state.visualEvents ?? [];
 }
@@ -1721,7 +1721,7 @@ function battlefield() {
           const item = entryArt(entry);
           const definition = describeCard(entry);
           const cost = cardCost(state,handIndex,definition,entry.id);
-          const spellFluxTarget = definition.subtype==='Enhancement' && actor.discounts?.Enhancement;
+          const spellFluxTarget = definition.type==='Enhancement' && actor.discounts?.Enhancement;
           const discountedCost = Number.isFinite(cost) && (cost!==definition.cost || spellFluxTarget) ? cost : undefined;
           const costChange = discountedCost===undefined ? 0 : cost-definition.cost;
           const costGlow = costChange>0 ? 'card-glow-warning' : costChange<0||spellFluxTarget ? 'card-glow-ready' : '';
@@ -3514,8 +3514,8 @@ function openPartyPreview(member,pinned=false,focus=false) {
   const card=(item,spent=false)=>`<div class="${spent?'party-preview-spent':''}">
     ${artButton(item,'card-face',{label:item.name})}
   </div>`;
-  const aggressive=inPlay.filter(entry=>describeCard(entry).trait==='Aggressive').length;
-  const tactical=inPlay.filter(entry=>describeCard(entry).trait==='Tactical').length;
+  const aggressive=inPlay.filter(entry=>describeCard(entry).type==='Aggressive').length;
+  const tactical=inPlay.filter(entry=>describeCard(entry).type==='Tactical').length;
   const playedCards=()=>section(`In Play <span class="in-play-breakdown">
     <span class="aggressive-count">${aggressive} Aggressive</span><span class="tactical-count">${tactical} Tactical</span>
     </span>`,inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))));

@@ -1,14 +1,14 @@
-import { dispatchDebug } from './debug-rules.js?v=1.160';
+import { dispatchDebug } from './debug-rules.js?v=v18';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=1.103';
-import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=1.103';
-import { createEffects, nearbyHeroes } from './effect-runtime.js?v=1.161';
-import { createEnemyRules } from './enemy-rules.js?v=1.136';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v18';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v18';
+import { createEffects, nearbyHeroes } from './effect-runtime.js?v=v18';
+import { createEnemyRules } from './enemy-rules.js?v=v18';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken, recordConsumed, recordAction, recordHit } from './run-stats.js?v=1.119';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=1.109';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v18';
 
 export const saveVersion = 2;
 export function heroTurnOpen(state) {
@@ -855,7 +855,7 @@ function heroTurnStart(state) {
         if(source.upgraded&&inPlay>=3)draw(state,index,1);
         else if(!source.upgraded&&inPlay>=2)upgradeEnergy(state,source);
       }
-      if(source.id==='pathfinder'&&source.upgraded&&actor.hand.length&&actor.hand.every(card=>cards[card.id].trait==='Tactical'))draw(state,index,1);
+      if(source.id==='pathfinder'&&source.upgraded&&!actor.hand.some(card=>cards[card.id].type==='Aggressive'))draw(state,index,1);
     }
   }
   if (!finishIfNeeded(state)) effects.start(state,{hero:0},[['hero-turn-open']]);
@@ -1145,15 +1145,15 @@ function completeHeroTurn(state) {
   if (state.stats) state.stats.turns++;
   const phantasm=active(state.combat).find(foe=>foe.kind.startsWith('MA03'));
   for(const [index,actor] of state.combat.heroes.entries()){
-    if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].trait==='Curse').length,false,{type:'enemy',id:phantasm.kind});
+    if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
     const hand=actor.hand.splice(0);
     if (hand.length) combatMotion(state,'stack','hand:'+index,'discard:'+index,hand.slice(0,3).map(entry=>abilityArt(entry.id)),index);
     actor.discard.push(...hand);
     const removed={discard:[],loss:[]};
     actor.played=actor.played.filter(entry=>{
-      const {subtype}=cards[entry.id];
-      if(subtype==='Enhancement'||subtype.includes('Sustain')&&!entry.done)return true;
-      const zone=subtype.includes('Loss')||entry.forceLoss?'loss':'discard';
+      const {type,trait}=cards[entry.id];
+      if(type==='Enhancement'||type==='Sustain'&&!entry.done)return true;
+      const zone=trait==='Loss'||entry.forceLoss?'loss':'discard';
       actor[zone].push(entry);
       removed[zone].push(abilityArt(entry.id));
       return false;
@@ -1221,8 +1221,8 @@ export const canDowngradeHeroicEnergy = source => source?.type==='heroic' && sou
 export function cardCost(state,heroIndex,definition,id) {
   if(definition.cost==='X')return 'X';
   const actor=state.combat.heroes[heroIndex];
-  const arsenal=definition.trait==='Aggressive'&&actor.played.some(entry=>entry.id==='RV09'&&!entry.done);
-  return Math.max(0,definition.cost-(actor[discounts[id]]??0)-(actor.discounts[definition.subtype]??0)-(arsenal?99:0));
+  const arsenal=definition.type==='Aggressive'&&actor.played.some(entry=>entry.id==='RV09'&&!entry.done);
+  return Math.max(0,definition.cost-(actor[discounts[id]]??0)-(actor.discounts[definition.type]??0)-(arsenal?99:0));
 }
 const areaOnly = new Set(['RV14','CW14','LB04','LB19','PF04','PF05','PF06','PF18','PF20','SS17','SS20']);
 const targetedOnPlayAndActivatable = new Set(['TC02','SSb2','SSb3','SSb4']);
@@ -1307,12 +1307,12 @@ function orderedPayment(actor,cost) {
 }
 
 function cardDiscounts(actor, definition) {
-  return {subtype:definition.subtype,discount:actor.discounts[definition.subtype],
-    arsenal:definition.trait==='Aggressive'?actor.played.find(entry=>entry.id==='RV09'&&!entry.done)?.key:undefined};
+  return {cardType:definition.type,discount:actor.discounts[definition.type],
+    arsenal:definition.type==='Aggressive'?actor.played.find(entry=>entry.id==='RV09'&&!entry.done)?.key:undefined};
 }
 
-function useCardDiscounts(actor,{subtype,discount,arsenal}) {
-  if (discount) delete actor.discounts[subtype];
+function useCardDiscounts(actor,{cardType,subtype,discount,arsenal}) {
+  if (discount) delete actor.discounts[cardType??subtype];
   const card=arsenal===undefined?null:actor.played.find(entry=>entry.key===arsenal);
   if (card) card.done=true;
 }
@@ -1349,7 +1349,8 @@ export function refundCardPayment(state,payment) {
     source.ready=true;
     delete source.pendingPayment;
   }
-  if (payment.discount&&actor.discounts[payment.subtype]===undefined) actor.discounts[payment.subtype]=payment.discount;
+  const type=payment.cardType??payment.subtype;
+  if (payment.discount&&actor.discounts[type]===undefined) actor.discounts[type]=payment.discount;
   const arsenal=payment.arsenal===undefined?null:actor.played.find(entry=>entry.key===payment.arsenal);
   if (arsenal) arsenal.done=false;
   delete state.combat.heldCardPayments[payment.key];
@@ -1406,8 +1407,8 @@ function activateAbility(state,index,key) {
   require(entry?.ready&&!entry.done&&abilitiesOnActivate[entry.id],'This ability cannot be activated.');
   recordUse(state,'cards',entry.id,index,'activated');
   visual(state, `${cards[entry.id].name} activated`, [abilityArt(entry.id)]);
-  const {subtype}=cards[entry.id], steps=abilitiesOnActivate[entry.id];
-  const spend=subtype.includes('Sustain') ? [['spend-sustain']] : [];
+  const {type}=cards[entry.id], steps=abilitiesOnActivate[entry.id];
+  const spend=type==='Sustain' ? [['spend-sustain']] : [];
   effects.start(state,{hero:index,key,card:entry.id},[...steps,['exhaust-ability'],...spend,['finish']]);
 }
 const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});

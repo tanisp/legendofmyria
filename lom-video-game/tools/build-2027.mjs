@@ -6,12 +6,28 @@ const catalog = await load('../content/2027-catalog.json');
 const { project } = await load('../../tts-import-test/studio-main-snapshot.json');
 const studio = new Map(project.cards.map(card => [card.recordId, card]));
 const byName = new Map(project.cards.map(card => [key(card.name), card]));
-const faceNo = file => Number(file.split('/').at(-1).slice(0, 3));
+const faceIndices = new Map(catalog.faces.map(({file,index})=>[file,index]));
+const faceNo = file => {
+  const face=faceIndices.get(file);
+  assert.ok(face,`No stable face index for ${file}`);
+  return face;
+};
 function key(name) { return name.toLowerCase().replace(/[^a-z0-9]/g, ''); }
+const revisedText = {
+  SS01:'[[^ your hand]]\n---\nThe first Aggressive or Tactical card you play each turn is played twice',
+  PF03:'[[{ If you have two or more Tactical cards in-play:\nApply [mark] and & 1]]',
+  PF11:'Gain [[stealth]] [[move]]\n---\nIf you have 3+ Tactical cards in-play:\n[[} 1 Energy]]',
+  PF14:'[[Gain [focus]]]\n---\nReplay the last Tactical card you played this turn',
+  PF16:'[[@ X+1]]\n---\nX = Number of Tactical cards you have in-play',
+  PF17:'[[@ 2]]\n---\nUntil end of turn:\n[[& 1 after you play a Tactical card]]'
+};
+const abilityType = (card,type=card.trait) => card.type.includes('Sustain')?'Sustain':
+  card.type==='Enhancement'?'Enhancement':type;
 const compactAbility = (card, face, id = card.id) => ({
   name: card.name, family: card.hero, cost: card.cost === 'X' ? 'X' : Number(card.cost),
-  positions: card.ranks, range: card.range, subtype: card.type || 'None', trait: card.trait,
-  text: card.ability, face, core: /[ab][1-4]$/.test(id),
+  positions: card.ranks, range: card.range, type: abilityType(card), trait: card.type.includes('Loss')?'Loss':'None',
+  text: revisedText[id]??card.ability.replace(/\[(enhancement|sustain)\]/gi,(_,type)=>type[0].toUpperCase()+type.slice(1).toLowerCase()),
+  face, core: /[ab][1-4]$/.test(id),
   next: id.match(/[ab][1-3]$/) ? id.slice(0, -1) + (Number(id.at(-1)) + 1) : null
 });
 const abilities = {};
@@ -22,7 +38,7 @@ for (const record of catalog.decks.main) {
   const definition = compactAbility(card, faceNo(record.face), id);
   definition.positions = record.fields.Ranks?.split(', ') ?? definition.positions;
   definition.range = record.fields.Range ?? definition.range;
-  definition.trait = record.fields.Trait ?? definition.trait;
+  definition.type = abilityType(card,record.fields.Trait ?? card.trait);
   definition.hit = record.fields.Tag;
   abilities[id] = definition;
 }
@@ -71,21 +87,13 @@ for (const mash of catalog.mashes) {
     boss:mash.bagOrder.some(card => card.fields.Role === 'Boss'), final:mash.region === 'Zenith'};
 }
 // Keep each relic's runtime ID tied to its original identity across print renumbering.
-const relicExports = [
-  '001_Focusing_Lantern', '002_Mana_Sea_Gem', '003_Powered_Sunstone',
-  '009_Warding_Web', '007_Bell_of_Toughness', '008_Transportation_Stones',
-  '004_Half-Marked_Staff', '010_Nature_s_Blessing', '005_Broach_of_True_Sight',
-  '006_Heartclaw', '011_Refreshing_Bracelet', '012_Vase_of_Infinity',
-  '013_Refining_Glass', '014_Studded_Protector', '015_Charged_Thread',
-  '016_Tome_of_Slicing_Fire', '017_Lunar_Glowstone', '018_Gift_of_the_Wavetox'
-];
 const printedRelicIds = [1,2,3,7,17,6,4,8,18,10,11,5,13,9,12,15,14,16];
 const relics = Object.fromEntries(catalog.decks.relic.map(card => {
   const index=Number(card.cardId.slice(1))-1;
   return [card.cardId,{
     name:card.cardId==='R018'?'Gift of the Wavetox':card.name, face:faceNo(card.face),
     printedId:'R'+String(printedRelicIds[index]).padStart(3,'0'),
-    file:`TTS Assets/2027/Relics/${relicExports[index]}.png`
+    file:card.face
   }];
 }));
 const data = {

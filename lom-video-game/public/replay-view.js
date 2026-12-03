@@ -1,5 +1,5 @@
-import { cards, encounters, enemies, heroes, locations, ranks, ranges } from './content.js?v=1.79';
-import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=1.79';
+import { cards, encounters, enemies, heroes, locations, ranks, ranges } from './content.js?v=v18';
+import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=v18';
 
 const phases={rewards:'Rewards',formation:'Starting formation',map:'Map',combat:'Battlefield',victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
 const list=value=>Array.isArray(value)?value:[];

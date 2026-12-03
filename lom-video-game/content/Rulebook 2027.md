@@ -265,25 +265,25 @@ Use the [same hit check](#hit-checks-with-blind-and-stealth) when Blind or Steal
 
 ```text
 STRIKE
-1 Energy                       Aggressive trait
+1 Energy                       Aggressive type
 Play from Front, Middle, Back  Medium enemy range
 ┌────────────────────────────────────────────┐
 │ Attack 1                                   │
 └────────────────────────────────────────────┘
 ```
 
-This example groups the fields you check when playing Strike. Subtypes such as Sustain are labeled on cards that have them.
+This example groups the fields you check when playing Strike. The card type appears on the banner at the bottom. A card with the Loss trait also shows the Loss icon.
 
 | Field | What it tells you | Strike example |
 | --- | --- | --- |
 | **Cost** | How much Energy you need to play it. | 1 |
 | **Hero ranks** | Where you can stand when you play it. | Front, Middle, or Back |
 | **Range** | Which enemy ranks it can reach. | Medium |
-| **Trait** | A label other cards can refer to. Ability cards can have Aggressive or Tactical traits. Energy cards use the Energy trait. | Aggressive |
-| **Subtype** | How the card behaves while in play or where it goes at cleanup. | An ordinary Strike has no subtype. |
+| **Type** | Each ability has one type: Aggressive, Tactical, Enhancement, or Sustain. Basic Energy, Relics, and Heroic Energy use the Energy type. | Aggressive |
+| **Trait** | Loss is the only trait. It sends the card to the loss pile at its cleanup. | Strike has no trait. |
 | **Action boxes** | The actions and conditions you resolve. | Attack 1 |
 
-Read an action box as a unit. Instructions in that box apply to its action, unless the card says otherwise. Resolve multiple boxes in printed order. Effects may refer to a trait or a subtype, so check the card’s label when a rule calls for one.
+Read an action box as a unit. Instructions in that box apply to its action, unless the card says otherwise. Resolve multiple boxes in printed order. When an effect calls for a type, use the type on that card’s banner. For example, an Enhancement with an Attack action still counts as an Enhancement.
 
 #### Card zones and cleanup
 
@@ -297,11 +297,13 @@ When a hero gains a Curse, put it in that hero’s ability discard pile unless t
 | **Discard pile** | Put discarded ability cards here. At cleanup, also put ordinary played cards and unused cards from your hand here. Cleanup does not trigger effects that require an explicit Discard action. |
 | **Loss pile** | Put lost cards here. They stay out of your decks for the rest of the fight and return during the combat reset. |
 
-| Subtype | What happens after you play it |
+| Type or trait | What happens after you play it |
 | --- | --- |
+| **Aggressive or Tactical** | Stays in play for the turn. Discard it at cleanup unless it has Loss. |
 | **Enhancement** | Stays in play for the rest of combat. Its activated ability can be used as soon as it is in play and again after it refreshes. |
 | **Sustain** | Stays in play until its last effect resolves. Then turn it sideways and clean it up in the next cleanup, including the current turn’s cleanup if it finishes before then. |
-| **Loss** | Goes to the loss pile during cleanup. |
+| **Energy** | Stays in play. Refresh spent Energy during RED. A Relic with a refresh effect resolves it each time that Relic refreshes. |
+| **Loss** | At the card’s cleanup, put it in the loss pile instead of the discard pile. A Sustain with Loss stays in play until its last effect resolves. |
 
 **Example — Sustain.** An effect lasting until end of turn finishes before that turn’s cleanup. A Sustain that acts at the start of the next turn stays in play to resolve then and goes away at that turn’s cleanup.
 
@@ -487,7 +489,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Action | An instruction on a card or other game component that tells you what to do, such as Attack, Move, or Draw. | [§11](#11-actions-damage-and-tokens) |
 | Add | Reveal six Main Deck cards for a shared selection. Each player gains one card per Add. If more cards are needed, draw the overflow blind. The players decide together who gets each card or blind draw. | [§13](#13-rewards-travel-and-difficulty) |
 | Adjacent | Heroes are adjacent when they occupy neighboring slots. Their slots may be in the same rank or in different ranks. | [§9](#9-ranks-movement-range-and-intentions) |
-| Aggressive | On an ability card, a trait. On an enemy, an action resolved in the Aggressive phase. | [§5](#5-resolve-the-shared-enemy-turn), [§10](#10-cards-zones-and-energy), [§12](#12-timing-enemies-and-combat-outcomes) |
+| Aggressive | On an ability card, a type. On an enemy, an action resolved in the Aggressive phase. | [§5](#5-resolve-the-shared-enemy-turn), [§10](#10-cards-zones-and-energy), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Alter | A Virtue that removes an eligible card from your Ability deck and gives you the top card of the Main Deck. | [§13](#13-rewards-travel-and-difficulty) |
 | Area of effect (AoE) | An attack or effect that can affect several targets. Reveal at most one card for the attack and use its icon for every target that needs a hit check. Resolve hits individually. | [Hit checks](#hit-checks-with-blind-and-stealth) |
 | Attack | An action that can deal damage to its target. Resolve any hit or miss check and apply relevant modifiers. | [§9](#9-ranks-movement-range-and-intentions), [§11](#11-actions-damage-and-tokens) |
@@ -512,7 +514,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Enemy Turn | The enemies’ shared turn. Resolve start-of-turn effects, Aggressive actions, Tactical actions, and end-of-turn effects. Enemies act front to back in each phase. | [§5](#5-resolve-the-shared-enemy-turn), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Energy | The resource used to pay for ability cards. Energy cards provide it. | [§10](#10-cards-zones-and-energy) |
 | Energy deck | A hero’s separate deck of Energy cards, including any Basic Energy and Relics it contains. | [§2](#2-set-up-the-game), [§10](#10-cards-zones-and-energy) |
-| Enhancement | A card subtype. An Enhancement stays in play for the rest of combat. | [§10](#10-cards-zones-and-energy) |
+| Enhancement | A card type. An Enhancement stays in play for the rest of combat. | [§10](#10-cards-zones-and-energy) |
 | Exhausted | A hero at 0 HP flips their hero card and moves their Energy deck to the loss pile. They can still use Energy already in play. They cannot be healed during combat and recover after the fight based on difficulty. Damage taken while already exhausted costs each hero one in-play Energy. | [§6](#6-finish-combat), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Final Attack Value | For an attack that hits, the Attack Value after applying Block or Vulnerable. | [§11](#11-actions-damage-and-tokens) |
 | Flip (boss) | Turn the boss card to its other side. Keep its existing state, including HP, tokens, and Intentions, and add the innate tokens shown on its new side. If it flips before the Tactical phase, use the new side’s Tactical action that round. | [§5](#5-resolve-the-shared-enemy-turn), [§12](#12-timing-enemies-and-combat-outcomes) |
@@ -528,7 +530,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Intention | An indication of the rank an enemy attack targets. The attack hits every hero in that rank when it resolves. | [§4](#4-play-a-combat-round), [§5](#5-resolve-the-shared-enemy-turn), [§9](#9-ranks-movement-range-and-intentions) |
 | Legendary | An optional difficulty modifier that reduces starting Energy and requires losing one in-play Energy card instead of playing one during the Energy step while exhausted. | [§13](#13-rewards-travel-and-difficulty) |
 | Location | The site of a fight. Place it below the battlefield. A Location with grey HP counts as an enemy for targeting at its printed range. Locations act after enemies in each applicable phase of the Enemy Turn. | [§3](#3-set-up-an-encounter), [Targeting](#hero-targeting), [§12](#12-timing-enemies-and-combat-outcomes) |
-| Loss | A card subtype. A Loss card goes to the loss pile during cleanup and returns after combat. | [§10](#10-cards-zones-and-energy) |
+| Loss | A card trait. A Loss card goes to the loss pile at its cleanup and returns after combat. | [§10](#10-cards-zones-and-energy) |
 
 #### M–R
 
@@ -564,13 +566,13 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Solo | A one-player game in which the player controls one hero. | [§2.1](#21-first-game-setup) |
 | Stealth | A token that causes an attack targeting this character to use a hit check. Hit or Crit succeeds. Against a Blind attacker, only Crit succeeds. | [Hit checks](#hit-checks-with-blind-and-stealth) |
 | Strength | A damage-boosting token. On a hero, it applies to the whole card. An enemy spends one Strength token on one attack, and the bonus applies to every hero that attack hits. | [§11](#11-actions-damage-and-tokens) |
-| Subtype | A card label such as Enhancement, Sustain, or Loss that describes how the card behaves. | [§10](#10-cards-zones-and-energy) |
 | Summon | Add an enemy to the battlefield. It gets its first Intention at the start of the next round and can then perform Aggressive actions. If summoned before the Tactical phase starts, it performs Tactical actions that round. | [§5](#5-resolve-the-shared-enemy-turn), [§12](#12-timing-enemies-and-combat-outcomes) |
-| Sustain | A card subtype. A Sustain stays in play until its effects finish, then becomes spent and is removed during cleanup. | [§10](#10-cards-zones-and-energy) |
+| Sustain | A card type. A Sustain stays in play until its effects finish, then becomes spent and is removed during cleanup. | [§10](#10-cards-zones-and-energy) |
 | Swap | When a hero or enemy moves into an occupied slot, it trades places with the occupant. | [§9](#9-ranks-movement-range-and-intentions) |
-| Tactical | On an ability card, a trait. On an enemy, an action resolved in the Tactical phase and shown in a blue action box. | [§5](#5-resolve-the-shared-enemy-turn), [§10](#10-cards-zones-and-energy), [§12](#12-timing-enemies-and-combat-outcomes) |
+| Tactical | On an ability card, a type. On an enemy, an action resolved in the Tactical phase and shown in a blue action box. | [§5](#5-resolve-the-shared-enemy-turn), [§10](#10-cards-zones-and-energy), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Token | A marker for an effect on a character. Each token’s entry specifies when it applies and when it is removed. | [§11](#11-actions-damage-and-tokens) |
-| Trait | A card label that other effects can refer to, such as Aggressive, Tactical, or Energy. | [§10](#10-cards-zones-and-energy) |
+| Trait | An optional card label. Loss is the only trait. | [§10](#10-cards-zones-and-energy) |
+| Type | A card’s classification. Ability types are Aggressive, Tactical, Enhancement, and Sustain. Energy cards have the Energy type. | [§10](#10-cards-zones-and-energy) |
 | Upgrade | Advance an upgradeable card to its next tier or flip Heroic Energy to its upgraded side. See Improve. | [§10](#10-cards-zones-and-energy), [§13](#13-rewards-travel-and-difficulty) |
 | Virtue | A named effect gained during Rewards. Each Virtue card has one Virtue. | [§7](#7-claim-rewards), [§13](#13-rewards-travel-and-difficulty) |
 | Zenith | The final encounter of the full adventure. The first game ends at the region boss. | [§2](#2-set-up-the-game), [§8](#8-travel-to-the-next-encounter) |

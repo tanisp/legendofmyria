@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const buildFolder = 'TTS Assets/2027';
 const packFolder = `${buildFolder}/LOM Cards 2027 11-28-2026`;
+const cardRevisionFolder = `${buildFolder}/LOM Cards 2027 12-02-2026`;
 const saveFile = `${buildFolder}/TS_Save_422.json`;
 const output = new URL('../content/2027-catalog.json', import.meta.url);
 const saveBytes = await readFile(resolve(root, saveFile));
@@ -16,6 +17,18 @@ const save = JSON.parse(saveBytes);
 const normalize = name => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 const hallwayExport = 'Neverending_Hallway.png';
 const exports = await readdir(resolve(root, packFolder));
+const revisedCards = new Map((await readdir(resolve(root, cardRevisionFolder))
+  ).filter(file=>/^\d{3}_.+\.png$/.test(file)).map(file=>[Number(file.slice(0,3)),file]));
+assert.equal(revisedCards.size,271,'Check the updated ability, Energy, and Relic exports.');
+// Match revised Relics by title because the new sheet orders them by printed ID.
+const revisedRelics = new Map([...revisedCards].filter(([index])=>index>=238&&index<=255)
+  .map(([,file])=>[normalize(file.slice(4,-4)),file]));
+const legacyEnergyFaces = [
+  'Focusing_Lantern','Mana_Sea_Gem','Powered_Sunstone','Half-Marked_Staff','Broach_of_True_Sight','Heartclaw',
+  'Prime_Defend','Prime_Strike','Prime_Energy','Bell_of_Toughness','Transportation_Stones','Warding_Web',
+  'Nature_s_Blessing','Refreshing_Bracelet','Vase_of_Infinity','Refining_Glass','Studded_Protector',
+  'Charged_Thread','Tome_of_Slicing_Fire','Lunar_Glowstone','Gift_of_the_Waverider'
+];
 const updatedHallway = exports.includes(hallwayExport);
 const replacementExports = new Map([
   ['001_Shifter_s_Cunning_Front.png',307], ['002_Shifter_s_Cunning_Back.png',308],
@@ -25,6 +38,10 @@ const replacementExports = new Map([
 ]);
 const replacementFaces = new Map([...replacementExports].filter(([file])=>exports.includes(file)).map(([file,face])=>[face,file]));
 const faceFiles = exports.filter(name => /^\d{3}_.+\.png$/.test(name)&&!replacementExports.has(name));
+for (const [offset,name] of legacyEnergyFaces.entries()) {
+  const file=`${238+offset}_${name}.png`;
+  if (!faceFiles.includes(file)) faceFiles.push(file);
+}
 for (const [face,file] of replacementFaces) {
   const original = face+file.slice(3);
   if (!faceFiles.includes(original)) faceFiles.push(original);
@@ -34,10 +51,21 @@ faceFiles.sort();
 const faces = faceFiles.map((file, index) => {
   const match = /^(\d{3})_(.+)\.png$/.exec(file);
   assert.ok(match && Number(match[1]) === index + 1, `Unexpected face index: ${file}`);
+  const faceIndex=index+1;
+  const name=match[2];
+  const revisedName=faceIndex===258?'Gift_of_the_Wavetox':name;
+  let source=`${packFolder}/${replacementFaces.get(faceIndex)??(updatedHallway&&faceIndex===329?hallwayExport:file)}`;
+  if (faceIndex>=244&&faceIndex<=246) {
+    source=`public/art/legacy/${faceIndex}.webp`;
+  } else if (faceIndex<=258||faceIndex>=305&&faceIndex<=320) {
+    const revised=faceIndex<=237?revisedCards.get(faceIndex):
+      faceIndex<=258?revisedRelics.get(normalize(revisedName)):revisedCards.get(faceIndex-49);
+    assert.ok(revised&&normalize(revised.slice(4,-4))===normalize(revisedName),`Unexpected revised face: ${file}`);
+    source=`${cardRevisionFolder}/${revised}`;
+  }
   return {
-    index: Number(match[1]), file: `${packFolder}/${replacementFaces.get(Number(match[1]))??(updatedHallway&&Number(match[1])===329?hallwayExport:file)}`,
-    name: match[2].replace(/_(Front|Back)$/, '').replaceAll('_', ' '),
-    ...(/_(Front|Back)$/.test(match[2]) && { side: match[2].split('_').at(-1).toLowerCase() })
+    index:faceIndex,file:source,name:name.replace(/_(Front|Back)$/,'').replaceAll('_',' '),
+    ...(/_(Front|Back)$/.test(name)&&{side:name.split('_').at(-1).toLowerCase()})
   };
 });
 assert.equal(faces.length, 333, 'Check the numbered asset drop before regenerating.');
@@ -143,7 +171,8 @@ const catalog = {
     saveName: save.SaveName,
     saveDate: save.Date,
     saveSHA256: createHash('sha256').update(saveBytes).digest('hex'),
-    cardFaces: packFolder
+    cardFaces: packFolder,
+    revisedCardFaces: cardRevisionFolder
   },
   faces,
   decks: {
@@ -172,7 +201,8 @@ assert.ok(zenith.summons.every(card => ['Corrupted Hero', 'Corruptor'].includes(
 
 const supportingPaths = Object.values(supportingAssets).flatMap(value =>
   typeof value === 'string' ? [value] : Object.values(value));
-await Promise.all([...supportingPaths, ...Object.values(nonNumbered)].map(file => access(resolve(root, file))));
+await Promise.all([...supportingPaths, ...Object.values(nonNumbered), ...faces.map(({file})=>file)]
+  .map(file=>access(file.startsWith('public/')?new URL('../'+file,import.meta.url):resolve(root,file))));
 
 const serialized = JSON.stringify(catalog, null, 2) + '\n';
 if (process.argv.includes('--check')) {

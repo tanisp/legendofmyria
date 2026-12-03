@@ -1,5 +1,5 @@
-import data from './data-2027.js?v=1.103';
-import { programs, relicPrograms } from './effects-2027.js?v=1.103';
+import data from './data-2027.js?v=v18';
+import { programs, relicPrograms } from './effects-2027.js?v=v18';
 
 export const ranks = ['Front', 'Middle', 'Back'];
 const heroSlotsByCount = [[],[0,1,2],[0,1,2],[0,1,2],[0,1,1,2],[0,0,1,2,2],[0,0,1,1,2,2]];
@@ -10,8 +10,9 @@ export function heroSlotLabel(slots,slot) {
   return ranks[rank]+(slots[slot+1]===rank?' · Forward':slots[slot-1]===rank?' · Rear':'');
 }
 export const ranges = ['Short', 'Medium', 'Long'];
-const relicFaces = new Set(Object.values(data.relics).map(relic=>relic.face));
-export const faceURL = face => '/assets/face/' + face + (relicFaces.has(face)?'?v=1.103':[307,308].includes(face)?'?v=1.96':[321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
+export const faceURL = face => '/assets/face/' + face +
+  (face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
+    [321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
 export const virtues = {
   Add: 'Gain a card from the Add pile (6 cards revealed to all players).',
   Alter: 'Remove a card. Gain the top card of the Main Deck.',
@@ -33,7 +34,7 @@ export const cards = Object.fromEntries(Object.entries(data.abilities).map(([id,
   ...card, positions:card.positions.map(rank => ranks.indexOf(rank)), range:card.range === 'None' ? null : ranges.indexOf(card.range),
   effects:programs[id], text:plainText(card.text)
 }]));
-cards.curse = {name:'Curse', cost:1, positions:[0,1,2], range:null, subtype:'None', family:'Curse', trait:'Curse',
+cards.curse = {name:'Curse', cost:1, positions:[0,1,2], range:null, type:'Curse', family:'Curse', trait:'None',
   text:'Lose this card. Remove it when combat ends.', effects:[['lose-self']], image:'/assets/curse'};
 cards.corruption = {...cards.curse,name:'Corruption',text:'Lose this card.',image:'/assets/corruption'};
 export const mainDeck = data.main.map(id => ({id,hit:cards[id].hit}));
@@ -69,7 +70,7 @@ export const heroes = {
   spellslinger:{name:'Spellslinger',role:'Arcanist',rank:2,prefix:'SS',face:311,energyName:'Spellslinger’s Mastery',passive:'Upgrade at start of turn with 2 cards in play. Upgraded: draw 1 with 3 in play.'},
   adept:{name:'Adept',role:'Disciple',rank:0,prefix:'AD',face:313,energyName:'Adept’s Concentration',passive:'After playing your first Sustain each turn, gain 1 Focus or 1 Mana.'},
   crow:{name:'Crow',role:'Hexer',rank:1,prefix:'CW',face:315,energyName:'Crow’s Acuity',passive:'At start of turn, draw 1 for each enemy with 2 or more negative tokens.'},
-  pathfinder:{name:'Pathfinder',role:'Scout',rank:1,prefix:'PF',face:317,energyName:'Pathfinder’s Perception',passive:'Upgrade after a turn with zero Aggressive plays. Upgraded: draw 1 when your opening hand is entirely Tactical.'},
+  pathfinder:{name:'Pathfinder',role:'Scout',rank:1,prefix:'PF',face:317,energyName:'Pathfinder’s Perception',passive:'Upgrade after a turn with zero Aggressive plays. Upgraded: draw 1 at the start of your turn if your hand has no Aggressive cards.'},
   lightbringer:{name:'Lightbringer',role:'Protector',rank:2,prefix:'LB',face:319,energyName:'Lightbringer’s Zeal',passive:'At end of turn, heal yourself or an adjacent ally for 1.'}
 };
 // Selection accents matched to the 2027 card frames.
