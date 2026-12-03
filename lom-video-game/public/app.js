@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.7';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.8';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.7';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -1109,7 +1109,7 @@ function threatBadge(incoming,preview,slot,name,occupant,heroName) {
   return `<button type="button" class="rank-threat" data-threat-sources="${escape(sources.join(' '))}"
     aria-label="${escape(name+' damage forecast')}" aria-describedby="rank-threat-${slot}">
     <strong>${damageRange(incoming)}</strong> DMG
-    <span class="rank-threat-detail" id="rank-threat-${slot}" role="tooltip"><b>${escape(heading)}: ${damageRange(incoming)} damage</b>
+    <span class="rank-threat-detail" id="rank-threat-${slot}" role="tooltip" popover="manual"><b>${escape(heading)}: ${damageRange(incoming)} damage</b>
     ${incoming.sources.map(source=>`<span>${escape(source.name)}: ${damageRange(source)}${source.chance<1?` (${hitOdds(source)})`:''}</span>`).join('')||'<span>No attacks aimed here.</span>'}
     ${personal}</span>
   </button>`;
@@ -2806,6 +2806,7 @@ function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
   const previousHover = cardHoverPreview?.dataset.hoverIdentity;
   clearCardHover();
+  if (root.querySelector('.rank-threat-detail:popover-open')) markThreatSources();
   closeMapPreview();
   clearCardForecast(stackPreview);
   if (resultTransition&&!options.revealResult) {
@@ -4252,23 +4253,35 @@ window.addEventListener('resize',()=>{
   positionSharedEffect();
   placeCardForecasts(stackPreview.cardForecast);
   positionErrorToast();
+  positionThreatDetail();
 });
 root.addEventListener('scroll',event=>{
   if (!event.target.matches?.('.tabletop-scroll')) return;
   if (boardEvents.length) paintBoardEvents();
   positionSharedEffect();
   placeCardForecasts(stackPreview.cardForecast);
+  positionThreatDetail();
 },true);
 
+function positionThreatDetail(detail=root.querySelector('.rank-threat-detail:popover-open')) {
+  if (!detail) return;
+  const badge=detail.parentElement.getBoundingClientRect();
+  const {width,height}=detail.getBoundingClientRect();
+  const inset=4;
+  const left=Math.max(inset,Math.min(badge.left+(badge.width-width)/2,innerWidth-width-inset));
+  const above=badge.top-height-inset;
+  const top=above>=inset?above:Math.min(badge.bottom+inset,innerHeight-height-inset);
+  Object.assign(detail.style,{left:left+'px',top:Math.max(inset,top)+'px'});
+}
+
 function markThreatSources(badge) {
-  if (badge?.matches(':hover,:focus-visible')) {
-    badge.style.removeProperty('--threat-offset');
-    const detail=badge.querySelector('.rank-threat-detail').getBoundingClientRect();
-    const board=badge.closest('.tabletop-scroll').getBoundingClientRect();
-    const left=Math.max(0,board.left)+4;
-    const right=Math.min(innerWidth,board.right)-4;
-    badge.style.setProperty('--threat-offset',Math.max(left-detail.left,Math.min(0,right-detail.right))+'px');
+  const detail=badge?.querySelector('.rank-threat-detail');
+  const open=root.querySelector('.rank-threat-detail:popover-open');
+  if (open!==detail) {
+    open?.hidePopover();
+    detail?.showPopover();
   }
+  if (detail) positionThreatDetail(detail);
   const ids=new Set(badge?.dataset.threatSources.split(' ')??[]);
   for (const piece of root.querySelectorAll('[data-card-target]')) {
     piece.classList.toggle('threat-source',ids.has(piece.dataset.cardTarget));
@@ -4276,7 +4289,8 @@ function markThreatSources(badge) {
 }
 for (const type of ['pointerover','focusin','pointerout','focusout']) root.addEventListener(type,event=>{
   const badge=event.target.closest('[data-threat-sources]');
-  if (!badge||badge.contains(event.relatedTarget)) return;
+  if (!badge||event.pointerType==='touch'||badge.contains(event.relatedTarget)) return;
+  if (type==='focusin'&&!badge.matches(':focus-visible')) return;
   const next=type==='pointerover'||type==='focusin'?badge:
     root.querySelector(type==='pointerout'?'[data-threat-sources]:focus-visible':'[data-threat-sources]:hover');
   markThreatSources(next);

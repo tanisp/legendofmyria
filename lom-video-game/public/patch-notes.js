@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v22.8', kind:'minor', tags:['bugfix','visual'], notes:['The damage breakdown opens above the battlefield and Move controls.']},
   {version:'Beta v22.7', kind:'minor', tags:['rules','bugfix'], notes:['When a Location is the starting target, consecutive effects include enemies in its rank first. An empty rank leaves the Location as the only target.']},
   {version:'Beta v22.6', kind:'minor', tags:['ux','accessibility'], notes:['Hover preview growth can be adjusted from 25% to 200% of the standard increase.']},
   {version:'Beta v22.5', kind:'minor', tags:['bugfix','rules','visual'], notes:['Light Ripple asks separately where to deal 3 damage and where to apply Blind. Locations count for targeting and area effects in their current rank, and are adjacent to enemies only in that rank.','Enemy summons and flips play during the action that caused them, before the next enemy starts.','Combat cards expand to fill the available tray space, spent cards stay visible, and empty piles have no hover preview. Settings can move the pile buttons beside End Turn.','Either-or effects automatically resolve the sole usable option. Ward blocks one Mark, other negative token, or Curse per Ward spent.','Single-hero runs use a Proceed button for both Rewards handoffs. Parties with multiple heroes still advance automatically.']},
