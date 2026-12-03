@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.10';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.11';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -550,19 +550,21 @@ function setupScreen() {
           </fieldset>
         </div>
       </div>
-      <section class="setup-frame submenu-surface starter-deck" data-setup-section="${entry.id}:deck" aria-labelledby="starter-deck-title">
-        <h2 id="starter-deck-title" tabindex="-1">Starter Deck</h2>
-        ${starterDeck(loadout,setupHeroics(entry))}
-      </section>
-      ${playerCount<=2?`<section class="setup-frame submenu-surface mentor-picker" aria-labelledby="mentor-title">
-        <h2 id="mentor-title">Second Heroic Energy</h2>
-        <p class="sub">In 1- and 2-player games, choose a second Heroic Energy to gain its Heroic Passive.</p>
-        <div class="mentor-faces" data-combat-scroll="setup-mentor">
-          ${mentorChoices(setupSeat).map(id=>artButton(energyArt(id),'choose-mentor',{
-            value:id,pressed:entry.mentor===id,disabled:confirmed,css:'mentor-card',label:`Choose ${heroes[id].name} Heroic Energy`
-          })).join('')}
-        </div>
-      </section>`:''}
+      <div class="setup-deck-column">
+        <section class="setup-frame submenu-surface starter-deck" data-setup-section="${entry.id}:deck" aria-labelledby="starter-deck-title">
+          <h2 id="starter-deck-title" tabindex="-1">Starter Deck</h2>
+          ${starterDeck(loadout,setupHeroics(entry))}
+        </section>
+        ${playerCount<=2?`<section class="setup-frame submenu-surface mentor-picker" aria-labelledby="mentor-title">
+          <h2 id="mentor-title">Second Heroic Energy</h2>
+          <p class="sub">In 1- and 2-player games, choose a second Heroic Energy to gain its Heroic Passive.</p>
+          <div class="mentor-faces" data-combat-scroll="setup-mentor">
+            ${mentorChoices(setupSeat).map(id=>artButton(energyArt(id),'choose-mentor',{
+              value:id,pressed:entry.mentor===id,disabled:confirmed,css:'mentor-card',label:`Choose ${heroes[id].name} Heroic Energy`
+            })).join('')}
+          </div>
+        </section>`:''}
+      </div>
     </div>`:''}
     <div class="setup-footer"><div class="setup-navigation">${button(lobby?'Main Menu':'Back',lobby?'menu':'choose-players',{css:'quiet'})}
       ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed})}
