@@ -3,8 +3,8 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.4';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.5';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -396,10 +396,14 @@ function menuJoinOptions() {
 function menu() {
   const resume = state && !terminalRun(state);
   const place = state?.node ? encounters[state.node.encounter].name : 'Start';
+  const hero = heroes[state?.party[0]?.id]?.name;
   const onlineSaves=activeOnlineRooms();
-  const onlineAct=onlineSaves.length===1?actNumerals[onlineSaves[0].act-1]:null;
+  const onlineSave=onlineSaves.length===1?onlineSaves[0]:null;
+  const onlineAct=onlineSave?actNumerals[onlineSave.act-1]:null;
+  const onlineHero=heroes[onlineSave?.hero]?.name;
   const hasOnlineRun=onlineSaves.some(room=>room.act);
-  const continueOnline=onlineSaves.length?button(`<span>Continue Online</span>${onlineAct?`<small>Act ${onlineAct}</small>`:''}`,
+  const continueOnline=onlineSaves.length?button(`<span>Continue Online</span>
+    ${onlineHero?`<small>${escape(onlineHero)}</small>`:''}${onlineAct?`<small>Act ${onlineAct}</small>`:''}`,
     'online-resume',{css:`menu-action menu-continue${hasOnlineRun&&!resume?' primary':''}`}):'';
   return `<main class="title-screen main-menu">
     <div class="title-toolbar">
@@ -412,7 +416,8 @@ function menu() {
       <div class="title-copy">
         <h1 class="title-logo" tabindex="-1"><img src="./art/logo.png" alt="Legend of Myria"></h1>
         <div class="title-actions">
-          ${resume?button(`<span>Continue${offlineDownload?'':' Offline'}</span><small>Act ${runAct(state)} · ${state.phase==='combat'?`Combat · ${escape(place)}`:`${escape(place)} · ${screenName(state.phase)}`}</small>`,
+          ${resume?button(`<span>Continue${offlineDownload?'':' Offline'}</span>${hero?`<small>${escape(hero)}</small>`:''}
+            <small>Act ${runAct(state)} · ${state.phase==='combat'?`Combat · ${escape(place)}`:`${escape(place)} · ${screenName(state.phase)}`}</small>`,
             'resume',{css:'menu-action menu-continue primary'}):''}
           ${hasOnlineRun?continueOnline:''}
           ${menuExpander('start','Start Adventure',menuStartOptions,!resume&&!hasOnlineRun)}

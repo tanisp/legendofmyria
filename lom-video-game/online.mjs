@@ -493,7 +493,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       } : null,
       rooms:Object.values(data.rooms).filter(candidate=>!isClosed(candidate)&&candidate.seats.some(player=>player.user===user))
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby',
-          act:candidate.run?adventureActNumber(candidate.run):null})).reverse(),
+          act:candidate.run?adventureActNumber(candidate.run):null,
+          hero:candidate.seats.find(player=>player.user===user)?.id??null})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,

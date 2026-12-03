@@ -51,7 +51,7 @@ export function joinForm(code='',label='Join Adventure') {
   </form>`;
 }
 
-export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape}) {
+export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes}) {
   const title=hosting?'Start Online Adventure':resuming?'Continue Online':'Join Adventure';
   const header=`<h1 tabindex="-1">${title}</h1>`;
   const back=button('Back','menu',{css:'quiet'});
@@ -70,8 +70,11 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
     ${hosting?`<form data-online-form="rooms">
       <button class="btn primary">${hostLobby?.running?'Resume My Run':'Open My Lobby'}</button>
     </form>`:resuming?'':joinForm(invite)}
-    ${choices.length?`<h2>Your Rooms</h2><ul class="online-rooms">${choices.map(item=>`<li>${button(
-      `${escape(item.host)} · ${item.act?`Act ${['I','II','III','IV'][item.act-1]} · `:''}${escape(item.phase)} · ${escape(item.id)}`,'online-open',{value:item.id})}</li>`).join('')}</ul>`:
+    ${choices.length?`<h2>Your Rooms</h2><ul class="online-rooms">${choices.map(item=>{
+      const act=item.act?`Act ${['I','II','III','IV'][item.act-1]}`:null;
+      const details=[item.host,heroes[item.hero]?.name,act,item.phase,item.id].filter(Boolean).map(escape);
+      return `<li>${button(details.join(' · '),'online-open',{value:item.id})}</li>`;
+    }).join('')}</ul>`:
       resuming?'<p>No online adventures to resume.</p>':''}
     <div class="online-actions">${back}${user?button(escape(user.displayName||user.name),'online-settings',{css:'quiet',nativeTitle:'Account Settings'}):''}</div>
   </section></main>`;
