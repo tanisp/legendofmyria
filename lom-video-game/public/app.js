@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.2';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.3';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -109,11 +109,9 @@ const defaultKeys = {
 const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$/.test(key)||
   name==='pingKey'&&key==='Tab'||name==='openSettingsKey'&&key==='Escape');
 const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY1234567890'].find(key=>!used.has(key));
-const minPreviewSize = 80;
 const savedSettings = read(settingsKey) ?? {};
-const {endTurnKey,...preferences} = savedSettings;
-let settings = { scale:100, previewSize:130, cardHoverDelay:500, previewHelp:true, slowMode:false, motion:true, ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
-settings.previewSize = Math.max(minPreviewSize, settings.previewSize);
+const {endTurnKey,previewSize,cardHoverDelay,...preferences} = savedSettings;
+let settings = { scale:100, previewHelp:true, slowMode:false, motion:true, ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
 const boundKeys=new Set();
 for (const name of Object.keys(defaultKeys)) {
   if (validKeybind(name,settings[name])&&!boundKeys.has(settings[name])) boundKeys.add(settings[name]);
@@ -2621,11 +2619,6 @@ function dialog() {
   } else if (panel === 'settings') {
     title = 'Settings';
     body = `<label class="setting">Text size <select data-setting="scale"><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
-      <label class="setting">Card preview size <span class="preview-size-setting"><input type="range" data-setting="previewSize" min="${minPreviewSize}" max="180" step="10" value="${settings.previewSize}"><output>${settings.previewSize}%</output></span></label>
-      <label class="setting">Card hover delay <select data-setting="cardHoverDelay">
-        <option value="0" ${settings.cardHoverDelay===0?'selected':''}>Off</option>
-        ${Array.from({length:20},(_,i)=>(i+1)*100).map(delay=>`<option value="${delay}" ${settings.cardHoverDelay===delay?'selected':''}>${(delay/1000).toFixed(1)} seconds</option>`).join('')}
-      </select></label>
       <label class="setting">Preview help boxes <input type="checkbox" data-setting="previewHelp" ${settings.previewHelp?'checked':''}></label>
       <label class="setting">Slow Mode <input type="checkbox" data-setting="slowMode" ${settings.slowMode?'checked':''}></label>
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
@@ -3600,7 +3593,7 @@ function positionCardPreview(preview) {
   const ratio = preview.classList.contains('enemy-preview')&&anchor.height ? anchor.width/anchor.height
     : source?.naturalWidth && source.naturalHeight ? source.naturalWidth/source.naturalHeight
     : image.naturalWidth && image.naturalHeight ? image.naturalWidth/image.naturalHeight : 2/3;
-  const inset=10, scale=settings.previewSize/100;
+  const inset=10, scale=1.3;
   const availableWidth=mobileRewards.matches?innerWidth*2/3:
     Math.min(520*scale,innerWidth-inset*2,Math.min(470,innerHeight*.65)*scale*ratio);
   preview.style.width=availableWidth+'px';
@@ -3621,6 +3614,7 @@ mobileRewards.addEventListener('change',()=>{
   if (screen==='run'&&state.phase==='rewards'&&!state.reward.locked) render();
 });
 const fastPreviewDelay=100;
+const compactHoverDelay=500;
 const previewGrowthTime=145;
 const standardPreviewWidth=250;
 const smallPreviewWidth=200;
@@ -3946,8 +3940,7 @@ function hoverCardAt(target) {
   const draftHover=draft&&!menuPreview;
   const virtue=target.closest('img[src*="/assets/virtue/"]');
   if (!desktop&&rewards&&!draftHover&&!menuPreview&&!virtue) return;
-  const delay=desktop||draftHover||menuPreview?fastPreviewDelay:settings.cardHoverDelay;
-  if (!delay) return;
+  const delay=desktop||draftHover||menuPreview?fastPreviewDelay:compactHoverDelay;
   const control=target.closest('.enemy-piece')?.querySelector('.enemy-face')
     ??target.closest('.resource-card')??target.closest(cardHoverControls+', '+boardHoverControls);
   const board=Boolean(control?.closest('[data-tabletop="battle"], [data-tabletop="formation"]'));
@@ -5360,12 +5353,7 @@ root.addEventListener('change', event => {
     const key = control.dataset.setting;
     settings[key] = control.type==='checkbox' ? control.checked : Number(control.value);
     persistSettings();
-    if (key!=='previewSize') render();
-  }
-});
-root.addEventListener('input',event=>{
-  if (event.target.dataset.setting==='previewSize') {
-    event.target.parentElement.querySelector('output').value=`${event.target.value}%`;
+    render();
   }
 });
 root.addEventListener('cancel', event => {

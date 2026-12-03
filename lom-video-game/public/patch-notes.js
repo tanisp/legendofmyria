@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v22.3', kind:'minor', tags:['ux'], notes:['Settings use the standard card preview size and hover timing.']},
   {version:'Beta v22.2', kind:'minor', tags:['ux'], notes:['The map submenu is now titled Minimap.']},
   {version:'Beta v22.1', kind:'minor', tags:['visual'], notes:['Enemy cards with trays now use tray-free artwork in map previews.']},
   {version:'Beta v22', kind:'major', tags:['feature','visual','ux','multiplayer'], notes:['Rewards slide into Performing Virtues as soon as everyone has chosen their pairs. Heroes ready automatically after completing their Virtues, and the party proceeds once everyone is ready.','The Virtue earned from a fight is spotlighted after the reward board is dealt. Improve spotlights the card and flips it to its upgraded face.','Reward deals and map travel transition smoothly. Attacks end at impact, and Curses and hit checks use spotlights. Hit checks flip and show the result below the card for one second.','Combat piles highlight as cards leave or arrive. Both the Discard and Deck highlight together during a reshuffle.']},

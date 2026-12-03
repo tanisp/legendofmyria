@@ -487,9 +487,6 @@ dialog::backdrop { background:#080a10b3; }
 .submenu-surface > .setting:first-of-type,
 .submenu-surface .large-dialog-body > :is(.patch-entry:not(.patch-major),.adventure-log-section):first-child { border-top:0; }
 .setting { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem .2rem; border-top: 1px solid var(--line); }
-.preview-size-setting { display:flex; align-items:center; gap:.45rem; }
-.preview-size-setting input { width:clamp(70px,22vw,155px); accent-color:var(--primary); }
-.preview-size-setting output { min-width:3.3em; text-align:right; font-variant-numeric:tabular-nums; }
 .btn.version-entry { min-height:28px; padding:.15rem .25rem; font-size:.72rem; color:var(--muted); }
 .btn.version-entry.eyebrow { color:var(--gold-light); text-transform:none; }
 .version-entry .diamond { margin:0; }
