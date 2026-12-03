@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v21.13', kind:'minor', tags:['bugfix','visual','ux'], notes:['Phase and act transitions fade to black before showing the next screen. Battlefield range names now use symbols alone.','On mobile, tap a map hex to preview it, then tap Travel to choose it. The toolbar, battlefield frame, combat dashboard, starter decks, and tapped card previews fit more comfortably on phones.','Offline Continue shows the hero count, each hero’s name and portrait, and the phase. Combat also shows the encounter name.']},
   {version:'Beta v21.12', kind:'minor', tags:['visual'], notes:['The opening begins with a three-second creator credit on black, followed by 1.5-second fades and half-second gaps. The subtitle sits closer to the logo, with larger text on desktop and a single line on phones.']},
   {version:'Beta v21.11', kind:'minor', tags:['visual'], notes:['The opening background, title, and subtitle each fade in over two seconds, with one second between fades. The menu fades in after the final pause.']},
   {version:'Beta v21.10', kind:'minor', tags:['visual'], notes:['The other menu buttons fade out during the dropdown slide and fade back in after the selected button returns. The Video Game subtitle is 3 pixels larger.']},

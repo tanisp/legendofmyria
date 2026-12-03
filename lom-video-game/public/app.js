@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.12';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.13';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -15,7 +15,7 @@ import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v20.1';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=v18';
-import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
+import { point,heroRank,enemySlot,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v18';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v21';
 import { abilitiesOnActivate } from './effects-2027.js?v=v18';
@@ -199,7 +199,7 @@ let pendingRewardDeal=false;
 let pendingBattleIntro=false;
 let pendingCampfireRest=null;
 let pendingPhaseIntro=null;
-let activePhaseIntro=null;
+let activePhaseIntro=null, phaseBlackout=null;
 let pendingBattleResult=false;
 let resultTransition=null;
 let boardEventTimer;
@@ -484,26 +484,30 @@ function menuJoinOptions() {
       ${button(menuCodeCopied?'Copied':'Copy','online-copy-code',{label:'Copy your room code'})}</div>`:''}`;
 }
 
-function menuContinue(label,action,heroId,act,detail,primary) {
-  const name=heroes[heroId]?.name;
-  const portrait=name?`<span class="menu-continue-art" aria-hidden="true">${heroPortrait(heroId)}</span>`:'';
-  const summary=[name,act&&`Act ${act}`].filter(Boolean).join(' · ');
+function menuContinue(label,action,heroIds,act,detail,primary) {
+  const portraits=heroIds.filter(id=>heroes[id]);
+  const names=portraits.map(id=>heroes[id].name).join(', ');
+  const offline=action==='resume';
+  const count=offline?`${heroIds.length} ${heroIds.length===1?'Hero':'Heroes'}`:'';
+  const portrait=portraits.length?`<span class="menu-continue-art" aria-hidden="true">${portraits.map(heroPortrait).join('')}</span>`:'';
+  const summary=[offline?count:names,act&&`Act ${act}`].filter(Boolean).join(' · ');
   return button(`${portrait}<span class="menu-continue-copy"><strong>${label}</strong>
-    ${summary?`<small>${escape(summary)}</small>`:''}${detail?`<small>${escape(detail)}</small>`:''}</span>`,action,{
-    css:`menu-action menu-continue${portrait?' has-hero-art':''}${primary?' primary':''}`
+    ${summary?`<small>${escape(summary)}</small>`:''}${offline&&names?`<small>${escape(names)}</small>`:''}
+    ${detail?`<small>${escape(detail)}</small>`:''}</span>`,action,{
+    css:`menu-action menu-continue${portrait?' has-hero-art':''}${portraits.length>1?' has-party-art':''}${primary?' primary':''}`
   });
 }
 
 function menu() {
   const resume = state && !terminalRun(state);
-  const place = state?.node ? encounters[state.node.encounter].name : 'Start';
+  const place = state?.node ? encounters[state.node.encounter].name : '';
   const onlineSaves=activeOnlineRooms();
   const onlineSave=onlineSaves.length===1?onlineSaves[0]:null;
   const onlineAct=onlineSave?actNumerals[onlineSave.act-1]:null;
   const hasOnlineRun=onlineSaves.some(room=>room.act);
   const start=menuExpander('start','Start Adventure',menuStartOptions,!resume&&!hasOnlineRun);
   const join=offlineDownload?'':menuExpander('join','Join Adventure',menuJoinOptions);
-  const continueOnline=onlineSaves.length?menuContinue('Continue Online','online-resume',onlineSave?.hero,onlineAct,'',hasOnlineRun&&!resume):'';
+  const continueOnline=onlineSaves.length?menuContinue('Continue Online','online-resume',[onlineSave?.hero],onlineAct,'',hasOnlineRun&&!resume):'';
   return `<main class="title-screen main-menu${menuSection?' menu-open':''}">
     <div class="title-toolbar" ${menuSection?'inert aria-hidden="true"':''}>
       ${versionButton(true)}
@@ -517,8 +521,8 @@ function menu() {
         <p class="title-subtitle">The Video Game</p>
         <div class="title-actions">
           ${menuSection?(menuSection==='start'?start:join):`
-          ${resume?menuContinue(offlineDownload?'Continue':'Continue Offline','resume',state.party[0]?.id,runAct(state),
-            state.phase==='combat'?`Combat · ${place}`:`${place} · ${screenName(state.phase)}`,true):''}
+          ${resume?menuContinue(offlineDownload?'Continue':'Continue Offline','resume',state.party.map(hero=>hero.id),runAct(state),
+            state.phase==='combat'?['Combat',place].filter(Boolean).join(' · '):screenName(state.phase),true):''}
           ${hasOnlineRun?continueOnline:''}
           ${start}
           ${hasOnlineRun?'':continueOnline}
@@ -589,7 +593,7 @@ function starterDeck(loadout,heroic) {
   return sections.map(({id,name,cards,piles,art})=>`<section class="run-deck-group" aria-labelledby="starter-${id}">
     <h4 id="starter-${id}">${name} <span class="sub">${cards.length} cards</span></h4>
     <div class="run-deck-cards" data-combat-scroll="starter-${id}"
-      style="--starter-card-count:${loadout.deck.length};--starter-slots:${slots};--starter-gaps:${gaps}">
+      style="--starter-card-count:${loadout.deck.length};--starter-slots:${slots};--starter-gaps:${gaps};--starter-mobile-columns:${id==='ability'?Math.ceil(piles.size/2):3}">
       ${[...piles].map(([card,count])=>{
         const item=art(card);
         if (count===1) return artButton(item);
@@ -1600,13 +1604,14 @@ function fitMapEnemies(widths,space) {
   return best;
 }
 
-function placeMapDetails(hex,viewport,details,virtue,widths) {
+function placeMapDetails(hex,viewport,details,virtue,widths,confirmation) {
   const {left,top,width,height}=hex;
   const {screenWidth,screenHeight,inset,gap}=viewport;
   const leftEdge=left-gap,rightEdge=left+width+gap,topEdge=top-gap,bottomEdge=top+height+gap;
   const usableWidth=screenWidth-2*inset,usableHeight=screenHeight-2*inset;
   const spaces={
-    left:{width:leftEdge-inset,height:usableHeight},right:{width:screenWidth-inset-rightEdge,height:usableHeight},
+    left:{width:confirmation==='left'?0:leftEdge-inset,height:usableHeight},
+    right:{width:confirmation==='right'?0:screenWidth-inset-rightEdge,height:usableHeight},
     above:{width:usableWidth,height:topEdge-inset},below:{width:usableWidth,height:screenHeight-inset-bottomEdge}
   };
   const place=(side,size)=>{
@@ -1642,23 +1647,30 @@ function placeMapDetails(hex,viewport,details,virtue,widths) {
   }
 }
 
-function openMapPreview(control) {
+function openMapPreview(control,{travel=false}={}) {
   if (mapPreviewControl===control||control.querySelector('.map-face-back')||document.querySelector('.map-creation')) return;
   closeMapPreview();
   const anchor=control.getBoundingClientRect();
-  const inset=8,gap=10;
+  const inset=8,gap=10,buttonWidth=76;
   const isHex=control.dataset.mapPreview==='hex';
   const screenWidth=document.documentElement.clientWidth,screenHeight=document.documentElement.clientHeight;
-  const scale=Math.min(1.5,(screenWidth-2*inset)/anchor.width,(screenHeight*.48)/anchor.height);
+  const reserve=travel?gap+buttonWidth:0;
+  const scale=Math.min(1.5,(screenWidth-2*inset-reserve)/anchor.width,(screenHeight*.48)/anchor.height);
   if (!(anchor.width>0&&anchor.height>0&&scale>0)) return;
   const width=anchor.width*scale,height=anchor.height*scale;
   const center=anchor.left+anchor.width/2,middle=anchor.top+anchor.height/2;
-  const left=Math.max(inset,Math.min(center-width/2,screenWidth-inset-width));
+  const confirmation=travel?(center<=screenWidth/2?'right':'left'):null;
+  const minLeft=inset+(confirmation==='left'?reserve:0);
+  const maxLeft=screenWidth-inset-width-(confirmation==='right'?reserve:0);
+  const left=Math.max(minLeft,Math.min(center-width/2,maxLeft));
   const top=Math.max(inset,Math.min(middle-height/2,screenHeight-inset-height));
   const preview=document.createElement('div');
   preview.className='map-hover-preview map-hover-'+control.dataset.mapPreview;
   preview.popover='manual';
-  preview.setAttribute('aria-hidden','true');
+  if (travel) {
+    preview.setAttribute('role','group');
+    preview.setAttribute('aria-label',control.getAttribute('aria-label'));
+  } else preview.setAttribute('aria-hidden','true');
   const art=document.createElement('div');
   art.className='map-hover-art';
   const image=control.matches('img')?control:control.querySelector('img');
@@ -1683,7 +1695,7 @@ function openMapPreview(control) {
     fitLineup=()=>{
       const widths=images.map((img,index)=>300*(img.naturalHeight?img.naturalWidth/img.naturalHeight:
         enemies[lineup[index]].large?1425/938:5/7));
-      placeMapDetails({left,top,width,height},{screenWidth,screenHeight,inset,gap},details,virtue,widths);
+      placeMapDetails({left,top,width,height},{screenWidth,screenHeight,inset,gap},details,virtue,widths,confirmation);
     };
     for (const img of images) img.addEventListener('load',()=>{if (preview.isConnected) fitLineup();});
   } else {
@@ -1698,6 +1710,12 @@ function openMapPreview(control) {
     if (control.classList.contains('used')) preview.classList.add('used');
   }
   preview.append(art);
+  if (travel) {
+    preview.insertAdjacentHTML('beforeend',button('Travel','confirm-map-travel',{value:control.dataset.val,css:'primary map-travel-confirm'}));
+    const confirm=preview.querySelector('.map-travel-confirm');
+    confirm.style.width=buttonWidth+'px';
+    confirm.style.left=(confirmation==='right'?width+gap:-reserve)+'px';
+  }
   Object.assign(preview.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
   const help=preview.querySelector('.hover-card-help');
   if (help) help.style.left=Math.max(inset,Math.min(center-120,innerWidth-248))-left+'px';
@@ -1724,6 +1742,7 @@ function openMapPreview(control) {
 for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEventListener(type,event=>{
   const control=event.target.closest('[data-map-preview]');
   if (!control||event.pointerType==='touch'||control.contains(event.relatedTarget)) return;
+  if (mobileRewards.matches&&control.dataset.mapPreview==='hex') return;
   if (type==='pointerover'||type==='focusin') openMapPreview(control);
   else if (mapPreviewControl===control) closeMapPreview();
 });
@@ -1732,9 +1751,10 @@ window.addEventListener('resize',closeMapPreview);
 window.addEventListener('blur',closeMapPreview);
 root.addEventListener('pointerdown',event=>{
   if (event.pointerType!=='touch'||!event.isPrimary) return;
+  if (event.target.closest('.map-travel-confirm')) return;
   closeMapPreview();
   const control=event.target.closest('[data-map-preview]');
-  if (!control) return;
+  if (!control||control.dataset.mapPreview==='hex') return;
   mapPress={id:event.pointerId,x:event.clientX,y:event.clientY,held:false,timer:setTimeout(()=>{
     if (control.isConnected) openMapPreview(control);
     if (mapPress) mapPress.held=mapPreviewControl===control;
@@ -1803,7 +1823,6 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
     ${Object.values(battle.location.tokens).some(count=>count>0)?`<div class="mat-tokens location-tokens">${tokens(battle.location)}</div>`:''}
     ${battle.location.intentions?.length?`<div class="board-intentions location-intentions">${actorIntentions(battle.location).join('')}</div>`:''}
   </div>`;
-  const labels=ranges.map((range,index)=>`<span class="board-piece enemy-rank-label" style="${point(enemyRank(index))}">${range}</span>`).join('');
   const undealt=battle.intentionDeck?.length;
   const pile=`<button type="button" data-act="intention-deck" class="board-piece intention-stack" style="${point(intentionPile)}"
     aria-label="Inspect Intention deck${undealt===undefined?'':' · '+undealt+' remaining'}" title="Intention Deck">
@@ -1812,7 +1831,7 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
   </button>`;
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
-    heroPieces(battle,boardOptions.heroes,resolvingEffect)+labels+foes+sceneLocation+pile);
+    heroPieces(battle,boardOptions.heroes,resolvingEffect)+foes+sceneLocation+pile);
 }
 
 const pileEntries = (actor,id) => id==='loss'?[...actor.loss,...(actor.energyLoss??[])]:actor[id];
@@ -2027,14 +2046,19 @@ function battlefield() {
               return `<span class="tracker-token" role="img" aria-label="${label}" aria-description="${escape(tokenRules[id])}" title="${escape(tokenHelp(id,actor[id]))}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${actor[id]}</b></span>`;
             }).join('')}
           </div>
-            ${Object.entries(combatPiles).map(([id,pile])=>`<button type="button" class="btn pile-preview-trigger" data-act="view-pile"
+            ${Object.entries(combatPiles).map(([id,pile])=>{
+              const size=readOnly?teammate?.piles?.[id]??'—':pileEntries(actor,id).length;
+              const label=`${pile.label} · ${size}`;
+              return `<button type="button" class="btn pile-preview-trigger" data-act="view-pile"
               data-val="${id}:${handIndex}" data-party-hero="${handIndex}" data-preview-pile="${id}"
-              aria-expanded="false" aria-controls="party-preview" ${readOnly?'disabled':''}>
+              aria-label="${escape(label)}" aria-expanded="false" aria-controls="party-preview" ${readOnly?'disabled':''}>
               ${pile.back?`<img class="pile-icon" src="${gamePath(`/assets/back/${pile.back}`)}" alt="">`:
                 `<span class="pile-icon pile-glyph ${id}" aria-hidden="true">${pile.glyph}</span>`}
-              ${pile.label} · ${readOnly?teammate?.piles?.[id]??'—':pileEntries(actor,id).length}</button>`).join('')}
+              <span class="pile-label">${escape(label)}</span></button>`;
+            }).join('')}
             <button type="button" class="btn pile-preview-trigger in-play-preview-trigger" data-act="in-play-preview" data-party-hero="${handIndex}"
-              data-preview-pile="played" aria-expanded="false" aria-controls="party-preview">${toolbarIcon('decks')} In-Play · ${actor.played.length}</button>
+              data-preview-pile="played" aria-label="In-Play · ${actor.played.length}" aria-expanded="false" aria-controls="party-preview">${toolbarIcon('decks')}
+              <span class="pile-label">In-Play · ${actor.played.length}</span></button>
             ${readOnly?`<span class="energy-count" role="img" aria-label="${energyLabel}">${energyMeter}</span>`:button(energyMeter,'activate-energy',{
               css:'energy-count',label:`Activate ready Energy without activation effects. ${energyLabel}`,
               nativeTitle:`${energyLabel}. Click to activate all ready Energy without activation effects.`,disabled:batchDisabled
@@ -2688,6 +2712,28 @@ function flipHeroicEnergy(image,previousArt) {
   arrive.finished.then(finish,finish);
 }
 
+function coverOutgoingPhase() {
+  root.querySelector('#card-preview:popover-open')?.hidePopover();
+  root.querySelector('dialog[open]')?.close();
+  root.inert=true;
+  const travelDelay=playMapTravel(pendingMapTravel);
+  const restDelay=pendingCampfireRest?playCampfireRest(gamePath('/assets/campfire'),pendingCampfireRest,travelDelay):0;
+  pendingMapTravel=pendingCampfireRest=null;
+  const veil=document.createElement('div');
+  veil.className='motion-phase-cover';
+  veil.setAttribute('aria-hidden','true');
+  document.body.append(veil);
+  const fade=animateMotion(veil,[{opacity:0},{opacity:1}],
+    {duration:460,delay:Math.max(0,travelDelay+restDelay-180),fill:'both',easing:'ease-in-out'});
+  const cover={veil,fade,ready:false};
+  phaseBlackout=cover;
+  fade.finished.then(()=>{
+    if (phaseBlackout!==cover) return;
+    cover.ready=true;
+    render({focusHeading:true});
+  },()=>{});
+}
+
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
   const previousHover = cardHoverPreview?.dataset.hoverIdentity;
@@ -2713,6 +2759,18 @@ function render(options = {}) {
     root.removeAttribute('data-phase-transition');
     root.inert=Boolean(menuNavigation);
     stopCombatMotion();
+  }
+  if (phaseBlackout&&(!motion||screen!=='run')) {
+    phaseBlackout.fade.cancel();
+    phaseBlackout.veil.remove();
+    phaseBlackout=null;
+    root.inert=Boolean(menuNavigation);
+  }
+  if (phaseBlackout&&!phaseBlackout.ready) return;
+  if (motion&&screen==='run'&&pendingPhaseIntro&&!pendingPhaseIntro.snapshot&&
+      (!pendingPhaseIntro.resuming||!menuNavigation)&&renderedScreen&&!phaseBlackout) {
+    coverOutgoingPhase();
+    return;
   }
   if (screen!=='run'||!settings.motion) stopCombatMotion();
   closePartyPreview();
@@ -2856,7 +2914,7 @@ function render(options = {}) {
     activePhaseIntro=intro;
     if (!intro.resuming) root.dataset.phaseTransition=intro.phase;
     root.inert=true;
-    const timing=playPhaseTransition({...intro,delay,instantBlack:intro.resuming&&Boolean(menuNavigation)});
+    const timing=playPhaseTransition({...intro,delay,instantBlack:Boolean(phaseBlackout||intro.resuming&&menuNavigation)});
     timing.finished.then(()=>{
       if (activePhaseIntro!==intro) return;
       activePhaseIntro=null;
@@ -2910,6 +2968,11 @@ function render(options = {}) {
       animateMotion(nav.querySelector('[aria-current="step"]'),frames,{duration:230});
       animateMotion(nav.querySelector('.run-nav-info'),frames,{duration:230});
     }
+  }
+  if (phaseBlackout) {
+    phaseBlackout.veil.remove();
+    phaseBlackout=null;
+    root.inert=Boolean(activePhaseIntro||menuNavigation);
   }
   const party = root.querySelector('.top-party .party-pills');
   const selectedHero = party?.querySelector('[aria-pressed="true"]');
@@ -3404,7 +3467,8 @@ function positionCardPreview(preview) {
     : source?.naturalWidth && source.naturalHeight ? source.naturalWidth/source.naturalHeight
     : image.naturalWidth && image.naturalHeight ? image.naturalWidth/image.naturalHeight : 2/3;
   const inset=10, scale=settings.previewSize/100;
-  const availableWidth=Math.min(520*scale,innerWidth-inset*2,Math.min(470,innerHeight*.65)*scale*ratio);
+  const availableWidth=mobileRewards.matches?innerWidth*2/3:
+    Math.min(520*scale,innerWidth-inset*2,Math.min(470,innerHeight*.65)*scale*ratio);
   preview.style.width=availableWidth+'px';
   const warningSpace=cardWarningSpace(preview.querySelector('.playability-note'));
   const width=Math.min(availableWidth,(innerHeight-inset*2-warningSpace)*ratio);
@@ -4645,7 +4709,15 @@ root.addEventListener('click', event => {
     if (act === 'finish-rewards') return apply({type:'continue'});
     if (act === 'formation-rank') return apply({type:'formation-move',hero:activeHero,slot:Number(val)});
     if (act === 'confirm-formation') return apply({type:'confirm-formation'});
-    if (act === 'travel' && !control.querySelector('.map-face-back') && !document.querySelector('.map-creation')) return apply({type:'travel',id:val});
+    if (act==='travel'&&!control.querySelector('.map-face-back')&&!document.querySelector('.map-creation')) {
+      if (mobileRewards.matches) return openMapPreview(control,{travel:true});
+      return apply({type:'travel',id:val});
+    }
+    if (act==='confirm-map-travel'&&state.phase==='map'&&mapPreviewControl?.dataset.val===val) {
+      closeMapPreview();
+      return apply({type:'travel',id:val});
+    }
+    if (act==='view-map-hex'&&mobileRewards.matches&&control.dataset.mapPreview==='hex') return openMapPreview(control);
     if (act === 'move') { selectedCard = null; return apply({type:'move',hero:activeHero,slot:Number(val)}); }
     if (act==='activate-energy') return apply({type:act,hero:activeHero});
     if (['lose-relic','downgrade'].includes(act)) return apply({type:act,hero:activeHero,index:Number(val)});
@@ -4814,7 +4886,12 @@ root.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('keydown',event=>{
-  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || menuNavigation || openingMenu) return;
+  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || phaseBlackout || menuNavigation || openingMenu) return;
+  if (event.key==='Escape'&&mobileRewards.matches&&mapPreview) {
+    closeMapPreview();
+    event.preventDefault();
+    return;
+  }
   const clock=event.target.closest('.run-clock[open]');
   if (clock&&event.key==='Escape') { event.preventDefault(); clock.open=false; return; }
   const preview=root.querySelector('#card-preview:popover-open');
