@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v17.3', kind:'minor', tags:['visual','ux'], notes:['Map previews grow from the hovered hex and dim the board behind it. The starting enemies and Virtue adapt to the space around that hex.']},
   {version:'Beta v17.2', kind:'minor', tags:['bugfix','tools','visual','ux'], notes:['Developer Undo history for offline adventures now survives a page refresh.','Map previews center the hex and place the starting enemies and Virtue on opposite sides.']},
   {version:'Beta v17.1', kind:'minor', tags:['visual','ux'], notes:['Hovering a map hex lifts it above its original center. Enemy and Virtue cards use the surrounding space that keeps them fully visible and as large as possible.','The map intro keeps the current hero’s background and glides into the starting view after the campfire lands.']},
   {version:'Beta v17', kind:'major', tags:['feature','visual','ux','multiplayer'], notes:['The map assembles on first entry. Reachable routes flip open automatically. Hover a whole hex to see its enemies and Region Bonus, then click to travel. Online parties travel after everyone chooses the same path.','The campfire moves with the party, glows yellow while available and red after use, and explains Party Heal on hover. The map distinguishes skipped paths and completed fights.']},

@@ -699,19 +699,17 @@ dialog::backdrop { background:#080a10b3; }
   position:fixed; margin:0; inset:auto; padding:0; border:0; background:transparent;
   max-width:none; max-height:none; overflow:visible; pointer-events:none;
 }
+.map-hover-hex::backdrop { background:#0b0d1266; pointer-events:none; }
 .map-hover-art { position:relative; width:100%; height:100%; }
 .map-hover-art > img { width:100%; height:100%; object-fit:contain; }
 .map-hover-card .map-hover-art > img { border-radius:4px; box-shadow:0 3px 12px #000a; }
 .map-hover-lineup {
-  position:absolute; left:calc(100% + 10px); top:50%; translate:0 -50%;
-  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px;
+  position:absolute; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px;
 }
-.map-hover-virtue { position:absolute; right:calc(100% + 10px); top:50%; translate:0 -50%; height:auto; }
+.map-hover-virtue { position:absolute; height:auto; }
 .map-hover-lineup img,.map-hover-virtue {
   flex:none; border-radius:var(--card-radius); object-fit:contain; box-shadow:0 5px 16px #000a;
 }
-.map-hover-vertical .map-hover-lineup { left:50%; top:calc(100% + 10px); translate:-50% 0; }
-.map-hover-vertical .map-hover-virtue { right:auto; top:auto; left:50%; bottom:calc(100% + 10px); translate:-50% 0; }
 .map-hover-campfire .hover-card-help { width:min(240px,calc(100vw - 16px)); }
 .map-motion-scene {
   position:fixed; inset:0; z-index:45; overflow:hidden; pointer-events:none; background:#101319;

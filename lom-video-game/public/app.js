@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v17.2';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v17.3';
 import { cardHoverHelp } from './card-hover-help.js?v=v166';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -1248,6 +1248,68 @@ function closeMapPreview() {
   mapPreview=mapPreviewControl=null;
 }
 
+function fitMapEnemies(widths,space) {
+  const spacing=6;
+  let best={scale:0,width:0,height:0};
+  // Compare row lengths to keep cards the same height even when they have different widths.
+  for (let columns=widths.length;columns>=1;columns--) {
+    const rows=Math.ceil(widths.length/columns);
+    const rowWidths=[],gaps=[];
+    for (let i=0;i<widths.length;i+=columns) {
+      const row=widths.slice(i,i+columns);
+      rowWidths.push(row.reduce((sum,value)=>sum+value,0));
+      gaps.push((row.length-1)*spacing);
+    }
+    const scale=Math.max(0,Math.min(1,(space.height-(rows-1)*spacing)/(rows*300),
+      ...rowWidths.map((rowWidth,i)=>(space.width-gaps[i])/rowWidth)));
+    if (scale>best.scale) best={scale,width:Math.ceil(Math.max(...rowWidths.map((rowWidth,i)=>rowWidth*scale+gaps[i]))),
+      height:rows*300*scale+(rows-1)*spacing};
+  }
+  return best;
+}
+
+function placeMapDetails(hex,viewport,details,virtue,widths) {
+  const {left,top,width,height}=hex;
+  const {screenWidth,screenHeight,inset,gap}=viewport;
+  const leftEdge=left-gap,rightEdge=left+width+gap,topEdge=top-gap,bottomEdge=top+height+gap;
+  const usableWidth=screenWidth-2*inset,usableHeight=screenHeight-2*inset;
+  const spaces={
+    left:{width:leftEdge-inset,height:usableHeight},right:{width:screenWidth-inset-rightEdge,height:usableHeight},
+    above:{width:usableWidth,height:topEdge-inset},below:{width:usableWidth,height:screenHeight-inset-bottomEdge}
+  };
+  const place=(side,size)=>{
+    const x=Math.max(inset,Math.min(left+(width-size.width)/2,screenWidth-inset-size.width));
+    const y=Math.max(inset,Math.min(top+(height-size.height)/2,screenHeight-inset-size.height));
+    return {...size,x:({left:leftEdge-size.width,right:rightEdge}[side]??x),
+      y:({above:topEdge-size.height,below:bottomEdge}[side]??y)};
+  };
+  const sides=Object.keys(spaces);
+  const enemiesBySide=Object.fromEntries(sides.map(side=>[side,place(side,fitMapEnemies(widths,spaces[side]))]));
+  const virtuesBySide=Object.fromEntries(sides.map(side=>{
+    const size=Math.max(0,Math.min(200,spaces[side].width,spaces[side].height));
+    return [side,place(side,{width:size,height:size,scale:size/200})];
+  }));
+  // Prefer opposite sides when they fit equally well. At corners use adjacent sides if they have room.
+  const pairs=[['left','right'],['right','left'],['above','below'],['below','above']];
+  for (const a of sides) for (const b of sides) if (a!==b) pairs.push([a,b]);
+  let best=null;
+  for (const [virtueSide,enemySide] of pairs) {
+    const v=virtuesBySide[virtueSide],e=enemiesBySide[enemySide];
+    if (virtue&&details&&v.width&&e.width&&v.x<e.x+e.width&&e.x<v.x+v.width&&v.y<e.y+e.height&&e.y<v.y+v.height) continue;
+    const score=(virtue?v.scale:0)+(details?e.scale:0);
+    if (!best||score>best.score) best={score,v,e};
+  }
+  const position=(element,box)=>Object.assign(element.style,{left:box.x-left+'px',top:box.y-top+'px',width:box.width+'px'});
+  if (virtue) position(virtue,best.v);
+  if (details) {
+    position(details,best.e);
+    [...details.children].forEach((img,index)=>{
+      img.style.width=widths[index]*best.e.scale+'px';
+      img.style.height=300*best.e.scale+'px';
+    });
+  }
+}
+
 function openMapPreview(control) {
   if (mapPreviewControl===control||control.querySelector('.map-face-back')||document.querySelector('.map-creation')) return;
   closeMapPreview();
@@ -1259,8 +1321,8 @@ function openMapPreview(control) {
   if (!(anchor.width>0&&anchor.height>0&&scale>0)) return;
   const width=anchor.width*scale,height=anchor.height*scale;
   const center=anchor.left+anchor.width/2,middle=anchor.top+anchor.height/2;
-  const left=isHex?(screenWidth-width)/2:Math.max(inset,Math.min(center-width/2,screenWidth-inset-width));
-  const top=isHex?(screenHeight-height)/2:Math.max(inset,Math.min(middle-height/2,screenHeight-inset-height));
+  const left=Math.max(inset,Math.min(center-width/2,screenWidth-inset-width));
+  const top=Math.max(inset,Math.min(middle-height/2,screenHeight-inset-height));
   const preview=document.createElement('div');
   preview.className='map-hover-preview map-hover-'+control.dataset.mapPreview;
   preview.popover='manual';
@@ -1276,47 +1338,22 @@ function openMapPreview(control) {
     art.append(control.querySelector('.map-face-front').cloneNode(true));
     const cross=control.querySelector('.map-cleared-mark');
     if (cross) art.append(cross.cloneNode(true));
-    const vertical=screenWidth<screenHeight;
-    preview.classList.toggle('map-hover-vertical',vertical);
-    const availableWidth=vertical?screenWidth-2*inset:left-inset-gap;
-    const availableHeight=vertical?top-inset-gap:screenHeight-2*inset;
-    if (bonus) {
-      const size=Math.max(0,Math.min(200,availableWidth,availableHeight));
-      preview.insertAdjacentHTML('beforeend',artImage(virtueArt(bonus),'map-hover-virtue'));
-      preview.querySelector('.map-hover-virtue').style.width=size+'px';
-    }
+    if (bonus) preview.insertAdjacentHTML('beforeend',artImage(virtueArt(bonus),'map-hover-virtue'));
+    const virtue=preview.querySelector('.map-hover-virtue');
+    let details;
     if (lineup.length) {
-      const details=document.createElement('div');
+      details=document.createElement('div');
       details.className='map-hover-lineup';
       details.innerHTML=lineup.map(kind=>artImage(enemyArt(kind),'map-hover-enemy')).join('');
       preview.append(details);
-      const images=[...details.children];
-      fitLineup=()=>{
-        const widths=images.map((img,index)=>300*(img.naturalHeight?img.naturalWidth/img.naturalHeight:
-          enemies[lineup[index]].large?1425/938:5/7));
-        const spacing=6;
-        let best={scale:0,width:0};
-        // Compare row lengths so large cards can stack while keeping every card the same height.
-        for (let columns=images.length;columns>=1;columns--) {
-          const rows=Math.ceil(images.length/columns);
-          const rowWidths=[],gaps=[];
-          for (let i=0;i<widths.length;i+=columns) {
-            const row=widths.slice(i,i+columns);
-            rowWidths.push(row.reduce((sum,value)=>sum+value,0));
-            gaps.push((row.length-1)*spacing);
-          }
-          const scale=Math.max(0,Math.min(1,(availableHeight-(rows-1)*spacing)/(rows*300),
-            ...rowWidths.map((rowWidth,i)=>(availableWidth-gaps[i])/rowWidth)));
-          if (scale>best.scale) best={scale,width:Math.max(...rowWidths.map((rowWidth,i)=>rowWidth*scale+gaps[i]))};
-        }
-        details.style.width=Math.ceil(best.width)+'px';
-        images.forEach((img,index)=>{
-          img.style.width=widths[index]*best.scale+'px';
-          img.style.height=300*best.scale+'px';
-        });
-      };
-      for (const img of images) img.addEventListener('load',()=>{if (preview.isConnected) fitLineup();});
     }
+    const images=[...(details?.children??[])];
+    fitLineup=()=>{
+      const widths=images.map((img,index)=>300*(img.naturalHeight?img.naturalWidth/img.naturalHeight:
+        enemies[lineup[index]].large?1425/938:5/7));
+      placeMapDetails({left,top,width,height},{screenWidth,screenHeight,inset,gap},details,virtue,widths);
+    };
+    for (const img of images) img.addEventListener('load',()=>{if (preview.isConnected) fitLineup();});
   } else {
     art.append(image.cloneNode(false));
     art.firstElementChild.removeAttribute('data-map-preview');
