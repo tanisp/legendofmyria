@@ -1243,13 +1243,29 @@ html.no-motion .shared-cursor { transition:none; }
 .setup-footer,.deck-switch { display:flex; align-items:center; gap:.4rem; }
 .setup-footer { justify-content:space-between; margin-block-start:auto; }
 .setup-navigation { display:flex; flex-wrap:wrap; gap:.25rem; }
-@media (min-width:900px) and (min-height:680px) {
+@media (min-width:900px) and (min-height:680px) and (pointer:coarse) {
   .setup .hero-preview { flex:1; min-height:0; grid-template-rows:minmax(0,1fr); }
   .setup .hero-preview:has(.mentor-picker) { grid-template-rows:minmax(0,1fr) auto; }
   .hero-loadout,.starter-deck { overflow:auto; scrollbar-width:thin; }
   .hero-profile { flex:none; }
   .hero-profile img { max-height:17dvh; }
   .mentor-faces .art-button { flex-basis:clamp(67px,calc((100% - 1.5rem) / 7),clamp(80px,11dvh,132px)); }
+}
+@media (min-width:900px) and (pointer:fine) {
+  .setup .hero-preview {
+    flex:1; min-height:min-content;
+    grid-template-columns:clamp(24rem,34vw,30rem) minmax(0,1fr);
+    grid-template-rows:minmax(min-content,1fr);
+  }
+  .setup .hero-preview:has(.mentor-picker) { grid-template-rows:minmax(min-content,1fr) auto; }
+  .starter-deck { min-height:0; overflow:auto; scrollbar-width:thin; }
+  .hero-profile { flex:none; }
+  .hero-profile img { max-height:clamp(64px,calc(23dvh - 102px),102px); object-position:center 35%; }
+  .hero-loadout .difficulty-option {
+    grid-template-columns:6rem minmax(0,1fr); gap:.3rem;
+    align-items:start;
+  }
+  .mentor-faces .art-button { flex-basis:clamp(67px,calc((100% - 1.5rem) / 7),clamp(70px,10dvh,132px)); }
 }
 .setup-footer .btn,.phase-footer .btn { min-height:29px; padding:.25rem .48rem; font-size:.76rem; }
 .run-deck { display:grid; gap:.4rem; }
@@ -2110,7 +2126,7 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   }
   .reward-decks :is(.run-deck-cards,.reward-add-cards) .art-button { aspect-ratio:5/7; }
 
-  .hero-tile img { height:clamp(38px,10dvh,100px); }
+  .hero-tile img { height:clamp(38px,8.6dvh,100px); }
 
   .sized-card-gallery, #party-preview.sized-card-gallery { --gallery-card:var(--desktop-small-card); }
   .sized-card-gallery :is(.pile-gallery,.run-deck-cards,.intention-gallery),
