@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v21.2', kind:'minor', tags:['visual','ux'], notes:['The main menu slides away before the adventure or stats screen arrives. Returning to the menu fades through black.','Continuing a save shows the current phase and, in combat, the current turn and round. The Continue subtitle lists Combat before the encounter.','The desktop logo is larger with a black outer glow, and gray borders frame the menu buttons.']},
   {version:'Beta v21.1', kind:'minor', tags:['visual','ux'], notes:['Continue takes the top spot and the main highlight when a run is saved. The main menu uses the same button and submenu styles as the rest of the game.']},
   {version:'Beta v21', kind:'major', tags:['visual','ux'], notes:['The main menu centers the title and menu buttons over brighter region art that crossfades once a minute.','Start Adventure and Join Adventure expand in place. Continue shows the act, the account button opens Account Settings, and Settings and Rulebook use icons below the main options.']},
   {version:'Beta v20.5', kind:'minor', tags:['rules'], notes:['An enemy attack on an empty rank is an automatic miss. It spends Blind and any other applicable attacker tokens and skips the Main Deck hit check.']},

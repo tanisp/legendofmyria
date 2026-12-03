@@ -112,13 +112,20 @@ small { font-size: .77rem; }
 .main-menu .title-logo { margin:0 auto clamp(.1rem,1.1dvh,.7rem); }
 .main-menu .title-logo img {
   height:auto; max-height:31dvh; object-fit:contain; object-position:center;
-  filter:drop-shadow(0 .28rem .35rem #130b09a6);
+  filter:drop-shadow(0 0 .32rem #000) drop-shadow(0 0 .85rem #000d) drop-shadow(0 .28rem .55rem #000b);
 }
+body:has(#app[data-menu-arrival]) { overflow:hidden; }
+.menu-navigation-veil { position:fixed; inset:0; z-index:61; pointer-events:none; background:#000; }
 .main-menu .title-actions { width:min(23rem,100%); margin-inline:auto; gap:.58rem; padding-top:0; }
-.main-menu { --primary:var(--gold); --primary-hover:var(--gold-light); }
 .main-menu .menu-action {
   position:relative; min-height:46px; justify-content:center; text-align:center; padding:.55rem 2rem;
 }
+.main-menu :is(.menu-action,.menu-icon,.title-account) {
+  border-color:color-mix(in srgb,var(--gold) 42%,var(--control-edge));
+  box-shadow:inset 0 0 0 2px #17151b52;
+}
+.main-menu .menu-action.primary { border-color:var(--gold); }
+.main-menu :is(.menu-action,.menu-icon,.title-account):hover:not(:disabled) { border-color:var(--gold-light); }
 .main-menu .menu-action[aria-expanded="true"]:not(.primary) {
   background:var(--control-active); border-color:var(--control-edge);
 }
@@ -141,8 +148,12 @@ small { font-size: .77rem; }
 .menu-room-code { display:flex; align-items:center; justify-content:space-between; gap:.5rem; text-align:left; font-size:.85rem; }
 .menu-room-code code { display:block; }
 .menu-tools { display:flex; justify-content:center; gap:.68rem; margin-top:.2rem; }
-.main-menu .menu-icon { min-height:46px; width:46px; padding:.55rem; }
+.main-menu .menu-icon { min-height:46px; width:46px; padding:.55rem; justify-content:center; }
 .menu-icon svg { width:1.35rem; height:1.35rem; }
+@media (min-width:900px) {
+  .main-menu .title-inner { width:min(49.5rem,calc(100% - 2rem)); padding-block-start:clamp(.5rem,3dvh,2rem); }
+  .main-menu .title-logo img { max-height:46.5dvh; }
+}
 .account-signout { display:flex; justify-content:flex-end; border-top:1px solid var(--line); padding-top:.7rem; margin-top:.7rem; }
 .result h1 { font-size: clamp(3rem, 7.3vw, 7rem); line-height: .89; }
 

@@ -1,10 +1,10 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v17.1';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v20.4';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v21.2';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.1';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.2';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -139,6 +139,8 @@ let menuRoomCode='';
 let menuCodeCopied=false;
 let menuBackdrop=null;
 let menuBackdropTimer;
+let renderedScreen=null;
+let menuNavigation=null;
 let remoteRuns=[];
 let localRuns=[];
 let historyLoading=false;
@@ -303,6 +305,68 @@ function syncMenuBackdrop() {
   },60000);
 }
 
+function finishMenuNavigation(navigation) {
+  if (menuNavigation!==navigation) return;
+  clearTimeout(navigation.timer);
+  navigation.veil?.remove();
+  menuNavigation=null;
+  root.removeAttribute('data-menu-arrival');
+  root.inert=Boolean(activePhaseIntro||resultTransition);
+  if (!root.inert&&!panel) root.querySelector('h1')?.focus({preventScroll:true});
+}
+
+function beginMenuNavigation() {
+  const navigation={leaving:true,returning:screen==='menu'};
+  menuNavigation=navigation;
+  root.inert=true;
+  let animation;
+  if (navigation.returning) {
+    const veil=document.createElement('div');
+    veil.className='menu-navigation-veil';
+    veil.setAttribute('aria-hidden','true');
+    document.body.append(veil);
+    navigation.veil=veil;
+    animation=animateMotion(veil,[{opacity:0},{opacity:1}],{duration:440,fill:'both',easing:'ease-in-out'});
+  } else {
+    animation=animateMotion(root.querySelector('.main-menu'),[{translate:'0 0'},{translate:'0 -105dvh'}],
+      {duration:510,fill:'both',easing:'ease-in'});
+  }
+  animation.finished.then(()=>{
+    if (menuNavigation!==navigation) return;
+    navigation.leaving=false;
+    navigation.screen=screen;
+    render({focusHeading:true});
+  },()=>finishMenuNavigation(navigation));
+}
+
+function paintMenuArrival(revealAt=0) {
+  const navigation=menuNavigation;
+  if (!navigation||navigation.leaving) return;
+  const now=document.timeline.currentTime;
+  root.setAttribute('data-menu-arrival','');
+  if (navigation.startAt===undefined) {
+    navigation.startAt=now+motionTime(revealAt);
+    navigation.timer=setTimeout(()=>finishMenuNavigation(navigation),motionTime(revealAt+720));
+    if (navigation.returning) {
+      const fade=animateMotion(navigation.veil,[{opacity:1},{opacity:0}],
+        {duration:500,fill:'both',easing:'ease-out'});
+      fade.startTime=navigation.startAt;
+    }
+  }
+  const show=(element,frames,duration,delay,easing)=>{
+    if (!element) return;
+    const animation=animateMotion(element,frames,{duration,delay,fill:'both',easing});
+    animation.startTime=navigation.startAt;
+  };
+  if (navigation.returning) {
+    show(root.querySelector('.main-menu'),[{opacity:0},{opacity:1}],470,210,'ease-out');
+  } else {
+    show(root.querySelector(':scope > .top'),[{opacity:0},{opacity:1}],280,0,'ease-out');
+    show(root.querySelector(':scope > main, :scope > .run-dock-layout'),
+      [{translate:'0 100dvh'},{translate:'0 0'}],570,120,'ease-out');
+  }
+}
+
 function menuExpander(id,label,content,primary=false) {
   const expanded=menuSection===id, target=`menu-${id}-options`;
   return `${button(label,'menu-expand',{value:id,css:primary?'menu-action primary':'menu-action',expanded,controls:target})}
@@ -348,7 +412,7 @@ function menu() {
       <div class="title-copy">
         <h1 class="title-logo" tabindex="-1"><img src="./art/logo.png" alt="Legend of Myria"></h1>
         <div class="title-actions">
-          ${resume?button(`<span>Continue${offlineDownload?'':' Offline'}</span><small>Act ${runAct(state)} · ${escape(place)} · ${screenName(state.phase)}</small>`,
+          ${resume?button(`<span>Continue${offlineDownload?'':' Offline'}</span><small>Act ${runAct(state)} · ${state.phase==='combat'?`Combat · ${escape(place)}`:`${escape(place)} · ${screenName(state.phase)}`}</small>`,
             'resume',{css:'menu-action menu-continue primary'}):''}
           ${hasOnlineRun?continueOnline:''}
           ${menuExpander('start','Start Adventure',menuStartOptions,!resume&&!hasOnlineRun)}
@@ -764,6 +828,20 @@ const runAct = run => actNumerals[adventureActNumber(run)-1];
 function actPhaseIntro(run,snapshot) {
   const act=runAct(run);
   return {phase:'rewards',act,title:`Act ${act}`,subtitle:'Rewards',snapshot};
+}
+function prepareRunResume() {
+  if (!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const {phase,combat,reward,node}=state;
+  pendingPhaseIntro={
+    phase,act:runAct(state),resuming:true,
+    title:phase==='formation'?'Map':phase==='combat'?'Combat':screenName(phase),
+    subtitle:combat?encounters[node.encounter].name:
+      reward?(reward.locked?'Performing Virtues':'Choosing Pairs'):phase==='formation'?'Starting Ranks':undefined
+  };
+  if (combat) {
+    const turn={team:combat.enemyTurn?'enemy':'hero',round:combat.round};
+    pendingCombatMotion={events:[{mode:'turn-banner',art:[turn]}],before:new Map()};
+  }
 }
 function paintCombatTurn(turn) {
   const label=root.querySelector('[data-battle-turn]');
@@ -2519,11 +2597,17 @@ function render(options = {}) {
     root.inert=false;
   }
   const motion=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (menuNavigation?.leaving) return;
+  if (menuNavigation&&(!motion||menuNavigation.screen!==screen)) finishMenuNavigation(menuNavigation);
+  if (!menuNavigation&&motion&&renderedScreen&&(renderedScreen==='menu')!==(screen==='menu')) {
+    beginMenuNavigation();
+    return;
+  }
   if (activePhaseIntro&&(!motion||screen!=='run'||state.phase!==activePhaseIntro.phase||
-      state.phase==='rewards'&&(state.reward.locked||runAct(state)!==activePhaseIntro.act))) {
+      state.phase==='rewards'&&(!activePhaseIntro.resuming&&state.reward.locked||runAct(state)!==activePhaseIntro.act))) {
     activePhaseIntro=null;
     root.removeAttribute('data-phase-transition');
-    root.inert=false;
+    root.inert=Boolean(menuNavigation);
     stopCombatMotion();
   }
   if (screen!=='run'||!settings.motion) stopCombatMotion();
@@ -2618,6 +2702,7 @@ function render(options = {}) {
     ${screen==='run'?'<div data-event-popup></div><div data-board-events aria-hidden="true"></div>':''}${dialog()}
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}
     <div id="card-preview" popover="manual" role="dialog" aria-label="Inspect card"><img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span></div>`;
+  renderedScreen=screen;
   const mainMenu=root.querySelector('.main-menu');
   if (mainMenu) mainMenu.scrollTop=menuScroll;
   const dockBody=root.querySelector('.log-dock-body');
@@ -2664,15 +2749,16 @@ function render(options = {}) {
   pendingPhaseIntro=null;
   const startPhaseIntro=(intro,delay)=>{
     activePhaseIntro=intro;
-    root.dataset.phaseTransition=intro.phase;
+    if (!intro.resuming) root.dataset.phaseTransition=intro.phase;
     root.inert=true;
-    const {duration,finished}=playPhaseTransition({...intro,delay});
-    finished.then(()=>{
+    const timing=playPhaseTransition({...intro,delay,instantBlack:intro.resuming&&Boolean(menuNavigation)});
+    timing.finished.then(()=>{
       if (activePhaseIntro!==intro) return;
       activePhaseIntro=null;
       root.removeAttribute('data-phase-transition');
-      root.inert=false;
+      root.inert=Boolean(menuNavigation);
       root.querySelector('.run-nav h1')?.focus({preventScroll:true});
+      if (intro.resuming) return;
       if (intro.phase==='map'&&pendingMapReveal) {
         playMapReveal(root.querySelector('main .map-mat'),pendingMapReveal.creating);
         pendingMapReveal=null;
@@ -2687,14 +2773,17 @@ function render(options = {}) {
           {duration:280,easing:'ease-out'});
       }
     });
-    return duration;
+    return timing;
   };
-  const battleDelay=motion&&phaseIntro?.phase==='combat'?startPhaseIntro(phaseIntro,introDelay):introDelay;
+  const entryIntro=motion&&(phaseIntro?.phase==='combat'||phaseIntro?.resuming)?startPhaseIntro(phaseIntro,introDelay):null;
+  const battleDelay=entryIntro?.duration??introDelay;
+  const revealAt=phaseIntro?.resuming?entryIntro?.revealAt??0:0;
   if (pendingCombatMotion) {
     const {events,before}=pendingCombatMotion;
     pendingCombatMotion=null;
-    transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,
-      pendingBattleIntro?battleDelay+520:0,paintCombatTurn);
+    const playbackDelay=phaseIntro?.resuming?Math.max(battleDelay,revealAt+(menuNavigation?720:0)):
+      pendingBattleIntro?battleDelay+520:0;
+    transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,playbackDelay,paintCombatTurn);
   } else syncIntentionPresentation();
   scheduleCombatPresentation();
   if (!popupEvent&&visualQueue.length) advanceVisual();
@@ -2704,7 +2793,7 @@ function render(options = {}) {
   }
   const deal=pendingRewardDeal;
   pendingRewardDeal=false;
-  if (motion&&phaseIntro&&phaseIntro.phase!=='combat') {
+  if (motion&&phaseIntro&&!entryIntro) {
     const delay=Math.max(transitionDelay,combatPlaybackRemaining()/motionTime(1));
     startPhaseIntro(phaseIntro,delay);
   } else if (motion&&!activePhaseIntro) {
@@ -2784,6 +2873,7 @@ function render(options = {}) {
   paintErrorToast();
   restoreCardHover(previousHover);
   if (previousStackCards?.size) animateStackTransfers(previousStackCards);
+  paintMenuArrival(revealAt);
   rememberView();
 }
 
@@ -4225,7 +4315,11 @@ root.addEventListener('click', event => {
       return;
     }
     if (act==='reset-key') return updateKeybind(val,defaultKeys[val]);
-    if (act === 'resume') { screen = 'run'; activeHero = 0; selectedTask = null; selectedCard = null; return render({focusHeading:true}); }
+    if (act === 'resume') {
+      screen='run'; activeHero=0; selectedTask=null; selectedCard=null;
+      prepareRunResume();
+      return render({focusHeading:true});
+    }
     if (act==='activate-resource') return apply(resourceActivation(control.closest('[data-drag-activate]')));
     if (act==='map-view') {
       if (state.phase==='map') {
@@ -4577,7 +4671,7 @@ root.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('keydown',event=>{
-  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro) return;
+  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || menuNavigation) return;
   const clock=event.target.closest('.run-clock[open]');
   if (clock&&event.key==='Escape') { event.preventDefault(); clock.open=false; return; }
   const preview=root.querySelector('#card-preview:popover-open');
@@ -5055,7 +5149,7 @@ function receiveRoom(snapshot,{force=false}={}) {
   if (first&&screen==='setup'&&state.phase==='rewards') {
     pendingRewardDeal=true;
     pendingPhaseIntro=actPhaseIntro(state);
-  }
+  } else if (first&&(screen==='menu'||screen==='online'&&online.resuming)) prepareRunResume();
   state.elapsedMs=previous?.elapsedMs??(Number(sessionStorage.getItem(onlineClockKey(room)))||0);
   activeHero=room.seat;
   screen='run';
@@ -5263,6 +5357,8 @@ function onlineClick(action,id) {
     if (online.room) leaveRoomView();
     online.hosting=false;
     online.resuming=action==='online-resume';
+    const rooms=activeOnlineRooms();
+    if (online.resuming&&screen==='menu'&&rooms.length===1) return onlineClick('online-open',rooms[0].id);
     screen='online';
     panel=null;
     return showOnlineConnection();

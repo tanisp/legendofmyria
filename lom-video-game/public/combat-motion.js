@@ -512,9 +512,9 @@ export function captureCombatOutro(root,events) {
   return container;
 }
 
-export function playPhaseTransition({phase,title,subtitle,act,snapshot,delay=0}) {
+export function playPhaseTransition({phase,title,subtitle,act,snapshot,delay=0,instantBlack=false}) {
   outro?.remove();
-  const fadeToBlack=460, titleIn=220, titleHold=1000, fadeFromBlack=480;
+  const fadeToBlack=instantBlack?0:460, titleIn=220, titleHold=1000, fadeFromBlack=480;
   const veil=document.createElement('div');
   veil.className='motion-act-transition';
   if (act) veil.dataset.act=act;
@@ -535,7 +535,7 @@ export function playPhaseTransition({phase,title,subtitle,act,snapshot,delay=0})
     veil.append(snapshot,banner);
   }
   veil.append(black);
-  animateMotion(black,[{opacity:0},{opacity:1}],
+  if (fadeToBlack) animateMotion(black,[{opacity:0},{opacity:1}],
     {duration:fadeToBlack,delay:titleAt-fadeToBlack,fill:'both',easing:'ease-in-out'});
   const card=document.createElement('div');
   card.className='motion-phase-card';
@@ -561,7 +561,7 @@ export function playPhaseTransition({phase,title,subtitle,act,snapshot,delay=0})
     veil.remove();
     if (outro===veil) outro=null;
   };
-  return {duration:fadeOutAt+fadeFromBlack,finished:finish.finished.then(cleanup,cleanup)};
+  return {duration:fadeOutAt+fadeFromBlack,revealAt:fadeOutAt,finished:finish.finished.then(cleanup,cleanup)};
 }
 
 export async function playResultTransition(battlefield,revealResult) {
