@@ -181,10 +181,10 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
   .main-menu .title-inner { width:min(49.5rem,calc(100% - 2rem)); padding-block-start:clamp(.5rem,3dvh,2rem); }
   .main-menu .title-logo img { max-height:46.5dvh; }
 }
-.main-menu.menu-open { grid-template-rows:min-content; }
-.main-menu.menu-open .title-inner {
-  width:min(23rem,calc(100% - 2rem));
-  padding-block:max(.75rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-bottom));
+.main-menu.menu-open .title-toolbar { visibility:hidden; }
+@media (max-height:720px) {
+  .main-menu.menu-open .title-inner { padding-block-start:.5rem; }
+  .main-menu.menu-open .title-logo img { max-height:23dvh; }
 }
 .account-signout { display:flex; justify-content:flex-end; border-top:1px solid var(--line); padding-top:.7rem; margin-top:.7rem; }
 .result h1 { font-size: clamp(3rem, 7.3vw, 7rem); line-height: .89; }

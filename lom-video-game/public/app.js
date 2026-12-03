@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.8';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.9';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -470,12 +470,9 @@ function menu() {
   const hasOnlineRun=onlineSaves.some(room=>room.act);
   const start=menuExpander('start','Start Adventure',menuStartOptions,!resume&&!hasOnlineRun);
   const join=offlineDownload?'':menuExpander('join','Join Adventure',menuJoinOptions);
-  if (menuSection) return `<main class="title-screen main-menu menu-open">
-    <div class="title-inner"><div class="title-actions">${menuSection==='start'?start:join}</div></div>
-  </main>`;
   const continueOnline=onlineSaves.length?menuContinue('Continue Online','online-resume',onlineSave?.hero,onlineAct,'',hasOnlineRun&&!resume):'';
-  return `<main class="title-screen main-menu">
-    <div class="title-toolbar">
+  return `<main class="title-screen main-menu${menuSection?' menu-open':''}">
+    <div class="title-toolbar" ${menuSection?'inert aria-hidden="true"':''}>
       ${versionButton(true)}
       ${offlineDownload?'':online.user?button(escape(online.user.displayName||online.user.name),'online-settings',
         {css:'title-account',nativeTitle:'Account Settings'}):
@@ -486,6 +483,7 @@ function menu() {
         <h1 class="title-logo" tabindex="-1"><img src="./art/logo.png" alt="Legend of Myria"></h1>
         <p class="title-subtitle">The Video Game</p>
         <div class="title-actions">
+          ${menuSection?(menuSection==='start'?start:join):`
           ${resume?menuContinue(offlineDownload?'Continue':'Continue Offline','resume',state.party[0]?.id,runAct(state),
             state.phase==='combat'?`Combat · ${place}`:`${place} · ${screenName(state.phase)}`,true):''}
           ${hasOnlineRun?continueOnline:''}
@@ -496,7 +494,7 @@ function menu() {
           <div class="menu-tools">
             ${button(toolbarIcon('settings'),'settings',{css:'menu-icon',label:'Settings',nativeTitle:'Settings'})}
             ${button(toolbarIcon('reference'),'rulebook',{css:'menu-icon',label:'Rulebook',nativeTitle:'Rulebook'})}
-          </div>
+          </div>`}
         </div>
       </div>
     </div>
@@ -4282,6 +4280,7 @@ root.addEventListener('click', event => {
       return render({focusHeading:true});
     }
     if (act==='menu-expand') {
+      const previous=control.getBoundingClientRect();
       replaceAdventurePending=false;
       menuSection=menuSection===val?null:val;
       if (menuSection==='start') {
@@ -4292,7 +4291,17 @@ root.addEventListener('click', event => {
         setupSeat=0;
       }
       render();
-      root.querySelector(`[data-act="menu-expand"][data-val="${val}"]`)?.focus({preventScroll:true});
+      const expander=root.querySelector(`[data-act="menu-expand"][data-val="${val}"]`);
+      expander?.focus({preventScroll:true});
+      if (expander&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const position=expander.getBoundingClientRect();
+        const offset=previous.top-position.top;
+        const travel=Math.abs(offset)>1?310:0;
+        if (travel) animateMotion(expander,[{translate:`0 ${offset}px`},{translate:'0 0'}],
+          {duration:travel,easing:'cubic-bezier(.2,.7,.25,1)'});
+        if (menuSection) animateMotion(root.querySelector('#'+expander.getAttribute('aria-controls')),
+          [{opacity:0},{opacity:1}],{duration:180,delay:travel,fill:'both',easing:'ease-out'});
+      }
       return;
     }
     if (act==='menu-mode') {
@@ -4781,10 +4790,7 @@ document.addEventListener('keydown',event=>{
   }
   if (key==='escape'&&screen==='menu'&&!panel&&menuSection) {
     event.preventDefault();
-    const section=menuSection;
-    menuSection=null;
-    render();
-    root.querySelector(`[data-act="menu-expand"][data-val="${section}"]`)?.focus({preventScroll:true});
+    root.querySelector('[data-act="menu-expand"][aria-expanded="true"]')?.click();
     return;
   }
   if (screen==='replay'&&!panel&&(key==='arrowleft'||key==='arrowright')&&!event.target.closest('input')) {

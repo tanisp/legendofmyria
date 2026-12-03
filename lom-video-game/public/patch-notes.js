@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v21.9', kind:'minor', tags:['visual','ux'], notes:['Start and Join slide into the first spot below the main menu subtitle before the dropdown appears. The logo stays visible.']},
   {version:'Beta v21.8', kind:'minor', tags:['visual'], notes:['The Video Game subtitle fades in above the main menu buttons after the logo settles.']},
   {version:'Beta v21.7', kind:'minor', tags:['visual','ux'], notes:['The opening sequence fades in the region art, introduces the logo at center, then moves it into place before the menu buttons appear.','Continue uses full-width hero artwork with a slate-gray fade. An open Start or Join dropdown moves to the top and temporarily hides the other menu options.']},
   {version:'Beta v21.6', kind:'minor', tags:['ux'], notes:['The saved-adventure replacement question appears below the hero count with Yes and No buttons.']},
