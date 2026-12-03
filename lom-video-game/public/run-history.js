@@ -1,6 +1,7 @@
 import { cards, encounters, heroes, relics } from './content.js?v=v18';
 import { replayForSeat } from './run-replay.js?v=v18';
 import { runId } from './seed.js';
+import { summarizePhaseTiming } from './run-stats.js?v=v20';
 
 export function adventureLogSections(log,events=[],cardAt={},artAt={}) {
   const chronological=[...log].reverse();
@@ -81,6 +82,8 @@ export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeRe
 
 export function historyDetail(run,seat) {
   const detail=structuredClone(run.stats.detail);
+  Object.assign(detail,summarizePhaseTiming(run));
+  delete detail.phaseTiming;
   if (seat!==null) {
     const hideDeck=(deck,index)=>{
       if (index===seat||!deck.cards) return;

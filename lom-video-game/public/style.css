@@ -130,6 +130,18 @@ small { font-size: .77rem; }
   font-size:.73rem; white-space:nowrap; font-variant-numeric:tabular-nums; text-align:right; }
 .run-timer-value { min-width:5ch; }
 .run-timer svg { width:1em; height:1em; }
+.run-clock { position:relative; flex:none; }
+.run-clock > summary { cursor:pointer; list-style:none; }
+.run-clock > summary::-webkit-details-marker { display:none; }
+.run-clock > summary:focus-visible { outline:2px solid var(--accent-light); outline-offset:2px; }
+.run-clock-menu {
+  position:absolute; inset:100% 0 auto auto; z-index:5; width:max-content; max-width:calc(100vw - 1rem);
+  padding:.35rem .42rem; color:var(--ink); font-size:.68rem;
+}
+.run-clock-menu table { border-collapse:collapse; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.run-clock-menu :is(th,td) { text-align:right; padding:.27rem .35rem; }
+.run-clock-menu tr > :first-child { text-align:left; }
+.run-clock-menu tbody tr { border-top:1px solid var(--line); }
 .shared-deck-trackers { display:flex; flex:none; align-items:center; gap:.25rem; }
 .deck-tracker { display:inline-flex; align-items:center; gap:.22rem; min-height:32px; padding:.15rem .31rem; font-size:.69rem; white-space:nowrap; }
 .deck-tracker strong { font-variant-numeric:tabular-nums; }
@@ -1703,7 +1715,9 @@ html.no-motion .shared-cursor { transition:none; }
   .run-nav-phase.run-nav-direction { font-size:.75rem; inline-size:.85rem; }
   .run-nav-info { gap:.25rem; }
   .run-nav-info h2 { font-size:.82rem; }
-  .top .run-timer { grid-area:timer; justify-self:end; font-size:.65rem; }
+  .top .run-clock { grid-area:timer; justify-self:end; }
+  .top .run-timer { font-size:.65rem; }
+  .run-clock-menu :is(th,td) { padding-inline:.22rem; }
 
   .combat-cards {
     display:grid; grid-template:"hand hand" minmax(0,1fr) "energy play" minmax(0,1fr) / minmax(0,3fr) minmax(0,2fr);
@@ -1991,15 +2005,18 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   box-shadow:inset 0 0 20px #c98af47a,0 0 21px #b272e7a6;
 }
 .motion-act-transition {
-  position:fixed; inset:0; overflow:hidden; z-index:47; background:#000;
+  position:fixed; inset:0; overflow:hidden; z-index:47; pointer-events:none;
 }
+.motion-combat-outro { background:#111018; }
+.motion-phase-blackout { position:absolute; inset:0; background:#000; }
 .motion-act-transition > strong {
-  position:absolute; inset:0; display:grid; place-items:center;
-  color:#ffe4ab; white-space:nowrap; font:800 clamp(2.5rem,8vw,6.5rem)/1 var(--serif);
+  position:absolute; inset:0; display:grid; place-content:center; padding:1rem;
+  color:#ffe4ab; text-align:center; overflow-wrap:anywhere;
+  font:800 clamp(2.5rem,8vw,6.5rem)/1.08 var(--serif);
   text-shadow:0 .08em .3em #120806;
 }
 .motion-act-title { letter-spacing:.04em; }
-[data-act-transition] .reward-draft :is(.pair-ability,.pair-virtue) { visibility:hidden; }
+[data-phase-transition="rewards"] .reward-draft :is(.pair-ability,.pair-virtue) { visibility:hidden; }
 .motion-result-veil { position:fixed; inset:0; z-index:60; background:#000; opacity:0; }
 .motion-campfire-rest {
   position:fixed; inset:0; z-index:59; display:flex; flex-direction:column; align-items:center;

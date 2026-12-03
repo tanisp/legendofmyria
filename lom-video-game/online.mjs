@@ -8,6 +8,7 @@ import { parseSeed, runId } from './public/seed.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
 import { abilityArt, effectSource, energyArt } from './public/visual-events.js';
 import { patchNotes } from './public/patch-notes.js';
+import { trackPhaseTiming } from './public/run-stats.js';
 import { eraseOfflineRecap, erasedOfflineRecaps, offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
 
 const cookieName = 'myria_session';
@@ -176,6 +177,7 @@ function project(run,seat,developer,plan) {
   const view=structuredClone(gameplay);
   restoreBattleState(view);
   if (!terminal.has(run.phase)) delete view.seed;
+  if (run.stats?.detail?.phaseTiming) view.phaseTiming=structuredClone(run.stats.detail.phaseTiming);
   if (view.stats?.detail) {
     if (terminal.has(run.phase)) view.stats.detail=historyDetail(run,seat);
     else delete view.stats.detail;
@@ -598,6 +600,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(room.previous,409,'There is no action to undo.');
       next=room.previous;
       restoreBattleState(next);
+      next.elapsedMs=elapsedMs??state.elapsedMs;
+      trackPhaseTiming(state,next);
       ready=[];
     } else {
       check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');
@@ -605,6 +609,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const command=admin?input:ownedCommand(state,seat,input);
       next=independent??dispatch(state,command,{allowDebug:developer,elapsedMs,payment,
         phaseCheckpoint:rewinding?previousPhase(room):undefined});
+      if (independent&&elapsedMs!==undefined) next.elapsedMs=elapsedMs;
     }
     if (next!==state) {
       if (admin||type==='formation-move'||type==='campfire'||next.phase!==state.phase||next.combat?.round!==state.combat?.round) { ready=[]; travel=null; }

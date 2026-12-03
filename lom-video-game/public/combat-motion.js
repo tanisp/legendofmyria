@@ -512,41 +512,51 @@ export function captureCombatOutro(root,events) {
   return container;
 }
 
-export function playActTransition(act,snapshot,delay=0) {
+export function playPhaseTransition(titles,{act,snapshot,delay=0}={}) {
   outro?.remove();
+  const fadeToBlack=460, titleIn=220, titleHold=470, titleOut=180, fadeFromBlack=480;
   const veil=document.createElement('div');
   veil.className='motion-act-transition';
-  veil.dataset.act=act;
+  if (act) veil.dataset.act=act;
   veil.setAttribute('aria-hidden','true');
   veil.inert=true;
+  const black=document.createElement('div');
+  black.className='motion-phase-blackout';
+  const firstTitleAt=delay+(snapshot?1040:0)+fadeToBlack;
   if (snapshot) {
+    veil.classList.add('motion-combat-outro');
     const banner=document.createElement('strong');
     banner.className='motion-combat-won';
     banner.textContent='Combat Won!';
-    veil.append(snapshot,banner);
-    animateMotion(veil,[{backgroundColor:'#111018'},{backgroundColor:'#000'}],
-      {duration:420,delay:delay+640,fill:'both'});
     animateMotion(snapshot,[{opacity:1},{opacity:.15},{opacity:0}],
       {duration:460,delay,fill:'both'});
     animateMotion(banner,[{opacity:0,scale:'.94'},{opacity:1,scale:'1',offset:.22},
       {opacity:1,offset:.72},{opacity:0}],{duration:920,delay:delay+100,fill:'both'});
+    veil.append(snapshot,banner);
   }
-  const title=document.createElement('strong');
-  title.className='motion-act-title';
-  title.textContent=`Act ${act}`;
-  veil.append(title);
+  veil.append(black);
+  animateMotion(black,[{opacity:0},{opacity:1}],
+    {duration:fadeToBlack,delay:firstTitleAt-fadeToBlack,fill:'both',easing:'ease-in-out'});
+  let at=firstTitleAt;
+  for (const [index,text] of titles.entries()) {
+    const title=document.createElement('strong');
+    title.className=act&&index===0?'motion-act-title':'motion-phase-title';
+    title.textContent=text;
+    veil.append(title);
+    animateMotion(title,[{opacity:0},{opacity:1,offset:titleIn/(titleIn+titleHold+titleOut)},
+      {opacity:1,offset:(titleIn+titleHold)/(titleIn+titleHold+titleOut)},{opacity:0}],
+    {duration:titleIn+titleHold+titleOut,delay:at,fill:'both'});
+    at+=titleIn+titleHold+titleOut;
+  }
   document.body.append(veil);
   outro=veil;
-  const titleAt=delay+(snapshot?1060:150);
-  animateMotion(title,[{opacity:0,translate:'0 9px'},{opacity:1,translate:'0 0'}],
-    {duration:325,delay:titleAt,fill:'both',easing:'ease-out'});
   const finish=animateMotion(veil,[{opacity:1},{opacity:0}],
-    {duration:590,delay:titleAt+860,fill:'both',easing:'ease-in-out'});
+    {duration:fadeFromBlack,delay:at,fill:'both',easing:'ease-in-out'});
   const cleanup=()=>{
     veil.remove();
     if (outro===veil) outro=null;
   };
-  return finish.finished.then(cleanup,cleanup);
+  return {duration:at+fadeFromBlack,finished:finish.finished.then(cleanup,cleanup)};
 }
 
 export async function playResultTransition(battlefield,revealResult) {

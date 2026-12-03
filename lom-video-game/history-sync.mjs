@@ -16,6 +16,7 @@ const identifier = value => text(value) && /^[a-zA-Z0-9_+ .-]{1,100}$/.test(valu
   !Object.hasOwn(Object.prototype,value) && value!=='prototype';
 const ids = value => list(value,identifier);
 const counts = value => object(value) && Object.entries(value).every(([key,value])=>identifier(key)&&number(value));
+const namedTotals = value => object(value) && Object.entries(value).every(([key,row])=>identifier(key)&&counts(row));
 const cardRef = value => object(value) && ['card','energy','heroic'].includes(value.type) && identifier(value.id);
 const deck = value => object(value) && fields(value,['cards','energy','heroic'],ids);
 const use = value => object(value) && identifier(value.id) &&
@@ -26,15 +27,21 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
   fields(value,['depth','durationMs','damageDealt'],number) &&
   list(value.party,hero=>deck(hero) && number(hero.startHp) && number(hero.damage) && number(hero.healed) &&
     fields(hero,['endHp','damageDealt','kills'],number) &&
+    fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed'],counts) &&
+    optional(hero.actionTotals,namedTotals) &&
     optional(hero.biggestHit,hit=>object(hit)&&number(hit.amount)&&source(hit.source)&&identifier(hit.target))) &&
   list(value.cards,use) && list(value.relics,use) && list(value.sources,source) &&
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&counts(row)) &&
-  fields(value,['actions','tokenGains','tokensApplied','tokensConsumed'],counts) &&
+  fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType'],counts) &&
+  fields(value,['tokenDamage','actionTotals'],namedTotals) &&
   optional(value.biggestHit,hit=>object(hit)&&number(hit.amount)&&source(hit.source)&&identifier(hit.target)) &&
   (value.alternatives===undefined||list(value.alternatives,node=>object(node)&&
     fields(node,['encounter','location'],identifier)));
 const pick = value => object(value) && identifier(value.id) && optional(value.seat,number);
 const detail = value => object(value) && optional(value.build,identifier) &&
+  optional(value.phaseTimes,entries=>list(entries,entry=>object(entry)&&['rewards','formation','map','combat'].includes(entry.phase)&&
+    ['draft','virtues','formation','map','combat'].includes(entry.step)&&Number.isInteger(entry.act)&&entry.act>=1&&entry.act<=4&&
+    number(entry.durationMs)&&entry.durationMs>=0)) && optional(value.phaseTimesPartial,flag=>typeof flag==='boolean') &&
   list(value.decks,deck) && list(value.fights,fight) &&
   list(value.campfires,fire=>object(fire)&&number(fire.depth)&&numbers(fire.before)&&numbers(fire.after)) &&
   list(value.drafts,draft=>object(draft)&&list(draft.pairs,row=>list(row,pair=>pick(pair)&&identifier(pair.virtue)))&&

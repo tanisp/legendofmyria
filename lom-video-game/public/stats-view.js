@@ -1,8 +1,9 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v18';
 import { formatGameVersion } from './patch-notes.js?v=v18';
 import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=v18';
+import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v20.1';
 
-export const statsTabs = {runs:'Runs',cards:'Cards',fights:'Fights',enemies:'Enemies',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
+export const statsTabs = {runs:'Runs',phases:'Phase Time',cards:'Cards',fights:'Fights',enemies:'Enemies',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
 const outcomes = {victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
 const finished = run => run.outcome==='victory'||run.outcome==='defeat';
 const difficulty = hero => [...(hero.modifiers??[])].sort().join('+')||'normal';
@@ -219,6 +220,39 @@ function countAcross(fights,field) {
   return counts;
 }
 
+const actNames=['I','II','III','IV'];
+function phaseTimingTable(runs,aggregate=false) {
+  const timings=runs.filter(run=>run.detail?.phaseTimes?.length);
+  if (!timings.length) return '<p class="stats-empty">Phase timing is unavailable for these runs.</p>';
+  const steps=Object.entries(phaseTimeLabels);
+  const perRun=timings.map(run=>new Map(phaseTimeRows(run.detail.phaseTimes)));
+  const acts=[...new Set(perRun.flatMap(acts=>[...acts.keys()]))].sort((a,b)=>a-b);
+  const row=(label,values)=>`<tr><th scope="row">${label}</th>${steps.map(([step])=>{
+    const samples=values(step).filter(Number.isFinite);
+    const sum=samples.reduce((total,value)=>total+value,0);
+    return `<td>${samples.length?time(sum):'—'}${aggregate&&samples.length?`<br><small>${time(mean(samples))} avg</small>`:''}</td>`;
+  }).join('')}</tr>`;
+  return `${aggregate?`<p class="stats-note">${timings.length} of ${runs.length} filtered runs have phase timing. Averages use runs that reached each phase.</p>`:''}
+    ${timings.some(run=>run.detail.phaseTimesPartial)?'<p class="stats-note">Some runs started recording phase time after the adventure began.</p>':''}
+    <div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Act</th>${steps.map(([,label])=>
+      `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>
+    ${acts.map(act=>row(actNames[act-1],step=>perRun.map(run=>run.get(act)?.[step]))).join('')}
+    ${row('All acts',step=>perRun.map(run=>{
+      const samples=[...run.values()].map(row=>row[step]).filter(Number.isFinite);
+      return samples.length?samples.reduce((sum,value)=>sum+value,0):undefined;
+    }))}</tbody></table></div>`;
+}
+
+const damageTypes={attack:'Attack damage',true:'True damage',token:'Token damage'};
+function splitDamage(rows,allDamage) {
+  const recorded=rows.filter(row=>row.damageByType);
+  if (!recorded.length) return [];
+  const breakdown=Object.entries(damageTypes).map(([id,label])=>[label,
+    recorded.reduce((sum,row)=>sum+(row.damageByType[id]??0),0)]);
+  const unclassified=allDamage-breakdown.reduce((sum,[,value])=>sum+value,0);
+  return unclassified>0?[...breakdown,['Unclassified damage',unclassified]]:breakdown;
+}
+
 const damageDealt = fight => fight.damageDealt??total(fight.cards,'damage')+total(fight.relics,'damage');
 
 export function heroPerformance(run,seat) {
@@ -241,6 +275,7 @@ export function heroPerformance(run,seat) {
 function heroRunDetail(run,seat,options) {
   const {escape,preview}=options;
   const {fights,damage,dps}=heroPerformance(run,seat);
+  const combatStats=fights.map(row=>row.member);
   const hero=run.party[seat];
   const picks=run.detail.drafts.filter(draft=>draft.status==='claimed')
     .flatMap(draft=>draft.pairs.flat()).filter(pair=>pair.seat===seat);
@@ -261,7 +296,7 @@ function heroRunDetail(run,seat,options) {
     (fight.biggestHit?.source.seat===seat?fight.biggestHit:null)).filter(Boolean).sort((a,b)=>b.amount-a.amount)[0];
   return `
     ${section(escape(hero.name)+' · Personal stats',`${recapMetrics([
-      ['Damage dealt',damage],['DPS',dps,2],['Damage taken',total(fights.map(row=>row.member),'damage')],
+      ['Damage dealt',damage],...splitDamage(combatStats,damage),['DPS',dps,2],['Damage taken',total(combatStats,'damage')],
       ['HP healed',total(fights.map(row=>row.member),'healed')],['Enemies defeated',total(fights,'kills')],
       ['Exhaustions',fights.reduce((sum,{fight})=>sum+total(fight.sources.filter(source=>source.seat===seat),'kills'),0)],
       ['Cards played',total(fights.flatMap(row=>row.cards),'played')],['Biggest hit',biggest?.amount]
@@ -269,11 +304,15 @@ function heroRunDetail(run,seat,options) {
     <p class="stats-note">DPS uses damage in fights with recorded combat time.</p>
     ${fights.some(row=>!row.tracked)?'<p class="stats-note">Older fights show recorded Ability and Relic damage. Other sources may be missing.</p>':''}`)}
     ${section('Damage by fight',fights.length?`<div class="stats-table-wrap"><table class="stats-table">
-      <thead><tr><th scope="col">Encounter</th><th scope="col">Damage dealt</th><th scope="col">DPS</th><th scope="col">HP lost</th><th scope="col">HP healed</th></tr></thead>
+      <thead><tr><th scope="col">Encounter</th><th scope="col">Damage dealt</th>${Object.values(damageTypes).map(label=>
+        `<th scope="col">${label}</th>`).join('')}<th scope="col">DPS</th><th scope="col">HP lost</th><th scope="col">HP healed</th></tr></thead>
       <tbody>${fights.map(({fight,member,damage})=>`<tr><th scope="row">${escape(encounterName(fight.encounter))}</th>
-        <td>${number(damage)}</td><td>${formatNumber(fight.durationMs>0?damage*1000/fight.durationMs:null,2)}</td>
+        <td>${number(damage)}</td>${Object.keys(damageTypes).map(type=>`<td>${number(member.damageByType?.[type])}</td>`).join('')}
+        <td>${formatNumber(fight.durationMs>0?damage*1000/fight.durationMs:null,2)}</td>
         <td>${number(member.damage)}</td><td>${number(member.healed)}</td></tr>`).join('')}</tbody>
     </table></div>`:'<p>No recorded fights.</p>')}
+    ${section('Actions',actionTotalsTable(combatStats,options))}
+    ${section('Tokens',tokenStats(combatStats,options,true))}
     ${section('Cards and Relics',uses.length?`<div class="stats-table-wrap"><table class="stats-table">
       <thead><tr><th scope="col">Card</th><th scope="col">Plays or activations</th><th scope="col">Damage recorded</th></tr></thead>
       <tbody>${uses.map(({type,id,plays,damage})=>{
@@ -289,17 +328,46 @@ function heroRunDetail(run,seat,options) {
     ]))}`;
 }
 
-function tokenStats(fights,{escape,preview}) {
+function tokenStats(fights,{escape,preview},personal=false) {
   const fields=['tokenGains','tokensApplied','tokensConsumed'];
   const columns=fields.map(field=>countAcross(fights,field));
-  const ids=[...new Set(columns.flatMap(counts=>[...counts.keys()]))].sort();
+  const impacts=personal?['Damage dealt']:['Damage to enemies','Damage to heroes','HP saved for heroes','HP saved for enemies'];
+  const impactKeys=['dealt','taken','preventedForHeroes','preventedForEnemies'];
+  const ids=[...new Set([...columns.flatMap(counts=>[...counts.keys()]),
+    ...fights.flatMap(fight=>Object.keys(fight.tokenDamage??{}))])].sort();
   const tracked=fights.filter(fight=>fight.tokenGains!==undefined).length;
-  return `<p class="stats-note">${tracked} of ${fights.length} fights have token tracking.</p>${ids.length?`
+  const measured=fights.some(fight=>fight.tokenDamage);
+  const combined=column=>tracked?[...column.values()].reduce((sum,count)=>sum+count,0):null;
+  const impact=(id,i)=>measured?fights.reduce((sum,fight)=>sum+(personal?fight.tokenDamage?.[id]??0:
+    fight.tokenDamage?.[id]?.[impactKeys[i]]??0),0):null;
+  return `${recapMetrics([['Total gained',combined(columns[0])],['Total applied',combined(columns[1])],['Total consumed',combined(columns[2])]])}
+    <p class="stats-note">${tracked} of ${fights.length} fights have token counts. Damage columns use fights with token impact tracking.</p>${ids.length?`
     <div class="stats-table-wrap"><table class="stats-table"><thead><tr>
-      <th scope="col">Token</th><th scope="col">Gained by heroes</th><th scope="col">Applied by heroes</th><th scope="col">Consumed</th>
+      <th scope="col">Token</th><th scope="col">Gained</th><th scope="col">Applied</th><th scope="col">Consumed</th>
+      ${impacts.map(label=>`<th scope="col">${label}</th>`).join('')}
     </tr></thead><tbody>${ids.map(id=>`<tr><th scope="row"><span class="stats-entity">${preview({name:id,image:'/assets/token/'+id},'recap-token')}${escape(id)}</span></th>
-      ${columns.map(counts=>`<td>${counts.get(id)??0}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      ${columns.map(counts=>`<td>${number(tracked?counts.get(id)??0:null)}</td>`).join('')}
+      ${impacts.map((_,i)=>`<td>${number(impact(id,i))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
     :'<p class="stats-empty">No token changes recorded.</p>'}`;
+}
+
+const valueUnits={Attack:'HP damage',Heal:'HP healed',Push:'steps',Move:'slots',
+  'Deal True Damage':'HP damage','Add Floating Energy':'Energy','Gain Token':'tokens','Apply Token':'tokens',
+  'Consume Token':'tokens','Set Trap':'traps','Receive Curse':'Curses'};
+function actionTotalsTable(fights,{escape}) {
+  const sums=new Map();
+  for (const fight of fights) for (const [action,{count,value}] of Object.entries(fight.actionTotals??{})) {
+    const row=sums.get(action)??{count:0,value:0};
+    row.count+=count;
+    row.value+=value;
+    sums.set(action,row);
+  }
+  if (!sums.size) return '<p class="stats-empty">No measured action totals.</p>';
+  return `<div class="stats-table-wrap"><table class="stats-table"><thead><tr>
+    <th scope="col">Action</th><th scope="col">Times performed</th><th scope="col">Total value</th>
+    </tr></thead><tbody>${[...sums].sort(([a],[b])=>a.localeCompare(b)).map(([action,{count,value}])=>
+      `<tr><th scope="row">${escape(action)}</th><td>${number(count)}</td><td>${number(value)} ${valueUnits[action]??'cards'}</td></tr>`).join('')}
+    </tbody></table></div>`;
 }
 
 function actionStats(fights,{escape,preview}) {
@@ -316,7 +384,7 @@ function actionStats(fights,{escape,preview}) {
       ...[['Tokens gained','tokenGains'],['Tokens applied','tokensApplied'],['Tokens consumed','tokensConsumed']].map(([name,field])=>[
         name,fights.some(fight=>fight[field])?[...countAcross(fights,field).values()].reduce((sum,count)=>sum+count,0):null
       ])
-    ])}`;
+    ])}${actionTotalsTable(fights,{escape})}`;
 }
 
 export function runDetail(run, options, seat=null) {
@@ -338,11 +406,12 @@ export function runDetail(run, options, seat=null) {
   }
   const defeats=fights.flatMap(fight=>fight.sources.filter(source=>source.kills));
   const maxDamage=Math.max(1,...fights.flatMap(fight=>[total(fight.party,'damage'),damageDealt(fight)]));
+  const totalDealt=fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
   const changeArt=ref=>ref?show(cardRef(ref),'stats-card'):'';
   return `
     ${section('Run summary',`${recapMetrics([
-      ['Damage dealt',fights.reduce((sum,fight)=>sum+damageDealt(fight),0)],
+      ['Damage dealt',totalDealt],...splitDamage(fights,totalDealt),
       ['Damage taken',fights.reduce((sum,fight)=>sum+total(fight.party,'damage'),0)],
       ['Fights won',fights.filter(fight=>fight.result==='won').length],
       ['Fights lost',fights.filter(fight=>fight.result==='lost').length],
@@ -353,6 +422,7 @@ export function runDetail(run, options, seat=null) {
     ])}
     ${fights.some(fight=>fight.damageDealt===undefined)?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}
     <div>${button('Export Run JSON','stats-export',{css:'quiet'})}</div>`)}
+    ${section('Phase time',phaseTimingTable([run]))}
     ${section('Fight route',fights.length?`<div class="recap-fights">${fights.map(fight=>`<article class="recap-fight" data-result="${escape(fight.result)}">
       <header>${show(artFor('fights',fight.encounter),'recap-hex')}<div><h3>${escape(encounterName(fight.encounter))}</h3>
         <p>${escape(locationName(fight.location))}</p><p><b>${escape({won:'Won',lost:'Lost',ongoing:'Unfinished'}[fight.result]??fight.result)}</b>
@@ -442,6 +512,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
       'stats-run',{value:run.mode+':'+run.id,css:'quiet'})}</div>`;
   }).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
   else if (tab==='tokens'||tab==='actions') body=section(statsTabs[tab],tab==='tokens'?tokenStats(fights,options):actionStats(fights,options));
+  else if (tab==='phases') body=section('Time by act and phase',phaseTimingTable(matching,true));
   else {
     const data=aggregates(matching,includeAbandoned);
     const types=tab==='fights'?['fights','locations','matchups','campfires']:tab==='heroes'?['heroes','difficulty']:[tab];

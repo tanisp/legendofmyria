@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { filterRuns, heroPerformance, runDetail } from '../public/stats-view.js';
+import { phaseTimeRows } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
 
 test('abandoned runs enter the stats sample only when included explicitly', () => {
@@ -52,19 +54,19 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   };
   const data=()=>run.stats.detail;
   act('pick',{row:0,col:5}); act('pick',{row:1,col:2});
-  act('pick',{row:0,col:4}); act('pick',{row:1,col:5}); act('claim');
+  act('pick',{row:0,col:4}); act('pick',{row:1,col:5}); act('claim',{},1000);
   const draft=data().drafts[0];
   assert.equal(draft.pairs.flat().filter(pair=>pair.seat===0).length,4);
   assert.equal(draft.pairs.flat().filter(pair=>pair.seat===null).length,8);
-  act('resolve-reward',{task:0,option:'e-0'});
-  act('resolve-reward',{task:0,option:'e-1'});
+  act('resolve-reward',{task:0,option:'e-0'},1200);
+  act('resolve-reward',{task:0,option:'e-1'},1300);
   assert.deepEqual(data().virtues[0].before,{type:'heroic',id:'reaver'});
   assert.deepEqual(data().virtues[0].after,{type:'heroic',id:'reaver',upgraded:true});
   while (run.reward.tasks[0].length) {
     const option=rewardOptions(run,0,run.reward.tasks[0][0])[0]?.key;
-    act('resolve-reward',{task:0,option});
+    act('resolve-reward',{task:0,option},1500);
   }
-  act('continue'); act('confirm-formation'); act('reveal-map');
+  act('continue',{},2000); act('confirm-formation',{},2500); act('reveal-map',{},3000);
   const node=availableNodes(run)[0];
   act('travel',{id:node.id},4000);
   const play={id:'strike',key:run.nextKey++};
@@ -100,8 +102,12 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   assert.deepEqual(data().campfires[0].after,[10]);
   assert.equal(data().campfires[0].encounter,node.encounter);
   const summary=summarizeRun(run,'offline','abandoned');
+  assert.equal(validOfflineRecap(summary),true);
   assert.equal(summary.detail.build,'1.51');
   assert.equal(summary.detail.fights[0].alternatives.length,2);
+  assert.deepEqual(phaseTimeRows(summary.detail.phaseTimes),[
+    [1,{rewards:2500,map:1500,combat:11000}],[2,{rewards:500}]
+  ]);
   assert.deepEqual(summary.detail.virtues,data().virtues);
   const recap=runDetail(summary,{button:label=>label,escape:String,preview:art=>art.name});
   assert.match(recap,/Biggest hit/);
@@ -130,10 +136,37 @@ test('personal damage includes independently credited Poison and Bleed and older
   const tracked=recap.detail.fights[0];
   assert.equal(tracked.damageDealt,5);
   assert.deepEqual(tracked.party.map(hero=>hero.damageDealt),[2,3]);
+  assert.deepEqual(tracked.party.map(hero=>hero.damageByType),[
+    {attack:0,true:0,token:2},{attack:1,true:0,token:2}
+  ]);
+  assert.deepEqual(tracked.party.map(hero=>hero.tokenDamage),[{poison:2},{bleed:2}]);
   assert.equal(heroPerformance(recap,1).dps,.5);
   assert.match(runDetail(recap,{escape:String,preview:art=>art.name},1),/Tidecaller · Personal stats/);
   assert.doesNotMatch(runDetail(recap,{escape:String,preview:art=>art.name},1),/Plague Wind/);
   delete tracked.party[1].damageDealt;
   assert.equal(heroPerformance(recap,1).damage,1);
   assert.match(runDetail(recap,{escape:String,preview:art=>art.name},1),/Older fights/);
+});
+
+test('attack bonuses split from attack damage, and healing reports uses and actual HP restored',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'pathfinder',rank:0}],17),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true,elapsedMs:0});
+  const target=run.combat.enemies[0].id;
+  run.combat.enemies[0].tokens={vulnerable:1};
+  run.combat.heroes[0].infiniteEnergy=true;
+  run.combat.heroes[0].hp=6;
+  run.party[0].hp=6;
+  const play=(id,target)=>{
+    const key=run.nextKey++;
+    run.combat.heroes[0].hand.push({id,key});
+    target??=combatTargets(run,0,describeCard({id}),id)[0];
+    run=dispatch(run,{type:'play',hero:0,key,target},{elapsedMs:1000});
+  };
+  play('strike',target);
+  for (let count=0;count<3;count++) play('mend');
+  const hero=run.stats.detail.fights[0].party[0];
+  assert.deepEqual(hero.damageByType,{attack:1,true:0,token:1});
+  assert.deepEqual(hero.tokenDamage,{vulnerable:1});
+  assert.deepEqual(hero.actionTotals.Attack,{count:1,value:2});
+  assert.deepEqual(hero.actionTotals.Heal,{count:3,value:3});
 });

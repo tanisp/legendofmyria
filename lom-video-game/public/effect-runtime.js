@@ -1,7 +1,7 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v18';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion } from './visual-events.js?v=v18';
 import { programs, stanceTriggers } from './effects-2027.js?v=v18';
-import { recordHealing, recordUse, recordDeckChange, recordConsumed } from './run-stats.js?v=1.119';
+import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v20';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -150,13 +150,15 @@ export function createEffects(api) {
     if (state.phase==='combat'&&!state.combat.prompt&&!state.combat.queue.length) state.combat.contexts={};
   }
 
-  function run(state,id,[op,a,b,c]) {
+  function run(state,id,[op,a,b,c,d]) {
     const battle=state.combat, context=battle.contexts[id], actor=actorFor(state,context), hero=state.party[context.hero];
     const source=context.relic?{type:'relics',id:context.relic,seat:context.hero}:
       context.card?{type:'cards',id:context.card,seat:context.hero}:
       context.heroic?{type:'hero',id:context.heroic,seat:context.hero}:undefined;
     const applyToken=(foe,token,amount)=>addToken(state,foe,token,amount,true,source);
     const target=enemyFor(state,context), more=steps=>prepend(state,id,steps);
+    const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count);
+    const handAction=zone=>zone==='loss'?'Lose Ability':zone==='top'?'Topdeck':'Discard';
     const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
     const prompt=(label,choices,source)=>option(state,id,label,choices,source);
     const chooseTarget=(label,choices,source)=>{
@@ -171,7 +173,7 @@ export function createEffects(api) {
       if (token==='stealth'&&amount&&battle.heroes[who].played.some(entry=>entry.id==='SH02')) addToken(state,battle.heroes[who],'keen',1);
     };
     const pay=(resource)=>{
-      if(resource==='mark') return target&&take(state,target,'mark',true);
+      if(resource==='mark') return target&&take(state,target,'mark',true,context.hero);
       if(resource==='focus'||resource==='mana') {
         if (actor[resource]<=0) return false;
         actor[resource]--;
@@ -219,25 +221,26 @@ export function createEffects(api) {
         for(const who of recipientIndices) context.drawn=draw(state,who,val(a));
         break;
       }
-      case 'heal':
+      case 'heal': {
+        const amount=val(a);
+        if (!amount) break;
         for(const who of friendlyScope(state,context,b)) if(state.party[who].hp>0) {
           const recipient = state.party[who], previous = recipient.hp;
-          recipient.hp=Math.min(heroHP,recipient.hp+val(a));
-          recordHealing(state,who,recipient.hp-previous);
+          recipient.hp=Math.min(heroHP,recipient.hp+amount);
+          recordHealing(state,who,recipient.hp-previous,context.hero);
           const recovered=recipient.hp-previous;
           if (recovered>0) {
             const art=[actorArt(state,recipient)];
             visual(state,`${heroes[recipient.id].name} recovered ${recovered} HP · ${hpChange(previous,recipient.hp)}`,art,'action','hero:'+who,art);
           }
         }
-        if(val(a)>0) {
-          actor.healed=true;
-          for(const smite of actor.played.filter(entry=>entry.id==='LB11')) {
-            actor.played.splice(actor.played.indexOf(smite),1);
-            actor.hand.push(smite);
-          }
+        actor.healed=true;
+        for(const smite of actor.played.filter(entry=>entry.id==='LB11')) {
+          actor.played.splice(actor.played.indexOf(smite),1);
+          actor.hand.push(smite);
         }
         break;
+      }
       case 'ally': {
         const choices=nearbyHeroes(state,context.hero,a==='self-or-adjacent')
           .filter(i=>c!=='injured'||state.party[i].hp<heroHP);
@@ -260,6 +263,7 @@ export function createEffects(api) {
           context.lastCount=actor.hand.length;
           const moved = actor.hand.splice(0);
           actor[a].push(...moved);
+          measure(handAction(a),moved.length);
           combatMotion(state,'stack','hand:'+context.hero,a+':'+context.hero,moved.slice(0,3).map(card=>abilityArt(card.id)),context.hero);
           visual(state, `${heroes[hero.id].name} ${a==='loss'?'lost':'discarded'} ${moved.length} cards`, moved.map(card=>abilityArt(card.id)));
           break;
@@ -269,7 +273,7 @@ export function createEffects(api) {
         const multi=a!=='top'&&count>1;
         const label=a==='loss'?'lose':'discard';
         prompt(multi?`Choose ${count} cards to ${label}`:a==='top'?'Put a card on top of your deck':`Choose a card to ${label}`,
-          actor.hand.map(entry=>[cardName(entry),['remove-hand',a,entry.key],...(multi?[]:[['hand',a,which-1,true]])]));
+          actor.hand.map(entry=>[cardName(entry),['remove-hand',a,entry.key,true],...(multi?[]:[['hand',a,which-1,true]])]));
         if (multi) state.combat.prompt.handCount=count;
         break;
       }
@@ -280,7 +284,9 @@ export function createEffects(api) {
         const movement = a==='top' ? 'put a card on top of the deck' : a==='loss' ? 'lost a card' : 'discarded a card';
         visual(state, `${heroes[hero.id].name} ${movement}`, [abilityArt(entry.id)]);
         context.lastCost=Number(cards[entry.id]?.cost)||0;
+        const first=!c||!context.lastCount;
         context.lastCount=(context.lastCount??0)+1;
+        measure(handAction(a),Number(a!=='discard'||entry.id!=='TC06'),Number(first));
         if(a==='loss'&&entry.id==='RV06') prompt('Play Nerves of Steel instead?',[
           ['Play it',['recover-lost-card',entry.key]],['Lose it']]);
         if(a==='discard'&&entry.id==='TC06') {
@@ -307,7 +313,10 @@ export function createEffects(api) {
         const zone=actor[a], options=zone.filter(entry=>entry.key!==context.key&&available(entry,b));
         if(c) {
           for(const entry of options) actor.hand.push(...zone.splice(zone.indexOf(entry),1));
-          if(options.length) visual(state, `${heroes[hero.id].name} returned cards to hand`, options.map(entry=>abilityArt(entry.id)));
+          if(options.length) {
+            measure('Recover Ability',options.length);
+            visual(state, `${heroes[hero.id].name} returned cards to hand`, options.map(entry=>abilityArt(entry.id)));
+          }
         }
         else prompt('Choose a card to return to your hand',options.map(entry=>[cardName(entry),['take-from',a,entry.key]]));
         break;
@@ -317,6 +326,7 @@ export function createEffects(api) {
         if(index>=0) {
           const [entry] = actor[a].splice(index,1);
           actor.hand.push(entry);
+          measure('Recover Ability',1);
           visual(state, `${heroes[hero.id].name} returned a card to hand`, [abilityArt(entry.id)]);
         }
         break;
@@ -324,12 +334,15 @@ export function createEffects(api) {
       case 'group-discard':
         for(const who of nearbyHeroes(state,context.hero,true)) start(state,{hero:who,effectName:effectSource(context)},[['hand','discard',a]]);
         break;
-      case 'discard-drawn':
-        for(const entry of actor.hand.filter(e=>context.drawn?.includes(e.key)&&available(e,a))) {
+      case 'discard-drawn': {
+        const discarded=actor.hand.filter(e=>context.drawn?.includes(e.key)&&available(e,a));
+        for(const entry of discarded) {
           actor.discard.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
           combatMotion(state,'move','hand:'+context.hero,'discard:'+context.hero,[abilityArt(entry.id)],context.hero);
         }
+        if(discarded.length) measure('Discard',discarded.length);
         break;
+      }
       case 'optional-discard':
         if(actor.hand.length>=a) prompt('Discard '+a+' cards?', [['Discard '+a,['hand','discard',a],...b],['Skip']]);
         break;
@@ -342,6 +355,7 @@ export function createEffects(api) {
         const curses=actor.hand.filter(entry=>cards[entry.id].type==='Curse');
         if(curses.length) gain(context.hero,'power',1);
         for(const entry of curses) actor.loss.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
+        if(curses.length) measure('Lose Ability',curses.length);
         if(curses.length) combatMotion(state,'stack','hand:'+context.hero,'loss:'+context.hero,[abilityArt('curse')]);
         break;
       }
@@ -349,6 +363,7 @@ export function createEffects(api) {
       case 'add-energy': {
         const amount=a??1, before=actor.floating;
         actor.floating+=amount;
+        if(amount>0) measure('Add Floating Energy',amount);
         api.log(state,`${heroes[hero.id].name} added ${amount} floating Energy · ${before} → ${actor.floating}.`);
         break;
       }
@@ -362,7 +377,12 @@ export function createEffects(api) {
       case 'discount': actor.discounts[a]=b;break;
       case 'gain-main': {
         const card=drawMain(state);
-        if(card) {const entry=cardInstance(state,card.id,card.hit);hero.deck.push(entry);actor.hand.push(entry);recordDeckChange(state,context.hero,entry.id,context.card);}
+        if(card) {
+          const entry=cardInstance(state,card.id,card.hit);
+          hero.deck.push(entry);actor.hand.push(entry);
+          recordDeckChange(state,context.hero,entry.id,context.card);
+          measure('Add Ability',1);
+        }
         break;
       }
       case 'fly': {
@@ -385,12 +405,13 @@ export function createEffects(api) {
           ? (target.hp>0?[-1,1].filter(direction=>target.slot+2*direction>=0&&target.slot+2*direction<=4):[])
           : target.kind&&active(state.combat).length>1&&!enemyRules.movementBlocked(state)?[-1,1]:[];
         if(directions.length&&!previewPush(state,target,count,effectSource(context))) prompt('Push '+namedTarget(target),[
-          ...directions.map(direction=>[direction<0?'Toward Short':'Toward Long',['do-push',target.id,direction,count]]),['Skip']]);
+          ...directions.map(direction=>[direction<0?'Toward Short':'Toward Long',['do-push',target.id,direction,count,...(b?[true]:[])]]),['Skip']]);
         break;
       }
       case 'do-push': {
-        pushEnemy(state,a,b);
-        if(c>1) more([['push',c-1]]);
+        const moved=pushEnemy(state,a,b);
+        if(moved) measure('Push',1,Number(!d));
+        if(c>1) more([['push',c-1,d||moved]]);
         break;
       }
       case 'trap': {
@@ -400,7 +421,7 @@ export function createEffects(api) {
       }
       case 'set-trap': {
         const entry=actor.played.find(card=>card.key===a);
-        if(entry) entry.trap=b;
+        if(entry) { entry.trap=b; measure('Set Trap',1); }
         break;
       }
       case 'trap-push': {
@@ -605,6 +626,7 @@ export function createEffects(api) {
         const [source] = actor.energy.splice(a,1);
         if (source) {
           (actor.energyLoss??=[]).push(source);
+          measure('Lose Energy',1);
           const art=[energyArt(source.id,source.upgraded)];
           combatMotion(state,'move','energy:'+context.hero,'loss:'+context.hero,art);
           if(source.type==='relic'||relics[source.id])recordUse(state,'relics',source.id,context.hero,'lost');

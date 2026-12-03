@@ -1,25 +1,26 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v17.1';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playActTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v19';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation } from './combat-motion.js?v=v20.2';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v19.2';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v20.2';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
-import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
+import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v18.7';
 import { replayView } from './replay-view.js?v=v18';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v18';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v18';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v20.1';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=v18';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v18';
+import { phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v20.1';
 import { abilitiesOnActivate } from './effects-2027.js?v=v18';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v18.7';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v20';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -188,8 +189,8 @@ let combatPresentationTimer;
 let pendingRewardDeal=false;
 let pendingBattleIntro=false;
 let pendingCampfireRest=null;
-let pendingActIntro=null;
-let activeActIntro=null;
+let pendingPhaseIntro=null;
+let activePhaseIntro=null;
 let pendingBattleResult=false;
 let resultTransition=null;
 let boardEventTimer;
@@ -750,8 +751,12 @@ function top() {
         ${toolbarButton('reference','reference','Player Reference')}
       </div>
     </div>
-    ${screen==='run'?`<span class="run-timer" role="timer" aria-label="Elapsed run time" title="Elapsed run time">
-      ${toolbarIcon('clock')}<span class="run-timer-value">${elapsedRunTime()}</span></span>`:''}
+    ${screen==='run'?`<details class="run-clock">
+      <summary class="run-timer" aria-label="Elapsed run time and phase breakdown">
+        ${toolbarIcon('clock')}<span class="run-timer-value" role="timer">${elapsedRunTime()}</span>
+      </summary>
+      <div class="submenu-surface run-clock-menu" aria-label="Time by act and phase" data-clock-times></div>
+    </details>`:''}
   </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt)||turnPresentationPending())}
     ${inRoom()?sharedActionStack():''}</div>`:''}</header>`;
 }
@@ -993,6 +998,7 @@ function scheduleCombatPresentation() {
 
 function presentEvents(previous, reset=false) {
   if (reset) clearPopup();
+  if (state.phase!=='map') pendingMapReveal=null;
   if (state.phase==='rewards'&&!state.reward.locked) {
     const oldRows=previous?.reward?.rows;
     pendingRewardDeal ||= !oldRows || state.reward.rows.some((row,r)=>row.some((pair,c)=>
@@ -1008,9 +1014,11 @@ function presentEvents(previous, reset=false) {
     const before=previous?.combat, after=state.combat;
     if (previous&&state.phase==='map'&&previous.phase!=='map') {
       pendingMapReveal={creating:state.depth===-1,ids:availableNodes(state).map(node=>node.id)};
+      if (['rewards','formation'].includes(previous.phase)) pendingPhaseIntro={phase:'map',titles:['Rewards','Map']};
     }
     if (previous?.phase==='map'&&after&&state.node?.id!==previous.node?.id) {
       pendingMapTravel=captureMapTravel(root,state.node.id);
+      pendingPhaseIntro={phase:'combat',titles:['Map','Combat',encounters[state.node.encounter].name]};
     }
     pendingBattleIntro=Boolean(after&&(!before||previous.node?.id!==state.node?.id||after.motionSerial<before.motionSerial));
     if (pendingBattleIntro && after.campfireHealing) {
@@ -1026,7 +1034,10 @@ function presentEvents(previous, reset=false) {
       if (after.location.hp!==0&&before.location.slot!==after.location.slot) changed.push('target:location');
       unseen.push(...changed.map(anchor=>({mode:'relocate',from:anchor,to:anchor,art:[]})));
     }
-    if (before&&state.phase==='rewards') pendingActIntro={act:runAct(state),snapshot:captureCombatOutro(root,unseen)};
+    if (before&&state.phase==='rewards') {
+      const act=runAct(state);
+      pendingPhaseIntro={phase:'rewards',act,titles:[`Act ${act}`,'Rewards'],snapshot:captureCombatOutro(root,unseen)};
+    }
     pendingBattleResult=Boolean(before&&terminalRun(state)&&root.querySelector('main.battlefield'));
     if (unseen.length) {
       const previousTurn=sameBoard&&unseen.some(event=>event.mode==='turn-banner')
@@ -2439,9 +2450,10 @@ function render(options = {}) {
     root.inert=false;
   }
   const motion=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
-  if (activeActIntro&&(!motion||screen!=='run'||state.phase!=='rewards'||state.reward.locked||runAct(state)!==activeActIntro.act)) {
-    activeActIntro=null;
-    root.removeAttribute('data-act-transition');
+  if (activePhaseIntro&&(!motion||screen!=='run'||state.phase!==activePhaseIntro.phase||
+      state.phase==='rewards'&&(state.reward.locked||runAct(state)!==activePhaseIntro.act))) {
+    activePhaseIntro=null;
+    root.removeAttribute('data-phase-transition');
     root.inert=false;
     stopCombatMotion();
   }
@@ -2542,6 +2554,14 @@ function render(options = {}) {
     for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-focus-btn,.spent-strip-toggle), main select, main input')) control.disabled=true;
   }
   const popupLayer = root.querySelector('[data-event-popup]');
+  const clock=root.querySelector('.run-clock');
+  clock?.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch') clock.open=true;});
+  clock?.addEventListener('pointerleave',event=>{
+    if(event.pointerType!=='touch'&&!clock.matches(':focus-within')) clock.open=false;
+  });
+  clock?.addEventListener('focusout',event=>{
+    if(!clock.contains(event.relatedTarget)&&!clock.matches(':hover')) clock.open=false;
+  });
   syncRunClock();
   if (popupLayer && !panel) popupLayer.innerHTML = popupMarkup();
   if (!panel) paintBoardEvents();
@@ -2567,42 +2587,54 @@ function render(options = {}) {
   const introDelay=travelDelay+(pendingCampfireRest?playCampfireRest(gamePath('/assets/campfire'),pendingCampfireRest,travelDelay):0);
   pendingCampfireRest=null;
   campfireFlipping=false;
+  const phaseIntro=pendingPhaseIntro;
+  pendingPhaseIntro=null;
+  const startPhaseIntro=(intro,delay)=>{
+    activePhaseIntro=intro;
+    root.dataset.phaseTransition=intro.phase;
+    root.inert=true;
+    const {duration,finished}=playPhaseTransition(intro.titles,{...intro,delay});
+    finished.then(()=>{
+      if (activePhaseIntro!==intro) return;
+      activePhaseIntro=null;
+      root.removeAttribute('data-phase-transition');
+      root.inert=false;
+      root.querySelector('.run-nav h1')?.focus({preventScroll:true});
+      if (intro.phase==='map'&&pendingMapReveal) {
+        playMapReveal(root.querySelector('main .map-mat'),pendingMapReveal.creating);
+        pendingMapReveal=null;
+      }
+      if (intro.phase==='rewards') {
+        const board=root.querySelector('.reward-draft');
+        if (board) {
+          playRewardDeal(board,gamePath,320);
+          animateMotion(board,[{translate:'0 16px'},{translate:'0 0'}],{duration:320,easing:'ease-out'});
+        }
+        animateMotion(root.querySelector('.run-act strong'),[{translate:'0 100%',opacity:0},{translate:'0 0',opacity:1}],
+          {duration:280,easing:'ease-out'});
+      }
+    });
+    return duration;
+  };
+  const battleDelay=motion&&phaseIntro?.phase==='combat'?startPhaseIntro(phaseIntro,introDelay):introDelay;
   if (pendingCombatMotion) {
     const {events,before}=pendingCombatMotion;
     pendingCombatMotion=null;
     transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,
-      pendingBattleIntro?introDelay+520:0,paintCombatTurn);
+      pendingBattleIntro?battleDelay+520:0,paintCombatTurn);
   } else syncIntentionPresentation();
   scheduleCombatPresentation();
   if (!popupEvent&&visualQueue.length) advanceVisual();
   if (pendingBattleIntro) {
     pendingBattleIntro=false;
-    playCombatIntro(root,introDelay);
+    playCombatIntro(root,Math.max(introDelay,battleDelay-250));
   }
-  const actIntro=pendingActIntro;
   const deal=pendingRewardDeal;
-  pendingActIntro=null;
   pendingRewardDeal=false;
-  if (actIntro&&motion&&root.querySelector('.reward-draft')) {
-    activeActIntro=actIntro;
-    root.setAttribute('data-act-transition','');
-    root.inert=true;
+  if (motion&&phaseIntro&&phaseIntro.phase!=='combat') {
     const delay=Math.max(transitionDelay,combatPlaybackRemaining()/motionTime(1));
-    playActTransition(actIntro.act,actIntro.snapshot,delay).then(()=>{
-      if (activeActIntro!==actIntro) return;
-      activeActIntro=null;
-      root.removeAttribute('data-act-transition');
-      root.inert=false;
-      root.querySelector('.run-nav h1')?.focus({preventScroll:true});
-      const board=root.querySelector('.reward-draft');
-      if (board) {
-        playRewardDeal(board,gamePath,320);
-        animateMotion(board,[{translate:'0 16px'},{translate:'0 0'}],{duration:320,easing:'ease-out'});
-      }
-      animateMotion(root.querySelector('.run-act strong'),[{translate:'0 100%',opacity:0},{translate:'0 0',opacity:1}],
-        {duration:280,easing:'ease-out'});
-    });
-  } else if (motion&&!activeActIntro) {
+    startPhaseIntro(phaseIntro,delay);
+  } else if (motion&&!activePhaseIntro) {
     const board=deal&&root.querySelector('.reward-draft');
     if (board) playRewardDeal(board,gamePath,transitionDelay);
     const nav=root.querySelector('.run-nav');
@@ -2655,7 +2687,7 @@ function render(options = {}) {
     map.scrollTop = position?.[0] ?? map.firstElementChild.offsetHeight*Number(map.dataset.mapFocus)-map.clientHeight/2;
     map.scrollLeft = position?.[1] ?? (map.scrollWidth-map.clientWidth)/2;
   }
-  if (pendingMapReveal) {
+  if (pendingMapReveal&&!activePhaseIntro) {
     playMapReveal(root.querySelector('main .map-mat'),pendingMapReveal.creating);
     pendingMapReveal=null;
   }
@@ -2790,16 +2822,34 @@ function pauseRunClock() {
 function syncRunClock() {
   clearInterval(runTimer);
   const timer = root.querySelector('.run-timer-value');
+  const submenu=root.querySelector('[data-clock-times]');
+  const update=()=>{
+    const elapsed=runClockMilliseconds();
+    timer.textContent=formatRunClock(elapsed);
+    const rows=phaseTimeRows(summarizePhaseTiming(state,elapsed)?.phaseTimes);
+    submenu.innerHTML=rows.length?`<table><thead><tr><th scope="col">Act</th>${Object.values(phaseTimeLabels).map(label=>
+      `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(([act,times])=>`<tr>
+      <th scope="row">${actNumerals[act-1]}</th>${Object.keys(phaseTimeLabels).map(step=>
+        `<td>${times[step]===undefined?'—':formatRunClock(times[step])}</td>`).join('')}</tr>`).join('')}</tbody></table>`:
+      '<p>Phase timing is unavailable for this run.</p>';
+  };
   if (timer && state.finishedAt==null && document.visibilityState==='visible' && document.hasFocus()) {
     runClockStarted ??= performance.now();
-    runTimer=setInterval(()=>{timer.textContent=elapsedRunTime();},1000);
+    runTimer=setInterval(update,1000);
   } else if (pauseRunClock()) persist();
-  if (timer) timer.textContent=elapsedRunTime();
+  if (timer) update();
 }
 
-function elapsedRunTime() {
+function runClockMilliseconds() {
+  if (inRoom()&&state.startedAt) return Math.max(0,(state.finishedAt??Date.now())-state.startedAt);
   const openTime = runClockStarted===null ? 0 : performance.now()-runClockStarted;
-  const elapsed = Math.floor((state.elapsedMs+openTime)/1000);
+  return state.elapsedMs+openTime;
+}
+
+function elapsedRunTime() { return formatRunClock(runClockMilliseconds()); }
+
+function formatRunClock(milliseconds) {
+  const elapsed = Math.floor(milliseconds/1000);
   const hours = Math.floor(elapsed/3600);
   const minutes = String(Math.floor(elapsed/60)%60).padStart(2,'0');
   const seconds = String(elapsed%60).padStart(2,'0');
@@ -3929,6 +3979,7 @@ function undo() {
   localVotes={ready:[],travel:null};
   localEndChoice=null;
   state.elapsedMs = elapsedMs;
+  trackPhaseTiming(previous,state);
   recordDecision(previous,state,{type:'undo'},activeHero);
   clearPopup();
   selectedTask = null;
@@ -4222,7 +4273,8 @@ root.addEventListener('click', event => {
       Object.assign(debugView,{hero:0,zone:'deck',target:'hero',filter:''});
       activeHero = 0; selectedTask = null; selectedCard = null;
       pendingRewardDeal=true;
-      pendingActIntro={act:runAct(state)};
+      const actNumber=runAct(state);
+      pendingPhaseIntro={phase:'rewards',act:actNumber,titles:[`Act ${actNumber}`,'Rewards']};
       screen = 'run'; persist(); return render({focusHeading:true});
     }
     if (act === 'active') {
@@ -4443,7 +4495,9 @@ root.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('keydown',event=>{
-  if (event.isComposing || event.defaultPrevented || resultTransition || activeActIntro) return;
+  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro) return;
+  const clock=event.target.closest('.run-clock[open]');
+  if (clock&&event.key==='Escape') { event.preventDefault(); clock.open=false; return; }
   const preview=root.querySelector('#card-preview:popover-open');
   if (preview) {
     if (event.key==='Escape') {
@@ -4910,7 +4964,8 @@ function receiveRoom(snapshot,{force=false}={}) {
   state=room.run;
   if (first&&screen==='setup'&&state.phase==='rewards') {
     pendingRewardDeal=true;
-    pendingActIntro={act:runAct(state)};
+    const act=runAct(state);
+    pendingPhaseIntro={phase:'rewards',act,titles:[`Act ${act}`,'Rewards']};
   }
   state.elapsedMs=previous?.elapsedMs??(Number(sessionStorage.getItem(onlineClockKey(room)))||0);
   activeHero=room.seat;

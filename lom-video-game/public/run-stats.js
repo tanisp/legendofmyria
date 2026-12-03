@@ -1,5 +1,6 @@
 export function freshRunStats() {
-  return {schema:2, deckChanges:[], assisted:false, decks:[], drafts:[], virtues:[], fights:[], campfires:[]};
+  return {schema:3, deckChanges:[], assisted:false, decks:[], drafts:[], virtues:[], fights:[], campfires:[],
+    phaseTiming:{startMs:0,entries:[]}};
 }
 
 export function deckStats(hero) {
@@ -12,6 +13,45 @@ const fight = state => {
   const current=data(state)?.fights.at(-1);
   return current?.result==='ongoing'?current:null;
 };
+const playablePhase = run => ['rewards','formation','map','combat'].includes(run.phase);
+const phaseStep = run => run.phase==='rewards'?(run.reward?.locked?'virtues':'draft'):run.phase;
+export const phaseTimeLabels = {rewards:'Rewards',map:'Map',combat:'Combat'};
+
+export function phaseTimeRows(entries) {
+  const acts=new Map();
+  for (const {act,phase,durationMs} of entries??[]) {
+    const column=phase==='formation'?'rewards':phase;
+    if (!acts.has(act)) acts.set(act,{});
+    const row=acts.get(act);
+    row[column]=(row[column]??0)+durationMs;
+  }
+  return [...acts].sort(([a],[b])=>a-b);
+}
+
+function phaseEntry(run,startMs,endMs) {
+  const act=Math.max(1,Math.min(4,run.depth+(run.phase==='combat'?1:2)));
+  return {phase:run.phase,step:phaseStep(run),act,durationMs:Math.max(0,endMs-startMs)};
+}
+
+export function trackPhaseTiming(previous,next) {
+  if (!data(next)||!Number.isFinite(next.elapsedMs)) return;
+  const timing=data(previous)?.phaseTiming??{startMs:previous.elapsedMs??next.elapsedMs,entries:[],partial:true};
+  if (previous.phase===next.phase&&previous.depth===next.depth&&phaseStep(previous)===phaseStep(next)) {
+    data(next).phaseTiming=timing;
+    return;
+  }
+  const entries=playablePhase(previous)?[...timing.entries,phaseEntry(previous,timing.startMs,next.elapsedMs)]:timing.entries;
+  data(next).phaseTiming={...timing,startMs:next.elapsedMs,entries};
+}
+
+export function summarizePhaseTiming(run,elapsedMs=run.elapsedMs) {
+  const timing=run.phaseTiming??data(run)?.phaseTiming;
+  if (!timing||!Number.isFinite(elapsedMs)) return;
+  return {phaseTimes:playablePhase(run)?[...timing.entries,phaseEntry(run,timing.startMs,elapsedMs)]:timing.entries,
+    phaseTimesPartial:Boolean(timing.partial)};
+}
+
+const freshDamage = () => ({attack:0,true:0,token:0});
 
 export function openDraftStats(state) {
   if (!data(state)) return;
@@ -59,8 +99,10 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,kills:0})),
-    cards:[], relics:[], enemies:{}, sources:[], damageDealt:0, tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, biggestHit:null, actions:{}
+    party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,kills:0,
+      damageByType:freshDamage(),tokenDamage:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},actionTotals:{}})),
+    cards:[], relics:[], enemies:{}, sources:[], damageDealt:0, damageByType:freshDamage(), tokenDamage:{},
+    tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, biggestHit:null, actions:{}, actionTotals:{}
   });
 }
 
@@ -88,25 +130,40 @@ export function recordUse(state,type,id,seat,field,amount=1) {
   row[field]=(row[field]??0)+amount;
 }
 
-export function recordHealing(state,seat,amount) {
+export function recordHealing(state,seat,amount,performer=seat) {
   const hero=fight(state)?.party[seat];
   if (hero) hero.healed+=amount;
+  recordActionValue(state,'Heal',amount,performer);
 }
 
-export function recordToken(state,actor,id,amount,applied) {
-  const current=fight(state);
-  if (!current||!state.combat||amount<=0) return;
-  const field=state.combat.heroes.includes(actor)?'tokenGains':applied?'tokensApplied':null;
-  if (!field||!current[field]) return;
-  const counts=current[field];
+function addCount(row,field,id,amount) {
+  if (!row) return;
+  const counts=row[field]??={};
   counts[id]=(counts[id]??0)+amount;
 }
 
-export function recordConsumed(state,actor,id,consumed=false) {
+export function recordToken(state,actor,id,amount,applied,source) {
   const current=fight(state);
-  if (!current?.tokensConsumed||!(consumed||state.combat?.heroes.includes(actor))) return;
-  const counts=current.tokensConsumed;
-  counts[id]=(counts[id]??0)+1;
+  if (!current||!state.combat||amount<=0) return;
+  const recipient=state.combat.heroes.indexOf(actor);
+  if (recipient>=0) {
+    addCount(current,'tokenGains',id,amount);
+    addCount(current.party[recipient],'tokenGains',id,amount);
+    if (!['enemy','location'].includes(source?.type)) recordActionValue(state,'Gain Token',amount,recipient);
+  } else if (applied) {
+    addCount(current,'tokensApplied',id,amount);
+    addCount(current.party[source?.seat],'tokensApplied',id,amount);
+    recordActionValue(state,'Apply Token',amount,source?.seat);
+  }
+}
+
+export function recordConsumed(state,actor,id,consumed=false,performer) {
+  const current=fight(state);
+  const seat=performer??state.combat?.heroes.indexOf(actor);
+  if (!current?.tokensConsumed||!(consumed||seat>=0)) return;
+  addCount(current,'tokensConsumed',id,1);
+  addCount(current.party[seat],'tokensConsumed',id,1);
+  recordActionValue(state,'Consume Token',1,seat);
 }
 
 export function recordAction(state,name,amount=1) {
@@ -115,6 +172,27 @@ export function recordAction(state,name,amount=1) {
     const actions=current.actions;
     actions[name]=(actions[name]??0)+amount;
   }
+}
+
+export function recordActionValue(state,name,value,seat,count=1) {
+  const current=fight(state);
+  if (!current||(!count&&!value)) return;
+  for (const scope of [current,current.party[seat]]) {
+    if (!scope) continue;
+    const row=(scope.actionTotals??={})[name]??={count:0,value:0};
+    row.count+=count;
+    row.value+=value;
+  }
+}
+
+export function recordTokenImpact(state,target,token,value,prevented=false,performer) {
+  const current=fight(state);
+  if (!current||!(value>0)) return;
+  const hero=state.party.includes(target);
+  const key=prevented?(hero?'preventedForHeroes':'preventedForEnemies'):(hero?'taken':'dealt');
+  const row=(current.tokenDamage??={})[token]??={};
+  row[key]=(row[key]??0)+value;
+  if (key==='dealt') addCount(current.party[performer],'tokenDamage',token,value);
 }
 
 export function recordHit(state,amount,source,target) {
@@ -131,9 +209,10 @@ export function recordDeckChange(state,seat,id,source) {
   if (detail) (detail.deckChanges??=[]).push({seat,id,source,encounter:state.node.encounter});
 }
 
-export function recordDamage(state,target,amount,source,defeated=false) {
+export function recordDamage(state,target,amount,source,defeated=false,{attack=false,token,tokenBonus=0}={}) {
   const current=fight(state);
   if (!current||!amount) return;
+  if (token) recordTokenImpact(state,target,token,amount,false,source?.seat);
   const seat=state.party.indexOf(target);
   if (seat!==-1) {
     current.party[seat].damage+=amount;
@@ -146,6 +225,11 @@ export function recordDamage(state,target,amount,source,defeated=false) {
   if (seat===-1&&current.damageDealt!==undefined&&['cards','relics','status','hero'].includes(source?.type)) {
     current.damageDealt+=amount;
     const hero=current.party[source.seat];
+    for (const scope of [current,hero]) if (scope?.damageByType) {
+      const kind=token?'token':attack?'attack':'true';
+      scope.damageByType[kind]+=amount-tokenBonus;
+      scope.damageByType.token+=tokenBonus;
+    }
     if (hero?.damageDealt!==undefined) {
       hero.damageDealt+=amount;
       if (defeated&&target.kind) hero.kills++;
