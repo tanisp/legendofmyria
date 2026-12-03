@@ -388,6 +388,22 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const undone=await devRoom(developer,'action',{command:{type:'undo'}});
     assert.equal(undone.undoAvailable,false);
     assert.equal(undone.run.log[0],'Opened the opening draft.');
+    const back={type:'debug',hero:1,action:'previous-phase'};
+    assert.equal(undone.previousPhaseAvailable,false);
+    const advanced=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'next-phase'}});
+    assert.equal(advanced.run.phase,'map');
+    assert.equal(advanced.previousPhaseAvailable,true);
+    await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'next-phase'}});
+    const guestView=(await guest(devPath)).room;
+    assert.equal(guestView.previousPhaseAvailable,false);
+    await guest(devPath+'/action',{revision:guestView.revision,command:back},403);
+    const restoredMap=await devRoom(developer,'action',{command:back});
+    assert.equal(restoredMap.run.phase,'map');
+    assert.deepEqual(restoredMap.run.party,advanced.run.party);
+    const rewards=await devRoom(developer,'action',{command:back});
+    assert.equal(rewards.run.phase,'rewards');
+    assert.deepEqual(rewards.run.reward,undone.run.reward);
+    assert.equal(rewards.previousPhaseAvailable,false);
     await devRoom(developer,'action',{
       command:{type:'debug',hero:1,action:'jump-encounter',encounter:'theheartofcorruption'}
     });

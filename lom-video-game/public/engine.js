@@ -1658,7 +1658,17 @@ export function readinessVote(votes, command, seat) {
   return {travel,ready:ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat]};
 }
 
-export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment}={}) {
+export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint}={}) {
+  if (command.type==='debug'&&command.action==='previous-phase') {
+    require(allowDebug,'Debug commands require developer access.');
+    require(phaseCheckpoint,'There is no previous phase to restore.');
+    const restored=structuredClone(phaseCheckpoint);
+    restoreBattleState(restored);
+    restored.revision=previous.revision+1;
+    restored.elapsedMs=elapsedMs??previous.elapsedMs;
+    if (restored.stats?.detail) restored.stats.detail.assisted=true;
+    return restored;
+  }
   if (command.type==='cancel-card') {
     require(previous.phase==='combat'&&previous.combat.prompt?.cancelable&&previous.cardCheckpoint,'No unfinished card action to cancel.');
     const restored=structuredClone(previous.cardCheckpoint);

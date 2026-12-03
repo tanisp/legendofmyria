@@ -107,7 +107,7 @@ function jumpControl(state, escape) {
     ${submit('Start encounter')}`);
 }
 
-function runProgress(state, nextNodes, escape) {
+function runProgress(state, nextNodes, escape, canGoBack) {
   let actions = '';
   if (state.phase==='rewards') {
     actions = `<div class="debug-row-actions">${form('reroll-rewards',submit('Reroll Rewards',null,state.reward.locked))}
@@ -126,10 +126,11 @@ function runProgress(state, nextNodes, escape) {
       ${form('lose',submit('Lose combat'))}
     </div><p class="sub">Win combat and Next phase skip remaining enemy effects. Kill applies defeat effects.</p>`;
   }
-  return `<section class="debug-block debug-progress"><h3>Run progress</h3>${jumpControl(state,escape)}${actions}</section>`;
+  return `<section class="debug-block debug-progress"><h3>Run progress</h3>
+    ${form('previous-phase',submit('Previous Phase',null,!canGoBack))}${jumpControl(state,escape)}${actions}</section>`;
 }
 
-export function debugPanel(state,view,escape,button,error,nextNodes) {
+export function debugPanel(state,view,escape,button,error,nextNodes,canGoBack) {
   return `<div class="debug-toolbar">
     <label>Hero <select data-debug-field="hero">${state.party.map((hero,index)=>option(index,heroes[hero.id].name,view.hero,escape)).join('')}</select></label>
     <div class="debug-tabs" aria-label="Debug views">
@@ -137,6 +138,6 @@ export function debugPanel(state,view,escape,button,error,nextNodes) {
       ${button('Battlefield','debug-tab',{value:'battlefield',pressed:view.tab==='battlefield'})}
     </div>
   </div>${error?`<p class="debug-error" role="alert">${escape(error)}</p>`:''}
-  ${runProgress(state,nextNodes,escape)}
+  ${runProgress(state,nextNodes,escape,canGoBack)}
   ${view.tab==='piles'?piles(state,view,escape):battlefield(state,view,escape)}`;
 }

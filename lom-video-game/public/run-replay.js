@@ -96,7 +96,7 @@ function describeDecision(state,command,seat) {
     case 'ready': return owned(command.ready?'Readied':'Unreadied');
     case 'hallway': return owned('Spent Move on Neverending Hallway');
     case 'undo': return {title:'Undid the previous action'};
-    case 'debug': return {title:'Debug · '+command.action};
+    case 'debug': return {title:command.action==='previous-phase'?'Debug · Restored previous phase':'Debug · '+command.action};
     default: return {title:command.type};
   }
 }

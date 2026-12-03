@@ -233,20 +233,31 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 .party-member { display:flex; flex:none; gap:.2rem; border-radius:6px; }
 .party-member.party-ready { outline:2px solid #8ee3a5; outline-offset:-1px; }
 .party-pill .ready-label { color:#a8efb9; font-weight:800; }
+.party-combat-member {
+  gap:0; border:1px solid color-mix(in srgb,var(--party-hero-color) 35%,#545a65);
+  background:color-mix(in srgb,var(--party-hero-color) 19%,#2b303a);
+}
+.party-combat-member:has(.party-pill[aria-pressed=true]) {
+  border-color:color-mix(in srgb,var(--party-hero-color) 58%,#545a65);
+  background:color-mix(in srgb,var(--party-hero-color) 38%,#383c46);
+}
+.top .party-combat-member .party-pill { border:0; background:transparent; box-shadow:none; }
+.party-combat-member .party-pill[aria-pressed=true] { color:color-mix(in srgb,var(--party-hero-color) 58%,white); }
 .party-counts {
-  display:flex; align-items:center; gap:.18rem; padding:0; border:0; border-radius:5px;
+  display:flex; align-items:center; gap:.4rem; padding:0 .35rem 0 .2rem; border:0; border-radius:0 5px 5px 0;
   background:transparent; color:var(--ink); font-size:.72rem; line-height:1;
   white-space:nowrap; cursor:pointer;
 }
 .party-counts span {
-  display:inline-flex; align-items:center; justify-content:space-between; gap:.25rem;
-  min-width:2rem; min-height:25px; padding:.16rem .25rem; border:1px solid; border-radius:5px;
+  display:inline-flex; align-items:center; gap:.2rem;
 }
 .party-counts img { width:.85rem; height:1rem; object-fit:contain; }
 .party-counts b { font-variant-numeric:tabular-nums; }
-.party-counts .party-hand-count { background:#33363b; border-color:#6d737d; }
-.party-counts .party-energy-count { background:#263c2b; border-color:#7da478; color:#eeffeb; }
-.party-counts:is(:hover,[aria-expanded=true]) span { filter:brightness(1.2); }
+.party-counts .party-hand-count { color:#e0e2e6; }
+.party-counts .party-energy-count { color:#b7edac; }
+.top .party-combat-member .party-pill:hover:not(:disabled),
+.party-counts:is(:hover,[aria-expanded=true]) { background:#ffffff12; }
+.party-combat-member :is(.party-pill,.party-counts):focus-visible { outline-offset:-2px; }
 #party-preview {
   position:fixed; inset:auto; margin:0; max-width:none; width:min(30rem,calc(100vw - 16px));
   overflow:auto; overscroll-behavior:contain; padding:.6rem;

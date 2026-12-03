@@ -15,6 +15,8 @@ const guestCookie = 'myria_guest';
 const stackDelayMs = 600;
 const sessionLife = 30 * 24 * 60 * 60 * 1000;
 const terminal = new Set(['victory','defeat']);
+const previousPhase = room => room.phaseHistory?.at(-1)??
+  (!room.phaseHistory&&room.previous?.phase!==room.run?.phase?room.previous:undefined);
 const globalActions = new Set(['reveal-map','campfire']);
 const easeType='tidecaller-ease';
 const seatActions = new Set(['pick','reveal-add','resolve-reward','formation-move','play','move','activate','activate-energy','enhancement','downgrade','lose-relic','hallway',easeType]);
@@ -499,7 +501,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
           forecast:stackCardForecast(room.run,job.seat,job.input,job.answers,job.payment),
           ...(job.seat===seat&&job.input.type==='play'?{cardKey:job.input.key}:{})
         }))}:null,
-        resolvingEffect:resolvingAction(room,true),actionNotice:room.actionNotices?.[seat],undoAvailable:developer&&Boolean(room.previous),teammateViews:teammateViews(room.run,seat,room.actionQueue),
+        resolvingEffect:resolvingAction(room,true),actionNotice:room.actionNotices?.[seat],undoAvailable:developer&&Boolean(room.previous),
+        previousPhaseAvailable:developer&&Boolean(previousPhase(room)),phaseRewindRevision:room.phaseRewindRevision,
+        teammateViews:teammateViews(room.run,seat,room.actionQueue),
         players:room.seats.map(player=>{
           const {user:owner,username,...visible}=player;
           const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?
@@ -542,6 +546,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     for (const room of rooms) {
       room.run=null;
       delete room.previous;
+      delete room.phaseHistory;
       room.closedAt??=Date.now();
       room.revision++;
     }
@@ -567,6 +572,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     restoreBattleState(state);
     const {type}=input;
     const admin=type==='debug'||type==='undo';
+    const rewinding=type==='debug'&&input.action==='previous-phase';
     if (admin) check(developer,403,'Developer access is required.');
     if (globalActions.has(type)) check(seat===0,403,'The room host advances the party.');
     const owners=state.combat?.contexts;
@@ -597,16 +603,24 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(admin||seatActions.has(type)||globalActions.has(type)||['choose-effect','cancel-card'].includes(type),400,'Unknown game action.');
       if (combat&&seatActions.has(type)) check(!ready.includes(seat),409,'Unready your hero before acting.');
       const command=admin?input:ownedCommand(state,seat,input);
-      next=independent??dispatch(state,command,{allowDebug:developer,elapsedMs,payment});
+      next=independent??dispatch(state,command,{allowDebug:developer,elapsedMs,payment,
+        phaseCheckpoint:rewinding?previousPhase(room):undefined});
     }
     if (next!==state) {
       if (admin||type==='formation-move'||type==='campfire'||next.phase!==state.phase||next.combat?.round!==state.combat?.round) { ready=[]; travel=null; }
       else if (type==='pick') ready=unchangedRewardVotes(ready,state,next);
       else if (!isProceed(input)&&!promptActions.has(type)) ready=ready.filter(index=>index!==seat);
-      if (type==='undo') room.previous=null;
+      if (rewinding || type==='undo') {
+        if (rewinding) (room.phaseHistory??=[]).pop();
+        else while (room.phaseHistory?.at(-1)?.revision>=next.revision) room.phaseHistory.pop();
+        room.previous=null;
+      }
       else {
         const {replay,...gameplay}=state;
+        const olderPhase=previousPhase(room);
+        room.phaseHistory??=olderPhase?[olderPhase]:[];
         room.previous=structuredClone(gameplay);
+        if (next.phase!==state.phase) room.phaseHistory=room.phaseHistory.slice(-39).concat(room.previous);
       }
       if (terminal.has(next.phase)&&!next.finishedAt) next.finishedAt=Date.now();
       recordDecision(state,next,input,seat,{ready});
@@ -752,7 +766,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       return;
     }
     if (input.type==='undo'||input.type==='debug') {
-      for (const snapshot of [state,room.previous]) {
+      check(developer,403,'Developer access is required.');
+      for (const snapshot of new Set([state,room.previous,previousPhase(room)])) {
         for (const payment of Object.values(snapshot?.combat?.heldCardPayments??{})) refundCardPayment(snapshot,payment);
       }
     }
@@ -761,6 +776,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
       room.actionQueue=[];
       delete room.selectionPlans;
       delete room.resolvingAction;
+      if (input.action==='previous-phase') {
+        room.phaseRewindRevision=room.revision+1;
+        delete room.ping;
+        delete room.actionNotices;
+      }
       return;
     }
     drainStack(room);
