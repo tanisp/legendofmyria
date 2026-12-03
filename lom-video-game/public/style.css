@@ -243,7 +243,10 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 #party-preview {
   position:fixed; inset:auto; margin:0; max-width:none; width:min(30rem,calc(100vw - 16px));
   overflow:auto; overscroll-behavior:contain; padding:.6rem;
-  color:var(--ink); background:var(--surface-dark); border:1px solid var(--control-edge); border-radius:8px;
+  color:var(--ink);
+}
+.submenu-surface {
+  background:var(--surface-dark); border:1px solid var(--control-edge); border-radius:8px;
   box-shadow:0 6px 24px #0009;
 }
 .party-preview-head { display:flex; justify-content:space-between; align-items:start; gap:.35rem; }
@@ -347,6 +350,9 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 dialog { color:var(--ink); width:min(600px,calc(100% - 1.2rem)); max-height:85svh; border:1px solid var(--control-edge); border-radius:10px; background:var(--panel); padding:1.1rem; }
 dialog::backdrop { background:#080a10b3; }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .65rem; }
+.submenu-surface > .dialog-head { gap:.4rem; padding-bottom:.55rem; border-bottom:1px solid var(--line); }
+.submenu-surface > .setting:first-of-type,
+.submenu-surface .large-dialog-body > :is(.patch-entry:not(.patch-major),.adventure-log-section):first-child { border-top:0; }
 .setting { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem .2rem; border-top: 1px solid var(--line); }
 .preview-size-setting { display:flex; align-items:center; gap:.45rem; }
 .preview-size-setting input { width:clamp(70px,22vw,155px); accent-color:var(--primary); }
@@ -385,7 +391,7 @@ dialog::backdrop { background:#080a10b3; }
 .deck-group h4 span { margin-inline-start:.2rem; color:var(--gold); }
 .deck-grid { --cards-per-row:10; display:grid; grid-template-columns:repeat(auto-fill,minmax(max(clamp(var(--card-min-width),10vw,130px),calc((100% - (var(--cards-per-row) - 1) * .4rem) / var(--cards-per-row))),1fr)); gap:.4rem; padding:2px; }
 .deck-grid:is([data-pile=draw],[data-pile=energyDeck],[data-pile=shared]) { --cards-per-row:8; }
-.shared-deck-panel .deck-switch { position:sticky; z-index:1; top:0; padding:.25rem 0; background:var(--panel); }
+.shared-deck-panel .deck-switch { position:sticky; z-index:1; top:0; padding:.25rem 0; background:var(--surface-dark); }
 .shared-deck-panel .pile-gallery { margin-top:.3rem; }
 .deck-grid .art-button { width:100%; aspect-ratio:2/3; grid-template-rows:minmax(0,1fr); }
 #card-preview {
@@ -429,7 +435,7 @@ dialog::backdrop { background:#080a10b3; }
 }
 .adventure-log-dock {
   display:flex; flex-direction:column; min-height:0; min-width:0;
-  background:var(--panel); border-inline-start:1px solid var(--line);
+  background:var(--surface-dark); border-inline-start:1px solid var(--control-edge);
 }
 .log-dock-head {
   flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
@@ -1928,7 +1934,7 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
 .reference-panel { width:min(980px,calc(100% - 1rem)); }
 .reference-jumps {
   display:flex; flex-wrap:wrap; position:sticky; top:0; z-index:1; gap:.2rem .4rem;
-  padding:.3rem 0 .5rem; border-bottom:1px solid var(--line); background:var(--panel);
+  padding:.3rem 0 .5rem; border-bottom:1px solid var(--line); background:var(--surface-dark);
 }
 .reference-jumps .btn { padding:.25rem .5rem; min-height:32px; font-size:.82rem; }
 .reference-section { padding:.65rem 0 .85rem; border-bottom:1px solid var(--line); }

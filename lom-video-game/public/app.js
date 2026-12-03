@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.4';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v18.5';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v18';
 import { parseSeed } from './seed.js';
@@ -1700,7 +1700,7 @@ function battlefield() {
                 `<span class="pile-icon pile-glyph ${id}" aria-hidden="true">${pile.glyph}</span>`}
               ${pile.label} · ${readOnly?teammate?.piles?.[id]??'—':pileEntries(actor,id).length}</button>`).join('')}
             <button type="button" class="btn pile-preview-trigger in-play-preview-trigger" data-act="in-play-preview" data-party-hero="${handIndex}"
-              data-preview-pile="played" aria-expanded="false" aria-controls="party-preview">${toolbarIcon('decks')} In Play · ${actor.played.length}</button>
+              data-preview-pile="played" aria-expanded="false" aria-controls="party-preview">${toolbarIcon('decks')} In-Play · ${actor.played.length}</button>
             ${readOnly?`<span class="energy-count" role="img" aria-label="${energyLabel}">${energyMeter}</span>`:button(energyMeter,'activate-energy',{
               css:'energy-count',label:`Activate ready Energy without activation effects. ${energyLabel}`,
               nativeTitle:`${energyLabel}. Click to activate all ready Energy without activation effects.`,disabled:batchDisabled
@@ -1712,7 +1712,7 @@ function battlefield() {
             `${online.room.queuedActions} queued`:`${heroes[state.party[battle.waitingFor].id].name} is choosing`}</span>`:''}
           ${state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move?
             button('Spend Move','hallway',{disabled:actionsBlocked,label:`Spend 1 Move to make ${location.name} lose 3 HP`,nativeTitle:'Spend 1 Move to remove 3 HP'}):''}
-          ${!readOnly?proceedButton(`End Hero Turn <kbd>${escape(settings.proceedKey)}</kbd>`,'end',
+          ${!readOnly?proceedButton('End Hero Turn','end',
             {type:'end'},actionsBlocked||Boolean(online.room?.readyQueued)):''}
         </div>
       </div>
@@ -2261,7 +2261,8 @@ function dialog() {
     title = 'Replace the saved adventure?';
     body = `<p>Starting another run replaces your current save after party setup.</p>${button('Continue to Setup','new-confirm',{css:'primary',proceed:true})}`;
   }
-  return `<dialog id="panel" class="${panelClass}"${panelStyle} aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
+  const topBarMenu=['patch-notes','settings','reference','deck','shared-deck','map-view','log','debug'].includes(panel);
+  return `<dialog id="panel" class="${panelClass}${topBarMenu?' submenu-surface':''}"${panelStyle} aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
     ${panelActions}${button('Close','close',{css:'quiet'})}</div></div>
     ${panelClass?`<div class="large-dialog-body">${body}</div>`:body}</dialog>`;
 }
@@ -2449,7 +2450,7 @@ function render(options = {}) {
     ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div><div data-board-events aria-hidden="true"></div>':''}${dialog()}
-    ${screen==='run'?'<section id="party-preview" popover="manual" aria-labelledby="party-preview-title"></section>':''}
+    ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}
     <div id="card-preview" popover="manual" role="dialog" aria-label="Inspect card"><img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span></div>`;
   const dockBody=root.querySelector('.log-dock-body');
   if (dockBody) dockBody.scrollTop=logDockScroll;
