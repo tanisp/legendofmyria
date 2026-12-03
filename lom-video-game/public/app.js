@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.9';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.10';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -420,6 +420,32 @@ function menuExpander(id,label,content,primary=false) {
   const expanded=menuSection===id, target=`menu-${id}-options`;
   return `${button(label,'menu-expand',{value:id,css:primary?'menu-action primary':'menu-action',expanded,controls:target})}
     <div id="${target}" class="submenu-surface menu-dropdown" ${expanded?'':'hidden'}>${expanded?content():''}</div>`;
+}
+
+function otherMenuButtons(expander) {
+  return [...root.querySelectorAll('.main-menu :is(.title-actions > button,.menu-tools > button,.title-toolbar > button)')]
+    .filter(control=>control!==expander);
+}
+
+function fadeMenuButtonsOut(expander,duration) {
+  const overlay=document.createElement('div');
+  overlay.className='main-menu menu-button-overlay';
+  overlay.inert=true;
+  overlay.setAttribute('aria-hidden','true');
+  const toolbar=document.createElement('div'), actions=document.createElement('div');
+  toolbar.className='title-toolbar';
+  actions.className='title-actions';
+  overlay.append(toolbar,actions);
+  for (const control of otherMenuButtons(expander)) {
+    const {top,left,width,height}=control.getBoundingClientRect();
+    const copy=control.cloneNode(true);
+    copy.removeAttribute('data-act');
+    Object.assign(copy.style,{position:'absolute',top:`${top}px`,left:`${left}px`,width:`${width}px`,height:`${height}px`});
+    (control.closest('.title-toolbar')?toolbar:actions).append(copy);
+  }
+  document.body.append(overlay);
+  const fade=animateMotion(overlay,[{opacity:1},{opacity:0}],{duration,fill:'both',easing:'ease-out'});
+  fade.finished.then(()=>overlay.remove(),()=>overlay.remove());
 }
 
 function replaceAdventurePrompt() {
@@ -4281,8 +4307,12 @@ root.addEventListener('click', event => {
     }
     if (act==='menu-expand') {
       const previous=control.getBoundingClientRect();
+      const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const opening=menuSection!==val, fadeDuration=220;
+      document.querySelector('.menu-button-overlay')?.remove();
+      if (motion&&opening) fadeMenuButtonsOut(control,fadeDuration);
       replaceAdventurePending=false;
-      menuSection=menuSection===val?null:val;
+      menuSection=opening?val:null;
       if (menuSection==='start') {
         setup=[];
         adventureMode=offlineDownload?'offline':null;
@@ -4293,14 +4323,21 @@ root.addEventListener('click', event => {
       render();
       const expander=root.querySelector(`[data-act="menu-expand"][data-val="${val}"]`);
       expander?.focus({preventScroll:true});
-      if (expander&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (expander&&motion) {
         const position=expander.getBoundingClientRect();
         const offset=previous.top-position.top;
         const travel=Math.abs(offset)>1?310:0;
-        if (travel) animateMotion(expander,[{translate:`0 ${offset}px`},{translate:'0 0'}],
+        if (travel) animateMotion(expander,[{translate:`0 ${offset}px`,zIndex:3},{translate:'0 0',zIndex:3}],
           {duration:travel,easing:'cubic-bezier(.2,.7,.25,1)'});
-        if (menuSection) animateMotion(root.querySelector('#'+expander.getAttribute('aria-controls')),
-          [{opacity:0},{opacity:1}],{duration:180,delay:travel,fill:'both',easing:'ease-out'});
+        const fadeIn=[{opacity:0},{opacity:1}];
+        if (opening) {
+          animateMotion(root.querySelector('#'+expander.getAttribute('aria-controls')),fadeIn,
+            {duration:180,delay:Math.max(travel,fadeDuration),fill:'both',easing:'ease-out'});
+        } else for (const button of otherMenuButtons(expander)) {
+          button.inert=true;
+          const fade=animateMotion(button,fadeIn,{duration:fadeDuration,delay:travel,fill:'backwards',easing:'ease-out'});
+          fade.finished.then(()=>{button.inert=false;},()=>{button.inert=false;});
+        }
       }
       return;
     }
