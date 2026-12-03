@@ -2343,6 +2343,35 @@ test('conditional glows recognize Power costs and eligible targets without spend
   assert.equal(ready('SH13'),true);
   assert.equal(ready('SH01',true),true);
   assert.equal(ready('TC14'),true);
+  assert.equal(ready('PF18'),true);
+  near.dead=true;
+  assert.equal(ready('SH13'),false);
+  assert.equal(ready('SH01',true),false);
+  assert.equal(ready('PF18'),false);
+});
+
+test('Light of War glows only while Power or a living marked target is available',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const foe=state.combat.enemies[0];
+  const entry={id:'LB02',key:state.nextKey++};
+  function check(expected) {
+    assert.equal(cardConditionReady(state,0,entry),expected);
+    assert.equal(cardConditionReady(state,0,entry,true),expected);
+  }
+  check(false);
+  actor.tokens.power=1;
+  check(true);
+  actor.tokens.power=0;
+  foe.slot=4;
+  foe.tokens.mark=1;
+  check(true);
+  foe.hp=0;
+  check(false);
+  state.combat.location.tokens.mark=1;
+  check(true);
+  state.combat.location.hp=0;
+  check(false);
 });
 
 test('batch Energy activates ready cards without activation effects only',()=>{

@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.3';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.4';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation } from './combat-motion.js?v=v23.1';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.3';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.4';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v21';
 import { abilitiesOnActivate, startOfTurnAbilities, stanceTriggers } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.3';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.4';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -2122,7 +2122,7 @@ function pendingAbilityTrigger(actor,entry) {
   if (entry.done) return false;
   if (entry.id==='SS01') return !actor.brilliance;
   return Object.hasOwn(startOfTurnAbilities,entry.id)||Object.hasOwn(stanceTriggers,entry.id)||
-    ['TC03','TC10','CW07','LB02','LB10','LB11','PF01','PF17','SS05','SS06','SH02','SH03','SH08','RV18'].includes(entry.id);
+    ['TC03','TC10','CW07','LB10','LB11','PF01','PF17','SS05','SS06','SH02','SH03','SH08','RV18'].includes(entry.id);
 }
 
 function sharedEffectPopup(effect) {
@@ -2309,7 +2309,7 @@ function battlefield() {
               const ready=canActivate&&!spent&&!actionsBlocked&&!readOnly;
               return `${spentDivider(inPlay,position)}<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
                 spent,activation:ready?{type:'enhancement',key:entry.key}:null,
-                condition:canActivate&&!spent&&cardConditionReady(state,handIndex,entry,true),
+                condition:!spent&&cardConditionReady(state,handIndex,entry,true),
                 triggerReady:pendingAbilityTrigger(actor,entry)
               })}</div>`;
             }).join('')}

@@ -1385,6 +1385,9 @@ export function combatTargets(state,heroIndex,definition,id) {
   return targetsInRange(state,definition.range).map(foe=>foe.id);
 }
 export function cardConditionReady(state,hero,entry,inPlay=false) {
+  if (entry.id==='LB02') {
+    return state.combat.heroes[hero].tokens.power>0||targetsInRange(state,ranges.length-1).some(foe=>foe.tokens.mark>0);
+  }
   const def=describeCard(entry);
   const steps=inPlay?abilitiesOnActivate[entry.id]:def?.effects;
   return Boolean(steps?.length&&effects.hasReadyCondition(state,hero,entry,steps,inPlay,
