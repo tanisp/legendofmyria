@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.16';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.17';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -1065,19 +1065,22 @@ function partyPills(current=activeHero,locked=false) {
     const name=heroes[hero.id].name;
     const health=exhausted?'Exhausted':hero.hp+' / 10 HP';
     const ready=isReady(index)||status===' · Ready';
-    const statusMarkup=status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
+    const statusMarkup=battle&&ready
+      ?(room&&!exhausted?'<span class="party-status-reserve" aria-hidden="true"> · Playing</span>':'')
+      :status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small>${health}${statusMarkup}</small>
       ${mentorName?`<small class="party-mentor" style="--mentor-color:${heroColors[mentor]}">${escape(mentorName)}</small>`:''}</span>`,
     'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked||Boolean(room),
       label:`${name} · ${health}${status} · ${account}${mentorName?' · '+mentorName+' Heroic Energy':''}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
-    return `<div class="party-member${ready?' party-ready':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-party-info="${escape(account)}"
-      ${battle?`style="--party-hero-color:${heroColors[hero.id]}"`:''}>
+    return `<div class="party-member${ready?' party-ready':''}${exhausted?' party-exhausted':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-party-info="${escape(account)}"
+      ${battle?`style="--party-hero-color:${exhausted?'#898989':heroColors[hero.id]}"`:''}>
       ${tab}${battle?`<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
-        aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${count} ${count===1?'card':'cards'} in hand · ${energy} Energy available · View cards">
+        aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${ready?'Ready':`${count} ${count===1?'card':'cards'} in hand · ${energy} Energy available`} · View cards">
         <span class="party-hand-count"><img src="${gamePath('/assets/back/main')}" alt=""><b>${count}</b></span>
         <span class="party-energy-count"><img src="./art/reference/Combat_Energy_Gem.png" alt=""><b>${energy}</b></span>
+        ${ready?'<span class="party-ready-badge" aria-hidden="true">READY</span>':''}
       </button>`:''}</div>`;
   }).join('')}</div>`;
 }

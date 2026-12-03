@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v21.17', kind:'minor', tags:['visual','ux'], notes:['Exhausted hero tabs are grayscale. Ready heroes show READY in the hand and Energy space without widening the tab.']},
   {version:'Beta v21.16', kind:'minor', tags:['bugfix','visual'], notes:['When an exhausted hero takes damage, the hit animation finishes before the party is prompted to lose Energy.']},
   {version:'Beta v21.15', kind:'minor', tags:['bugfix','visual','ux','multiplayer'], notes:['The first Map transition now fades directly into map creation without flashing the finished map.','On mobile, the Beta label sits beside the title, battlefield zoom cycles through 1×, 1.5×, and 2×, and the map stops at its horizontal edges.','Reaver’s Fervor prompts you to select a card from your hand when readying. The loss resolves when the party ends the turn.']},
   {version:'Beta v21.14', kind:'minor', tags:['feature','bugfix','ux'], notes:['On mobile, the battlefield zoom button enlarges the board by 50% and lets you swipe across it. The menu buttons sit above the nav and clock, and the combat dashboard shares a row with Ready.','Mobile token badges shrink into rows to fit their cards, and Location HP sits beside the artwork.','The Intention Deck is a static pile on desktop and mobile. Hit checks show the result for half a second while the drawn card stays face down, then move it to discard.']},
