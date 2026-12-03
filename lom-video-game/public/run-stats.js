@@ -14,6 +14,10 @@ const fight = state => {
   return current?.result==='ongoing'?current:null;
 };
 const playablePhase = run => ['rewards','formation','map','combat'].includes(run.phase);
+export function adventureActNumber({phase,depth}) {
+  const betweenFights=['rewards','formation','map'].includes(phase);
+  return Math.max(1,Math.min(4,depth+(betweenFights?2:1)));
+}
 const phaseStep = run => run.phase==='rewards'?(run.reward?.locked?'virtues':'draft'):run.phase;
 export const phaseTimeLabels = {rewards:'Rewards',map:'Map',combat:'Combat'};
 
@@ -29,7 +33,7 @@ export function phaseTimeRows(entries) {
 }
 
 function phaseEntry(run,startMs,endMs) {
-  const act=Math.max(1,Math.min(4,run.depth+(run.phase==='combat'?1:2)));
+  const act=adventureActNumber(run);
   return {phase:run.phase,step:phaseStep(run),act,durationMs:Math.max(0,endMs-startMs)};
 }
 

@@ -3,8 +3,8 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v20.5';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -17,7 +17,7 @@ import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=v18';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v18';
-import { phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v20.1';
+import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v21';
 import { abilitiesOnActivate } from './effects-2027.js?v=v18';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
 import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, playability, cardConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v20.5';
@@ -134,6 +134,11 @@ let setup = [];
 let playerCount = 1;
 let adventureMode=null;
 let adventureSeed='';
+let menuSection=null;
+let menuRoomCode='';
+let menuCodeCopied=false;
+let menuBackdrop=null;
+let menuBackdropTimer;
 let remoteRuns=[];
 let localRuns=[];
 let historyLoading=false;
@@ -212,8 +217,9 @@ function escape(text) {
 }
 const heroPortrait = id => `<img src="${gamePath(`/assets/hero/${id}`)}" alt="">`;
 const button = (text, action, options = {}) => {
-  const { value, css = '', disabled = false, pressed, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, keyshortcuts=proceed?settings.proceedKey:settings[menuKeybinds[action]] } = options;
+  const { value, css = '', disabled = false, pressed, expanded, controls, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, keyshortcuts=proceed?settings.proceedKey:settings[menuKeybinds[action]] } = options;
   return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
+    ${expanded===undefined?'':`aria-expanded="${expanded}"`} ${controls?`aria-controls="${escape(controls)}"`:''}
     ${disabled ? 'disabled' : ''} ${ariaDisabled?'aria-disabled="true"':''} ${nativeTitle?`title="${escape(nativeTitle)}"`:''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${describedBy?`aria-describedby="${escape(describedBy)}"`:''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
 };
 function proceedButton(text,action,command,disabled=false) {
@@ -260,37 +266,96 @@ function versionButton(menu = false, tooltip) {
   });
 }
 
+function syncMenuBackdrop() {
+  if (screen!=='menu') {
+    clearInterval(menuBackdropTimer);
+    menuBackdrop?.remove();
+    menuBackdrop=null;
+    return;
+  }
+  if (menuBackdrop) return;
+  const backdrop=document.createElement('div');
+  backdrop.className='menu-backdrop';
+  backdrop.setAttribute('aria-hidden','true');
+  const order=['zenith',...Object.keys(regions).filter(region=>region!=='zenith')];
+  const art=index=>{
+    const image=new Image();
+    image.alt='';
+    image.src=gamePath(`/art/${order[index]}.jpg`);
+    return image;
+  };
+  let index=0, current=art(index), upcoming=art(1);
+  backdrop.append(current);
+  root.before(backdrop);
+  menuBackdrop=backdrop;
+  menuBackdropTimer=setInterval(async()=>{
+    const incoming=upcoming;
+    index=(index+1)%order.length;
+    upcoming=art((index+1)%order.length);
+    try { await incoming.decode(); } catch { return; }
+    if (!backdrop.isConnected) return;
+    backdrop.append(incoming);
+    if (settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      await incoming.animate([{opacity:0},{opacity:1}],{duration:5000}).finished.catch(()=>{});
+    }
+    current.remove();
+    current=incoming;
+  },60000);
+}
+
+function menuExpander(id,label,content) {
+  const expanded=menuSection===id, target=`menu-${id}-options`;
+  return `${button(label,'menu-expand',{value:id,css:`fantasy-button ${id==='start'?'menu-start':''}`,expanded,controls:target})}
+    <div id="${target}" class="menu-dropdown" ${expanded?'':'hidden'}>${expanded?content():''}</div>`;
+}
+
+function menuStartOptions() {
+  return `${offlineDownload?'':`<div class="menu-modes" role="group" aria-label="Play mode">
+    ${button('Offline','menu-mode',{value:'offline',pressed:adventureMode==='offline'})}
+    ${button('Online','menu-mode',{value:'online',pressed:adventureMode==='online'})}
+  </div>`}
+  ${adventureMode==='offline'?`<p id="menu-hero-count">How many heroes?</p>
+    <div class="menu-hero-count" role="group" aria-labelledby="menu-hero-count">${Array.from({length:6},(_,i)=>
+      button(String(i+1),'menu-player-count',{value:i+1,label:i===0?'1 hero':`${i+1} heroes`})).join('')}</div>`:
+    adventureMode==='online'?(online.user?button('Open Lobby','online-host',{css:'primary'}):online.connection==='ready'?
+      `<p class="sub">Sign in to host an online adventure.</p>${signInForm()}`:
+      onlineConnection({...online,hosting:true,button,escape})):''}`;
+}
+
+function menuJoinOptions() {
+  const code=online.hostLobby?.id;
+  return `${joinForm(menuRoomCode,'Join')}
+    ${code?`<div class="menu-room-code"><span>Your room code <code>${escape(code)}</code></span>
+      ${button(menuCodeCopied?'Copied':'Copy','online-copy-code',{label:'Copy your room code'})}</div>`:''}`;
+}
+
 function menu() {
-  const resume = state && !['victory', 'defeat'].includes(state.phase);
+  const resume = state && !terminalRun(state);
   const place = state?.node ? encounters[state.node.encounter].name : 'Start';
-  const onlineSave=online.rooms.some(room=>!['victory','defeat'].includes(room.phase));
-  const identity = online.user ? `Signed in as ${online.user.displayName||online.user.name}` :
-    {ready:'Signed out',checking:'Checking account…',unavailable:'Account unavailable'}[online.connection];
-  return `<main class="title-screen">
+  const onlineSaves=activeOnlineRooms();
+  const onlineAct=onlineSaves.length===1?actNumerals[onlineSaves[0].act-1]:null;
+  return `<main class="title-screen main-menu">
     <div class="title-toolbar">
       ${versionButton(true)}
-      <div class="title-tools">
-      ${offlineDownload?'':`<div class="title-account" role="group" aria-label="Account">
-        <span role="status">${escape(identity)}</span>
-        ${online.user?button('Account Settings','online-settings')+button('Sign Out','online-logout'):
-          button(online.connection==='unavailable'?'Account':'Sign In','online-account')+
-          button('Create Account','online-register')}
-      </div>`}
-      ${toolbarButton('reference','reference','Player Reference')}
-      </div>
+      ${offlineDownload?'':online.user?button(escape(online.user.displayName||online.user.name),'online-settings',
+        {css:'title-account',nativeTitle:'Account Settings'}):
+        button('Sign In','online-account',{css:'title-account'})}
     </div>
     <div class="title-inner">
       <div class="title-copy">
         <h1 class="title-logo" tabindex="-1"><img src="./art/logo.png" alt="Legend of Myria"></h1>
-        <p class="title-subtitle">The Video Game</p>
         <div class="title-actions">
-          ${button('Start Adventure ' + more, 'new', {css:'primary'})}
-          ${resume ? button(`Continue${offlineDownload?'':' Offline'} <small>${escape(place)} · ${screenName(state.phase)}</small>`, 'resume') : ''}
-          ${onlineSave?button('Continue Online '+more,'online-resume'):''}
-          ${offlineDownload?'':button('Join Adventure '+more,'online-enter',{css:'online-entry'})}
-          ${button('Stats &amp; History','stats-history')}
-          ${button('Rulebook', 'rulebook')}
-          ${button('Settings', 'settings')}
+          ${menuExpander('start','Start Adventure',menuStartOptions)}
+          ${resume?button(`<span>Continue${offlineDownload?'':' Offline'}</span><small>Act ${runAct(state)} · ${escape(place)} · ${screenName(state.phase)}</small>`,
+            'resume',{css:'fantasy-button menu-continue'}):''}
+          ${onlineSaves.length?button(`<span>Continue Online</span>${onlineAct?`<small>Act ${onlineAct}</small>`:''}`,
+            'online-resume',{css:'fantasy-button menu-continue'}):''}
+          ${offlineDownload?'':menuExpander('join','Join Adventure',menuJoinOptions)}
+          ${button('Stats &amp; History','stats-history',{css:'fantasy-button'})}
+          <div class="menu-tools">
+            ${button(toolbarIcon('settings'),'settings',{css:'fantasy-button menu-icon',label:'Settings',nativeTitle:'Settings'})}
+            ${button(toolbarIcon('reference'),'rulebook',{css:'fantasy-button menu-icon',label:'Rulebook',nativeTitle:'Rulebook'})}
+          </div>
         </div>
       </div>
     </div>
@@ -692,10 +757,7 @@ function sharedActionStack() {
 
 const turnLabel=({round,enemyTurn})=>`Round ${round} · ${enemyTurn?'Enemy Turn':'Hero Turn'}`;
 const actNumerals=['I','II','III','IV'];
-const runAct = run => {
-  const betweenFights=['rewards','formation','map'].includes(run.phase);
-  return actNumerals[Math.max(0,Math.min(actNumerals.length-1,run.depth+Number(betweenFights)))];
-};
+const runAct = run => actNumerals[adventureActNumber(run)-1];
 function actPhaseIntro(run,snapshot) {
   const act=runAct(run);
   return {phase:'rewards',act,title:`Act ${act}`,subtitle:'Rewards',snapshot};
@@ -2258,8 +2320,11 @@ function dialog() {
   } else if (panel === 'account') {
     title = online.user?'Account Settings':accountMode==='register'?'Create Account':'Legend of Myria Account';
     panelClass = 'account-dialog';
-    body = online.user?accountSettingsMarkup(online.user):
-      online.connection==='ready'?signInForm(true,accountMode):onlineConnection({...online,button,escape});
+    body = online.user?`${accountSettingsMarkup(online.user)}
+      <div class="account-signout">${button('Log Out','online-logout',{css:'quiet'})}</div>`:
+      online.connection==='ready'?`${signInForm(true,accountMode)}
+        ${accountMode==='login'?button('Create Account','online-register',{css:'quiet'}):button('Sign In','online-account',{css:'quiet'})}`:
+      onlineConnection({...online,button,escape});
   } else if (panel === 'rulebook') {
     title = '2027 Rulebook';
     panelClass = 'large-dialog rulebook-panel';
@@ -2493,6 +2558,7 @@ function render(options = {}) {
   }
   previewOrigin = previewed = null;
   const scrolled = window.scrollY;
+  const menuScroll = root.querySelector('.main-menu')?.scrollTop ?? 0;
   const setupScroll = root.querySelector('main.setup')?.scrollTop ?? 0;
   const setupSectionScroll = new Map([...root.querySelectorAll('[data-setup-section]')].map(section=>
     [section.dataset.setupSection,section.scrollTop]));
@@ -2537,6 +2603,7 @@ function render(options = {}) {
   if (heroId) root.style.setProperty('--hero-color',heroColors[heroId]);
   else root.style.removeProperty('--hero-color');
   root.classList.toggle('title-backdrop',screen==='menu');
+  syncMenuBackdrop();
   const body = screen === 'menu' ? menu() : screen==='stats'?statsScreen():screen==='replay'?
     replayView(runReplay.run,runReplay.replay,replayStep,{button,escape,portrait:heroPortrait,preview:(art,css)=>artButton(art,'card-face',{css,lazy:true})}):
     screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
@@ -2548,6 +2615,8 @@ function render(options = {}) {
     ${screen==='run'?'<div data-event-popup></div><div data-board-events aria-hidden="true"></div>':''}${dialog()}
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}
     <div id="card-preview" popover="manual" role="dialog" aria-label="Inspect card"><img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span></div>`;
+  const mainMenu=root.querySelector('.main-menu');
+  if (mainMenu) mainMenu.scrollTop=menuScroll;
   const dockBody=root.querySelector('.log-dock-body');
   if (dockBody) dockBody.scrollTop=logDockScroll;
   root.toggleAttribute('data-spectating',spectating());
@@ -4042,18 +4111,24 @@ root.addEventListener('click', event => {
         url.searchParams.delete('room');
         history.replaceState(null,'',url);
       }
-      clearPopup(); pingMode=false; activePing=null; screen='menu'; panel=null;
+      clearPopup(); pingMode=false; activePing=null; screen='menu'; panel=null; menuSection=null;
       return render({focusHeading:true});
     }
-    if (act==='new') {
-      setup=[];
-      adventureMode=offlineDownload?'offline':null;
-      adventureSeed='';
-      playerCount=1;
-      setupSeat=0;
-      screen='players';
-      panel=null;
-      return render({focusHeading:true});
+    if (act==='menu-expand') {
+      menuSection=menuSection===val?null:val;
+      if (menuSection==='start') {
+        setup=[];
+        adventureMode=offlineDownload?'offline':null;
+        adventureSeed='';
+        playerCount=1;
+        setupSeat=0;
+      }
+      return render();
+    }
+    if (act==='menu-mode') {
+      adventureMode=val;
+      if (val==='online'&&online.user) return onlineClick('online-host');
+      return render();
     }
     if (act==='stats-history') return openStatsHistory();
     if (act==='run-recap') return openStatsHistory({fromResult:true});
@@ -4118,8 +4193,12 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act==='confirm-adventure'&&adventureMode==='online') return onlineClick('online-host');
-    if (act==='confirm-adventure'||act==='new-confirm') {
-      if (act==='confirm-adventure'&&state&&!['victory','defeat'].includes(state.phase)) {
+    if (act==='confirm-adventure'||act==='menu-player-count'||act==='new-confirm') {
+      if (act==='menu-player-count') {
+        playerCount=Number(val);
+        if (setup.length!==playerCount) { setup=[]; setupSeat=0; }
+      }
+      if (act!=='new-confirm'&&state&&!terminalRun(state)) {
         panel='replace';
         return render();
       }
@@ -4133,7 +4212,7 @@ root.addEventListener('click', event => {
       return render({focusHeading:true});
     }
     if (act==='choose-players') {
-      screen = 'players';
+      screen = menuSection==='start'?'menu':'players';
       return render({focusHeading:true});
     }
     if (act==='rebind-key') {
@@ -4508,6 +4587,14 @@ document.addEventListener('keydown',event=>{
   }
   const key = event.key.toLowerCase();
   if (key==='escape'&&event.repeat) { event.preventDefault(); return; }
+  if (key==='escape'&&screen==='menu'&&!panel&&menuSection) {
+    event.preventDefault();
+    const section=menuSection;
+    menuSection=null;
+    render();
+    root.querySelector(`[data-act="menu-expand"][data-val="${section}"]`)?.focus({preventScroll:true});
+    return;
+  }
   if (screen==='replay'&&!panel&&(key==='arrowleft'||key==='arrowright')&&!event.target.closest('input')) {
     event.preventDefault();
     moveReplay(replayStep+(key==='arrowleft'?-1:1));
@@ -5122,15 +5209,20 @@ const openOnlineLobby = async () => receiveRoom(await onlineRequest('rooms',{}),
 
 async function enterInvite(code) {
   if (!/^[\w-]{12}$/.test(code)) throw Error('Enter a valid 12-character invite code.');
+  const inline=screen==='menu'&&menuSection==='join';
   online.invite=code;
   online.joining=true;
-  render({focusHeading:true});
+  if (!inline) render({focusHeading:true});
   try {
     const path='rooms/'+code;
     const room=await (online.rooms.some(item=>item.id===code)?onlineRequest(path):onlineRequest(path+'/join',{}));
-    if (screen==='online'&&online.invite===code) receiveRoom(room,{force:true});
+    if ((screen==='online'||inline&&screen==='menu'&&menuSection==='join')&&online.invite===code) {
+      menuRoomCode='';
+      receiveRoom(room,{force:true});
+    }
   } finally {
     online.joining=false;
+    if (inline&&online.invite===code) online.invite='';
     if (screen==='online'&&!online.room) render();
   }
 }
@@ -5139,7 +5231,7 @@ async function showOnlineConnection() {
   const status=refreshOnlineSession();
   render({focusHeading:true});
   await status;
-  if (screen!=='online'&&panel!=='account') return;
+  if (screen!=='online'&&panel!=='account'&&!(screen==='menu'&&menuSection==='start')) return;
   render({focusHeading:true});
   if (panel||online.connection!=='ready') return;
   if (online.invite&&!online.hosting) return onlineOperation(()=>enterInvite(online.invite));
@@ -5155,6 +5247,7 @@ function onlineClick(action,id) {
     return online.connection==='ready'?render():showOnlineConnection();
   }
   if (action==='online-host') {
+    if (screen==='menu'&&online.user) return onlineOperation(openOnlineLobby,{preserve:true});
     online.hosting=true;
     online.resuming=false;
     online.invite='';
@@ -5172,12 +5265,21 @@ function onlineClick(action,id) {
     return showOnlineConnection();
   }
   if (action==='online-open') return onlineOperation(async()=>receiveRoom(await onlineRequest('rooms/'+id),{force:true}));
+  if (action==='online-copy-code') return onlineOperation(async()=>{
+    if (!online.hostLobby) return;
+    await navigator.clipboard.writeText(online.hostLobby.id);
+    menuCodeCopied=true;
+    render();
+    document.querySelector('#announcement').textContent='Room code copied.';
+  });
   if (action==='online-logout') return onlineOperation(async()=>{
     await onlineRequest('logout',{});
     setOfflineAccount(null);
     online.user=null;
     online.rooms=[];
     online.hostLobby=null;
+    menuCodeCopied=false;
+    panel=null;
     render();
     root.querySelector('.title-account button')?.focus({preventScroll:true});
   });
@@ -5195,6 +5297,10 @@ function onlineClick(action,id) {
   });
 }
 
+root.addEventListener('input',event=>{
+  if (event.target.matches('.main-menu [name="code"]')) menuRoomCode=event.target.value;
+});
+
 root.addEventListener('submit',event=>{
   const kind=event.target.dataset.onlineForm;
   if (!kind) return;
@@ -5205,6 +5311,10 @@ root.addEventListener('submit',event=>{
       const result=await onlineRequest('session',{username:values.get('username'),password:values.get('password'),mode:event.submitter?.value??'login'});
       receiveRoom(result);
       if (panel==='account') closePanel();
+      else if (screen==='menu'&&menuSection==='start'&&adventureMode==='online') {
+        render();
+        await openOnlineLobby();
+      }
       else {
         render();
         if (online.hosting) await openOnlineLobby();
@@ -5213,7 +5323,10 @@ root.addEventListener('submit',event=>{
     } else if (kind==='rooms') {
       await openOnlineLobby();
     } else {
-      await enterInvite(String(values.get('code')).trim());
+      const submit=event.submitter;
+      if (submit) submit.disabled=true;
+      try { await enterInvite(String(values.get('code')).trim()); }
+      finally { if (submit) submit.disabled=false; }
     }
   },{preserve:true});
 });

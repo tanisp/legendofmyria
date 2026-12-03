@@ -42,6 +42,15 @@ export function signInForm(autofocus=false,mode='both') {
   </form>`;
 }
 
+export function joinForm(code='',label='Join Adventure') {
+  const value=String(code).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
+  return `<form data-online-form="join">
+    <label>Room code <input name="code" value="${value}" autocapitalize="none" spellcheck="false"
+      autocomplete="off" minlength="12" maxlength="12" required></label>
+    <button class="btn">${label}</button>
+  </form>`;
+}
+
 export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape}) {
   const title=hosting?'Start Online Adventure':resuming?'Continue Online':'Join Adventure';
   const header=`<h1 tabindex="-1">${title}</h1>`;
@@ -58,16 +67,12 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
     ${signInForm()}${back}
   </section></main>`;
   return `<main class="shell online-lobby"><section class="online-panel">${header}
-    ${user?`<p class="sub">Signed in as ${escape(user.displayName||user.name)}</p>`:''}
     ${hosting?`<form data-online-form="rooms">
       <button class="btn primary">${hostLobby?.running?'Resume My Run':'Open My Lobby'}</button>
-    </form>`:resuming?'':`<form data-online-form="join">
-      <label>Invite code <input name="code" value="${escape(invite)}" required></label>
-      <button class="btn">Join Adventure</button>
-    </form>`}
+    </form>`:resuming?'':joinForm(invite)}
     ${choices.length?`<h2>Your Rooms</h2><ul class="online-rooms">${choices.map(item=>`<li>${button(
-      `${escape(item.host)} · ${escape(item.phase)} · ${escape(item.id)}`,'online-open',{value:item.id})}</li>`).join('')}</ul>`:
+      `${escape(item.host)} · ${item.act?`Act ${['I','II','III','IV'][item.act-1]} · `:''}${escape(item.phase)} · ${escape(item.id)}`,'online-open',{value:item.id})}</li>`).join('')}</ul>`:
       resuming?'<p>No online adventures to resume.</p>':''}
-    <div class="online-actions">${back}${user?button('Sign Out','online-logout',{css:'quiet'}):''}</div>
+    <div class="online-actions">${back}${user?button(escape(user.displayName||user.name),'online-settings',{css:'quiet',nativeTitle:'Account Settings'}):''}</div>
   </section></main>`;
 }

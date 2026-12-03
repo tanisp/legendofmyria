@@ -8,7 +8,7 @@ import { parseSeed, runId } from './public/seed.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
 import { abilityArt, effectSource, energyArt } from './public/visual-events.js';
 import { patchNotes } from './public/patch-notes.js';
-import { trackPhaseTiming } from './public/run-stats.js';
+import { adventureActNumber, trackPhaseTiming } from './public/run-stats.js';
 import { eraseOfflineRecap, erasedOfflineRecaps, offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
 
 const cookieName = 'myria_session';
@@ -492,7 +492,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
         running:Boolean(hosted.run&&!terminal.has(hosted.run.phase))
       } : null,
       rooms:Object.values(data.rooms).filter(candidate=>!isClosed(candidate)&&candidate.seats.some(player=>player.user===user))
-        .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby'})).reverse(),
+        .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby',
+          act:candidate.run?adventureActNumber(candidate.run):null})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,ready:room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,

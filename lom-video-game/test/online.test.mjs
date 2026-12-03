@@ -81,6 +81,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     room=await post(host,'start',{seed:'Myria 🐦'});
     await outsider(path+'/join',{},409);
     assert.equal(room.run.phase,'rewards');
+    assert.equal((await host('/session')).rooms.find(entry=>entry.id===room.id).act,1);
     assert.deepEqual(room.hovers,[]);
     const rewardHover={...hover,kind:'reward',target:'0,2,virtue',hero:'crow'};
     await guest(path+'/hover',rewardHover,204);
