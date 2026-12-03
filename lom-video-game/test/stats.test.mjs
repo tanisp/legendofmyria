@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { filterRuns, heroPerformance, runDetail } from '../public/stats-view.js';
-import { patchNotes } from '../public/patch-notes.js';
+import { nextGameVersion, patchNotes } from '../public/patch-notes.js';
 
 test('abandoned runs enter the stats sample only when included explicitly', () => {
   const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
@@ -11,12 +11,22 @@ test('abandoned runs enter the stats sample only when included explicitly', () =
   assert.deepEqual(filterRuns(runs,{sample:'all',abandoned:'include'}),runs);
 });
 
-test('version filters match older runs and current runs using v-prefixed labels', () => {
-  const runs=['1.163','v163',patchNotes[0].version].map(build=>({outcome:'victory',party:[],detail:{build}}));
-  assert.ok(patchNotes.every(patch=>/^v\d+$/.test(patch.version)));
+test('version filters match legacy and renamed runs without conflating whole-number Beta releases', () => {
+  const runs=['1.163','v163','1.167','v167','Beta v16.7','v17','Beta v17'].map(build=>({outcome:'victory',party:[],detail:{build}}));
+  assert.ok(patchNotes.every(patch=>/^v\d+$|^Beta v\d+(?:\.\d+)?$/.test(patch.version)));
   assert.deepEqual(filterRuns(runs,{sample:'all',build:'v163'}),runs.slice(0,2));
   assert.deepEqual(filterRuns(runs,{sample:'all',build:'1.163'}),runs.slice(0,2));
-  assert.deepEqual(filterRuns(runs,{sample:'all',build:patchNotes[0].version}),runs.slice(2));
+  assert.deepEqual(filterRuns(runs,{sample:'all',build:'Beta v16.7'}),runs.slice(2,5));
+  assert.deepEqual(filterRuns(runs,{sample:'all',build:'v167'}),runs.slice(2,5));
+  assert.deepEqual(filterRuns(runs,{sample:'all',build:'Beta v17'}),runs.slice(6));
+});
+
+test('minor and major Beta releases increment the correct version component', () => {
+  assert.equal(nextGameVersion('Beta v16.7','minor'),'Beta v16.8');
+  assert.equal(nextGameVersion('Beta v23.45','minor'),'Beta v23.46');
+  assert.equal(nextGameVersion('Beta v16.7','major'),'Beta v17');
+  assert.equal(nextGameVersion('Beta v89.445','major'),'Beta v90');
+  assert.equal(nextGameVersion('Beta v17','minor'),'Beta v17.1');
 });
 
 test('run stats preserve draft passes, Virtue targets, fight results, and actual damage', () => {

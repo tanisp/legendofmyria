@@ -2,7 +2,10 @@
 
 Double-click **Play Legend of Myria.command** on Mac, or run `node server.mjs` with Node 22 or newer from this folder and open [the local beta](http://localhost:8787/). Keep the server running while playing. The game saves one 2027 adventure in the current browser. The earlier prototype used a separate save.
 
-The game uses sequential version labels such as **v164**. Increment the number on each release and add its notes at the top of `public/patch-notes.js`.
+Game releases use labels such as **Beta v16.7**. Add each release at the top of `public/patch-notes.js` and set its `kind`:
+
+- `minor` for small changes, visual tweaks, and bug fixes. Increment the number after the dot, such as **Beta v16.7 → Beta v16.8** or **Beta v23.45 → Beta v23.46**. The first minor after a whole-number release uses `.1`.
+- `major` for new mechanics or substantial system changes, reworks, and removals. Increment the whole number and drop the suffix, such as **Beta v16.7 → Beta v17** or **Beta v89.445 → Beta v90**. Patch Notes gives these releases a bordered entry.
 
 ## GitHub checkout
 
@@ -51,7 +54,7 @@ MYRIA_ASSET_ROOT="/path/to/Legend of Myria" node tools/package-download.mjs
 
 The maintainer command uses `zip` and `unzip`. Add `--optimize` with the `sharp` Node package installed to make a smaller WebP archive. A local Sharp installation can instead be supplied with `MYRIA_SHARP_MODULE=/absolute/path/to/sharp`. The player only needs Node.js and a browser.
 
-After pushing the matching `video-game-<version>` Git tag, run the same command with `--publish` and an authenticated GitHub CLI. It creates the release if needed and attaches the ZIP and SHA-256 checksum. Running it again on the same version refreshes both attachments. Each new beta tag can have its own download.
+After pushing the matching Git tag, such as `video-game-v16.7`, run the same command with `--publish` and an authenticated GitHub CLI. It creates the release if needed and attaches the ZIP and SHA-256 checksum. Running it again on the same version refreshes both attachments. Each new beta tag can have its own download.
 
 ## Tabletop source and effects
 

@@ -1,7 +1,17 @@
-export const formatGameVersion = version => version.replace(/^1\.(\d+)$/, 'v$1');
+export function formatGameVersion(version) {
+  const legacy=version.replace(/^1\.(\d+)$/, 'v$1');
+  return legacy==='v167'?'Beta v16.7':legacy;
+}
+
+export function nextGameVersion(version, kind) {
+  const match=/^Beta v(\d+)(?:\.(\d+))?$/.exec(version);
+  if (!match||(kind!=='major'&&kind!=='minor')) throw Error('Expected a Beta version and a major or minor update.');
+  const [,major,minor='0']=match;
+  return kind==='major'?`Beta v${BigInt(major)+1n}`:`Beta v${major}.${BigInt(minor)+1n}`;
+}
 
 export const patchNotes = [
-  {version:'v167', notes:['Enemy trays preview as one piece with their Intention help and scaled damage badges. The highlight wraps over the entire tray.','Hero trays enlarge to 120% with aligned HP, tokens, and token help.','Settings can hide preview help boxes.']},
+  {version:'Beta v16.7', kind:'minor', notes:['Enemy trays preview as one piece with their Intention help and scaled damage badges. The highlight wraps over the entire tray.','Hero trays enlarge to 120% with aligned HP, tokens, and token help.','Settings can hide preview help boxes.']},
   {version:'v166', notes:['The Location help box explains targeting, Push, tokens, and area effects.']},
   {version:'v165', notes:['Intentions targeting your rank glow red.']},
   {version:'v164', notes:['Version labels now use v followed by the release number. Locations highlight when hovered and carry that highlight into the preview.']},
@@ -59,7 +69,7 @@ export const patchNotes = [
   {version:'v112', notes:['The stack floats beside the hero tabs beneath the toolbar.','Make available card choices before committing a play. Energy is paid as the card enters the queue and refunded if it becomes illegal. Choices that depend on a draw still happen after the draw.','Discard and loss choices outline only the cards you select.']},
   {version:'v111', notes:['Hover a stack card to highlight its targets and preview damage and token changes.','Before Rewards lock, selecting an occupied pair transfers it to your hero. A new pick replaces your existing pick when that row is full.']},
   {version:'v110', notes:['Shared resolving-effect previews appear above the hero performing the effect. The action stack hides when nothing is resolving or queued.','Committed board cards appear on your stack while the server validates them. Rejected plays return to hand.','Error messages float beneath the top bar and auto-dismiss after one second. Click to keep a message open.']},
-  {version:'v109', notes:['The shared online action stack shows the current card or effect and queued actions in hero colors throughout adventures.','The Adventure Log shows newest entries first and includes artwork for cards and targets.','The hero-tab Ability Deck uses the adjustable hover preview delay during Rewards.','Choose multiple cards together for discard or loss.','Shared effects show the card and prompt in the center, and readied hero tabs use a green outline.']},
+  {version:'v109', kind:'major', notes:['The shared online action stack shows the current card or effect and queued actions in hero colors throughout adventures.','The Adventure Log shows newest entries first and includes artwork for cards and targets.','The hero-tab Ability Deck uses the adjustable hover preview delay during Rewards.','Choose multiple cards together for discard or loss.','Shared effects show the card and prompt in the center, and readied hero tabs use a green outline.']},
   {version:'v108', notes:['Hero-colored teammate cursors now follow players throughout online adventures, including Combat, Map and starting ranks.','Online Combat queues actions while teammates resolve choices and applies them in submission order.','Slow Mode plays animations at half speed and keeps event popups visible twice as long.']},
   {version:'v107', notes:['Online teammates see live, hero-colored cursors and names on hovered heroes, second Heroic Energy in two-player lobbies, and shared Rewards cards and Virtues.','Rewards enlargement stays on the draft board and no longer appears while resolving Virtues.','Outside Rewards, cards enlarge to 200% on hover after 0.5 seconds. Settings lets you change the delay or turn it off.','Travel confirmations show larger enemy cards in a panel next to the hex, sized to the lineup.','The selected hero’s portrait stays as the backdrop during Map and Combat.']},
   {version:'v106', notes:['Rewards cards enlarge to 180% on hover when there’s room on screen.']},
@@ -243,7 +253,7 @@ export const patchNotes = [
   {version:'v40', notes:['Choose Online or Offline below the player count in Start Adventure. Join Adventure opens the invite screen.','Account Settings are available on the landing page and game menu. Developer accounts can manage the account directory.']},
   {version:'v39', notes:['Each account has one reusable lobby. Hosts can close it before starting a run and reopen it later with the same invite link.']},
   {version:'v38', notes:['The game menu has a top-right account control and a permanent Online Co-op button. Local copies can open the hosted lobby from that button.']},
-  {version:'v37', notes:['Sign in from the Legend of Myria landing page. Existing Studio accounts can use the same login for Studio and online play. Player accounts can create and join online rooms.']},
+  {version:'v37', kind:'major', notes:['Sign in from the Legend of Myria landing page. Existing Studio accounts can use the same login for Studio and online play. Player accounts can create and join online rooms.']},
   {version:'v36', notes:['Online co-op supports accounts and private invite rooms for two to six players when connected to the room service. Each player controls their own hero and the party ends its turn once every active hero is ready.']},
   {version:'v35', notes:['The website beta supports solo and shared-device play. Undo and Debug are available in the local development build.']},
   {version:'v34', notes:['The web staging build adds a Legend of Myria landing page and serves the game and rulebook under /lom/game.']},

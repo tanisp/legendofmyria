@@ -3,7 +3,7 @@ import { debugPanel } from './debug-panel.js?v=1.160';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm } from './online-lobby.js?v=1.108';
-import { formatGameVersion, patchNotes } from './patch-notes.js?v=v167';
+import { formatGameVersion, patchNotes } from './patch-notes.js?v=v16.7';
 import { cardHoverHelp } from './card-hover-help.js?v=v166';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=1.109';
 import { parseSeed } from './seed.js';
@@ -11,7 +11,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=1.103';
 import { playerReference } from './player-reference.js?v=1.163';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v164';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v16.7';
 import { debugPile } from './debug-rules.js?v=1.69';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=1.133';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
@@ -1961,7 +1961,7 @@ function dialog() {
   } else if (panel === 'rulebook') {
     title = '2027 Rulebook';
     panelClass = 'large-dialog rulebook-panel';
-    body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}?v=${gameVersion}" title="Legend of Myria 2027 Rulebook"></iframe>`;
+    body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}?v=${encodeURIComponent(gameVersion)}" title="Legend of Myria 2027 Rulebook"></iframe>`;
   } else if (panel === 'reference') {
     title = 'Player Reference';
     panelClass = 'large-dialog reference-panel';
@@ -1969,7 +1969,8 @@ function dialog() {
   } else if (panel === 'patch-notes') {
     title = 'Patch Notes';
     panelClass = 'large-dialog patch-notes-panel';
-    body = patchNotes.map(({version,notes})=>`<section class="patch-entry"><h3>${escape(version)}</h3>
+    body = patchNotes.map(({version,kind,notes})=>`<section class="patch-entry${kind==='major'?' patch-major':''}">
+      <header><h3>${escape(version)}</h3>${kind?`<span class="patch-kind">${kind==='major'?'Major update':'Minor update'}</span>`:''}</header>
       <ul>${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul></section>`).join('');
   } else if (panel === 'settings') {
     title = 'Settings';

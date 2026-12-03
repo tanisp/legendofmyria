@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=1.60';
-import { formatGameVersion } from './patch-notes.js?v=v164';
+import { formatGameVersion } from './patch-notes.js?v=v16.7';
 import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=1.60';
 
 export const statsTabs = {runs:'Runs',cards:'Cards',fights:'Fights',enemies:'Enemies',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
@@ -10,6 +10,8 @@ const title = value => value.split('+').map(part=>part[0].toUpperCase()+part.sli
 const total = (list,field) => list.reduce((sum,value)=>sum+(value[field]??0),0);
 const mean = values => values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
 const percent = (count,base) => base?count/base:null;
+const latestBuildFirst = (a,b) => Number(b.startsWith('Beta '))-Number(a.startsWith('Beta ')) ||
+  b.localeCompare(a,undefined,{numeric:true});
 const formatNumber = (value,digits) => value===null||value===undefined?'—':value.toLocaleString(undefined,{maximumFractionDigits:digits});
 const number = value => formatNumber(value,1);
 const time = ms => {
@@ -416,7 +418,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
     ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),String(i+1)])]],
     ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
     ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,title(id)])]],
-    ['build','Game version',[['','Any version'],...[...new Set(runs.map(run=>formatGameVersion(run.detail?.build??'legacy')))].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}))
+    ['build','Game version',[['','Any version'],...[...new Set(runs.map(run=>formatGameVersion(run.detail?.build??'legacy')))].sort(latestBuildFirst)
       .map(id=>[id,id==='legacy'?'Earlier recap':id])]]];
   const metrics=[
     ['Runs',`${matching.length} · ${wins} wins`],['Run win rate',decided.length?`${number(100*wins/decided.length)}% (${wins}/${decided.length})`:'—'],

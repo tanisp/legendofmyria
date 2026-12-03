@@ -5,7 +5,7 @@ import { copyFile, cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/pro
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, resolve } from 'node:path';
 import { assetURLs, lomRoot } from '../assets.mjs';
-import { patchNotes } from '../public/patch-notes.js';
+import { nextGameVersion, patchNotes } from '../public/patch-notes.js';
 import { rulebookSource } from '../rulebook.mjs';
 
 const flags = process.argv.slice(2);
@@ -13,10 +13,14 @@ const output = resolve(flags.find(flag=>!flag.startsWith('--')) ?? 'dist');
 const optimize = flags.includes('--optimize');
 const publish = flags.includes('--publish');
 const sharp = optimize ? createRequire(import.meta.url)(process.env.MYRIA_SHARP_MODULE ?? 'sharp') : null;
-const version = patchNotes[0].version;
+const [{version,kind},previous] = patchNotes;
+if (previous?.version.startsWith('Beta ')) {
+  const expectedVersion = nextGameVersion(previous.version,kind);
+  if (version!==expectedVersion) throw Error(`Expected ${expectedVersion} for this ${kind} release.`);
+}
 const filename = 'Legend-of-Myria-Local.zip';
 const repo = process.env.MYRIA_GITHUB_REPO ?? 'tanisp/legendofmyria';
-const tag = 'video-game-'+version;
+const tag = 'video-game-'+version.replace(/^Beta /,'');
 const releaseTitle = 'Legend of Myria · '+version;
 const launch = `Legend of Myria · ${version}
 
