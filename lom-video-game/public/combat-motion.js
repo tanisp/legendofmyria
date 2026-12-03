@@ -512,7 +512,7 @@ export function captureCombatOutro(root,events) {
   return container;
 }
 
-export function playPhaseTransition({title,subtitle,act,snapshot,delay=0}) {
+export function playPhaseTransition({phase,title,subtitle,act,snapshot,delay=0}) {
   outro?.remove();
   const fadeToBlack=460, titleIn=220, titleHold=1000, fadeFromBlack=480;
   const veil=document.createElement('div');
@@ -539,6 +539,7 @@ export function playPhaseTransition({title,subtitle,act,snapshot,delay=0}) {
     {duration:fadeToBlack,delay:titleAt-fadeToBlack,fill:'both',easing:'ease-in-out'});
   const card=document.createElement('div');
   card.className='motion-phase-card';
+  card.dataset.navPhase=phase;
   const heading=document.createElement('strong');
   if (act) heading.className='motion-act-title';
   heading.textContent=title;

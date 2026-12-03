@@ -840,9 +840,9 @@ body:has(.combat-viewport) { overflow:hidden; }
   border-color:color-mix(in srgb,var(--nav-phase-color) 65%,white);
   background:var(--nav-phase-color); color:#fff;
 }
-.run-nav-phases [data-nav-phase="rewards"] { --nav-phase-color:#29756a; }
-.run-nav-phases [data-nav-phase="map"] { --nav-phase-color:#664785; }
-.run-nav-phases [data-nav-phase="combat"] { --nav-phase-color:#8b3e49; }
+[data-nav-phase="rewards"] { --nav-phase-color:#29756a; }
+[data-nav-phase="map"] { --nav-phase-color:#664785; }
+[data-nav-phase="combat"] { --nav-phase-color:#8b3e49; }
 .hand-actions { display:flex; align-items:center; gap:.3rem; }
 .queue-status { color:var(--muted); font-size:.72rem; line-height:1.1; }
 .combat-board-cell {
@@ -2015,9 +2015,12 @@ img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card)
   font:800 clamp(2.5rem,8vw,6.5rem)/1.08 var(--serif);
   text-shadow:0 .08em .3em #120806;
 }
-.motion-phase-card { gap:.3em; justify-items:center; }
+.motion-phase-card {
+  gap:.3em; justify-items:center;
+  color:color-mix(in srgb,var(--nav-phase-color) 75%,white);
+}
 .motion-phase-subtitle { font-size:.42em; font-weight:600; }
-.motion-act-title { letter-spacing:.04em; }
+.motion-act-title { color:#ffe4ab; letter-spacing:.04em; }
 [data-phase-transition="rewards"] .reward-draft :is(.pair-ability,.pair-virtue) { visibility:hidden; }
 .motion-result-veil { position:fixed; inset:0; z-index:60; background:#000; opacity:0; }
 .motion-campfire-rest {

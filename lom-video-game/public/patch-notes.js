@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v20.4', kind:'minor', tags:['visual'], notes:['Transition cards share the nav bar palette. Rewards is teal, Map is purple, and Combat is red. Act titles stay gold.']},
   {version:'Beta v20.3', kind:'minor', tags:['visual'], notes:['Act transitions display Rewards beneath the act title. Map stands alone, and Combat displays the encounter name beneath it. Each title card holds for one second at normal speed.']},
   {version:'Beta v20.2', kind:'minor', tags:['visual'], notes:['Act titles appear after the screen fades fully to black, followed by Rewards. Phase banners introduce Map and Combat, then show the encounter name before the fight begins.']},
   {version:'Beta v20.1', kind:'minor', tags:['stats'], notes:['Phase timing groups choosing pairs, performing Virtues, and setting ranks under Rewards.']},
