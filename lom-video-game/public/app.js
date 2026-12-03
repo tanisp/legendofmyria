@@ -4,7 +4,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.6';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v21.7';
 import { cardHoverHelp } from './card-hover-help.js?v=v18';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -142,6 +142,7 @@ let menuBackdrop=null;
 let menuBackdropTimer;
 let renderedScreen=null;
 let menuNavigation=null;
+let openingMenu=false;
 let remoteRuns=[];
 let localRuns=[];
 let historyLoading=false;
@@ -306,6 +307,50 @@ function syncMenuBackdrop() {
   },60000);
 }
 
+async function playMenuOpening() {
+  if (screen!=='menu'||!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const openingKey='myria-menu-opening-seen';
+  try {
+    if (sessionStorage.getItem(openingKey)) return;
+    sessionStorage.setItem(openingKey,'1');
+  } catch {}
+  const logo=root.querySelector('.title-logo');
+  const backdrop=menuBackdrop;
+  const controls=root.querySelectorAll('.title-toolbar,.title-actions');
+  openingMenu=true;
+  root.inert=true;
+  root.setAttribute('data-menu-opening','');
+  try {
+    const logoImage=logo.querySelector('img');
+    const images=[logoImage,backdrop.querySelector('img')];
+    await Promise.race([Promise.allSettled(images.map(image=>image.decode())),new Promise(resolve=>setTimeout(resolve,900))]);
+    if (screen!=='menu') return;
+    const bounds=logo.getBoundingClientRect();
+    const ratio=(logoImage.naturalWidth/logoImage.naturalHeight)||2;
+    const width=Math.min(bounds.width,bounds.height*ratio);
+    const scale=Math.min(innerWidth*1.04,innerHeight*ratio*.72)/width;
+    const centered={translate:`${innerWidth/2-bounds.left-bounds.width/2}px ${innerHeight/2-bounds.top-bounds.height/2}px`,scale};
+    const backgroundFade=530, titleFade=360, hold=270, titleMove=540, buttonFade=370;
+    const titleDuration=titleFade+hold+titleMove;
+    const opaque=[{opacity:0},{opacity:1}];
+    animateMotion(backdrop,opaque,{duration:backgroundFade,fill:'both',easing:'ease-out'});
+    animateMotion(logo,[
+      {...centered,opacity:0},
+      {...centered,opacity:1,offset:titleFade/titleDuration},
+      {...centered,opacity:1,offset:(titleFade+hold)/titleDuration,easing:'cubic-bezier(.3,0,.22,1)'},
+      {translate:'0 0',scale:1,opacity:1}
+    ],{duration:titleDuration,delay:backgroundFade,fill:'both'});
+    const reveal=[...controls].map(control=>animateMotion(control,opaque,
+      {duration:buttonFade,delay:backgroundFade+titleDuration,fill:'both',easing:'ease-out'}));
+    await Promise.allSettled(reveal.map(animation=>animation.finished));
+  } finally {
+    openingMenu=false;
+    root.removeAttribute('data-menu-opening');
+    root.inert=false;
+    render();
+  }
+}
+
 function finishMenuNavigation(navigation) {
   if (menuNavigation!==navigation) return;
   clearTimeout(navigation.timer);
@@ -313,7 +358,7 @@ function finishMenuNavigation(navigation) {
   menuNavigation=null;
   root.removeAttribute('data-menu-arrival');
   root.inert=Boolean(activePhaseIntro||resultTransition);
-  if (!root.inert&&!panel) root.querySelector('h1')?.focus({preventScroll:true});
+  if (!root.inert&&!panel) root.querySelector('h1, .menu-open .menu-action')?.focus({preventScroll:true});
 }
 
 function beginMenuNavigation() {
@@ -403,18 +448,29 @@ function menuJoinOptions() {
       ${button(menuCodeCopied?'Copied':'Copy','online-copy-code',{label:'Copy your room code'})}</div>`:''}`;
 }
 
+function menuContinue(label,action,heroId,act,detail,primary) {
+  const name=heroes[heroId]?.name;
+  const portrait=name?`<span class="menu-continue-art" aria-hidden="true">${heroPortrait(heroId)}</span>`:'';
+  const summary=[name,act&&`Act ${act}`].filter(Boolean).join(' · ');
+  return button(`${portrait}<span class="menu-continue-copy"><strong>${label}</strong>
+    ${summary?`<small>${escape(summary)}</small>`:''}${detail?`<small>${escape(detail)}</small>`:''}</span>`,action,{
+    css:`menu-action menu-continue${portrait?' has-hero-art':''}${primary?' primary':''}`
+  });
+}
+
 function menu() {
   const resume = state && !terminalRun(state);
   const place = state?.node ? encounters[state.node.encounter].name : 'Start';
-  const hero = heroes[state?.party[0]?.id]?.name;
   const onlineSaves=activeOnlineRooms();
   const onlineSave=onlineSaves.length===1?onlineSaves[0]:null;
   const onlineAct=onlineSave?actNumerals[onlineSave.act-1]:null;
-  const onlineHero=heroes[onlineSave?.hero]?.name;
   const hasOnlineRun=onlineSaves.some(room=>room.act);
-  const continueOnline=onlineSaves.length?button(`<span>Continue Online</span>
-    ${onlineHero?`<small>${escape(onlineHero)}</small>`:''}${onlineAct?`<small>Act ${onlineAct}</small>`:''}`,
-    'online-resume',{css:`menu-action menu-continue${hasOnlineRun&&!resume?' primary':''}`}):'';
+  const start=menuExpander('start','Start Adventure',menuStartOptions,!resume&&!hasOnlineRun);
+  const join=offlineDownload?'':menuExpander('join','Join Adventure',menuJoinOptions);
+  if (menuSection) return `<main class="title-screen main-menu menu-open">
+    <div class="title-inner"><div class="title-actions">${menuSection==='start'?start:join}</div></div>
+  </main>`;
+  const continueOnline=onlineSaves.length?menuContinue('Continue Online','online-resume',onlineSave?.hero,onlineAct,'',hasOnlineRun&&!resume):'';
   return `<main class="title-screen main-menu">
     <div class="title-toolbar">
       ${versionButton(true)}
@@ -426,13 +482,12 @@ function menu() {
       <div class="title-copy">
         <h1 class="title-logo" tabindex="-1"><img src="./art/logo.png" alt="Legend of Myria"></h1>
         <div class="title-actions">
-          ${resume?button(`<span>Continue${offlineDownload?'':' Offline'}</span>${hero?`<small>${escape(hero)}</small>`:''}
-            <small>Act ${runAct(state)} · ${state.phase==='combat'?`Combat · ${escape(place)}`:`${escape(place)} · ${screenName(state.phase)}`}</small>`,
-            'resume',{css:'menu-action menu-continue primary'}):''}
+          ${resume?menuContinue(offlineDownload?'Continue':'Continue Offline','resume',state.party[0]?.id,runAct(state),
+            state.phase==='combat'?`Combat · ${place}`:`${place} · ${screenName(state.phase)}`,true):''}
           ${hasOnlineRun?continueOnline:''}
-          ${menuExpander('start','Start Adventure',menuStartOptions,!resume&&!hasOnlineRun)}
+          ${start}
           ${hasOnlineRun?'':continueOnline}
-          ${offlineDownload?'':menuExpander('join','Join Adventure',menuJoinOptions)}
+          ${join}
           ${button('Stats &amp; History','stats-history',{css:'menu-action'})}
           <div class="menu-tools">
             ${button(toolbarIcon('settings'),'settings',{css:'menu-icon',label:'Settings',nativeTitle:'Settings'})}
@@ -2599,6 +2654,7 @@ function flipHeroicEnergy(image,previousArt) {
 }
 
 function render(options = {}) {
+  if (openingMenu&&screen==='menu') return;
   const previousHover = cardHoverPreview?.dataset.hoverIdentity;
   clearCardHover();
   closeMapPreview();
@@ -2658,7 +2714,8 @@ function render(options = {}) {
   }
   previewOrigin = previewed = null;
   const scrolled = window.scrollY;
-  const menuScroll = root.querySelector('.main-menu')?.scrollTop ?? 0;
+  const previousMenu=root.querySelector('.main-menu');
+  const menuScroll=previousMenu?.classList.contains('menu-open')===Boolean(menuSection)?previousMenu?.scrollTop??0:0;
   const setupScroll = root.querySelector('main.setup')?.scrollTop ?? 0;
   const setupSectionScroll = new Map([...root.querySelectorAll('[data-setup-section]')].map(section=>
     [section.dataset.setupSection,section.scrollTop]));
@@ -2868,7 +2925,7 @@ function render(options = {}) {
   }
   if (focusHeading) {
     window.scrollTo(0, 0);
-    if (!panel) document.querySelector('h1')?.focus({preventScroll:true});
+    if (!panel) root.querySelector('h1, .menu-open .menu-action')?.focus({preventScroll:true});
   } else {
     const setupPage = root.querySelector('main.setup');
     if (setupPage) setupPage.scrollTop = setupScroll;
@@ -4230,7 +4287,9 @@ root.addEventListener('click', event => {
         playerCount=1;
         setupSeat=0;
       }
-      return render();
+      render();
+      root.querySelector(`[data-act="menu-expand"][data-val="${val}"]`)?.focus({preventScroll:true});
+      return;
     }
     if (act==='menu-mode') {
       replaceAdventurePending=false;
@@ -4698,7 +4757,7 @@ root.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('keydown',event=>{
-  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || menuNavigation) return;
+  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || menuNavigation || openingMenu) return;
   const clock=event.target.closest('.run-clock[open]');
   if (clock&&event.key==='Escape') { event.preventDefault(); clock.open=false; return; }
   const preview=root.querySelector('#card-preview:popover-open');
@@ -5482,6 +5541,7 @@ if (!offlineDownload&&(online.invite||online.hosting||onlineQuery.get('online')=
   panel=null;
 }
 render();
+if (!restoreRoom) void playMenuOpening();
 if (!offlineDownload) initializeOnline(restoreRoom).finally(()=>{
   if (screen==='stats') openStatsHistory({keepSelection:true});
 });
