@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.10';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v22.11';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -1572,11 +1572,20 @@ function mapPosition() {
 
 function mapHexFaces(node, visible) {
   const encounter = encounters[node.encounter] ?? node;
+  if (encounter.final) {
+    const top='./art/hexes/zenith-top.png';
+    const bottom='./art/hexes/zenith-bottom.png';
+    if (!visible) return `<img src="${top}" alt=""><img src="${bottom}" alt="">`;
+    const location=locations[node.location];
+    return `<span class="map-zenith-encounter">
+      <img class="map-zenith-portrait" src="./art/hexes/zenith-heart.jpg" alt="">
+      <strong>${escape(encounter.name)}</strong>
+    </span><img src="${location?gamePath(faceURL(location.face)):bottom}" alt="${location?escape(location.name):''}">`;
+  }
   const back = `/assets/hex-back/${encounter.region}`;
-  if (encounter.final && visible) return `<img src="${gamePath(encounter.hex)}" alt="${escape(encounter.name)}">`;
   const location = visible ? locations[node.location] : null;
-  return `<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss&&!encounter.final?'boss':'combat'}`)}" alt="${visible?escape(encounter.name):''}">
-    <img ${!visible&&!encounter.final?'class="location-back"':''} src="${gamePath(location?faceURL(location.face):`${back}/location`)}" alt="${location?escape(location.name):''}">`;
+  return `<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss?'boss':'combat'}`)}" alt="${visible?escape(encounter.name):''}">
+    <img ${visible?'':'class="location-back"'} src="${gamePath(location?faceURL(location.face):`${back}/location`)}" alt="${location?escape(location.name):''}">`;
 }
 
 const campfireHelp = 'Heal to full HP. Once per game. This can be used anytime out of combat. (Heroic Difficulty: Heal 5 HP)';
@@ -1598,16 +1607,16 @@ function mapTable(preview = false) {
   const nodes=state.route.flat().map(node=>{
     const encounter=encounters[node.encounter]??node;
     const visible=revealed.has(node.id);
-    const canTravel=reachable.has(node.id);
     const complete=cleared.has(node.id);
+    const canTravel=reachable.has(node.id)&&!complete;
     const skipped=!complete&&node.id!==currentHex&&!future.has(node.id);
     const proposed=canTravel&&voting.travel===node.id;
     const name=visible?encounter.name:regions[encounter.region].name+' · Unrevealed';
     return `<button type="button" class="board-piece map-hex ${skipped?'map-skipped':''} ${complete?'map-cleared':''}" style="${point(mapHex(node.id))}"
-      data-act="${canTravel?'travel':'view-map-hex'}" data-val="${node.id}" ${visible&&!preview?'data-map-preview="hex"':''}
+      data-act="${canTravel?'travel':'view-map-hex'}" data-val="${node.id}" ${visible&&!complete&&!preview?'data-map-preview="hex"':''}
       aria-label="${escape(name+(canTravel?', choose path':complete?', completed':skipped?', inaccessible':''))}"
       ${canTravel&&inRoom()?`aria-pressed="${proposed&&voting.ready.includes(activeHero)}"`:''}
-      ${visible?'':'disabled'}>
+      ${visible&&!complete?'':'disabled'}>
       <span class="map-hex-face map-face-front">${mapHexFaces(node,visible)}</span>
       ${!preview&&pendingMapReveal?.ids.includes(node.id)?`<span class="map-hex-face map-face-back" aria-hidden="true">${mapHexFaces(node,false)}</span>`:''}
       ${complete?'<span class="map-cleared-mark" aria-hidden="true"></span>':''}
@@ -1737,8 +1746,6 @@ function openMapPreview(control,{travel=false,hover=false}={}) {
     const lineup=[...new Set(startingEnemies(node))];
     const bonus=encounters[node.encounter].bonus;
     art.append(control.querySelector('.map-face-front').cloneNode(true));
-    const cross=control.querySelector('.map-cleared-mark');
-    if (cross) art.append(cross.cloneNode(true));
     if (bonus) preview.insertAdjacentHTML('beforeend',artImage(virtueArt(bonus),'map-hover-virtue'));
     const virtue=preview.querySelector('.map-hover-virtue');
     let details;
@@ -3316,10 +3323,15 @@ function syncRunClock() {
     const elapsed=runClockMilliseconds();
     timer.textContent=formatRunClock(elapsed);
     const rows=phaseTimeRows(summarizePhaseTiming(state,elapsed)?.phaseTimes);
-    submenu.innerHTML=rows.length?`<table><thead><tr><th scope="col">Act</th>${Object.values(phaseTimeLabels).map(label=>
-      `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(([act,times])=>`<tr>
-      <th scope="row">${actNumerals[act-1]}</th>${Object.keys(phaseTimeLabels).map(step=>
-        `<td>${times[step]===undefined?'—':formatRunClock(times[step])}</td>`).join('')}</tr>`).join('')}</tbody></table>`:
+    const phases=Object.entries(phaseTimeLabels);
+    submenu.innerHTML=rows.length?`<table><thead><tr><th scope="col">Act</th>${phases.map(([,label])=>
+      `<th scope="col">${label}</th>`).join('')}<th scope="col" class="act-time-total">Total</th></tr></thead><tbody>
+      ${rows.map(([act,times])=>{
+        const total=phases.reduce((sum,[phase])=>sum+(times[phase]??0),0);
+        return `<tr><th scope="row">${actNumerals[act-1]}</th>${phases.map(([phase])=>
+          `<td>${times[phase]===undefined?'—':formatRunClock(times[phase])}</td>`).join('')}
+          <td class="act-time-total">${formatRunClock(total)}</td></tr>`;
+      }).join('')}</tbody></table>`:
       '<p>Phase timing is unavailable for this run.</p>';
   };
   if (timer && state.finishedAt==null && document.visibilityState==='visible' && document.hasFocus()) {

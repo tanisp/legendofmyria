@@ -228,12 +228,13 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
 .run-clock > summary:focus-visible { outline:2px solid var(--accent-light); outline-offset:2px; }
 .run-clock-menu {
   position:absolute; inset:100% 0 auto auto; z-index:5; width:max-content; max-width:calc(100vw - 1rem);
-  padding:.35rem .42rem; color:var(--ink); font-size:.68rem;
+  padding:.35rem .42rem; color:var(--ink); font-size:.68rem; overflow-x:auto;
 }
 .run-clock-menu table { border-collapse:collapse; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .run-clock-menu :is(th,td) { text-align:right; padding:.27rem .35rem; }
 .run-clock-menu tr > :first-child { text-align:left; }
 .run-clock-menu tbody tr { border-top:1px solid var(--line); }
+.run-clock-menu .act-time-total { border-inline-start:1px solid var(--line); font-weight:700; }
 .shared-deck-trackers { display:flex; flex:none; align-items:center; gap:.25rem; }
 .deck-tracker { display:inline-flex; align-items:center; gap:.22rem; min-height:32px; padding:.15rem .31rem; font-size:.69rem; white-space:nowrap; }
 .deck-tracker strong { font-variant-numeric:tabular-nums; }
@@ -784,6 +785,19 @@ dialog::backdrop { background:#080a10b3; }
 }
 .map-hex-face img { width:100%; height:50%; }
 .map-hex-face img:only-child { height:100%; }
+.map-zenith-encounter {
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:5%;
+  height:50%; padding-bottom:2%;
+  background:linear-gradient(transparent 45%,#100e13),url(./art/hexes/zenith-top.png) center / 100% 100%;
+  container-type:inline-size;
+}
+.map-hex-face .map-zenith-portrait:only-of-type {
+  width:30%; height:39%; object-fit:cover; object-position:center 32%;
+  border:max(1px,.65cqw) solid #d43837; border-radius:.65cqw;
+}
+.map-zenith-encounter strong {
+  font:700 7cqw/1.02 var(--serif); color:#fff; text-shadow:0 1px 3px #000;
+}
 .map-face-back { z-index:1; }
 .map-hex:disabled { opacity:1; }
 .map-hex .location-back,.map-hex-face .location-back { transform:rotate(180deg); }
