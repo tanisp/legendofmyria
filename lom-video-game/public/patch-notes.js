@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v20.3', kind:'minor', tags:['visual'], notes:['Act transitions display Rewards beneath the act title. Map stands alone, and Combat displays the encounter name beneath it. Each title card holds for one second at normal speed.']},
   {version:'Beta v20.2', kind:'minor', tags:['visual'], notes:['Act titles appear after the screen fades fully to black, followed by Rewards. Phase banners introduce Map and Combat, then show the encounter name before the fight begins.']},
   {version:'Beta v20.1', kind:'minor', tags:['stats'], notes:['Phase timing groups choosing pairs, performing Virtues, and setting ranks under Rewards.']},
   {version:'Beta v20', kind:'major', tags:['feature','stats'], notes:['Run recaps, Stats & History, and the clock submenu show time by act and phase.','Hero recaps break down Attack, True, and Token damage and credit Poison and Bleed to the hero who applied them.','Action counts show how many times each effect occurred and its total value. Token stats show individual gains, applications, and damage effects.']},

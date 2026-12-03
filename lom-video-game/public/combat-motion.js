@@ -512,9 +512,9 @@ export function captureCombatOutro(root,events) {
   return container;
 }
 
-export function playPhaseTransition(titles,{act,snapshot,delay=0}={}) {
+export function playPhaseTransition({title,subtitle,act,snapshot,delay=0}) {
   outro?.remove();
-  const fadeToBlack=460, titleIn=220, titleHold=470, titleOut=180, fadeFromBlack=480;
+  const fadeToBlack=460, titleIn=220, titleHold=1000, fadeFromBlack=480;
   const veil=document.createElement('div');
   veil.className='motion-act-transition';
   if (act) veil.dataset.act=act;
@@ -522,7 +522,7 @@ export function playPhaseTransition(titles,{act,snapshot,delay=0}={}) {
   veil.inert=true;
   const black=document.createElement('div');
   black.className='motion-phase-blackout';
-  const firstTitleAt=delay+(snapshot?1040:0)+fadeToBlack;
+  const titleAt=delay+(snapshot?1040:0)+fadeToBlack;
   if (snapshot) {
     veil.classList.add('motion-combat-outro');
     const banner=document.createElement('strong');
@@ -536,27 +536,31 @@ export function playPhaseTransition(titles,{act,snapshot,delay=0}={}) {
   }
   veil.append(black);
   animateMotion(black,[{opacity:0},{opacity:1}],
-    {duration:fadeToBlack,delay:firstTitleAt-fadeToBlack,fill:'both',easing:'ease-in-out'});
-  let at=firstTitleAt;
-  for (const [index,text] of titles.entries()) {
-    const title=document.createElement('strong');
-    title.className=act&&index===0?'motion-act-title':'motion-phase-title';
-    title.textContent=text;
-    veil.append(title);
-    animateMotion(title,[{opacity:0},{opacity:1,offset:titleIn/(titleIn+titleHold+titleOut)},
-      {opacity:1,offset:(titleIn+titleHold)/(titleIn+titleHold+titleOut)},{opacity:0}],
-    {duration:titleIn+titleHold+titleOut,delay:at,fill:'both'});
-    at+=titleIn+titleHold+titleOut;
+    {duration:fadeToBlack,delay:titleAt-fadeToBlack,fill:'both',easing:'ease-in-out'});
+  const card=document.createElement('div');
+  card.className='motion-phase-card';
+  const heading=document.createElement('strong');
+  if (act) heading.className='motion-act-title';
+  heading.textContent=title;
+  card.append(heading);
+  if (subtitle) {
+    const caption=document.createElement('span');
+    caption.className='motion-phase-subtitle';
+    caption.textContent=subtitle;
+    card.append(caption);
   }
+  veil.append(card);
+  animateMotion(card,[{opacity:0},{opacity:1}],{duration:titleIn,delay:titleAt,fill:'both'});
   document.body.append(veil);
   outro=veil;
+  const fadeOutAt=titleAt+titleIn+titleHold;
   const finish=animateMotion(veil,[{opacity:1},{opacity:0}],
-    {duration:fadeFromBlack,delay:at,fill:'both',easing:'ease-in-out'});
+    {duration:fadeFromBlack,delay:fadeOutAt,fill:'both',easing:'ease-in-out'});
   const cleanup=()=>{
     veil.remove();
     if (outro===veil) outro=null;
   };
-  return {duration:at+fadeFromBlack,finished:finish.finished.then(cleanup,cleanup)};
+  return {duration:fadeOutAt+fadeFromBlack,finished:finish.finished.then(cleanup,cleanup)};
 }
 
 export async function playResultTransition(battlefield,revealResult) {
