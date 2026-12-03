@@ -1,7 +1,7 @@
 import data from './data-2027.js?v=v18';
 import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=v18';
 import { enemyAttackToken } from './enemy-rules.js?v=v18';
-import { abilityTypeHelp, curseDescription, lossHelp } from './player-reference.js?v=v22.5';
+import { abilityTypeHelp, curseDescription, lossHelp } from './player-reference.js?v=v22.7';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});

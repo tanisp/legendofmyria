@@ -1,4 +1,4 @@
-import { rewardVirtueRack } from './engine.js?v=v22.5';
+import { rewardVirtueRack } from './engine.js?v=v22.7';
 import { animateMotion } from './combat-motion.js?v=v22.5';
 
 const hold = 1000;

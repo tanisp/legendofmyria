@@ -81,7 +81,7 @@ const costs = [
 
 const keywords = [
   ['Adjacent','Occupying neighboring battlefield slots. A Location is adjacent to enemies in its current rank only.'],
-  ['Consecutive','Choose an unbroken group of targets in battlefield order, within the card’s range.'],
+  ['Consecutive','Choose an unbroken group of targets within the card’s range. When you target a Location, include enemies in its rank first. If its rank is empty, only the Location is affected.'],
   ['Core','A hero’s tiered ability. Improve advances its tier. Refine and Alter cannot remove it.'],
   ['Deal damage','Damage outside an Attack action bypasses hit checks, Block, Vulnerable, and Tough.'],
   ['Elite +','Use the harder side of every Elite when setting up the adventure’s second combat.'],

@@ -6,6 +6,20 @@ import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActio
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
 
+function sharesLocationRank(enemy,location) {
+  const rank=location.slot/2;
+  const lastSlot=enemy.slot+(enemies[enemy.kind]?.large?1:0);
+  return Math.floor(enemy.slot/2)<=rank&&Math.floor(lastSlot/2)>=rank;
+}
+
+function consecutiveTargets(candidates,anchor,count) {
+  const offset=candidates.indexOf(anchor);
+  if (offset<0||count<=0) return [];
+  const length=Math.min(candidates.length,count);
+  const start=Math.min(offset,candidates.length-length);
+  return candidates.slice(start,start+length);
+}
+
 export function createEffects(api) {
   const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, refreshEnergy, resolveDeaths, heroHP,
     finishIfNeeded, pushEnemy, previewPush, moveHero, drawMain, cardInstance, enterPlay, enemyRules } = api;
@@ -77,26 +91,30 @@ export function createEffects(api) {
     if (scope==='poisoned') return targetsInRange(state,2).filter(foe=>foe.tokens.poison);
     if (scope==='neighbors'||scope==='neighbor-choice') {
       if (!target) return [];
-      return targetsInRange(state,2).filter(foe=>{
+      const candidates=targetsInRange(state,2);
+      if (target.id==='location') return candidates.filter(foe=>foe.kind&&sharesLocationRank(foe,target));
+      return candidates.filter(foe=>{
         if (foe===target) return false;
-        const location=target.id==='location'?target:foe.id==='location'?foe:null;
-        if (location) {
-          const enemy=location===target?foe:target;
-          const rank=location.slot/2;
-          return Math.floor(enemy.slot/2)<=rank&&Math.floor((enemy.slot+(enemies[enemy.kind]?.large?1:0))/2)>=rank;
-        }
+        if (foe.id==='location') return sharesLocationRank(target,foe);
         return foe.slot===target.slot+(enemies[target.kind]?.large?2:1)||
           target.slot===foe.slot+(enemies[foe.kind]?.large?2:1);
       });
     }
     if (Array.isArray(scope)&&scope[0]==='consecutive') {
       const candidates=targetsInRange(state,cards[context.card]?.range??2);
-      const ranked=target?.id==='location'||!candidates.some(foe=>foe.kind&&foe!==target)
+      const count=Math.floor(evaluate(state,context,scope[1]));
+      if (target?.id==='location') {
+        if (count<=0||!candidates.includes(target)) return [];
+        const ranked=candidates.filter(foe=>foe.kind);
+        const sameRank=foe=>sharesLocationRank(foe,target);
+        const anchor=ranked.find(sameRank);
+        const group=consecutiveTargets(ranked,anchor,count-1);
+        group.sort((left,right)=>Number(sameRank(right))-Number(sameRank(left)));
+        return [target,...group];
+      }
+      const ranked=!candidates.some(foe=>foe.kind&&foe!==target)
         ?candidates:candidates.filter(foe=>foe.kind);
-      const offset=ranked.indexOf(target);
-      const length=Math.min(ranked.length,evaluate(state,context,scope[1]));
-      const start=Math.min(offset,ranked.length-length);
-      return start<0?[]:ranked.slice(start,start+length);
+      return consecutiveTargets(ranked,target,count);
     }
     return target && !target.dead && target.hp!==0?[target]:[];
   }

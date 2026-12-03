@@ -245,7 +245,7 @@ Enemies move forward to fill empty slots ahead of them. After an enemy dies, res
 - **Range** tells you which enemies the card can reach. Short reaches Short. Medium reaches Short and Medium. Long reaches all three ranks. If an enemy spans slots, it is in range if any part of it is within range.
 - Unless the card gives a different instruction, actions on the same card that target enemies share one enemy target. Positive effects such as healing, drawing, and gaining tokens apply to the acting hero unless the effect says otherwise.
 
-**Targeting Locations.** Treat a Location as an enemy in its current rank. It can be targeted, pushed, and given tokens. Area effects that include its rank can affect it. A Location is adjacent to every enemy in its rank and to no enemies outside that rank, even across a slot boundary. A Location sits below the battlefield and takes up no enemy slot. A Location with no HP takes no damage.
+**Targeting Locations.** Treat a Location as an enemy in its current rank. It can be targeted, pushed, and given tokens. Area effects that include its rank can affect it. A Location is adjacent to every enemy in its rank and to no enemies outside that rank, even across a slot boundary. When a consecutive effect starts at a Location, include enemies in its rank first, then extend the group within the effect’s range. If the Location is alone in its rank, the effect has no additional targets. A Location sits below the battlefield and takes up no enemy slot. A Location with no HP takes no damage.
 
 #### Enemy targeting
 

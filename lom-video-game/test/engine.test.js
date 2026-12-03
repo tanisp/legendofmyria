@@ -304,6 +304,14 @@ test('Light Ripple chooses damage and Blind separately and includes same-rank Lo
   state.combat.location.tokens={mark:1};
   const result=play(state,'LB18',{target:'location'});
   assert.deepEqual(result.combat.prompt.choices.map(([,step])=>step[2]).sort(),grunts.map(foe=>foe.id).sort());
+  state.combat.enemies=[...grunts,large];
+  grunts[0].slot=2;
+  grunts[1].slot=3;
+  large.slot=4;
+  const isolated=play(state,'LB18',{target:'location'});
+  assert.equal(isolated.combat.prompt,null);
+  assert.equal(isolated.combat.heroes[0].tokens.power,1);
+  assert.ok(isolated.combat.enemies.every((foe,index)=>foe.hp===state.combat.enemies[index].hp));
 });
 
 test('area effects hit Locations in range and can apply tokens to a Location without HP', () => {
@@ -452,6 +460,30 @@ test('Dragonrend skips the Location with multiple enemy targets, and includes it
   second.hp=0;
   second.dead=true;
   assert.ok(preview(first.id).includes('target:location'));
+});
+
+test('a Location starts a consecutive effect with enemies in its own rank', () => {
+  for (const [slots,order] of [
+    [[0,1,2],['location',2,1]],
+    [[0,2,3],['location',1,2]],
+    [[0,1,4],['location']]
+  ]) {
+    const state=encounterFixture('hobgoblin','BGL2');
+    const grunts=state.combat.enemies.filter(foe=>foe.kind==='BG06').slice(0,3);
+    state.combat.enemies=grunts;
+    grunts.forEach((foe,index)=>{foe.slot=slots[index];foe.tokens={};});
+    const serial=state.combat.motionSerial;
+    const result=play(state,'AD18',{target:'location'});
+    const hit=result.combat.motionEvents.filter(event=>event.id>serial&&event.mode==='hp');
+    assert.deepEqual(hit.map(event=>event.from),order.map(target=>'target:'+(target==='location'?'location':grunts[target].id)));
+  }
+  const state=encounterFixture('thetwins','BGL2');
+  const [spanning,other]=state.combat.enemies;
+  spanning.slot=1;
+  other.slot=4;
+  spanning.tokens={};
+  const result=play(state,'AD18',{target:'location'});
+  assert.ok(result.combat.enemies.find(foe=>foe.id===spanning.id).hp<spanning.hp);
 });
 
 test('Hobgoblin does not grant Tough when a Grunt dies on the Enemy Turn', () => {
