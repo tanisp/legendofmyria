@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.5';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.6';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v21';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.5';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.6';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -2074,11 +2074,47 @@ function boardEffectOptions(battle) {
   }
   return result;
 }
+function optionalCostDetails([[op,resource,count],...effects]) {
+  const title = token => token.charAt(0).toUpperCase()+token.slice(1);
+  const token = op==='pay'?resource:null;
+  const cost = token ? `Spend ${title(token)}` : op==='lose-hp' ? `Lose ${resource} HP` :
+    op==='hand'&&resource==='discard' ? `Discard ${count} ${count===1?'card':'cards'}` : null;
+  if (!cost) return null;
+
+  const payoff = effects.flatMap(([effect,value,amount])=>effect==='choose-target'?amount:[[effect,value,amount]]).flatMap(([effect,value,amount])=>{
+    if (effect==='heal'&&Number.isInteger(value)) return [{text:`heal ${value}`,glyph:'$',color:'#72cc70',amount:value}];
+    if ((effect==='gain'||effect==='apply')&&Number.isInteger(amount)) return [{
+      text:`${effect} ${amount===1?'':amount+' '}${title(value)}`,token:value,amount
+    }];
+    return [];
+  });
+  if (!payoff.length) return null;
+  return {cost,token,payoff,label:`${cost} to ${payoff.map(effect=>effect.text).join(' and ')}`,
+    glyph:op==='lose-hp'?'$':'^',color:op==='lose-hp'?'#912b34':'#343944'};
+}
+
 function choiceOverlay(battle,handOptions,boardOptions) {
   const direct = new Set([...handOptions.values(),...boardOptions.heroes.values(),...boardOptions.enemies.values()].map(option=>option.index));
   const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
+  const {choices,label:question}=battle.prompt;
+  const optional=choices.length===2&&choices[1].length===1&&choices[1][0]==='Skip'&&choices[0].length>2
+    ?optionalCostDetails(choices[0].slice(1)):null;
   const options=battle.prompt.choices.map(([label,...steps],index)=>{
     if (direct.has(index)) return '';
+    if (optional&&index===0) {
+      const {cost,token,payoff,label}=optional;
+      const helpId=`choice-token-help-${index}`;
+      const icon=({token,glyph,color})=>token?artImage(tokenArt(token)):
+        `<span class="choice-cost-glyph" style="--symbol-color:${color}">${escape(glyph)}</span>`;
+      const results=payoff.map(effect=>`<span>${icon(effect)}${effect.glyph||effect.amount!==1?effect.amount:''}</span>`).join('<span>+</span>');
+      const details=token&&payoff.every(effect=>effect.token)
+        ?`<span>${icon(optional)}</span><span>:</span>${results}`
+        :`${escape(cost)} to ${results}`;
+      return button(`<span class="choice-cost-icon" aria-hidden="true">${icon(optional)}</span>
+        <span>${escape(cost)}</span><span class="choice-cost-payoff" aria-hidden="true">${details}</span>
+        ${token?`<span id="${helpId}" class="choice-token-help" popover="manual" role="tooltip">${escape(tokenHelp(token))}</span>`:''}`,
+        'effect',{value:index,label,describedBy:token?helpId:undefined,css:'primary choice-action choice-token choice-optional-cost'});
+    }
     const item=promptArt(battle,steps);
     if (item?.image.startsWith('/assets/token/')) {
       const name=label.charAt(0).toUpperCase()+label.slice(1);
@@ -2091,7 +2127,7 @@ function choiceOverlay(battle,handOptions,boardOptions) {
     return button(escape(label),'effect',{value:index,css:'primary choice-action'});
   }).join('');
   return `<section class="combat-choice" aria-label="Card choice">
-    <h3>${choiceSourceMarkup(battle)}${escape(battle.prompt.label)}</h3>
+    <h3>${choiceSourceMarkup(battle)}${escape(optional?optional.label+'?':question)}</h3>
     ${battle.planId?`<p class="sub">${battle.prompt.context==='ready'?'Your choice resolves when the party ends the turn.':'Choose before committing this effect.'}</p>`:''}
     ${battle.prompt.handCount?`<p class="sub" role="status">${handSelections.size} of ${battle.prompt.handCount} selected</p>`:''}
     ${choosingTarget?'<p class="sub">Select a highlighted target on the battlefield.</p>':''}

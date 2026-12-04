@@ -360,17 +360,18 @@ export function createEffects(api) {
       case 'heal': {
         const amount=val(a);
         if (!amount) break;
+        const zeal=context.heroic==='lightbringer';
+        if (zeal) pulseCard(state,context.hero,actor.energy.find(source=>source.type==='heroic'&&source.id==='lightbringer'),'energy');
         for(const who of friendlyScope(state,context,b)) if(state.party[who].hp>0) {
           const recipient = state.party[who], previous = recipient.hp;
           recipient.hp=Math.min(heroHP,recipient.hp+amount);
           recordHealing(state,who,recipient.hp-previous,context.hero);
           const recovered=recipient.hp-previous;
-          if (recovered>0) {
-            if (context.heroic==='lightbringer') {
-              pulseCard(state,context.hero,actor.energy.find(source=>source.type==='heroic'&&source.id==='lightbringer'),'energy');
-            }
+          if (recovered>0||zeal) {
             const art=[actorArt(state,recipient)];
-            visual(state,`${heroes[recipient.id].name} recovered ${recovered} HP · ${hpChange(previous,recipient.hp)}`,art,'action','hero:'+who,art);
+            const name=heroes[recipient.id].name;
+            const label=recovered>0?`${name} recovered ${recovered} HP · ${hpChange(previous,recipient.hp)}`:`${name} healed at full HP`;
+            visual(state,label,art,'action','hero:'+who,art);
           }
         }
         actor.healed=true;
@@ -383,9 +384,11 @@ export function createEffects(api) {
         break;
       }
       case 'ally': {
+        const injuredOnly=c==='injured';
         const choices=nearbyHeroes(state,context.hero,a==='self-or-adjacent')
-          .filter(i=>c!=='injured'||state.party[i].hp<heroHP);
-        chooseTarget(c==='injured'?'Choose a hero to heal':'Choose a hero',
+          .filter(i=>!injuredOnly||state.party[i].hp<heroHP);
+        if (!choices.length&&injuredOnly&&context.heroic==='lightbringer') { more(b); break; }
+        chooseTarget(injuredOnly?'Choose a hero to heal':'Choose a hero',
           choices.map(i=>[heroes[state.party[i].id].name,['set','ally',i],...b,['set','ally',context.ally??null]]));
         break;
       }

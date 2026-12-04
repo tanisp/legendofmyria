@@ -363,7 +363,14 @@ test('Lightbringer’s Zeal only asks when several living heroes in range need h
     assert.equal(planEndTurn(run,0).prompt,undefined);
     return dispatch(run,{type:'end'});
   };
-  assert.equal(endWithHP([10,10,10]).combat.prompt,null);
+  const full=endWithHP([10,10,10]);
+  const zeal=state.combat.heroes[0].energy.find(source=>source.id==='lightbringer');
+  const pulse=event=>event.id>state.combat.motionSerial&&event.mode==='card-trigger'&&event.from===`energy:0:${zeal.key}`;
+  assert.equal(full.combat.prompt,null);
+  assert.deepEqual(full.party.map(hero=>hero.hp),[10,10,10]);
+  assert.equal(full.combat.heroes[0].healed,true);
+  assert.equal(full.combat.motionEvents.some(pulse),true);
+  assert.ok(full.log.some(line=>line.includes('Lightbringer healed at full HP')));
   assert.deepEqual(endWithHP([10,10,7]).party.map(hero=>hero.hp),[10,10,7]);
   const one=endWithHP([10,8,7]);
   assert.equal(one.combat.prompt,null);
@@ -373,8 +380,6 @@ test('Lightbringer’s Zeal only asks when several living heroes in range need h
   assert.equal(heroTurnOpen(two),false);
   assert.equal(two.combat.prompt.label,'Choose a hero to heal');
   assert.deepEqual(two.combat.prompt.choices.map(([name])=>name),['Lightbringer','Crow']);
-  const zeal=two.combat.heroes[0].energy.find(source=>source.id==='lightbringer');
-  const pulse=event=>event.mode==='card-trigger'&&event.from===`energy:0:${zeal.key}`;
   assert.equal(two.combat.motionEvents.some(pulse),false);
   const healed=dispatch(two,{type:'choose-effect',option:1});
   assert.equal(heroTurnOpen(healed),true);

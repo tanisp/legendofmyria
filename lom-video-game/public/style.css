@@ -1100,6 +1100,16 @@ body:has(.combat-viewport) { overflow:hidden; }
 .choice-token img {
   width:min(100%,clamp(42px,8vw,105px)); max-height:min(105px,34cqh); flex:none; aspect-ratio:1; object-fit:contain;
 }
+.choice-cost-icon { display:grid; place-items:center; max-width:100%; }
+.choice-cost-icon img { width:min(100%,clamp(34px,6vw,90px)); max-height:min(90px,25cqh); }
+.choice-cost-glyph { color:var(--symbol-color); font:1.25em/1 Myria Symbols,sans-serif; }
+.choice-cost-icon .choice-cost-glyph { font-size:clamp(1.5rem,4vw,3.25rem); }
+.choice-cost-payoff {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.24em;
+  max-width:100%; font-size:.78em; line-height:1.2;
+}
+.choice-cost-payoff > span { display:inline-flex; align-items:center; gap:.12em; }
+.choice-cost-payoff img { width:1.35em; max-height:none; }
 .choice-token-help {
   position:fixed; inset:auto; margin:0; width:min(19rem,calc(100vw - 16px)); padding:.5rem .65rem;
   border:1px solid var(--control-edge); border-radius:5px; color:var(--ink); background:var(--panel);
