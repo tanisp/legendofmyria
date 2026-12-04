@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.61', kind:'minor', tags:['visual'], notes:[
+    'Resolving card names appear below the hero and above the play stack.'
+  ]},
   {version:'Beta v23.60', kind:'minor', tags:['ux','bugfix'], notes:[
     'Combat choice menus keep their own scrolling in Max Hand Size.',
     'Choose cards directly from your hand. A green up arrow marks cards going on top of the Ability Deck.',

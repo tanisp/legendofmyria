@@ -234,13 +234,16 @@ function ensureCombatLayer() {
 function positionPlayedAbility(stage) {
   const box=document.querySelector(`[data-event-anchor="${CSS.escape(stage.anchor)}"]`)?.getBoundingClientRect();
   if (!box?.width||!box.height) return false;
+  const gap=4;
+  const badgeTop=Math.max(gap,box.bottom+gap);
+  Object.assign(stage.badge.style,{left:box.left+box.width/2+'px',top:badgeTop+'px'});
+  const top=badgeTop+stage.badge.offsetHeight+gap+stage.depth*6;
   stage.node.style.setProperty('--hero-tray-width',box.width+'px');
+  stage.node.style.maxWidth=Math.max(1,(innerHeight-top-12)*5/7)+'px';
   const width=parseFloat(getComputedStyle(stage.node).width)||box.width;
   const height=width*7/5;
   const left=Math.max(4,Math.min(box.left+(box.width-width)/2+stage.depth*width*.16,innerWidth-width-4));
-  const top=Math.max(4,Math.min(box.bottom+4,innerHeight-height-12)+stage.depth*6);
   stage.box={left,top,width,height};
-  Object.assign(stage.badge.style,{left:box.left+box.width/2+'px',top:Math.max(8,box.top-26-stage.depth*22)+'px'});
   Object.assign(stage.node.style,{height:height+'px',transform:`translate(${left}px,${top}px)`});
   return true;
 }
@@ -284,11 +287,12 @@ function createPlayedAbility(anchor,item,path) {
   const stage={node,badge,anchor,depth,key:item.key,copy:item.copy,queued:item.queued};
   ensureCombatLayer();
   layer.prepend(node);
+  layer.append(badge);
   if (!positionPlayedAbility(stage)) {
     node.remove();
+    badge.remove();
     return null;
   }
-  layer.append(badge);
   const origin=item.queuedFrom;
   if (origin?.width&&origin.height) {
     const {width,height}=stage.box;
