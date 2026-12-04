@@ -536,7 +536,7 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
 }
 function take(state,actor,token,consumed=false,performer,deferred) {
   if(!actor?.tokens[token])return false;
-  if (token==='stealth'&&['MA03','MA03+'].includes(actor.kind)&&state.combat.enemies.some(shadow=>
+  if (token==='stealth'&&actor.kind==='MA03+'&&state.combat.enemies.some(shadow=>
     shadow.kind==='MA08'&&live(shadow)&&(shadow.slot+1===actor.slot||actor.slot+2===shadow.slot))) return false;
   actor.tokens[token]--;
   if (actor[token+'Origins']) {

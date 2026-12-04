@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.63', kind:'minor', tags:['rules','bugfix'], notes:[
+    'Only Dark Phantasm+ keeps Stealth while adjacent to a living Shadow That Moves.'
+  ]},
   {version:'Beta v23.62', kind:'minor', tags:['ux','bugfix'], notes:[
     'Combat forecasts show token gains under the hero and damage ranges under the possible targets.',
     'Drag a combat choice popup by its heading or empty space. It blocks hover previews behind it.',

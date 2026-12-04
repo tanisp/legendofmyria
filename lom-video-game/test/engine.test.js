@@ -362,9 +362,9 @@ test('Dragon Blast forecasts the hero’s token choice and the enemy’s damage 
   assert.deepEqual([target.minDamage,target.damage,target.chance],[0,5,.5]);
 });
 
-test('Dark Phantasm keeps Stealth and still checks for a hit beside a living Shadow', () => {
+test('Only Dark Phantasm+ keeps Stealth beside a living Shadow, and attacks still check for a hit', () => {
   for (const [kind,shadowSlot,hp,protectedStealth] of [
-    ['MA03',1,5,true],['MA03+',4,5,true],['MA03+',5,5,false],['MA03',4,0,false]
+    ['MA03',1,5,false],['MA03+',1,5,true],['MA03+',4,5,true],['MA03+',5,5,false],['MA03+',4,0,false]
   ]) {
     const state=encounterFixture('darkphantasm','MAL2');
     const phantasm=state.combat.enemies.find(enemy=>enemy.kind.startsWith('MA03'));
