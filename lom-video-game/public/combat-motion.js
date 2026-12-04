@@ -1081,6 +1081,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     return true;
   }
 
+  function followRelocation(element,anchor,beforeTime) {
+    const movement=relocations.get(anchor);
+    if (!movement||movement.at>=beforeTime) return;
+    const {dx,dy,at}=movement;
+    animateBoard(element,[{translate:`${dx}px ${dy}px`},{translate:'0 0'}],
+      {delay:at,duration:moveDuration,fill:'backwards',easing:'ease-out'});
+  }
+
   function highlightPile(id,start,end,curse=false) {
     id=pileID(id);
     const key='pile:'+id;
@@ -1728,12 +1736,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       front.classList.add('motion-flip-front');
       front.dataset.flipAnchor=from;
       back.classList.add('motion-flip-back');
-      const movement=relocations.get(from);
-      if (movement&&movement.at<delay) {
-        const {dx,dy,at}=movement;
-        animateBoard(front,[{translate:`${dx}px ${dy}px`},{translate:'0 0'}],
-          {delay:at,duration:moveDuration,fill:'backwards',easing:'ease-out'});
-      }
+      followRelocation(front,from,delay);
       spotlightScene(delay,arrival,release,duration).append(overlay);
       const frontMotion=animateMotion(front,[{transform:'none',opacity:1},
         {transform:pose(0),opacity:1,offset:arrival/duration},{transform:pose(90),opacity:1,offset:middle/duration},
@@ -2102,6 +2105,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           const damage=start.element.querySelector('small');
           if (damage) hold.append(damage.cloneNode(true));
           layer.append(hold);
+          followRelocation(hold,'target:'+from.split(':')[1],delay);
           const shown=Math.max(0,delay-showAfter);
           const duration=shown+fade;
           animateBoard(hold,[{opacity:1},

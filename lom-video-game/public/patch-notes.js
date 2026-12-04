@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.96', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Intention cards move with their enemies when the lineup advances after a death.'
+  ]},
   {version:'Beta v23.95', kind:'minor', tags:['bugfix','visual'], notes:[
     'Summons and flips play in sequence, keeping moving enemy trays aligned with their spotlights.',
     'The battlefield shakes briefly when a flipped boss lands.',
