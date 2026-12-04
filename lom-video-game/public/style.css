@@ -3092,9 +3092,9 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   min-width:0; align-self:center;
 }
 .battlefield .combat-cards[data-max-hand] .resource-stack.spent-stack {
-  width:calc(var(--max-hand-width) * 7 / 5); height:var(--max-hand-width); margin-inline-end:0;
+  --spent-width:calc(var(--max-hand-width) * 7 / 5);
+  width:var(--spent-width); height:var(--max-hand-width);
 }
-.battlefield .combat-cards[data-max-hand] .spent-stack + .spent-stack .resource-action { padding-inline-start:0; }
 .battlefield[data-max-hand] .hand-info .hand-status { display:flex; }
 .battlefield[data-max-hand] .hide-spent-btn {
   border-color:#bf99ed; background:#3b2852; color:#f3e7ff;

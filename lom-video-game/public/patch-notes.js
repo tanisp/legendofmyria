@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.57', kind:'minor', tags:['ux'], notes:[
+    'Turned cards stack sideways in Max Hand Size while retaining their full size.'
+  ]},
   {version:'Beta v23.56', kind:'minor', tags:['ux','bugfix'], notes:[
     'Focus Play and Hide Spent show all cards when there is room and keep the focused cards at their normal size.',
     'Hit-check cards flip as they leave the Main Deck icon.',
