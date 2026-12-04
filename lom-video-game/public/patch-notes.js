@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.109', kind:'minor', tags:['visual'], notes:[
+    'Statistics, the run list, and run recaps and replays have new textured backgrounds.'
+  ]},
   {version:'Beta v23.108', kind:'minor', tags:['bugfix','multiplayer'], notes:[
     'Hero tabs switch views on the first click, including when a hero’s deck submenu is open.',
     'In party runs, heroes are marked Ready after selecting all of their reward pairs.',

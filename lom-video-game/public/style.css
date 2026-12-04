@@ -1903,6 +1903,22 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-details section { display:grid; gap:.15rem; }
 .recap-details .btn { min-height:24px; padding:.08rem .3rem; font-size:.75rem; }
 
+#app:has(> .stats-screen) {
+  position:relative; isolation:isolate; background:#101114;
+}
+#app:has(> .stats-screen)::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:linear-gradient(var(--history-shade),var(--history-shade)),var(--history-art) center / cover no-repeat;
+}
+#app:has(> [data-history-view="stats"]) {
+  --history-art:url("./art/stats-grain.jpg"); --history-shade:#0b0d1273;
+}
+#app:has(> [data-history-view="runs"]) {
+  --history-art:url("./art/run-history-streaks.jpg"); --history-shade:#0b0d12c7;
+}
+#app:has(> :is([data-history-view="recap"],.replay-screen)) {
+  --history-art:url("./art/run-recap-arc.jpg"); --history-shade:#0b0d12c7;
+}
 .stats-screen {
   width:min(1480px,100%); margin-inline:auto; padding:clamp(.7rem,2vw,1.6rem);
   display:grid; gap:.8rem; align-content:start;
