@@ -905,24 +905,14 @@ function startEffects(state,target,actor,isHero=false) {
     actor.tokens.tough=0;
   }
   const poison=actor.tokens.poison??0,bleed=actor.tokens.bleed??0;
-  if(poison+bleed){
-    let extra=0;
-    if (poison&&!isHero&&active(state.combat).length) {
-      for (const [index,hero] of state.combat.heroes.entries()) {
-        for (const source of hero.played.filter(card=>card.id==='SH03'||card.id==='SH08')) {
-          pulseCard(state,index,source);
-          extra++;
-        }
-      }
-    }
-    const poisonAmount=poison*(isHero?1:1+extra);
+  if (bleed) {
     const origins=statusOrigins(actor,'bleed',bleed);
-    const parts=statusOrigins(actor,'poison',poison).map(target=>({token:'poison',amount:isHero?1:1+extra,target:target??{type:'status',id:'Poison'}}));
-    for (const target of origins) parts.push({token:'bleed',amount:2,target:target??{type:'status',id:'Bleed'}});
-    damage(state,target,poisonAmount+2*bleed,false,parts);
-    if(bleed&&isHero)enemyRules.onHeroBleed(state);
-    if(bleed)actor.tokens.bleed=Math.floor(bleed/2);
-    if(bleed&&!isHero) {
+    damage(state,target,2*bleed,false,origins.map(source=>({
+      token:'bleed',amount:2,target:source??{type:'status',id:'Bleed'}
+    })));
+    if (isHero) enemyRules.onHeroBleed(state);
+    actor.tokens.bleed=Math.floor(bleed/2);
+    if (!isHero) {
       for (const [index,hero] of state.combat.heroes.entries()) {
         const source=hero.played.find(card=>card.id==='RV18');
         if (source) {
@@ -932,10 +922,23 @@ function startEffects(state,target,actor,isHero=false) {
       }
     }
     if (actor.bleedOrigins) actor.bleedOrigins=actor.tokens.bleed?origins.slice(-actor.tokens.bleed):[];
-    if (bleed&&actor.tokens.bleed!==bleed) {
+    if (actor.tokens.bleed!==bleed) {
       combatMotion(state,'battle-token-update',anchor,null,[{before:{bleed},after:{bleed:actor.tokens.bleed},afterDamage:true}]);
     }
   }
+  if (!poison||target.hp===0) return;
+  let amount=1;
+  if (!isHero&&active(state.combat).length) {
+    for (const [index,hero] of state.combat.heroes.entries()) {
+      for (const source of hero.played.filter(card=>card.id==='SH03'||card.id==='SH08')) {
+        pulseCard(state,index,source);
+        amount++;
+      }
+    }
+  }
+  damage(state,target,poison*amount,false,statusOrigins(actor,'poison',poison).map(source=>({
+    token:'poison',amount,target:source??{type:'status',id:'Poison'}
+  })));
 }
 export const buildIntentionDeck = heroCount => ranks.flatMap((_,rank)=>copies([rank],heroCount<=2?2:3));
 

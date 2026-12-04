@@ -147,6 +147,9 @@ const energyBack = {image:'/assets/back/energy'};
 const rapidHitDuration = 220;
 const tokenMotionDuration = 600;
 const damageTokenStagger = 90;
+const triggerDuration = 600;
+const triggerGlow = 'drop-shadow(0 0 3px #ffc94d) drop-shadow(0 0 8px #ffbe4788)';
+const triggerGlowOff = 'drop-shadow(0 0 3px #ffc94d00) drop-shadow(0 0 8px #ffbe4700)';
 const pileGlowTail = 320;
 const resourceTurnDuration = 170;
 const resourceSlideDuration = 235;
@@ -172,7 +175,7 @@ const heroBadges=new Map();
 let heroBadgeFrame=0;
 
 function syncHeroDamageTrackers() {
-  const covered=new Set([...playedAbilityStages.values()].map(stage=>stage.anchor));
+  const covered=new Set();
   if (playedNameBadge&&topPlayedAbility) covered.add(topPlayedAbility.anchor);
   for (const [animation,anchor] of heroBadges) {
     if (animation.currentTime!==null&&animation.currentTime>=animation.effect.getTiming().delay) covered.add(anchor);
@@ -277,14 +280,16 @@ function positionPlayedAbility(stage) {
   const anchor=document.querySelector(`[data-event-anchor="${CSS.escape(stage.anchor)}"]`);
   const box=(anchor?.querySelector('.hero-mat')??anchor)?.getBoundingClientRect();
   if (!box?.width||!box.height) return false;
+  const tracker=anchor.querySelector('.rank-threat');
   if (stage===topPlayedAbility&&playedNameBadge) {
-    const tracker=anchor.querySelector('.rank-threat');
     playedNameBadge.style.minHeight=tracker?.offsetHeight?tracker.offsetHeight+'px':'';
     Object.assign(playedNameBadge.style,{left:box.left+box.width/2+'px',
       top:Math.max(3,box.top-playedNameBadge.offsetHeight-4)+'px'});
     reserveHealingBadgeSpace();
   }
-  const top=box.bottom+8+stage.depth*6;
+  const forecastBottom=[...document.querySelectorAll(`.card-forecast[data-forecast-for="${CSS.escape(stage.anchor)}"]`)]
+    .map(forecast=>forecast.getBoundingClientRect().bottom);
+  const top=Math.max(box.bottom,tracker?.getBoundingClientRect().bottom??0,...forecastBottom)+8+stage.depth*6;
   stage.node.style.setProperty('--hero-tray-width',box.width+'px');
   const available=Math.max(1,innerHeight-top-12);
   stage.node.style.maxWidth=(stage.sideways?available:available*5/7)+'px';
@@ -427,8 +432,16 @@ export function syncPlayedAbilityMotion(pending,path,motion=true) {
   syncHeroDamageTrackers();
 }
 
-function repositionPlayedAbilities() {
-  for (const stage of playedAbilityStages.values()) if (!stage.leaving) positionPlayedAbility(stage);
+export function repositionPlayedAbilities() {
+  for (const stage of playedAbilityStages.values()) {
+    if (stage.departed||stage.departure&&stage.departure.currentTime>=stage.departure.effect.getTiming().delay) continue;
+    const previous=stage.node.style.transform;
+    if (!positionPlayedAbility(stage)||stage.copy||previous===stage.node.style.transform) continue;
+    const pose=stage.node.style.transform;
+    if (stage.arrival?.playState==='finished') stage.arrival.cancel();
+    else retargetStackMotion(stage.arrival,-1,pose);
+    retargetStackMotion(stage.departure,0,pose);
+  }
 }
 window.addEventListener('resize',repositionPlayedAbilities);
 document.addEventListener('scroll',repositionPlayedAbilities,true);
@@ -931,7 +944,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   }
 
   function triggerCard(anchor,item,original,at) {
-    const duration=300/motionScale;
+    const duration=triggerDuration/motionScale;
     const slot=CSS.escape(anchor);
     const sprite=document.createElement('div');
     sprite.className='motion-trigger-card';
@@ -941,9 +954,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     sprite.append(art);
     layer.append(sprite);
     const animation=animateBoard(art,[
-      {scale:1,filter:'none'},
-      {scale:hoverGrowth/100,filter:'drop-shadow(0 0 3px #ffc94d) drop-shadow(0 0 8px #ffbe4788)',offset:.44},
-      {scale:1,filter:'none'}
+      {scale:1,filter:triggerGlowOff},
+      {scale:hoverGrowth/100,filter:triggerGlow,offset:.5},
+      {scale:1,filter:triggerGlowOff}
     ],{duration,delay:at,easing:'ease-in-out'});
     sprite.style.visibility='hidden';
     let covered,frame;
@@ -1223,7 +1236,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (marker.playState==='idle') return;
       const elapsed=(marker.currentTime??0)-motionTime(at);
       if (elapsed>=0) {
-        const steps=length?Math.min(count,1+Math.floor(elapsed/motionTime(length)*(count-1))):count;
+        const steps=length&&marker.playState!=='finished'?
+          Math.min(count,1+Math.floor(elapsed/motionTime(length)*(count-1))):count;
         while (shown<steps) {
           const next=previous+direction*++shown;
           paintBattlefieldHealth(value,value.textContent.replace(/^-?\d+/,String(next)),anchor,hp<0);
@@ -1538,7 +1552,6 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         stage.departed=true;
         releasePlayedFocus(stage);
         playedAbilityStages.delete(token.key);
-        syncHeroDamageTrackers();
         if (to&&!stage.copy) document.querySelector(`main [data-motion-slot="${CSS.escape(to)}"]`)?.classList.remove('motion-play-destination');
       });
       delay=startAt+duration;
@@ -1644,10 +1657,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         endsAt=Math.max(endsAt,at+duration);
       } else if (art[0]?.image&&end) {
         const spot=clampedPoint(b[0],b[1]-52);
-        const duration=300/motionScale;
-        animate(art[0],[frame(spot,'scale(1)',0,0),frame(spot,`scale(${hoverGrowth/100})`,1,.44),
-          frame(spot,'scale(1)',0,1)],duration,delay,'card-trigger-fallback');
-        endsAt=Math.max(endsAt,delay+duration);
+        const duration=triggerDuration/motionScale;
+        animate(art[0],[
+          {...frame(spot,'scale(1)',0,0),filter:triggerGlowOff},
+          {...frame(spot,`scale(${hoverGrowth/100})`,1,.5),filter:triggerGlow},
+          {...frame(spot,'scale(1)',0,1),filter:triggerGlowOff}
+        ],duration,at,'card-trigger-fallback');
+        cardPulseEnds.set(from,at+duration);
+        endsAt=Math.max(endsAt,at+duration);
       }
       delay+=90;
     } else if (mode==='relocate') {
@@ -1799,8 +1816,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const pace=event===finalHit?hitPace:null;
       if (pace&&!finisherScene) beginFinisher();
       const healing=Math.max(0,change.hp-change.previous);
-      let hitDelay=healing?Math.max(delay,hpEndAt.get(from)??0):arrivalFor(from)??delay;
-      const rapidSequence=!healing&&!serialEnemy&&hitCounts.get(from)>1;
+      const statusHit=change.damageParts?.some(({type})=>type==='bleed'||type==='poison');
+      let hitDelay=healing||statusHit?Math.max(delay,hpEndAt.get(from)??0):arrivalFor(from)??delay;
+      const rapidSequence=!healing&&!statusHit&&!serialEnemy&&hitCounts.get(from)>1;
       const damage=change.amount??Math.max(0,change.previous-change.hp);
       const large=change.hit||damage>0||healing>0;
       const baseDuration=healing?680:rapidSequence?rapidHitDuration:large?560:360;
@@ -1830,7 +1848,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }];
       let verticalOffset=0;
       for (const badge of badges) {
-        const top=healing?box.top-3:pace?box.top-6:rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
+        const top=healing?box.top-3:pace||statusHit?box.top-6:rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
         const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02)*(pace?.stretch??1);
         const height=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,a[0],top,badgeDuration,hitDelay,
           {large,offset:verticalOffset,anchor:rank?undefined:from,pace});

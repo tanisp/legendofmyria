@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.88', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Bleed and Poison resolve one at a time, with separate HP changes and Bleed first.',
+    'The resolving stack sits below damage trackers and targeting previews, and damage trackers use a pointer cursor.',
+    'Triggered in-play cards grow and fade their glow in and out over 600 milliseconds.',
+    'At 10 tokens, the Mana tracker glows blue and the Focus tracker glows red.'
+  ]},
   {version:'Beta v23.87', kind:'minor', tags:['bugfix','visual'], notes:[
     'Hand cards stay visible as the hand and separators move during card play.',
     'Cards resize and separators move when entering or leaving Max Card View.',

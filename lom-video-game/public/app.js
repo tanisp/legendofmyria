@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.87';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.88';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.87';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.88';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.85';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.88';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -430,6 +430,7 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
         const tracker=root.querySelector(`[data-tracker="${anchor}:${id}"]`);
         if (!tracker||trackers[id]===undefined) continue;
         tracker.querySelector('b').textContent=trackers[id];
+        tracker.toggleAttribute('data-at-cap',trackers[id]>=10);
         tracker.setAttribute('aria-label',`${id==='focus'?'Focus':'Mana'} ${trackers[id]}`);
         tracker.title=tokenHelp(id,trackers[id]);
       }
@@ -2892,7 +2893,7 @@ function battlefield() {
             ${[['focus','Focus'],['mana','Mana']].map(([id,name])=>{
               const count=presentedTokenCounts(`hero:${handIndex}`,actor)[id];
               const label=`${name} ${count}`;
-              return `<span class="tracker-token" data-tracker="hero:${handIndex}:${id}" role="img" aria-label="${label}" aria-description="${escape(tokenRules[id])}" title="${escape(tokenHelp(id,count))}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${count}</b></span>`;
+              return `<span class="tracker-token" data-tracker="hero:${handIndex}:${id}" ${count>=10?'data-at-cap':''} role="img" aria-label="${label}" aria-description="${escape(tokenRules[id])}" title="${escape(tokenHelp(id,count))}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${count}</b></span>`;
             }).join('')}</span>
             ${readOnly?`<span class="energy-count" data-motion-slot="energy-meter:${handIndex}" role="img" aria-label="${energyLabel}">${energyMeter}</span>`:button(energyMeter,'activate-energy',{
               css:'energy-count',motionSlot:`energy-meter:${handIndex}`,label:`Activate ready Energy without activation effects. ${energyLabel}`,
@@ -4844,13 +4845,15 @@ function updateTargetArrow(drag,event) {
 }
 
 function clearCardForecast(drag) {
-  for (const {badge,anchor,pushPreview} of drag.cardForecast ?? []) {
+  const entries=drag.cardForecast??[];
+  for (const {badge,anchor,pushPreview} of entries) {
     badge.remove();
     pushPreview?.remove();
     anchor.classList.remove('board-forecast-target');
     anchor.style.removeProperty('--forecast-color');
   }
   drag.cardForecast = [];
+  if (entries.length) repositionPlayedAbilities();
 }
 
 function renderCardForecast(drag, target) {
@@ -5051,15 +5054,17 @@ for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEv
 root.addEventListener('pointerdown',()=>clearCardForecast(stackPreview),true);
 
 function placeCardForecasts(entries) {
+  if (!entries.length) return;
   const gap = 5;
   const placed = [];
   const boxes = entries.map(({badge,anchor})=>({
-    badge,anchor:(anchor.querySelector('.hero-mat')??anchor).getBoundingClientRect(),size:badge.getBoundingClientRect()
+    badge,anchor:(anchor.querySelector('.hero-mat')??anchor).getBoundingClientRect(),size:badge.getBoundingClientRect(),
+    trackerBottom:anchor.querySelector('.rank-threat')?.getBoundingClientRect().bottom??0
   }));
-  for (const {badge,anchor,size:{width,height}} of boxes) {
+  for (const {badge,anchor,size:{width,height},trackerBottom} of boxes) {
     const left = Math.max(gap,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-width-gap));
     const nearby = placed.filter(box=>left<box.right+gap && left+width+gap>box.left);
-    let below = anchor.bottom+gap;
+    let below = Math.max(anchor.bottom,trackerBottom)+gap;
     let above = anchor.top-height-gap;
     for (const box of nearby.toSorted((a,b)=>a.top-b.top)) {
       if (below<box.bottom+gap && below+height+gap>box.top) below=box.bottom+gap;
@@ -5075,6 +5080,7 @@ function placeCardForecasts(entries) {
     Object.assign(badge.style,{left:left+'px',top:top+'px'});
     placed.push({left,right:left+width,top,bottom:top+height});
   }
+  repositionPlayedAbilities();
 }
 
 function positionCardPreview() {

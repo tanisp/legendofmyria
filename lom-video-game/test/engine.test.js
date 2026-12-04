@@ -3184,17 +3184,36 @@ test('attack motion distinguishes Stealth dodges, full blocks, and damage throug
   }
 });
 
-test('damage motion reports separate Poison and Bleed amounts after the HP cap',()=>{
-  const state=encounterFixture('thetwins','BGL2');
-  const target=state.combat.enemies[0];
-  target.hp=4;
-  target.tokens={poison:2,bleed:2};
+test('Bleed ticks before Poison and each updates HP separately',()=>{
+  for (const [hp,expected] of [
+    [8,[[8,4,'bleed',4],[4,2,'poison',2]]],
+    [5,[[5,1,'bleed',4],[1,0,'poison',1]]],
+    [4,[[4,0,'bleed',4]]]
+  ]) {
+    const state=encounterFixture('thetwins','BGL2');
+    const target=state.combat.enemies[0];
+    target.hp=hp;
+    target.tokens={poison:2,bleed:2};
+    state.combat.enemies.forEach(foe=>{foe.intentions=[];});
+    const next=resolveChoices(dispatch(state,{type:'end'}));
+    const changes=next.combat.motionEvents.filter(event=>event.mode==='hp'&&event.from===`target:${target.id}`)
+      .map(event=>event.art[0]);
+    assert.ok(changes.every(change=>!change.hit&&change.damageParts.length===1));
+    assert.deepEqual(changes.map(change=>[change.previous,change.hp,change.damageParts[0].type,change.damageParts[0].amount]),expected);
+    assert.equal(next.combat.enemies.find(foe=>foe.id===target.id).hp,expected.at(-1)[1]);
+  }
+});
+
+test('a hero exhausted by Bleed does not take a follow-up Poison hit',()=>{
+  const state=encounterFixture('thetwins','BGL2',duo);
+  state.party[0].hp=2;
+  state.combat.heroes[0].tokens={poison:1,bleed:1};
   state.combat.enemies.forEach(foe=>{foe.intentions=[];});
   const next=resolveChoices(dispatch(state,{type:'end'}));
-  const change=next.combat.motionEvents.find(event=>event.mode==='hp'&&event.from===`target:${target.id}`).art[0];
-  assert.equal(change.amount,4);
-  assert.equal(change.hit,false);
-  assert.deepEqual(change.damageParts,[{type:'poison',amount:2},{type:'bleed',amount:2}]);
+  const changes=next.combat.motionEvents.filter(event=>event.mode==='hp'&&event.from==='hero:0');
+  assert.equal(next.party[0].hp,0);
+  assert.deepEqual(changes.map(event=>event.art[0].damageParts),[[{type:'bleed',amount:2}]]);
+  assert.ok(next.combat.heroes.every(actor=>actor.energy.length>=state.combat.heroes[0].energy.length));
 });
 
 test('attackers spend Strength, Weak and Blind on both hits and misses', () => {
