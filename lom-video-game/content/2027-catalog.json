@@ -857,17 +857,17 @@
     },
     {
       "index": 170,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/170_Venom_Trap.png",
+      "file": "public/art/pathfinder-traps/venom.png",
       "name": "Venom Trap"
     },
     {
       "index": 171,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/171_Snare_Trap.png",
+      "file": "public/art/pathfinder-traps/snare.png",
       "name": "Snare Trap"
     },
     {
       "index": 172,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/172_Spike_Trap.png",
+      "file": "public/art/pathfinder-traps/spike.png",
       "name": "Spike Trap"
     },
     {
@@ -3677,7 +3677,7 @@
       },
       {
         "name": "Snare Trap",
-        "face": "TTS Assets/2027/LOM Cards 2027 12-02-2026/171_Snare_Trap.png",
+        "face": "public/art/pathfinder-traps/snare.png",
         "cardId": "PF05",
         "studioRecordId": "bd5379f1-269d-43d1-a314-89fa6b3b9543",
         "side": "front",
@@ -3686,7 +3686,7 @@
           "Trait": "Tactical",
           "Subtype": "Sustain",
           "Ranks": "Front, Middle, Back",
-          "Range": "Medium",
+          "Range": "Long",
           "Classification": "Main Deck",
           "Tag": "Hit",
           "Card ID": "PF05"
@@ -3796,7 +3796,7 @@
       },
       {
         "name": "Venom Trap",
-        "face": "TTS Assets/2027/LOM Cards 2027 12-02-2026/170_Venom_Trap.png",
+        "face": "public/art/pathfinder-traps/venom.png",
         "cardId": "PF04",
         "studioRecordId": "3bb742c0-0959-4669-a7e6-84795aecb02c",
         "side": "front",
@@ -3805,7 +3805,7 @@
           "Trait": "Tactical",
           "Subtype": "Sustain",
           "Ranks": "Front, Middle, Back",
-          "Range": "Medium",
+          "Range": "Long",
           "Classification": "Main Deck",
           "Tag": "Hit",
           "Card ID": "PF04"
@@ -4502,7 +4502,7 @@
       },
       {
         "name": "Spike Trap",
-        "face": "TTS Assets/2027/LOM Cards 2027 12-02-2026/172_Spike_Trap.png",
+        "face": "public/art/pathfinder-traps/spike.png",
         "cardId": "PF06",
         "studioRecordId": "5fc3538f-de14-44c3-af0c-2e3884688c9f",
         "side": "front",
@@ -4511,7 +4511,7 @@
           "Trait": "Tactical",
           "Subtype": "Sustain",
           "Ranks": "Front, Middle, Back",
-          "Range": "Medium",
+          "Range": "Long",
           "Classification": "Main Deck",
           "Tag": "Hit",
           "Card ID": "PF06"

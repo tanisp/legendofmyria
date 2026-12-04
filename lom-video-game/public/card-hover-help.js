@@ -1,5 +1,5 @@
-import data from './data-2027.js?v=v18';
-import { cards, enemies, heroes, heroColors, locations, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v23.42';
+import data from './data-2027.js?v=v23.45';
+import { cards, enemies, heroes, heroColors, locations, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v23.45';
 import { enemyAttackToken } from './enemy-rules.js?v=v18';
 import { abilityTypeHelp, curseDescription, lossHelp, rangeHelp } from './player-reference.js?v=v23.40';
 

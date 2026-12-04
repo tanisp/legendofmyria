@@ -702,6 +702,24 @@ dialog::backdrop { background:#080a10b3; }
 }
 .tabletop-scroll .tabletop-mat { min-width:1040px; }
 .board-piece { position:absolute; }
+.rank-traps {
+  top:0; height:8.2%; z-index:1; display:grid; place-items:center; pointer-events:none;
+}
+.rank-trap-badge {
+  position:relative; display:grid; place-items:center; width:clamp(11px,2.15cqw,32px); aspect-ratio:1.14;
+  border:1px solid #d7b66f; border-radius:5px; background:#211912; color:#ffe0a1;
+  box-shadow:0 1px 4px #000a;
+}
+.rank-trap-jaws { display:grid; align-content:center; gap:9%; width:72%; height:75%; }
+.rank-trap-jaws::before,.rank-trap-jaws::after {
+  content:""; height:clamp(3px,.6cqw,8px); background:currentColor;
+  clip-path:polygon(0 0,100% 0,94% 100%,75% 42%,60% 100%,50% 42%,38% 100%,24% 42%,7% 100%);
+}
+.rank-trap-jaws::after { transform:rotate(180deg); }
+.rank-trap-badge b {
+  position:absolute; left:100%; top:50%; translate:0 -50%; padding-inline:.2em; border-radius:3px;
+  background:#211912; font-size:clamp(9px,1cqw,13px); font-variant-numeric:tabular-nums;
+}
 .board-piece button, button.board-piece, .enemy-face {
   color:inherit;
   border:0;
@@ -1599,11 +1617,15 @@ html.no-motion .shared-cursor { transition:none; }
   flex-direction:column; overflow:auto; scrollbar-width:thin;
   background:color-mix(in srgb,var(--panel) 90%,transparent);
 }
-.reward-decks { grid-column:2; flex-direction:column; }
+.reward-decks {
+  --deck-gap:1.05rem;
+  grid-column:2; flex-direction:column; align-self:start; max-height:100%;
+  background:color-mix(in srgb,var(--panel) 80%,transparent);
+}
 .reward-deck-list { flex:1; min-height:0; overflow:auto; overflow-anchor:none; scrollbar-width:thin; }
 .rewards-resolution h2 { font-size:clamp(.9rem,1.6vw,1.3rem); }
 .rewards-resolution .sub { font-size:.74rem; line-height:1.2; }
-.reward-decks .run-deck-cards { --deck-column-min:var(--card-min-width); --deck-gap:.7rem; }
+.reward-decks .run-deck-cards { --deck-column-min:var(--card-min-width); --deck-gap:inherit; }
 .rewards-resolution .reward-deck-list button[data-reward-card] { touch-action:pan-y; cursor:grab; }
 .virtue-rack .board-drop-legal { position:relative; }
 .virtue-cards { display:grid; justify-items:center; gap:var(--virtue-gap); padding:2px; }
@@ -1640,10 +1662,10 @@ html.no-motion .shared-cursor { transition:none; }
   background:linear-gradient(90deg,transparent,#fcf4df 20% 80%,transparent);
   box-shadow:0 0 8px #ffe4a5;
 }
-.reward-deck-choosing .art-button:not(.virtue-choice) img { opacity:.56; }
+.reward-deck-choosing .art-button:not(.virtue-choice) img { opacity:.56; filter:grayscale(1); }
 .btn.virtue-choice img { outline:3px solid var(--accent); outline-offset:-3px; }
 .btn.virtue-choice:is(:hover,:focus-visible) img { outline:3px solid var(--accent-light); outline-offset:-3px; }
-.reward-add-cards { display:grid; flex:0 0 min(54%,335px,24vw); min-height:0; width:min(100%,1370px); align-self:center; gap:.6rem;
+.reward-add-cards { display:grid; flex:0 0 min(54%,335px,24vw); min-height:0; width:min(100%,1370px); align-self:center; gap:.9rem;
   grid-template-columns:repeat(6,minmax(0,1fr)); grid-template-rows:minmax(0,1fr); padding:2px; }
 .reward-add-cards .art-button { width:100%; min-width:0; }
 .formation {
@@ -2629,6 +2651,10 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   width:min(34%,96px); height:auto; aspect-ratio:5/7;
 }
 .hover-virtue-flip { position:absolute; inset:0; border-radius:inherit; transform-style:preserve-3d; }
+.hover-card-face[data-upgrade-preview]::backdrop {
+  background:#0505088c; pointer-events:none; transition:background-color 140ms ease;
+}
+.hover-card-face[data-upgrade-preview][data-shrinking]::backdrop { background-color:transparent; }
 .hover-virtue-flip img { position:absolute; inset:0; backface-visibility:hidden; }
 .hover-virtue-upgraded-side { transform:rotateY(180deg); }
 .hover-virtue-side {
@@ -2710,6 +2736,12 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .action-stack .stack-face { width:var(--desktop-combat-min); height:auto; }
   .action-stack .stack-face img { width:100%; max-height:none; }
 
+  .rewards-resolution > .reward-decks {
+    --deck-column:calc(var(--desktop-card) + var(--deck-gap));
+    --deck-frame-space:1.5rem;
+    --deck-fit:round(down,calc(100% + var(--deck-gap) - var(--deck-frame-space)),var(--deck-column));
+    width:min(100%,max(16rem,calc(min(var(--deck-fit),var(--deck-card-count) * var(--deck-column)) - var(--deck-gap) + var(--deck-frame-space))));
+  }
   .reward-decks :is(.run-deck-cards,.reward-add-cards) {
     width:100%; grid-template-columns:repeat(auto-fill,var(--desktop-card)); grid-template-rows:none;
   }

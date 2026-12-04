@@ -1,4 +1,4 @@
-import { cards, enemies, faceURL, heroes, locations, ranks, relics } from './content.js?v=v23.9';
+import { cards, enemies, faceURL, heroes, locations, ranks, relics } from './content.js?v=v23.45';
 
 export const abilityArt = id => {
   const card = cards[id];
@@ -63,7 +63,8 @@ export function combatMotion(state, mode, from, to, art=[], privateSeat=null, ca
 export function pulseCard(state,index,source,zone='played') {
   if (!source) return;
   const art=zone==='energy'?energyArt(source.id,source.upgraded):abilityArt(source.id);
-  combatMotion(state,'card-trigger',`${zone}:${index}:${source.key}`,`hero:${index}`,[art]);
+  const trigger=zone==='played'&&Number.isInteger(source.trap)?{...art,trapRank:source.trap}:art;
+  combatMotion(state,'card-trigger',`${zone}:${index}:${source.key}`,`hero:${index}`,[trigger]);
 }
 
 export const heroMotionAnchor = (state,actor) => {

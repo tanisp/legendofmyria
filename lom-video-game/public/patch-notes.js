@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.45', kind:'minor', tags:['balance','rules','visual'], notes:[
+    'Pathfinder’s updated traps affect every enemy in the chosen rank at the start of the next hero turn. A trap icon marks each armed rank.',
+    'In Perform Virtues, Improve darkens the background during the upgrade comparison and ineligible cards appear in grayscale. The decks panel fits its contents, has an 80% opaque background, and spaces cards 50% farther apart.',
+    'Clicking another upgrade tier in a card spotlight swaps the card and its help boxes immediately.',
+    'The Energy Deck displays Basic Energy first, Heroic Energy second, and relics in acquisition order.'
+  ]},
   {version:'Beta v23.44', kind:'minor', tags:['bugfix','visual','ux'], notes:[
     'Hovered cards stay grown through scrolling while the pointer remains on them. Selecting a Virtue holds its position as its choices scroll into view.',
     'The Virtues tray and deck grids have twice the space between cards.',

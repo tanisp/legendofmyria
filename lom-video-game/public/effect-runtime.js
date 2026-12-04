@@ -1,6 +1,6 @@
-import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v22.9';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.19';
-import { programs, stanceTriggers } from './effects-2027.js?v=v22.5';
+import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v23.45';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.45';
+import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v23.7';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
@@ -197,7 +197,7 @@ export function createEffects(api) {
     if (scope==='all') return targetsInRange(state,2);
     if (scope==='range') return targetsInRange(state,cards[context.card]?.range ?? 2);
     if (scope==='highest-hp') return foes.filter(foe=>foe.hp!==null).sort((a,b)=>b.hp-a.hp).slice(0,1);
-    if (scope==='trap') return foes.filter(foe=>Math.floor(foe.slot/2)===context.trap).slice(0,1);
+    if (scope==='trap') return targetsInRange(state,2).filter(foe=>Math.floor(foe.slot/2)===context.trap);
     if (scope==='poisoned') return targetsInRange(state,2).filter(foe=>foe.tokens.poison);
     if (scope==='neighbors'||scope==='neighbor-choice') {
       if (!target) return [];
@@ -623,8 +623,9 @@ export function createEffects(api) {
         if(entry) { entry.trap=b; measure('Set Trap',1); }
         break;
       }
+      // A save made during the old Snare Trap resolution can still have this queued.
       case 'trap-push': {
-        const foe=enemyScope(state,context,'trap')[0];
+        const foe=active(state.combat).find(foe=>Math.floor(foe.slot/2)===context.trap);
         if(foe) more([['set','target',foe.id],['push',a]]);
         break;
       }

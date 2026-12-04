@@ -1,27 +1,27 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.43';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.45';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.44';
-import { cardHoverHelp } from './card-hover-help.js?v=v23.42';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.45';
+import { cardHoverHelp } from './card-hover-help.js?v=v23.45';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
-import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v18.7';
+import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v23.45';
 import { replayView } from './replay-view.js?v=v23.9';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.40';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.24';
 import { debugPile } from './debug-rules.js?v=v18';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.42';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.45';
 import { point,heroRank,enemySlot,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
-import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.19';
+import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.45';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.24';
-import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
+import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.38';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.45';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -1874,6 +1874,7 @@ function rewardScreen() {
   let nextTask=0;
   const task=selectedTask===null||spectating()?null:current[selectedTask];
   const choices=task ? new Set(rewardOptions(state,activeHero,task).map(option=>option.key)) : null;
+  const deckWidth=Math.max(hero.deck.length,hero.energy.length+hero.heroic.length,task==='Add'?(draft.add?.length??0):0);
   return `<main class="shell rewards">
     <div class="rewards-resolution">
       ${rack.length?`<section class="virtue-rack" style="--virtue-count:${rack.length}" aria-label="${heroes[hero.id].name}’s Virtues"><h2>Virtues</h2>
@@ -1885,10 +1886,10 @@ function rewardScreen() {
           return artButton(virtueArt(virtue),'task',{value,pressed:selectedTask===value,label:`Resolve ${virtue}`,rewardCard});
         }).join('')}</div>
       </section>`:''}
-      <section class="reward-decks" aria-label="${heroes[hero.id].name}’s Decks">
-        <div class="reward-deck-list ${choices?.size?'reward-deck-choosing':''}">
+      <section class="reward-decks" style="--deck-card-count:${deckWidth}" aria-label="${heroes[hero.id].name}’s Decks">
+        <div class="reward-deck-list ${choices?'reward-deck-choosing':''}">
           ${task==='Add'?`<div class="reward-add-panel"><section class="reward-add-choices"><h4 id="rewards-add" tabindex="-1">Choose a card to add</h4>${rewardAddCards(draft)}</section></div>`:''}
-          ${deckSections(hero,hero.heroic,'rewards',null,task,choices)}
+          ${deckSections(hero,'rewards',null,task,choices)}
         </div>
       </section>
     </div>
@@ -2264,6 +2265,31 @@ function flipPiece(actor) {
   return template.content.firstElementChild;
 }
 
+function trappedRanks(battle) {
+  const pending=new Set(pendingTraps());
+  for (const event of pendingCombatMotion?.events??[]) {
+    if (event.mode==='card-trigger'&&Number.isInteger(event.art[0]?.trapRank)) pending.add(event.from);
+  }
+  const armed=battle.heroes.flatMap((hero,seat)=>hero.played.filter(card=>
+    Number.isInteger(card.trap)&&(!card.done||pending.has(`played:${seat}:${card.key}`))));
+  return ranges.map((rank,index)=>{
+    const traps=armed.filter(card=>card.trap===index);
+    if (!traps.length) return '';
+    const label=`${rank} rank · ${traps.map(card=>cards[card.id].name).join(', ')}`;
+    const {left,width}=enemySlot(index*2,2);
+    return `<div class="board-piece rank-traps" style="${point({left,width})}" role="img" aria-label="${escape(label)}" title="${escape(label)}">
+      <span class="rank-trap-badge" aria-hidden="true"><span class="rank-trap-jaws"></span>${traps.length>1?`<b>${traps.length}</b>`:''}</span>
+    </div>`;
+  }).join('');
+}
+
+function refreshTrapMarkers() {
+  const mat=root.querySelector('main.battlefield .tabletop-mat');
+  if (!mat||!state.combat) return;
+  mat.querySelectorAll('.rank-traps').forEach(marker=>marker.remove());
+  mat.insertAdjacentHTML('beforeend',trappedRanks(state.combat));
+}
+
 function combatBoard(battle,targets,boardOptions,resolvingEffect) {
   const actors=battle.enemies.filter(enemy=>enemy.hp!==0).sort((a,b)=>a.slot-b.slot);
   const foes=actors.map(enemy=>enemyPieceMarkup(enemy,targets,boardOptions.enemies)).join('');
@@ -2286,7 +2312,7 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
   </div>`;
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
-    heroPieces(battle,boardOptions.heroes,resolvingEffect)+foes+sceneLocation+pile);
+    heroPieces(battle,boardOptions.heroes,resolvingEffect)+foes+sceneLocation+pile+trappedRanks(battle));
 }
 
 const visiblePileCards=entries=>heldCurseCards.size?entries.filter(entry=>entry.id!=='curse'||!heldCurseCards.has(entry.key)):entries;
@@ -2996,16 +3022,25 @@ function abilityTypeCounts(deck) {
   return items.length?`<span class="in-play-breakdown">${items.join('')}</span>`:'';
 }
 
-function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
+function deckEnergyFaces(loadout,liveEnergy) {
+  const basic=[],relicCards=[];
+  loadout.energy.forEach((id,index)=>{
+    (id==='basic'?basic:relicCards).push([energyArt(id),`r-${index}`]);
+  });
+  const heroic=loadout.heroic.map((item,index)=>{
+    const source=liveEnergy?.find(energy=>energy.type==='heroic'&&energy.id===item.id) ?? item;
+    return [energyArt(source.id,source.upgraded),`e-${index}`,energyArt(source.id,true)];
+  });
+  return [...basic,...heroic,...relicCards];
+}
+
+function deckSections(loadout,prefix,liveEnergy,task,choices) {
   const abilityFaces = loadout.deck.map(entry=>{
     if (typeof entry==='string') return [abilityArt(entry)];
     const upgrade=describeCard(entry).next;
     return [entryArt(entry),`c-${entry.key}`,abilityArt(upgrade),abilityArt(cards[upgrade]?.next)];
   });
-  const energyFaces = [...loadout.energy.map((id,index)=>[energyArt(id),`r-${index}`]),...heroic.map((item,index)=>{
-    const source=liveEnergy?.find(energy=>energy.type==='heroic'&&energy.id===item.id) ?? item;
-    return [energyArt(source.id,source.upgraded),`e-${index}`,energyArt(source.id,true)];
-  })];
+  const energyFaces=deckEnergyFaces(loadout,liveEnergy);
   return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span>
@@ -3030,7 +3065,7 @@ function deckGallery() {
   const markup=`<section class="run-deck">
     ${!inRoom()&&state.party.length>1 ? `<div class="deck-switch" aria-label="Party heroes">${state.party.map((member,i)=>
       button(heroes[member.id].name,'deck-hero',{value:i,pressed:deckHero===i})).join('')}</div>` : `<h3>${heroes[hero.id].name}</h3>`}
-    ${deckSections(hero,hero.heroic,'deck',state.combat?.heroes[deckHero].energy)}
+    ${deckSections(hero,'deck',state.combat?.heroes[deckHero].energy)}
   </section>`;
   return {size,markup};
 }
@@ -3711,7 +3746,7 @@ function render(options = {}) {
         onHandArrival:at=>{handArrival=Math.max(handArrival,at);},
         onHandDraw:(slot,at)=>{ if (slot.startsWith(handPrefix)) handDraw=Math.min(handDraw,at); },
         onDiscardTransfer:(pile,delta,delay,card)=>stageDiscardTransfer(pile,delta,delay,card,previousDiscards?.[pile.split(':')[1]]),
-        onIntentionArrival:refreshThreatBadges,flipPiece,hoverGrowth:settings.hoverGrowth});
+        onIntentionArrival:refreshThreatBadges,onTrapTrigger:refreshTrapMarkers,flipPiece,hoverGrowth:settings.hoverGrowth});
   } else {
     syncIntentionPresentation();
     syncSummonPresentation();
@@ -5076,6 +5111,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const upgrade=details?.matches('.hover-card-upgrade')?details.getAttribute('src'):null;
   const following=upgrade&&control.closest('.virtue-option')?.dataset.nextUpgrade;
   if (upgrade) {
+    face.dataset.upgradePreview='';
     const flip=document.createElement('div');
     flip.className='hover-virtue-flip';
     details.className='hover-virtue-upgraded-side';
@@ -5362,9 +5398,6 @@ function showSpotlightTier(button) {
   if (!scene||scene.closing||button.hasAttribute('aria-current')) return;
   const preview=cardSpotlight;
   const path=button.dataset.spotlightTier;
-  const thumb=button.querySelector('img').getBoundingClientRect();
-  scene.animation?.cancel();
-  delete preview.dataset.inspectionReady;
   preview.querySelector(':scope > :is(.hover-card-note,.hover-card-upgrade)')?.remove();
   preview.querySelector('.discounted-cost').hidden=true;
   const image=preview.querySelector(':scope > img');
@@ -5374,17 +5407,6 @@ function showSpotlightTier(button) {
   markSpotlightTier(path);
   showSpotlightHelp(cardHoverHelp(path));
   positionCardPreview();
-  const reveal=()=>{
-    if (cardInspection!==scene||scene.closing) return;
-    scene.animation?.cancel();
-    preview.dataset.inspectionReady='';
-    positionSpotlightHelp();
-  };
-  if (scene.motion&&thumb.width&&thumb.height) {
-    scene.animation=animateMotion(image,[{transform:spotlightPose(thumb,0)},{transform:'none'}],
-      {duration:80,easing:'ease-out',fill:'both'});
-    scene.animation.finished.then(reveal,()=>{});
-  } else reveal();
 }
 
 function showCardPreview(control,path) {
@@ -5639,7 +5661,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
 
 function partyDeckPreview(hero,teammate,section,card) {
   const loadout=teammate??hero;
-  const energy=[...loadout.energy.map(id=>energyArt(id)),...loadout.heroic.map(source=>energyArt(source.id,source.upgraded))];
+  const energy=deckEnergyFaces(loadout).map(([item])=>item);
   return section(`Ability Deck · ${loadout.deck.length} cards`,loadout.deck.map(entry=>card(entryArt(entry))),'No ability cards.','party-preview-ability')
     +section(`Energy Deck · ${energy.length} cards`,energy.map(item=>card(item)),'No Energy cards.');
 }

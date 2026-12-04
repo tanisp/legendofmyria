@@ -186,9 +186,9 @@ export const abilitiesOnActivate = {
 };
 export const startOfTurnAbilities = {
   SH04:[when(['gte',0,tokenAmount('stealth')],gain('stealth'))], SH17:[draw(2)],
-  PF04:[apply('weak',1,'trap'),apply('poison',2,'trap')],
-  PF05:[['trap-push',3],apply('vulnerable',1,'trap'),apply('mark',1,'trap')],
-  PF06:[['damage',3,'trap'],apply('bleed',1,'trap')]
+  PF04:[apply('weak',1,'trap'),apply('poison',1,'trap')],
+  PF05:[apply('vulnerable',1,'trap'),apply('mark',1,'trap')],
+  PF06:[apply('bleed',2,'trap')]
 };
 const addEnergyOr = (label,token) => ({
   played:[gain(token)], activationAlternative:true,

@@ -258,6 +258,37 @@ function encounterFixture(mash, location, setup=solo) {
   return dispatch(state,{type:'travel',id:node.id});
 }
 
+test('Pathfinder traps affect all enemies in the chosen rank once at the start of the next hero turn',()=>{
+  for (const [id,expected] of [
+    ['PF04',{weak:1,poison:1}],['PF05',{vulnerable:1,mark:1}],['PF06',{bleed:2}]
+  ]) {
+    const run=encounterFixture('hobgoblin','MAL2',[{id:'pathfinder',mentor:'shifter'}]);
+    const enemy=run.combat.enemies.find(foe=>foe.kind==='BG06');
+    run.combat.enemies=[0,4,5].map(slot=>({...enemy,id:`foe-${slot}`,slot,tokens:{},intentions:[]}));
+    run.combat.location.slot=4;
+    const choosing=play(run,id);
+    assert.equal(cards[id].range,2);
+    assert.deepEqual(choosing.combat.prompt.choices.map(([label])=>label),['Short','Medium','Long']);
+    const armed=dispatch(choosing,{type:'choose-effect',option:2});
+    assert.equal(armed.combat.heroes[0].played.find(entry=>entry.id===id).trap,2);
+    assert.ok(armed.combat.enemies.every(foe=>!Object.keys(foe.tokens).length));
+    const next=resolveChoices(dispatch(JSON.parse(JSON.stringify(armed)),{type:'end'}));
+    assert.equal(next.combat.round,armed.combat.round+1);
+    for (const foe of next.combat.enemies) {
+      for (const [token,count] of Object.entries(expected)) assert.equal(foe.tokens[token]??0,foe.slot>=4?count:0);
+      assert.equal(foe.hp,enemy.hp);
+    }
+    for (const [token,count] of Object.entries(expected)) {
+      assert.equal(next.combat.location.tokens[token]??0,['poison','bleed'].includes(token)?0:count);
+    }
+    assert.equal(next.combat.heroes[0].played.find(entry=>entry.id===id).done,true);
+    const trapsFired=battle=>battle.motionEvents.filter(event=>event.mode==='card-trigger'&&event.art[0]?.trapRank===2);
+    assert.equal(trapsFired(next.combat).length,1);
+    const later=resolveChoices(dispatch(next,{type:'end'}));
+    assert.ok(trapsFired(later.combat).every(event=>event.id<=next.combat.motionSerial));
+  }
+});
+
 test('Reaver’s Fervor offers direct loss or Skip even with just one card in hand',()=>{
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];

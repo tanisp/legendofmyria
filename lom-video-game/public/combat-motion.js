@@ -238,6 +238,7 @@ export function combatPlaybackRemaining() {
 export const combatTurnOnScreen=()=>turnPlaybackRemaining()?presentedTurn:null;
 const staged=new Set();
 const intentionStages=new Map();
+const trapStages=new Map();
 const stagedIntentions=new Set();
 const stagedHP=new Map();
 const stagedSummons=new Map();
@@ -247,6 +248,7 @@ const hiddenFlips=new Set();
 const boardAnimations=new Set();
 const enemyDeathAnimations=new Set();
 export const pendingIntentions=()=>[...intentionStages.keys()];
+export const pendingTraps=()=>trapStages.keys();
 export function syncFlipPresentation() {
   for (const node of hiddenFlips) node.classList.remove('motion-flipping');
   hiddenFlips.clear();
@@ -303,6 +305,7 @@ export function stopCombatMotion() {
   for (const element of staged) element.classList.remove('motion-arriving');
   staged.clear();
   intentionStages.clear();
+  trapStages.clear();
   syncIntentionPresentation();
   for (const [node,value] of stagedHP) paintMotionHealth(node,value);
   stagedHP.clear();
@@ -338,7 +341,7 @@ export function stopCombatMotion() {
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onBoardTokens,
-  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onHandArrival,onHandDraw,onDiscardTransfer,onIntentionArrival,flipPiece,rewardDeal=false,combatWon=false,finisherSeat=0,hoverGrowth=160}={}) {
+  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onHandArrival,onHandDraw,onDiscardTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatWon=false,finisherSeat=0,hoverGrowth=160}={}) {
   if (!layer?.isConnected) {
     layer=document.createElement('div');
     layer.className='combat-motion';
@@ -1248,6 +1251,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     } else if (mode==='card-trigger') {
       const source=before.get(from)?.element?before.get(from):after.get(from);
       const at=Math.max(delay,cardPulseEnds.get(from)??0);
+      if (Number.isInteger(art[0]?.trapRank)) {
+        const timer=setTimeout(()=>{
+          turnTimers.delete(timer);
+          if (trapStages.get(from)!==timer) return;
+          trapStages.delete(from);
+          onTrapTrigger?.();
+        },Math.max(0,now+motionTime(at)-performance.now()));
+        trapStages.set(from,timer);
+        turnTimers.add(timer);
+      }
       if (source?.element&&art[0]?.image) {
         const duration=triggerCard(from,art[0],source,at);
         cardPulseEnds.set(from,at+duration);
