@@ -601,7 +601,7 @@ export function createEffects(api) {
         const count=val(a);
         if (!count||!target||target.hp===0) break;
         const directions=target.id==='location'
-          ? (target.hp>0?[-1,1].filter(direction=>target.slot+2*direction>=0&&target.slot+2*direction<=4):[])
+          ? [-1,1].filter(direction=>target.slot+2*direction>=0&&target.slot+2*direction<=4)
           : target.kind&&active(state.combat).length>1&&!enemyRules.movementBlocked(state)?[-1,1]:[];
         if(directions.length&&!previewPush(state,target,count,effectSource(context))) prompt('Push '+namedTarget(target),[
           ...directions.map(direction=>[direction<0?'Toward Short':'Toward Long',['do-push',target.id,direction,count,...(b?[true]:[])]]),['Skip']]);

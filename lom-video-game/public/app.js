@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.30';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.31';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.24';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.24';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.31';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -4135,6 +4135,35 @@ function liftDraggedCards(drag) {
   return layer;
 }
 
+function moveDraggedCard(drag,event) {
+  const node=drag.liftedLayer??drag.ghost;
+  const place=(x,y)=>Object.assign(node.style,{left:x+'px',top:y+'px'});
+  const position=drag.glide;
+  if (!position) {
+    place(event.clientX,event.clientY);
+    return;
+  }
+  position.targetX=event.clientX;
+  position.targetY=event.clientY;
+  if (position.frame) return;
+  place(position.x,position.y);
+  position.at=performance.now();
+  const advance=now=>{
+    position.frame=0;
+    if (activeDrag!==drag||drag.settling) return;
+    const dx=position.targetX-position.x, dy=position.targetY-position.y;
+    const distance=Math.hypot(dx,dy);
+    const elapsed=Math.max(1,now-position.at);
+    const step=distance<.5?1:1-Math.min(80/distance,Math.exp(-elapsed/38));
+    position.x+=dx*step;
+    position.y+=dy*step;
+    position.at=now;
+    place(position.x,position.y);
+    if (step<1) position.frame=requestAnimationFrame(advance);
+  };
+  position.frame=requestAnimationFrame(advance);
+}
+
 function settleDraggedCards(drag,validDrop,finish) {
   if (!drag.lifted?.length||!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   const frames=drag.lifted.map(({node,placeholder})=>{
@@ -4163,6 +4192,7 @@ function endBoardDrag() {
   const drag = activeDrag;
   activeDrag = null;
   if (!drag) return;
+  if (drag.glide?.frame) cancelAnimationFrame(drag.glide.frame);
   if (!drag.ghost) {
     if (drag.sourceHover&&cardHoverPreview===drag.sourceHover&&!targetingHover()&&hoverPointer&&
         !inCardHoverArea(document.elementFromPoint(...hoverPointer))) shrinkCardHover();
@@ -4501,8 +4531,6 @@ const mobileRewards=matchMedia('(pointer:coarse)');
 mobileRewards.addEventListener('change',()=>{
   if (screen==='run'&&state.phase==='rewards'&&!state.reward.locked) render();
 });
-const fastPreviewDelay=100;
-const compactHoverDelay=500;
 const previewGrowthTime=75;
 const previewShrinkTime=150;
 const standardPreviewWidth=250;
@@ -4888,8 +4916,7 @@ function hoverCardAt(target) {
   const board=Boolean(control?.closest('[data-tabletop="battle"], [data-tabletop="formation"]'));
   if (board&&(settings.disableBattlefieldHover||control.matches('[data-card-target] :is([data-act="target"],[data-act="effect"])'))) return;
   if (control?.classList.contains('resource-flipping')) return;
-  const baseDelay=desktop||draftHover||menuPreview?fastPreviewDelay:compactHoverDelay;
-  const delay=baseDelay+(settings.slowPreviewSpent&&control?.matches('.resource-card.spent')?500:0);
+  const delay=settings.slowPreviewSpent&&control?.matches('.resource-card.spent')?500:0;
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
   if (!card||desktop&&!board&&!card.matches(cardImages)) return;
@@ -4943,12 +4970,16 @@ root.addEventListener('pointerover',event=>{
   shrinkCardHover();
   hoverPointer=[event.clientX,event.clientY];
   hoverCard=next.anchor;
-  cardHoverTimer=setTimeout(()=>{
-    if (activeDrag||root.querySelector('#card-preview:popover-open')) return;
+  const grow=()=>{
+    if (hoverCard!==next.anchor||activeDrag||root.querySelector('#card-preview:popover-open')) return;
     const pointedAt=document.elementFromPoint(...hoverPointer);
     const current=root.contains(pointedAt)&&hoverCardAt(pointedAt);
-    if (current&&current.anchor===hoverCard) showHoverCard(current.card,current.control,current.options);
-  },next.delay);
+    if (!current||current.anchor!==hoverCard) return;
+    if (!current.card.complete) current.card.addEventListener('load',grow,{once:true});
+    else showHoverCard(current.card,current.control,current.options);
+  };
+  if (next.delay) cardHoverTimer=setTimeout(grow,next.delay);
+  else grow();
 });
 root.addEventListener('pointermove',event=>{
   if (hoverResumePoint&&Math.hypot(event.clientX-hoverResumePoint[0],event.clientY-hoverResumePoint[1])>=3) {
@@ -5958,6 +5989,9 @@ root.addEventListener('pointermove',event=>{
       if (!drag.arrow) drag.ghost.style.width=Math.min(sourceImage.getBoundingClientRect().width*(reward?2:1),140)+'px';
       root.append(drag.ghost);
     }
+    if (drag.hero===null&&!drag.targeted&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      drag.glide={x:drag.x,y:drag.y};
+    }
     root.setPointerCapture(event.pointerId);
     if (drag.targeted) root.setAttribute('data-card-dragging','');
     if (drag.untargeted) drag.zone.classList.add('card-drop-untargeted');
@@ -5968,19 +6002,13 @@ root.addEventListener('pointermove',event=>{
   drag.hover?.classList.remove('board-drop-hover');
   drag.hover = dropDestination(drag,event);
   drag.hover?.classList.add('board-drop-hover');
-  if (drag.liftedLayer) {
-    drag.liftedLayer.style.left=event.clientX+'px';
-    drag.liftedLayer.style.top=event.clientY+'px';
-  }
+  if (drag.liftedLayer||!drag.arrow) moveDraggedCard(drag,event);
   if (drag.arrow) {
     updateTargetArrow(drag,event);
     if (drag.targeted && drag.hover!==previous) {
       if (drag.hover) renderCardForecast(drag,drag.hover.dataset.cardTarget);
       else clearCardForecast(drag);
     }
-  } else if (!drag.liftedLayer) {
-    drag.ghost.style.left = event.clientX+'px';
-    drag.ghost.style.top = event.clientY+'px';
   }
   if (drag.hero!==null&&state.phase==='combat'&&drag.hover!==previous) {
     drag.forecast?.remove();

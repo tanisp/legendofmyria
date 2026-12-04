@@ -2843,6 +2843,29 @@ test('Push can move a Location alongside a lone enemy, and rank effects follow i
   assert.equal(state.combat.enemies[0].tokens.keen,keen+1);
 });
 
+test('Push previews and moves a Location with no HP one rank at a time',()=>{
+  let state=encounterFixture('thetwins','UWL1');
+  const key=state.nextKey++;
+  state.combat.heroes[0].hand.push({id:'TC08',key});
+  state.combat.heroes[0].infiniteEnergy=true;
+  const command={type:'play',hero:0,key,target:'location'};
+  assert.equal(state.combat.location.hp,null);
+  const locationPreview=forecastCard(state,command).changes.find(change=>change.id==='target:location');
+  assert.deepEqual(locationPreview?.pushMoves,[{from:0,to:2,possible:true}]);
+  const enemySlots=state.combat.enemies.map(enemy=>enemy.slot);
+
+  state=dispatch(state,command);
+  assert.equal(state.combat.prompt.label,'Push Thick Mist');
+  assert.deepEqual(state.combat.prompt.choices.map(([label])=>label),['Toward Long','Skip']);
+  state=dispatch(state,{type:'choose-effect',option:0});
+  assert.equal(state.combat.location.slot,2);
+  assert.deepEqual(state.combat.prompt.choices.map(([label])=>label),['Toward Short','Toward Long','Skip']);
+  state=dispatch(state,{type:'choose-effect',option:1});
+  assert.equal(state.combat.location.slot,4);
+  assert.equal(state.combat.location.hp,null);
+  assert.deepEqual(state.combat.enemies.map(enemy=>enemy.slot),enemySlots);
+});
+
 test('The Chapel starts at 6 HP and only grants Ward to enemies at 6 HP or less',()=>{
   let state=encounterFixture('thetwins','MAL1');
   assert.equal(state.combat.location.hp,6);

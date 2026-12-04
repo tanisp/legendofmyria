@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.31', kind:'minor', tags:['bugfix','rules','ux'], notes:[
+    'Push works on Thick Mist and other locations without HP.',
+    'Hover Growth begins immediately, with the optional delay for spent cards still available.',
+    'Dragged cards ease toward the pointer with a little inertia.'
+  ]},
   {version:'Beta v23.30', kind:'minor', tags:['ux','visual'], notes:[
     'Discard and Loss animations begin at the card’s current size.',
     'Hover Growth expands quickly and eases to a stop. Cards shrink more slowly and can shrink while another card grows.',
