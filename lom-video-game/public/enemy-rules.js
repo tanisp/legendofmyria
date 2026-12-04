@@ -41,15 +41,16 @@ export function createEnemyRules(api) {
   function placeSummonedEnemy(state,kind,slot,hp) {
     state.combat.enemies.push(makeEnemy(state,kind,slot,hp,true));
   }
-  function summon(state, kind, {count=1, hp=enemies[kind].hp, repeatable=false, location='front'} = {}) {
+  function summon(state, kind, {count=1, hp=enemies[kind].hp, repeatable=false, location, source} = {}) {
     let remaining = count;
     while (remaining > 0) {
       const battle = state.combat;
       const alive = active(battle);
       const supply = battle.summons.indexOf(kind);
       if (!repeatable && supply === -1) break;
-      const occupied = alive.reduce((sum, foe) => sum + (enemies[foe.kind].large ? 2 : 1),0);
-      const width = enemies[kind].large ? 2 : 1;
+      const size=kind=>enemies[kind].large?2:1;
+      const occupied = alive.reduce((sum, foe) => sum + size(foe.kind),0);
+      const width = size(kind);
       if (occupied + width > 6) break;
       const previousSlots = alive.map(foe=>foe.slot);
       let slot = 0;
@@ -57,10 +58,34 @@ export function createEnemyRules(api) {
         slot = location === 'short' ? 0 : 4;
         if (location === 'short') {
           let position = width;
-          for(const foe of alive) {foe.slot=position;position+=enemies[foe.kind].large?2:1;}
-        } else if (alive.some(foe => foe.slot < slot+width && slot < foe.slot+(enemies[foe.kind].large?2:1))) break;
-      } else if (location === 'back') slot = Math.max(0,...alive.map(foe=>foe.slot+(enemies[foe.kind].large?2:1)));
-      else alive.forEach(foe=>{foe.slot += width;});
+          for(const foe of alive) {foe.slot=position;position+=size(foe.kind);}
+        } else if (alive.some(foe => foe.slot < slot+width && slot < foe.slot+size(foe.kind))) break;
+      } else if (location === 'back') slot = Math.max(0,...alive.map(foe=>foe.slot+size(foe.kind)));
+      else {
+        const beforeSource=location==='front'?-1:alive.indexOf(source);
+        const index=Math.max(0,beforeSource);
+        const previous=alive[index-1];
+        const freeFrom=previous?previous.slot+size(previous.kind):0;
+        slot=beforeSource<0?0:Math.max(freeFrom,source.slot-width);
+        let position=slot+width;
+        const following=alive.slice(index);
+        for (const foe of following) position=Math.max(position,foe.slot)+size(foe.kind);
+        if (position<=6) {
+          position=slot+width;
+          for (const foe of following) {
+            foe.slot=Math.max(position,foe.slot);
+            position=foe.slot+size(foe.kind);
+          }
+        } else {
+          // Close gaps only when the summon would otherwise run past the back of the board.
+          position=0;
+          for (const [i,foe] of alive.entries()) {
+            if (i===index) {slot=position;position+=width;}
+            foe.slot=position;
+            position+=size(foe.kind);
+          }
+        }
+      }
       if (slot+width>6) break;
       if (!repeatable) battle.summons.splice(supply,1);
       const anchors=alive.filter((foe,index)=>foe.slot!==previousSlots[index]).map(foe=>'target:'+foe.id);
@@ -72,12 +97,12 @@ export function createEnemyRules(api) {
     }
     return count-remaining;
   }
-  function summonCorruptedHeroes(state) {
+  function summonCorruptedHeroes(state,source) {
     const alive=active(state.combat);
     const present=new Set(alive.map(foe=>foe.kind));
     const available=corruptedHeroes.filter(kind=>!present.has(kind));
     if (!available.length||alive.reduce((slots,foe)=>slots+(enemies[foe.kind].large?2:1),0)>=6) return;
-    for (const kind of shuffle(state,available)) if (!summon(state,kind,{repeatable:true})) break;
+    for (const kind of shuffle(state,available)) if (!summon(state,kind,{repeatable:true,source})) break;
   }
   function flip(state, foe, next = enemies[foe.kind].alternate) {
     if (!next) return;
@@ -92,9 +117,9 @@ export function createEnemyRules(api) {
     log(state,`${enemies[next].name} flipped.`);
     visual(state, `${previous.name} flipped to ${enemies[next].name}`, art,'transform','target:'+foe.id);
     if (applies(state,'UWL2')) curse(state,'discard');
-    if (next === 'MA07+') summon(state,'MA02',{count:3});
+    if (next === 'MA07+') summon(state,'MA02',{count:3,source:foe});
     if (next === 'UW03+') curse(state);
-    if (next === 'Z18+') summonCorruptedHeroes(state);
+    if (next === 'Z18+') summonCorruptedHeroes(state,foe);
   }
 
   function onDeath(state, defeated) {
@@ -148,7 +173,7 @@ export function createEnemyRules(api) {
       case 'BG01': {
         focus();
         addToken(state,foe,'keen',2);
-        if(summon(state,'BG06',{count:foe.tokens.keen}) < foe.tokens.keen) flip(state,foe);
+        if(summon(state,'BG06',{count:foe.tokens.keen,source:foe}) < foe.tokens.keen) flip(state,foe);
         break;
       }
       case 'BG02': case 'BG02+': case 'BG04': case 'BG04+':
@@ -162,12 +187,12 @@ export function createEnemyRules(api) {
       case 'MA05+': if (foe.tokens.block) focus(); addToken(state,foe,'keen',foe.tokens.block??0);break;
       case 'MA07':
         focus();
-        curse(state,'discard',active(battle).filter(enemy=>vampires.has(enemy.kind)).length);
-        if (take(state,foe,'power')) summon(state,'MA09');
+        curse(state,'discard',1+active(battle).filter(enemy=>enemy.id!==foe.id&&vampires.has(enemy.kind)).length);
+        if (take(state,foe,'power')) summon(state,'MA09',{source:foe});
         break;
       case 'UW01': case 'UW01+':
         focus();
-        if (summon(state,'UW05',{count:foe.kind==='UW01+'?2:1})) loseHP(state,foe,5);
+        if (summon(state,'UW05',{count:foe.kind==='UW01+'?2:1,source:foe})) loseHP(state,foe,5);
         break;
       case 'UW04': {
         focus();
@@ -178,7 +203,7 @@ export function createEnemyRules(api) {
       }
       case 'UW04+': focus(); healFoe(state,foe,10);curse(state,'discard',3);break;
       case 'UW06': focus(); curse(state);break;
-      case 'CR02': focus(); summon(state,'CR01');flip(state,foe);break;
+      case 'CR02': focus(); summon(state,'CR01',{source:foe});flip(state,foe);break;
       case 'CR02+': {
         focus();
         const target = matches(state,'CR01').sort((a,b)=>a.hp-b.hp)[0];
@@ -190,7 +215,7 @@ export function createEnemyRules(api) {
       case 'CR05': case 'CR05+': focus(); addToken(state,foe,'strength',1);break;
       case 'CR07': case 'CR07+':
         focus();
-        summon(state,'CR04',{count:Math.floor((foe.max-foe.hp)/10)});
+        summon(state,'CR04',{count:Math.floor((foe.max-foe.hp)/10),source:foe});
         loseHP(state,foe,5);
         break;
       case 'Z01':
@@ -210,7 +235,7 @@ export function createEnemyRules(api) {
       case 'Z18+':
         focus();
         addToken(state,foe,'ward',1);
-        summonCorruptedHeroes(state);
+        summonCorruptedHeroes(state,foe);
         break;
     }
   }

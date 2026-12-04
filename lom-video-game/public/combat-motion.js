@@ -586,7 +586,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (!piece) return;
     const face=piece.querySelector('.enemy-face,.board-location > button')??piece;
     const position=boardPosition(anchor);
-    const box=((name==='keen'||name==='blind'||name==='ward')&&position?.face?.width?position.face:position?.box)??face.getBoundingClientRect();
+    const box=((name==='keen'||name==='blind'||name==='ward'||name==='curse')&&position?.face?.width?position.face:position?.box)??face.getBoundingClientRect();
     const timing={duration,delay,easing:easing??'ease-out'};
     if (name==='stealth') return stealthMist(piece,box,duration,delay,anchor);
     if (name==='tough') return glint(piece,duration,delay);
@@ -611,7 +611,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       poison:'grayscale(.92) sepia(1) saturate(3.9) hue-rotate(68deg) brightness(.77) contrast(1.23)',
       bleed:'grayscale(1) contrast(1.12)',
       blind:'grayscale(.82) sepia(.64) saturate(2.8) hue-rotate(229deg) brightness(.85) drop-shadow(0 0 9px #a653e2)',
-      curse:'grayscale(.8) sepia(1) saturate(3.5) hue-rotate(220deg) drop-shadow(0 0 6px #8b48c5)',
+      curse:'grayscale(.75) sepia(.65) saturate(2.8) hue-rotate(229deg) brightness(.73) drop-shadow(0 0 10px #ad60e0)',
       heal:'brightness(1.20) drop-shadow(0 0 8px #47ee94) drop-shadow(0 0 3px #b0fccc)',
       ward:'brightness(1.12) drop-shadow(0 0 8px #ff66cd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
     }[name];
@@ -619,7 +619,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       [{filter:'none'},{filter:'brightness(1.05) drop-shadow(0 0 3px #efaa30)',offset:.3},
         {filter:tint,offset:.58},{filter:'none'}]:
       [{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
-    const shapes={power:11,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:2,curse:6,ward:2,mark:1};
+    const shapes={power:11,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:2,curse:5,ward:2,mark:1};
     if (!shapes[name]) return aura;
     const effect=document.createElement('span');
     effect.className=`motion-token-effect motion-token-${name}`;
@@ -668,8 +668,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           [{transform:'translate(-5px, 16px) scale(.35)',opacity:0},
             {transform:'translate(5px, -10px) scale(1)',opacity:1,offset:.42},
             {transform:'translate(15px, -30px) scale(.35)',opacity:0}],
-        curse:[{transform:'rotate(-25deg) scale(.68)'},{transform:'rotate(18deg) scale(1.06)',offset:.57},
-          {transform:'rotate(39deg) scale(.95)'}],
+        curse:index===0?
+          [{scale:'.55',translate:'-50% 15%',opacity:0},
+            {scale:'.95',translate:'-50% 0',opacity:1,offset:.4},
+            {scale:'1.05',translate:'-50% -5%',opacity:.95,offset:.68},
+            {scale:'1.16',translate:'-50% -22%',opacity:0}]:
+          [{scale:'1.25 1.1',translate:`${index%2?'-27%':'27%'} 18%`,opacity:0},
+            {scale:'.87 1.08',translate:'0 0',opacity:1,offset:.45},
+            {scale:'1.08 1.3',translate:`${index%2?'-16%':'16%'} -18%`,opacity:0}],
         ward:index===0?
           [{scale:'.65',opacity:0},{scale:'1.02',opacity:1,offset:.3},
             {scale:'1',opacity:1,offset:.68},{scale:'1.09',opacity:0}]:

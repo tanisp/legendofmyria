@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.65', kind:'minor', tags:['rules','visual'], notes:[
+    'The Curse animation uses the card’s glowing purple sigil.',
+    'Enemies summon directly in front of themselves unless the effect specifies another placement.',
+    'Mazarak counts himself among the living Vampires when cursing each hero.',
+    'Card Effect Previews cover playable Ability cards and ready Energy and In-Play effects. Toggle them under Settings → Previews.'
+  ]},
   {version:'Beta v23.64', kind:'minor', tags:['visual','bugfix'], notes:[
     'Gaining Power builds a golden aura with rising sparks and a spreading shockwave.',
     'Frontflip and similar effects show the green up arrow when hovering a card in hand.'

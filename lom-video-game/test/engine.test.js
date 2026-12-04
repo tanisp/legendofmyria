@@ -1153,6 +1153,34 @@ test('actual Twins have two slots each, printed HP and the Planning Tent Tactica
   assert.equal(state.combat.enemies[1].tokens.keen,2);
 });
 
+test('Mazarak summons the Vampire Noble immediately in front of him', () => {
+  const initial=encounterFixture('mazaraklordofthemanor','MAL1');
+  const [first,second,mazarak]=initial.combat.enemies;
+  for (const foe of initial.combat.enemies) foe.intentions=[];
+  const next=resolveChoices(dispatch(initial,{type:'end'}));
+  const lineup=next.combat.enemies.toSorted((a,b)=>a.slot-b.slot);
+  assert.deepEqual(lineup.map(foe=>[foe.kind,foe.slot]),[
+    [first.kind,0],[second.kind,1],['MA09',2],[mazarak.kind,4]
+  ]);
+  const shift=next.combat.motionEvents.find(event=>event.mode==='summon-shift');
+  const arrival=next.combat.motionEvents.find(event=>event.mode==='summon');
+  assert.deepEqual(shift.art[0].anchors,['target:'+mazarak.id]);
+  assert.equal(arrival.to,'target:'+lineup[2].id);
+  assert.ok(shift.id<arrival.id);
+});
+
+test('Mazarak counts himself and every other living Vampire when cursing each hero', () => {
+  const state=encounterFixture('mazaraklordofthemanor','MAL1',duo);
+  const [thrall,otherThrall,mazarak]=state.combat.enemies;
+  state.combat.enemies=[thrall,{...otherThrall,kind:'MA02'},mazarak];
+  for (const foe of state.combat.enemies) foe.intentions=[];
+  state.combat.heroes.forEach(hero=>{hero.tokens.ward=0;});
+  const serial=state.combat.motionSerial;
+  const next=resolveChoices(dispatch(state,{type:'end'}));
+  const curses=next.combat.motionEvents.filter(event=>event.id>serial&&event.mode==='curse');
+  assert.deepEqual(curses.map(event=>event.art[0].recipient),['hero:0','hero:0','hero:1','hero:1']);
+});
+
 test('Reinforcements spends HP only on successful summons and stops at zero', () => {
   const endTurn = state => {
     for (const foe of state.combat.enemies) foe.intentions=[];

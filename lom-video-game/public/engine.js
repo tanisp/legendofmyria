@@ -4,7 +4,7 @@ import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.47';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
 import { createEffects } from './effect-runtime.js?v=v23.60';
-import { createEnemyRules } from './enemy-rules.js?v=v23.51';
+import { createEnemyRules } from './enemy-rules.js?v=v23.65';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.24';
@@ -2069,6 +2069,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
       .map(group=>odds(group,result=>result.hit)):[];
     const chance=hitOdds.length&&hitOdds.every(odds=>odds===hitOdds[0])?hitOdds[0]:undefined;
     const healing=Math.max(...results.map(result=>result.healing));
+    const energy=seat===undefined?0:Math.max(0,...results.map(({actor})=>actor.floating-before.floating));
     const push=Math.max(...results.map(result=>result.push));
     const destinations=[...new Set(results.flatMap(({destination})=>destination===null?[]:[destination]))];
     const pushMoves=destinations.map(to=>({from:before.slot,to,possible:results.some(result=>result.destination!==to)}));
@@ -2082,10 +2083,10 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     const defeatChance=mayDefeat?oneChance(oddsByCost(result=>result.defeated)):undefined;
     const transformed=results.find(result=>result.transformed)?.transformed;
     const transformChance=transformed?oneChance(oddsByCost(result=>result.transformed===transformed)):undefined;
-    if (damage!==undefined||healing||tokens.length||gainOptions||defeated||mayDefeat||transformed||push||pushMoves.length) {
+    if (damage!==undefined||healing||energy||tokens.length||gainOptions||defeated||mayDefeat||transformed||push||pushMoves.length) {
       changes.push({id,name,damage,minDamage,chance,healing,tokens,defeated,mayDefeat,target,transformed,push,
         ...(defeatChance===undefined?{}:{defeatChance}),...(transformChance===undefined||transformChance===1?{}:{transformChance}),
-        ...(pushMoves.length?{pushMoves}:{}),...(gainOptions?{gainOptions}:{})});
+        ...(pushMoves.length?{pushMoves}:{}),...(gainOptions?{gainOptions}:{}),...(energy?{energy}:{})});
     }
   }
   for (const foe of [...state.combat.enemies,state.combat.location]) {
@@ -2103,8 +2104,11 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const preselectable=signature&&!pendingPushSteps(prompt).length&&outcomes.every(outcome=>!outcome.forecast.followUp&&
     effectChoiceSignature(outcome.simulated.combat?.prompt)===signature)?signature:null;
   const followUp=maxX?`Spend 0–${maxX} Energy`:forecast.followUp??enemyPromptLabel(simulated);
+  const options=!maxX&&!forecast.followUp&&prompt?.choices.length<=3&&
+    prompt.choices.every(([,step,...rest])=>!rest.length&&['gain','heal','add-energy','draw'].includes(step?.[0]))
+    ?prompt.choices.map(([label])=>label):undefined;
   return {changes,check:outcomes.some(outcome=>outcome.forecast.icons.length),followUp,...(maxX?{maxX}:{}),
-    source:forecast.source??prompt?.source,activations:forecast.activations,preselectable};
+    source:forecast.source??prompt?.source,activations:forecast.activations,preselectable,...(options?{options}:{})};
 }
 
 export function canReady(state, seat, command) {
