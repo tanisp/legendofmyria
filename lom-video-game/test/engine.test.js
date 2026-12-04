@@ -1363,6 +1363,39 @@ test('the Heart summons all four Corrupted Heroes in seeded random order immedia
   assert.deepEqual(state.combat.enemies.slice(1).map(foe=>foe.kind).sort(),['Z06','Z08','Z09','Z14']);
 });
 
+test('the Heart can resummon defeated Corrupted Heroes from an older save without duplicating survivors',()=>{
+  let state=encounterFixture('theheartofcorruption','ZL01');
+  state.party[0].infiniteHealth=true;
+  state.combat.enemies[0].tokens.keen=6;
+  const endTurn=()=>{
+    state.combat.enemies.forEach(foe=>{foe.intentions=[];});
+    state=resolveChoices(dispatch(state,{type:'end'}));
+  };
+  const living=()=>state.combat.enemies.filter(foe=>!foe.dead&&foe.hp>0&&foe.kind!=='Z18+');
+  const kind='Z09';
+  const kill=target=>{state=dispatch(state,{type:'debug',hero:0,action:'kill-enemy',target},{allowDebug:true});};
+  endTurn();
+  state.combat.summons=state.combat.summons.filter(id=>!['Z06','Z08','Z09','Z14'].includes(id));
+  const survivors=living().filter(foe=>foe.kind!==kind).map(foe=>foe.id).sort();
+  for (let cycle=0;cycle<3;cycle++) {
+    const earlier=living().find(foe=>foe.kind===kind);
+    kill(earlier.id);
+    assert.equal(living().length,3);
+    state=JSON.parse(JSON.stringify(state));
+    endTurn();
+    const summoned=living().find(foe=>foe.kind===kind);
+    assert.notEqual(summoned.id,earlier.id);
+    assert.equal(summoned.hp,enemies[kind].hp);
+    assert.deepEqual(living().map(foe=>foe.kind).sort(),['Z06','Z08','Z09','Z14']);
+    assert.deepEqual(living().filter(foe=>foe.kind!==kind).map(foe=>foe.id).sort(),survivors);
+  }
+  kill(state.combat.enemies.find(foe=>foe.kind==='Z18+').id);
+  kill(living().find(foe=>foe.kind===kind).id);
+  endTurn();
+  assert.equal(living().length,3);
+  assert.ok(living().every(foe=>foe.kind!==kind));
+});
+
 test('card choices stay pending across a serialized save and consume the actual card path', () => {
   let state=encounterFixture('hobgoblin','BGL2');
   state=play(state,'dash');

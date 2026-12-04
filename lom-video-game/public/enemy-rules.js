@@ -3,7 +3,7 @@ import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './
 import { recordEnemy } from './run-stats.js?v=v23.7';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
-const corruptedHeroes = new Set(['Z06','Z08','Z09','Z14']);
+const corruptedHeroes = ['Z06','Z08','Z09','Z14'];
 const hits = {
   BG01:'weak', 'BG01+':'weak', BG07:'blind', 'BG07+':'blind',
   MA05:'weak', 'MA05+':'weak', 'MA07+':'bleed', MA08:'curse', MA09:'bleed', MA10:'bleed',
@@ -73,9 +73,11 @@ export function createEnemyRules(api) {
     return count-remaining;
   }
   function summonCorruptedHeroes(state) {
-    const available=state.combat.summons.filter(kind=>corruptedHeroes.has(kind));
-    if (!available.length||active(state.combat).reduce((slots,foe)=>slots+(enemies[foe.kind].large?2:1),0)>=6) return;
-    for (const kind of shuffle(state,available)) if (!summon(state,kind)) break;
+    const alive=active(state.combat);
+    const present=new Set(alive.map(foe=>foe.kind));
+    const available=corruptedHeroes.filter(kind=>!present.has(kind));
+    if (!available.length||alive.reduce((slots,foe)=>slots+(enemies[foe.kind].large?2:1),0)>=6) return;
+    for (const kind of shuffle(state,available)) if (!summon(state,kind,{repeatable:true})) break;
   }
   function flip(state, foe, next = enemies[foe.kind].alternate) {
     if (!next) return;

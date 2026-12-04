@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.50';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.51';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.24';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.47';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.51';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -1258,7 +1258,7 @@ function partyPills(current=activeHero,locked=false) {
     const choosing=combatPresentationPending()?null:state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
     const status=state.phase==='combat'?
-      (choosing===index?' · Choosing':isReady(index)?' · Ready':room&&!exhausted?' · Playing':''):
+      (choosing===index?'':isReady(index)?' · Ready':room&&!exhausted?' · Playing':''):
       isReady(index)?' · Ready':room&&draft?(draft.locked?(draft.tasks[index].length?' · Resolving Virtues':' · Ready'):
         (draft.picks[index].every(pick=>pick!==null)?' · Picks Ready':' · Choosing')):'';
     const name=heroes[hero.id].name;
@@ -2666,7 +2666,8 @@ function battlefield() {
       </div>
       ${readyHandPrompt?`<div class="target-bar ready-hand-prompt" role="group" aria-label="${escape(battle.prompt.source)}">
         <span role="status"><strong>${escape(battle.prompt.source)}</strong> · ${escape(battle.prompt.label)}</span>
-        ${button('Skip','effect',{value:battle.prompt.choices.findIndex(([label])=>label==='Skip')})}
+        ${button('Skip','effect',{value:battle.prompt.choices.findIndex(([label])=>label==='Skip'),
+          keyshortcuts:'Enter',nativeTitle:'Skip (Enter)'})}
       </div>`:''}
       ${definition && targets[0]!==null && !actionsBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
         ${button('Cancel','cancel')}</div>` : ''}
@@ -6768,6 +6769,14 @@ document.addEventListener('keydown',event=>{
     event.preventDefault();
     if (!event.repeat) keyboardReward.zone.click();
     return;
+  }
+  if (key==='enter'&&!panel) {
+    const skip=root.querySelector('.ready-hand-prompt [data-act="effect"]:not(:disabled)');
+    if (skip) {
+      event.preventDefault();
+      if (!event.repeat) skip.click();
+      return;
+    }
   }
   if (key===settings.proceedKey.toLowerCase()) {
     if (key==='enter'&&event.target.closest('.hide-spent-btn,.energy-count,.hand-choice')) return;

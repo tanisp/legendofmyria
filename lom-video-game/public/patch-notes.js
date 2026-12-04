@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.51', kind:'minor', tags:['rules','ux'], notes:[
+    'The Unleashed Heart can summon defeated Corrupted Heroes again, with at most one of each of the four forms alive at a time.',
+    'Press Enter to skip the Reaver’s Fervor choice. Combat hero tabs no longer show “Choosing”.'
+  ]},
   {version:'Beta v23.50', kind:'minor', tags:['ux'], notes:[
     'Press F for Focus Hand, which hides the Energy and In-Play areas while keeping required choices visible. The default Play Focused Card key is now G.'
   ]},
