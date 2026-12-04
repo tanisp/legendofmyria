@@ -16,6 +16,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.58', kind:'minor', tags:['ux','bugfix'], notes:[
+    'Focus and Mana are grouped as Special Tokens. Combat choice buttons leave room for their labels.',
+    'In Max Hand Size, scroll horizontally anywhere in combat to move the card row.',
+    'Menus with keyboard shortcuts close when you press the same shortcut again.',
+    'Played cards move into the stack during automatic Energy payment. Remaining cards slide forward when a card leaves the stack.',
+    'The Neverending Hallway has a Move token button beside its card.'
+  ]},
   {version:'Beta v23.57', kind:'minor', tags:['ux'], notes:[
     'Turned cards stack sideways in Max Hand Size while retaining their full size.'
   ]},

@@ -800,6 +800,14 @@ dialog::backdrop { background:#080a10b3; }
   translate:0 -50%; white-space:nowrap; margin:0; padding-inline:.2rem; pointer-events:none;
   background:#31353a; border:1px solid #a9afb7;
 }
+.board-location > .hallway-spend {
+  position:absolute; left:calc(100% + .25rem); top:56%; translate:0 -50%; z-index:3;
+  width:clamp(24px,3cqw,45px); height:auto; min-height:0; aspect-ratio:1; padding:.13rem;
+}
+.board-location[data-push-slot="4"] > .hallway-spend {
+  left:auto; right:calc(100% + .25rem); top:17%;
+}
+.board-location > .hallway-spend img { width:100%; height:auto; aspect-ratio:1; object-fit:contain; }
 .board-location .health i { background:#646b74; }
 .board-location .health span { color:#fff; }
 .intention-pile { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 1px 3px #000b); }
@@ -1183,7 +1191,7 @@ body:has(.combat-viewport) { overflow:hidden; }
   max-width:100%; font-size:.78em; line-height:1.2;
 }
 .choice-cost-payoff > span { display:inline-flex; align-items:center; gap:.12em; }
-.choice-cost-payoff img { width:1.35em; max-height:none; }
+.choice-cost-payoff img { width:1.35em; height:auto; max-height:none; }
 .choice-token-help {
   position:fixed; inset:auto; margin:0; width:min(19rem,calc(100vw - 16px)); padding:.5rem .65rem;
   border:1px solid var(--control-edge); border-radius:5px; color:var(--ink); background:var(--panel);
@@ -3005,6 +3013,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .combat-choice-popup h3 { padding:.2rem .45rem; }
 .combat-choice-popup .choice-cards {
   container-type:normal; display:flex; min-height:0; overflow:auto; justify-content:safe center;
+  overscroll-behavior:contain; pointer-events:auto; align-items:stretch;
   padding:.15rem; gap:.42rem;
 }
 .combat-choice-popup .choice-cards:has(.choice-action):not(:has(.choice-art)) {
@@ -3013,7 +3022,13 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .combat-choice-popup .choice-action {
   flex:1 1 6rem; height:auto; min-height:2.4rem; padding:.48rem .65rem; border-radius:5px;
 }
+/* Let the icon size itself independently of the option so its label can take a full line. */
+.combat-choice-popup .choice-token > img,.combat-choice-popup .choice-cost-icon > img {
+  width:min(100%,clamp(36px,8vw,74px)); height:auto; max-height:none; object-fit:contain;
+}
+.combat-choice-popup .choice-token > span:not([popover]) { flex-shrink:0; line-height:1.2; }
 .combat-choice-popup .choice-art { width:clamp(62px,13vw,140px); }
+.special-tokens { display:inline-flex; align-items:center; gap:inherit; }
 .combat-choice-popup button,.combat-choice-popup input { pointer-events:auto; }
 .combat-choice-popup .x-payment-options { flex-wrap:wrap; justify-content:center; }
 .motion-played-name { opacity:1; }
