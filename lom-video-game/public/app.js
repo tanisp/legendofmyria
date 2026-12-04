@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.58';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.59';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -1957,7 +1957,7 @@ function rewardScreen() {
   const rack=rewardVirtueRack(draft,index);
   let nextTask=0;
   const task=selectedTask===null||spectating()?null:current[selectedTask];
-  const choices=task ? new Set(rewardOptions(state,activeHero,task).map(option=>option.key)) : null;
+  const choices=task&&task!=='Add'?new Set(rewardOptions(state,activeHero,task).map(option=>option.key)):null;
   const deckWidth=Math.max(hero.deck.length,hero.energy.length+hero.heroic.length,task==='Add'?(draft.add?.length??0):0);
   return `<main class="shell rewards">
     <div class="rewards-resolution">

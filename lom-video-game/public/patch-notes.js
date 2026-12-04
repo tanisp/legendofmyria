@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.59', kind:'minor', tags:['visual','ux'], notes:[
+    'The decks stay in full color while choosing a card for Add.'
+  ]},
   {version:'Beta v23.58', kind:'minor', tags:['ux','bugfix'], notes:[
     'Focus and Mana are grouped as Special Tokens. Combat choice buttons leave room for their labels.',
     'In Max Hand Size, scroll horizontally anywhere in combat to move the card row.',
