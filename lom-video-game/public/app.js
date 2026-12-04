@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.113';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.114';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -1289,7 +1289,7 @@ function energyLeft(actor) {
   return actor.infiniteEnergy?'∞':supply(actor);
 }
 
-const heroHealthLabel=hp=>hp<0?`Exhausted (${hp} HP)`:hp===0?'Exhausted':`${hp} / 10 HP`;
+const heroHealthLabel=hp=>hp<=0?'Exhausted':`${hp} / 10 HP`;
 function partyPills(current=activeHero,locked=false) {
   const room=inRoom()?online.room:null;
   const battle=state.phase==='combat'?state.combat:null;
