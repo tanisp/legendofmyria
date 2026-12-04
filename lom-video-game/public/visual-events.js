@@ -51,12 +51,12 @@ export function visual(state, label, art, kind = 'action', anchor, publicLogArt 
 }
 
 // Presentation events never change combat resolution or enter the adventure log.
-export function combatMotion(state, mode, from, to, art=[], privateSeat=null) {
+export function combatMotion(state, mode, from, to, art=[], privateSeat=null, cardCount) {
   if (state.phase!=='combat'||!state.combat) return;
   const battle=state.combat;
   battle.motionSerial=(battle.motionSerial??0)+1;
   const events=battle.motionEvents??=[];
-  events.push({id:battle.motionSerial,mode,from,to,art:art.filter(Boolean),privateSeat});
+  events.push({id:battle.motionSerial,mode,from,to,art:art.filter(Boolean),privateSeat,...(cardCount===undefined?{}:{cardCount})});
   if (events.length>140) events.shift();
 }
 

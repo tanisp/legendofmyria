@@ -1703,14 +1703,6 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .card-stack:has(.unplayable:focus-visible) .play-block-reason { display:block; }
 
-[data-board-events] { position:fixed; inset:0; pointer-events:none; z-index:4; }
-#app:has(.rank-threat:is(:hover,:focus-visible),.move-forecast,.target-prompt) [data-board-events] { visibility:hidden; }
-.board-event {
-  position:absolute; translate:-50% -50%; width:max-content; max-width:min(205px,80vw);
-  padding:.22rem .42rem; background:var(--surface-dark); color:var(--ink); border:1px solid var(--control-edge);
-  border-radius:5px; text-align:center; font-size:clamp(.64rem,1vw,.79rem); box-shadow:0 2px 5px #0008;
-}
-
 [data-pinging] [data-ping], [data-pinging] [data-ping] button { cursor:crosshair; }
 [data-pinging] [data-ping]:is(:hover,:focus-within,:focus-visible), [data-ping].party-ping {
   outline:3px solid var(--ping-color,var(--accent-light)); outline-offset:2px;
@@ -2002,8 +1994,9 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .motion-sprite.card-trigger-fallback { filter:drop-shadow(0 0 4px #ffdc5c); }
 .combat-strip-hold { position:fixed; inset:0; z-index:47; pointer-events:none; }
+.combat-strip-copy { position:absolute; overflow:clip; }
 .combat-strip-hold img { position:absolute; translate:-50% -50%; object-fit:contain; }
-.combat-strip-hidden { visibility:hidden; }
+.combat-strip-hidden,.combat-layout-hidden { visibility:hidden; }
 .combat-spotlight-dim { position:absolute; inset:0; background:#0505086b; }
 .motion-pile-highlight {
   position:absolute; opacity:0; border:2px solid #ffe3a0;
@@ -2123,6 +2116,13 @@ html.no-motion .shared-cursor { transition:none; }
   width:100%; height:100%; object-fit:contain;
   filter:drop-shadow(0 2px 3px #080810) drop-shadow(0 0 5px #080810);
 }
+.motion-action-badge > span {
+  font:85cqi/1 Myria Symbols,sans-serif; color:var(--badge-color);
+  filter:drop-shadow(0 2px 3px #080810) drop-shadow(0 0 5px #080810);
+}
+.motion-action-badge[data-action="draw"] { --badge-color:#23c6eb; }
+.motion-action-badge[data-action="discard"] { --badge-color:#d3d8df; }
+.motion-action-badge[data-action="loss"] { --badge-color:#ff735b; }
 .motion-token-badge > b {
   position:absolute; right:-7%; bottom:0; border:1px solid #abc0ce; border-radius:.32em;
   background:#242632; color:#fff; padding:.06em .24em; font-size:clamp(12px,25cqi,24px);

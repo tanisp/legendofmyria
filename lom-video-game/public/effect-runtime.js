@@ -1,5 +1,5 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v22.9';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.9';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.19';
 import { programs, stanceTriggers } from './effects-2027.js?v=v22.5';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v23.7';
 
@@ -291,7 +291,7 @@ export function createEffects(api) {
     const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count);
     const handAction=zone=>zone==='loss'?'Lose Ability':zone==='top'?'Topdeck':'Discard';
     const moveHand=(zone,entries)=>combatMotion(state,zone==='loss'||zone==='discard'?'hand-to-pile':'move',
-      'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),key:entry.key})),context.hero);
+      'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),key:entry.key})),context.hero,entries.length);
     const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
     const prompt=(label,choices,source)=>option(state,id,label,choices,source);
     const chooseTarget=(label,choices,source)=>{

@@ -3,13 +3,13 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v23.18';
-import { createEnemyRules } from './enemy-rules.js?v=v23.12';
+import { createEffects } from './effect-runtime.js?v=v23.19';
+import { createEnemyRules } from './enemy-rules.js?v=v23.19';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.7';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.9';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.19';
 
 export const saveVersion = 2;
 export function heroTurnOpen(state) {
@@ -710,7 +710,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0)
   }
   if(target.hp===0&&seat>=0) {
     const actor=state.combat.heroes[seat];
-    if (actor.energyDeck.length) combatMotion(state,'stack','energyDeck:'+seat,'loss:'+seat);
+    if (actor.energyDeck.length) combatMotion(state,'stack','energyDeck:'+seat,'loss:'+seat,[],null,actor.energyDeck.length);
     actor.energyDeck=[];
     note(state,`${heroes[target.id].name} is exhausted.`);
   }
@@ -843,6 +843,7 @@ function draw(state,index,count) {
     }
   }
   if (drawn.length) {
+    state.combat.motionEvents.at(-1).cardCount=drawn.length;
     recordActionValue(state,'Draw',drawn.length,index);
     visual(state, `${heroes[state.party[index].id].name} drew ${drawn.length === 1 ? 'a card' : drawn.length+' cards'}`, drawn,'action','hero:'+index);
   }
@@ -1400,7 +1401,7 @@ function completeHeroTurn(state) {
     if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
     const hand=actor.hand.splice(0);
     if (hand.length) combatMotion(state,'cleanup-hand','hand:'+index,'discard:'+index,
-      hand.map(entry=>({...abilityArt(entry.id),key:entry.key})),index);
+      hand.map(entry=>({...abilityArt(entry.id),key:entry.key})),index,hand.length);
     actor.discard.push(...hand);
     const removed={discard:[],loss:[]};
     actor.played=actor.played.filter(entry=>{
@@ -1412,7 +1413,8 @@ function completeHeroTurn(state) {
       return false;
     });
     for (const [zone,items] of Object.entries(removed)) {
-      if (items.length) combatMotion(state,'stack','played:'+index,zone+':'+index,items.slice(0,3));
+      if (items.length) combatMotion(state,'stack','played:'+index,zone+':'+index,
+        items.slice(0,3),null,items.length);
     }
     if (hand.length+removed.discard.length) recordActionValue(state,'Cleanup Discard',hand.length+removed.discard.length,index);
     if (removed.loss.length) recordActionValue(state,'Cleanup Loss',removed.loss.length,index);

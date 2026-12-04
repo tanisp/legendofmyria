@@ -520,6 +520,10 @@ test('Quick Slash cues Energy first, then the completed attack, then its draw',(
   assert.ok(energy>=0&&energy<payment&&payment<strike&&strike<hit&&hit<cards);
   assert.equal(events[strike].sequential,true);
   assert.equal(events[cards].sequential,true);
+  const placements=events.filter(event=>event.mode==='deal'&&event.from==='draw:0');
+  assert.equal(placements.length,2);
+  assert.equal(placements[0].cardCount,undefined);
+  assert.equal(placements[1].cardCount,2);
   assert.equal(events[payment].art[0].before.floating,1);
   assert.equal(events[payment].art[0].after.floating,0);
 });

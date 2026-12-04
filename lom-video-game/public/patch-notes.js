@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.19', kind:'minor', tags:['visual','ux'], notes:[
+    'Energy turns sideways and glows in place. The player board resizes when the card slides into the stack.',
+    'The player board holds its layout until lost or discarded cards reach their piles.',
+    'Draw, Discard, and Loss use icon badges with card counts. The old combat text popups were removed.'
+  ]},
   {version:'Beta v23.18', kind:'minor', tags:['visual','ux'], notes:[
     'Card effects animate in order. Quick Slash finishes its attack before drawing cards.',
     'Energy rises from the card, the tracker flashes and updates, then the card moves into its stack.',
