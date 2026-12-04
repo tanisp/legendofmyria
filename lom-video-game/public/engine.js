@@ -1701,6 +1701,8 @@ function activateAbility(state,index,key) {
   const actor=state.combat.heroes[index], entry=actor.played.find(card=>card.key===key);
   require(entry?.ready&&!entry.done&&abilitiesOnActivate[entry.id],'This ability cannot be activated.');
   entry.ready=false;
+  const anchor=`played:${index}:${key}`;
+  combatMotion(state,'ability-activate',anchor,anchor,[abilityArt(entry.id)]);
   recordUse(state,'cards',entry.id,index,'activated');
   recordActionValue(state,'Activate Ability',1,index);
   visual(state, `${cards[entry.id].name} activated`, [abilityArt(entry.id)]);

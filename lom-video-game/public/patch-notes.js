@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.22', kind:'minor', tags:['visual'], notes:[
+    'Activated In-Play cards turn sideways before sliding into the stack.',
+    'Loss and Discard badges appear with the X or arrow when a card effect removes cards from hand.'
+  ]},
   {version:'Beta v23.21', kind:'minor', tags:['visual','bugfix'], notes:[
     'Lethal hits show 0 HP at impact, then the enemy and its Intentions fade together.',
     'Surviving enemies advance after the death animation and before the next effect.',

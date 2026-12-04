@@ -19,6 +19,9 @@ test('Arcane Venom names the calculated Poison and forecasts the chosen target',
   actor.mana=5;
   state.combat.enemies.forEach(foe=>{foe.tokens={};});
   const choosing=dispatch(state,{type:'enhancement',hero:0,key});
+  const activation=choosing.combat.motionEvents.find(event=>event.id>state.combat.motionSerial&&event.mode==='ability-activate');
+  assert.equal(activation.from,`played:0:${key}`);
+  assert.equal(activation.to,activation.from);
   assert.equal(enemyPromptLabel(choosing),'Choose an enemy to apply 3 Poison to');
   const target=choosing.combat.prompt.choices[0][1][2];
   const preview=forecastCard(choosing,{type:'choose-effect',option:0,target});

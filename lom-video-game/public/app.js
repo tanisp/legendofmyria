@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.4';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.21';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.22';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.21';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.22';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.7';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.21';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.22';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -1493,7 +1493,7 @@ const combatLayoutSelector='.combat-cards [data-motion-slot], [data-combat-divid
 const spentLayoutKey=node=>node.dataset.motionSlot??node.dataset.combatDivider;
 function animateSpentLayout(before,{selector=spentLayoutSelector,duration=260,delay=0}={}) {
   for (const node of root.querySelectorAll(selector)) {
-    if (node.querySelector('.motion-energy-covered')) continue;
+    if (node.querySelector('.motion-resource-covered')) continue;
     const old=before.get(spentLayoutKey(node));
     const box=node.getBoundingClientRect();
     if (!old?.width||!old.height||!box.width||!box.height) continue;
@@ -1579,6 +1579,20 @@ function presentEvents(previous, reset=false) {
       pendingCampfireRest=after.campfireHealing.map((amount,index)=>({before:state.party[index].hp-amount,after:state.party[index].hp}));
     }
     if (before&&after&&!pendingBattleIntro) {
+      if (inRoom()) {
+        // A queued activation turns the card before its effect reaches the front of the online stack.
+        const confirmed=new Set(unseen.filter(event=>event.mode==='ability-activate').map(event=>event.from));
+        for (const [seat,actor] of after.heroes.entries()) {
+          const old=before.heroes[seat]?.played??[];
+          for (const card of actor.played) {
+            const anchor=`played:${seat}:${card.key}`;
+            if (!card.ready&&!card.done&&supportsActivation(card.id)&&!confirmed.has(anchor)&&
+                old.some(entry=>entry.key===card.key&&entry.ready)) {
+              unseen.unshift({mode:'ability-activate',from:anchor,to:anchor,art:[abilityArt(card.id)]});
+            }
+          }
+        }
+      }
       const changed=state.party.flatMap((hero,index)=>heroSlot(state.party,hero)===heroSlot(previous.party,previous.party[index])?[]:[`hero:${index}`]);
       const oldSlots=new Map(before.enemies.map(foe=>[foe.id,foe.slot]));
       const shifted=new Set(unseen.filter(event=>event.mode==='summon-shift').flatMap(event=>event.art[0].anchors));
@@ -1603,7 +1617,7 @@ function presentEvents(previous, reset=false) {
         ?{round:before.round,enemyTurn:before.enemyTurn}:null;
       const anchors=captureCombatAnchors(unseen);
       if (sameBoard) for (const {mode,from} of unseen) {
-        if (mode==='energy-gain'&&!anchors.get(from)?.energyCard&&hiddenEnergyAnchors.has(from)) {
+        if (mode==='energy-gain'&&!anchors.get(from)?.resourceCard&&hiddenEnergyAnchors.has(from)) {
           anchors.set(from,hiddenEnergyAnchors.get(from));
         }
       }
@@ -3306,17 +3320,17 @@ function render(options = {}) {
   const heldStrips=animateResources&&!redStripHold&&turningOver?holdCombatStrips():null;
   const layoutLayer=animateResources&&!turningOver&&!redStripHold&&!combatLayoutHold&&
     pendingEvents.some(({mode,from,art})=>art.length&&from?.split(':')[1]===String(displayedHero())&&
-      ['energy-gain','cleanup-hand','cleanup-played','hand-to-pile'].includes(mode))?holdCombatStrips(true):null;
+      ['energy-gain','ability-activate','cleanup-hand','cleanup-played','hand-to-pile'].includes(mode))?holdCombatStrips(true):null;
   const oldLayout=layoutLayer?new Map([...root.querySelectorAll(combatLayoutSelector)].map(node=>
     [spentLayoutKey(node),node.getBoundingClientRect()])):null;
-  let redDelay=0, energySlide=Infinity, energySlideDuration=0, handArrival=0;
+  let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, handArrival=0;
   const previousPoses = hiddenEnergyPoses;
   hiddenEnergyPoses = new Map();
   const energySlots=animateResources&&(state.combat.prompt||pendingXPlay)
     ?[...root.querySelectorAll('.energy-area [data-motion-slot^="energy:"]')]:[];
   if (energySlots.length) {
     const anchors=captureCombatAnchors(energySlots.map(slot=>({from:slot.dataset.motionSlot,art:[]})));
-    hiddenEnergyAnchors=new Map([...anchors].filter(([,position])=>position.energyCard));
+    hiddenEnergyAnchors=new Map([...anchors].filter(([,position])=>position.resourceCard));
   }
   if (animateResources) for (const card of root.querySelectorAll('[data-resource-card]')) {
     const image = card.querySelector('img');
@@ -3464,10 +3478,10 @@ function render(options = {}) {
       delay=>{redDelay=delay;},
       undefined,stageBoardTokens,
       {heldStrips:heldStrips??redStripHold??layoutLayer??combatLayoutHold?.layer,
-        onEnergySlide:(at,duration)=>{
-          if (at>=energySlide) return;
-          energySlide=at;
-          energySlideDuration=duration;
+        onResourceSlide:(at,duration)=>{
+          if (at>=resourceSlide) return;
+          resourceSlide=at;
+          resourceSlideDuration=duration;
         },
         onHandArrival:at=>{handArrival=Math.max(handArrival,at);},
         onDiscardTransfer:(pile,delta,delay,card)=>stageDiscardTransfer(pile,delta,delay,card,previousDiscards?.[pile.split(':')[1]]),
@@ -3491,7 +3505,7 @@ function render(options = {}) {
     animation.finished.then(release,release);
   }
   if (redStripHold) root.querySelector('.combat-cards-frame')?.classList.add('combat-strip-hidden');
-  const releaseLayoutAt=Math.max(Number.isFinite(energySlide)?energySlide:0,handArrival);
+  const releaseLayoutAt=Math.max(Number.isFinite(resourceSlide)?resourceSlide:0,handArrival);
   if (layoutLayer&&releaseLayoutAt) {
     const hold={layer:layoutLayer,animation:null};
     combatLayoutHold=hold;
@@ -3504,7 +3518,7 @@ function render(options = {}) {
       root.querySelector('.combat-layout-hidden')?.classList.remove('combat-layout-hidden');
     };
     hold.animation.finished.then(reveal,reveal);
-    const duration=releaseLayoutAt===energySlide?energySlideDuration:260;
+    const duration=releaseLayoutAt===resourceSlide?resourceSlideDuration:260;
     animateSpentLayout(oldLayout,{selector:combatLayoutSelector,duration,delay:releaseLayoutAt});
   } else layoutLayer?.remove();
   if (combatLayoutHold) root.querySelector('.combat-cards-frame')?.classList.add('combat-layout-hidden');
@@ -3553,12 +3567,7 @@ function render(options = {}) {
       const angle = card.classList.contains('spent') ? 90 : 0;
       const image = card.querySelector('img');
       if (!image.offsetWidth) continue;
-      if (angle===90&&activatingHover?.resource===card.dataset.resourceCard) {
-        const flight=activatingHover;
-        activatingHover=null;
-        if (flyActivatedCard(image,flight,260)) continue;
-      }
-      if (combatLayoutHold||image.classList.contains('motion-energy-covered')) continue;
+      if (combatLayoutHold||image.classList.contains('motion-resource-covered')) continue;
       if (!pose?.width) continue;
       if (pose.heroicFace==='upgraded'&&card.dataset.heroicFace==='base') flipHeroicEnergy(image,pose.art);
       else {
@@ -4211,7 +4220,6 @@ const boardHoverControls='.hero-mat';
 const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open, .stats-thumb, .stats-card';
 const cardImages='img[src*="/assets/face/"], img[src*="/art/zenith-heart/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
 let hoverCard, cardHoverTimer, cardHoverPreview, closingCardPreview, hoverPointer, hoverResumePoint;
-let activatingHover;
 const liftedCards=new WeakMap();
 function releaseHoverCard(face) {
   if (!face) return;
@@ -4230,33 +4238,10 @@ function releaseHoverCard(face) {
   }
   face.remove();
 }
-function captureActivatingHover(key) {
-  const resource=hoverCard?.closest('[data-resource-card]');
-  if (resource?.dataset.resourceCard!==`ability-${key}`||!cardHoverPreview) return;
-  const image=cardHoverPreview.querySelector('.hover-card-art > img');
-  if (!image) return;
-  activatingHover={resource:resource.dataset.resourceCard,box:image.getBoundingClientRect(),image:image.cloneNode(false)};
-  hoverResumePoint=hoverPointer;
-}
-
-function flyActivatedCard(target,flight,duration) {
-  const box=target.getBoundingClientRect();
-  const width=target.offsetWidth,height=target.offsetHeight;
-  if (!box.width||!flight.box.width||!width||!height) return false;
-  const copy=flight.image;
-  copy.className='activation-card-flight';
-  copy.removeAttribute('style');
-  Object.assign(copy.style,{left:box.left+box.width/2-width/2+'px',top:box.top+box.height/2-height/2+'px',
-    width:width+'px',height:height+'px'});
-  document.body.append(copy);
-  target.style.visibility='hidden';
-  const dx=flight.box.left+flight.box.width/2-box.left-box.width/2;
-  const dy=flight.box.top+flight.box.height/2-box.top-box.height/2;
-  const movement=animateMotion(copy,[{transform:`translate(${dx}px,${dy}px) rotate(0deg) scale(${flight.box.width/width})`},
-    {transform:'translate(0,0) rotate(90deg) scale(1)'}],{duration,easing:'ease-in-out',fill:'both'});
-  const finish=()=>{copy.remove();target.style.removeProperty('visibility');};
-  movement.finished.then(finish,finish);
-  return true;
+function holdActivationHover(key) {
+  if (hoverCard?.closest('[data-resource-card]')?.dataset.resourceCard===`ability-${key}`&&cardHoverPreview) {
+    hoverResumePoint=hoverPointer;
+  }
 }
 
 function clearCardHover() {
@@ -4645,7 +4630,6 @@ root.addEventListener('pointerover',event=>{
 root.addEventListener('pointermove',event=>{
   if (hoverResumePoint&&Math.hypot(event.clientX-hoverResumePoint[0],event.clientY-hoverResumePoint[1])>=3) {
     hoverResumePoint=null;
-    activatingHover=null;
   }
   if (hoverCard&&event.pointerType!=='touch') hoverPointer=[event.clientX,event.clientY];
 });
@@ -4941,7 +4925,7 @@ function outsideDialog(event, dialog) {
 
 function apply(command) {
   if (spectating()) return;
-  if (command.type==='enhancement') captureActivatingHover(command.key);
+  if (command.type==='enhancement') holdActivationHover(command.key);
   if (inRoom()) {
     if (['debug','undo'].includes(command.type)) return changeRoom('action',{command});
     const id=online.room.id;
