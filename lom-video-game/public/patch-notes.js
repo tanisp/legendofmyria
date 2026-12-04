@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.77', kind:'minor', tags:['visual'], notes:[
+    'The resolving card stack sits below the DMG button, with the card name above the hero.'
+  ]},
   {version:'Beta v23.76', kind:'minor', tags:['ux'], notes:[
     'Swipe a spotlighted card on mobile, or use the arrows beside it on desktop, to browse the same row.',
     'On mobile, tap a DMG button to open its damage forecast and highlight the enemies behind it.'
