@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.4';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation } from './combat-motion.js?v=v23.1';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation } from './combat-motion.js?v=v23.5';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.4';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.5';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -19,9 +19,9 @@ import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enem
 import { point,heroRank,enemySlot,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, enemyArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v21';
-import { abilitiesOnActivate, startOfTurnAbilities, stanceTriggers } from './effects-2027.js?v=v22.5';
+import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.4';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.5';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -2118,13 +2118,6 @@ function xPaymentMarkup(play,actor,entry) {
   </form>`;
 }
 
-function pendingAbilityTrigger(actor,entry) {
-  if (entry.done) return false;
-  if (entry.id==='SS01') return !actor.brilliance;
-  return Object.hasOwn(startOfTurnAbilities,entry.id)||Object.hasOwn(stanceTriggers,entry.id)||
-    ['TC03','TC10','CW07','LB10','LB11','PF01','PF17','SS05','SS06','SH02','SH03','SH08','RV18'].includes(entry.id);
-}
-
 function sharedEffectPopup(effect) {
   const room=online.room;
   const waiting=effect.chooser!==null&&effect.chooser!==room.seat;
@@ -2310,7 +2303,7 @@ function battlefield() {
               return `${spentDivider(inPlay,position)}<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
                 spent,activation:ready?{type:'enhancement',key:entry.key}:null,
                 condition:!spent&&cardConditionReady(state,handIndex,entry,true),
-                triggerReady:pendingAbilityTrigger(actor,entry)
+                triggerReady:entry.id==='SS01'&&!entry.done&&!actor.brilliance
               })}</div>`;
             }).join('')}
           </div>`):''}
@@ -3551,8 +3544,7 @@ function prepareCard(key) {
   const definition=describeCard(entry);
   const xCost=definition.cost==='X';
   const targets=combatTargets(state,activeHero,definition,entry.id);
-  const automatic=targets[0]===null||(targets.length===1&&battle.enemies.filter(enemy=>enemy.hp!==0&&!enemy.dead).length===1);
-  return {key,hero:activeHero,xCost,targets,automatic};
+  return {key,hero:activeHero,xCost,targets,untargeted:targets[0]===null};
 }
 
 function playPreparedCard(card,target,keyboard=false) {
@@ -5166,7 +5158,7 @@ root.addEventListener('pointermove',event=>{
     clearCardHover();
     const reward=drag.pair?showRewardDrop(drag.control):null;
     drag.zone = reward?.zone??root.querySelector('[data-card-play-zone]');
-    drag.untargeted = Boolean(drag.activation || drag.handChoice) || Boolean(drag.card?.automatic);
+    drag.untargeted = Boolean(drag.activation || drag.handChoice || drag.card?.untargeted);
     drag.destinations = [];
     if (reward) {
       drag.reward=reward;
@@ -5514,7 +5506,7 @@ document.addEventListener('keydown',event=>{
     if (activating) return apply(resourceActivation(control));
     const card = prepareCard(Number(control.dataset.val));
     if (!card) return;
-    if (card.automatic) return playPreparedCard(card,card.targets[0],true);
+    if (card.untargeted) return playPreparedCard(card,null,true);
     selectedCard = card.key;
     render();
     root.querySelector('[data-act="target"]')?.focus();

@@ -2394,7 +2394,7 @@ test('batch Energy activates ready cards without activation effects only',()=>{
 });
 
 test('the hit check reveal shows the actual result after Blind and Stealth',()=>{
-  for (const [icon,stealth,expected] of [['Hit',0,'hit'],['Hit',1,'miss'],['Crit',1,'hit'],['Miss',0,'miss']]) {
+  for (const [icon,stealth,expected] of [['Hit',0,'hit'],['Hit',1,'miss'],['Crit',0,'crit'],['Crit',1,'crit'],['Miss',0,'miss']]) {
     const state=encounterFixture('thetwins','BGL2');
     const target=state.combat.enemies[0];
     state.combat.heroes[0].tokens.blind=1;

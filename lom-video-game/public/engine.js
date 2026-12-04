@@ -1134,7 +1134,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
         hit:!blind&&!stealth||passesHitCheck(check.hit,blind,stealth)};
     });
     const hits=results.filter(result=>result.hit).length;
-    const verdict=hits===0?'miss':hits===results.length?'hit':'mixed';
+    const verdict=check.hit==='Crit'?'crit':hits===0?'miss':hits===results.length?'hit':'mixed';
     combatMotion(state,'check','main:draw','main:discard',[{...abilityArt(check.id),verdict,results}]);
     state.mainDiscard.push(check);
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);

@@ -552,7 +552,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const stamp=(verdict,point,target=false)=>{
         const label=document.createElement('span');
         label.className=`motion-hit-result ${verdict}${target?' target-result':''}`;
-        label.textContent=verdict==='mixed'?'Hit! · Miss!':verdict==='hit'?'Hit!':'Miss!';
+        label.textContent={crit:'Crit!',mixed:'Hit! · Miss!',hit:'Hit!',miss:'Miss!'}[verdict];
         layer.append(label);
         const transform=`${translate(point)} translate(-50%,${target?'-50%':'0'})`;
         const result=animateMotion(label,[{transform,opacity:1},{transform,opacity:1}],

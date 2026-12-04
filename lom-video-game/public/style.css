@@ -2123,7 +2123,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   color:#c4f4ad; text-shadow:0 1px 3px #111; font:800 clamp(1.35rem,3vw,2.35rem)/1.1 var(--sans);
 }
 .motion-hit-result.miss { color:#ff9f9a; }
-.motion-hit-result.mixed { color:#ffdc96; }
+.motion-hit-result.mixed, .motion-hit-result.crit { color:#ffdc96; }
 
 .motion-hit-result.target-result { font-size:clamp(.7rem,1.35vw,1.12rem); z-index:1; }
 .motion-sprite.enemy-death { max-height:none; object-fit:fill; }

@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.5', kind:'minor', tags:['ux','bugfix','visual'], notes:['Targeted cards require you to choose a target, even when only one enemy remains.','Arcane Brilliance is the only card that glows while waiting for its in-play effect.','Hit-check spotlights show Crit! when the revealed card is a critical hit.']},
   {version:'Beta v23.4', kind:'minor', tags:['bugfix','visual'], notes:['Light of War glows when you have Power or an enemy is marked. Mark-based cards glow when a marked target is in their range.']},
   {version:'Beta v23.3', kind:'minor', tags:['bugfix','visual','ux'], notes:[
     'Wavecaller and other cards glow yellow when their conditional effects are met, including Power costs, marked targets, and tracker thresholds.',
