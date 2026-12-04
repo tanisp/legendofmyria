@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.46', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Soul Fist and similar cards no longer glow gold for effects calculated from current totals. Actual breakpoints, conditional bonuses, and spend effects still glow when ready.'
+  ]},
   {version:'Beta v23.45', kind:'minor', tags:['balance','rules','visual'], notes:[
     'Pathfinder’s updated traps affect every enemy in the chosen rank at the start of the next hero turn. A trap icon marks each armed rank.',
     'In Perform Virtues, Improve darkens the background during the upgrade comparison and ineligible cards appear in grayscale. The decks panel fits its contents, has an 80% opaque background, and spaces cards 50% farther apart.',

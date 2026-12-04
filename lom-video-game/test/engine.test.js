@@ -2636,6 +2636,26 @@ test('card readiness detects Mana and Focus breakpoints in damage, draws, and to
   assert.equal(ready('RV13'),true);
 });
 
+test('effects calculated from current totals do not count as conditional bonuses',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const entry=id=>({id,key:state.nextKey++});
+  actor.played=[entry('defend'),entry('LB02'),entry('strike')];
+  state.combat.enemies[0].tokens={weak:1,poison:2};
+  const ready=(id,inPlay=false)=>cardConditionReady(state,0,entry(id),inPlay);
+  assert.equal(ready('AD20'),false,'Soul Fist gains both trackers on play but has no threshold');
+
+  actor.focus=6;
+  actor.mana=6;
+  actor.tokens.block=2;
+  for (const id of ['AD20','RV19','SS20','PF16','SS18','SH15','CW04','CW12','CW16','AD06','AD07']) {
+    assert.equal(ready(id),false,cards[id].name);
+  }
+  for (const id of ['CW03','RV02','AD06','AD07']) assert.equal(ready(id,true),false,cards[id].name);
+  assert.equal(ready('AD19'),true,'Dragon Blast retains its tracker breakpoints');
+  assert.equal(ready('TC14'),true,'A discrete bonus against a Weak target still qualifies');
+});
+
 test('conditional glows recognize Power costs and eligible targets without spending tokens',()=>{
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];

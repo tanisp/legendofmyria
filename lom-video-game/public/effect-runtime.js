@@ -58,7 +58,6 @@ function consecutiveEnemyTargets(candidates,target,count) {
 
 const hitSpendResource = options => options.spend?.[0]??(options.powerApply?'power':
   options.markApply||options.markSteps||options.markDamage||options.markReplay?'mark':null);
-const scaledEffect = new Set(['per','half-up','stat','count-played','count-enemies','enemy-has','enemy-negatives','enemy-negative-count']);
 
 export function createEffects(api) {
   const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, refreshEnergy, resolveDeaths, heroHP,
@@ -134,7 +133,9 @@ export function createEffects(api) {
       const canSpend=resource=>resource==='mark'?enemyFor(state,context)?.tokens.mark>0:tokenCount(actor,resource)>0;
       const valueCondition=expr=>{
         if (!Array.isArray(expr)) return false;
-        if (scaledEffect.has(expr[0])) return value(expr)>0;
+        // Current totals set an effect's value. Only a threshold or a discrete bonus can make it ready.
+        if (expr[0]==='per') return expr[2]>1&&value(expr)>0;
+        if (expr[0]==='enemy-has') return value(expr)>0;
         if (expr[0]==='if') return Boolean(value(expr[1]))||valueCondition(expr[3]);
         return expr.slice(1).some(valueCondition);
       };
