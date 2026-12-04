@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.112', kind:'minor', tags:['visual','ux'], notes:[
+    'Battlefield heroes highlight on hover, and the hero you are viewing has a persistent double outline.'
+  ]},
   {version:'Beta v23.111', kind:'minor', tags:['ux'], notes:[
     'The top bar stays visible while scrolling Stats & History, run recaps, and replays.'
   ]},

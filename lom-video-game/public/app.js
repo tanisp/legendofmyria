@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.111';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.112';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -1401,6 +1401,7 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
     const index=state.party.findIndex(hero=>heroSlot(state.party,hero)===slot);
     const hero=state.party[index];
     const exhausted=battle&&hero?.hp<=0;
+    const viewed=battle&&index===viewer;
     const activeTray=hero&&gamePath(`/assets/hero-mat/${hero.id}`);
     const exhaustedTray=activeTray+'-exhausted';
     const effect = heroOptions.get(index);
@@ -1415,7 +1416,7 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
       ${canSetRank?button('','formation-rank',{value:slot,css:'formation-slot-target',label:`Move ${heroes[state.party[activeHero].id].name} to ${name}`}):''}
       ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${canDrag?'data-drag-hero':''}
         data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?heroHealthLabel(hero.hp):hero.hp+' HP'}"
-        ${effect?'':`aria-pressed="${index===activeHero}"`}>
+        ${viewed?'data-viewed-hero':''} ${effect?'':`aria-pressed="${index===(battle?viewer:activeHero)}"`}>
         <img src="${exhausted?exhaustedTray:activeTray}" data-active-tray="${activeTray}" data-exhausted-tray="${exhaustedTray}" alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
         ${battle?boardTokens(presentedBoardTokens(`hero:${index}`,battle.heroes[index])):''}
       </button>`:''}

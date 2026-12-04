@@ -766,6 +766,16 @@ dialog::backdrop { background:#080a10b3; }
   box-shadow:0 2px 10px #0009;
 }
 .hero-mat[aria-pressed=true] { outline:2px solid var(--accent); }
+.battlefield .hero-mat[data-viewed-hero] { outline:3px double var(--gold-light); outline-offset:3px; }
+.battlefield .hero-mat:not(.piece-targetable,.board-forecast-target,.board-drop-legal)::after {
+  content:''; position:absolute; inset:0; z-index:5; pointer-events:none;
+  border:2px solid var(--accent-light); border-radius:inherit; opacity:0;
+}
+.battlefield .hero-mat:focus-visible::after { opacity:1; }
+@media (hover:hover) {
+  .battlefield .hero-mat:hover > img { filter:brightness(1.12); }
+  .battlefield .hero-mat:hover::after { opacity:1; }
+}
 .mat-hp {
   position:absolute; top:6.1%; left:50%; translate:-50% -50%;
   color:white; font:bold clamp(.85rem,1.9cqw,1.8rem)/1 Georgia,serif;
@@ -2753,7 +2763,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .enemy-preview {
   container-type:inline-size; background:#161116;
 }
-.enemy-preview::after {
+.enemy-preview::after,.combat-viewport .hover-card-art.hero-tray-preview::after {
   content:''; position:absolute; inset:0; z-index:4; pointer-events:none;
   border:var(--tray-preview-border,2px solid var(--accent-light)); border-radius:inherit;
 }
@@ -2787,6 +2797,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   width:min(32px,calc((100cqh - var(--token-rows) * 2px) / var(--token-rows)),calc(52cqw / var(--token-columns)));
   height:auto;
 }
+.combat-viewport .hover-card-art.hero-tray-preview > img:first-child { filter:brightness(1.12); }
 .hero-tray-preview > .mat-hp { width:max-content; font-size:clamp(.7rem,27cqw,3rem); }
 .hero-tray-preview > .mat-tokens {
   position:absolute; inset:50% auto auto 3%; translate:0 -50%; z-index:2;
