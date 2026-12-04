@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.26', kind:'minor', tags:['ux','visual'], notes:[
+    'Hover Growth preserves a dragged card’s enlarged size and highlight. Scrolling works even over a grown card.',
+    'Targeted cards stay in place. A textured arrow curves from the card’s center to the cursor, and hovering a valid target shows the attack forecast.',
+    'Virtue choices scroll smoothly to their section. The Add panel slides open and closed, and unchosen cards fade out when you make a pick.'
+  ]},
   {version:'Beta v23.25', kind:'minor', tags:['ux','visual'], notes:[
     'Desktop drags pick up the card itself, including both cards in a reward pair. Target arrows and forecasts still guide combat drops.'
   ]},
