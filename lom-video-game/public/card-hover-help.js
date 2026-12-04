@@ -1,7 +1,7 @@
 import data from './data-2027.js?v=v18';
-import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v22.9';
+import { cards, enemies, heroes, heroColors, locations, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v23.40';
 import { enemyAttackToken } from './enemy-rules.js?v=v18';
-import { abilityTypeHelp, curseDescription, lossHelp } from './player-reference.js?v=v23.34';
+import { abilityTypeHelp, curseDescription, lossHelp, rangeHelp } from './player-reference.js?v=v23.40';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});
@@ -24,14 +24,14 @@ const tokenNotes={
   mana:'Use Mana for card effects and costs. Maximum 10.'
 };
 const notes={
-  attack:['Attack','Deal the attack value after hit checks and modifiers.',glyph('@','#ef645d')],
+  attack:['Attack X','Perform an attack X action against a target in range. Attacks are commonly affected by tokens.',glyph('@','#ef645d')],
   damage:['Deal damage','Lose the stated HP without an attack or hit check.'],
-  heal:['Heal','Restore HP up to the character’s maximum.',glyph('$','#72cc70')],
-  draw:['Draw','Take the stated number of Ability cards from your deck.',glyph('&','#23c6eb')],
-  discard:['Discard','Move the specified cards to your discard pile.',glyph('^','#d3d8df')],
-  lose:['Lose','Move the specified cards to the Loss pile for this fight.',glyph('*','#ff735b')],
-  push:['Push','Move the target as indicated. Enemies swap with adjacent enemies.',glyph('%','#e49040')],
-  refresh:['Refresh','Turn a spent card upright. Apply any effect that triggers on refresh.',glyph('}','#e0b83f')],
+  heal:['Heal X','Restore X HP. You cannot heal above your Max HP.',glyph('$','#72cc70')],
+  draw:['Draw X','Draw X cards from your deck.',glyph('&','#23c6eb')],
+  discard:['Discard X','Discard X cards in your hand.',glyph('^','#d3d8df')],
+  lose:['Lose X','Lose X cards in your hand. They get sent to the lost pile. Lost cards do not get shuffled back into your deck until after combat.',glyph('*','#ff735b')],
+  push:['Push X','Move the target up to X times. Enemies swap with adjacent enemies.',glyph('%','#e49040')],
+  refresh:['Refresh','Ready a card, turning it upright.',glyph('}','#e0b83f')],
   activate:['Activate','Turn the ready card sideways and resolve its activation effect.',glyph('{','#fff47b')],
   upgrade:['Upgrade','Flip this Heroic Energy to its upgraded side.',image('Tag_Upgradeable')],
   'negative-tokens':['Negative Tokens','Blind, Weak, Vulnerable, Poison, and Bleed count as negative tokens.'],
@@ -56,16 +56,24 @@ const entry=(title,rule,art)=>({title,rule,art:Array.isArray(art)?art:art?[art]:
 function addNote(list,key,amount) {
   const token=tokenNotes[key];
   const [title,rule,art]=token?[titleCase(key),token,'/assets/token/'+key]:notes[key]??[];
-  if (!title||list.has(key)) return;
-  list.set(key, key==='push'&&amount
-    ?entry('Push '+amount,`Move the target up to ${amount} times. Enemies swap with adjacent enemies.`,art)
-    :entry(title,rule,art));
+  if (!title) return;
+  if (!title.endsWith(' X')) {
+    if (!list.has(key)) list.set(key,entry(title,rule,art));
+    return;
+  }
+  const slot=amount===undefined?key:`${key}:${amount}`;
+  if (list.has(slot)||amount===undefined&&[...list.keys()].some(note=>note.startsWith(key+':'))) return;
+  if (amount!==undefined) list.delete(key);
+  const describe=text=>text.replace(/\bX\b/g,()=>amount??'X').replace(/\b1 (cards|times)\b/g,(_,word)=>'1 '+word.slice(0,-1));
+  list.set(slot,entry(describe(title),describe(rule),art));
 }
 
 function printedNotes(text,list) {
-  for (const match of text.matchAll(/\[([a-z_]+)\]|([@$&^*%{}])(?:\s*(\d+)\b)?|\b(Aggressive|Tactical|Enhancement|Sustain)\b/gi)) {
+  for (const match of text.matchAll(/(?:\[([a-z_]+)\]|([@$&^*%{}]))(?:[ \t]*((?:up to )?(?:\d+\b|X\b(?:[ \t]*[+-][ \t]*\d+)?)|your hand))?|\b(Aggressive|Tactical|Enhancement|Sustain)\b/gi)) {
     const word=(match[1]??match[4])?.toLowerCase();
-    addNote(list,word?wordKeys[word]??word:glyphKeys[match[2]],match[3]);
+    const key=word?wordKeys[word]??word:glyphKeys[match[2]];
+    const amount=match[3]==='your hand'?key==='discard'?'all':undefined:match[3];
+    addNote(list,key,amount);
   }
 }
 
@@ -73,7 +81,9 @@ function programNotes(steps,list) {
   if (!Array.isArray(steps)) return;
   const [op,value]=steps;
   if (op==='gain'||op==='apply'||op==='optional-spend') addNote(list,value);
-  addNote(list,op==='hit'?'attack':op,op==='push'&&typeof value==='number'?value:null);
+  const key=op==='hit'?'attack':op==='optional-discard'?'discard':op==='hand'?value:op;
+  const count=op==='hand'?steps[2]:value;
+  addNote(list,key,typeof count==='number'?count:undefined);
   for (const step of steps) programNotes(step,list);
 }
 
@@ -85,12 +95,6 @@ function rankNote(positions) {
     all?'Playable from any rank.':`Playable from ${label}.`,names.map(rank=>image('Rank_'+rank)));
 }
 
-function rangeNote(range) {
-  const name=ranges[range];
-  const reaches=['Short','Short and Medium','Short, Medium, and Long'];
-  return entry(name+' Range',`Reaches ${reaches[range]}.`,image('Energy_Range_'+name));
-}
-
 for (const [id,card] of Object.entries(cards)) {
   const text=data.abilities[id]?.text;
   const list=new Map();
@@ -98,7 +102,7 @@ for (const [id,card] of Object.entries(cards)) {
   else if (id==='curse') addNote(list,'curse');
   else addNote(list,'lose');
   const left=card.positions.length?[rankNote(card.positions)]:[];
-  if (card.range!==null) left.push(rangeNote(card.range));
+  if (card.range!==null) left.push(entry(...rangeHelp[card.range]));
   if (abilityTypeHelp[card.type]) {
     const [title,rule,art]=abilityTypeHelp[card.type];
     left.push(entry(title,rule,card.type==='Tactical'?{...art,image:card.image??faceURL(card.face)}:art));
@@ -112,16 +116,16 @@ for (const [id,card] of Object.entries(cards)) {
 
 // Spell out the symbols printed in each passive, including differences on the upgraded face.
 const heroicPassiveNotes={
-  reaver:['lose'],
-  shifter:['aggressive','draw'],
+  reaver:[['lose',1]],
+  shifter:['aggressive',['draw',1]],
   tidecaller:[['push',2],'damage'],
   spellslinger:['upgrade'],
   adept:['sustain','focus','mana'],
-  crow:['draw','negative-tokens'],
+  crow:[['draw',1],'negative-tokens'],
   pathfinder:['aggressive','upgrade'],
-  lightbringer:['heal']
+  lightbringer:[['heal',1]]
 };
-const upgradedPassiveNotes={spellslinger:['draw'],pathfinder:['aggressive','draw']};
+const upgradedPassiveNotes={spellslinger:[['draw',1]],pathfinder:['aggressive',['draw',1]]};
 for (const [id,hero] of Object.entries(heroes)) {
   for (const upgraded of [false,true]) {
     const passive=entry('Heroic Passive','An ability that is always active and ongoing.');
@@ -158,17 +162,20 @@ const enemyEffectNotes={
   BG02:['keen','tough'], 'BG02+':['keen','tough'], BG04:['keen','tough'], 'BG04+':['keen','tough'],
   BG06:['keen'], BG07:['tough'], 'BG07+':['tough'],
   MA01:['weak'], MA03:['curse'], 'MA03+':['curse'], MA05:['block'], 'MA05+':['block','keen'],
-  MA07:['curse','power','summon'], 'MA07+':['summon'], MA09:['summon','heal'], MA10:['summon'],
-  UW01:['summon'], 'UW01+':['summon'], UW03:['curse'], 'UW03+':['curse','heal'],
-  'UW04+':['heal','curse'], UW06:['curse'], UW07:['tough'], 'UW07+':['tough'],
+  MA07:['curse','power','summon'], 'MA07+':['summon'], MA09:['summon',['heal',2]], MA10:['summon'],
+  UW01:['summon'], 'UW01+':['summon'], UW03:['curse'], 'UW03+':['curse',['heal',10]],
+  'UW04+':[['heal',10],'curse'], UW06:['curse'], UW07:['tough'], 'UW07+':['tough'],
   CR02:['summon'], 'CR02+':['strength'], CR03:['curse'], CR04:['ward'],
   CR05:['strength'], 'CR05+':['strength','keen'], CR07:['summon'], 'CR07+':['summon'],
   Z01:['keen','tough'], Z18:['keen','power','summon'], 'Z18+':['ward','summon']
 };
 for (const [id,enemy] of Object.entries(enemies)) {
   const list=new Map();
-  if (enemy.power!==null) addNote(list,'attack');
-  for (const keyword of [...enemy.innate,enemyAttackToken(id),...(enemyEffectNotes[id]??[])]) addNote(list,keyword);
+  if (enemy.power!==null) addNote(list,'attack',enemy.power);
+  for (const keyword of [...enemy.innate,enemyAttackToken(id),...(enemyEffectNotes[id]??[])]) {
+    if (Array.isArray(keyword)) addNote(list,...keyword);
+    else addNote(list,keyword);
+  }
   if (enemy.grey) addNote(list,'grey-hp');
   else if (enemy.hp===null) addNote(list,'no-hp');
   face(enemy.face,{right:[...list.values()]});
@@ -179,6 +186,8 @@ for (const location of Object.values(locations)) {
     const keyword=word==='curses'?'curse':word;
     if (Object.hasOwn(tokenNotes,keyword)||['attack','curse','summon'].includes(keyword)) addNote(list,keyword);
   }
+  const attack=location.text.match(/\bAttack (\d+)/);
+  if (attack) addNote(list,'attack',attack[1]);
   if (location.hp!==null) addNote(list,'grey-hp');
   else list.set('no-hp',entry('No HP','This Location can remain when you win. It is immune to Bleed and Poison.'));
   face(location.face,{right:[...list.values()],below:[entry('Location',

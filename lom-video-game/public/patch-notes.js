@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.40', kind:'minor', tags:['ux','visual'], notes:[
+    'Card help shows action quantities and updated wording for actions, ranges, and Enhancement.',
+    'Your selected Rewards use a stronger highlight and glow in your hero’s class color. Ability cards on the Rewards board grow 10 percentage points more on hover.',
+    'Reaver’s accent is a warmer red.'
+  ]},
   {version:'Beta v23.39', kind:'minor', tags:['visual','ux'], notes:[
     'Dropped reward pairs immediately fly back to their slots and the drop box stays softly highlighted until they land.',
     'Your selected reward pairs glow gold. Selected pairs on the sides fade in and out.',

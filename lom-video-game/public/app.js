@@ -5,17 +5,17 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.39';
-import { cardHoverHelp } from './card-hover-help.js?v=v23.34';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.40';
+import { cardHoverHelp } from './card-hover-help.js?v=v23.40';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v18.7';
 import { replayView } from './replay-view.js?v=v23.9';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.34';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.40';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.24';
 import { debugPile } from './debug-rules.js?v=v18';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.9';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.40';
 import { point,heroRank,enemySlot,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.19';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.24';
@@ -1408,14 +1408,16 @@ function virtueArt(name) {
 }
 
 function rewardPairPreviews(draft, row) {
-  const columns = draft.picks[displayedHero()].filter((pick,index)=>index%2===row&&pick!==null);
+  const seat=displayedHero();
+  const color=heroColors[state.party[seat].id];
+  const columns = draft.picks[seat].filter((pick,index)=>index%2===row&&pick!==null);
   if (!columns.length) return '';
   const side = row===0?'top':'bottom';
   return `<section class="reward-pair-preview reward-pair-${side}" aria-label="Selected ${side} pairs">
     ${columns.map(col=>{
       const {card,virtue} = draft.rows[row][col];
       const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
-      return `<div class="reward-preview-pair ${displayedHero()===activeHero?'pair-local':''}" data-reward-side-pair="${displayedHero()}:${row},${col}">${faces.map(face=>artButton(face,'reward-pair',{
+      return `<div class="reward-preview-pair ${seat===activeHero?'pair-local':''}" data-reward-side-pair="${seat}:${row},${col}" style="--owner-color:${color}">${faces.map(face=>artButton(face,'reward-pair',{
         value:`${row},${col}`,label:`Deselect reward pair · ${face.name}`
       })).join('')}</div>`;
     }).join('')}
@@ -4130,10 +4132,11 @@ function returnRewardPair(drag) {
   const flights=poses.flatMap(({image,box},index)=>{
     const home=homes[index];
     if (!box.width||!box.height||!home?.width||!home.height) return [];
-    image.className='reward-return-card'+(reward.deselect?'':' card-glow-ready');
+    image.className='reward-return-card'+(reward.deselect?'':' pair-local');
     image.alt='';
     image.setAttribute('aria-hidden','true');
     image.removeAttribute('style');
+    image.style.setProperty('--owner-color',heroColors[state.party[activeHero].id]);
     Object.assign(image.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
     document.body.append(image);
     const flight=animateMotion(image,[{transform:'none'},
@@ -4952,7 +4955,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   cardHoverPreview=face;
   const widthLimit=Math.min(innerWidth-2*inset,(innerHeight-2*inset)*ratio);
   const smallerPreview=enemy||card.matches('img[src*="/assets/virtue/"]');
-  const growth=(settings.hoverGrowth+(smallerPreview?-10:menu?10:0))/100;
+  const growth=(settings.hoverGrowth+(smallerPreview?-10:menu||rewardPair?10:0))/100;
   const desiredWidth=Math.min(widthLimit,baseWidth*growth);
   face.style.width=desiredWidth+'px';
   root.append(face);

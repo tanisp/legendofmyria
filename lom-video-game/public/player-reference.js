@@ -5,10 +5,15 @@ export const curseDescription = 'A bad card that takes up hand space. Removed af
 export const abilityTypeHelp = {
   Aggressive:icon('Type_Aggressive','Aggressive','Effects occur when played, discarded during cleanup.'),
   Tactical:['Tactical','Effects occur when played, discarded during cleanup.',{image:'/assets/face/229?v=v18'}],
-  Enhancement:icon('Type_Enhancement_V18','Enhancement','Remain in-play for the rest of combat.'),
+  Enhancement:icon('Type_Enhancement_V18','Enhancement','Remains in-play for the rest of combat.'),
   Sustain:icon('Type_Sustain_V18','Sustain','Remains in-play until it has no effects left to perform.')
 };
 export const lossHelp=icon('Trait_Loss','Loss','This trait sends the played card to your Loss pile at its cleanup. A Sustain stays in play until its last effect resolves.');
+export const rangeHelp = [
+  icon('Energy_Range_Short','Short Range','This card can only target enemies in Short.'),
+  icon('Energy_Range_Medium','Medium Range','This card can target enemies in Short and Medium.'),
+  icon('Energy_Range_Long','Long Range','This card can target enemies in Short, Medium and Long range.')
+];
 
 const actions = [
   glyph('@','#ef645d','Attack','Use the number as the base value. Add modifiers and Keen, apply Strength or Weak, check for a hit, apply Block or Vulnerable, then subtract Tough.'),
@@ -28,9 +33,7 @@ const cardSymbols = [
   icon('Rank_Front','Front','A red F indicates the card can be played from the Front hero rank.'),
   icon('Rank_Middle','Middle','A green M indicates the card can be played from the Middle hero rank.'),
   icon('Rank_Back','Back','A blue B indicates the card can be played from the Back hero rank.'),
-  icon('Energy_Range_Short','Short range','Reaches enemies and eligible Locations in Short.'),
-  icon('Energy_Range_Medium','Medium range','Reaches Short and Medium.'),
-  icon('Energy_Range_Long','Long range','Reaches Short, Medium, and Long.'),
+  ...rangeHelp,
   icon('Tag_Upgradeable','Upgradeable','Improve advances a Core card one tier or flips a Heroic Energy card to its upgraded side.'),
   icon('Tag_Unremovable','Protected Core card','Core cards stay in your deck when resolving Refine or Alter.'),
   ['Relic','Shuffle it into your Energy deck when gained. Resolve the printed play, refresh, or activation effect when its condition occurs.','/assets/back/energy'],
