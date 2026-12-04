@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.64', kind:'minor', tags:['visual','bugfix'], notes:[
+    'Gaining Power builds a golden aura with rising sparks and a spreading shockwave.',
+    'Frontflip and similar effects show the green up arrow when hovering a card in hand.'
+  ]},
   {version:'Beta v23.63', kind:'minor', tags:['rules','bugfix'], notes:[
     'Only Dark Phantasm+ keeps Stealth while adjacent to a living Shadow That Moves.'
   ]},

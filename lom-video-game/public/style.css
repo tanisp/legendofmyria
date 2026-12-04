@@ -2282,8 +2282,33 @@ img.motion-trigger-source { visibility:hidden; }
 }
 .motion-token-effect { position:absolute; z-index:2; pointer-events:none; opacity:0; }
 .motion-token-effect > i { position:absolute; display:block; }
-.motion-token-power > i {
-  inset:9% -8%; border-radius:50%; border:2px solid #ffdc64; box-shadow:0 0 13px #ffc123,inset 0 0 8px #ffda52;
+.motion-token-power > i:first-child {
+  inset:-6% -22% 0;
+  background:
+    radial-gradient(ellipse at 12% 77%,#fff2ac89 0, #ffad3f62 16%,transparent 39%),
+    radial-gradient(ellipse at 88% 77%,#fff2ac89 0, #ffad3f62 16%,transparent 39%),
+    radial-gradient(ellipse at 50% 97%,#fff6c6cf 0,#ffd55884 13%,#ef8a2a50 35%,transparent 67%);
+  filter:blur(clamp(2px,.4vw,6px));
+}
+.motion-token-power > i:nth-child(2),
+.motion-token-power > i:nth-child(3) {
+  inset:75% -12% 3%; border:clamp(1px,.25vw,3px) solid #fff3b7; border-radius:50%;
+  box-shadow:0 0 5px #fff2ab,0 0 14px #f9a025,inset 0 0 9px #ffb82a;
+}
+.motion-token-power > i:nth-child(3) {
+  inset:62% -14% 17%; border-color:#ffd05b; box-shadow:0 0 12px #ffac30;
+}
+.motion-token-power > i:nth-child(n+4) {
+  inset:0;
+}
+.motion-token-power > i:nth-child(n+4)::before {
+  content:""; position:absolute; top:calc(67% + mod(var(--shape), 4) * 6%);
+  left:calc(8% + (var(--shape) - 3) * 11%);
+  width:clamp(2px,.55vw,7px); height:calc(15% + mod(var(--shape), 3) * 9%);
+  border-radius:75% 20% 70% 24%;
+  rotate:calc((var(--shape) - 6.5) * 5deg);
+  background:linear-gradient(#fffce2 4%,#ffde79 25%,#ffaa3b 55%,transparent 98%);
+  box-shadow:0 -3px 6px #ffae2b;
 }
 .motion-token-focus > i:first-child {
   inset:25% 12%; border-radius:50%;

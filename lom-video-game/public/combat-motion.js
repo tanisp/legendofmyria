@@ -558,6 +558,29 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       {opacity:0,transform:'scale(1.2)'}],{duration,delay,easing:'ease-out'},remove);
   }
 
+  function powerChargeFrames(index) {
+    if (index===0) return [
+      {scale:'.68 .48',opacity:0,transformOrigin:'50% 100%'},
+      {scale:'.89 .78',opacity:.65,transformOrigin:'50% 100%',offset:.34},
+      {scale:'1.12 1.15',opacity:1,transformOrigin:'50% 100%',offset:.59},
+      {scale:'1.18 1.29',opacity:0,transformOrigin:'50% 100%'}
+    ];
+    if (index===1) return [
+      {scale:'.7',opacity:0},{scale:'.94',opacity:1,offset:.44},{scale:'1.68',opacity:0}
+    ];
+    if (index===2) return [
+      {scale:'.68',opacity:0},{scale:'.68',opacity:0,offset:.46},
+      {scale:'1.02',opacity:1,offset:.6},{scale:'1.9',opacity:0}
+    ];
+    const side=index%2?1:-1;
+    return [
+      {translate:`${side*15}% 29%`,scale:'1 .40',opacity:0},
+      {translate:`${side*4}% 5%`,scale:'1 .73',opacity:.76,offset:.38},
+      {translate:`${side*10}% -34%`,scale:'1 1.12',opacity:1,offset:.65},
+      {translate:`${side*19}% -66%`,scale:'1 .72',opacity:0}
+    ];
+  }
+
   // Paint effects on the board piece, leaving its position and hit target intact.
   function tokenReaction(anchor,name,delay,duration,piece=reactionPiece(anchor),easing) {
     if (!piece) return;
@@ -581,7 +604,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {translate:'0 0',rotate:'0deg'}],{...timing,composite:'add'});
     }
     const tint={
-      power:'drop-shadow(0 0 9px #ffd84b) brightness(1.27)',
+      power:'brightness(1.24) drop-shadow(0 0 6px #fff2ad) drop-shadow(0 0 14px #ff9d22)',
       keen:'brightness(1.22) sepia(.23) drop-shadow(0 0 5px #ffe697) drop-shadow(0 0 13px #efa824)',
       focus:'brightness(1.22) drop-shadow(0 0 9px #ff433f) drop-shadow(0 0 4px #ff542e)',
       mana:'brightness(1.16) drop-shadow(0 0 9px #599bff) drop-shadow(0 0 4px #1574ff)',
@@ -592,8 +615,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       heal:'brightness(1.20) drop-shadow(0 0 8px #47ee94) drop-shadow(0 0 3px #b0fccc)',
       ward:'brightness(1.12) drop-shadow(0 0 8px #ff66cd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
     }[name];
-    const aura=tint?animateBoard(face,[{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
-    const shapes={power:3,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:2,curse:6,ward:2,mark:1};
+    const aura=tint?animateBoard(face,name==='power'?
+      [{filter:'none'},{filter:'brightness(1.05) drop-shadow(0 0 3px #efaa30)',offset:.3},
+        {filter:tint,offset:.58},{filter:'none'}]:
+      [{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
+    const shapes={power:11,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:2,curse:6,ward:2,mark:1};
     if (!shapes[name]) return aura;
     const effect=document.createElement('span');
     effect.className=`motion-token-effect motion-token-${name}`;
@@ -610,8 +636,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       timing,remove);
     for (const [index,shape] of [...effect.children].entries()) {
       const offset=index*duration/(shapes[name]*5);
-      const frames={
-        power:[{scale:'.50',opacity:0},{opacity:1,offset:.18},{scale:'1.27',opacity:0}],
+      const frames=name==='power'?powerChargeFrames(index):{
         focus:index===0?
           [{scale:'.48',opacity:0},{scale:'1',opacity:1,offset:.63},{scale:'1.40',opacity:0}]:
           [{scale:'1.38',opacity:0},{scale:'1.22',opacity:1,offset:.26},{scale:'.22',opacity:0}],
@@ -651,7 +676,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           [{scale:'.72',opacity:0},{opacity:.86,offset:.32},{scale:'1.32',opacity:0}],
         mark:[{scale:'1.21'},{scale:'.83'}]
       }[name];
-      animateBoard(shape,frames,{duration:duration-offset,delay:delay+offset,fill:'backwards',easing:'ease-out'});
+      animateBoard(shape,frames,{duration:duration-offset,delay:delay+offset,fill:'backwards',
+        easing:name==='power'?'linear':'ease-out'});
     }
     return animation;
   }
