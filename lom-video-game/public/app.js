@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.99';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.100';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -2435,15 +2435,18 @@ function trappedRanks(battle) {
   for (const event of pendingCombatMotion?.events??[]) {
     if (event.mode==='card-trigger'&&Number.isInteger(event.art[0]?.trapRank)) pending.add(event.from);
   }
-  const armed=battle.heroes.flatMap((hero,seat)=>hero.played.filter(card=>
-    Number.isInteger(card.trap)&&(!card.done||pending.has(`played:${seat}:${card.key}`))));
+  const armed=battle.heroes.flatMap((hero,seat)=>hero.played.flatMap(card=>{
+    const slot=`played:${seat}:${card.key}`;
+    return Number.isInteger(card.trap)&&(!card.done||pending.has(slot))?[{rank:card.trap,slot,...abilityArt(card.id)}]:[];
+  }));
   return ranges.map((rank,index)=>{
-    const traps=armed.filter(card=>card.trap===index);
+    const traps=armed.filter(card=>card.rank===index);
     if (!traps.length) return '';
-    const label=`${rank} rank · ${traps.map(card=>cards[card.id].name).join(', ')}`;
+    const label=`${rank} rank · ${traps.map(card=>card.name).join(', ')}`;
     const {left,width}=enemySlot(index*2,2);
-    return `<div class="board-piece rank-traps" style="${point({left,width})}" role="img" aria-label="${escape(label)}" title="${escape(label)}">
-      <span class="rank-trap-badge" aria-hidden="true"><span class="rank-trap-jaws"></span>${traps.length>1?`<b>${traps.length}</b>`:''}</span>
+    return `<div class="board-piece rank-traps" style="${point({left,width})}">
+      <span class="rank-trap-badge" role="img" tabindex="0" aria-label="${escape(label)}" title="${escape(label)}"
+        data-trap-preview="${escape(JSON.stringify(traps))}"><span class="rank-trap-jaws" aria-hidden="true"></span>${traps.length>1?`<b aria-hidden="true">${traps.length}</b>`:''}</span>
     </div>`;
   }).join('');
 }
@@ -2451,6 +2454,7 @@ function trappedRanks(battle) {
 function refreshTrapMarkers() {
   const mat=root.querySelector('main.battlefield .tabletop-mat');
   if (!mat||!state.combat) return;
+  showTrapPreview();
   mat.querySelectorAll('.rank-traps').forEach(marker=>marker.remove());
   mat.insertAdjacentHTML('beforeend',trappedRanks(state.combat));
 }
@@ -3742,6 +3746,7 @@ function render(options = {}) {
   closeMapPreview();
   clearCardForecast(stackPreview);
   clearCardForecast(enemyChoicePreview);
+  showTrapPreview();
   if (resultTransition&&!options.revealResult) {
     if (screen==='run'&&(terminalRun(state)||state.phase==='rewards')) return;
     stopRunCombatMotion();
@@ -4948,6 +4953,50 @@ function renderCardForecast(drag, target) {
 const stackPreview={cardForecast:[]};
 const enemyChoicePreview={cardForecast:[]};
 const cardHoverForecast={cardForecast:[]};
+const trapPreview={};
+
+function showTrapPreview(marker) {
+  if (!marker?.isConnected||panel||activeDrag||cardSpotlightOpen()) marker=null;
+  const traps=marker?JSON.parse(marker.dataset.trapPreview):[];
+  syncForecastTriggers(trapPreview,traps);
+  trapPreview.marker=marker;
+  const outside=traps.filter(({slot})=>trapPreview.forecastTriggers.get(slot)?.node.style.visibility!=='visible');
+  const key=outside.map(trap=>trap.slot).join(',');
+  if (trapPreview.fallback?.dataset.slots!==key) {
+    trapPreview.fallback?.remove();
+    trapPreview.fallback=null;
+    if (outside.length) {
+      const fallback=document.createElement('div');
+      fallback.className='trap-preview-faces';
+      fallback.dataset.slots=key;
+      fallback.setAttribute('aria-hidden','true');
+      fallback.innerHTML=outside.map(trap=>artImage(trap)).join('');
+      document.body.append(fallback);
+      trapPreview.fallback=fallback;
+      if (settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        animateMotion(fallback,[{scale:100/settings.hoverGrowth,opacity:0},{scale:1,opacity:1}],
+          {duration:140,easing:'ease-out'});
+      }
+    }
+  }
+  if (trapPreview.fallback) {
+    const box=marker.getBoundingClientRect();
+    const {offsetWidth:width,offsetHeight:height}=trapPreview.fallback;
+    const x=Math.max(8,Math.min(box.left+(box.width-width)/2,innerWidth-width-8));
+    const y=box.bottom+8+height<=innerHeight?box.bottom+8:Math.max(8,box.top-height-8);
+    Object.assign(trapPreview.fallback.style,{left:x+'px',top:y+'px'});
+  }
+}
+
+for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEventListener(type,event=>{
+  const marker=event.target.closest('[data-trap-preview]');
+  if (!marker||event.pointerType==='touch'||marker.contains(event.relatedTarget)) return;
+  if (type==='focusin'&&!marker.matches(':focus-visible')) return;
+  const entering=type==='pointerover'||type==='focusin';
+  const remains=type==='pointerout'?marker.matches(':focus-visible'):marker.matches(':hover');
+  showTrapPreview(entering||remains?marker:null);
+});
+window.addEventListener('blur',()=>showTrapPreview());
 
 function showHoverEffectForecast(control) {
   clearCardForecast(cardHoverForecast);
@@ -5981,6 +6030,7 @@ function showCardPreview(control,path,{browsing=false}={}) {
   clearCardHover();
   clearCardForecast(stackPreview);
   clearCardForecast(enemyChoicePreview);
+  showTrapPreview();
   closeMapPreview();
   const preview=cardSpotlight;
   const previous=browsing?cardInspection:null;
@@ -6339,10 +6389,12 @@ window.addEventListener('resize',()=>{
   placeCardForecasts(enemyChoicePreview.cardForecast);
   placeCardForecasts(cardHoverForecast.cardForecast);
   for (const view of [stackPreview,enemyChoicePreview,cardHoverForecast,activeDrag]) positionForecastTriggers(view);
+  if (trapPreview.marker) showTrapPreview(trapPreview.marker);
   positionErrorToast();
   positionThreatDetail();
 });
 root.addEventListener('scroll',event=>{
+  if (trapPreview.marker) showTrapPreview(trapPreview.marker);
   if (event.target.matches?.('.resource-cards,.combat-cards')) {
     for (const view of [stackPreview,enemyChoicePreview,cardHoverForecast,activeDrag]) positionForecastTriggers(view);
   }

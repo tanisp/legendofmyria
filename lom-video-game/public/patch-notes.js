@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.100', kind:'minor', tags:['visual','ux'], notes:[
+    'Hover or focus a rank’s trap icon to show a Trigger Preview of its armed traps.'
+  ]},
   {version:'Beta v23.99', kind:'minor', tags:['ux'], notes:[
     'Choose a trap’s rank directly on the battlefield, including empty ranks.'
   ]},
