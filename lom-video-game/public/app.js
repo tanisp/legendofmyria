@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.42';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.39';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.43';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.42';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.43';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.42';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -578,19 +578,23 @@ function beginMenuNavigation() {
   const navigation={leaving:true,returning:screen==='menu'};
   menuNavigation=navigation;
   root.inert=true;
-  let animation;
-  if (navigation.returning) {
+  const resume=screen==='run'&&pendingPhaseIntro?.resuming;
+  const animations=[];
+  if (navigation.returning||resume) {
     const veil=document.createElement('div');
     veil.className='menu-navigation-veil';
     veil.setAttribute('aria-hidden','true');
     document.body.append(veil);
     navigation.veil=veil;
-    animation=animateMotion(veil,[{opacity:0},{opacity:1}],{duration:440,fill:'both',easing:'ease-in-out'});
-  } else {
-    animation=animateMotion(root.querySelector('.main-menu'),[{translate:'0 0'},{translate:'0 -105dvh'}],
-      {duration:510,fill:'both',easing:'ease-in'});
+    animations.push(animateMotion(veil,[{opacity:0},{opacity:1}],
+      {duration:resume?1000:440,fill:'both',easing:'ease-in-out'}));
   }
-  animation.finished.then(()=>{
+  if (!navigation.returning) {
+    const slide=animateMotion(root.querySelector('.main-menu'),[{translate:'0 0'},{translate:'0 -105dvh'}],
+      {duration:510,fill:'both',easing:resume?'cubic-bezier(.42,.02,.73,.46)':'ease-in'});
+    if (slide) animations.push(slide);
+  }
+  Promise.all(animations.map(animation=>animation.finished)).then(()=>{
     if (menuNavigation!==navigation) return;
     navigation.leaving=false;
     navigation.screen=screen;
@@ -1146,8 +1150,10 @@ function actPhaseIntro(run) {
 function prepareRunResume() {
   if (!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const {phase,combat,reward,node}=state;
+  const party=state.party.map(({id})=>({name:heroes[id].name,image:gamePath(`/assets/hero/${id}`),color:heroColors[id]}));
+  for (const portrait of party) new Image().src=portrait.image;
   pendingPhaseIntro={
-    phase,act:runAct(state),resuming:true,
+    phase,act:runAct(state),resuming:true,party,
     title:phase==='formation'?'Rewards':phase==='combat'?'Combat':screenName(phase),
     subtitle:combat?encounters[node.encounter].name:
       reward?(reward.locked?'Performing Virtues':'Choosing Pairs'):phase==='formation'?'Starting Ranks':undefined
@@ -1261,7 +1267,7 @@ function partyPills(current=activeHero,locked=false) {
       label:`${name} · ${health}${status} · ${account}${mentorName?' · '+mentorName+' Heroic Energy':''}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
-    return `<div class="party-member${ready?' party-ready':''}${exhausted?' party-exhausted':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-party-info="${escape(account)}"
+    return `<div class="party-member${ready?' party-ready':''}${exhausted?' party-exhausted':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-hero-id="${hero.id}" data-party-info="${escape(account)}"
       ${battle?`style="--party-hero-color:${exhausted?'#898989':heroColors[hero.id]}"`:''}>
       ${tab}${battle?`<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
         aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${ready?'Ready':`${count} ${count===1?'card':'cards'} in hand · ${energy} Energy available`} · View cards">
@@ -1600,7 +1606,16 @@ function presentEvents(previous, reset=false) {
       const plan=planRewardMotion(previous,state,seat);
       if (plan) {
         const outgoing=plan.type==='claim'?captureRewardView(root,'main.rewards'):null;
-        pendingRewardMotion={plan,before:captureRewardCards(root),hero:heroes[state.party[seat].id].name,outgoing};
+        const before=captureRewardCards(root);
+        const source=committedCardPose&&before.get(committedCardPose.slot);
+        if (source) {
+          Object.assign(source,{box:committedCardPose.box,visible:true});
+          if (plan.type==='improve'&&committedCardPose.upgrade) {
+            source.art=committedCardPose.upgrade;
+            plan.flip=false;
+          }
+        }
+        pendingRewardMotion={plan,before,hero:heroes[state.party[seat].id].name,outgoing};
       }
       if (before&&state.reward.bonus&&state.node) pendingRewardBonus=encounters[state.node.encounter].name;
     }
@@ -2308,12 +2323,14 @@ function syncHandSelection(prompt) {
   }
   handSelectionContext=key;
 }
-function playWithCardPose(resolve,control,draggedBox) {
+function playWithCardPose(resolve,control,draggedBox,draggedUpgrade) {
   const art=liftedCards.get(cardHoverPreview);
-  const box=draggedBox??(art?.clickControl===control?art.card.getBoundingClientRect():null);
-  const slot=control?.closest('[data-motion-slot]')?.dataset.motionSlot;
+  const hovering=art&&art.clickControl===control;
+  const upgrade=draggedUpgrade??(hovering?art.upgrade:null);
+  const box=draggedBox??(hovering?(upgrade?cardHoverPreview.querySelector('.hover-card-art'):art.card).getBoundingClientRect():null);
+  const slot=control?.closest('[data-motion-slot]')?.dataset.motionSlot??control?.dataset.rewardCard;
   if (!slot||!box?.width||!box.height) return resolve();
-  const pose={slot,box};
+  const pose={slot,box,upgrade};
   committedCardPose=pose;
   const clear=()=>{ if (committedCardPose===pose) committedCardPose=null; };
   try {
@@ -2963,8 +2980,11 @@ function abilityTypeCounts(deck) {
 }
 
 function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
-  const abilityFaces = loadout.deck.map(entry=>typeof entry==='string'?[abilityArt(entry)]:
-    [entryArt(entry),`c-${entry.key}`,abilityArt(describeCard(entry).next)]);
+  const abilityFaces = loadout.deck.map(entry=>{
+    if (typeof entry==='string') return [abilityArt(entry)];
+    const upgrade=describeCard(entry).next;
+    return [entryArt(entry),`c-${entry.key}`,abilityArt(upgrade),abilityArt(cards[upgrade]?.next)];
+  });
   const energyFaces = [...loadout.energy.map((id,index)=>[energyArt(id),`r-${index}`]),...heroic.map((item,index)=>{
     const source=liveEnergy?.find(energy=>energy.type==='heroic'&&energy.id===item.id) ?? item;
     return [energyArt(source.id,source.upgraded),`e-${index}`,energyArt(source.id,true)];
@@ -2973,12 +2993,12 @@ function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span>
           ${prefix==='rewards'&&id==='ability'?abilityTypeCounts(loadout.deck):''}</h4>
-        <div class="run-deck-cards">${faces.map(([item,key,upgrade])=>{
+        <div class="run-deck-cards">${faces.map(([item,key,upgrade,following])=>{
           const rewardCard=prefix==='rewards'?key:undefined;
           if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name,rewardCard});
           const result=task==='Improve'&&upgrade?'Upgrade to '+(key.startsWith('e-')?item.name+'+':upgrade.name):
             task==='Refine'?'Remove permanently':'Replace with the top Main Deck card';
-          return `<div class="virtue-option">${artButton(item,'resolve',{
+          return `<div class="virtue-option"${task==='Improve'&&following?` data-next-upgrade="${escape(gamePath(following.image))}"`:''}>${artButton(item,'resolve',{
             value:key,css:'virtue-choice',label:`${task} ${item.name}. ${result}.`,rewardCard
           })}${task==='Improve'&&upgrade
             ?artImage(upgrade,'virtue-upgrade-face')
@@ -3259,7 +3279,7 @@ function coverOutgoingPhase() {
   veil.setAttribute('aria-hidden','true');
   document.body.append(veil);
   const fade=animateMotion(veil,[{opacity:0},{opacity:1}],
-    {duration:460,delay:Math.max(0,travelDelay+restDelay-180),fill:'both',easing:'ease-in-out'});
+    {duration:pendingPhaseIntro?.resuming?1000:460,delay:Math.max(0,travelDelay+restDelay-180),fill:'both',easing:'ease-in-out'});
   const cover={veil,fade,travel,ready:false};
   phaseBlackout=cover;
   fade.finished.then(()=>{
@@ -3614,6 +3634,10 @@ function render(options = {}) {
     if (!intro.resuming) root.dataset.phaseTransition=intro.phase;
     root.inert=true;
     const timing=playPhaseTransition({...intro,delay,instantBlack:Boolean(intro.instantBlack||phaseBlackout||intro.resuming&&menuNavigation)});
+    if (intro.resuming&&menuNavigation?.veil) {
+      menuNavigation.veil.remove();
+      menuNavigation.veil=null;
+    }
     if (!intro.resuming&&intro.phase==='map'&&pendingMapReveal?.creating) {
       // During the fade, reveal the staged creation scene. Start its card animation once the fade ends.
       playMapReveal(root.querySelector('main .map-mat'),true,timing.duration);
@@ -4203,6 +4227,14 @@ function sendRewardDrop(reward) {
   }
 }
 
+function resolveVirtueCard(control,draggedBox,draggedUpgrade) {
+  const task=selectedTask;
+  const {val}=control.dataset;
+  selectedTask=null;
+  const option=val===undefined?undefined:/^\d+$/.test(val)?Number(val):val;
+  return playWithCardPose(()=>apply({type:'resolve-reward',hero:activeHero,task,option}),control,draggedBox,draggedUpgrade);
+}
+
 function dragCardAppearance(node,fallback) {
   const style=getComputedStyle(node);
   const surface=fallback&&getComputedStyle(fallback);
@@ -4220,8 +4252,11 @@ function captureDragCards(control) {
   return images.map(placeholder=>{
     const isCost=placeholder.matches('.discounted-cost');
     const node=placeholder===grown?.placeholder?grown.card:placeholder;
-    const visible=isCost&&grown?cardHoverPreview.querySelector('.discounted-cost')??node:node;
-    return {node,box:visible.getBoundingClientRect(),appearance:dragCardAppearance(visible,node.closest('.discounted-face')??control)};
+    const upgrade=!isCost&&grown?.card===node?grown.upgrade:null;
+    const visible=upgrade?cardHoverPreview.querySelector('.hover-card-art'):
+      isCost&&grown?cardHoverPreview.querySelector('.discounted-cost')??node:node;
+    return {node,upgrade,box:visible.getBoundingClientRect(),
+      appearance:dragCardAppearance(upgrade?node:visible,node.closest('.discounted-face')??control)};
   });
 }
 
@@ -4237,6 +4272,10 @@ function liftDraggedCards(drag) {
     const placeholder=entry.placeholder=node.cloneNode(false);
     placeholder.style.visibility='hidden';
     node.replaceWith(placeholder);
+    if (entry.upgrade) {
+      entry.originalSource=node.getAttribute('src');
+      node.src=entry.upgrade;
+    }
     Object.assign(node.style,appearance,{position:'absolute',left:box.left-drag.x+'px',top:box.top-drag.y+'px',
       width:box.width+'px',height:box.height+'px',translate:'none',transform:'none',margin:'0'});
     layer.append(node);
@@ -4319,9 +4358,10 @@ function endBoardDrag() {
     }
   }
   drag.settling?.forEach(animation=>animation.cancel());
-  for (const {node,placeholder,style} of drag.lifted??[]) {
+  for (const {node,placeholder,style,originalSource} of drag.lifted??[]) {
     if (style===null) node.removeAttribute('style');
     else node.setAttribute('style',style);
+    if (originalSource) node.src=originalSource;
     placeholder.replaceWith(node);
   }
   drag.liftedLayer?.remove();
@@ -4619,8 +4659,11 @@ function positionCardPreview() {
   const image=preview.querySelector(':scope > img');
   if (!cardInspection) return;
   const ratio=cardInspection.aspect||(image.naturalHeight?image.naturalWidth/image.naturalHeight:5/7);
-  const height=Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-20)/ratio);
-  Object.assign(preview.style,{width:height*ratio+'px',height:height+'px'});
+  const fit=Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-20)/ratio);
+  preview.style.width=fit*ratio+'px';
+  const space=cardDetailSpace(preview.querySelector(':scope > .virtue-hover-note, :scope > .hover-card-upgrade'));
+  const height=Math.min(fit,innerHeight-20-space);
+  Object.assign(preview.style,{width:height*ratio+'px',height:height+'px',top:space?space+'px':''});
   if (preview.hasAttribute('data-inspection-ready')) positionSpotlightHelp();
 }
 
@@ -4634,7 +4677,8 @@ const previewGrowthTime=75;
 const previewShrinkTime=150;
 const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
 const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-location button, .intention-card';
-const draggableCards='.hand-choice,.hand-card:not(.unplayable),[data-drag-activate],[data-drag-reward]';
+const virtueDragCard='.rewards-resolution .reward-deck-list button[data-reward-card]';
+const draggableCards=`.hand-choice,.hand-card:not(.unplayable),[data-drag-activate],[data-drag-reward],${virtueDragCard}`;
 const boardHoverControls='.hero-mat';
 const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open, .stats-thumb, .stats-card';
 const cardImages='img[src*="/assets/face/"], img[src*="/art/zenith-heart/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
@@ -4692,6 +4736,13 @@ function shrinkCardHover() {
   artwork.removeAttribute('data-hover-hit');
   artwork.removeAttribute('data-hover-draggable');
   artwork.getAnimations().forEach(animation=>animation.cancel());
+  const flip=artwork.querySelector('.hover-virtue-flip');
+  if (flip) {
+    const from=getComputedStyle(flip).transform;
+    flip.getAnimations().forEach(animation=>animation.cancel());
+    animateMotion(flip,[{transform:from},{transform:'rotateY(0deg)'}],
+      {duration:previewShrinkTime,fill:'both',easing:'ease-in-out'});
+  }
   face.querySelector('.hover-resource-actions')?.remove();
   const shrink=animateMotion(artwork,[{transform:current},{transform:sourcePose}],
     {duration:previewShrinkTime,easing:'ease-in',fill:'both'});
@@ -4714,12 +4765,12 @@ function hoverHelpMarkup(help) {
   return `${boxes(help.left,'ranks')}${boxes(help.right,'effects')}${boxes(help.below,'below')}`;
 }
 
-function placeHoverHelp(face, card, inset, gap, warningSpace) {
+function placeHoverHelp(face, card, inset, gap, warningSpace, sides={left:0,right:0}) {
   const {left,top,right,bottom,width,height}=card;
   const bounds={left:inset,top:inset,right:innerWidth-inset,bottom:innerHeight-inset};
   const lanes={
-    left:{...bounds,right:left-gap},
-    right:{...bounds,left:right+gap},
+    left:{...bounds,right:left-gap-sides.left},
+    right:{...bounds,left:right+gap+sides.right},
     above:{...bounds,bottom:top-gap-warningSpace},
     below:{...bounds,top:bottom+gap}
   };
@@ -4838,8 +4889,14 @@ function hoverCardDetails(control) {
   if (message) {
     const note=message.cloneNode(true);
     if (message.classList.contains('play-block-reason')) note.classList.replace('play-block-reason','playability-note');
-    else note.className='hover-card-note';
+    else note.className='virtue-hover-note';
     note.classList.add('hover-card-note');
+    return note;
+  }
+  if (control?.matches('.reward-add-cards [data-act="resolve"]')) {
+    const note=document.createElement('span');
+    note.className='hover-card-note virtue-hover-note';
+    note.textContent='Add to your Ability Deck';
     return note;
   }
   const upgrade=option?.querySelector('.virtue-upgrade-face');
@@ -4849,7 +4906,7 @@ function hoverCardDetails(control) {
   return detail;
 }
 
-const cardWarningSpace=detail=>detail?.matches('.playability-note')?detail.offsetHeight+7:0;
+const cardDetailSpace=detail=>detail?.matches('.playability-note,.virtue-hover-note,.hover-card-upgrade')?detail.offsetHeight+7:0;
 
 function appendTrayOverlays(container,tray) {
   const enemy=tray.matches('.enemy-piece');
@@ -4912,6 +4969,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const face=document.createElement('div');
   face.className='hover-card-face'+(motion&&animate?' hover-card-motion':'');
   if (help?.color) face.style.setProperty('--hover-help-color',help.color);
+  face.toggleAttribute('data-reaver-theme',help?.color===heroColors.reaver);
   face.setAttribute('aria-hidden','true');
   face.setAttribute('popover','manual');
   const artwork=document.createElement('div');
@@ -4969,34 +5027,64 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   if (intentionDamage) artwork.append(intentionDamage.cloneNode(true));
   const actions=hoverResourceActions(control);
   const details=hoverCardDetails(control);
+  const upgrade=details?.matches('.hover-card-upgrade')?details.getAttribute('src'):null;
+  const following=upgrade&&control.closest('.virtue-option')?.dataset.nextUpgrade;
+  if (upgrade) {
+    const flip=document.createElement('div');
+    flip.className='hover-virtue-flip';
+    details.className='hover-virtue-upgraded-side';
+    Object.assign(details.style,{outline:card.style.outline,outlineOffset:card.style.outlineOffset,boxShadow:card.style.boxShadow});
+    card.replaceWith(flip);
+    flip.append(card,details);
+    for (const [side,path] of [['previous',card.getAttribute('src')],['next',following]]) {
+      if (!path) continue;
+      const neighbor=document.createElement('img');
+      neighbor.className=`hover-virtue-side hover-virtue-${side}`;
+      neighbor.src=path;
+      neighbor.alt='';
+      face.append(neighbor);
+    }
+    if (motion&&animate) {
+      const turn=animateMotion(flip,[{transform:'rotateY(0deg)'},{transform:'rotateY(180deg)'}],
+        {duration:150,fill:'both',easing:'ease-in-out'});
+      turn.finished.then(()=>{face.dataset.upgradeShown='';},()=>{});
+    } else {
+      flip.style.transform='rotateY(180deg)';
+      face.dataset.upgradeShown='';
+    }
+  }
   face.append(artwork);
-  if (details) artwork.append(details);
+  if (details&&!upgrade) artwork.append(details);
   if (actions) face.append(actions);
   face.dataset.hoverIdentity=identity??'';
   cardHoverPreview=face;
   const widthLimit=Math.min(innerWidth-2*inset,(innerHeight-2*inset)*ratio);
   const smallerPreview=enemy||card.matches('img[src*="/assets/virtue/"]');
-  const growth=(settings.hoverGrowth+(smallerPreview?-10:menu||rewardPair?10:0))/100;
-  const desiredWidth=Math.min(widthLimit,baseWidth*growth);
+  const performingVirtues=screen==='run'&&state.phase==='rewards'&&state.reward.locked;
+  const growth=(settings.hoverGrowth+(smallerPreview||performingVirtues?-10:menu||rewardPair?10:0))/100;
+  const comparisons=upgrade?1+Number(Boolean(following)):0;
+  const comparisonLimit=(innerWidth-2*inset-comparisons*gap)/(1+comparisons*.8);
+  const desiredWidth=Math.min(widthLimit,baseWidth*growth,comparisonLimit);
   face.style.width=desiredWidth+'px';
   root.append(face);
   face.showPopover();
   if (boardAnchor) syncBattlefieldHoverMotion();
-  const warningSpace=cardWarningSpace(details);
+  const warningSpace=cardDetailSpace(details);
   const sizeX=retainedBox?.width??Math.min(desiredWidth,(innerHeight-2*inset-warningSpace)*ratio);
   const sizeY=retainedBox?.height??sizeX/ratio;
-  const x=retainedBox?.left??Math.max(inset,Math.min(left+(width-sizeX)/2,innerWidth-inset-sizeX));
+  const sides={left:upgrade?sizeX*.8+gap:0,right:following?sizeX*.8+gap:0};
+  const x=retainedBox?.left??Math.max(inset+sides.left,Math.min(left+(width-sizeX)/2,innerWidth-inset-sizeX-sides.right));
   const y=retainedBox?.top??Math.max(inset+warningSpace,Math.min(top+(height-sizeY)/2,innerHeight-inset-sizeY));
   Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
   const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
   const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
-  liftedCards.set(face,{card,placeholder,style,pose,enemy,rewardPair,clickControl,sourceControl:control});
+  liftedCards.set(face,{card,placeholder,style,pose,enemy,rewardPair,clickControl,upgrade,sourceControl:control});
   const revealDetails=()=>{
     if (cardHoverPreview!==face) return;
     if (help) {
       // Help content stays out of the animated artwork and is measured once the art settles.
       face.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
-      placeHoverHelp(face,{left:x,top:y,right:x+sizeX,bottom:y+sizeY,width:sizeX,height:sizeY},inset,gap,warningSpace);
+      placeHoverHelp(face,{left:x,top:y,right:x+sizeX,bottom:y+sizeY,width:sizeX,height:sizeY},inset,gap,warningSpace,sides);
     }
     face.dataset.hoverReady='';
     if (actions) actions.hidden=false;
@@ -5009,7 +5097,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   } else revealDetails();
 }
 function hoverCardAt(target) {
-  if (target.closest('.virtue-complete, .pair-returning, [data-map-scroll], .map-hover-preview')) return;
+  if (target.closest('.virtue-complete,.reward-deck-choosing .art-button:not(.virtue-choice),.pair-returning,[data-map-scroll],.map-hover-preview')) return;
   const desktop=desktopCards.matches;
   if (!desktop&&target.closest('.action-stack')) return;
   const rewards=screen==='run'&&state.phase==='rewards';
@@ -5148,6 +5236,15 @@ root.addEventListener('wheel',event=>{
     return;
   }
 },{capture:true,passive:false});
+root.addEventListener('wheel',event=>{
+  if (screen!=='run'||state.phase!=='rewards'||!state.reward.locked||panel||root.inert||
+      event.ctrlKey||event.defaultPrevented||!event.deltaY||event.target.closest('.reward-deck-list')) return;
+  const deck=root.querySelector('.reward-deck-list');
+  if (!deck||deck.scrollHeight<=deck.clientHeight) return;
+  const unit=event.deltaMode===1?16:event.deltaMode===2?deck.clientHeight:1;
+  event.preventDefault();
+  deck.scrollBy({top:event.deltaY*unit,behavior:'instant'});
+},{passive:false});
 root.addEventListener('scroll',()=>{ if (!targetingHover()) clearCardHover(); },true);
 window.addEventListener('resize',()=>{ if (!targetingHover()) clearCardHover(); });
 window.addEventListener('blur',()=>{
@@ -5232,9 +5329,9 @@ function showCardPreview(control,path) {
   const badge=preview.querySelector('.discounted-cost');
   badge.hidden=cost===undefined;
   badge.textContent=cost??'';
-  preview.querySelector('.hover-card-note')?.remove();
+  preview.querySelector(':scope > :is(.hover-card-note,.hover-card-upgrade)')?.remove();
   const detail=hoverCardDetails(control);
-  if (detail?.matches('.hover-card-note')) preview.append(detail);
+  if (detail) preview.append(detail);
   for (const glow of ['card-glow-playable','card-glow-warning','card-glow-ready']) image.classList.toggle(glow,Boolean(source?.classList.contains(glow)));
   image.alt=control.getAttribute('aria-label')||source?.alt||'Card artwork';
   if (cost!==undefined) image.alt+=` · ${cost} Energy`;
@@ -5244,6 +5341,7 @@ function showCardPreview(control,path) {
   const help=helpForCard(control,control.querySelector('.enemy-card-art')?.getAttribute('src')??path,enemy);
   if (help) preview.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
   preview.style.setProperty('--hover-help-color',help?.color??'#405b78');
+  preview.toggleAttribute('data-reaver-theme',help?.color===heroColors.reaver);
   positionCardPreview();
   document.getSelection()?.removeAllRanges();
   promoteSpotlight(preview);
@@ -5285,7 +5383,7 @@ function positionSpotlightHelp() {
     group.removeAttribute('style');
   }
   const box=preview.getBoundingClientRect();
-  placeHoverHelp(preview,box,8,10,cardWarningSpace(preview.querySelector('.playability-note')));
+  placeHoverHelp(preview,box,8,10,cardDetailSpace(preview.querySelector(':scope > :is(.hover-card-note,.hover-card-upgrade)')));
   const missing=groups.filter(group=>group.hidden);
   if (!missing.length) return;
   const tray=document.createElement('div');
@@ -6110,11 +6208,7 @@ root.addEventListener('click', event => {
       selectedTask=null;
       return apply({type:'resolve-reward',hero:activeHero,task:index});
     }
-    if (act === 'resolve') {
-      const task = selectedTask;
-      selectedTask = null;
-      return apply({type:'resolve-reward',hero:activeHero,task,option:val === undefined ? undefined : /^\d+$/.test(val) ? Number(val) : val});
-    }
+    if (act === 'resolve') return resolveVirtueCard(control);
     if (act === 'formation-rank') return apply({type:'formation-move',hero:activeHero,slot:Number(val)});
     if (act === 'confirm-formation') return apply({type:'confirm-formation'});
     if (act==='travel'&&!control.querySelector('.map-face-back')&&!document.querySelector('.map-creation')) {
@@ -6159,15 +6253,16 @@ root.addEventListener('pointerdown',event=>{
   const hero = control.hasAttribute('data-drag-hero') ? Number(control.dataset.val) : null;
   const activation = control.hasAttribute('data-drag-activate') ? resourceActivation(control) : null;
   const pair = control.hasAttribute('data-drag-reward');
+  const virtueCard=control.matches(virtueDragCard);
   const handChoice=control.classList.contains('hand-choice')?{
     option:Number(control.dataset.val),action:control.classList.contains('hand-choice-lose')?'lose':'discard'
   }:null;
-  const card = hero===null && !activation && !pair && !handChoice ? prepareCard(Number(control.dataset.val)) : null;
-  if (hero===null && !card && !activation && !pair && !handChoice) return;
+  const card = hero===null && !activation && !pair && !handChoice && !virtueCard ? prepareCard(Number(control.dataset.val)) : null;
+  if (hero===null && !card && !activation && !pair && !handChoice && !virtueCard) return;
   const targeted=Boolean(card&&!card.untargeted);
   const sourceHover=targeted&&liftedCards.get(cardHoverPreview)?.clickControl===control?cardHoverPreview:null;
-  const cards=!targeted&&event.pointerType==='mouse'&&hero===null?captureDragCards(control):null;
-  activeDrag = {card,hero,activation,pair,handChoice,control,cards,targeted,sourceHover,pointer:event.pointerId,x:event.clientX,y:event.clientY};
+  const cards=!targeted&&hero===null&&(event.pointerType==='mouse'||virtueCard)?captureDragCards(control):null;
+  activeDrag = {card,hero,activation,pair,handChoice,virtueCard,control,cards,targeted,sourceHover,pointer:event.pointerId,x:event.clientX,y:event.clientY};
 });
 root.addEventListener('pointermove',event=>{
   const drag = activeDrag;
@@ -6181,12 +6276,15 @@ root.addEventListener('pointermove',event=>{
     }
     if (drag.targeted) drag.control.dataset.targetingSource='';
     const reward=drag.pair?showRewardDrop(drag.control):null;
-    drag.zone = reward?.zone??root.querySelector('[data-card-play-zone]');
+    drag.zone = reward?.zone??root.querySelector(drag.virtueCard?'.rewards-resolution':'[data-card-play-zone]');
     drag.untargeted = Boolean(drag.activation || drag.handChoice || drag.card?.untargeted);
     drag.destinations = [];
     if (reward) {
       drag.reward=reward;
       drag.destinations=[reward.zone];
+    } else if (drag.virtueCard) {
+      const target=drag.control.dataset.act==='resolve'&&drag.zone.querySelector('.virtue-rack button[aria-pressed="true"]');
+      if (target) drag.destinations=[target];
     } else if (drag.hero!==null) {
       drag.destinations = [...drag.zone.querySelectorAll('[data-hero-slot]')].filter(tile=>{
         const slot=Number(tile.dataset.heroSlot);
@@ -6264,7 +6362,8 @@ root.addEventListener('pointerup',event=>{
     if (!tile) return;
     error='';
     try {
-      if (drag.activation) playWithCardPose(()=>apply(drag.activation),drag.control,animationBox);
+      if (drag.virtueCard) resolveVirtueCard(drag.control,animationBox,drag.lifted?.[0]?.upgrade);
+      else if (drag.activation) playWithCardPose(()=>apply(drag.activation),drag.control,animationBox);
       else if (drag.handChoice) selectHandOption(drag.handChoice.option,drag.control,animationBox);
       else if (drag.card) playWithCardPose(
         ()=>playPreparedCard(drag.card,drag.untargeted?drag.card.targets[0]:tile.dataset.cardTarget),drag.control,animationBox);

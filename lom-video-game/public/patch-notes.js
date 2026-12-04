@@ -16,6 +16,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.43', kind:'minor', tags:['ux','visual'], notes:[
+    'Continuing an adventure fades to black over one second as the menu accelerates offscreen. The Act and full party appear before the phase.',
+    'The Virtues tray stays on the left, centers vertically, and fits its cards on a translucent panel. Completed Virtues remain in grayscale.',
+    'Perform Virtues uses smaller card previews and supports dragging eligible cards to the selected Virtue. Scrolling anywhere on the screen scrolls the deck.',
+    'Virtue instructions appear above the card. Improve animates the flip and shows adjacent tiers at 80% size. Dimmed cards stay at normal size.',
+    'Reaver’s accent shades use a consistent red palette.'
+  ]},
   {version:'Beta v23.42', kind:'minor', tags:['ux','visual'], notes:[
     'Chosen pairs take 600 ms to reach the center as Perform Virtues slides in. The deck starts at the top and scrolls to their landing slots during the spotlight.',
     'Virtue effects smoothly scroll to their destination when it is offscreen. The Ability Deck heading shows counts by type and keeps its focus outline for keyboard navigation.',

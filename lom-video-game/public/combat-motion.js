@@ -1848,7 +1848,7 @@ function captureCombatOutro(root,events) {
   return container;
 }
 
-export function playPhaseTransition({phase,title,subtitle,act,delay=0,instantBlack=false}) {
+export function playPhaseTransition({phase,title,subtitle,act,party,delay=0,instantBlack=false}) {
   outro?.remove();
   const fadeToBlack=instantBlack?0:460, titleIn=220, titleHold=1000, fadeFromBlack=480;
   const veil=document.createElement('div');
@@ -1859,14 +1859,41 @@ export function playPhaseTransition({phase,title,subtitle,act,delay=0,instantBla
   const black=document.createElement('div');
   black.className='motion-phase-blackout';
   const titleAt=delay+fadeToBlack;
+  const actDuration=party?.length?2*titleIn+titleHold:0;
   veil.append(black);
   if (fadeToBlack) animateMotion(black,[{opacity:0},{opacity:1}],
     {duration:fadeToBlack,delay:titleAt-fadeToBlack,fill:'both',easing:'ease-in-out'});
+  if (actDuration) {
+    const actCard=document.createElement('div');
+    actCard.className='motion-phase-card motion-resume-act';
+    const heading=document.createElement('strong');
+    heading.className='motion-act-title';
+    heading.textContent=`Act ${act}`;
+    const portraits=document.createElement('div');
+    portraits.className='motion-resume-party';
+    for (const hero of party) {
+      const tile=document.createElement('div');
+      tile.className='hero-tile';
+      tile.style.setProperty('--portrait-color',hero.color);
+      const image=document.createElement('img');
+      image.src=hero.image;
+      image.alt='';
+      const label=document.createElement('strong');
+      label.textContent=hero.name;
+      tile.append(image,label);
+      portraits.append(tile);
+    }
+    actCard.append(heading,portraits);
+    veil.append(actCard);
+    animateMotion(actCard,[{opacity:0},{opacity:1,offset:titleIn/actDuration},
+      {opacity:1,offset:1-titleIn/actDuration},{opacity:0}],
+    {duration:actDuration,delay:titleAt,fill:'both'});
+  }
   const card=document.createElement('div');
   card.className='motion-phase-card';
-  card.dataset.navPhase=phase;
+  card.dataset.navPhase=phase==='formation'?'rewards':phase;
   const heading=document.createElement('strong');
-  if (act) heading.className='motion-act-title';
+  if (act&&!actDuration) heading.className='motion-act-title';
   heading.textContent=title;
   card.append(heading);
   if (subtitle) {
@@ -1876,10 +1903,10 @@ export function playPhaseTransition({phase,title,subtitle,act,delay=0,instantBla
     card.append(caption);
   }
   veil.append(card);
-  animateMotion(card,[{opacity:0},{opacity:1}],{duration:titleIn,delay:titleAt,fill:'both'});
+  animateMotion(card,[{opacity:0},{opacity:1}],{duration:titleIn,delay:titleAt+actDuration,fill:'both'});
   document.body.append(veil);
   outro=veil;
-  const fadeOutAt=titleAt+titleIn+titleHold;
+  const fadeOutAt=titleAt+actDuration+titleIn+titleHold;
   const finish=animateMotion(veil,[{opacity:1},{opacity:0}],
     {duration:fadeFromBlack,delay:fadeOutAt,fill:'both',easing:'ease-in-out'});
   const cleanup=()=>{
