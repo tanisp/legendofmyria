@@ -1964,6 +1964,7 @@ html.no-motion .shared-cursor { transition:none; }
     gap:.25rem;
   }
   .combat-cards:not(:has(.play-area)) { grid-template:"hand" minmax(0,1fr) "energy" minmax(0,1fr) / minmax(0,1fr); }
+  .combat-cards:has(.play-area):not(:has(.energy-area)) { grid-template:"hand" minmax(0,1fr) "play" minmax(0,1fr) / minmax(0,1fr); }
   .combat-cards.hand-focused { grid-template:"hand" minmax(0,1fr) / minmax(0,1fr); }
   .battlefield .hand { grid-area:hand; min-width:0; }
   .energy-area { grid-area:energy; }

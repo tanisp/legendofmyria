@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.52', kind:'minor', tags:['ux'], notes:[
+    'Focus Play replaces Focus Hand and keeps In-Play cards you can still activate visible alongside your hand.'
+  ]},
   {version:'Beta v23.51', kind:'minor', tags:['rules','ux'], notes:[
     'The Unleashed Heart can summon defeated Corrupted Heroes again, with at most one of each of the four forms alive at a time.',
     'Press Enter to skip the Reaver’s Fervor choice. Combat hero tabs no longer show “Choosing”.'

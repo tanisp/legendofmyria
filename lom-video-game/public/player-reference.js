@@ -112,7 +112,7 @@ export function playerReference({escape,gamePath,button,tokenRules,virtues,virtu
       ['Cycle Heroes',`Press ${settings.cycleHeroKey} to cycle heroes. Online teammate views are read-only.`],
       ['Ping',`Press ${settings.pingKey}, then select a rank, enemy, or reward pair to ping.`],
       ['Hide Spent',`Press ${settings.handFocusKey} to move sideways cards out of view. Scroll the Energy or In-Play row to see them.`],
-      ['Focus Hand',`Press ${settings.focusHandKey} to show or hide the Energy and In-Play areas. Card choices still appear when needed.`],
+      ['Focus Play',`Press ${settings.focusPlayKey} to focus on your hand and In-Play cards you can activate. Card choices still appear when needed.`],
       ['Change keybinds','Open Settings and use the Keybinds section to change or reset your shortcuts.']
     ]],
     ['phases','Phases',phases],
