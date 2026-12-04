@@ -341,6 +341,19 @@ test('area effects hit Locations in range and can apply tokens to a Location wit
   assert.equal(long.combat.location.tokens.blind??0,0);
 });
 
+test('token gain motion records the receiving actor and both stack sizes',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  state.combat.heroes[0].tokens.block=1;
+  state.combat.heroes[0].mana=9;
+  const serial=state.combat.motionSerial;
+  const next=play(state,'CW07');
+  const gains=next.combat.motionEvents.filter(event=>event.id>serial&&event.mode==='gain');
+  assert.deepEqual(gains.map(({to,art:[{name,before,after}]})=>({to,name,before,after})),[
+    {to:'hero:0',name:'block',before:{block:1},after:{block:2}},
+    {to:'hero:0',name:'mana',before:{mana:9},after:{mana:10}}
+  ]);
+});
+
 test('Ward spends one charge per Mark, other negative token, or incoming Curse', () => {
   const state=encounterFixture('thetwins','BGL2');
   state.party[0].rank=2;
@@ -665,11 +678,17 @@ test('attack Curses go to the struck hero’s discard and respect Ward', () => {
   }
   const finish=state=>resolveChoices(dispatch(state,{type:'end'}));
   const curseCount=cards=>cards.filter(card=>card.id==='curse').length;
+  const serial=initial.combat.motionSerial;
   const result=finish(initial);
   assert.deepEqual(result.combat.heroes.map(actor=>curseCount(actor.discard)),[1,1]);
   assert.deepEqual(result.combat.heroes.map(actor=>curseCount([...actor.draw,...actor.hand])),[0,0]);
+  const received=run=>run.combat.motionEvents.filter(event=>event.id>serial&&event.mode==='curse').map(event=>event.art[0]);
+  assert.deepEqual(received(result).map(({recipient,key})=>[recipient,key]),
+    result.combat.heroes.map((actor,index)=>[`hero:${index}`,actor.discard.find(card=>card.id==='curse').key]));
   initial.combat.heroes[1].tokens.ward=1;
-  assert.deepEqual(finish(initial).combat.heroes.map(actor=>curseCount(actor.discard)),[1,0]);
+  const blocked=finish(initial);
+  assert.deepEqual(blocked.combat.heroes.map(actor=>curseCount(actor.discard)),[1,0]);
+  assert.deepEqual(received(blocked).map(art=>art.recipient),['hero:0']);
 });
 
 test('Curse effects honor explicitly printed deck placement', () => {

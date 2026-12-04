@@ -3,8 +3,8 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v23.11';
-import { createEnemyRules } from './enemy-rules.js?v=v23.11';
+import { createEffects } from './effect-runtime.js?v=v23.12';
+import { createEnemyRules } from './enemy-rules.js?v=v23.12';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.7';
@@ -490,6 +490,11 @@ function statusOrigins(actor,name,count) {
   return [...Array(count-origins.length).fill(null),...origins];
 }
 const wardBlocksToken = token => token==='mark'||negativeTokens.includes(token);
+function showTokenChange(state,actor,mode,name,before,after) {
+  const anchor=heroMotionAnchor(state,actor);
+  if (anchor) combatMotion(state,mode,mode==='spend'?anchor:null,mode==='gain'?anchor:null,
+    [{...tokenArt(name),before:{[name]:before},after:{[name]:after}}]);
+}
 function addToken(state,actor,name,amount,applied=false,source,deferred) {
   if(!amount||!actor||enemies[actor.kind]?.immunity?.includes(name) ||
     actor.id==='location'&&['poison','bleed'].includes(name))return;
@@ -497,7 +502,7 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
     const before=actor[name];
     actor[name]=Math.min(10,before+amount);
     recordToken(state,actor,name,actor[name]-before,applied,source);
-    if (actor[name]>before) combatMotion(state,'gain',null,heroMotionAnchor(state,actor),[tokenArt(name)]);
+    if (actor[name]>before) showTokenChange(state,actor,'gain',name,before,actor[name]);
     logCardToken(state,actor,name,before,actor[name],'gained');
     return;
   }
@@ -506,7 +511,7 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
     logCardToken(state,actor,'ward',actor.tokens.ward,actor.tokens.ward-cancelled,'spent');
     if (deferred) deferred.ward=actor.tokens.ward;
     actor.tokens.ward-=cancelled;amount-=cancelled;
-    if (!deferred) combatMotion(state,'spend',heroMotionAnchor(state,actor),null,[tokenArt('ward')]);
+    if (!deferred) showTokenChange(state,actor,'spend','ward',actor.tokens.ward+cancelled,actor.tokens.ward);
   }
   const opposite={strength:'weak',weak:'strength',block:'vulnerable',vulnerable:'block'}[name];
   const cancelled=Math.min(amount,actor.tokens[opposite]??0);
@@ -514,7 +519,7 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
     logCardToken(state,actor,opposite,actor.tokens[opposite],actor.tokens[opposite]-cancelled,'lost');
     if (deferred) deferred[opposite]=actor.tokens[opposite];
     actor.tokens[opposite]-=cancelled;
-    if (!deferred) combatMotion(state,'spend',heroMotionAnchor(state,actor),null,[tokenArt(opposite)]);
+    if (!deferred) showTokenChange(state,actor,'spend',opposite,actor.tokens[opposite]+cancelled,actor.tokens[opposite]);
   }
   if(amount>cancelled){
     const before=actor.tokens[name]??0;
@@ -525,7 +530,7 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
       actor[name+'Origins']=[...statusOrigins(actor,name,before),...Array(amount-cancelled).fill(origin??null)];
     }
     recordToken(state,actor,name,amount-cancelled,applied,source);
-    combatMotion(state,'gain',null,heroMotionAnchor(state,actor),[tokenArt(name)]);
+    showTokenChange(state,actor,'gain',name,before,actor.tokens[name]);
     logCardToken(state,actor,name,before,actor.tokens[name],'gained');
   }
 }
@@ -536,9 +541,8 @@ function take(state,actor,token,consumed=false,performer,deferred) {
     actor[token+'Origins']=statusOrigins(actor,token,actor.tokens[token]+1).slice(0,-1);
   }
   recordConsumed(state,actor,token,consumed,performer);
-  const anchor=heroMotionAnchor(state,actor);
   if (deferred) deferred[token]??=actor.tokens[token]+1;
-  else if (anchor) combatMotion(state,'spend',anchor,null,[tokenArt(token)]);
+  else showTokenChange(state,actor,'spend',token,actor.tokens[token]+1,actor.tokens[token]);
   logCardToken(state,actor,token,actor.tokens[token]+1,actor.tokens[token],consumed?'consumed':'spent');
   return true;
 }
@@ -794,7 +798,8 @@ function curseHero(state,index,zone='discard',count=1,deferred) {
     remaining--;
     if(zone==='discard')actor.discard.push(entry);
     else actor.draw.push(entry);
-    combatMotion(state,'curse','curse',(zone==='discard'?'discard':'draw')+':'+index,[abilityArt('curse')]);
+    combatMotion(state,'curse','curse',(zone==='discard'?'discard':'draw')+':'+index,
+      [{...abilityArt('curse'),recipient:'hero:'+index,key:entry.key}]);
     if(zone==='shuffle'){
       shuffle(state,actor.draw);
       combatMotion(state,'shuffle','draw:'+index,'draw:'+index);

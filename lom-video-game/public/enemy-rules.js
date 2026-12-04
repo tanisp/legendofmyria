@@ -87,7 +87,6 @@ export function createEnemyRules(api) {
     const art=[previous,face()];
     combatMotion(state,'enemy-flip','target:'+foe.id,'target:'+foe.id,art);
     for (const token of enemies[next].innate) addToken(state,foe,token,1);
-    art[1].actor.tokens={...foe.tokens};
     log(state,`${enemies[next].name} flipped.`);
     visual(state, `${previous.name} flipped to ${enemies[next].name}`, art,'transform','target:'+foe.id);
     if (applies(state,'UWL2')) curse(state,'discard');

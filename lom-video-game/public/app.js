@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.4';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, waitForCombatOutro, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.11';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, waitForCombatOutro, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.12';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.11';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.12';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.7';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.11';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.12';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -221,6 +221,7 @@ let runClockStarted = null;
 let hiddenEnergyPoses = new Map();
 let redStripHold=null;
 const heldBoardTokens=new Map();
+const heldCurseCards=new Map();
 
 function displayedHero() {
   const battle=state?.combat;
@@ -290,29 +291,91 @@ function boardTokens(actor,location=false) {
     --token-narrow-columns:${Math.min(2,counts.length)};--token-narrow-rows:${Math.ceil(counts.length/2)};--token-digits:${maxDigits}">${tokens(actor,!location)}</span>`;
 }
 
-function presentedBoardTokens(anchor,actor) {
+function presentedTokenCounts(anchor,counts) {
   const changes=heldBoardTokens.get(anchor);
-  if (!changes?.length) return actor;
-  const tokens={...actor.tokens};
-  for (const {before} of [...changes].reverse()) Object.assign(tokens,before);
+  if (!changes?.length) return counts;
+  const shown={...counts};
+  for (const {before} of [...changes].reverse()) Object.assign(shown,before);
+  return shown;
+}
+
+function presentedBoardTokens(anchor,actor) {
+  const {focus,mana,...tokens}=presentedTokenCounts(anchor,actor.tokens);
   return {...actor,tokens};
 }
 
-function stageBoardTokens({anchor,before,after},delay) {
+function refreshCurseCounts(pile) {
+  if (!state.combat) return;
+  const deck=root.querySelector('.curse-tracker');
+  if (deck) {
+    const count=(state.curseCount??curseCardsRemaining(state))+heldCurseCards.size;
+    deck.querySelector('strong').textContent=count;
+    deck.setAttribute('aria-label',`Curse Deck · ${count} cards`);
+  }
+  const trigger=root.querySelector(`[data-act="view-pile"][data-val="${CSS.escape(pile)}"]`);
+  if (!trigger) return;
+  const [zone,seat]=pile.split(':');
+  const entries=state.combat?.heroes[Number(seat)]?.[zone];
+  const count=entries?visiblePileCards(entries).length:
+    (online.room?.teammateViews?.[seat]?.piles?.[zone]??0)-[...heldCurseCards.values()].filter(held=>held.pile===pile).length;
+  const label=combatPiles[zone]?.label;
+  if (!label) return;
+  trigger.toggleAttribute('data-preview-empty',count<=0);
+  trigger.setAttribute('aria-label',count>0?`${label} · ${count}`:`${label} · Empty`);
+  trigger.querySelector('.pile-label').textContent=count>0?`${label} · ${count}`:label;
+  trigger.querySelector('.pile-count-mobile')?.remove();
+  if (count>0) trigger.insertAdjacentHTML('beforeend',`<span class="pile-count-mobile" aria-hidden="true">${count}</span>`);
+  const preview=root.querySelector('#party-preview:popover-open');
+  if (preview?.dataset.pile===zone&&preview.dataset.hero===seat) {
+    const pinned=preview.dataset.pinned==='true';
+    closePartyPreview();
+    openPartyPreview(trigger,pinned);
+  }
+}
+
+function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
+  const afterPlayback=callback=>{
+    if (!animation) return setTimeout(callback,motionTime(delay));
+    animation.finished.then(callback,callback);
+  };
+  if (curse!==undefined) {
+    const entry={pile};
+    heldCurseCards.set(curse,entry);
+    entry.timer=afterPlayback(()=>{
+      if (heldCurseCards.get(curse)!==entry) return;
+      heldCurseCards.delete(curse);
+      refreshCurseCounts(pile);
+    });
+    refreshCurseCounts(pile);
+    return;
+  }
   const changes=heldBoardTokens.get(anchor)??[];
   const hero=anchor.startsWith('hero:');
   const location=anchor==='target:location';
+  const changesBoard=Object.keys(before).some(id=>id!=='focus'&&id!=='mana');
   const repaint=(resolved={})=>{
     const shell=root.querySelector(`[data-event-anchor="${CSS.escape(anchor)}"]`);
     const mat=hero?shell?.querySelector('.hero-mat'):location?shell:shell?.querySelector('.board-enemy-hud');
-    if (!mat) return;
     const battle=state.combat;
     const actor=hero?battle?.heroes[Number(anchor.slice(5))]:location?battle?.location:battle?.enemies.find(enemy=>`target:${enemy.id}`===anchor);
+    if (hero) {
+      const trackers=presentedTokenCounts(anchor,actor??{});
+      for (const id of ['focus','mana']) {
+        const tracker=root.querySelector(`[data-tracker="${anchor}:${id}"]`);
+        if (!tracker||trackers[id]===undefined) continue;
+        tracker.querySelector('b').textContent=trackers[id];
+        tracker.setAttribute('aria-label',`${id==='focus'?'Focus':'Mana'} ${trackers[id]}`);
+        tracker.title=tokenHelp(id,trackers[id]);
+      }
+    }
+    if (!mat||!changesBoard) return;
     const previous=mat.querySelector(':scope > .mat-tokens');
-    const fallback=Object.fromEntries([...previous?.querySelectorAll('.token')??[]].map(token=>{
-      const [name,count]=token.getAttribute('aria-label').split(' ');
-      return [name,Number(count)];
-    }));
+    const fallback=actor?null:Object.fromEntries(
+      Array.from(previous?.querySelectorAll('.token')??[],token=>{
+        const [name,count]=token.getAttribute('aria-label').split(' ');
+        return [name,Number(count)];
+      })
+    );
     const markup=boardTokens(presentedBoardTokens(anchor,actor??{tokens:{...fallback,...resolved}}),location);
     previous?.remove();
     if (markup) mat.insertAdjacentHTML('beforeend',markup);
@@ -323,19 +386,23 @@ function stageBoardTokens({anchor,before,after},delay) {
       if (markup) previewMat?.insertAdjacentHTML('beforeend',markup);
     }
   };
-  const step={before,timer:setTimeout(()=>{
+  const step={before};
+  changes.push(step);
+  heldBoardTokens.set(anchor,changes);
+  step.timer=afterPlayback(()=>{
+    if (heldBoardTokens.get(anchor)!==changes) return;
     changes.splice(changes.indexOf(step),1);
     if (!changes.length) heldBoardTokens.delete(anchor);
     repaint(after);
-  },motionTime(delay))};
-  changes.push(step);
-  heldBoardTokens.set(anchor,changes);
+  });
   repaint();
 }
 
 function stopRunCombatMotion() {
   for (const changes of heldBoardTokens.values()) for (const {timer} of changes) clearTimeout(timer);
+  for (const {timer} of heldCurseCards.values()) clearTimeout(timer);
   heldBoardTokens.clear();
+  heldCurseCards.clear();
   stopCombatMotion();
 }
 
@@ -936,7 +1003,7 @@ function sharedDeckTrackers() {
   const main=button(`<img src="${gamePath('/assets/back/main')}" alt=""><strong>${draw}</strong>`,'shared-deck',{
     value:'main:draw',css:'deck-tracker',label:`Main Deck${running?' draw':''} · ${draw} cards`,tooltip:'Main Deck'
   });
-  const curseCount=running?(state.curseCount??curseCardsRemaining(state)):null;
+  const curseCount=running?(state.curseCount??curseCardsRemaining(state))+heldCurseCards.size:null;
   return `<div class="shared-deck-trackers" role="group" aria-label="Shared decks">
     ${running?`<div class="main-deck-tracker" role="group" aria-label="Main Deck piles">
       ${main}
@@ -2032,7 +2099,8 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
     heroPieces(battle,boardOptions.heroes,resolvingEffect)+foes+sceneLocation+pile);
 }
 
-const pileEntries = (actor,id) => id==='loss'?[...actor.loss,...(actor.energyLoss??[])]:actor[id];
+const visiblePileCards=entries=>heldCurseCards.size?entries.filter(entry=>entry.id!=='curse'||!heldCurseCards.has(entry.key)):entries;
+const pileEntries = (actor,id) => id==='loss'?[...actor.loss,...(actor.energyLoss??[])]:visiblePileCards(actor[id]);
 const combatPiles = {
   draw:{label:'Deck',back:'main'}, energyDeck:{label:'Energy Deck',back:'energy'},
   discard:{label:'Discard',glyph:'^'}, loss:{label:'Loss',glyph:'*'}
@@ -2298,8 +2366,9 @@ function battlefield() {
           <div class="piles" role="group" aria-label="Combat dashboard">
           <div class="trackers">
             ${[['focus','Focus'],['mana','Mana']].map(([id,name])=>{
-              const label=`${name} ${actor[id]}`;
-              return `<span class="tracker-token" role="img" aria-label="${label}" aria-description="${escape(tokenRules[id])}" title="${escape(tokenHelp(id,actor[id]))}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${actor[id]}</b></span>`;
+              const count=presentedTokenCounts(`hero:${handIndex}`,actor)[id];
+              const label=`${name} ${count}`;
+              return `<span class="tracker-token" data-tracker="hero:${handIndex}:${id}" role="img" aria-label="${label}" aria-description="${escape(tokenRules[id])}" title="${escape(tokenHelp(id,count))}"><img src="${gamePath(`/assets/token/${id}`)}" alt=""><b aria-hidden="true">${count}</b></span>`;
             }).join('')}
             ${readOnly?`<span class="energy-count" role="img" aria-label="${energyLabel}">${energyMeter}</span>`:button(energyMeter,'activate-energy',{
               css:'energy-count',label:`Activate ready Energy without activation effects. ${energyLabel}`,

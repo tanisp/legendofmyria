@@ -305,7 +305,8 @@ export function createEffects(api) {
       if(resource==='focus'||resource==='mana') {
         if (actor[resource]<=0) return false;
         actor[resource]--;
-        combatMotion(state,'spend','hero:'+context.hero,null,[tokenArt(resource)]);
+        combatMotion(state,'spend','hero:'+context.hero,null,
+          [{...tokenArt(resource),before:{[resource]:actor[resource]+1},after:{[resource]:actor[resource]}}]);
         recordConsumed(state,actor,resource);
         return true;
       }

@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.12', kind:'minor', tags:['visual','ux'], notes:[
+    'Characters animate when they gain or receive a token. Token counts update after the effect finishes.',
+    'Purple tendrils appear around a hero receiving a Curse before the card enters its pile.'
+  ]},
   {version:'Beta v23.11', kind:'minor', tags:['visual','ux','bugfix'], notes:[
     'Stealth dodges shroud the character in black mist and show a Dodged! badge.',
     'Combat transitions wait for the final enemy to finish dying and leave the battlefield visible for one more second.',
