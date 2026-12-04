@@ -33,38 +33,40 @@ test('run history retains device metadata and filters or sorts old and new recap
   assert.equal(validOfflineRecap({...mobile,device:'other'}),false);
 });
 
-test('version filters match legacy and renamed runs without conflating whole-number Beta releases', () => {
-  const runs=['1.163','v163','1.167','v167','Beta v16.7','v17','Beta v17'].map(build=>({outcome:'victory',party:[],detail:{build}}));
-  assert.deepEqual(filterRuns(runs,{sample:'all',build:'v163'}),runs.slice(0,2));
-  assert.deepEqual(filterRuns(runs,{sample:'all',build:'1.163'}),runs.slice(0,2));
-  assert.deepEqual(filterRuns(runs,{sample:'all',build:'Beta v16.7'}),runs.slice(2,5));
-  assert.deepEqual(filterRuns(runs,{sample:'all',build:'v167'}),runs.slice(2,5));
-  assert.deepEqual(filterRuns(runs,{sample:'all',build:'Beta v17'}),runs.slice(6));
+test('version filters resolve each stored build to its sequential patch', () => {
+  const runs=['1.163','v163','1.167','v167','Beta v16.7','v17','Beta v17','Beta v1','Beta v0',patchNotes[0].version]
+    .map(build=>({outcome:'victory',party:[],detail:{build}}));
+  const matching=build=>filterRuns(runs,{sample:'all',build});
+  assert.deepEqual(matching('Beta v164'),runs.slice(0,2));
+  assert.deepEqual(matching('Beta v168'),runs.slice(2,5));
+  assert.deepEqual(matching('Beta v18'),[runs[5]]);
+  assert.deepEqual(matching('Beta v171'),[runs[6]]);
+  assert.deepEqual(matching('Beta v5'),[runs[7]]);
+  assert.deepEqual(matching('Beta v1'),[runs[8]]);
+  assert.deepEqual(matching(patchNotes[0].version),runs.slice(-1));
 });
 
-test('the archive preserves legacy labels and gives every patch a kind, tags, and sequential Beta version', () => {
-  assert.equal(patchNotes.at(-1).version,'Beta v0');
+test('the archive preserves historical build aliases and numbers every patch from Beta v1', () => {
+  assert.equal(patchNotes.at(-1).version,'Beta v1');
   const archived=patchNotes.filter(patch=>patch.legacy);
   assert.deepEqual(archived.map(patch=>patch.legacy),Array.from({length:168},(_,index)=>'v'+(167-index)));
   for (const [index,patch] of patchNotes.entries()) {
-    assert.ok(['major','minor'].includes(patch.kind));
     assert.ok(patch.tags.length && patch.tags.every(tag=>Object.hasOwn(patchTags,tag)));
     assert.equal(new Set(patch.tags).size,patch.tags.length);
+    if (patch.previousVersion) assert.equal(formatGameVersion(patch.previousVersion),patch.version);
     if (patch.legacy) {
       assert.equal(formatGameVersion(patch.legacy),patch.version);
       assert.equal(formatGameVersion('1.'+patch.legacy.slice(1)),patch.version);
     }
     const prior=patchNotes[index+1];
-    if (prior) assert.equal(patch.version,nextGameVersion(prior.version,patch.kind));
+    if (prior) assert.equal(patch.version,nextGameVersion(prior.version));
   }
 });
 
-test('minor and major Beta releases increment the correct version component', () => {
-  assert.equal(nextGameVersion('Beta v16.7','minor'),'Beta v16.8');
-  assert.equal(nextGameVersion('Beta v23.45','minor'),'Beta v23.46');
-  assert.equal(nextGameVersion('Beta v16.7','major'),'Beta v17');
-  assert.equal(nextGameVersion('Beta v89.445','major'),'Beta v90');
-  assert.equal(nextGameVersion('Beta v17','minor'),'Beta v17.1');
+test('Beta releases advance by one whole number', () => {
+  assert.equal(nextGameVersion('Beta v1'),'Beta v2');
+  assert.equal(nextGameVersion('Beta v99'),'Beta v100');
+  assert.throws(()=>nextGameVersion('Beta v23.114'),/numbered Beta version/);
 });
 
 test('run stats preserve draft passes, Virtue targets, fight results, and actual damage', () => {

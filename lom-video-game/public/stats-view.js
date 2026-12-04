@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v23.47';
-import { formatGameVersion } from './patch-notes.js?v=v23.9';
+import { formatGameVersion } from './patch-notes.js?v=v342';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v23.7';
 import { isRunDevice, runDevices } from './run-history.js?v=v23.78';
@@ -100,7 +100,7 @@ export function filterRuns(runs,filters) {
     (!filters.count||run.party.length===Number(filters.count))&&
     (!filters.hero||run.party.some(hero=>hero.id===filters.hero||hero.name===heroes[filters.hero]?.name))&&
     (!filters.difficulty||run.party.some(hero=>difficulty(hero)===filters.difficulty))&&
-    (!filters.build||formatGameVersion(run.detail?.build??'legacy')===formatGameVersion(filters.build)));
+    (!filters.build||formatGameVersion(run.detail?.build??'legacy')===filters.build));
   return filters.runOrder==='device'?matching.sort((a,b)=>runDevice(a).localeCompare(runDevice(b))||
     b.finishedAt-a.finishedAt):matching;
 }
@@ -750,7 +750,7 @@ function actChoices(run,{escape}) {
 }
 
 function filterSelect(label,key,values,filter,escape) {
-  const selected=key==='build'?formatGameVersion(filter[key]??''):filter[key]??'';
+  const selected=filter[key]??'';
   return `<label>${label}<select data-stats-filter="${key}">
     ${values.map(([value,name])=>`<option value="${escape(value)}" ${value===selected?'selected':''}>${escape(name)}</option>`).join('')}
     </select></label>`;

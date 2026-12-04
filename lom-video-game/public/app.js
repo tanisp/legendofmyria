@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.114';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v342';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v23.106';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.110';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v342';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.47';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
@@ -3459,8 +3459,8 @@ function dialog() {
   } else if (panel === 'patch-notes') {
     title = 'Patch Notes';
     panelClass = 'large-dialog patch-notes-panel';
-    body = patchNotes.map(({version,kind,tags,notes})=>`<section class="patch-entry${kind==='major'?' patch-major':''}">
-      <header><h3>${escape(version)}</h3><span class="patch-kind">${kind==='major'?'Major update':'Minor update'}</span></header>
+    body = patchNotes.map(({version,tags,notes})=>`<section class="patch-entry">
+      <h3>${escape(version)}</h3>
       <ul class="patch-tags" aria-label="Change categories">${tags.map(tag=>`<li>${escape(patchTags[tag])}</li>`).join('')}</ul>
       <ul class="patch-changes">${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul></section>`).join('');
   } else if (panel === 'settings') {
@@ -4361,7 +4361,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:state?.sandbox?'menu':screen==='replay'?'stats':screen,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
+      deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,sequentialBuildFilter:true,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
 }
@@ -4385,6 +4385,7 @@ function restoreView() {
     const position=view.historyListPosition;
     historyListPosition=Number.isFinite(position?.scroll)&&Number.isFinite(position?.top)?position:null;
     statsFilter=view.statsFilter??statsFilter;
+    if (!view.sequentialBuildFilter&&statsFilter.build) statsFilter.build=formatGameVersion(statsFilter.build);
     statsOrder=view.statsOrder??statsOrder;
     return;
   }
