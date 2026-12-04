@@ -122,7 +122,7 @@ export function createEnemyRules(api) {
     log(state,`${enemies[next].name} flipped.`);
     visual(state, `${previous.name} flipped to ${enemies[next].name}`, art,'transform','target:'+foe.id);
     if (applies(state,'UWL2')) curse(state,'discard');
-    if (next === 'MA07+') summon(state,'MA02',{count:3,source:foe});
+    if (next === 'MA07+') summon(state,'MA02',{count:3,repeatable:true,source:foe});
     if (next === 'UW03+') curse(state);
     if (next === 'Z18+') summonCorruptedHeroes(state,foe);
   }

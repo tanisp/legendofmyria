@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.68', kind:'minor', tags:['rules','bugfix'], notes:[
+    'When Mazarak flips, he summons three new Bat Swarms directly in front of himself, or as many as the battlefield has room for.'
+  ]},
   {version:'Beta v23.67', kind:'minor', tags:['rules','bugfix'], notes:[
     'Bat Swarms summoned by the Vampire Noble’s death trigger appear in the defeated Vampire’s slot.'
   ]},

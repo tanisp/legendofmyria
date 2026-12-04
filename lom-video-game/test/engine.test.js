@@ -1200,6 +1200,27 @@ test('the Vampire Noble summons a Bat Swarm into the defeated Vampire’s slot',
   }
 });
 
+test('Mazarak summons up to three new Bat Swarms in front of himself on flip even when the reserve is empty', () => {
+  for (const [thrallsToClear,expected] of [[0,1],[1,2],[2,3]]) {
+    const initial=encounterFixture('mazaraklordofthemanor','MAL1');
+    for (const foe of initial.combat.enemies) foe.intentions=[];
+    let battle=resolveChoices(dispatch(initial,{type:'end'}));
+    const defeat=id=>{battle=dispatch(battle,{type:'debug',hero:0,action:'kill-enemy',target:id});};
+    const thralls=battle.combat.enemies.filter(foe=>foe.kind==='MA10').slice(0,thrallsToClear);
+    for (const thrall of thralls) defeat(thrall.id);
+    for (const bat of battle.combat.enemies.filter(foe=>foe.kind==='MA02'&&foe.hp>0)) defeat(bat.id);
+    const noble=battle.combat.enemies.find(foe=>foe.kind==='MA09');
+    defeat(noble.id);
+    const flip=battle.combat.motionEvents.findLast(event=>event.mode==='enemy-flip');
+    const summons=battle.combat.motionEvents.filter(event=>event.id>flip.id&&event.mode==='summon');
+    const mazarak=battle.combat.enemies.find(foe=>foe.kind==='MA07+');
+    const bats=summons.map(event=>battle.combat.enemies.find(foe=>'target:'+foe.id===event.to));
+    assert.equal(bats.length,expected);
+    assert.ok(bats.every(bat=>bat.kind==='MA02'));
+    assert.deepEqual(bats.map(bat=>bat.slot),Array.from({length:expected},(_,i)=>mazarak.slot-expected+i));
+  }
+});
+
 test('Reinforcements spends HP only on successful summons and stops at zero', () => {
   const endTurn = state => {
     for (const foe of state.combat.enemies) foe.intentions=[];
