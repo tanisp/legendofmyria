@@ -16,6 +16,15 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.85', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Dragged combat choices keep their position while other actions resolve.',
+    'Card previews show guaranteed token gains separately from extra gains that depend on the outcome or a follow-up choice.',
+    'Final-hit effects appear above the enemy, and the victory curtain follows the battlefield beneath a Combat Won! banner.',
+    'Mark stamps a black-and-white X onto the target.',
+    'Reward pairs pulse in the selecting hero’s color and fade their outline when deselected.',
+    'Crystal Curse offers only the five tokens printed on the card.',
+    'Cards resize and move into their usual layout when leaving Max Card View.'
+  ]},
   {version:'Beta v23.84', kind:'minor', tags:['rules','ux'], notes:[
     'If the first play defeats its target, choose another enemy in range for the Arcane Brilliance copy.'
   ]},

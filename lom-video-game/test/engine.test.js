@@ -339,6 +339,64 @@ test('a targeted card forecast uses combat modifiers and leaves the live state i
   assert.deepEqual(forecastCard(state,command),conditional);
 });
 
+test('Mana Bolt gains Mana before checking for a hit, including when it misses', () => {
+  const run=encounterFixture('thetwins','BGL2',[{id:'spellslinger',mentor:'adept',rank:2}]);
+  const actor=run.combat.heroes[0];
+  actor.infiniteEnergy=true;
+  actor.mana=4;
+  const [target,other]=run.combat.enemies;
+  Object.assign(target,{slot:0,hp:30,tokens:{stealth:1}});
+  Object.assign(other,{slot:2,hp:30,tokens:{}});
+  const key=run.nextKey++;
+  actor.hand=[{id:'SS15',key}];
+  const command={type:'play',hero:0,key,target:target.id};
+
+  const preview=forecastCard(run,command).changes;
+  assert.deepEqual(preview.find(change=>change.id==='hero:0').tokens,[{id:'mana',amount:1}]);
+  const {minDamage,damage,chance}=preview.find(change=>change.target);
+  assert.deepEqual([minDamage,damage,chance],[0,4,.5]);
+  for (const [hit,hp] of [['Hit',26],['Miss',30]]) {
+    run.main=[{id:'SS15',hit}];
+    const resolved=dispatch(run,command);
+    assert.equal(resolved.combat.heroes[0].mana,5);
+    assert.equal(resolved.combat.enemies.find(foe=>foe.id===target.id).hp,hp);
+    const events=resolved.combat.motionEvents.filter(event=>event.id>run.combat.motionSerial);
+    const gain=events.find(event=>event.mode==='gain'&&event.art[0]?.name==='mana');
+    const check=events.find(event=>event.mode==='check');
+    assert.ok(gain.id<check.id);
+  }
+
+  actor.played.push({id:'SS01',key:run.nextKey++});
+  target.hp=3;
+  const doubled=forecastCard(run,command).changes;
+  assert.deepEqual(doubled.find(change=>change.id==='hero:0').tokens,
+    [{id:'mana',amount:1},{id:'mana',amount:1,additional:true}]);
+  run.main=[{id:'SS15',hit:'Hit'}];
+  const pending=dispatch(run,command);
+  assert.equal(pending.combat.heroes[0].mana,5);
+  assert.equal(pending.combat.prompt.source,'Arcane Brilliance · Mana Bolt');
+  const resolved=dispatch(pending,{type:'choose-effect',option:0});
+  assert.equal(resolved.combat.heroes[0].mana,6);
+});
+
+test('Crystal Curse offers only its five printed tokens through the Mana bonus picks', () => {
+  const run=encounterFixture('thetwins','BGL2');
+  const target=run.combat.enemies[0];
+  target.tokens={};
+  run.combat.heroes[0].mana=10;
+  let choosing=play(run,'SS11',{target:target.id});
+  const tokens=['blind','weak','vulnerable','bleed','poison'];
+  choosing.combat.prompt.choices.push(['mark',['apply','mark',1],['crystal-pick',3,['mark']]]);
+  restoreBattleState(choosing);
+  for (let pick=0;pick<4;pick++) {
+    assert.deepEqual(choosing.combat.prompt.choices.map(([name])=>name),tokens.slice(pick));
+    choosing=dispatch(choosing,{type:'choose-effect',option:0});
+  }
+  assert.equal(choosing.combat.prompt,null);
+  assert.deepEqual(choosing.combat.enemies.find(foe=>foe.id===target.id).tokens,
+    Object.fromEntries(tokens.slice(0,4).map(token=>[token,1])));
+});
+
 test('Dragon Blast forecasts the hero’s token choice and the enemy’s damage separately', () => {
   const state=encounterFixture('thetwins','BGL2',[{id:'adept',mentor:'shifter'}]);
   const actor=state.combat.heroes[0];

@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.84';
+import { createEffects } from './effect-runtime.js?v=v23.85';
 import { createEnemyRules } from './enemy-rules.js?v=v23.68';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -40,6 +40,9 @@ export function restoreBattleState(state) {
   if (state?.phase==='map') revealReachable(state);
   restoreLocationHealth(state);
   const battle=state?.combat;
+  const prompt=battle?.prompt;
+  const oldMarkChoice=prompt?.choices?.find(([name,,next])=>name==='mark'&&next?.[0]==='crystal-pick');
+  if (oldMarkChoice) prompt.choices=prompt.choices.filter(choice=>choice!==oldMarkChoice);
   if (state?.phase!=='combat'||state.node?.depth!==1||!battle||battle.eliteFacesReady) return;
   const original=encounters[state.node.encounter].foes;
   const lineup=startingEnemies(state.node);
@@ -2059,6 +2062,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
       const transformed=actor.kind!==before.kind?foeName(simulated,actor):undefined;
       return {
         actor,damage,weight,x,gainOption,chosenGain:chosenGain?.seat===seat?chosenGain:null,
+        awaitsChoice:Boolean(simulated.combat?.prompt),
         transformed,optional:optionalGains.get(actor),hit:forecast.hits.get(damageTarget),
         healing:transformed?0:Math.max(0,damageTarget.hp-oldHP+(lostHP??0)),
         defeated:oldHP>0&&damageTarget.hp===0,
@@ -2087,6 +2091,17 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         // X is chosen. Only compare odds across payments that can produce the effect.
         const chance=oneChance(oddsByCost(({actor})=>count(actor)!==count(before)).filter(odds=>odds>0));
         return [{id,minAmount:amounts[0],amount:amounts[1],...(chance<1?{chance}:{})}];
+      }
+      if (amounts[0]>0) {
+        const [guaranteed,maximum]=amounts;
+        // A pending choice can delay an extra gain without making it a failed roll.
+        const singleUncertainGain=results.every(result=>{
+          const amount=difference(result);
+          return amount===maximum||amount===guaranteed&&!result.awaitsChoice;
+        });
+        const chance=singleUncertainGain?oneChance(oddsByCost(result=>difference(result)===maximum)):undefined;
+        return [{id,amount:guaranteed},{id,amount:maximum-guaranteed,additional:true,
+          ...(chance===undefined?{}:{chance})}];
       }
       return amounts.filter(amount=>amount!==0).map(amount=>({id,amount,conditional:true,
         chance:oneChance(oddsByCost(result=>difference(result)===amount))}));

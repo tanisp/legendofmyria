@@ -650,7 +650,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (!piece) return;
     const face=piece.querySelector('.enemy-face,.board-location > button')??piece;
     const position=boardPosition(anchor);
-    const box=((name==='keen'||name==='blind'||name==='ward'||name==='curse')&&position?.face?.width?position.face:position?.box)??face.getBoundingClientRect();
+    const box=(['keen','blind','ward','curse','mark'].includes(name)&&position?.face?.width?position.face:position?.box)??face.getBoundingClientRect();
     const timing={duration,delay,easing:easing??'ease-out'};
     if (name==='stealth') return stealthMist(piece,box,duration,delay,anchor);
     if (name==='tough') return glint(piece,duration,delay);
@@ -677,7 +677,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       blind:'grayscale(.82) sepia(.64) saturate(2.8) hue-rotate(229deg) brightness(.85) drop-shadow(0 0 9px #a653e2)',
       curse:'grayscale(.75) sepia(.65) saturate(2.8) hue-rotate(229deg) brightness(.73) drop-shadow(0 0 10px #ad60e0)',
       heal:'brightness(1.20) drop-shadow(0 0 8px #47ee94) drop-shadow(0 0 3px #b0fccc)',
-      ward:'brightness(1.12) drop-shadow(0 0 8px #ff66cd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
+      ward:'brightness(1.12) drop-shadow(0 0 8px #ff66cd)'
     }[name];
     const aura=tint?animateBoard(face,name==='power'?
       [{filter:'none'},{filter:'brightness(1.05) drop-shadow(0 0 3px #efaa30)',offset:.3},
@@ -744,7 +744,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           [{scale:'.65',opacity:0},{scale:'1.02',opacity:1,offset:.3},
             {scale:'1',opacity:1,offset:.68},{scale:'1.09',opacity:0}]:
           [{scale:'.72',opacity:0},{opacity:.86,offset:.32},{scale:'1.32',opacity:0}],
-        mark:[{scale:'1.21'},{scale:'.83'}]
+        mark:[{scale:'1.45',opacity:0},{scale:'.94',opacity:1,offset:.23},
+          {scale:'1',opacity:1,offset:.42},{scale:'1',opacity:1,offset:.73},{scale:'.96',opacity:0}]
       }[name];
       animateBoard(shape,frames,{duration:duration-offset,delay:delay+offset,fill:'backwards',
         easing:name==='power'?'linear':'ease-out'});
@@ -1792,7 +1793,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }];
       let verticalOffset=0;
       for (const badge of badges) {
-        const top=healing?box.top-3:rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
+        const top=healing?box.top-3:pace?box.top-6:rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
         const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02)*(pace?.stretch??1);
         const height=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,a[0],top,badgeDuration,hitDelay,
           {large,offset:verticalOffset,anchor:rank?undefined:from,pace});
@@ -2208,9 +2209,9 @@ function captureCombatOutro(root,events) {
   }
   const container=document.createElement('div');
   container.className='battlefield combat-board-cell';
-  Object.assign(container.style,{position:'fixed',left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+  Object.assign(container.style,{left:box.left+'px',width:box.width+'px',height:box.height+'px'});
   container.append(clone);
-  return container;
+  return {container,box};
 }
 
 export function playPhaseTransition({phase,title,subtitle,act,party,delay=0,instantBlack=false}) {
@@ -2312,22 +2313,25 @@ export async function playCombatVictory(root,reveal,{deaths,final}) {
     const original=root.querySelector('.combat-board-cell');
     const cover=document.createElement('div');
     cover.className='motion-victory-curtain';
-    scene.prepend(cover);
-    const wipe=animateMotion(cover,[{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0)'}],
-      {duration:920,easing:'cubic-bezier(.45,0,.72,.62)',fill:'both'});
+    const timing={duration:920,easing:'cubic-bezier(.45,0,.72,.62)',fill:'both'};
     if (board) {
-      const box=original.getBoundingClientRect();
-      board.classList.add('motion-victory-board');
-      scene.append(board);
+      const {container,box}=board;
+      container.classList.add('motion-victory-board');
+      const sweep=document.createElement('div');
+      sweep.className='motion-victory-track';
+      sweep.style.top=box.top+'px';
+      sweep.append(cover,container);
+      scene.append(sweep);
       original.classList.add('motion-victory-hidden');
-      const cx=window.innerWidth/2-(parseFloat(board.style.left)+parseFloat(board.style.width)/2);
-      const width=window.innerWidth/parseFloat(board.style.width);
-      await Promise.all([wipe.finished,animateMotion(board,[
-        {transform:'translate(0,0) scale(1)'},
-        {transform:`translate(${cx}px,24px) scale(${Math.max(1,width)})`,offset:.22},
-        {transform:`translate(${cx}px,${window.innerHeight-box.top+box.height}px) scale(${Math.max(1,width)})`}
-      ],{duration:920,easing:'cubic-bezier(.45,0,.72,.62)',fill:'both'}).finished]);
-    } else await wipe.finished;
+      const cx=window.innerWidth/2-(box.left+box.width/2);
+      const scale=Math.max(1,window.innerWidth/box.width);
+      animateMotion(container,[{transform:'none'},{transform:`translateX(${cx}px) scale(${scale})`}],
+        {...timing,duration:timing.duration*.22});
+      await animateMotion(sweep,[{translate:'0 0'},{translate:`0 ${window.innerHeight-box.top+1}px`}],timing).finished;
+    } else {
+      scene.prepend(cover);
+      await animateMotion(cover,[{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0)'}],timing).finished;
+    }
     await animateMotion(cover,[{backgroundColor:'#15121b'},{backgroundColor:'#000'}],
       {duration:220,fill:'forwards'}).finished;
     reveal();

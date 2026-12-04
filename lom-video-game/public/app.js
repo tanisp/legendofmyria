@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.83';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.85';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.84';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.85';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.84';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.85';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -1439,7 +1439,7 @@ function rewardsBoard(draft) {
     </button>`;
   })).join('');
   return `<div class="reward-draft" role="region" aria-label="Rewards board with six top and six bottom pairs">
-    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div>
+    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div>
       <p class="reward-draft-instruction">Drag ${pairs} here.</p>
       <button type="button" class="reward-drop${returning?' reward-drop-confirmed':''}" data-act="drop-reward"
         ${returning?'disabled':'hidden'}>${returning?.label??''}</button></div>
@@ -1489,6 +1489,29 @@ function animateRewardSidePairs(previous) {
     document.body.append(node);
     const fade=animateMotion(node,[{opacity},{opacity:0}],{duration:150,easing:'ease-in',fill:'both'});
     fade.finished.then(()=>node.remove(),()=>node.remove());
+  }
+}
+
+function animateRewardPicks(previous) {
+  const board=root.querySelector('[data-reward-draft]');
+  if (!board||previous.dataset.rewardDraft!==board.dataset.rewardDraft) return;
+  const oldPicks=new Set([...previous.querySelectorAll('.board-reward.pair-local')].map(pair=>pair.dataset.val));
+  for (const pair of board.querySelectorAll('.board-reward')) {
+    const selected=pair.classList.contains('pair-local');
+    if (selected===oldPicks.has(pair.dataset.val)) continue;
+    for (const face of pair.querySelectorAll('img')) {
+      const outline=document.createElement('span');
+      outline.className='reward-pick-outline '+(face.classList.contains('pair-ability')?'pair-ability':'pair-virtue');
+      outline.style.setProperty('--pick-color',heroColors[state.party[activeHero].id]);
+      outline.setAttribute('aria-hidden','true');
+      pair.append(outline);
+      const frames=selected?[
+        {opacity:0,scale:'.97'},{opacity:1,scale:'1.04',offset:.3},{opacity:0,scale:'1.1'}
+      ]:[{opacity:.7},{opacity:0}];
+      const pulse=animateMotion(outline,frames,{duration:selected?300:150,
+        delay:pair.classList.contains('pair-returning')?rewardReturnDuration:0,easing:'ease-out',fill:'both'});
+      pulse.finished.then(()=>outline.remove(),()=>outline.remove());
+    }
   }
 }
 
@@ -2705,32 +2728,49 @@ function positionSharedEffect() {
 }
 
 let choicePopupDrag;
-let choicePopupOffset={x:0,y:0};
+let visibleChoiceKey=null;
+const choicePopupPositions=new Map();
+const defaultChoiceOffset={x:0,y:0};
 
-function positionCombatChoice(menu,offset=choicePopupOffset) {
+function positionCombatChoice(menu,offset=choicePopupPositions.get(visibleChoiceKey)??defaultChoiceOffset) {
   const frame=menu.parentElement.getBoundingClientRect();
   const xLimit=Math.max(0,(frame.width-menu.offsetWidth)/2-8);
   const yLimit=Math.max(0,(frame.height-menu.offsetHeight)/2-8);
   const x=Math.max(-xLimit,Math.min(xLimit,offset.x));
   const y=Math.max(-yLimit,Math.min(yLimit,offset.y));
-  choicePopupOffset={x,y};
   menu.style.translate=`${x}px ${y}px`;
+  return {x,y};
+}
+
+function syncCombatChoicePosition() {
+  const combat=screen==='run'&&state?.phase==='combat'?state.combat:null;
+  const prompt=combat&&(localEndChoice?.prompt??combat.prompt);
+  const scope=combat?combatIdentity():null;
+  const promptKey=prompt?JSON.stringify([scope,'effect',localEndChoice?null:combat.planId,prompt.context,prompt.source,prompt.label]):null;
+  const paymentKey=combat&&pendingXPlay?JSON.stringify([scope,'payment',pendingXPlay.hero,pendingXPlay.key]):null;
+  // Playback can temporarily hide a choice while the underlying prompt remains pending.
+  for (const key of choicePopupPositions.keys()) {
+    if (key!==promptKey&&key!==paymentKey) choicePopupPositions.delete(key);
+  }
+  const menu=root.querySelector('.combat-choice-popup > .combat-choice');
+  visibleChoiceKey=menu?(menu.matches('[data-x-payment]')?paymentKey:promptKey):null;
+  if (menu) positionCombatChoice(menu);
 }
 
 root.addEventListener('pointerdown',event=>{
   const menu=event.target.closest('.combat-choice-popup > .combat-choice');
-  if (!menu||!event.isPrimary||event.button!==0||
+  if (!menu||!visibleChoiceKey||!event.isPrimary||event.button!==0||
       event.target.closest('button,input,label,a,select,textarea,[contenteditable]')||
       event.pointerType==='touch'&&event.target.closest('.choice-cards')) return;
-  choicePopupDrag={pointer:event.pointerId,x:event.clientX,y:event.clientY,offset:choicePopupOffset};
+  choicePopupDrag={pointer:event.pointerId,key:visibleChoiceKey,x:event.clientX,y:event.clientY,offset:positionCombatChoice(menu)};
   menu.setPointerCapture(event.pointerId);
   event.preventDefault();
 });
 root.addEventListener('pointermove',event=>{
   const menu=event.target.closest('.combat-choice-popup > .combat-choice');
-  if (!menu||choicePopupDrag?.pointer!==event.pointerId) return;
+  if (!menu||choicePopupDrag?.pointer!==event.pointerId||choicePopupDrag.key!==visibleChoiceKey) return;
   const {x,y,offset}=choicePopupDrag;
-  positionCombatChoice(menu,{x:offset.x+event.clientX-x,y:offset.y+event.clientY-y});
+  choicePopupPositions.set(visibleChoiceKey,positionCombatChoice(menu,{x:offset.x+event.clientX-x,y:offset.y+event.clientY-y}));
 });
 root.addEventListener('lostpointercapture',event=>{
   if (event.pointerId===choicePopupDrag?.pointer) choicePopupDrag=null;
@@ -3551,12 +3591,14 @@ function coverOutgoingPhase() {
   },()=>{});
 }
 
-function holdCombatStrips(includeSeparators=false,includeOverflow=false) {
+function holdCombatStrips(includeSeparators=false,includeOverflow=false,sharedClip=false) {
   const layer=document.createElement('div');
   layer.className='combat-strip-hold';
   layer.setAttribute('aria-hidden','true');
   const battlefield=root.querySelector('main.battlefield');
   if (battlefield) layer.dataset.rows=getComputedStyle(battlefield).gridTemplateRows;
+  const frame=sharedClip?battlefield?.querySelector('.combat-cards-frame'):null;
+  const frameBox=frame?.getBoundingClientRect();
   const clips=new Map();
   for (const image of root.querySelectorAll('.combat-cards-frame [data-motion-slot] .art-button img')) {
     const box=image.getBoundingClientRect();
@@ -3565,14 +3607,16 @@ function holdCombatStrips(includeSeparators=false,includeOverflow=false) {
     if (!box.width||!box.height||!strip) continue;
     if (!includeOverflow&&(box.right<=Math.max(0,strip.left)||box.left>=Math.min(innerWidth,strip.right)||
         box.bottom<=strip.top||box.top>=strip.bottom)) continue;
-    let group=clips.get(scroller);
+    const clip=frame??scroller;
+    const clipBox=frameBox??strip;
+    let group=clips.get(clip);
     if (!group) {
       group=document.createElement('div');
       group.className='combat-strip-copy';
-      group.dataset.heldStrip=scroller.dataset.combatScroll;
-      Object.assign(group.style,{left:strip.left+'px',top:strip.top+'px',width:strip.width+'px',height:strip.height+'px'});
+      group.dataset.heldStrip=frame?'frame':scroller.dataset.combatScroll;
+      Object.assign(group.style,{left:clipBox.left+'px',top:clipBox.top+'px',width:clipBox.width+'px',height:clipBox.height+'px'});
       layer.append(group);
-      clips.set(scroller,group);
+      clips.set(clip,group);
     }
     const copy=image.cloneNode(false);
     const slot=image.closest('[data-motion-slot]');
@@ -3580,7 +3624,7 @@ function holdCombatStrips(includeSeparators=false,includeOverflow=false) {
     const style=getComputedStyle(image);
     const filter=style.filter==='none'?getComputedStyle(image.closest('.art-button')).filter:style.filter;
     copy.removeAttribute('class');
-    Object.assign(copy.style,{left:box.left-strip.left+box.width/2+'px',top:box.top-strip.top+box.height/2+'px',
+    Object.assign(copy.style,{left:box.left-clipBox.left+box.width/2+'px',top:box.top-clipBox.top+box.height/2+'px',
       width:image.offsetWidth+'px',height:image.offsetHeight+'px',rotate:style.rotate,
       opacity:style.opacity,borderRadius:style.borderRadius,boxShadow:style.boxShadow,filter,
       outline:style.outline,outlineOffset:style.outlineOffset,zIndex:getComputedStyle(slot).zIndex});
@@ -3598,9 +3642,9 @@ function holdCombatStrips(includeSeparators=false,includeOverflow=false) {
   return layer.childElementCount?layer:null;
 }
 
-function animateStripLayout(previous,fadeChanges) {
+function animateStripLayout(previous,fadeChanges,sharedClip=false) {
   const frame=root.querySelector('.combat-cards-frame');
-  const next=holdCombatStrips(true,true);
+  const next=holdCombatStrips(true,!sharedClip,sharedClip);
   if (!frame||!next) return;
   previous.style.setProperty('--line',getComputedStyle(frame).getPropertyValue('--line'));
   document.body.append(previous);
@@ -3750,6 +3794,7 @@ function render(options = {}) {
     ?new Map([...root.querySelectorAll('[data-reward-side-pair]')].map(node=>[node.dataset.rewardSidePair,{
       node,box:node.getBoundingClientRect(),opacity:Number(getComputedStyle(node).opacity)
     }])):null;
+  const previousRewardBoard=sidePairs&&root.querySelector('[data-reward-draft]');
   const previousMenu=root.querySelector('.main-menu');
   const menuScroll=previousMenu?.classList.contains('menu-open')===Boolean(menuSection)?previousMenu?.scrollTop??0:0;
   const setupScroll = root.querySelector('main.setup')?.scrollTop ?? 0;
@@ -3761,8 +3806,8 @@ function render(options = {}) {
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
   const stripScroll = [...root.querySelectorAll('[data-combat-scroll]')].map(strip=>[strip.dataset.combatScroll,strip.scrollLeft]);
   const animateResources = screen==='run'&&state.phase==='combat'&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const previousSpentLayout=options.animateSpentLayout&&animateResources&&!combatLayoutHold&&!redStripHold
-    ?holdCombatStrips(true,true):null;
+  const previousSpentLayout=(options.animateSpentLayout||options.animateMaxHandExit)&&animateResources&&!combatLayoutHold&&!redStripHold
+    ?holdCombatStrips(true,!options.animateMaxHandExit,options.animateMaxHandExit):null;
   if (!animateResources&&redStripHold) {
     redStripHold.remove();
     redStripHold=null;
@@ -3854,6 +3899,7 @@ function render(options = {}) {
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`;
   renderedScreen=screen;
   if (sidePairs) animateRewardSidePairs(sidePairs);
+  if (previousRewardBoard) animateRewardPicks(previousRewardBoard);
   const mainMenu=root.querySelector('.main-menu');
   if (mainMenu) mainMenu.scrollTop=menuScroll;
   const dockBody=root.querySelector('.log-dock-body');
@@ -4102,7 +4148,7 @@ function render(options = {}) {
     const battlefield=root.querySelector('main.battlefield');
     if (battlefield) battlefield.style.gridTemplateRows=redStripHold.dataset.rows;
   }
-  if (previousSpentLayout) animateStripLayout(previousSpentLayout,options.fadeFocusPlay);
+  if (previousSpentLayout) animateStripLayout(previousSpentLayout,options.fadeFocusPlay||options.animateMaxHandExit,options.animateMaxHandExit);
   const modal = document.querySelector('#panel');
   if (modal) {
     modal.showModal();
@@ -4155,9 +4201,7 @@ function render(options = {}) {
   paintSharedHovers();
   positionStackTab();
   positionSharedEffect();
-  const combatChoice=root.querySelector('.combat-choice-popup > .combat-choice');
-  if (combatChoice) positionCombatChoice(combatChoice);
-  else choicePopupOffset={x:0,y:0};
+  syncCombatChoicePosition();
   showStackForecast(root.querySelector('[data-stack-forecast]:hover, [data-stack-forecast]:focus-within'));
   paintErrorToast();
   const rewardMotion=pendingRewardMotion;
@@ -4418,9 +4462,10 @@ function resourceActivation(control) {
 }
 
 function toggleMaxHand() {
+  const animateMaxHandExit=settings.maxHandSize;
   settings.maxHandSize=!settings.maxHandSize;
   persistSettings();
-  render({immediateHandLayout:true});
+  render({immediateHandLayout:true,animateMaxHandExit});
   document.querySelector('#announcement').textContent=settings.maxHandSize?'Max Card View enabled.':'Max Card View disabled.';
 }
 
@@ -4479,6 +4524,7 @@ function showRewardDrop(control) {
   return {row,col,zone,control,deselect};
 }
 
+const rewardReturnDuration=180;
 function returnRewardPair(drag) {
   const {reward}=drag;
   const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4501,7 +4547,7 @@ function returnRewardPair(drag) {
     document.body.append(image);
     const flight=animateMotion(image,[{transform:'none'},
       {transform:`translate(${home.left-box.left}px,${home.top-box.top}px) scale(${home.width/box.width},${home.height/box.height})`}],
-      {duration:180,easing:'ease-out',fill:'both'});
+      {duration:rewardReturnDuration,easing:'ease-out',fill:'both'});
     return [{image,flight}];
   });
   if (flights.length) {
@@ -4924,11 +4970,11 @@ function showPushDestinations(anchor,moves,color) {
   return overlay;
 }
 
-function forecastToken({id,amount,minAmount,chance},gain=false) {
+function forecastToken({id,amount,minAmount,chance,additional},gain=false) {
   const delta=value=>`${value>0?'+':''}${value}`;
   const name=escape(gain?id[0].toUpperCase()+id.slice(1):id);
   const count=minAmount!==undefined?`${gain?minAmount:delta(minAmount)}–${gain?amount:delta(amount)}`:
-    gain?(amount===1?'':amount):delta(amount);
+    additional?`${chance===undefined?'up to ':''}${amount} more`:gain?(amount===1?'':amount):delta(amount);
   return `<span class="forecast-token">${count?count+' ':''}<img src="${gamePath(tokenArt(id).image)}" alt="">${name}${chance<1?` (${hitPercent(chance)})`:''}</span>`;
 }
 

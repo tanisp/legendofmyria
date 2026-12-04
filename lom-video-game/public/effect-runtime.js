@@ -684,7 +684,7 @@ export function createEffects(api) {
       }
       case 'crystal-curse': more([['crystal-pick',2+Math.floor(actor.mana/5),[]]]);break;
       case 'crystal-pick':
-        if(a>0) prompt('Choose a different negative token',negativeTokens.filter(token=>!b.includes(token)).map(token=>[
+        if(a>0) prompt('Choose a different negative token',['blind','weak','vulnerable','bleed','poison'].filter(token=>!b.includes(token)).map(token=>[
           token,['apply',token,1],['crystal-pick',a-1,[...b,token]]]));
         break;
       case 'evocation': more([['evocation-pick',context.x??0,[]]]);break;

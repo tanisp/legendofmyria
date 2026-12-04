@@ -861,6 +861,11 @@ dialog::backdrop { background:#080a10b3; }
 }
 .board-reward.pair-returning { pointer-events:none; }
 .board-reward.pair-returning > img { visibility:hidden; }
+.reward-pick-outline {
+  position:absolute; inset-inline:0; z-index:2; pointer-events:none; border-radius:var(--card-radius);
+  border:2px solid color-mix(in srgb,var(--pick-color) 70%,white);
+  box-shadow:0 0 10px 3px var(--pick-color); opacity:0;
+}
 .add-card:hover img { filter:drop-shadow(0 0 3px var(--accent-light)); }
 .pair-owner {
   position:absolute; left:50%; top:43.5%; translate:-50% -50%; z-index:1;
@@ -2143,6 +2148,8 @@ img.motion-trigger-source { visibility:hidden; }
 .motion-finisher-actor { position:absolute; inset:0 auto 0 0; background:none; border:0; opacity:0; container-type:inline-size; }
 .motion-finisher-actor .hero-mat { width:100%; height:100%; max-width:none; }
 .combat-motion .motion-finisher-focus { z-index:5; }
+.combat-motion :is(.motion-follow-piece:has(> .motion-finisher-focus),.motion-sword.motion-finisher-focus) { z-index:6; }
+.combat-motion :is(.motion-follow-piece:has(> .motion-hp.motion-finisher-focus),.motion-hp.motion-finisher-focus) { z-index:7; }
 .motion-sprite.card-trigger-fallback { filter:drop-shadow(0 0 4px #ffdc5c); }
 .combat-strip-hold { position:fixed; inset:0; z-index:47; pointer-events:none; }
 .combat-strip-copy { position:absolute; overflow:clip; }
@@ -2410,8 +2417,15 @@ img.motion-trigger-source { visibility:hidden; }
 }
 .motion-token-ward > i:nth-child(2)::after { display:none; }
 .motion-token-mark > i {
-  inset:16%; border:2px dashed #fff0ca; border-radius:50%; box-shadow:0 0 10px #471f00,inset 0 0 10px #ffe4a558;
+  left:50%; top:50%; translate:-50% -50%; width:min(64%,140px); aspect-ratio:1;
+  filter:drop-shadow(0 2px 5px #000c);
 }
+.motion-token-mark > i::before,.motion-token-mark > i::after {
+  content:""; position:absolute; width:100%; height:21%; left:50%; top:50%;
+  translate:-50% -50%; background:#09090c; border:clamp(2px,.32vw,5px) solid #fff; border-radius:4px;
+}
+.motion-token-mark > i::before { rotate:45deg; }
+.motion-token-mark > i::after { rotate:-45deg; }
 .motion-token-bleed::before {
   content:""; position:absolute; inset:1%; border-radius:10%;
   background:radial-gradient(ellipse at 50% 64%,#a5080890,transparent 76%);
@@ -2579,7 +2593,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 .motion-phase-blackout { position:absolute; inset:0; background:#000; }
 .motion-phase-cover { position:fixed; inset:0; z-index:60; background:#000; pointer-events:none; }
-.motion-phase-card,.motion-combat-won {
+.motion-phase-card {
   position:absolute; inset:0; display:grid; place-content:center; padding:1rem;
   color:#ffe4ab; text-align:center; overflow-wrap:anywhere;
   font:800 clamp(2.5rem,8vw,6.5rem)/1.08 var(--serif);
@@ -3042,9 +3056,20 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .x-payment-forecast .forecast-token { display:inline-flex; align-items:center; vertical-align:middle; gap:.18em; }
 .x-payment-forecast .forecast-token img { width:1.15em; height:1.15em; object-fit:contain; }
 .motion-victory-sweep { position:fixed; inset:0; overflow:hidden; z-index:60; pointer-events:none; }
-.motion-victory-sweep .motion-combat-won { background:#100a1766; }
+.motion-combat-won {
+  position:absolute; z-index:1; top:50%; left:50%; translate:-50% -50%; width:max-content; max-width:calc(100% - 2rem);
+  padding:.2em .65em .28em; text-align:center; color:#ffe4ab;
+  font:800 clamp(2.1rem,7vw,5rem)/1.08 var(--serif); text-shadow:0 .08em .19em #120806;
+  background:linear-gradient(#3b2830,#20151d); border:1px solid #d6a65f; border-radius:8px;
+  box-shadow:inset 0 0 0 3px #1b1119,0 6px 18px #0009;
+}
+.motion-victory-track { position:absolute; inset-inline:0; }
 .motion-victory-curtain { position:absolute; inset:0; background:#15121b; }
-.motion-victory-board { padding:0; display:block; box-shadow:0 18px 36px #000b; }
+.motion-victory-track .motion-victory-curtain { top:auto; bottom:0; height:200dvh; }
+.motion-victory-board {
+  position:absolute; top:0; padding:0; display:block; border:0; transform-origin:top center;
+  box-shadow:0 18px 36px #000b;
+}
 .motion-victory-hidden { visibility:hidden; }
 .hover-card-art.hover-location,.hover-card-face[data-reward-highlight] .hover-card-art { box-shadow:none; }
 
