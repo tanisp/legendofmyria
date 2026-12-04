@@ -1234,6 +1234,10 @@ body:has(.combat-viewport) { overflow:hidden; }
   position:fixed; z-index:8; translate:-50% -46%; pointer-events:none;
   max-width:25vw; height:auto; opacity:.92; filter:drop-shadow(0 8px 11px #000a);
 }
+.live-card-drag {
+  position:fixed; z-index:9; pointer-events:none;
+}
+.live-card-drag img { object-fit:contain; max-width:none; max-height:none; }
 .target-arrow {
   position:fixed; z-index:8; height:4px; translate:0 -50%; transform-origin:left center;
   pointer-events:none; color:color-mix(in srgb,var(--hero-color,var(--accent)) 85%,white); background:currentColor;

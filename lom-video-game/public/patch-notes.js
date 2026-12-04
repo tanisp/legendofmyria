@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.25', kind:'minor', tags:['ux','visual'], notes:[
+    'Desktop drags pick up the card itself, including both cards in a reward pair. Target arrows and forecasts still guide combat drops.'
+  ]},
   {version:'Beta v23.24', kind:'minor', tags:['stats'], notes:[
     'Biggest Hit and area attack totals include full damage and show the amount that was overkill.'
   ]},
