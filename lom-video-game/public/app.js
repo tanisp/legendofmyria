@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.80';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.81';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -237,6 +237,7 @@ let pingTimer;
 let runTimer;
 let runClockStarted = null;
 let redStripHold=null;
+let redStripAnimation=null;
 let combatLayoutHold=null;
 let spentReflow=null;
 const heldBoardTokens=new Map();
@@ -1648,9 +1649,9 @@ window.addEventListener('resize',fitCombatResources);
 
 const combatLayoutSelector='.combat-cards [data-motion-slot], [data-combat-divider]';
 const spentLayoutKey=node=>node.dataset.motionSlot??node.dataset.combatDivider;
-function animateCombatLayout(before,{duration=260,delay=0}={}) {
+function animateCombatLayout(before,{duration=260,delay=0,includeResources=true}={}) {
   for (const node of root.querySelectorAll(combatLayoutSelector)) {
-    if (node.querySelector('.motion-resource-covered')) continue;
+    if (node.querySelector('.motion-resource-covered')||!includeResources&&node.matches('.resource-stack')) continue;
     const old=before.get(spentLayoutKey(node));
     const box=node.getBoundingClientRect();
     if (!old?.width||!old.height||!box.width||!box.height) continue;
@@ -2827,12 +2828,13 @@ function battlefield() {
     <section class="hand-area">
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
-          <div class="hand-status"><h2>${button(escape(heroes[state.party[handIndex].id].name+'’s Hand'),maxHand?'max-hand':'hide-spent',{
-            css:'quiet hide-spent-btn',pressed:maxHand||hideSpent,keyshortcuts:maxHand?settings.maxHandKey:settings.handFocusKey,
-            nativeTitle:maxHand?`Max Hand Size on · Exit (${settings.maxHandKey})`:
-              `Hide or show sideways cards (${settings.handFocusKey})${focusPlay?` · Focus Play on (${settings.focusPlayKey})`:''}`,
-            describedBy:maxHand||focusPlay?'hand-view-status':undefined
-          })}</h2>${maxHand||focusPlay?`<span id="hand-view-status" hidden>${maxHand?'Max Hand Size is on.':'Focus Play is on.'}</span>`:''}</div>
+          <div class="hand-status"><h2>${button(escape(heroes[state.party[handIndex].id].name+'’s Hand'),'max-hand',{
+            css:`quiet hand-view-toggle${hideSpent?' is-hiding-spent':''}`,pressed:maxHand,keyshortcuts:settings.maxHandKey,
+            nativeTitle:`${maxHand?'Exit':'Enable'} Max Card View (${settings.maxHandKey})`,
+            describedBy:maxHand||focusPlay||hideSpent?'hand-view-status':undefined
+          })}</h2>${maxHand||focusPlay||hideSpent?`<span id="hand-view-status" hidden>${[
+            maxHand?'Max Card View is on.':'',focusPlay?'Focus Play is on.':'',hideSpent?'Hide Spent is on.':''
+          ].filter(Boolean).join(' ')}</span>`:''}</div>
           <div class="piles" role="group" aria-label="Combat dashboard">
           <div class="trackers">
             <span class="special-tokens" role="group" aria-label="Special Tokens">
@@ -2876,7 +2878,7 @@ function battlefield() {
       </div>
       ${definition && targets[0]!==null && !cardPlayBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
         ${button('Cancel','cancel')}</div>` : ''}
-      <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${settings.inPlayBeforeEnergy?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Hand Size · Hand, Energy, and In-Play cards"':''}>
+      <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${settings.inPlayBeforeEnergy?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
         <div class="hand" style="${combatStripStyle(handSize)}" ${scroll('hand')} aria-label="Ability cards">${actor.hand.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
           const item = entryArt(entry);
@@ -3395,7 +3397,7 @@ function dialog() {
         <h3 id="keybind-heading">Keybinds</h3>
         ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Hide Spent'],
           ['mapKey','Open Map'],['referenceKey','Player Reference'],['openSettingsKey','Settings'],['logKey','Adventure Log'],['decksKey','Decks'],
-          ['playCardKey','Play Focused Card'],['activateEnergyKey','Activate All Energy'],['focusPlayKey','Focus Play'],['maxHandKey','Max Hand Size']].map(([name,label])=>`<div class="setting"><span>${label}</span>
+          ['playCardKey','Play Focused Card'],['activateEnergyKey','Activate All Energy'],['focusPlayKey','Focus Play'],['maxHandKey','Max Card View']].map(([name,label])=>`<div class="setting"><span>${label}</span>
           <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
             'rebind-key',{value:name,label:`Change ${label} keybind`})}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
@@ -3764,6 +3766,8 @@ function render(options = {}) {
   if (!animateResources&&redStripHold) {
     redStripHold.remove();
     redStripHold=null;
+    redStripAnimation?.cancel();
+    redStripAnimation=null;
   }
   const pendingEvents=pendingCombatMotion?.events??[];
   const stackingAbility=pendingEvents.some(event=>event.mode==='ability-stack');
@@ -3856,7 +3860,7 @@ function render(options = {}) {
   if (dockBody) dockBody.scrollTop=logDockScroll;
   root.toggleAttribute('data-spectating',spectating());
   if (spectating()) {
-    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hide-spent-btn,.battlefield-zoom), main select, main input')) control.disabled=true;
+    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom), main select, main input')) control.disabled=true;
   }
   const popupLayer = root.querySelector('[data-event-popup]');
   const clock=root.querySelector('.run-clock');
@@ -3989,19 +3993,23 @@ function render(options = {}) {
     }
   }
   syncPlayedAbilityMotion(playingAbilities.map(card=>({...card,anchor:`hero:${card.hero}`})),gamePath);
-  if (heldStrips&&(redDelay||transitionDelay)) {
-    const hold=redStripHold=heldStrips;
-    document.body.append(hold);
-    const animation=animateMotion(hold,[{opacity:1},{opacity:1}],{duration:redDelay||transitionDelay,fill:'both'});
+  if ((heldStrips||redStripHold&&(turningOver||redDelay))&&(redDelay||transitionDelay)) {
+    const hold=redStripHold=heldStrips??redStripHold;
+    if (heldStrips) document.body.append(hold);
+    const duration=redDelay||transitionDelay;
+    redStripAnimation?.cancel();
+    const animation=redStripAnimation=animateMotion(hold,[{opacity:1},{opacity:1}],{duration,fill:'both'});
     const release=()=>{
+      if (redStripAnimation!==animation) return;
+      redStripAnimation=null;
       hold.remove();
-      if (redStripHold!==hold) return;
       redStripHold=null;
       root.querySelector('.combat-strip-hidden')?.classList.remove('combat-strip-hidden');
       root.querySelector('main.battlefield')?.style.removeProperty('grid-template-rows');
     };
     animation.finished.then(release,release);
-    if (oldLayout) animateCombatLayout(oldLayout,{duration:220,delay:redDelay||transitionDelay});
+    // Resource faces already interpolate their rotation, position and size below.
+    if (oldLayout) animateCombatLayout(oldLayout,{duration:220,delay:duration,includeResources:false});
   }
   if (redStripHold) root.querySelector('.combat-cards-frame')?.classList.add('combat-strip-hidden');
   const revealHand=Number.isFinite(handDraw)?handDraw:handArrival;
@@ -4413,7 +4421,7 @@ function toggleMaxHand() {
   settings.maxHandSize=!settings.maxHandSize;
   persistSettings();
   render({immediateHandLayout:true});
-  document.querySelector('#announcement').textContent=settings.maxHandSize?'Max Hand Size enabled.':'Max Hand Size disabled.';
+  document.querySelector('#announcement').textContent=settings.maxHandSize?'Max Card View enabled.':'Max Card View disabled.';
 }
 
 function toggleHideSpent() {
@@ -7083,7 +7091,7 @@ root.addEventListener('lostpointercapture',event=>{
   if (event.target===root && activeDrag?.pointer===event.pointerId&&!activeDrag.settling) endBoardDrag();
 });
 root.addEventListener('click',event=>{
-  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hide-spent-btn,.battlefield-zoom')) {
+  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom')) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
@@ -7356,7 +7364,7 @@ document.addEventListener('keydown',event=>{
     }
   }
   if (key===settings.proceedKey.toLowerCase()) {
-    if (key==='enter'&&event.target.closest('.hide-spent-btn,.energy-count,[data-act="effect"]')) return;
+    if (key==='enter'&&event.target.closest('.hand-view-toggle,.energy-count,[data-act="effect"]')) return;
     if (!panel&&state?.combat?.prompt?.handCount) return;
     const surface=panel?root.querySelector('#panel'):root;
     const focusedCount=screen==='players'&&!panel?event.target.closest('[data-act="player-count"]'):null;

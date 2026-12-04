@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.81', kind:'minor', tags:['bugfix','ux'], notes:[
+    'Spent Energy stays sideways through the enemy turn and keeps its proportions when the hero turn refreshes it.',
+    'Click the hand heading to toggle Max Card View.'
+  ]},
   {version:'Beta v23.80', kind:'minor', tags:['stats','feature'], notes:[
     'Run history tracks ability cards drawn, played, and left in hand at cleanup.',
     'Compare each hero’s fight performance, healing, defense, critical checks, and biggest multi-target attack.',

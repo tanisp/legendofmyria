@@ -2530,11 +2530,11 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   box-shadow:0 0 2px .5px #ff4b55,0 0 10px 2px #ffd058a6;
 }
 
-.hand-status .hide-spent-btn {
+.hand-status .hand-view-toggle {
   min-height:0; padding:0 .2rem; border:1px solid transparent;
   font:inherit; line-height:1.2; background:transparent; color:inherit;
 }
-.hand-status .hide-spent-btn:is(:hover,:focus-visible,[aria-pressed=true]) {
+.hand-status .hand-view-toggle:is(:hover,:focus-visible,[aria-pressed=true],.is-hiding-spent) {
   border-color:var(--control-edge); background:var(--control-hover);
 }
 .combat-resources[hidden], .resource-stack[hidden] { display:none; }
@@ -3136,7 +3136,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .push-short { left:-.5rem; }
 .push-long { right:-.5rem; }
 
-.battlefield[data-focus-play] .hide-spent-btn {
+.battlefield[data-focus-play] .hand-view-toggle {
   color:#bce9ff; text-decoration:underline; text-decoration-thickness:2px;
   text-decoration-color:#78cffb; text-underline-offset:.18em;
 }
@@ -3203,7 +3203,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   width:var(--spent-width); height:var(--max-hand-width);
 }
 .battlefield[data-max-hand] .hand-info .hand-status { display:flex; }
-.battlefield[data-max-hand] .hide-spent-btn {
+.battlefield[data-max-hand] .hand-view-toggle {
   border-color:#bf99ed; background:#3b2852; color:#f3e7ff;
   box-shadow:inset 0 0 0 1px #3b2852, inset 0 0 0 2px #926ebc;
 }
