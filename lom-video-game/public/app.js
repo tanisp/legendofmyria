@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.103';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.104';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.103';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.104';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -3823,12 +3823,17 @@ function render(options = {}) {
   if (pendingBattleResult) {
     pendingBattleResult=false;
     const terminal=terminalRun(state);
-    clearCombatResultOverlays();
+    clearResolvedCombatChoices();
     root.inert=true;
     let deaths=[];
     if (pendingCombatMotion) {
       const {events,before}=pendingCombatMotion;
       pendingCombatMotion=null;
+      // The outgoing board stays visible until the result. Apply normal end-turn feedback when the enemy turn starts.
+      if (events.some(event=>event.mode==='turn-banner'&&event.art[0].team==='enemy')) {
+        const endTurn=root.querySelector('[data-act="end"]');
+        if (endTurn) endTurn.disabled=true;
+      }
       deaths=events.filter(event=>event.mode==='death'&&event.from?.startsWith('target:enemy-'));
       playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn,undefined,undefined,stageBoardTokens,
         {flipPiece,combatEnding:true,combatWon:state.phase!=='defeat',bossEncounter:encounters[state.node.encounter].boss,
@@ -3838,8 +3843,8 @@ function render(options = {}) {
       if (resultTransition!==transition) return;
       render({revealResult:true,focusHeading:true});
     };
-    const transition=state.phase==='defeat'?playResultTransition(root,reveal,deaths.length>0):
-      playCombatVictory(root,reveal,{deaths,final:terminal});
+    const transition=state.phase==='defeat'?playResultTransition(root,reveal,{holdAfterDeath:deaths.length>0,onOutro:clearCombatResultOverlays}):
+      playCombatVictory(root,reveal,{deaths,final:terminal,onOutro:clearCombatResultOverlays});
     resultTransition=transition;
     transition.catch(()=>{}).finally(()=>{
       if (resultTransition!==transition) return;
@@ -6239,6 +6244,12 @@ function dismissCardPreview({immediate=false}={}) {
   scene.animation.finished.then(finish,finish);
 }
 
+function clearResolvedCombatChoices() {
+  const choices='.target-prompt,.target-bar,.push-controls,.shared-effect-popup';
+  for (const choice of root.querySelectorAll(choices)) choice.style.visibility='hidden';
+  for (const piece of root.querySelectorAll('.piece-targetable')) piece.classList.remove('piece-targetable');
+}
+
 function clearCombatResultOverlays() {
   clearPopup();
   dismissCardPreview({immediate:true});
@@ -6247,12 +6258,10 @@ function clearCombatResultOverlays() {
   for (const details of root.querySelectorAll('details[open]')) details.open=false;
   root.querySelector('[data-event-popup]')?.replaceChildren();
   // Keep the outgoing battlefield geometry for the recorded attack and death animations.
-  const overlays='.target-prompt,.target-bar,.push-controls,.board-move,.hallway-spend,.shared-effect-popup,'+
-    '.adventure-log-dock,.action-stack,.shared-hover-names,.shared-hover-detail';
+  const overlays='.board-move,.hallway-spend,.adventure-log-dock,.action-stack,.shared-hover-names,.shared-hover-detail';
   for (const overlay of root.querySelectorAll(overlays)) {
     overlay.style.visibility='hidden';
   }
-  for (const piece of root.querySelectorAll('.piece-targetable')) piece.classList.remove('piece-targetable');
 }
 
 let partyPreviewTimer;

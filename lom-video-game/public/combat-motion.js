@@ -425,6 +425,7 @@ let enemySequenceUntil=0;
 let turnSequenceUntil=0;
 let presentedTurn=null;
 const turnTimers=new Set();
+const isHeroExhaustion=({mode,from,art})=>mode==='hp'&&from?.startsWith('hero:')&&art[0]?.hp===0&&art[0].previous>0;
 export const turnPlaybackRemaining=()=>Math.max(0,turnSequenceUntil-performance.now());
 export function combatPlaybackRemaining() {
   const scheduled=timelineEndAt-performance.now();
@@ -1223,7 +1224,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (hoverValue) paintMotionHealth(hoverValue,text,holdExhaustion);
   }
 
-  function rollHealth(value,{previous,hp,at,anchor},done) {
+  function rollHealth(value,{previous,hp,at,anchor,holdExhaustion=hp<0},done) {
     const count=Math.abs(hp-previous);
     if (!count) {
       if (done) animateBoard(value,[{},{}],{duration:1,delay:at}).finished.then(done,()=>{});
@@ -1241,13 +1242,30 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           Math.min(count,1+Math.floor(elapsed/motionTime(length)*(count-1))):count;
         while (shown<steps) {
           const next=previous+direction*++shown;
-          paintBattlefieldHealth(value,value.textContent.replace(/^-?\d+/,String(next)),anchor,hp<0);
+          paintBattlefieldHealth(value,value.textContent.replace(/^-?\d+/,String(next)),anchor,holdExhaustion);
         }
       }
       if (shown===count) done?.();
       else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+  }
+
+  function flipHeroTray(health,at,reveal) {
+    const tray=health.closest('.hero-mat');
+    const back=new Image();
+    back.src=tray.querySelector('img').dataset.exhaustedTray;
+    const half=220;
+    const edge=animateBoard(tray,[{transform:'perspective(600px) rotateY(0deg)'},{transform:'perspective(600px) rotateY(90deg)'}],
+      {delay:at,duration:half,easing:'ease-in',fill:'forwards'});
+    animateBoard(tray,[{transform:'perspective(600px) rotateY(-90deg)'},{transform:'perspective(600px) rotateY(0deg)'}],
+      {delay:at+half,duration:half,easing:'ease-out'});
+    edge.finished.then(()=>{
+      paintMotionHealth(health,health.textContent);
+      reveal?.();
+      edge.cancel();
+    },()=>{});
+    return at+2*half;
   }
 
   function impactBadge(text,type,amount,x,top,duration,delay,{large=true,offset=0,anchor,pace}={}) {
@@ -1304,8 +1322,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
 
   const exhaustionSources=new Map();
   for (const [index,event] of batch.entries()) {
+    if (!isHeroExhaustion(event)) continue;
     const hit=event.art[0];
-    if (event.mode!=='hp'||!event.from?.startsWith('hero:')||hit?.hp!==0||!(hit.previous>0)) continue;
     const earlier=batch.slice(0,index);
     const attack=hit.hit&&earlier.findLast(candidate=>hit.impact?
       candidate.mode==='attack'&&candidate.from===hit.impact.id:
@@ -1933,8 +1951,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         hitDelay=Math.max(hitDelay,nextHitAt.get(from)??0);
         nextHitAt.set(from,hitDelay+duration);
       }
+      const exhausts=isHeroExhaustion(event);
       const exhaustionActor=pace&&exhaustionScene?.actors.get(from);
-      const hpChange={hp:exhaustionActor?change.hp:change.displayHP??change.hp,previous:change.previous,at:hitDelay,anchor:from};
+      const hp=exhaustionActor||exhausts?change.hp:change.displayHP??change.hp;
+      const hpChange={hp,previous:change.previous,at:hitDelay,anchor:from,holdExhaustion:exhausts||hp<0};
       const dying=defeatedAnchors.has(from);
       if (dying) {
         const changes=defeatedHealth.get(from)??[];
@@ -1992,19 +2012,27 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           {duration:300*(pace?.stretch??1),delay:hitDelay,fill:'both',easing:pace?.easing??'ease-out'});
         pulse.finished.then(remove,remove);
       }
+      const settle=()=>{
+        if (finalHP.get(from)!==change||!stagedHP.has(value)) return;
+        paintBattlefieldHealth(value,stagedHP.get(value),from);
+        stagedHP.delete(value);
+      };
       if (value&&!dying) {
-        const settle=()=>{
-          if (finalHP.get(from)!==change||!stagedHP.has(value)) return;
-          paintBattlefieldHealth(value,stagedHP.get(value),from);
-          stagedHP.delete(value);
-        };
-        if (hpChange.hp<0) {
+        if (exhausts||hp<0) {
           rollHealth(value,hpChange);
-          animateBoard(value,[{},{}],{duration:1,delay:endAt}).finished.then(settle,()=>{});
+          if (!exhausts) animateBoard(value,[{},{}],{duration:1,delay:endAt}).finished.then(settle,()=>{});
         } else rollHealth(value,hpChange,settle);
       }
       const sceneHealth=exhaustionActor?.querySelector(healthValueSelector);
       if (sceneHealth) rollHealth(sceneHealth,{...hpChange,anchor:undefined});
+      const trayHealth=sceneHealth??value;
+      if (exhausts&&trayHealth?.closest('.hero-mat')) {
+        const flippedAt=flipHeroTray(trayHealth,endAt,()=>{
+          if (value!==trayHealth&&value) paintBattlefieldHealth(value,value.textContent,from);
+          settle();
+        });
+        endsAt=Math.max(endsAt,flippedAt);
+      } else if (exhausts) settle();
       if (exhaustionEnds.has(event)&&exhaustionScene) {
         endsAt=delay=endFinisher(exhaustionScene,endsAt+(combatEnding&&!combatWon?260:100));
         exhaustionScene=null;
@@ -2481,7 +2509,7 @@ export async function waitForCombatOutro(battlefield,holdAfterDeath=false) {
   await Promise.all([motion,hold]);
 }
 
-export async function playCombatVictory(root,reveal,{deaths,final}) {
+export async function playCombatVictory(root,reveal,{deaths,final,onOutro}) {
   const scene=document.createElement('div');
   scene.className='motion-victory-sweep';
   scene.setAttribute('aria-hidden','true');
@@ -2490,6 +2518,7 @@ export async function playCombatVictory(root,reveal,{deaths,final}) {
   try {
     await waitForCombatOutro(root,deaths.length>0);
     if (!scene.isConnected) return;
+    onOutro?.();
     const banner=document.createElement('strong');
     banner.className='motion-combat-won';
     banner.textContent='Combat Won!';
@@ -2531,7 +2560,7 @@ export async function playCombatVictory(root,reveal,{deaths,final}) {
   }
 }
 
-export async function playResultTransition(battlefield,revealResult,holdAfterDeath=false) {
+export async function playResultTransition(battlefield,revealResult,{holdAfterDeath=false,onOutro}={}) {
   const veil=document.createElement('div');
   veil.className='motion-result-veil';
   veil.setAttribute('aria-hidden','true');
@@ -2540,6 +2569,7 @@ export async function playResultTransition(battlefield,revealResult,holdAfterDea
   try {
     await waitForCombatOutro(battlefield,holdAfterDeath);
     if (!veil.isConnected) return;
+    onOutro?.();
     const blackout=animateMotion(veil,[{opacity:0},{opacity:1,offset:.86},{opacity:1}],
       {duration:1450,fill:'forwards',easing:'ease-in-out'});
     await blackout.finished;

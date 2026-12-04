@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.104', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Hero trays flip to the exhausted side after the damage resolves.',
+    'End Hero Turn greys out at the turn change, including when the enemy turn ends the fight.',
+    'The combat interface stays visible through the final damage before the result transition starts.'
+  ]},
   {version:'Beta v23.103', kind:'minor', tags:['ux','visual'], notes:[
     'All gameplay settings and keybinds have short descriptions, and spent cards add 0.3 seconds to hover growth.',
     'Hero exhaustion uses the combat finisher slowdown, including the final exhaustion before a run defeat.'
