@@ -6,8 +6,8 @@ const field = (label,name,type='text',options='') =>
   `<label>${label}<input name="${name}" type="${type}" ${options}></label>`;
 const submit = (label,value='update',css='primary') =>
   `<button class="btn ${css}" type="submit" value="${value}">${label}</button>`;
-const newPassword = (required=false) => field(required?'Password':'New password (optional)','password','password',
-  `autocomplete="new-password" minlength="10" maxlength="128" ${required?'required':''}`);
+const newPassword = (required=false,minimum=10) => field(required?'Password':'New password (optional)','password','password',
+  `autocomplete="new-password" minlength="${minimum}" maxlength="128" ${required?'required':''}`);
 const currentPassword = (required=false) => field('Your current password','currentPassword','password',
   `autocomplete="current-password" maxlength="1024" ${required?'required':''}`);
 const nameField = (name='') => field('Display name','displayName','text',`maxlength="100" value="${escape(name)}"`);
@@ -36,7 +36,7 @@ function accountDirectoryMarkup(accounts, user) {
     <summary>Add Account</summary>
     <form data-account-form="create">
       ${user.studio?`<label>Account type <select name="kind"><option value="player">Player</option><option value="studio">Studio administrator</option></select></label>`:''}
-      ${field('Username','username','text','autocomplete="off" maxlength="100" required')}${nameField()}${newPassword(true)}
+      ${field('Username','username','text','autocomplete="off" maxlength="100" required')}${nameField()}${newPassword(true,4)}
       <div data-studio-password hidden>${currentPassword()}</div>
       <div>${submit('Add Account','create')}</div>
     </form>
@@ -69,6 +69,7 @@ export function wireAccountSettings(container, user, request, onProfile) {
     if (event.target.name!=='kind') return;
     const confirmation=event.target.form.querySelector('[data-studio-password]');
     confirmation.hidden=event.target.value!=='studio';
+    event.target.form.elements.password.minLength=confirmation.hidden?4:10;
     confirmation.querySelector('input').required=!confirmation.hidden;
   });
   container.addEventListener('submit',async event=>{

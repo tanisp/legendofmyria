@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSyn
 import { resolve } from 'node:path';
 import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
-import { historyDetail, summarizeRun } from './public/run-history.js';
+import { historyDetail, isRunDevice, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
 import { abilityArt, effectSource, energyArt } from './public/visual-events.js';
@@ -153,7 +153,7 @@ const accountName = value => typeof value==='string' ? value.trim().toLowerCase(
 const validUsername = value => /^[a-z0-9][a-z0-9_-]{2,23}$/.test(value);
 const validHistoryAccount = value => typeof value==='string'&&/^(?:studio:\d+|player:[a-z0-9][a-z0-9_-]{2,23})$/.test(value);
 const historyUser = account => account.replace(/^player:/,'');
-const validPassword = value => typeof value==='string'&&value.length>=10&&value.length<=128;
+const validPassword = (value,minimum=10) => typeof value==='string'&&value.length>=minimum&&value.length<=128;
 const obj = value => value && typeof value==='object' && !Array.isArray(value);
 
 async function readBody(request,limit=16384) {
@@ -414,7 +414,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const record=playerAccount(username);
     if (payload.action==='create') {
       check(!record&&!developerNames.has(username)&&!studio?.reserved,409,'That username is unavailable.');
-      check(validPassword(payload.password),400,'Use a password of 10–128 characters.');
+      check(validPassword(payload.password,4),400,'Use a password of 4–128 characters.');
       data.users[username]={...makePassword(payload.password),displayName:displayName(payload.displayName)};
       return commit();
     }
@@ -504,7 +504,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           act:candidate.run?adventureActNumber(candidate.run):null,
           hero:candidate.seats.find(player=>player.user===user)?.id??null})).reverse(),
       room:room&&{
-        id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,
+        id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,device:room.seats[seat]?.device,
         autoActivateEnergy:autoEnergyEnabled(room.seats[seat]),
         ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
@@ -519,7 +519,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         previousPhaseAvailable:developer&&Boolean(previousPhase(room)),phaseRewindRevision:room.phaseRewindRevision,
         teammateViews:teammateViews(room.run,seat,room.actionQueue),
         players:room.seats.map(player=>{
-          const {user:owner,username,...visible}=player;
+          const {user:owner,username,device,...visible}=player;
           const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?
             (owner===user?login.name:username??player.name):owner;
           return {...visible,user:playerName(player),accountName,confirmed:lobbySeatReady(room,player)};
@@ -532,7 +532,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const add=(run,seats)=>{
       const seat=seats.findIndex(player=>player.user===user);
       if (seat!==-1 && terminal.has(run?.phase) && (!id||id===runId(run))) {
-        results.push(summarizeRun(run,'online',run.phase,seat,{includeReplay:Boolean(id)}));
+        results.push(summarizeRun(run,'online',run.phase,seat,{includeReplay:Boolean(id),device:seats[seat].device}));
       }
     };
     if (mode!=='offline') {
@@ -881,8 +881,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
           const name=accountName(payload.username), password=payload.password;
           const registering=payload.mode==='register';
           limit('auth:'+request.socket.remoteAddress,30,15*60*1000);
-          check(validUsername(name)&&validPassword(password),
-            400,'Use a username of 3–24 letters or numbers and a password of 10–128 characters.');
+          check(validUsername(name)&&validPassword(password,registering?4:1),
+            400,registering?'Use a username of 3–24 letters or numbers and a password of 4–128 characters.':
+              'Enter a valid username and password.');
           limit('user:'+name,12,15*60*1000);
           const existing=playerAccount(name);
           if (registering) {
@@ -1064,8 +1065,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
               !others.some(player=>player.id===mentor||player.mentor===mentor),409,'Choose a second Heroic Energy from an unplayed hero.');
             const modifiers=payload.modifiers??[];
             check(Array.isArray(modifiers)&&modifiers.length<=3&&modifiers.every(modifier=>['heroic','legendary','corrupted'].includes(modifier)),400,'Choose valid difficulty modifiers.');
+            check(payload.device===undefined||isRunDevice(payload.device),400,'Choose a valid run device.');
             for (const other of others) if (other.mentor===payload.id) other.mentor=null;
-            Object.assign(room.seats[seat],{id:payload.id,mentor,modifiers,unready:false});
+            Object.assign(room.seats[seat],{id:payload.id,mentor,modifiers,unready:false},
+              payload.device===undefined?{}:{device:payload.device});
           } else if (operation==='unready') {
             check(!room.run,409,'This adventure has already started.');
             room.seats[seat].unready=true;

@@ -3,17 +3,17 @@ import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMoti
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.77';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.77';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.78';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
-import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
+import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v23.45';
 import { replayView } from './replay-view.js?v=v23.9';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.47';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.78';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.47';
 import { point,heroRank,enemySlot,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
@@ -1053,6 +1053,8 @@ const sharedDecks = {
 const toolbarPaths = {
   map:'<path d="m12 2 8.7 5v10L12 22l-8.7-5V7z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  computer:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/>',
+  mobile:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   decks:'<rect x="4" y="5" width="12" height="16" rx="2"/><path d="M8 2h10a2 2 0 0 1 2 2v13M8 10h4m-4 4h4"/>',
   log:'<path d="M7 3h13v18H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm1 0v18m3-13h5m-5 4h5m-5 4h3"/>',
   reference:'<path d="M12 6v15M12 6C9 3 6 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2zM5 8h3m-3 4h3m8-4h3m-3 4h3"/>',
@@ -1063,6 +1065,11 @@ const toolbarPaths = {
   discard:'<path d="M12 3v10m-4-4 4 4 4-4M4 14v6h16v-6"/>'
 };
 const toolbarIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${toolbarPaths[name]}</svg>`;
+const currentRunDevice=()=>mobileRewards.matches?'mobile':'computer';
+function runDeviceMark(device) {
+  const name=isRunDevice(device)?runDevices[device]:'Unknown device';
+  return `<span class="stats-device" role="img" aria-label="${name}" title="${name}">${isRunDevice(device)?toolbarIcon(device):'?'}</span>`;
+}
 const toolbarButton = (icon,action,label,options={}) => button(toolbarIcon(icon),action,{
   ...options,css:'quiet toolbar-button',label,tooltip:menuKeybinds[action]?`${label} (${settings[menuKeybinds[action]]})`:label
 });
@@ -2996,7 +3003,7 @@ function recap(entry,seat=null) {
     }).join('')}</div>`:'';
   return `<article class="run-recap recap-header">
     <header><strong>${result} · ${escape(entry.party.map(hero=>hero.name).join(', '))}</strong>
-      <span>${entry.mode==='online'?'Online':'Offline'} · ${entry.route.length} cleared${time}${entry.detail?.build?' · '+escape(formatGameVersion(entry.detail.build)):''}${entry.detail?.assisted?' · Debug used':''}</span></header>
+      <span>${runDeviceMark(entry.device)} ${entry.mode==='online'?'Online':'Offline'} · ${entry.route.length} cleared${time}${entry.detail?.build?' · '+escape(formatGameVersion(entry.detail.build)):''}${entry.detail?.assisted?' · Debug used':''}</span></header>
     <div class="recap-details">
       <p>${escape(new Date(entry.finishedAt).toLocaleString())}
         ${entry.seed===undefined?'':` · Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}`}
@@ -3023,7 +3030,7 @@ const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selec
 function statsScreen() {
   const runs=historyRuns();
   return statsView({runs,filter:statsFilter,tab:historyTab,selected:runs.find(run=>run.mode+':'+run.id===selectedRun),
-    recap,recapSeat,loading:historyLoading,error:historyError,...statsOrder,button,escape,historyAccount,
+    recap,recapSeat,loading:historyLoading,error:historyError,...statsOrder,button,escape,historyAccount,runDeviceMark,
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css)=>artButton(art,'card-face',{label:art.name,css,lazy:true})});
@@ -3037,7 +3044,8 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   const onlineRun=inRoom();
   const completed=terminalRun(state)?state:null;
   if (fromResult&&completed) {
-    currentRunRecap=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?activeHero:null);
+    currentRunRecap=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?activeHero:null,
+      {device:onlineRun?online.room.device:completed.device});
     selectedRun=currentRunRecap.mode+':'+currentRunRecap.id;
   } else if (!keepSelection) {
     currentRunRecap=null;
@@ -6764,6 +6772,7 @@ root.addEventListener('click', event => {
         try { recordOfflineRun(state,terminalRun(state)?state.phase:'abandoned'); } catch {}
       }
       state = next;
+      state.device=currentRunDevice();
       localVotes={ready:[],travel:null};
       state.startedAt = Date.now();
       state.elapsedMs = 0;
@@ -7815,7 +7824,7 @@ function onlineClick(action,id) {
     render();
     root.querySelector('.title-account button')?.focus({preventScroll:true});
   });
-  if (action==='online-confirm-hero') return changeRoom('hero',setup[setupSeat]);
+  if (action==='online-confirm-hero') return changeRoom('hero',{...setup[setupSeat],device:currentRunDevice()});
   if (action==='online-unready') return changeRoom('unready');
   if (action==='online-start') return changeRoom('start',{seed:parseSeed(adventureSeed)});
   if (action==='online-leave') return changeRoom('leave');

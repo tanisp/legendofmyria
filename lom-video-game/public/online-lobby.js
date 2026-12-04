@@ -34,7 +34,7 @@ export function onlineConnection({connection,invite,hosting,button,escape}) {
 export function signInForm(autofocus=false,mode='both') {
   return `<form data-online-form="session">
     <label>Username <input name="username" autocomplete="username" maxlength="150" required ${autofocus?'autofocus':''}></label>
-    <label>Password <input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+    <label>Password <input name="password" type="password" ${mode==='register'?'autocomplete="new-password" minlength="4" maxlength="128"':'autocomplete="current-password" maxlength="1024"'} required></label>
     <div class="online-actions">
       ${mode==='register'?'':'<button class="btn primary" name="mode" value="login">Sign In</button>'}
       ${mode==='login'?'':`<button class="btn ${mode==='register'?'primary':''}" name="mode" value="register">Create Account</button>`}

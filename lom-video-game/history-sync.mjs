@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSyn
 import { resolve } from 'node:path';
 import { readReplayExport } from './public/run-replay.js';
 import { parseSeed, seedKey } from './public/seed.js';
+import { isRunDevice } from './public/run-history.js';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string';
@@ -75,7 +76,7 @@ export function validOfflineRecap(run) {
   if (!object(run)||run.mode!=='offline'||!['victory','defeat','abandoned'].includes(run.outcome)||
       !offlineHistoryId(run.id)||seed===undefined||!run.id.startsWith(seedKey(seed)+':')||
       !Number.isSafeInteger(run.finishedAt)||run.finishedAt<=0||
-      !fields(run,['turns','durationMs'],number)||!words(run.route)||!words(run.rewards)||
+      !fields(run,['turns','durationMs'],number)||!optional(run.device,isRunDevice)||!words(run.route)||!words(run.rewards)||
       !list(run.party,hero=>object(hero)&&identifier(hero.id)&&text(hero.name)&&number(hero.hp)&&ids(hero.modifiers)&&
         fields(hero,['abilities','energy','heroic'],words)&&fields(hero,['deckIds','energyIds'],ids)&&
         optional(hero.heroicIds,sources=>list(sources,source=>object(source)&&identifier(source.id)))&&

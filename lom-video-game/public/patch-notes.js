@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.78', kind:'minor', tags:['stats','ux'], notes:[
+    'Stats & History shows a device icon and can filter or sort runs by device.',
+    'New player accounts can use passwords of 4–128 characters.'
+  ]},
   {version:'Beta v23.77', kind:'minor', tags:['visual'], notes:[
     'The resolving card stack sits below the DMG button, with the card name above the hero.'
   ]},

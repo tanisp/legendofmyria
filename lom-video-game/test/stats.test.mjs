@@ -13,6 +13,22 @@ test('abandoned runs enter the stats sample only when included explicitly', () =
   assert.deepEqual(filterRuns(runs,{sample:'all',abandoned:'include'}),runs);
 });
 
+test('run history retains device metadata and filters or sorts old and new recaps', () => {
+  const state=createRun([{id:'adept',mentor:'shifter',rank:0}],123);
+  const legacy={...summarizeRun(state,'offline','victory'),finishedAt:4};
+  state.device='mobile';
+  const mobile={...summarizeRun(state,'offline','victory'),finishedAt:3};
+  const computer={...summarizeRun(state,'offline','victory',null,{device:'computer'}),finishedAt:2};
+  const olderMobile={...mobile,finishedAt:1};
+  const runs=[legacy,mobile,computer,olderMobile];
+  assert.deepEqual(filterRuns(runs,{device:'mobile'}),[mobile,olderMobile]);
+  assert.deepEqual(filterRuns(runs,{device:'computer'}),[computer]);
+  assert.deepEqual(filterRuns(runs,{device:'unknown'}),[legacy]);
+  assert.deepEqual(filterRuns(runs,{runOrder:'device'}),[computer,mobile,olderMobile,legacy]);
+  assert.equal(validOfflineRecap(mobile),true);
+  assert.equal(validOfflineRecap({...mobile,device:'other'}),false);
+});
+
 test('version filters match legacy and renamed runs without conflating whole-number Beta releases', () => {
   const runs=['1.163','v163','1.167','v167','Beta v16.7','v17','Beta v17'].map(build=>({outcome:'victory',party:[],detail:{build}}));
   assert.deepEqual(filterRuns(runs,{sample:'all',build:'v163'}),runs.slice(0,2));

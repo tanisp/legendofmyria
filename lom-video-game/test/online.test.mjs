@@ -36,7 +36,9 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
   };
   try {
     const host=client(), guest=client(), outsider=client(), developer=client();
-    await host('/session',{mode:'register',username:'test-host',password});
+    await host('/session',{mode:'register',username:'test-host',password:'abc'},400);
+    await host('/session',{mode:'register',username:'test-host',password:'abcd'});
+    assert.equal((await client()('/session',{username:'test-host',password:'abcd'})).user.name,'test-host');
     await guest('/session',{mode:'register',username:'test-guest',password});
     await outsider('/session',{mode:'register',username:'outsider',password});
     assert.equal((await developer('/session',{username:'test-dev',password})).user.developer,true);
@@ -426,8 +428,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
       const {room}=await client(devPath);
       return (await client(devPath+'/'+operation,{revision:room.revision,...payload})).room;
     }
-    await devRoom(guest,'hero',{id:'adept',mentor:'tidecaller'});
-    await devRoom(developer,'hero',{id:'shifter',mentor:'lightbringer'});
+    await devRoom(guest,'hero',{id:'adept',mentor:'tidecaller',device:'mobile'});
+    await devRoom(developer,'hero',{id:'shifter',mentor:'lightbringer',device:'computer'});
     await devRoom(guest,'start',{seed:'0'});
     const edited=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'reroll-rewards'}});
     assert.equal(edited.undoAvailable,true);
@@ -484,6 +486,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(finished.run.replay,undefined);
     const completed=(await guest('/history')).runs;
     assert.equal(completed[0].seed,0);
+    assert.equal(completed[0].device,'mobile');
+    assert.equal((await developer('/history')).runs.find(run=>run.id===completed[0].id).device,'computer');
     assert.equal(completed[0].outcome,'victory');
     assert.ok(completed[0].party[0].abilities.length);
     assert.equal(completed[0].party[1].abilities,undefined);
@@ -572,9 +576,9 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const managed=client(), newPassword='new-fixture-password';
     await host('/accounts',undefined,403);
     await host('/accounts',{action:'create',kind:'player',username:'managed',displayName:'',password},403);
-    await developer('/accounts',{action:'create',kind:'player',username:'managed',displayName:'Player',password});
-    await managed('/session',{mode:'login',username:'managed',password});
-    const account=(await managed('/account',{displayName:'New Name',password:newPassword,currentPassword:password})).user;
+    await developer('/accounts',{action:'create',kind:'player',username:'managed',displayName:'Player',password:'abcd'});
+    await managed('/session',{mode:'login',username:'managed',password:'abcd'});
+    const account=(await managed('/account',{displayName:'New Name',password:newPassword,currentPassword:'abcd'})).user;
     assert.equal(account.displayName,'New Name');
     const accountList=(await developer('/accounts')).accounts;
     assert.deepEqual(accountList.find(record=>record.username==='managed'),{

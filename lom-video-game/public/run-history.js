@@ -3,6 +3,9 @@ import { replayForSeat } from './run-replay.js?v=v18';
 import { runId } from './seed.js';
 import { summarizePhaseTiming } from './run-stats.js?v=v20';
 
+export const runDevices={computer:'Computer',mobile:'Mobile'};
+export const isRunDevice=value=>typeof value==='string'&&Object.hasOwn(runDevices,value);
+
 export function adventureLogSections(log,events=[],cardAt={},artAt={}) {
   const chronological=[...log].reverse();
   const eventLines=new Map();
@@ -54,12 +57,12 @@ export function adventureLogSections(log,events=[],cardAt={},artAt={}) {
   });
 }
 
-export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeReplay=true}={}) {
+export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeReplay=true,device=run.device}={}) {
   const route = new Map(run.route.flat().map(node=>[node.id,node.encounter]));
   const finishedAt = run.finishedAt ?? Date.now();
   return {
     id: runId({...run,finishedAt}),
-    seed:run.seed, mode, outcome, finishedAt,
+    seed:run.seed, mode, outcome, finishedAt,...(isRunDevice(device)?{device}:{}),
     durationMs:mode==='offline'?run.elapsedMs:run.startedAt?finishedAt-run.startedAt:null,
     turns:run.stats?.turns,
     campfire:run.campfire,

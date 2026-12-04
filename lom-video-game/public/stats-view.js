@@ -2,6 +2,7 @@ import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueF
 import { formatGameVersion } from './patch-notes.js?v=v23.9';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v23.7';
+import { isRunDevice, runDevices } from './run-history.js?v=v23.78';
 
 export const statsTabs = {runs:'Runs',phases:'Phase Time',cards:'Cards',fights:'Fights',enemies:'Enemies',locations:'Locations',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
 const outcomes = {victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
@@ -88,15 +89,20 @@ function opponentStats(fights,seat=null) {
   return {enemies:enemiesSeen,locations:places};
 }
 
+const runDevice=run=>isRunDevice(run.device)?run.device:'unknown';
+
 export function filterRuns(runs,filters) {
-  return runs.filter(run=>
+  const matching=runs.filter(run=>
     (filters.abandoned==='include'||run.outcome!=='abandoned')&&
     (filters.sample==='all'||(filters.sample==='assisted'?run.detail?.assisted:!run.detail?.assisted))&&
     (!filters.mode||run.mode===filters.mode)&&
+    (!filters.device||runDevice(run)===filters.device)&&
     (!filters.count||run.party.length===Number(filters.count))&&
     (!filters.hero||run.party.some(hero=>hero.id===filters.hero||hero.name===heroes[filters.hero]?.name))&&
     (!filters.difficulty||run.party.some(hero=>difficulty(hero)===filters.difficulty))&&
     (!filters.build||formatGameVersion(run.detail?.build??'legacy')===formatGameVersion(filters.build)));
+  return filters.runOrder==='device'?matching.sort((a,b)=>runDevice(a).localeCompare(runDevice(b))||
+    b.finishedAt-a.finishedAt):matching;
 }
 
 function aggregates(runs,includeAbandoned) {
@@ -569,7 +575,7 @@ function filterSelect(label,key,values,filter,escape) {
 }
 
 export function statsView({runs,filter,tab,selected,recap,loading,error,historyAccount,historyAccounts,canErase,...options}) {
-  const {button,escape,preview}=options;
+  const {button,escape,preview,runDeviceMark}=options;
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
   if (selected) return `<main class="stats-screen">
     <div>${button('← Back','stats-all',{css:'quiet',label:'Back to run history'})}</div>
@@ -590,6 +596,8 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
   const groups=[['sample','Run sample',[['standard','Standard'],['assisted','Debug used'],['all','All runs']]],
     ['abandoned','Abandoned runs',[['','Exclude'],['include','Include']]],
     ['mode','Mode',[['','Any mode'],['offline','Offline'],['online','Online']]],
+    ['device','Device',[['','Any device'],...Object.entries(runDevices),['unknown','Unknown device']]],
+    ...(tab==='runs'?[['runOrder','Sort runs',[['','Newest first'],['device','Device']]]]:[]),
     ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),String(i+1)])]],
     ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
     ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,title(id)])]],
@@ -610,7 +618,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
       const art=artFor('heroes',hero.id??Object.keys(heroes).find(id=>heroes[id].name===hero.name)??hero.name);
       return art.image?preview(art,'stats-thumb'):'';
     }).join('')}</div>
-    ${button(`<strong>${escape(outcomes[run.outcome]??run.outcome)} · ${escape(run.party.map(hero=>hero.name).join(', '))}</strong>
+    ${button(`<strong>${runDeviceMark(run.device)} ${escape(outcomes[run.outcome]??run.outcome)} · ${escape(run.party.map(hero=>hero.name).join(', '))}</strong>
       <small>${escape(new Date(run.finishedAt).toLocaleDateString())} · ${run.mode==='online'?'Online':'Offline'} · ${run.route.length} cleared ·
         ${combat?'Combat '+combat:'No combat'}${run.detail?.build?' · '+escape(formatGameVersion(run.detail.build)):''} ·
         ${time(run.durationMs)}${run.seed===undefined?'':' · Seed '+escape(run.seed)}${run.detail?.assisted?' · Debug':''}</small>`,
