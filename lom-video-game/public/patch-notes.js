@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.107', kind:'minor', tags:['bugfix','ux'], notes:[
+    'Clicking the artwork in a Stats & History row now opens the run recap.'
+  ]},
   {version:'Beta v23.106', kind:'minor', tags:['rules','visual'], notes:[
     'Damage can take heroes below zero HP. They become exhausted at zero or below.',
     'A loss uses the battlefield sweep to go straight to the defeat screen.',
