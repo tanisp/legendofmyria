@@ -907,7 +907,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const label=document.createElement('span');
     label.className=`motion-hp${large?' motion-hp-impact':''}${type?' motion-hp-'+type:''}`;
     label.textContent=text;
-    label.style.setProperty('--hit-size',impactMultiplier(amount,.05));
+    label.style.setProperty('--hit-size',impactMultiplier(amount,type==='healed'?.05:.025));
     const remove=attachBattlefieldEffect(label,anchor,boardPosition(anchor)?.box,{badge:true});
     const height=label.offsetHeight;
     const margin=large?Math.min(innerWidth/2,Math.max(65,label.offsetWidth*.59+8)):24;

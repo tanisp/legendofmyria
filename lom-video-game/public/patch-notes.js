@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.36', kind:'minor', tags:['visual'], notes:['Damage numbers grow by 2.5% per point above 1 damage.']},
   {version:'Beta v23.35', kind:'minor', tags:['bugfix','ux'], notes:['Dismissing a card spotlight keeps its submenu open.']},
   {version:'Beta v23.34', kind:'minor', tags:['visual','ux'], notes:[
     'Cards travel from their slot into the spotlight and back. Inspection shows help at 500 px tall for cards and 750 px for enemies when the screen has room.',
