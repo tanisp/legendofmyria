@@ -304,7 +304,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   function tokenReaction(anchor,name,delay,duration,piece=reactionPiece(anchor)) {
     if (!piece) return;
     const face=piece.querySelector('.enemy-face,.board-location > button')??piece;
-    const box=(after.get(anchor)??before.get(anchor))?.box??face.getBoundingClientRect();
+    const position=after.get(anchor)??before.get(anchor);
+    const box=(name==='keen'&&position?.face?.width?position.face:position?.box)??face.getBoundingClientRect();
     const timing={duration,delay,easing:'ease-out'};
     if (name==='stealth') return stealthMist(piece,box,duration,delay);
     if (name==='tough') return glint(piece,duration,delay);
@@ -323,6 +324,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
     const tint={
       power:'drop-shadow(0 0 9px #ffd84b) brightness(1.27)',
+      keen:'brightness(1.22) sepia(.23) drop-shadow(0 0 5px #ffe697) drop-shadow(0 0 13px #efa824)',
       focus:'brightness(1.22) drop-shadow(0 0 9px #ff433f) drop-shadow(0 0 4px #ff542e)',
       mana:'brightness(1.16) drop-shadow(0 0 9px #599bff) drop-shadow(0 0 4px #1574ff)',
       poison:'grayscale(.92) sepia(1) saturate(3.9) hue-rotate(68deg) brightness(.77) contrast(1.23)',
@@ -332,7 +334,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       ward:'drop-shadow(0 0 8px #acdefd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
     }[name];
     const aura=tint?animateBoard(face,[{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
-    const shapes={power:3,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:1,curse:6,ward:1,mark:1};
+    const shapes={power:3,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:2,curse:6,ward:1,mark:1};
     if (!shapes[name]) return aura;
     const effect=document.createElement('span');
     effect.className=`motion-token-effect motion-token-${name}`;
@@ -375,8 +377,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
             {opacity:1,scale:'1 .88',offset:.55},{opacity:0,scale:'1 .24'}]:
           [{opacity:0,clipPath:'inset(0 100% 0 0)'},{opacity:1,offset:.37},
             {opacity:1,clipPath:'inset(0)',offset:.59},{opacity:0,clipPath:'inset(0)'}],
-        keen:[{translate:'0 10px',rotate:'-24deg',opacity:0},{translate:'0 -3px',rotate:'16deg',opacity:1,offset:.35},
-          {translate:'0 -9px',rotate:'22deg',opacity:0}],
+        keen:index===0?
+          [{scale:'.68',rotate:'-42deg',opacity:0},{scale:'1.03',rotate:'28deg',opacity:1,offset:.35},
+            {scale:'1',rotate:'28deg',opacity:1,offset:.64},{scale:'1.12',rotate:'28deg',opacity:0}]:
+          [{transform:'translate(-5px, 16px) scale(.35)',opacity:0},
+            {transform:'translate(5px, -10px) scale(1)',opacity:1,offset:.42},
+            {transform:'translate(15px, -30px) scale(.35)',opacity:0}],
         curse:[{transform:'rotate(-25deg) scale(.68)'},{transform:'rotate(18deg) scale(1.06)',offset:.57},
           {transform:'rotate(39deg) scale(.95)'}],
         ward:[{scale:'.80'},{scale:'1.13'}],mark:[{scale:'1.21'},{scale:'.83'}]
@@ -508,8 +514,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const turn=turning?170:0;
     const glow=400, pulse=205, slide=canMove?235:0;
     const glowAt=delay+flip+turn;
-    const meterAt=glowAt+glow;
-    const slideAt=meterAt+pulse;
+    const slideAt=glowAt+glow;
     const origin=source.point;
     const [x,y]=origin;
     let lifted;
@@ -565,12 +570,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     energyRise([x,top+4],format?(turning||format.angle===90?format.height:format.width):source.box.width,glowAt);
     const meter=target.anchor;
     if (meter?.matches('.energy-count,.party-energy-count')) {
-      energyRise([target.point[0],target.box.top],target.box.width,meterAt,{meter:true});
+      energyRise([target.point[0],target.box.top],target.box.width,glowAt,{meter:true});
       animateBoard(meter,[{boxShadow:'none',backgroundColor:'',filter:'none'},
         {boxShadow:'0 0 13px #59f3a9,inset 0 0 12px #75f7a6',backgroundColor:'#306b4b',filter:'brightness(1.35)',offset:.26},
-        {boxShadow:'none',backgroundColor:'',filter:'none'}],{duration:pulse,delay:meterAt,easing:'ease-out'});
+        {boxShadow:'none',backgroundColor:'',filter:'none'}],{duration:pulse,delay:glowAt,easing:'ease-out'});
     }
-    return {updateAt:meterAt+50,endAt:slideAt+slide};
+    return {updateAt:glowAt+50,endAt:slideAt+slide};
   }
 
   function relocate(start,end) {

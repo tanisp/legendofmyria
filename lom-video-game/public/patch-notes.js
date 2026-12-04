@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.20', kind:'minor', tags:['visual'], notes:[
+    'Gaining Keen shows a glinting sword centered on the character and a gold glow.',
+    'The Energy tracker flashes as the card creates Energy.'
+  ]},
   {version:'Beta v23.19', kind:'minor', tags:['visual','ux'], notes:[
     'Energy turns sideways and glows in place. The player board resizes when the card slides into the stack.',
     'The player board holds its layout until lost or discarded cards reach their piles.',

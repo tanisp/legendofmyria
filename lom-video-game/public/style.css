@@ -2217,12 +2217,24 @@ html.no-motion .shared-cursor { transition:none; }
   filter:drop-shadow(0 0 7px #d478ff);
 }
 .motion-token-keen > i {
-  top:-12%; left:36%; width:28%; height:55%; filter:drop-shadow(0 0 6px #ffd22d);
+  top:50%; left:50%; translate:-50% -50%;
 }
-.motion-token-keen > i::after {
+.motion-token-keen > i:first-child {
+  width:clamp(20px,36%,60px); height:min(57%,118px);
+  filter:drop-shadow(0 0 4px #9a520b) drop-shadow(0 0 9px #ffd245);
+}
+.motion-token-keen > i:first-child::after {
   content:""; position:absolute; inset:0;
-  clip-path:polygon(50% 0,67% 22%,61% 67%,84% 67%,84% 76%,61% 76%,61% 98%,39% 98%,39% 76%,16% 76%,16% 67%,39% 67%,33% 22%);
-  background:linear-gradient(106deg,#ab6816 12%,#ffdf53 38%,#fffdee 54%,#ffc134 74%,#8e5014 96%);
+  clip-path:polygon(50% 0,64% 22%,61% 67%,83% 67%,83% 76%,59% 76%,59% 92%,64% 96%,50% 100%,36% 96%,41% 92%,41% 76%,17% 76%,17% 67%,39% 67%,36% 22%);
+  background:linear-gradient(97deg,#a05c19 15%,#ffc247 33%,#fff6ca 49%,#fffef2 53%,#efaf29 64%,#9b5114 90%);
+}
+.motion-token-keen > i:nth-child(2) {
+  width:clamp(13px,28%,38px); aspect-ratio:1; rotate:28deg;
+  filter:drop-shadow(0 0 6px #ffcc4d);
+}
+.motion-token-keen > i:nth-child(2)::after {
+  content:""; position:absolute; inset:0; background:#fff6c4;
+  clip-path:polygon(50% 0,58% 40%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 40%);
 }
 .motion-token-curse > i {
   inset:8% 1%; rotate:calc(var(--shape) * 60deg); border-radius:84% 20% 75% 18%;
