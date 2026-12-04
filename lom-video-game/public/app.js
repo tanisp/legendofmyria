@@ -1,12 +1,12 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.41';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.42';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.39';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.41';
-import { cardHoverHelp } from './card-hover-help.js?v=v23.41';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.42';
+import { cardHoverHelp } from './card-hover-help.js?v=v23.42';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v18.7';
@@ -15,7 +15,7 @@ import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.40
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.24';
 import { debugPile } from './debug-rules.js?v=v18';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.41';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.42';
 import { point,heroRank,enemySlot,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.19';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.24';
@@ -1382,12 +1382,13 @@ function rewardsBoard(draft) {
   const pieces=draft.rows.flatMap((row,r)=>row.map((pair,c)=>{
     const owner=draft.picks.findIndex(picks=>picks.some((pick,index)=>index%2===r&&pick===c));
     const definition=describeCard(pair.card);
-    const ownerName=owner>=0?heroes[state.party[owner].id].name:'';
+    const ownerId=state.party[owner]?.id;
+    const ownerName=ownerId?heroes[ownerId].name:'';
     const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', selected by '+ownerName:''}`;
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
     const local=owner>=0&&owner===activeHero;
     return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''} ${local?'pair-local':''} ${rewardReturns.has(`${r},${c}`)?'pair-returning':''}" style="${point(rewardPair(r,c))}${ownership}"
-      type="button" data-act="reward-pair" data-val="${r},${c}" ${spectating()?'':'data-drag-reward'}
+      type="button" data-act="reward-pair" data-val="${r},${c}" ${ownerId?`data-reward-owner="${ownerId}"`:''} ${spectating()?'':'data-drag-reward'}
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
       aria-label="${escape(label)}" aria-keyshortcuts="I Space" aria-pressed="${owner===displayedHero()}">
       ${artImage(entryArt(pair.card),'pair-ability')}
@@ -1409,7 +1410,8 @@ function virtueArt(name) {
 
 function rewardPairPreviews(draft, row) {
   const seat=displayedHero();
-  const color=heroColors[state.party[seat].id];
+  const hero=state.party[seat].id;
+  const color=heroColors[hero];
   const columns = draft.picks[seat].filter((pick,index)=>index%2===row&&pick!==null);
   if (!columns.length) return '';
   const side = row===0?'top':'bottom';
@@ -1417,7 +1419,8 @@ function rewardPairPreviews(draft, row) {
     ${columns.map(col=>{
       const {card,virtue} = draft.rows[row][col];
       const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
-      return `<div class="reward-preview-pair ${seat===activeHero?'pair-local':''}" data-reward-side-pair="${seat}:${row},${col}" style="--owner-color:${color}">${faces.map(face=>artButton(face,'reward-pair',{
+      return `<div class="reward-preview-pair ${seat===activeHero?'pair-local':''}" data-reward-side-pair="${seat}:${row},${col}"
+        data-reward-owner="${hero}" style="--owner-color:${color}">${faces.map(face=>artButton(face,'reward-pair',{
         value:`${row},${col}`,label:`Deselect reward pair · ${face.name}`
       })).join('')}</div>`;
     }).join('')}
@@ -1739,7 +1742,7 @@ function sendPing(target) {
   showPing({seat:activeHero,target:target.dataset.ping,phase:state.phase,depth:state.depth,round:state.combat?.round});
 }
 
-async function goToRewardSection(section) {
+async function goToRewardSection(section,{focus}={}) {
   const list=root.querySelector('.reward-deck-list');
   const heading=list?.querySelector(`#rewards-${section}`);
   if (!heading) return;
@@ -1747,14 +1750,14 @@ async function goToRewardSection(section) {
   const closing=list.querySelector('.reward-add-panel[data-closing]')?.getAnimations();
   if (closing?.length) await Promise.allSettled(closing.map(animation=>animation.finished));
   if (!heading.isConnected) return;
-  heading.focus({preventScroll:true});
+  if (focus) heading.focus({preventScroll:true});
   list.scrollTo({
     top:section==='add'?0:list.scrollTop+heading.getBoundingClientRect().top-list.getBoundingClientRect().top-4,
     behavior:motion?'smooth':'instant'
   });
 }
 
-function animateAddPanel(list,previous,selection) {
+function animateAddPanel(list,previous,selection,performing) {
   if (!list) return;
   const panel=list.querySelector('.reward-add-panel');
   if (Boolean(panel)===Boolean(previous)) return;
@@ -1775,7 +1778,7 @@ function animateAddPanel(list,previous,selection) {
   node.setAttribute('aria-hidden','true');
   node.querySelector('#rewards-add')?.removeAttribute('id');
   node.dataset.sliding='';
-  if (selection) {
+  if (performing) {
     for (const card of node.querySelectorAll('[data-reward-card]')) {
       if (card.dataset.rewardCard===selection) card.style.visibility='hidden';
       card.removeAttribute('data-reward-card');
@@ -2947,6 +2950,18 @@ async function exportStats() {
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 
+function abilityTypeCounts(deck) {
+  const counts=new Map();
+  for (const entry of deck) {
+    const type=describeCard(typeof entry==='string'?{id:entry}:entry).type;
+    counts.set(type,(counts.get(type)??0)+1);
+  }
+  const types=[...new Set([...Object.keys(abilityTypeHelp),...counts.keys()])];
+  const items=types.filter(type=>counts.has(type))
+    .map(type=>`<span class="${type.toLowerCase()}-count">${counts.get(type)} ${type}</span>`);
+  return items.length?`<span class="in-play-breakdown">${items.join('')}</span>`:'';
+}
+
 function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
   const abilityFaces = loadout.deck.map(entry=>typeof entry==='string'?[abilityArt(entry)]:
     [entryArt(entry),`c-${entry.key}`,abilityArt(describeCard(entry).next)]);
@@ -2956,7 +2971,8 @@ function deckSections(loadout,heroic,prefix,liveEnergy,task,choices) {
   })];
   return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
-        <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span></h4>
+        <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span>
+          ${prefix==='rewards'&&id==='ability'?abilityTypeCounts(loadout.deck):''}</h4>
         <div class="run-deck-cards">${faces.map(([item,key,upgrade])=>{
           const rewardCard=prefix==='rewards'?key:undefined;
           if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name,rewardCard});
@@ -3516,9 +3532,13 @@ function render(options = {}) {
   const heroId=screen==='run'?state.party[displayedHero()]?.id:screen==='setup'?setup[setupSeat]?.id:null;
   const backdrop=heroId?`/assets/hero/${heroId}`:'/art/zenith.jpg';
   root.style.setProperty('--scene', `url(${gamePath(backdrop)})`);
-  root.toggleAttribute('data-hero-theme',Boolean(heroId));
-  if (heroId) root.style.setProperty('--hero-color',heroColors[heroId]);
-  else root.style.removeProperty('--hero-color');
+  if (heroId) {
+    root.dataset.heroTheme=heroId;
+    root.style.setProperty('--hero-color',heroColors[heroId]);
+  } else {
+    root.removeAttribute('data-hero-theme');
+    root.style.removeProperty('--hero-color');
+  }
   root.classList.toggle('title-backdrop',screen==='menu');
   syncMenuBackdrop();
   const body = screen === 'menu' ? menu() : screen==='stats'?statsScreen():screen==='replay'?
@@ -3567,7 +3587,7 @@ function render(options = {}) {
   }
   const rewardDecks = root.querySelector('.reward-deck-list');
   const addSelection=pendingRewardMotion?.plan.type==='add'?pendingRewardMotion.plan.cards[0]?.from:null;
-  if (motion) animateAddPanel(rewardDecks,previousAdd,addSelection);
+  if (motion) animateAddPanel(rewardDecks,previousAdd,addSelection,Boolean(pendingRewardMotion));
   if (rewardDecks) rewardDecks.scrollTop = rewardDeckScroll;
   for (const section of root.querySelectorAll('[data-setup-section]')) {
     section.scrollTop=setupSectionScroll.get(section.dataset.setupSection)??0;
@@ -4136,7 +4156,8 @@ function returnRewardPair(drag) {
     image.alt='';
     image.setAttribute('aria-hidden','true');
     image.removeAttribute('style');
-    image.style.setProperty('--owner-color',heroColors[state.party[activeHero].id]);
+    image.dataset.rewardOwner=state.party[activeHero].id;
+    image.style.setProperty('--owner-color',heroColors[image.dataset.rewardOwner]);
     Object.assign(image.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
     document.body.append(image);
     const flight=animateMotion(image,[{transform:'none'},
@@ -5366,11 +5387,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
   const card=(item,spent=false)=>`<div class="${spent?'party-preview-spent':''}">
     ${artButton(item,'card-face',{label:item.name})}
   </div>`;
-  const typeCounts=Object.keys(abilityTypeHelp).flatMap(type=>{
-    const count=inPlay.filter(entry=>describeCard(entry).type===type).length;
-    return count?[`<span class="${type.toLowerCase()}-count">${count} ${type}</span>`]:[];
-  });
-  const playedCards=()=>section(`${inPlayOnly?'':'In Play'}${typeCounts.length?` <span class="in-play-breakdown">${typeCounts.join('')}</span>`:''}`,
+  const playedCards=()=>section(`${inPlayOnly?'':'In Play'}${abilityTypeCounts(inPlay)}`,
     inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))),'No cards in play.');
   preview.dataset.pile=pile;
   preview.dataset.hero=index;
@@ -6079,14 +6096,15 @@ root.addEventListener('click', event => {
         return;
       }
       const virtue=state.reward.tasks[activeHero][index];
+      const focus=event.detail===0;
       selectedTask=index;
       if (virtue==='Add' && state.reward.add===null) {
-        return Promise.resolve(apply({type:'reveal-add',hero:activeHero,task:index})).then(()=>goToRewardSection('add'));
+        return Promise.resolve(apply({type:'reveal-add',hero:activeHero,task:index})).then(()=>goToRewardSection('add',{focus}));
       }
       const options=rewardOptions(state,activeHero,virtue);
       if (virtue==='Add'||options.length) {
         render();
-        goToRewardSection(virtue==='Add'?'add':options.some(choice=>choice.key.startsWith('c-'))?'ability':'energy');
+        goToRewardSection(virtue==='Add'?'add':options.some(choice=>choice.key.startsWith('c-'))?'ability':'energy',{focus});
         return;
       }
       selectedTask=null;

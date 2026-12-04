@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.42', kind:'minor', tags:['ux','visual'], notes:[
+    'Chosen pairs take 600 ms to reach the center as Perform Virtues slides in. The deck starts at the top and scrolls to their landing slots during the spotlight.',
+    'Virtue effects smoothly scroll to their destination when it is offscreen. The Ability Deck heading shows counts by type and keeps its focus outline for keyboard navigation.',
+    'Reaver’s accents and reward highlights use a saturated red.'
+  ]},
   {version:'Beta v23.41', kind:'minor', tags:['visual','ux'], notes:[
     'The screen dims before Perform Virtues slides in, and the chosen pairs fly to the center during the transition.',
     'Reaver’s accent is a stronger red.'

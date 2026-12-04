@@ -1,8 +1,9 @@
 import { rewardVirtueRack } from './engine.js?v=v23.4';
-import { animateMotion, promoteSpotlight } from './combat-motion.js?v=v23.39';
+import { animateMotion, motionTime, promoteSpotlight } from './combat-motion.js?v=v23.39';
 
 const hold = 1000;
 const arrival = 100;
+const claimArrival = 600;
 const departure = 380;
 const turn = 370;
 const cardRatio = 5/7;
@@ -94,12 +95,12 @@ export function captureRewardView(root,selector) {
 }
 
 const slideTime=420;
-function slideRewardViews(root,outgoing,incoming,delay=0) {
+function slideRewardViews(root,outgoing,incoming,delay=0,duration=slideTime) {
   root.append(outgoing);
   for (const element of outgoing.querySelectorAll('[data-restore-scroll]')) {
     element.scrollTop=Number(element.dataset.restoreScroll);
   }
-  const timing={duration:slideTime,delay,easing:viewEase,fill:'both'};
+  const timing={duration,delay,easing:viewEase,fill:'both'};
   return [
     animateMotion(outgoing,[{translate:'0 0'},{translate:'-105vw 0'}],timing),
     animateMotion(incoming,[{translate:'105vw 0'},{translate:'0 0'}],timing)
@@ -157,16 +158,53 @@ function face(src) {
   return image;
 }
 
-export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
-  let after=captureRewardCards(root);
-  const destinations=plan.cards.map(card=>after.get(card.to));
-  const offscreen=destinations.find(card=>card&&!card.visible&&card.element.closest('.reward-deck-list'));
-  if (offscreen) {
-    const list=offscreen.element.closest('.reward-deck-list');
-    const view=list.getBoundingClientRect();
-    list.scrollTop+=offscreen.box.top+offscreen.box.height/2-(view.top+view.height/2);
-    after=captureRewardCards(root);
+function deckScrollTarget(cards,plan,list) {
+  if (!list) return null;
+  const destinations=plan.cards.map(card=>cards.get(card.to)).filter(card=>card?.element.closest('.reward-deck-list')===list);
+  if (!destinations.length) return null;
+  const view=list.getBoundingClientRect();
+  const top=Math.min(...destinations.map(card=>card.box.top));
+  const bottom=Math.max(...destinations.map(card=>card.box.bottom));
+  if (top>=view.top&&bottom<=view.bottom) return null;
+  const center=bottom-top<=list.clientHeight?(top+bottom)/2:bottom-list.clientHeight/2;
+  const from=list.scrollTop;
+  const to=Math.max(0,Math.min(list.scrollHeight-list.clientHeight,from+center-view.top-list.clientHeight/2));
+  if (Math.abs(to-from)<1) return null;
+  const distance=to-from;
+  for (const card of cards.values()) {
+    if (card.element.closest('.reward-deck-list')!==list) continue;
+    const {left,top,width,height}=card.box;
+    card.box=new DOMRect(left,top-distance,width,height);
+    card.scroll=to;
+    card.visible=visibleAt(card.box.top+height/2,card.clip);
   }
+  return {list,from,to};
+}
+
+function animateDeckScroll({list,from,to},wait) {
+  const duration=520;
+  const marker=animateMotion(list,[{},{}],{duration,delay:wait});
+  let frame;
+  function tick() {
+    const elapsed=(marker.currentTime??0)-motionTime(wait);
+    if (elapsed>=0) {
+      const progress=Math.min(1,elapsed/motionTime(duration));
+      const eased=progress*progress*(3-2*progress);
+      list.scrollTop=from+(to-from)*eased;
+    }
+    if (marker.playState==='running'||marker.pending) frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+  marker.finished.then(()=>{
+    cancelAnimationFrame(frame);
+    list.scrollTop=to;
+  },()=>cancelAnimationFrame(frame));
+  return marker;
+}
+
+export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
+  const after=captureRewardCards(root);
+  const scroll=deckScrollTarget(after,plan,root.querySelector('.reward-deck-list'));
   const cards=plan.cards.map(({from,to})=>({source:before.get(from),destination:after.get(to)}));
   if (!cards.length||cards.some(card=>!card.source?.art&&!card.destination?.art)) return null;
   if (plan.type==='refine'&&!cards[0].source) return null;
@@ -182,6 +220,7 @@ export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
     animations.push(animateMotion(element,frames,{duration,delay:delay+wait,easing,fill:'both'}));
   };
   const handoff=plan.type==='claim'&&outgoing;
+  const approach=plan.type==='claim'?claimArrival:arrival;
   const dimLead=handoff?90:0;
   const startAt=handoff?dimLead:outgoing?slideTime:0;
   if (outgoing) {
@@ -194,7 +233,7 @@ export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
         play(side,[{opacity:1},{opacity:0}],dimLead);
       }
     }
-    animations.push(...slideRewardViews(root,outgoing,root.querySelector('main.rewards'),delay+dimLead));
+    animations.push(...slideRewardViews(root,outgoing,root.querySelector('main.rewards'),delay+dimLead,handoff?approach:slideTime));
   }
   const sprite=(box)=>{
     const card=document.createElement('div');
@@ -222,11 +261,13 @@ export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
     const dim=document.createElement('div');
     dim.className='reward-motion-dim';
     scene.append(dim);
-    reflowAt=arrival+(plan.flip?turn:0)+hold;
+    const centeredAt=approach+(plan.flip?turn:0);
+    reflowAt=centeredAt+hold;
     const finish=reflowAt+departure;
     const dimDuration=dimLead+finish;
-    play(dim,[{opacity:0},{opacity:1,offset:(dimLead||arrival)/dimDuration},
+    play(dim,[{opacity:0},{opacity:1,offset:(dimLead||approach)/dimDuration},
       {opacity:1,offset:(dimLead+reflowAt)/dimDuration},{opacity:0}],dimDuration,handoff?0:startAt,'linear');
+    if (scroll) animations.push(animateDeckScroll(scroll,delay+startAt+centeredAt+100));
     const centers=centeredCards(cards);
     cards.forEach(({source,destination},index)=>{
       const center=centers[index];
@@ -245,14 +286,14 @@ export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
       const start=restingPose(source?.box,center);
       const end=restingPose(destination?.box,center);
       play(card,[{transform:start,opacity:source?.visible?1:0},
-        {transform:pose(center,center),opacity:1,offset:arrival/finish,easing:'linear'},
+        {transform:pose(center,center),opacity:1,offset:approach/finish,easing:'linear'},
         {transform:pose(center,center),opacity:1,offset:reflowAt/finish,easing:viewEase},
         {transform:end,opacity:destination?.visible?1:0}],finish,startAt,'linear');
       if (plan.flip) {
         const oldFace=card.firstChild, nextFace=face(newArt);
         card.append(nextFace);
-        play(oldFace,[{transform:'rotateY(0deg)'},{transform:'rotateY(90deg)'}],turn/2,startAt+arrival,'ease-in');
-        play(nextFace,[{transform:'rotateY(-90deg)'},{transform:'rotateY(0deg)'}],turn/2,startAt+arrival+turn/2,'ease-out');
+        play(oldFace,[{transform:'rotateY(0deg)'},{transform:'rotateY(90deg)'}],turn/2,startAt+approach,'ease-in');
+        play(nextFace,[{transform:'rotateY(-90deg)'},{transform:'rotateY(0deg)'}],turn/2,startAt+approach+turn/2,'ease-out');
       }
       if (plan.caption) {
         const caption=document.createElement('p');
@@ -260,7 +301,7 @@ export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
         caption.textContent=plan.caption;
         caption.style.top=center.top+center.height+12+'px';
         scene.append(caption);
-        play(caption,[{opacity:0},{opacity:0,offset:arrival/finish},{opacity:1,offset:(arrival+100)/finish},
+        play(caption,[{opacity:0},{opacity:0,offset:approach/finish},{opacity:1,offset:(approach+100)/finish},
           {opacity:1,offset:reflowAt/finish},{opacity:0,offset:(reflowAt+130)/finish},{opacity:0}],finish,startAt,'linear');
       }
     });
