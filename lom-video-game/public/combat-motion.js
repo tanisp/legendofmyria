@@ -232,9 +232,10 @@ function ensureCombatLayer() {
 }
 
 function positionPlayedAbility(stage) {
-  const box=document.querySelector(`[data-event-anchor="${CSS.escape(stage.anchor)}"]`)?.getBoundingClientRect();
+  const anchor=document.querySelector(`[data-event-anchor="${CSS.escape(stage.anchor)}"]`);
+  const box=(anchor?.querySelector('.hero-mat')??anchor)?.getBoundingClientRect();
   if (!box?.width||!box.height) return false;
-  const gap=4;
+  const gap=3;
   const badgeTop=Math.max(gap,box.bottom+gap);
   Object.assign(stage.badge.style,{left:box.left+box.width/2+'px',top:badgeTop+'px'});
   const top=badgeTop+stage.badge.offsetHeight+gap+stage.depth*6;

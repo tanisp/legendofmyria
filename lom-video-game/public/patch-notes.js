@@ -16,6 +16,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.62', kind:'minor', tags:['ux','bugfix'], notes:[
+    'Combat forecasts show token gains under the hero and damage ranges under the possible targets.',
+    'Drag a combat choice popup by its heading or empty space. It blocks hover previews behind it.',
+    'Canceling an unfinished card no longer replays the combat intro.',
+    'Resolving cards and their badges sit closer to the hero portrait.',
+    'Dark Phantasm keeps Stealth while next to a living Shadow That Moves.'
+  ]},
   {version:'Beta v23.61', kind:'minor', tags:['visual'], notes:[
     'Resolving card names appear below the hero and above the play stack.'
   ]},

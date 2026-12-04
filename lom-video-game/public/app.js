@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.61';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.62';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.61';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.62';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.24';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.60';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.62';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -2682,6 +2682,38 @@ function positionSharedEffect() {
   popup.style.setProperty('--effect-shift',`${clamped-center}px`);
 }
 
+let choicePopupDrag;
+let choicePopupOffset={x:0,y:0};
+
+function positionCombatChoice(menu,offset=choicePopupOffset) {
+  const frame=menu.parentElement.getBoundingClientRect();
+  const xLimit=Math.max(0,(frame.width-menu.offsetWidth)/2-8);
+  const yLimit=Math.max(0,(frame.height-menu.offsetHeight)/2-8);
+  const x=Math.max(-xLimit,Math.min(xLimit,offset.x));
+  const y=Math.max(-yLimit,Math.min(yLimit,offset.y));
+  choicePopupOffset={x,y};
+  menu.style.translate=`${x}px ${y}px`;
+}
+
+root.addEventListener('pointerdown',event=>{
+  const menu=event.target.closest('.combat-choice-popup > .combat-choice');
+  if (!menu||!event.isPrimary||event.button!==0||
+      event.target.closest('button,input,label,a,select,textarea,[contenteditable]')||
+      event.pointerType==='touch'&&event.target.closest('.choice-cards')) return;
+  choicePopupDrag={pointer:event.pointerId,x:event.clientX,y:event.clientY,offset:choicePopupOffset};
+  menu.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+root.addEventListener('pointermove',event=>{
+  const menu=event.target.closest('.combat-choice-popup > .combat-choice');
+  if (!menu||choicePopupDrag?.pointer!==event.pointerId) return;
+  const {x,y,offset}=choicePopupDrag;
+  positionCombatChoice(menu,{x:offset.x+event.clientX-x,y:offset.y+event.clientY-y});
+});
+root.addEventListener('lostpointercapture',event=>{
+  if (event.pointerId===choicePopupDrag?.pointer) choicePopupDrag=null;
+});
+
 function battlefield() {
   const readOnly=spectating();
   const maxHand=settings.maxHandSize;
@@ -4077,6 +4109,9 @@ function render(options = {}) {
   paintSharedHovers();
   positionStackTab();
   positionSharedEffect();
+  const combatChoice=root.querySelector('.combat-choice-popup > .combat-choice');
+  if (combatChoice) positionCombatChoice(combatChoice);
+  else choicePopupOffset={x:0,y:0};
   showStackForecast(root.querySelector('[data-stack-forecast]:hover, [data-stack-forecast]:focus-within'));
   paintErrorToast();
   const rewardMotion=pendingRewardMotion;
@@ -4725,6 +4760,28 @@ function renderCardForecast(drag, target) {
 
 const stackPreview={cardForecast:[]};
 const enemyChoicePreview={cardForecast:[]};
+const handBattlePreview={cardForecast:[]};
+
+function showHandBattleForecast(control) {
+  clearCardForecast(handBattlePreview);
+  if (!control?.matches('.hand-card')||root.querySelector('.combat-choice-popup')||selectedCard!==null) return;
+  try {
+    const card=prepareCard(Number(control.dataset.val));
+    if (!card) return;
+    const planning=combatPlanningState();
+    const previews=card.targets.map(target=>forecastCard(planning,{...card,target}));
+    const hero=previews.flatMap(({changes})=>changes).find(change=>change.id==='hero:'+card.hero&&
+      (change.gainOptions||change.tokens.some(token=>token.amount>0)));
+    if (!hero) return;
+    const targets=previews.flatMap(({changes})=>changes.filter(change=>
+      change.target||card.untargeted&&change.id.startsWith('target:')));
+    if (!targets.length) return;
+    handBattlePreview.zone=root.querySelector('[data-card-play-zone]');
+    paintCardForecast(handBattlePreview,{changes:[hero,...targets],maxX:previews[0]?.maxX});
+  } catch {
+    // The card can become unavailable while the pointer is over it.
+  }
+}
 
 function showEnemyChoiceForecast(piece) {
   clearCardForecast(enemyChoicePreview);
@@ -4762,7 +4819,7 @@ root.addEventListener('pointerdown',()=>clearCardForecast(enemyChoicePreview),tr
 
 function showStackForecast(row) {
   clearCardForecast(stackPreview);
-  if (!row||panel||activeDrag||cardSpotlightOpen()) return;
+  if (!row||panel||activeDrag||cardSpotlightOpen()||root.querySelector('.combat-choice-popup')) return;
   const zone=root.querySelector('[data-card-play-zone]');
   if (!zone) return;
   const forecast=JSON.parse(row.dataset.stackForecast);
@@ -4798,9 +4855,12 @@ function showPushDestinations(anchor,moves,color) {
   return overlay;
 }
 
-function forecastToken({id,amount,minAmount,chance}) {
+function forecastToken({id,amount,minAmount,chance},gain=false) {
   const delta=value=>`${value>0?'+':''}${value}`;
-  return `<span class="forecast-token"><img src="${gamePath(tokenArt(id).image)}" alt="">${minAmount===undefined?delta(amount):`${delta(minAmount)}–${delta(amount)}`} ${escape(id)}${chance<1?` (${hitPercent(chance)})`:''}</span>`;
+  const name=escape(gain?id[0].toUpperCase()+id.slice(1):id);
+  const count=minAmount!==undefined?`${gain?minAmount:delta(minAmount)}–${gain?amount:delta(amount)}`:
+    gain?(amount===1?'':amount):delta(amount);
+  return `<span class="forecast-token">${count?count+' ':''}<img src="${gamePath(tokenArt(id).image)}" alt="">${name}${chance<1?` (${hitPercent(chance)})`:''}</span>`;
 }
 
 function paintCardForecast(view,forecast,{target,stack=false,initial=false,color}={}) {
@@ -4815,15 +4875,20 @@ function paintCardForecast(view,forecast,{target,stack=false,initial=false,color
     changes.unshift({id:target,name,target:true,tokens:[]});
   }
   for (const [index,change] of changes.entries()) {
-    const {id,name,damage,chance,healing,tokens,defeated,mayDefeat,defeatChance,transformed,transformChance,push,pushMoves=[]}=change;
+    const {id,name,damage,chance,healing,tokens,gainOptions,defeated,mayDefeat,defeatChance,transformed,transformChance,push,pushMoves=[]}=change;
     const anchor = anchors.get(id);
     if (!anchor) continue;
     const effects = [
       damage!==undefined?`${damageRange(change)} damage${chance<1?` (${hitPercent(chance)})`:''}`:'',healing?`+${healing} HP`:'',
       push?`Push up to ${push}`:'',
       ...pushMoves.map(({to,possible})=>`${possible?'Push option':'Push'} to ${ranges[Math.floor(to/2)]}${id==='target:location'?'':` slot ${to%2+1}`}`),
-      ...tokens.map(forecastToken),
-      defeated?'Defeated':mayDefeat?(defeatChance===undefined?'Defeat depends on Energy':`Defeated (${hitPercent(defeatChance)})`):'',
+      gainOptions?`Gain ${gainOptions.map(token=>forecastToken(token,true)).join(' or ')}`:'',
+      ...tokens.map(token=>{
+        const gain=id.startsWith('hero:')&&token.amount>0&&(token.minAmount??0)>=0;
+        return (gain?'Gain ':'')+forecastToken(token,gain);
+      }),
+      defeated?'Defeated':mayDefeat?(defeatChance===undefined?
+        (forecast.maxX?'Defeat depends on Energy':'May defeat'):`Defeated (${hitPercent(defeatChance)})`):'',
       transformed?`Flips to ${escape(transformed)}${transformChance<1?` (${hitPercent(transformChance)})`:''}`:''
     ].filter(Boolean);
     const detail = index===0 && followUp;
@@ -4877,7 +4942,8 @@ function placeCardForecasts(entries) {
     }
     const fitsBelow = below+height<=innerHeight-gap;
     const fitsAbove = above>=gap;
-    const useAbove = fitsAbove && (!fitsBelow || anchor.top-above-height<below-anchor.bottom);
+    const useAbove = fitsAbove && (!fitsBelow ||
+      !badge.dataset.forecastFor.startsWith('hero:')&&anchor.top-above-height<below-anchor.bottom);
     const top = useAbove ? above : Math.min(below,innerHeight-height-gap);
     Object.assign(badge.style,{left:left+'px',top:top+'px'});
     placed.push({left,right:left+width,top,bottom:top+height});
@@ -4947,6 +5013,7 @@ function holdActivationHover(key) {
 }
 
 function clearCardHover() {
+  clearCardForecast(handBattlePreview);
   clearTimeout(cardHoverTimer);
   releaseHoverCard(cardHoverPreview);
   for (const face of closingCardPreviews) releaseHoverCard(face);
@@ -4960,6 +5027,7 @@ function pointerOnGrownCard() {
 }
 
 function shrinkCardHover() {
+  clearCardForecast(handBattlePreview);
   clearTimeout(cardHoverTimer);
   const face=cardHoverPreview;
   hoverCard=cardHoverPreview=null;
@@ -5337,6 +5405,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
   const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
   liftedCards.set(face,{card,placeholder,style,pose,enemy,rewardPair,clickControl,upgrade,sourceControl:control});
+  showHandBattleForecast(control);
   const revealDetails=()=>{
     if (cardHoverPreview!==face) return;
     if (help) {
@@ -5355,6 +5424,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   } else revealDetails();
 }
 function hoverCardAt(target) {
+  if (root.querySelector('.combat-choice-popup')&&!target.closest('.combat-choice-popup')) return;
   if (target.closest('.virtue-complete,.reward-deck-choosing .art-button:not(.virtue-choice),.pair-returning,[data-map-scroll],.map-hover-preview,.hallway-spend')) return;
   const desktop=desktopCards.matches;
   if (!desktop&&target.closest('.action-stack')) return;
@@ -5942,8 +6012,11 @@ window.addEventListener('resize',()=>{
   if (partyPreview) positionPartyPreview(partyPreview);
   positionStackTab();
   positionSharedEffect();
+  const combatChoice=root.querySelector('.combat-choice-popup > .combat-choice');
+  if (combatChoice) positionCombatChoice(combatChoice);
   placeCardForecasts(stackPreview.cardForecast);
   placeCardForecasts(enemyChoicePreview.cardForecast);
+  placeCardForecasts(handBattlePreview.cardForecast);
   positionErrorToast();
   positionThreatDetail();
 });
@@ -5952,6 +6025,7 @@ root.addEventListener('scroll',event=>{
   positionSharedEffect();
   placeCardForecasts(stackPreview.cardForecast);
   placeCardForecasts(enemyChoicePreview.cardForecast);
+  placeCardForecasts(handBattlePreview.cardForecast);
   positionThreatDetail();
 },true);
 

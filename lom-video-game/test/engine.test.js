@@ -338,6 +338,50 @@ test('a targeted card forecast uses combat modifiers and leaves the live state i
   assert.deepEqual(forecastCard(state,command),conditional);
 });
 
+test('Dragon Blast forecasts the hero’s token choice and the enemy’s damage separately', () => {
+  const state=encounterFixture('thetwins','BGL2',[{id:'adept',mentor:'shifter'}]);
+  const actor=state.combat.heroes[0];
+  actor.infiniteEnergy=true;
+  actor.focus=4;
+  const entry={id:'AD19',key:state.nextKey++};
+  actor.hand.push(entry);
+  const foe=state.combat.enemies[0];
+  foe.tokens={};
+  const command={type:'play',hero:0,key:entry.key,target:foe.id};
+  const preview=()=>forecastCard(state,command);
+  const {changes,check}=preview();
+  assert.equal(check,false);
+  assert.deepEqual(changes.find(change=>change.id==='hero:0').gainOptions,[{id:'focus',amount:1},{id:'mana',amount:1}]);
+  const {minDamage,damage}=changes.find(change=>change.target);
+  assert.deepEqual([minDamage,damage],[3,5]);
+  assert.equal(actor.focus,4);
+  actor.tokens.blind=1;
+  const checked=preview();
+  assert.equal(checked.check,true);
+  const target=checked.changes.find(change=>change.target);
+  assert.deepEqual([target.minDamage,target.damage,target.chance],[0,5,.5]);
+});
+
+test('Dark Phantasm keeps Stealth and still checks for a hit beside a living Shadow', () => {
+  for (const [kind,shadowSlot,hp,protectedStealth] of [
+    ['MA03',1,5,true],['MA03+',4,5,true],['MA03+',5,5,false],['MA03',4,0,false]
+  ]) {
+    const state=encounterFixture('darkphantasm','MAL2');
+    const phantasm=state.combat.enemies.find(enemy=>enemy.kind.startsWith('MA03'));
+    const shadow=state.combat.enemies.find(enemy=>enemy.kind==='MA08');
+    Object.assign(phantasm,{kind,slot:2,tokens:{stealth:1}});
+    Object.assign(shadow,{slot:shadowSlot,hp});
+    state.combat.enemies=[phantasm,shadow];
+    state.main=[{id:'TC04',hit:'Miss'}];
+    state.combat.heroes[0].infiniteEnergy=true;
+    const next=play(state,'strike',{target:phantasm.id});
+    const result=next.combat.enemies.find(enemy=>enemy.id===phantasm.id);
+    assert.equal(result.hp,phantasm.hp);
+    assert.equal(result.tokens.stealth,Number(protectedStealth));
+    assert.equal(next.main.length,0);
+  }
+});
+
 test('Light Ripple chooses damage and Blind separately and includes same-rank Locations', () => {
   for (const [damageLocation,blindLocation,locationSlot] of [[true,true,0],[false,true,0],[false,false,2]]) {
     const state=encounterFixture('hobgoblin','BGL2');
@@ -2009,7 +2053,9 @@ test('canceling a saved pending card restores its Energy, hand position, and eff
   const saved = JSON.parse(JSON.stringify(pending));
   saved.elapsedMs=1234;
   const canceled = dispatch(saved,{type:'cancel-card'});
-  assert.deepEqual(canceled,{...initial,revision:pending.revision+1,elapsedMs:1234});
+  assert.ok(pending.combat.motionSerial>initial.combat.motionSerial);
+  assert.deepEqual(canceled,{...initial,revision:pending.revision+1,elapsedMs:1234,
+    combat:{...initial.combat,motionSerial:pending.combat.motionSerial}});
 });
 
 test('resolved draws and discards cannot be canceled while the next choice is open', () => {

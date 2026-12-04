@@ -3020,13 +3020,14 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   width:max-content; max-width:min(38rem,calc(100vw - 1.2rem)); max-height:min(64dvh,32rem);
   background:var(--panel); text-align:center; padding:.5rem; gap:.45rem;
   border-color:var(--accent); border-radius:8px; box-shadow:0 6px 26px #000b;
+  pointer-events:auto; cursor:grab; touch-action:none; user-select:none;
 }
-.combat-choice-popup > .combat-choice:has(.choice-art) { pointer-events:auto; }
+.combat-choice-popup > .combat-choice:active { cursor:grabbing; }
 .combat-choice-popup h3 { padding:.2rem .45rem; }
 .combat-choice-popup .choice-cards {
   container-type:normal; display:flex; min-height:0; overflow:auto; justify-content:safe center;
   overscroll-behavior:contain; pointer-events:auto; align-items:stretch;
-  padding:.15rem; gap:.42rem;
+  padding:.15rem; gap:.42rem; cursor:auto; touch-action:auto;
 }
 .combat-choice-popup .choice-cards:has(.choice-action):not(:has(.choice-art)) {
   gap:.42rem; flex-wrap:wrap;

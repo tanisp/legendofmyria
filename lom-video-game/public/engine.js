@@ -536,6 +536,8 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
 }
 function take(state,actor,token,consumed=false,performer,deferred) {
   if(!actor?.tokens[token])return false;
+  if (token==='stealth'&&['MA03','MA03+'].includes(actor.kind)&&state.combat.enemies.some(shadow=>
+    shadow.kind==='MA08'&&live(shadow)&&(shadow.slot+1===actor.slot||actor.slot+2===shadow.slot))) return false;
   actor.tokens[token]--;
   if (actor[token+'Origins']) {
     actor[token+'Origins']=statusOrigins(actor,token,actor.tokens[token]+1).slice(0,-1);
@@ -1233,7 +1235,8 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const targetAnchor=index===undefined?'target:'+target.id:'hero:'+index;
     const weapon=flags.card?` with ${cards[flags.card].name}`:'';
     const defenderTokens={};
-    const stealth=take(state,actor,'stealth',false,undefined,defenderTokens);
+    const stealth=Boolean(actor.tokens.stealth);
+    if (stealth) take(state,actor,'stealth',false,undefined,defenderTokens);
     const hit=flags.guaranteed||(!blind&&!stealth)||passesHitCheck(forecastIcon??check?.hit,blind,stealth);
     const markBonus=flags.targetBonuses?.[target.id]??0;
     const blindBonus=actor.tokens.blind?flags.blindBonus??0:0;
@@ -1936,13 +1939,14 @@ export function matchEffectChoice(prompt,{signature,command}) {
 
 export function forecastCard(state, command, answers=[], payment, planChoices=false) {
   const outcomes=[];
+  const gainChoices=new Map();
   const entry=state.combat.heroes[command.hero]?.hand?.find(item=>item.key===command.key);
   const maxX=command.x===undefined&&!payment&&(command.type===undefined||command.type==='play')&&
     cards[entry?.id]?.cost==='X'?maximumX(state.combat.heroes[command.hero]):0;
   // Ordinary pools are small. Debug pools can be huge, and repeated effects cap at 20.
   const costs=maxX>20?[...Array.from({length:21},(_,cost)=>cost),maxX]:
     Array.from({length:maxX+1},(_,cost)=>cost);
-  function simulate(icons,weight,x) {
+  function simulate(icons,weight,x,gainOption) {
     const simulated=structuredClone(withoutReplay(state));
     const forecast={icons,planChoices,checkIndex:0,damage:new Map(),overkill:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),
       possiblePushes:new Map(),activations:[]};
@@ -1950,6 +1954,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     restoreBattleState(simulated);
     const battle=simulated.combat;
     battle.queue ??= [];
+    let chosenGain;
     try {
       if (command.type==='choose-effect') effects.choose(simulated,command.option);
       else {
@@ -1961,11 +1966,27 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         if (!chosen) break;
         effects.choose(simulated,chosen.options??chosen.option);
       }
+      const prompt=battle.prompt;
+      const context=prompt&&battle.contexts[prompt.context];
+      const seat=context?.ally??context?.hero;
+      const gains=prompt?.choices.map(([,step,...rest])=>
+        !rest.length&&step?.[0]==='gain'&&Number.isFinite(step[2])&&step[2]>0&&!step[3]?step:null);
+      if (!planChoices&&!maxX&&seat!=null&&gains?.length>1&&gains.every(Boolean)&&(gainOption!==undefined||!icons.length)) {
+        const actor=battle.heroes[seat];
+        if (gainOption===undefined) {
+          gainChoices.set(seat,gains.map(([,id,amount])=>({id,amount})));
+          gains.forEach((_,option)=>simulate(icons,weight,x,option));
+          return;
+        }
+        const [,id]=gains[gainOption];
+        chosenGain={seat,id,count:actor[id]??actor.tokens[id]??0};
+        effects.choose(simulated,gainOption);
+      }
     } catch (error) {
       if (error!==forecastBoundary) throw error;
     }
     if (forecast.nextCheck) {
-      for (const [icon,chance] of forecast.nextCheck) simulate([...icons,icon],weight*chance,x);
+      for (const [icon,chance] of forecast.nextCheck) simulate([...icons,icon],weight*chance,x,gainOption);
       return;
     }
     const steps=pendingPushSteps(simulated.combat?.prompt);
@@ -1994,19 +2015,21 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         }
       }
     }
-    outcomes.push({simulated,forecast,weight,x,optionalGains});
+    outcomes.push({simulated,forecast,weight,x,optionalGains,gainOption,chosenGain});
   }
   for (const x of costs) simulate([],1,x);
 
   const changes=[];
-  function compare(id,name,before,oldHP,target,read) {
-    const results=outcomes.map(({simulated,forecast,weight,x,optionalGains})=>{
+  function compare(id,name,before,oldHP,target,read,seat) {
+    const gainOptions=gainChoices.get(seat);
+    const results=outcomes.map(({simulated,forecast,weight,x,optionalGains,gainOption,chosenGain})=>{
       const {actor,damageTarget}=read(simulated);
       const lostHP=forecast.damage.get(damageTarget);
       const damage=lostHP===undefined?undefined:lostHP+(forecast.overkill.get(damageTarget)??0);
       const transformed=actor.kind!==before.kind?foeName(simulated,actor):undefined;
       return {
-        actor,damage,weight,x,transformed,optional:optionalGains.get(actor),hit:forecast.hits.get(damageTarget),
+        actor,damage,weight,x,gainOption,chosenGain:chosenGain?.seat===seat?chosenGain:null,
+        transformed,optional:optionalGains.get(actor),hit:forecast.hits.get(damageTarget),
         healing:transformed?0:Math.max(0,damageTarget.hp-oldHP+(lostHP??0)),
         defeated:oldHP>0&&damageTarget.hp===0,
         push:forecast.pushes.get(actor)??0,
@@ -2014,14 +2037,18 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         possiblePushes:forecast.possiblePushes.get(actor)??[]
       };
     });
-    const oddsByCost=predicate=>costs.map(x=>Number(results.reduce((sum,result)=>
-      sum+(result.x===x&&predicate(result)?result.weight:0),0).toFixed(10)));
+    const groups=costs.flatMap(x=>[...new Set(results.filter(result=>result.x===x).map(result=>result.gainOption))]
+      .map(option=>results.filter(result=>result.x===x&&result.gainOption===option)));
+    const odds=(group,predicate)=>Number(group.reduce((sum,result)=>sum+(predicate(result)?result.weight:0),0).toFixed(10));
+    const oddsByCost=predicate=>groups.map(group=>odds(group,predicate));
     const oneChance=values=>values.every(value=>value===values[0])?values[0]:undefined;
     const tokenIds=new Set(results.flatMap(({actor,optional})=>[...Object.keys(actor.tokens),...Object.keys(optional??{})]).concat(Object.keys(before.tokens),'focus','mana'));
     const tokens=[...tokenIds].flatMap(id=>{
       const count=actor=>actor[id]??actor.tokens[id]??0;
-      const deltas=results.flatMap(({actor,optional})=>{
-        const delta=count(actor)-count(before);
+      const difference=({actor,chosenGain})=>(chosenGain?.id===id?chosenGain.count:count(actor))-count(before);
+      const deltas=results.flatMap(result=>{
+        const {optional}=result;
+        const delta=difference(result);
         return optional?.[id]>0?[delta,delta+optional[id]]:[delta];
       });
       const amounts=[Math.min(...deltas),Math.max(...deltas)];
@@ -2032,17 +2059,14 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         return [{id,minAmount:amounts[0],amount:amounts[1],...(chance<1?{chance}:{})}];
       }
       return amounts.filter(amount=>amount!==0).map(amount=>({id,amount,conditional:true,
-        chance:oneChance(oddsByCost(({actor})=>count(actor)-count(before)===amount))}));
+        chance:oneChance(oddsByCost(result=>difference(result)===amount))}));
     });
     const attacks=results.some(result=>result.hit!==undefined);
     const damage=attacks||results.some(result=>result.damage!==undefined)
       ?Math.max(...results.map(result=>result.damage??0)):undefined;
     const minDamage=damage===undefined?undefined:Math.min(...results.map(result=>result.damage??0));
-    const hitOdds=attacks?costs.flatMap(x=>{
-      const resultsForCost=results.filter(result=>result.x===x);
-      if (!resultsForCost.some(result=>result.hit!==undefined)) return [];
-      return [Number(resultsForCost.reduce((sum,result)=>sum+(result.hit?result.weight:0),0).toFixed(10))];
-    }):[];
+    const hitOdds=attacks?groups.filter(group=>group.some(result=>result.hit!==undefined))
+      .map(group=>odds(group,result=>result.hit)):[];
     const chance=hitOdds.length&&hitOdds.every(odds=>odds===hitOdds[0])?hitOdds[0]:undefined;
     const healing=Math.max(...results.map(result=>result.healing));
     const push=Math.max(...results.map(result=>result.push));
@@ -2058,10 +2082,10 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     const defeatChance=mayDefeat?oneChance(oddsByCost(result=>result.defeated)):undefined;
     const transformed=results.find(result=>result.transformed)?.transformed;
     const transformChance=transformed?oneChance(oddsByCost(result=>result.transformed===transformed)):undefined;
-    if (damage!==undefined||healing||tokens.length||defeated||mayDefeat||transformed||push||pushMoves.length) {
+    if (damage!==undefined||healing||tokens.length||gainOptions||defeated||mayDefeat||transformed||push||pushMoves.length) {
       changes.push({id,name,damage,minDamage,chance,healing,tokens,defeated,mayDefeat,target,transformed,push,
         ...(defeatChance===undefined?{}:{defeatChance}),...(transformChance===undefined||transformChance===1?{}:{transformChance}),
-        ...(pushMoves.length?{pushMoves}:{})});
+        ...(pushMoves.length?{pushMoves}:{}),...(gainOptions?{gainOptions}:{})});
     }
   }
   for (const foe of [...state.combat.enemies,state.combat.location]) {
@@ -2071,7 +2095,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     });
   }
   state.party.forEach((hero,index)=>compare('hero:'+index,heroes[hero.id].name,state.combat.heroes[index],hero.hp,false,
-    simulated=>({actor:simulated.combat.heroes[index],damageTarget:simulated.party[index]})));
+    simulated=>({actor:simulated.combat.heroes[index],damageTarget:simulated.party[index]}),index));
   changes.sort((a,b)=>Number(b.target)-Number(a.target));
   const {forecast,simulated}=outcomes[0];
   const prompt=simulated.combat.prompt;
@@ -2079,7 +2103,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const preselectable=signature&&!pendingPushSteps(prompt).length&&outcomes.every(outcome=>!outcome.forecast.followUp&&
     effectChoiceSignature(outcome.simulated.combat?.prompt)===signature)?signature:null;
   const followUp=maxX?`Spend 0–${maxX} Energy`:forecast.followUp??enemyPromptLabel(simulated);
-  return {changes,check:outcomes.length>costs.length,followUp,...(maxX?{maxX}:{}),
+  return {changes,check:outcomes.some(outcome=>outcome.forecast.icons.length),followUp,...(maxX?{maxX}:{}),
     source:forecast.source??prompt?.source,activations:forecast.activations,preselectable};
 }
 
@@ -2121,6 +2145,8 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     require(previous.phase==='combat'&&previous.combat.prompt?.cancelable&&previous.cardCheckpoint,'No unfinished card action to cancel.');
     const restored=structuredClone(previous.cardCheckpoint);
     restoreBattleState(restored);
+    // Discard the canceled action's events without rewinding the combat animation clock.
+    restored.combat.motionSerial=previous.combat.motionSerial;
     restored.revision=previous.revision+1;
     restored.elapsedMs=elapsedMs??previous.elapsedMs;
     trackPhaseTiming(previous,restored);
