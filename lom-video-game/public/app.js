@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.98';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.99';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -16,7 +16,7 @@ import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.80';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.47';
-import { point,heroRank,enemySlot,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
+import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.47';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
@@ -2477,9 +2477,15 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect,hallwaySpend) {
     <img class="intention-pile" src="${gamePath('/assets/back/intention')}" alt="" draggable="false">
     ${undealt===undefined?'':`<span class="intention-count" aria-hidden="true">${undealt}</span>`}
   </div>`;
+  const trapTargets=[...boardOptions.ranks??[]].map(([rank,{index}])=>{
+    const slot=enemySlot(rank*2,2);
+    const {top}=enemyRank(rank);
+    return `<button type="button" class="board-piece piece-targetable trap-rank-target" data-act="effect" data-val="${index}"
+      style="${point({...slot,top,height:slot.top+slot.height-top})}" aria-label="Trap ${ranges[rank]} rank"><span>${ranges[rank]}</span></button>`;
+  }).join('');
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
-    heroPieces(battle,boardOptions.heroes,resolvingEffect)+foes+sceneLocation+pile+trappedRanks(battle));
+    heroPieces(battle,boardOptions.heroes,resolvingEffect)+foes+sceneLocation+pile+trappedRanks(battle)+trapTargets);
 }
 
 const visiblePileCards=entries=>heldCurseCards.size?entries.filter(entry=>entry.id!=='curse'||!heldCurseCards.has(entry.key)):entries;
@@ -2598,12 +2604,13 @@ function handEffectOptions(battle) {
   return options;
 }
 function boardEffectOptions(battle) {
-  const result = {heroes:new Map(),enemies:new Map(), pushes:new Map()};
+  const result = {heroes:new Map(),enemies:new Map(),ranks:new Map(),pushes:new Map()};
   const placed = new Set(battle.enemies.filter(enemy=>enemy.hp!==0).map(enemy=>enemy.id));
   if (battle.location.hp!==0) placed.add('location');
   const addTarget = (map,key,index) => map.set(key,map.has(key)?null:{index});
   battle.prompt?.choices.forEach(([, first,...rest],index)=>{
     const [op,a,b] = first??[];
+    if (op==='set-trap'&&Number.isInteger(b)&&ranges[b]) addTarget(result.ranks,b,index);
     if (op==='do-push'&&placed.has(a)) {
       const push=result.pushes.get(a)??{done:battle.prompt.choices.findIndex(([,step])=>!step),directions:[]};
       if (canPushEnemy(state,a,b)) push.directions.push({direction:b,index});
@@ -2650,7 +2657,8 @@ function choiceQuestion(label) {
 }
 
 function choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt) {
-  const direct = new Set([...handOptions.values(),...boardOptions.heroes.values(),...boardOptions.enemies.values()].map(option=>option.index));
+  const direct = new Set([...handOptions.values(),...boardOptions.heroes.values(),...boardOptions.enemies.values(),
+    ...boardOptions.ranks.values()].map(option=>option.index));
   const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
   const {choices,label:question}=battle.prompt;
   const pileReturn=choices.some(([,step])=>step?.[0]==='take-from'&&step[1]!=='hand');
@@ -2856,8 +2864,9 @@ function battlefield() {
   const {floating,available}=shownEnergy(handIndex,actor);
   const energyLabel=energyMeterLabel(floating,available);
   const energyMeter = `<img class="energy-gem" src="./art/reference/Combat_Energy_Gem.png" alt=""><span class="energy-value">${floating}/${available}</span>`;
+  const choosingTrapRank=boardOptions.ranks.size>0&&boardOptions.ranks.size===battle.prompt?.choices.length;
   const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
-    battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
+    battle.prompt&&!boardOptions.pushes.size&&!choosingTrapRank&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
   const energyStrip=showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
         ${energy.map(({entry:source,index,spent},position) => {
           const relic = relics[source.id];
@@ -2944,6 +2953,8 @@ function battlefield() {
       </div>
       ${definition && targets[0]!==null && !cardPlayBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
         ${button('Cancel','cancel')}</div>` : ''}
+      ${choosingTrapRank?`<div class="target-bar"><span role="status">${choiceSourceMarkup(battle)}${escape(battle.prompt.label)}</span>
+        ${canCancelCard()?button('Cancel','cancel'):''}</div>`:''}
       <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${hideSpent&&!focusPlay?'data-pack-spent':''} ${settings.inPlayBeforeEnergy?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
         <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${actor.hand.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;

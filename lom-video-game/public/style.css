@@ -1384,6 +1384,15 @@ body:has(.combat-viewport) { overflow:hidden; }
   content:''; position:absolute; inset:0; z-index:5; pointer-events:none;
   border:2px solid var(--accent); border-radius:4px; box-shadow:0 0 8px var(--accent);
 }
+.board-piece.trap-rank-target {
+  z-index:6; display:grid; place-items:end center; padding:.3rem;
+  color:#fff; background:#1812202e; border-radius:6px;
+}
+.trap-rank-target:is(:hover,:focus-visible) { background:#eac37438; }
+.trap-rank-target > span {
+  padding:.16rem .42rem; border-radius:4px; background:#21172ee8;
+  font-size:clamp(.65rem,1.5cqw,.95rem); font-weight:750;
+}
 .board-drop-legal::after { border-style:dashed; }
 .board-forecast-target::after { border:2px solid var(--forecast-color,var(--accent-light)); box-shadow:0 0 10px var(--forecast-color,var(--accent)); }
 .stack-target-forecast { border-color:var(--forecast-color,var(--accent-light)); }

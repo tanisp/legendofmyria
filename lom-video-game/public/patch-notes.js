@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.99', kind:'minor', tags:['ux'], notes:[
+    'Choose a trap’s rank directly on the battlefield, including empty ranks.'
+  ]},
   {version:'Beta v23.98', kind:'minor', tags:['visual','ux'], notes:[
     'Effect previews name the cards and Energy that trigger, and those cards grow and glow while targeting.'
   ]},
