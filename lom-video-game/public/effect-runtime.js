@@ -774,7 +774,7 @@ export function createEffects(api) {
         if (spentBonus) tokenBonuses.push([specification.spend[0],spentBonus]);
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
           card:context.card,playKey:context.stagedTrigger?.key??context.key,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,
-          targetBonuses:specification.targetBonuses,tokenBonuses,attackerTokens});
+          group:context.stagedTrigger?.key??id,targetBonuses:specification.targetBonuses,tokenBonuses,attackerTokens});
         const effects=[];
         for(const result of results) {
           if(result.hit&&specification.paid&&specification.markDamage) effects.push(['adjacent-damage',specification.markDamage]);

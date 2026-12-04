@@ -544,7 +544,7 @@ export function stopCombatMotion() {
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onBoardTokens,
-  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onHandArrival,onHandDraw,onDiscardTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatWon=false,finisherSeat=0,hoverGrowth=160}={}) {
+  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onHandArrival,onHandDraw,onDiscardTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,finisherSeat=0,hoverGrowth=160}={}) {
   ensureCombatLayer();
   const now=performance.now();
   let delay=rewardDeal?minimumDelay:Math.max(minimumDelay,(timelineEndAt-now)/motionScale);
@@ -1239,23 +1239,30 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const finalDeaths=combatWon?new Set(batch.filter(event=>event.mode==='death').map(event=>event.from)):new Set();
   const finalHit=batch.findLast(event=>event.mode==='hp'&&event.art[0]?.finisher&&finalDeaths.has(event.from));
   const finalDeath=finalHit&&batch.findLast(event=>event.mode==='death'&&event.from===finalHit.from);
-  let finalSword;
-  if (finalHit?.art[0].hit) {
+  const finalGroup=finalHit?.art[0].group;
+  const finishingModes=new Set(['check','sword-attack','dragon-breath','hp']);
+  const finishingEvents=finalGroup===undefined?[]:batch.slice(0,batch.indexOf(finalHit)+1)
+    .filter(event=>finishingModes.has(event.mode)&&event.art[0]?.group===finalGroup);
+  if (!finishingEvents.length&&finalHit?.art[0].hit) {
     for (let i=batch.indexOf(finalHit)-1;i>=0;i--) {
       const event=batch[i];
       if (event.mode==='sword-attack'&&event.art[0]?.anchors?.includes(finalHit.from)) {
-        finalSword=event;
+        finishingEvents.push(event);
         break;
       }
       if ((event.mode==='hp'&&event.from===finalHit.from)||event.mode==='turn-banner') break;
     }
   }
-  const swordPace=finishingPace(1,.55);
-  const hitPace=finishingPace(finalSword ? .55 : 1,.25);
-  let finisherScene;
+  if (finalHit&&!finishingEvents.includes(finalHit)) finishingEvents.push(finalHit);
+  const finalSword=finishingEvents.find(event=>event.mode==='sword-attack'||event.mode==='dragon-breath');
+  const beats=finishingEvents.filter(event=>event.mode!=='check');
+  const finisherPaces=new Map(beats.map((event,index)=>[event,
+    finishingPace(1-.75*index/beats.length,1-.75*(index+1)/beats.length)]));
+  let finisherScene,finisherAt;
   function beginFinisher() {
     if (finisherScene) return;
     delay=Math.max(delay,endsAt);
+    finisherAt=delay;
     const hero=finalSword?.from??`hero:${finalHit.art[0].finisher.seat??finisherSeat}`;
     const position=boardPosition(hero)??captureCombatAnchors([{from:hero,art:[]}]).get(hero);
     const scene=document.createElement('div');
@@ -1343,6 +1350,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       endsAt=Math.max(endsAt,delay);
       gainEnds.clear();
     }
+    if (event===finishingEvents[0]) beginFinisher();
+    if (finishingEvents.includes(event)) delay=Math.max(delay,endsAt);
     if (mode==='return-intention') continue;
     if (mode==='turn-banner') {
       finishEnemyFocus();
@@ -1357,6 +1366,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       title.textContent=`${team==='hero'?'Hero':'Enemy'} Turn ${round}`;
       banner.append(title);
       layer.append(banner);
+      promoteSpotlight(banner,delay);
       const duration=1640;
       const animation=animateMotion(banner,[{opacity:0},{opacity:1,offset:.17},{opacity:1,offset:.81},{opacity:0}],
         {duration,delay,fill:'both',easing:'ease-in-out'});
@@ -1528,14 +1538,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (mode==='sword-attack'||mode==='dragon-breath') {
       const origin=effectPosition(from);
       if (!origin) continue;
-      const pace=event===finalSword?swordPace:null;
-      if (pace) beginFinisher();
-      const breath=mode==='dragon-breath',duration=breath?530:320*(pace?.stretch??1);
+      const pace=finisherPaces.get(event);
+      const breath=mode==='dragon-breath',duration=(breath?530:320)*(pace?.stretch??1);
       projectileImpact={at:delay+duration,targets:new Set(token.anchors),breath};
       for (const target of token.anchors) {
         const position=effectPosition(target);
-        if (position) attackProjectile(origin.point,position.point,breath,delay,duration,token.attackValues?.[target],
-          target===finalHit?.from?pace:null);
+        if (position) attackProjectile(origin.point,position.point,breath,delay,duration,token.attackValues?.[target],pace);
       }
       delay+=duration;
       endsAt=Math.max(endsAt,delay);
@@ -1739,10 +1747,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const {left,top,width,height}=(boardPosition(from)??start).box;
       const scene=document.createElement('div');
       scene.className='combat-board-cell motion-death-overlay';
-      if (cinematic) scene.classList.add('motion-finisher-focus');
+      if (cinematic) {
+        scene.classList.add('motion-finisher-focus');
+        animateBoard(scene,[{zIndex:0},{zIndex:5}],{duration:1,delay:finisherAt,fill:'backwards'});
+      }
       scene.inert=true;
       scene.style.width=(board?.clientWidth??innerWidth)+'px';
       sprite.removeAttribute('data-event-anchor');
+      sprite.dataset.deathAnchor=from;
       sprite.classList.remove('motion-arriving','motion-flipping');
       sprite.classList.add('motion-death-piece');
       Object.assign(sprite.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px',visibility:'visible'});
@@ -1775,12 +1787,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const value=endingAnchor?.querySelector(healthValueSelector);
       const change=art[0];
       if (!change) continue;
-      const pace=event===finalHit?hitPace:null;
-      if (pace&&!finisherScene) beginFinisher();
+      const pace=finisherPaces.get(event);
       const healing=Math.max(0,change.hp-change.previous);
       const statusHit=change.damageParts?.some(({type})=>type==='bleed'||type==='poison');
       let hitDelay=healing||statusHit?Math.max(delay,hpEndAt.get(from)??0):arrivalFor(from)??delay;
-      const rapidSequence=!healing&&!statusHit&&!serialEnemy&&hitCounts.get(from)>1;
+      const rapidSequence=!pace&&!healing&&!statusHit&&!serialEnemy&&hitCounts.get(from)>1;
       const damage=change.amount??Math.max(0,change.previous-change.hp);
       const large=change.hit||damage>0||healing>0;
       const baseDuration=healing?680:rapidSequence?rapidHitDuration:large?560:360;
@@ -1870,6 +1881,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       layer.append(focus);
       enemyFocus={element:focus,from,action,start:delay,length:260};
       delay+=140;
+    } else if (mode==='cleanup-intention'&&start?.element) {
+      const duration=260;
+      animateBoard(start.element,[{visibility:'hidden'},{visibility:'hidden'}],{duration:1,delay,fill:'forwards'});
+      animate(art[0],[frame(a,'scale(1)',1,0),frame(b,'scale(.34)',0,1)],duration,delay,'card',
+        start.box.width,null,start.box.height,'forwards');
+      endsAt=Math.max(endsAt,delay+duration);
     } else if (mode==='cleanup-hand'||mode==='cleanup-played'||mode==='hand-to-pile') {
       const duration=390, marked=mode==='hand-to-pile'?190:0;
       const count=event.cardCount??art.length;
@@ -1886,6 +1903,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const origin=position?.point??(pile?[pile.left+pile.width/2,pile.top+pile.height/2]:a);
         if (position?.preservePose) held.find(card=>card.dataset.heldSlot===slot)?.remove();
         else cleanupAt.set(slot,at);
+        if (combatEnding&&position?.element.isConnected) {
+          animateBoard(position.element,[{visibility:'hidden'},{visibility:'hidden'}],{duration:1,delay:at,fill:'forwards'});
+        }
         animate(item,[frame(origin,'scale(1)',1,0),
           ...(marked?[frame(origin,'scale(1)',1,marked/(marked+duration))]:[]),
           frame(b,'scale(.25)',0,1)],marked+duration,at,'cleanup-card',
@@ -2330,7 +2350,7 @@ export async function playCombatVictory(root,reveal,{deaths,final}) {
     const original=root.querySelector('.combat-board-cell');
     const cover=document.createElement('div');
     cover.className='motion-victory-curtain';
-    const timing={duration:920,easing:'cubic-bezier(.45,0,.72,.62)',fill:'both'};
+    const timing={duration:920,easing:'cubic-bezier(.48,0,.78,.36)',fill:'both'};
     if (board) {
       const {container,box}=board;
       container.classList.add('motion-victory-board');

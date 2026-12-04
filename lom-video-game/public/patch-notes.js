@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.91', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Lethal Bleed and Poison ticks and multi-hit attacks share one cinematic slowdown while each hit shows its own HP change.',
+    'Turn banners stay above spotlights, and token changes follow their combat cues.',
+    'Enemy-turn combat endings complete cleanup before the accelerating victory sweep.',
+    'The max Focus and Mana tracker glows are tighter around their icons.'
+  ]},
   {version:'Beta v23.90', kind:'minor', tags:['visual','ux'], notes:[
     'Damage trackers remain visible while cards resolve during the Hero Turn.'
   ]},

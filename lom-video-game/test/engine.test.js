@@ -1127,7 +1127,9 @@ test('one Adventure Log entry combines a card’s damage, HP change, tokens and 
   assert.equal(entries.length,1);
   assert.match(entries[0],/played Impale.*for 2 damage.*23 → 21 HP.*gained 1 bleed.*0 → 1.*Chose/s);
   const motion=played.combat.motionEvents.findLast(event=>event.mode==='hp');
-  assert.deepEqual(motion.art[0],{previous:23,hp:21,label:'−2 HP',hit:true,amount:2});
+  const {group,...damage}=motion.art[0];
+  assert.ok(group);
+  assert.deepEqual(damage,{previous:23,hp:21,label:'−2 HP',hit:true,amount:2});
 });
 
 test('draft picks transfer and replace within a row, then cleanup discards the temporary board', () => {
@@ -3199,9 +3201,43 @@ test('Bleed ticks before Poison and each updates HP separately',()=>{
     const changes=next.combat.motionEvents.filter(event=>event.mode==='hp'&&event.from===`target:${target.id}`)
       .map(event=>event.art[0]);
     assert.ok(changes.every(change=>!change.hit&&change.damageParts.length===1));
+    assert.equal(new Set(changes.map(change=>change.group)).size,1);
+    assert.ok(changes[0].group);
     assert.deepEqual(changes.map(change=>[change.previous,change.hp,change.damageParts[0].type,change.damageParts[0].amount]),expected);
     assert.equal(next.combat.enemies.find(foe=>foe.id===target.id).hp,expected.at(-1)[1]);
   }
+});
+
+test('the winning Cross Cuts groups both strikes for the final-hit presentation',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const [target,...otherEnemies]=state.combat.enemies;
+  Object.assign(target,{slot:0,hp:2,tokens:{}});
+  for (const foe of otherEnemies) Object.assign(foe,{dead:true,hp:0});
+  const result=play(state,'RV17',{target:target.id});
+  const sequence=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial&&['sword-attack','hp'].includes(event.mode));
+  assert.deepEqual(sequence.map(event=>event.mode),['sword-attack','hp','sword-attack','hp']);
+  assert.ok(sequence[0].art[0].group);
+  assert.ok(sequence.every(event=>event.art[0].group===sequence[0].art[0].group));
+  assert.equal(sequence.at(-1).art[0].hp,0);
+});
+
+test('enemy-turn victory resolves damage reactions and clears expired cards before combat ends',()=>{
+  const state=encounterFixture('thetwins','CRL3',[{id:'adept',mentor:'spellslinger',rank:0}]);
+  const [target,...otherEnemies]=state.combat.enemies;
+  Object.assign(target,{hp:1,tokens:{},intentions:[0]});
+  for (const foe of otherEnemies) Object.assign(foe,{dead:true,hp:0});
+  const actor=state.combat.heroes[0];
+  actor.mana=2;
+  const key=state.nextKey++;
+  actor.played=[{id:'CW07',key}];
+  const result=resolveChoices(dispatch(state,{type:'end'}));
+  const sequence=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
+  const healing=sequence.findIndex(event=>event.mode==='hp'&&event.from==='hero:0'&&event.art[0].hp>event.art[0].previous);
+  const death=sequence.findIndex(event=>event.mode==='death'&&event.from===`target:${target.id}`);
+  const cleanup=sequence.findIndex(event=>event.mode==='cleanup-played'&&event.art.some(card=>card.key===key));
+  assert.ok(healing>=0&&healing<death&&death<cleanup);
+  assert.equal(sequence[cleanup].to,'loss:0');
+  assert.deepEqual(sequence.filter(event=>event.mode==='turn-banner').map(event=>event.art[0].team),['enemy']);
 });
 
 test('a hero exhausted by Bleed does not take a follow-up Poison hit',()=>{

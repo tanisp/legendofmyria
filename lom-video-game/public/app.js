@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.90';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.91';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.90';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.91';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.88';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.91';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -421,7 +421,6 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
       return;
     }
     const shell=root.querySelector(`[data-event-anchor="${CSS.escape(anchor)}"]`);
-    const mat=hero?shell?.querySelector('.hero-mat'):location?shell:shell?.querySelector('.board-enemy-hud');
     const battle=state.combat;
     const actor=hero?battle?.heroes[Number(anchor.slice(5))]:location?battle?.location:battle?.enemies.find(enemy=>`target:${enemy.id}`===anchor);
     if (hero) {
@@ -435,22 +434,27 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
         tracker.title=tokenHelp(id,trackers[id]);
       }
     }
-    if (!mat||!changesBoard) return;
-    const previous=mat.querySelector(':scope > .mat-tokens');
-    const fallback=actor?null:Object.fromEntries(
-      Array.from(previous?.querySelectorAll('.token')??[],token=>{
-        const [name,count]=token.getAttribute('aria-label').split(' ');
-        return [name,Number(count)];
-      })
-    );
-    const markup=boardTokens(presentedBoardTokens(anchor,actor??{tokens:{...fallback,...resolved}}),location);
-    previous?.remove();
-    if (markup) mat.insertAdjacentHTML('beforeend',markup);
-    if (hoverCard?.closest('[data-event-anchor]')===shell) {
-      const preview=cardHoverPreview?.querySelector('.hover-card-art');
-      const previewMat=preview?.querySelector('.board-enemy-hud')??preview;
-      previewMat?.querySelector('.mat-tokens')?.remove();
-      if (markup) previewMat?.insertAdjacentHTML('beforeend',markup);
+    if (!changesBoard) return;
+    const death=document.querySelector(`.motion-death-piece[data-death-anchor="${CSS.escape(anchor)}"]`);
+    for (const target of [shell,death]) {
+      const mat=hero?target?.querySelector('.hero-mat'):location?target:target?.querySelector('.board-enemy-hud');
+      if (!mat) continue;
+      const previous=mat.querySelector(':scope > .mat-tokens');
+      const fallback=actor?null:Object.fromEntries(
+        Array.from(previous?.querySelectorAll('.token')??[],token=>{
+          const [name,count]=token.getAttribute('aria-label').split(' ');
+          return [name,Number(count)];
+        })
+      );
+      const markup=boardTokens(presentedBoardTokens(anchor,actor??{tokens:{...fallback,...resolved}}),location);
+      previous?.remove();
+      if (markup) mat.insertAdjacentHTML('beforeend',markup);
+      if (target===shell&&hoverCard?.closest('[data-event-anchor]')===shell) {
+        const preview=cardHoverPreview?.querySelector('.hover-card-art');
+        const previewMat=preview?.querySelector('.board-enemy-hud')??preview;
+        previewMat?.querySelector('.mat-tokens')?.remove();
+        if (markup) previewMat?.insertAdjacentHTML('beforeend',markup);
+      }
     }
   };
   const step={before};
@@ -3775,7 +3779,7 @@ function render(options = {}) {
       pendingCombatMotion=null;
       deaths=events.filter(event=>event.mode==='death'&&event.from?.startsWith('target:enemy-'));
       playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn,undefined,undefined,stageBoardTokens,
-        {flipPiece,combatWon:state.phase!=='defeat',finisherSeat:activeHero,hoverGrowth:settings.hoverGrowth});
+        {flipPiece,combatEnding:true,combatWon:state.phase!=='defeat',finisherSeat:activeHero,hoverGrowth:settings.hoverGrowth});
     }
     const reveal=()=>{
       if (resultTransition!==transition) return;
