@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.4';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.23';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.30';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.30';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.29';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.30';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -220,6 +220,7 @@ let hiddenEnergyPoses = new Map();
 let hiddenEnergyAnchors = new Map();
 let redStripHold=null;
 let combatLayoutHold=null;
+let spentReflow=null;
 const heldBoardTokens=new Map();
 const heldCurseCards=new Map();
 const discardTransfers=new Map();
@@ -1429,10 +1430,11 @@ function resourceFace(item,identity,{spent,activation,bottomAction,condition,tri
   const actionLabel=bottomAction?.action==='downgrade'
     ? '<span class="downgrade-label">Downgrade</span><span class="downgrade-symbol" aria-hidden="true">↓</span>'
     : bottomAction?.label;
+  const glow=condition||triggerReady?'card-glow-ready':activation?.type==='enhancement'?'card-glow-playable':'';
   return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction&&!bottomAction.disabled?'spent-action-ready':''} ${condition?'condition-ready':''} ${triggerReady?'trigger-ready':''}" data-resource-card="${identity}"
     ${heroicFace?`data-heroic-face="${heroicFace}"`:''}
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
-    ${button(artImage(item,condition||triggerReady?'card-glow-ready':''),'card-face',{
+    ${button(artImage(item,glow),'card-face',{
       value:item.image,css:'art-button resource-inspect',
       label:item.name+(triggerReady?' · Effect pending':bottomAction?.action==='downgrade'?' · Can downgrade':spent?' · Spent':condition?' · Condition met':''),
       keyshortcuts:activation?'A':undefined
@@ -1488,11 +1490,10 @@ function resourceStrip(zone,label,size,contents) {
     style="${combatStripStyle(size)}"><span class="combat-strip-separator" data-combat-divider="${zone}" aria-hidden="true"></span>${contents}</section>`;
 }
 
-const spentLayoutSelector='.hand [data-motion-slot], [data-combat-divider]';
 const combatLayoutSelector='.combat-cards [data-motion-slot], [data-combat-divider]';
 const spentLayoutKey=node=>node.dataset.motionSlot??node.dataset.combatDivider;
-function animateSpentLayout(before,{selector=spentLayoutSelector,duration=260,delay=0}={}) {
-  for (const node of root.querySelectorAll(selector)) {
+function animateCombatLayout(before,{duration=260,delay=0}={}) {
+  for (const node of root.querySelectorAll(combatLayoutSelector)) {
     if (node.querySelector('.motion-resource-covered')) continue;
     const old=before.get(spentLayoutKey(node));
     const box=node.getBoundingClientRect();
@@ -1616,6 +1617,14 @@ function presentEvents(previous, reset=false) {
       const previousTurn=sameBoard&&unseen.some(event=>event.mode==='turn-banner')
         ?{round:before.round,enemyTurn:before.enemyTurn}:null;
       const anchors=captureCombatAnchors(unseen);
+      if (committedCardPose) {
+        const {slot,box}=committedCardPose;
+        const anchor=anchors.get(slot);
+        if (anchor?.element) {
+          Object.assign(anchor,{box,point:[box.left+box.width/2,box.top+box.height/2],preservePose:true});
+          if (anchor.resourceCard) Object.assign(anchor.resourceCard,{width:box.width,height:box.height});
+        }
+      }
       if (sameBoard) for (const {mode,from} of unseen) {
         if (mode==='energy-gain'&&!anchors.get(from)?.resourceCard&&hiddenEnergyAnchors.has(from)) {
           anchors.set(from,hiddenEnergyAnchors.get(from));
@@ -2267,6 +2276,7 @@ function sharedDeckGallery() {
 }
 let handSelectionContext=null;
 let submittingHandSelection=false;
+let committedCardPose=null;
 const handSelections=new Set();
 function syncHandSelection(prompt) {
   const key=prompt?.handCount?JSON.stringify([state.combat.planId,prompt.context,prompt.label,prompt.choices]):null;
@@ -2276,9 +2286,26 @@ function syncHandSelection(prompt) {
   }
   handSelectionContext=key;
 }
-function selectHandOption(index) {
+function playWithCardPose(resolve,control,draggedBox) {
+  const art=liftedCards.get(cardHoverPreview);
+  const box=draggedBox??(art?.clickControl===control?art.card.getBoundingClientRect():null);
+  const slot=control?.closest('[data-motion-slot]')?.dataset.motionSlot;
+  if (!slot||!box?.width||!box.height) return resolve();
+  const pose={slot,box};
+  committedCardPose=pose;
+  const clear=()=>{ if (committedCardPose===pose) committedCardPose=null; };
+  try {
+    const pending=resolve();
+    if (pending) return pending.finally(clear);
+    clear();
+  } catch (problem) {
+    clear();
+    throw problem;
+  }
+}
+function selectHandOption(index,control,draggedBox) {
   const prompt=localEndChoice?.prompt??state.combat.prompt;
-  if (!prompt.handCount) return apply({type:'choose-effect',option:index});
+  if (!prompt.handCount) return playWithCardPose(()=>apply({type:'choose-effect',option:index}),control,draggedBox);
   if (submittingHandSelection) return;
   if (handSelections.has(index)) handSelections.delete(index);
   else handSelections.add(index);
@@ -2293,7 +2320,7 @@ function selectHandOption(index) {
     render();
   };
   try {
-    const pending=apply({type:'choose-effect',options:[...handSelections]});
+    const pending=playWithCardPose(()=>apply({type:'choose-effect',options:[...handSelections]}),control,draggedBox);
     if (inRoom()&&pending) {
       render();
       return pending.finally(reset);
@@ -2492,7 +2519,8 @@ function battlefield() {
   const stripPixels=strips.reduce((sum,strip)=>sum+strip.pixels,0);
   const stripRems=strips.reduce((sum,strip)=>sum+strip.gaps*.35+Number(strip.resources)*.5,0)+(strips.length-1)*.45;
   const actionsBlocked=combatActionsBlocked()||Boolean(xEntry);
-  const batchDisabled=actionsBlocked||isReady()||!actor.energy.some(canBatchActivate);
+  const readyToEnd=isReady();
+  const batchDisabled=actionsBlocked||readyToEnd||!actor.energy.some(canBatchActivate);
   const {floating,available}=shownEnergy(handIndex,actor);
   const energyLabel=energyMeterLabel(floating,available);
   const energyMeter = `<img class="energy-gem" src="./art/reference/Combat_Energy_Gem.png" alt=""><span class="energy-value">${floating}/${available}</span>`;
@@ -2579,7 +2607,8 @@ function battlefield() {
           if (actionsBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,...costFace})}</div>`;
           const why = playability(state, handIndex, entry);
           const warning=Boolean(why&&why!=='Curse');
-          const faceCss=`${costFace.faceCss} ${warning?'card-glow-warning':''}`;
+          const playableGlow=!readyToEnd&&!why&&!costGlow&&!glow?'card-glow-playable':'';
+          const faceCss=`${costFace.faceCss} ${warning?'card-glow-warning':playableGlow}`;
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
             ${why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
@@ -3205,7 +3234,7 @@ function coverOutgoingPhase() {
   },()=>{});
 }
 
-function holdCombatStrips(includeSeparators=false) {
+function holdCombatStrips(includeSeparators=false,includeOverflow=false) {
   const layer=document.createElement('div');
   layer.className='combat-strip-hold';
   layer.setAttribute('aria-hidden','true');
@@ -3216,13 +3245,14 @@ function holdCombatStrips(includeSeparators=false) {
     const box=image.getBoundingClientRect();
     const scroller=image.closest('[data-combat-scroll]');
     const strip=scroller?.getBoundingClientRect();
-    if (!box.width||!box.height||!strip||
-        box.right<=Math.max(0,strip.left)||box.left>=Math.min(innerWidth,strip.right)||
-        box.bottom<=strip.top||box.top>=strip.bottom) continue;
+    if (!box.width||!box.height||!strip) continue;
+    if (!includeOverflow&&(box.right<=Math.max(0,strip.left)||box.left>=Math.min(innerWidth,strip.right)||
+        box.bottom<=strip.top||box.top>=strip.bottom)) continue;
     let group=clips.get(scroller);
     if (!group) {
       group=document.createElement('div');
       group.className='combat-strip-copy';
+      group.dataset.heldStrip=scroller.dataset.combatScroll;
       Object.assign(group.style,{left:strip.left+'px',top:strip.top+'px',width:strip.width+'px',height:strip.height+'px'});
       layer.append(group);
       clips.set(scroller,group);
@@ -3231,16 +3261,19 @@ function holdCombatStrips(includeSeparators=false) {
     const slot=image.closest('[data-motion-slot]');
     copy.dataset.heldSlot=slot.dataset.motionSlot;
     const style=getComputedStyle(image);
+    const filter=style.filter==='none'?getComputedStyle(image.closest('.art-button')).filter:style.filter;
     copy.removeAttribute('class');
     Object.assign(copy.style,{left:box.left-strip.left+box.width/2+'px',top:box.top-strip.top+box.height/2+'px',
       width:image.offsetWidth+'px',height:image.offsetHeight+'px',rotate:style.rotate,
-      opacity:style.opacity,borderRadius:style.borderRadius,boxShadow:style.boxShadow,zIndex:getComputedStyle(slot).zIndex});
+      opacity:style.opacity,borderRadius:style.borderRadius,boxShadow:style.boxShadow,filter,
+      outline:style.outline,outlineOffset:style.outlineOffset,zIndex:getComputedStyle(slot).zIndex});
     group.append(copy);
   }
   if (includeSeparators) for (const divider of root.querySelectorAll('[data-combat-divider]')) {
     const box=divider.getBoundingClientRect();
     if (!box.height||!box.width) continue;
     const copy=divider.cloneNode(false);
+    copy.dataset.heldDivider=divider.dataset.combatDivider;
     copy.removeAttribute('data-combat-divider');
     Object.assign(copy.style,{inset:`${box.top}px auto auto ${box.left}px`,height:box.height+'px'});
     layer.append(copy);
@@ -3248,8 +3281,39 @@ function holdCombatStrips(includeSeparators=false) {
   return layer.childElementCount?layer:null;
 }
 
+function animateHideSpent(previous) {
+  const frame=root.querySelector('.combat-cards-frame');
+  const next=holdCombatStrips(true,true);
+  if (!frame||!next) return;
+  previous.style.setProperty('--line',getComputedStyle(frame).getPropertyValue('--line'));
+  document.body.append(previous);
+  frame.classList.add('combat-layout-hidden');
+  const finish=()=>{
+    if (spentReflow!==finish) return;
+    previous.remove();
+    frame.classList.remove('combat-layout-hidden');
+    spentReflow=null;
+  };
+  spentReflow=finish;
+  const animations=[];
+  for (const [key,properties] of [
+    ['held-strip',['left','top','width','height']],
+    ['held-slot',['left','top','width','height','rotate']],
+    ['held-divider',['left','top','height']]
+  ]) {
+    for (const item of previous.querySelectorAll(`[data-${key}]`)) {
+      const destination=next.querySelector(`[data-${key}="${CSS.escape(item.getAttribute(`data-${key}`))}"]`);
+      if (!destination) continue;
+      const ends=[item,destination].map(node=>Object.fromEntries(properties.map(property=>[property,node.style[property]])));
+      animations.push(animateMotion(item,ends,{duration:260,easing:'ease-in-out',fill:'forwards'}).finished);
+    }
+  }
+  Promise.allSettled(animations).then(finish);
+}
+
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
+  spentReflow?.();
   const previousHover=cardHoverPreview&&{
     identity:cardHoverPreview.dataset.hoverIdentity,
     slot:cardHoverPreview.dataset.sourceSlot,
@@ -3358,21 +3422,34 @@ function render(options = {}) {
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
   const stripScroll = [...root.querySelectorAll('[data-combat-scroll]')].map(strip=>[strip.dataset.combatScroll,strip.scrollLeft]);
   const animateResources = screen==='run'&&state.phase==='combat'&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const previousSpentLayout=options.animateSpentLayout&&animateResources
-    ?new Map([...root.querySelectorAll(spentLayoutSelector)].map(node=>[spentLayoutKey(node),node.getBoundingClientRect()])):null;
+  const previousSpentLayout=options.animateSpentLayout&&animateResources&&!combatLayoutHold&&!redStripHold
+    ?holdCombatStrips(true,true):null;
   if (!animateResources&&redStripHold) {
     redStripHold.remove();
     redStripHold=null;
   }
   const pendingEvents=pendingCombatMotion?.events??[];
   const turningOver=pendingEvents.some(event=>event.mode==='turn-banner');
-  const heldStrips=animateResources&&!redStripHold&&turningOver?holdCombatStrips():null;
+  const handPrefix=`hand:${displayedHero()}:`;
+  const drawingHand=pendingEvents.some(({mode,to})=>mode==='deal'&&to?.startsWith(handPrefix));
+  const heldStrips=animateResources&&!redStripHold&&turningOver?holdCombatStrips(true):null;
   const layoutLayer=animateResources&&!turningOver&&!redStripHold&&!combatLayoutHold&&
-    pendingEvents.some(({mode,from,art})=>art.length&&from?.split(':')[1]===String(displayedHero())&&
-      ['energy-gain','ability-activate','cleanup-hand','cleanup-played','hand-to-pile'].includes(mode))?holdCombatStrips(true):null;
-  const oldLayout=layoutLayer?new Map([...root.querySelectorAll(combatLayoutSelector)].map(node=>
+    (drawingHand||pendingEvents.some(({mode,from,art})=>art.length&&from?.split(':')[1]===String(displayedHero())&&
+      ['energy-gain','ability-activate','cleanup-hand','cleanup-played','hand-to-pile'].includes(mode)))?holdCombatStrips(true):null;
+  if (drawingHand&&layoutLayer) {
+    const visible=new Set(state.combat.heroes[displayedHero()].hand.map(({key})=>handPrefix+key));
+    for (const {mode,from,art} of pendingEvents) {
+      if (mode==='cleanup-hand'||mode==='hand-to-pile') {
+        for (const {key} of art) visible.add(`${from}:${key}`);
+      }
+    }
+    for (const copy of layoutLayer.querySelectorAll(`[data-held-slot^="${handPrefix}"]`)) {
+      if (!visible.has(copy.dataset.heldSlot)) copy.remove();
+    }
+  }
+  const oldLayout=layoutLayer||heldStrips&&drawingHand?new Map([...root.querySelectorAll(combatLayoutSelector)].map(node=>
     [spentLayoutKey(node),node.getBoundingClientRect()])):null;
-  let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, handArrival=0;
+  let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, handArrival=0, handDraw=Infinity;
   const previousPoses = hiddenEnergyPoses;
   hiddenEnergyPoses = new Map();
   const energySlots=animateResources&&(state.combat.prompt||pendingXPlay)
@@ -3538,6 +3615,7 @@ function render(options = {}) {
           resourceSlideDuration=duration;
         },
         onHandArrival:at=>{handArrival=Math.max(handArrival,at);},
+        onHandDraw:(slot,at)=>{ if (slot.startsWith(handPrefix)) handDraw=Math.min(handDraw,at); },
         onDiscardTransfer:(pile,delta,delay,card)=>stageDiscardTransfer(pile,delta,delay,card,previousDiscards?.[pile.split(':')[1]]),
         onIntentionArrival:refreshThreatBadges,flipPiece});
   } else {
@@ -3557,9 +3635,11 @@ function render(options = {}) {
       root.querySelector('main.battlefield')?.style.removeProperty('grid-template-rows');
     };
     animation.finished.then(release,release);
+    if (oldLayout) animateCombatLayout(oldLayout,{duration:220,delay:redDelay||transitionDelay});
   }
   if (redStripHold) root.querySelector('.combat-cards-frame')?.classList.add('combat-strip-hidden');
-  const releaseLayoutAt=Math.max(Number.isFinite(resourceSlide)?resourceSlide:0,handArrival);
+  const releaseLayoutAt=Math.max(Number.isFinite(resourceSlide)?resourceSlide:0,
+    Number.isFinite(handDraw)?handDraw:0,handArrival);
   if (layoutLayer&&releaseLayoutAt) {
     const hold={layer:layoutLayer,animation:null};
     combatLayoutHold=hold;
@@ -3572,8 +3652,8 @@ function render(options = {}) {
       root.querySelector('.combat-layout-hidden')?.classList.remove('combat-layout-hidden');
     };
     hold.animation.finished.then(reveal,reveal);
-    const duration=releaseLayoutAt===resourceSlide?resourceSlideDuration:260;
-    animateSpentLayout(oldLayout,{selector:combatLayoutSelector,duration,delay:releaseLayoutAt});
+    const duration=releaseLayoutAt===resourceSlide?resourceSlideDuration:Number.isFinite(handDraw)?220:260;
+    animateCombatLayout(oldLayout,{duration,delay:releaseLayoutAt});
   } else layoutLayer?.remove();
   if (combatLayoutHold) root.querySelector('.combat-cards-frame')?.classList.add('combat-layout-hidden');
   scheduleCombatPresentation();
@@ -3621,7 +3701,7 @@ function render(options = {}) {
       const angle = card.classList.contains('spent') ? 90 : 0;
       const image = card.querySelector('img');
       if (!image.offsetWidth) continue;
-      if (combatLayoutHold||image.classList.contains('motion-resource-covered')) continue;
+      if (combatLayoutHold||previousSpentLayout||image.classList.contains('motion-resource-covered')) continue;
       if (!pose?.width) continue;
       if (pose.heroicFace==='upgraded'&&card.dataset.heroicFace==='base') flipHeroicEnergy(image,pose.art);
       else {
@@ -3644,7 +3724,7 @@ function render(options = {}) {
     const battlefield=root.querySelector('main.battlefield');
     if (battlefield) battlefield.style.gridTemplateRows=redStripHold.dataset.rows;
   }
-  if (previousSpentLayout) animateSpentLayout(previousSpentLayout);
+  if (previousSpentLayout) animateHideSpent(previousSpentLayout);
   const modal = document.querySelector('#panel');
   if (modal) {
     modal.showModal();
@@ -3664,7 +3744,7 @@ function render(options = {}) {
     pendingCampfireUse=null;
     closeMapPreview();
     root.inert=true;
-    const scene=playCampfireRest(root,gamePath('/assets/campfire'),healing,0,{topLayer:true,reduced:!motion});
+    const scene=playCampfireRest(root,gamePath('/assets/campfire'),healing,0,{reduced:!motion});
     activeCampfireUse=scene;
     if (modal) modal.inert=true;
     scene.finished.then(()=>{
@@ -3939,12 +4019,13 @@ function playPreparedCard(card,target,keyboard=false) {
     if (keyboard) root.querySelector('[data-x-payment] button')?.focus({preventScroll:true});
     return;
   }
-  apply(command);
+  const pending=apply(command);
   if (keyboard) {
     const next = root.querySelector('.combat-board-cell .piece-targetable[data-act="effect"], .combat-board-cell .piece-targetable [data-act="effect"]')
       ?? root.querySelector('.choice-cards button, .hand-card') ?? root.querySelector('[data-act="end"]:not(:disabled)');
     next?.focus({preventScroll:true});
   }
+  return pending;
 }
 
 function resourceActivation(control) {
@@ -4422,7 +4503,8 @@ mobileRewards.addEventListener('change',()=>{
 });
 const fastPreviewDelay=100;
 const compactHoverDelay=500;
-const previewGrowthTime=145;
+const previewGrowthTime=75;
+const previewShrinkTime=150;
 const standardPreviewWidth=250;
 const smallPreviewWidth=200;
 const rewardHoverScale=2;
@@ -4435,7 +4517,8 @@ const draggableCards='.hand-choice,.hand-card:not(.unplayable),[data-drag-activa
 const boardHoverControls='.hero-mat';
 const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open, .stats-thumb, .stats-card';
 const cardImages='img[src*="/assets/face/"], img[src*="/art/zenith-heart/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
-let hoverCard, cardHoverTimer, cardHoverPreview, closingCardPreview, hoverPointer, hoverResumePoint;
+let hoverCard, cardHoverTimer, cardHoverPreview, hoverPointer, hoverResumePoint;
+const closingCardPreviews=new Set();
 const liftedCards=new WeakMap();
 const targetingHover=()=>cardHoverPreview&&(
   activeDrag?.sourceHover===cardHoverPreview||cardHoverPreview.hasAttribute('data-targeting-selection')
@@ -4466,9 +4549,9 @@ function holdActivationHover(key) {
 function clearCardHover() {
   clearTimeout(cardHoverTimer);
   releaseHoverCard(cardHoverPreview);
-  releaseHoverCard(closingCardPreview);
+  for (const face of closingCardPreviews) releaseHoverCard(face);
+  closingCardPreviews.clear();
   hoverCard=cardHoverPreview=null;
-  closingCardPreview=null;
 }
 function shrinkCardHover() {
   clearTimeout(cardHoverTimer);
@@ -4480,8 +4563,8 @@ function shrinkCardHover() {
     releaseHoverCard(face);
     return;
   }
-  releaseHoverCard(closingCardPreview);
-  closingCardPreview=face;
+  closingCardPreviews.add(face);
+  face.dataset.shrinking='';
   const artwork=face.querySelector('.hover-card-art');
   const current=getComputedStyle(artwork).transform;
   artwork.removeAttribute('data-hover-hit');
@@ -4489,9 +4572,9 @@ function shrinkCardHover() {
   artwork.getAnimations().forEach(animation=>animation.cancel());
   face.querySelector('.hover-resource-actions')?.remove();
   const shrink=animateMotion(artwork,[{transform:current},{transform:sourcePose}],
-    {duration:previewGrowthTime/2,easing:'ease-out',fill:'both'});
+    {duration:previewShrinkTime,easing:'ease-in',fill:'both'});
   const finish=()=>{
-    if (closingCardPreview===face) closingCardPreview=null;
+    closingCardPreviews.delete(face);
     releaseHoverCard(face);
   };
   shrink.finished.then(finish,finish);
@@ -4666,6 +4749,16 @@ function appendTrayOverlays(container,tray) {
 
 function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,desktopWidth,board},animate=true,retainedBox) {
   const enemy=board&&control?.matches('.enemy-face')?control.closest('.enemy-uses-tray'):null;
+  let restartingBox;
+  for (const closing of closingCardPreviews) {
+    const lifted=liftedCards.get(closing);
+    if (lifted?.placeholder!==card&&(!enemy||lifted?.enemy!==enemy)) continue;
+    restartingBox=closing.querySelector('.hover-card-art').getBoundingClientRect();
+    if (lifted.placeholder===card) card=lifted.card;
+    closingCardPreviews.delete(closing);
+    releaseHoverCard(closing);
+    break;
+  }
   const location=board&&control?.matches('.board-location > button');
   const source=enemy?.querySelector('.enemy-tray-art')??card;
   if (!source) return;
@@ -4774,7 +4867,8 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
     if (actions) actions.hidden=false;
   };
   if (motion&&animate) {
-    const growth=animateMotion(artwork,[{transform:pose},{transform:'translate(0,0) rotate(0deg) scale(1)'}],
+    const start=restartingBox?`translate(${restartingBox.left+restartingBox.width/2-x-sizeX/2}px,${restartingBox.top+restartingBox.height/2-y-sizeY/2}px) scale(${restartingBox.width/sizeX})`:pose;
+    const growth=animateMotion(artwork,[{transform:start},{transform:'translate(0,0) rotate(0deg) scale(1)'}],
       {duration:previewGrowthTime,easing:'ease-out',fill:'both'});
     growth.finished.then(revealDetails,()=>{});
   } else revealDetails();
@@ -4948,7 +5042,7 @@ function displayCardPreview(item) {
   const detail=hoverCardDetails(item.control);
   if (detail?.matches('.hover-card-note')) preview.append(detail);
   previewed=item;
-  for (const glow of ['card-glow-warning','card-glow-ready']) image.classList.toggle(glow,Boolean(source?.classList.contains(glow)));
+  for (const glow of ['card-glow-playable','card-glow-warning','card-glow-ready']) image.classList.toggle(glow,Boolean(source?.classList.contains(glow)));
   image.alt=source?.title || item.control.getAttribute('aria-label') || 'Card artwork';
   if (cost!==undefined) image.alt+=` · ${cost} Energy`;
   image.onload=()=>positionCardPreview(preview);
@@ -5773,7 +5867,7 @@ root.addEventListener('click', event => {
     if (['lose-relic','downgrade'].includes(act)) return apply({type:act,hero:activeHero,index:Number(val)});
     if (act === 'hallway') return apply({type:act,hero:activeHero});
     if (act === 'effect') return control.classList.contains('hand-choice')?
-      selectHandOption(Number(val)):apply({type:'choose-effect',option:Number(val)});
+      selectHandOption(Number(val),control):apply({type:'choose-effect',option:Number(val)});
     if (act === 'end') { selectedCard = null; return apply({type:'end'}); }
     if (act==='choose-x-payment'&&pendingXPlay) return commitXPayment(control.dataset.val==='zero'?0:maximumX(state.combat.heroes[pendingXPlay.hero]));
     if (act==='cancel-x-payment') {
@@ -5908,22 +6002,25 @@ root.addEventListener('pointerup',event=>{
   if (!drag.ghost) return endBoardDrag();
   const tile=dropDestination(drag,event);
   suppressDragClick=true;
+  const animatedCard=tile&&!drag.reward?(drag.lifted?.[0]?.node??(drag.handChoice?drag.ghost:null)):null;
+  const animationBox=animatedCard?.getBoundingClientRect();
   const finish=()=>{
     endBoardDrag();
     if (!tile) return;
     error='';
     try {
       if (drag.reward) sendRewardDrop(drag.reward);
-      else if (drag.activation) apply(drag.activation);
-      else if (drag.handChoice) selectHandOption(drag.handChoice.option);
-      else if (drag.card) playPreparedCard(drag.card,drag.untargeted?drag.card.targets[0]:tile.dataset.cardTarget);
+      else if (drag.activation) playWithCardPose(()=>apply(drag.activation),drag.control,animationBox);
+      else if (drag.handChoice) selectHandOption(drag.handChoice.option,drag.control,animationBox);
+      else if (drag.card) playWithCardPose(
+        ()=>playPreparedCard(drag.card,drag.untargeted?drag.card.targets[0]:tile.dataset.cardTarget),drag.control,animationBox);
       else {
         selectedCard=null;
         apply({type:state.phase==='formation'?'formation-move':'move',hero:drag.hero,slot:Number(tile.dataset.heroSlot)});
       }
     } catch (problem) { error=problem.message; render(); }
   };
-  if (!settleDraggedCards(drag,Boolean(tile),finish)) finish();
+  if (animationBox||!settleDraggedCards(drag,Boolean(tile),finish)) finish();
 });
 root.addEventListener('pointercancel',event=>{
   if (activeDrag?.pointer===event.pointerId) endBoardDrag();

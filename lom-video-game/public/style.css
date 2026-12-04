@@ -2004,6 +2004,12 @@ html.no-motion .shared-cursor { transition:none; }
 .combat-strip-hold img { position:absolute; translate:-50% -50%; object-fit:contain; }
 .combat-strip-hidden,.combat-layout-hidden { visibility:hidden; }
 .combat-spotlight-dim { position:absolute; inset:0; background:#0505086b; }
+.combat-spotlight-scene { position:fixed; inset:0; pointer-events:none; }
+:where([data-game-spotlight]:popover-open) {
+  inset:0; width:auto; height:auto; max-width:none; max-height:none;
+  margin:0; padding:0; border:0; background:transparent; color:inherit; pointer-events:none;
+}
+[data-game-spotlight]::backdrop { background:transparent; pointer-events:none; }
 .motion-pile-highlight {
   position:absolute; opacity:0; border:2px solid #ffe3a0;
   box-shadow:0 0 8px #ffd377bb,inset 0 0 7px #f2bc554f;
@@ -2215,6 +2221,10 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .motion-token-vulnerable > i:first-child { clip-path:polygon(-15% -15%,56% -15%,43% 31%,55% 53%,38% 80%,44% 118%,-15% 118%); }
 .motion-token-vulnerable > i:nth-child(2) { clip-path:polygon(62% -15%,115% -15%,115% 118%,50% 118%,44% 82%,61% 54%,49% 31%); }
+.motion-token-vulnerable > i { filter:drop-shadow(0 0 7px #ff8c37); }
+.motion-token-vulnerable > i::before {
+  background:linear-gradient(119deg,#7c290a 12%,#ff9343 38%,#fff0bf 50%,#ff6b1b 65%,#923407 90%);
+}
 .motion-token-blind { container-type:inline-size; }
 .motion-token-blind > i {
   left:50%; top:50%; width:clamp(34px,78cqw,98px); aspect-ratio:1.9; translate:-50% -50%;
@@ -2280,13 +2290,14 @@ html.no-motion .shared-cursor { transition:none; }
 .battlefield .card-stack > .art-button img { pointer-events:auto; }
 .battlefield .card-stack .discounted-face { display:grid; place-items:center; grid-template:minmax(0,1fr) / minmax(0,1fr); }
 .battlefield .card-stack .discounted-face img { width:auto; height:auto; max-width:100%; max-height:100%; }
+img.card-glow-playable,.art-button:has(img.card-glow-playable) { --card-glow:#a4dcff; }
 img.card-glow-warning,:is(.art-button,.intention-card):has(img.card-glow-warning) { --card-glow:#ff4b55; }
 img.card-glow-ready,:is(.art-button,.intention-card):has(img.card-glow-ready) { --card-glow:#ffdc5c; }
 /* The button clips its children's shadows, so glow around the composited card in its slot. */
-:is(.art-button,.intention-card):has(img:is(.card-glow-warning,.card-glow-ready)) {
+:is(.art-button,.intention-card):has(img:is(.card-glow-playable,.card-glow-warning,.card-glow-ready)) {
   filter:drop-shadow(0 0 1px var(--card-glow)) drop-shadow(0 0 2.5px color-mix(in srgb,var(--card-glow) 60%,transparent));
 }
-img:is(.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card) img) {
+img:is(.card-glow-playable,.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card) img) {
   box-shadow:0 0 4px .5px color-mix(in srgb,var(--card-glow) 65%,transparent);
 }
 .art-button:has(img.card-glow-warning.card-glow-ready) {

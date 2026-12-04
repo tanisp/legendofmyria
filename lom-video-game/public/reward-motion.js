@@ -1,5 +1,5 @@
 import { rewardVirtueRack } from './engine.js?v=v23.4';
-import { animateMotion } from './combat-motion.js?v=v23.1';
+import { animateMotion, promoteSpotlight } from './combat-motion.js?v=v23.30';
 
 const hold = 1000;
 const arrival = 320;
@@ -174,8 +174,8 @@ export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
   scene.className='reward-motion';
   scene.dataset.effect=plan.type;
   scene.setAttribute('aria-hidden','true');
-  scene.inert=true;
   document.body.append(scene);
+  if (plan.type!=='refine') promoteSpotlight(scene,delay);
   const animations=[];
   const hidden=[];
   const play=(element,frames,duration,wait=0,easing=viewEase)=>{

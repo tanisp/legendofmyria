@@ -16,6 +16,14 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.30', kind:'minor', tags:['ux','visual'], notes:[
+    'Discard and Loss animations begin at the card’s current size.',
+    'Hover Growth expands quickly and eases to a stop. Cards shrink more slowly and can shrink while another card grows.',
+    'Cards already in hand and the separators slide and resize as drawn cards arrive. Hide Spent keeps cards visible as their sections move.',
+    'Vulnerable breaks apart an orange shield. Spotlights, including Hit, Miss, and Crit, appear above the interface.',
+    'Playable hand cards and ready In-Play activations glow soft blue. Yellow condition glows take precedence.',
+    'Focus and Mana trackers pulse when their tokens are gained.'
+  ]},
   {version:'Beta v23.29', kind:'minor', tags:['ux'], notes:[
     'On desktop, play cards from your hand by dragging them or using the Play Card shortcut. Clicking a card no longer selects it.'
   ]},
