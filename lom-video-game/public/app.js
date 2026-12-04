@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.92';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.94';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.93';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.94';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -3862,7 +3862,7 @@ function render(options = {}) {
   const oldLayout=layoutLayer||heldStrips&&drawingHand?new Map([...root.querySelectorAll(combatLayoutSelector)].map(node=>
     [spentLayoutKey(node),node.getBoundingClientRect()])):null;
   const oldHandWidth=oldLayout&&root.querySelector('[data-combat-scroll="hand"]')?.getBoundingClientRect().width;
-  let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, handArrival=0, handDraw=Infinity;
+  let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, playedArrival=Infinity, handArrival=0, handDraw=Infinity;
   const previousPoses=new Map();
   if (animateResources) for (const card of root.querySelectorAll('[data-resource-card]')) {
     const image = card.querySelector('img');
@@ -4036,6 +4036,9 @@ function render(options = {}) {
           resourceSlide=at;
           resourceSlideDuration=duration;
         },
+        onPlayArrival:(slot,at)=>{
+          if (slot.startsWith(`played:${displayedHero()}:`)) playedArrival=Math.min(playedArrival,at);
+        },
         onHandArrival:at=>{handArrival=Math.max(handArrival,at);},
         onHandDraw:(slot,at)=>{ if (slot.startsWith(handPrefix)) handDraw=Math.min(handDraw,at); },
         onDiscardTransfer:(pile,delta,delay,card)=>stageDiscardTransfer(pile,delta,delay,card,previousDiscards?.[pile.split(':')[1]]),
@@ -4086,8 +4089,9 @@ function render(options = {}) {
   if (redStripHold) root.querySelector('.combat-cards-frame')?.classList.add('combat-strip-hidden');
   const revealHand=Number.isFinite(handDraw)?handDraw:handArrival;
   const revealResources=Number.isFinite(resourceSlide)?resourceSlide:0;
-  const releaseLayoutAt=stackingAbility&&revealHand&&revealResources?
+  const releaseForDrawOrSlide=stackingAbility&&revealHand&&revealResources?
     Math.min(revealResources,revealHand):Math.max(revealResources,revealHand,handArrival);
+  const releaseLayoutAt=Number.isFinite(playedArrival)?Math.min(releaseForDrawOrSlide||Infinity,playedArrival):releaseForDrawOrSlide;
   if (layoutLayer&&releaseLayoutAt) {
     const duration=releaseLayoutAt===resourceSlide?resourceSlideDuration:Number.isFinite(handDraw)?220:260;
     const hold={layer:layoutLayer,animation:null,oldLayout,handWidth:oldHandWidth,duration,releaseAt:performance.now()+motionTime(releaseLayoutAt)};

@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.94', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Manaflow settles into its real In-Play slot and glows at its normal size before drawing.'
+  ]},
   {version:'Beta v23.93', kind:'minor', tags:['bugfix','visual'], notes:[
     'Manaflow lands in In-Play before its own trigger and card draw.'
   ]},

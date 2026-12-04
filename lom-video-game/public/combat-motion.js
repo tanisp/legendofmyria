@@ -69,6 +69,7 @@ export function captureCombatAnchors(events) {
   const positions = new Map();
   const activating=new Set(events.filter(event=>event.mode==='ability-activate'&&!event.art[0]?.deferStack).map(event=>event.from));
   const stacking=new Set(events.filter(event=>['ability-stack','energy-gain','energy-activate'].includes(event.mode)).map(event=>event.from));
+  const playDestinations=new Set(events.filter(event=>event.mode==='play-land'&&!event.art[0]?.copy).map(event=>event.to));
   const hitCheckDecks=new Set(events.filter(event=>event.mode==='check').map(event=>event.from));
   const ids = new Set(events.flatMap(event=>[event.from,event.to,event.art[0]?.impact?.rank,event.art[0]?.recipient,
     ...(event.art[0]?.anchors??[]),
@@ -125,7 +126,8 @@ export function captureCombatAnchors(events) {
       const artBox=sprite.getBoundingClientRect();
       const box=artBox.width&&artBox.height?artBox:element.getBoundingClientRect();
       const resourceFlight=(activating.has(id)||stacking.has(id))&&element===precise;
-      if (box.width&&box.height&&(resourceFlight||box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight)) {
+      const exactDestination=element===precise&&playDestinations.has(id);
+      if (box.width&&box.height&&(resourceFlight||exactDestination||box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight)) {
         const exact=element===precise||zone==='intention';
         const face=zone==='target'?element.querySelector('.enemy-face,.board-location > button')?.getBoundingClientRect():null;
         const resourceCard=exact&&(zone==='energy'||zone==='played')&&sprite.matches('img')?
@@ -544,7 +546,7 @@ export function stopCombatMotion() {
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onBoardTokens,
-  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onHandArrival,onHandDraw,onDiscardTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,finisherSeat=0,hoverGrowth=160}={}) {
+  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onDiscardTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,finisherSeat=0,hoverGrowth=160}={}) {
   ensureCombatLayer();
   const now=performance.now();
   let delay=rewardDeal?minimumDelay:Math.max(minimumDelay,(timelineEndAt-now)/motionScale);
@@ -1300,6 +1302,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const nextHitAt=new Map();
   const hpEndAt=new Map();
   const cardPulseEnds=new Map();
+  const landedPlaySlots=new Set();
   const flashed=new Set();
   const gainEnds=new Map();
   let energyBatch=null;
@@ -1504,7 +1507,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const targetWidth=exact?box.width:Math.min(width*.42,box?.width??width);
         const targetHeight=exact?box.height:targetWidth*7/5;
         const point=target?.point??[left+width/2,top+height/2];
-        const x=point[0]-targetWidth/2,y=point[1]-targetHeight/2;
+        const x=exact?box.left:point[0]-targetWidth/2;
+        const y=exact?box.top:point[1]-targetHeight/2;
         frames=[
           {transform:`translate(${left}px,${top}px)`,opacity:1},
           {transform:`translate(${x}px,${y}px) scale(${targetWidth/width},${targetHeight/height})`,opacity:exact?1:0}
@@ -1530,6 +1534,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       delay=startAt+duration;
       endsAt=delay;
       if (!stage.copy) {
+        if (to?.startsWith('played:')) {
+          landedPlaySlots.add(to);
+          if (after.get(to)?.element) onPlayArrival?.(to,delay);
+        }
         highlightPile(to,startAt,delay+pileGlowTail);
         showCardAction(event,delay);
         if (to?.startsWith('discard:')) onDiscardTransfer?.(to,1,delay,token);
@@ -1611,7 +1619,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       endsAt=Math.max(endsAt,delay);
     } else if (mode==='card-trigger') {
       const source=before.get(from)?.element?before.get(from):after.get(from);
-      const at=Math.max(delay,cardPulseEnds.get(from)??0);
+      const landed=landedPlaySlots.has(from);
+      const at=Math.max(delay+(landed?80:0),cardPulseEnds.get(from)??0);
       if (Number.isInteger(art[0]?.trapRank)) {
         const timer=setTimeout(()=>{
           turnTimers.delete(timer);
@@ -1622,7 +1631,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         trapStages.set(from,timer);
         turnTimers.add(timer);
       }
-      if (source?.element&&art[0]?.image) {
+      if (landed) {
+        const card=after.get(from)?.element?.querySelector('.resource-inspect');
+        const duration=triggerDuration/motionScale;
+        if (card) animateBoard(card,[{filter:triggerGlowOff},{filter:triggerGlow,offset:.5},{filter:triggerGlowOff}],
+          {duration,delay:at,easing:'ease-in-out'});
+        cardPulseEnds.set(from,at+duration);
+        endsAt=Math.max(endsAt,at+duration);
+      } else if (source?.element&&art[0]?.image) {
         const duration=triggerCard(from,art[0],source,at);
         cardPulseEnds.set(from,at+duration);
         endsAt=Math.max(endsAt,at+duration);
