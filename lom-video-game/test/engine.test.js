@@ -3010,6 +3010,25 @@ test('Arcane Brilliance asks for a new enemy after the original target dies',()=
   }
 });
 
+test('a doubled area attack records each advance before the next hit',()=>{
+  const run=encounterFixture('androminusthewarlord','BGL2');
+  run.party[0].rank=2;
+  const [first,second,boss]=run.combat.enemies;
+  for (const [foe,hp] of [[first,2],[second,4],[boss,20]]) Object.assign(foe,{hp,tokens:{}});
+  const actor=run.combat.heroes[0];
+  actor.played=[{id:'SS01',key:run.nextKey++,ready:true}];
+  const result=play(run,'SS17',{target:null});
+  const events=result.combat.motionEvents.filter(event=>event.id>run.combat.motionSerial);
+  const advances=events.filter(event=>event.mode==='death-advance');
+  assert.deepEqual(advances.map(event=>event.art[0].moves),[
+    [{anchor:'target:'+second.id,old:1,slot:0},{anchor:'target:'+boss.id,old:2,slot:1}],
+    [{anchor:'target:'+boss.id,old:1,slot:0}]
+  ]);
+  const secondHit=events.findLast(event=>event.mode==='hp'&&event.from==='target:'+second.id);
+  const secondDeath=events.find(event=>event.mode==='death'&&event.from===secondHit.from);
+  assert.ok(advances[0].id<secondHit.id&&secondDeath.id<advances[1].id);
+});
+
 test('condition highlights use the current fight and count Take Cover as a Tactical card on play',()=>{
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];

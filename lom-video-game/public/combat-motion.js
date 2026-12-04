@@ -1,4 +1,5 @@
 import { cards, heroes, heroColors, relics } from './content.js?v=v23.47';
+import { enemySlot } from './board-layout.js?v=1.60';
 
 let motionScale=1;
 export function setSlowMotion(enabled) { motionScale=enabled?2:1; }
@@ -562,9 +563,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const defeatedHealth=new Map();
   const flipEnds=new Map();
   const relocations=new Map();
+  const advanceMoves=new Map();
+  const advancePositions=new Map();
+  const deathSprites=new Map();
   const badgeGroups=new Map();
   const awaitingAdvance=new Set(events.filter(event=>['death-advance','summon-shift'].includes(event.mode)).flatMap(event=>event.art[0].anchors));
-  const boardPosition=anchor=>awaitingAdvance.has(anchor)?before.get(anchor)??after.get(anchor):after.get(anchor)??before.get(anchor);
+  const boardPosition=anchor=>advancePositions.get(anchor)??(awaitingAdvance.has(anchor)
+    ?before.get(anchor)??after.get(anchor):after.get(anchor)??before.get(anchor));
   const effectPosition=anchor=>{
     const position=boardPosition(anchor);
     const box=battlefieldHoverArt(anchor)?.getBoundingClientRect();
@@ -1089,6 +1094,26 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       {delay:at,duration:moveDuration,fill:'backwards',easing:'ease-out'});
   }
 
+  function advanceEnemy(anchor,old,slot) {
+    const position=boardPosition(anchor);
+    if (!position||!board) return;
+    const dx=(enemySlot(slot).left-enemySlot(old).left)*board.getBoundingClientRect().width/100;
+    const moves=advanceMoves.get(anchor)??[];
+    moves.push({dx:-dx,at:delay});
+    advanceMoves.set(anchor,moves);
+    const shift=box=>box&&{left:box.left+dx,top:box.top,width:box.width,height:box.height};
+    advancePositions.set(anchor,{...position,box:shift(position.box),face:shift(position.face),
+      point:[position.point[0]+dx,position.point[1]]});
+  }
+
+  function followAdvances(element,anchor,beforeTime=Infinity) {
+    for (const {dx,at} of advanceMoves.get(anchor)??[]) {
+      if (at>=beforeTime) break;
+      animateBoard(element,[{translate:`${dx}px 0px`},{translate:'0 0'}],
+        {delay:at,duration:moveDuration,fill:'backwards',easing:'ease-out',composite:'add'});
+    }
+  }
+
   function highlightPile(id,start,end,curse=false) {
     id=pileID(id);
     const key='pile:'+id;
@@ -1456,6 +1481,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       continue;
     }
     if (mode==='death-advance') {
+      if (token.moves) {
+        delay=Math.max(delay,endsAt);
+        for (const {anchor,old,slot} of token.moves) advanceEnemy(anchor,old,slot);
+        delay+=moveDuration;
+        endsAt=delay;
+        continue;
+      }
       let moved=false;
       for (const anchor of token.anchors) {
         moved=relocate(before.get(anchor),after.get(anchor))||moved;
@@ -1737,6 +1769,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       front.dataset.flipAnchor=from;
       back.classList.add('motion-flip-back');
       followRelocation(front,from,delay);
+      followAdvances(front,from,delay);
       spotlightScene(delay,arrival,release,duration).append(overlay);
       const frontMotion=animateMotion(front,[{transform:'none',opacity:1},
         {transform:pose(0),opacity:1,offset:arrival/duration},{transform:pose(90),opacity:1,offset:middle/duration},
@@ -1802,6 +1835,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       Object.assign(sprite.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px',visibility:'visible'});
       scene.append(sprite);
       layer.append(scene);
+      deathSprites.set(from,sprite);
       const death=animateBoard(sprite,[
         {scale:1,opacity:appearsAt?0:1,offset:0},
         ...(appearsAt?[{scale:1,opacity:0,offset:appearsAt/duration},{scale:1,opacity:1,offset:appearsAt/duration}]:[]),
@@ -1865,7 +1899,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       for (const badge of badges) {
         const top=healing?box.top-3:pace||statusHit?box.top-6:rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
         const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02)*(pace?.stretch??1);
-        const height=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,a[0],top,badgeDuration,hitDelay,
+        const height=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,position.point[0],top,badgeDuration,hitDelay,
           {large,offset:verticalOffset,anchor:rank?undefined:from,pace});
         verticalOffset+=height*1.2+6;
       }
@@ -2105,7 +2139,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           const damage=start.element.querySelector('small');
           if (damage) hold.append(damage.cloneNode(true));
           layer.append(hold);
-          followRelocation(hold,'target:'+from.split(':')[1],delay);
+          const owner='target:'+from.split(':')[1];
+          followRelocation(hold,owner,delay);
+          followAdvances(hold,owner,delay);
           const shown=Math.max(0,delay-showAfter);
           const duration=shown+fade;
           animateBoard(hold,[{opacity:1},
@@ -2153,6 +2189,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       });
       delay+=reshuffle?(items.length-1)*65+430:Math.min(150,5200/batch.length);
     }
+  }
+  for (const anchor of advanceMoves.keys()) {
+    const piece=deathSprites.get(anchor)??after.get(anchor)?.anchor;
+    if (piece) followAdvances(piece,anchor);
   }
   endsAt=Math.max(endsAt,...gainEnds.values());
   centerMotionBadges();

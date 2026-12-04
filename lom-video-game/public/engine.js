@@ -573,15 +573,21 @@ function moveHero(state,index,slot) {
   note(state,`${heroes[hero.id].name} moved to ${ranks[rank]}.`);
   visual(state, `${heroes[hero.id].name} ${other ? 'swapped into' : 'moved to'} ${ranks[rank]}`, [actorArt(state,hero),tokenArt('move')]);
 }
-function compact(state) {
+function compact(state,afterDeath=false) {
   if(enemyRules.movementBlocked(state))return;
   let slot=0;
+  const moved=[];
   for(const foe of active(state.combat)){
     const old=foe.slot;
     foe.slot=slot;
-    enemyRules.onMove(state,foe,old);
+    if (old!==slot) moved.push({foe,old});
     slot+=enemies[foe.kind].large?2:1;
   }
+  if (afterDeath&&moved.length) {
+    const moves=moved.map(({foe,old})=>({anchor:'target:'+foe.id,old,slot:foe.slot}));
+    combatMotion(state,'death-advance',null,null,[{anchors:moves.map(move=>move.anchor),moves}]);
+  }
+  for (const {foe,old} of moved) enemyRules.onMove(state,foe,old);
 }
 function pushPlan(state,id,direction) {
   if (id==='location') {
@@ -755,7 +761,7 @@ function resolveDeaths(state) {
     visual(state, `${enemies[dead.kind].name} defeated`, [enemyArt(dead.kind)]);
     enemyRules.onDeath(state,dead);
   }
-  if (defeated) compact(state);
+  if (defeated) compact(state,true);
 }
 function finishIfNeeded(state) {
   const exhausted = state.party.every(hero=>hero.hp<=0);

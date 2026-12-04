@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.97', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Enemies advance between doubled card plays, even when the copy defeats an enemy that just moved.'
+  ]},
   {version:'Beta v23.96', kind:'minor', tags:['bugfix','visual'], notes:[
     'Intention cards move with their enemies when the lineup advances after a death.'
   ]},
