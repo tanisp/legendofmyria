@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.89', kind:'minor', tags:['bugfix','visual'], notes:[
+    'The Mana and Focus counts stay visible above the tracker icon and glow at 10.'
+  ]},
   {version:'Beta v23.88', kind:'minor', tags:['bugfix','visual'], notes:[
     'Bleed and Poison resolve one at a time, with separate HP changes and Bleed first.',
     'The resolving stack sits below damage trackers and targeting previews, and damage trackers use a pointer cursor.',
