@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.101';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.102';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -2845,8 +2845,11 @@ function battlefield() {
   const definition = active ? describeCard(active) : null;
   const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
   const inPlay = resourceOrder(abilitiesInPlay(actor),abilitySpent)
-    .map(card=>({...card,activatable:supportsActivation(card.entry.id)&&card.entry.ready&&!card.spent}));
-  const primaryPlay=card=>card.activatable||card.entry.activating;
+    .map(({entry,spent})=>({entry,spent,activatable:supportsActivation(entry.id)&&entry.ready&&!spent,
+      condition:!spent&&cardConditionReady(state,handIndex,entry,true),
+      triggerReady:entry.id==='SS01'&&!entry.done&&!actor.brilliance}));
+  const primaryPlay=card=>card.activatable||card.entry.activating||
+    desktopResourceActions.matches&&(card.condition||card.triggerReady);
   const focusedPlay=focusPlay?inPlay.filter(primaryPlay):inPlay;
   if (focusPlay) inPlay.sort((a,b)=>Number(Boolean(primaryPlay(b)))-Number(Boolean(primaryPlay(a))));
   const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
@@ -2888,14 +2891,14 @@ function battlefield() {
           })}</div>`;
         }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`,focusPlay):'';
   const playStrip=inPlay.length?resourceStrip('play','In Play',playSize,`<div class="resource-cards" ${scroll('in-play')} ${hideSpent&&inPlay.some(card=>card.spent)?'tabindex="0" aria-label="In-Play cards, scroll for spent cards"':''}>
-        ${inPlay.map(({entry,spent,activatable},position)=>{
+        ${inPlay.map((card,position)=>{
+          const {entry,spent,activatable,condition,triggerReady}=card;
           const item=entryArt(entry);
           const ready=activatable&&!actionsBlocked&&!readOnly;
-          const secondary=focusPlay&&!primaryPlay({entry,activatable});
+          const secondary=focusPlay&&!primaryPlay(card);
           return `<div class="resource-stack ${spent?'spent-stack':''}" ${secondary?'data-focus-secondary hidden':''} style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
             spent,activating:entry.activating,activation:ready?{type:'enhancement',key:entry.key}:null,
-            condition:!spent&&cardConditionReady(state,handIndex,entry,true),
-            triggerReady:entry.id==='SS01'&&!entry.done&&!actor.brilliance
+            condition,triggerReady
           })}</div>`;
         }).join('')}
       </div>`,!focusedPlay.length):'';

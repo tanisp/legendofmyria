@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.102', kind:'minor', tags:['ux'], notes:[
+    'Desktop Focus Play prioritizes gold-glowing In-Play cards, including Arcane Brilliance before its effect triggers.'
+  ]},
   {version:'Beta v23.101', kind:'minor', tags:['ux'], notes:[
     'Tap a trap icon on mobile to show its Trigger Preview. Tap elsewhere to dismiss it.'
   ]},
