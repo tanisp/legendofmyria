@@ -111,8 +111,9 @@ export function playerReference({escape,gamePath,button,tokenRules,virtues,virtu
       ['Open menus',`${settings.mapKey} opens the Map, ${settings.referenceKey} opens Player Reference, ${settings.logKey} opens the Adventure Log, and ${settings.decksKey} opens Decks. ${settings.openSettingsKey} opens Settings from the game screen. Escape closes an open menu.`],
       ['Cycle Heroes',`Press ${settings.cycleHeroKey} to cycle heroes. Online teammate views are read-only.`],
       ['Ping',`Press ${settings.pingKey}, then select a rank, enemy, or reward pair to ping.`],
-      ['Hide Spent',`Press ${settings.handFocusKey} to move sideways cards out of view. Scroll the Energy or In-Play row to see them.`],
+      ['Hide Spent',`Press ${settings.handFocusKey} to tuck away sideways cards when the row fills. Scroll the Energy or In-Play row to see them.`],
       ['Focus Play',`Press ${settings.focusPlayKey} to focus on your hand and In-Play cards you can activate. Card choices still appear when needed.`],
+      ['Max Hand Size',`Press ${settings.maxHandKey} to show all combat cards at maximum size in one scrolling row. Press it again to return to your previous view.`],
       ['Change keybinds','Open Settings and use the Keybinds section to change or reset your shortcuts.']
     ]],
     ['phases','Phases',phases],

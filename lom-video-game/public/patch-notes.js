@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.56', kind:'minor', tags:['ux','bugfix'], notes:[
+    'Focus Play and Hide Spent show all cards when there is room and keep the focused cards at their normal size.',
+    'Hit-check cards flip as they leave the Main Deck icon.',
+    'Press G for Max Hand Size to show Hand, Energy, and In-Play at maximum size in one scrolling row. Press G again to restore your previous view.',
+    'The default shortcut for playing a focused card is now C.'
+  ]},
   {version:'Beta v23.55', kind:'minor', tags:['ux','visual'], notes:[
     'Focus Play fades cards in and out, gives the hand and playable In-Play cards first use of the tray, and shows Energy in the space left over.',
     'The hand label shows separate indicators for Focus Play and Hide Spent. All-spent zones show their cards, and mixed zones show a sliver of the first spent card.',

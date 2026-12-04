@@ -1,17 +1,17 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.55';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.56';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.55';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.56';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v23.45';
 import { replayView } from './replay-view.js?v=v23.9';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.52';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.56';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.47';
 import { debugPile } from './debug-rules.js?v=v18';
@@ -112,9 +112,9 @@ const spectating = () => inRoom()&&spectatedHero!==null;
 
 const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'openSettingsKey',log:'logKey',deck:'decksKey'};
 const defaultKeys = {
-  proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H',
+  maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H',
   mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',
-  playCardKey:'G',activateEnergyKey:'E',focusPlayKey:'F'
+  playCardKey:'C',activateEnergyKey:'E',focusPlayKey:'F'
 };
 const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$/.test(key)||
   name==='pingKey'&&key==='Tab'||name==='openSettingsKey'&&key==='Escape');
@@ -123,12 +123,13 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 let settings = { scale:100, previewHelp:true, disableBattlefieldHover:false, slowPreviewSpent:false,
-  slowMode:false, motion:true, combatPilesRight:false, hideSpent:false, focusPlay:focusHand===true, autoActivateEnergy:autoActivateRelics===true,
+  slowMode:false, motion:true, combatPilesRight:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
 // F was the default for playing the focused card before the combat view toggle was added.
 if (!validKeybind('focusPlayKey',settings.focusPlayKey)&&settings.playCardKey==='F') delete settings.playCardKey;
+if (!validKeybind('maxHandKey',settings.maxHandKey)) settings.maxHandKey=defaultKeys.maxHandKey;
 const boundKeys=new Set();
 for (const name of Object.keys(defaultKeys)) {
   if (validKeybind(name,settings[name])&&!boundKeys.has(settings[name])) boundKeys.add(settings[name]);
@@ -139,6 +140,8 @@ for (const name of Object.keys(defaultKeys)) {
   settings[name]=freeKeybind(name,boundKeys);
   boundKeys.add(settings[name]);
 }
+const focusPlayActive=()=>settings.focusPlay&&!settings.maxHandSize;
+const hideSpentActive=()=>settings.hideSpent&&!settings.maxHandSize;
 const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
 let logDockPinned=false, logDockOpen=false, logDockScroll=0;
 const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
@@ -1522,22 +1525,25 @@ function combatStripStyle({width,gaps,pixels,resources}) {
 
 function resourceStripSize(cards) {
   const spent=cards.filter(card=>card.spent).length;
-  return settings.hideSpent&&cards.length
+  return hideSpentActive()&&cards.length
     ?combatStripSize(Math.max(1,cards.length-spent),0,true)
     :combatStripSize(cards.length,spent,true);
 }
 
 function spentDivider(cards,position) {
-  return settings.hideSpent&&position>0&&cards[position].spent&&!cards[position-1].spent?'<span class="spent-strip-spacer" aria-hidden="true"></span>':'';
+  return hideSpentActive()&&position>0&&cards[position].spent&&!cards[position-1].spent?'<span class="spent-strip-spacer" aria-hidden="true"></span>':'';
 }
 
-function fitSpentStrips() {
-  for (const spacer of root.querySelectorAll('.spent-strip-spacer')) {
+function fitSpentStrips(tray) {
+  for (const spacer of tray.querySelectorAll('.spent-strip-spacer')) {
     const strip=spacer.parentElement;
+    spacer.hidden=true;
+    spacer.style.width='0px';
+    if (strip.scrollWidth<=strip.clientWidth) continue;
+    spacer.hidden=false;
     const position=spacer.getBoundingClientRect().left-strip.getBoundingClientRect().left+strip.scrollLeft;
     const gap=parseFloat(getComputedStyle(strip).columnGap)||0;
-    const firstSpentWidth=spacer.nextElementSibling.offsetWidth;
-    const peek=Math.min(44,Math.round(firstSpentWidth*.22));
+    const peek=Math.min(44,Math.round(spacer.nextElementSibling.offsetWidth*.22));
     spacer.style.width=Math.max(0,Math.floor(strip.clientWidth-position-gap-peek))+'px';
   }
 }
@@ -1548,39 +1554,77 @@ function resourceStrip(zone,label,size,contents,hidden=false) {
 
 const portraitCombatLayout=matchMedia('(max-width:850px) and (orientation:portrait)');
 
-function fitFocusEnergy() {
-  const tray=root.querySelector('.combat-cards[data-focus-play]');
-  const energy=tray?.querySelector('.energy-area');
-  if (!energy) return;
-  energy.hidden=true;
-  const widthOf=strip=>{
-    const cards=[...strip.querySelectorAll('[data-motion-slot]')];
-    const scroller=strip.matches('.hand')?strip:strip.querySelector('.resource-cards');
-    const {columnGap,paddingLeft,paddingRight}=getComputedStyle(scroller);
-    const faces=cards.reduce((width,card)=>width+card.getBoundingClientRect().width,0);
-    const edges=strip.clientWidth-scroller.clientWidth+parseFloat(paddingLeft)+parseFloat(paddingRight)+2;
-    return Math.ceil(faces+Math.max(0,cards.length-1)*(parseFloat(columnGap)||0)+edges)+(cards.length?0:96);
-  };
+function combatStripWidth(section,count=Infinity) {
+  const strip=section.querySelector('.resource-cards')??section;
+  const cards=[...strip.querySelectorAll('[data-motion-slot]:not([hidden])')].slice(0,count);
+  const style=getComputedStyle(strip);
+  const gap=(parseFloat(style.columnGap)||0)*Math.max(0,cards.length-1);
+  const faces=cards.reduce((width,card,index)=>width+card.getBoundingClientRect().width+
+    (index<cards.length-1?parseFloat(getComputedStyle(card).marginInlineEnd)||0:0),0);
+  const edges=section.clientWidth-strip.clientWidth+parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+2;
+  return Math.ceil(faces+gap+edges)+(cards.length?0:96);
+}
+
+function measureCombatStrip(section,height,measure) {
+  if (!section) return 0;
+  const wasHidden=section.hidden;
+  section.style.setProperty('--measure-height',height+'px');
+  section.dataset.measuring='';
+  section.hidden=false;
+  const width=measure(section);
+  section.hidden=wasHidden;
+  delete section.dataset.measuring;
+  return width;
+}
+
+function fitCombatResources() {
+  const tray=root.querySelector('.combat-cards');
+  if (!tray||!(focusPlayActive()||hideSpentActive())) return;
   const hand=tray.querySelector('.hand');
   const play=tray.querySelector('.play-area');
-  const handWidth=widthOf(hand);
-  const playWidth=play?widthOf(play):0;
-  const occupied=portraitCombatLayout.matches?(play?playWidth:handWidth):handWidth+playWidth;
+  const energy=tray.querySelector('.energy-area');
+  const secondary=[...tray.querySelectorAll('[data-focus-secondary]')];
+  delete tray.dataset.fitLayout;
+  secondary.forEach(card=>{card.hidden=true;});
+  const hasPrimaryPlay=Boolean(play?.querySelector('[data-motion-slot]:not([hidden])'));
+  if (play) play.hidden=!hasPrimaryPlay;
+  if (energy) energy.hidden=focusPlayActive();
+  const splitRows=portraitCombatLayout.matches&&(!focusPlayActive()||hasPrimaryPlay);
+  const handWidth=combatStripWidth(hand);
+  const priorityPlayWidth=hasPrimaryPlay?combatStripWidth(play):0;
+  const height=hasPrimaryPlay&&splitRows?play.clientHeight:hand.clientHeight;
   const gap=parseFloat(getComputedStyle(tray).columnGap)||0;
-  const focusedCard=tray.querySelector('.hand .card-stack,.play-area .resource-stack');
-  const cardWidth=focusedCard?.getBoundingClientRect().width??100;
-  const first=energy.querySelector('.resource-stack');
-  const sideways=first?.classList.contains('spent-stack');
-  const required=Math.ceil(cardWidth*(sideways?7/5:1))+14;
-  if (tray.clientWidth-occupied-gap*(portraitCombatLayout.matches||!play?1:2)<required) return;
-  tray.style.setProperty('--focus-hand-width',handWidth+'px');
-  tray.style.setProperty('--focus-play-width',playWidth+'px');
-  energy.hidden=false;
+  const room=tray.clientWidth-(splitRows?0:handWidth+gap);
+
+  const minimumEnergy=measureCombatStrip(energy,height,section=>combatStripWidth(section,1));
+  secondary.forEach(card=>{card.hidden=false;});
+  const fullPlayWidth=measureCombatStrip(play,height,combatStripWidth);
+  const firstExtraWidth=secondary.length?measureCombatStrip(play,height,section=>
+    combatStripWidth(section,(hasPrimaryPlay?section.querySelectorAll('[data-motion-slot]:not([data-focus-secondary])').length:0)+1)):0;
+  const fullEnergyWidth=measureCombatStrip(energy,height,combatStripWidth);
+  const fullFits=fullPlayWidth+fullEnergyWidth+(play&&energy?gap:0)<=room;
+  let addEnergy=Boolean(energy)&&fullFits;
+  let playWidth=fullPlayWidth;
+  let addSecondary=fullFits;
+
+  if (focusPlayActive()&&!fullFits) {
+    addEnergy=Boolean(energy)&&minimumEnergy+priorityPlayWidth+(hasPrimaryPlay?gap:0)<=room;
+    const roomForPlay=room-(addEnergy?minimumEnergy+gap:0);
+    addSecondary=Boolean(firstExtraWidth)&&firstExtraWidth<=roomForPlay;
+    playWidth=addSecondary?Math.min(fullPlayWidth,roomForPlay):priorityPlayWidth;
+  }
+
+  secondary.forEach(card=>{card.hidden=!addSecondary;});
+  if (play) play.hidden=!hasPrimaryPlay&&!addSecondary;
+  if (energy) energy.hidden=focusPlayActive()&&!addEnergy;
+  if (fullFits||focusPlayActive()&&(addEnergy||addSecondary)) {
+    tray.dataset.fitLayout=splitRows?'split':'single';
+    tray.style.setProperty('--fit-hand-width',handWidth+'px');
+    tray.style.setProperty('--fit-play-width',playWidth+'px');
+  }
+  fitSpentStrips(tray);
 }
-window.addEventListener('resize',()=>{
-  fitFocusEnergy();
-  fitSpentStrips();
-});
+window.addEventListener('resize',fitCombatResources);
 
 const combatLayoutSelector='.combat-cards [data-motion-slot], [data-combat-divider]';
 const spentLayoutKey=node=>node.dataset.motionSlot??node.dataset.combatDivider;
@@ -2626,6 +2670,10 @@ function positionSharedEffect() {
 
 function battlefield() {
   const readOnly=spectating();
+  const maxHand=settings.maxHandSize;
+  const focusPlay=focusPlayActive();
+  const hideSpent=hideSpentActive();
+  const scroll=name=>maxHand?'':`data-combat-scroll="${name}"`;
   const presenting=combatPresentationPending();
   const battle = readOnly||presenting?{...state.combat,prompt:null}:localEndChoice?
     {...state.combat,prompt:localEndChoice.prompt,contexts:{ready:localEndChoice.context},planId:'local-ready'}:state.combat;
@@ -2645,20 +2693,21 @@ function battlefield() {
   const actor = {...battle.heroes[handIndex],hand:visibleCombatHand(handIndex,handOptions)};
   const xEntry=!readOnly&&pendingXPlay?.hero===handIndex
     ?actor.hand.find(entry=>entry.key===pendingXPlay.key):null;
-  const showEnergy=!settings.focusPlay||actor.energy.length>0;
+  const showEnergy=!focusPlay||actor.energy.length>0;
   const active = actor.hand.find(entry => entry.key === selectedCard);
   const definition = active ? describeCard(active) : null;
   const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
   const location=locations[state.node.location];
   const inPlay = resourceOrder(abilitiesInPlay(actor),abilitySpent)
-    .map(card=>({...card,activatable:supportsActivation(card.entry.id)&&card.entry.ready&&!card.spent}))
-    .filter(({entry,activatable})=>!settings.focusPlay||activatable||entry.activating);
-  const showInPlay=inPlay.length>0;
+    .map(card=>({...card,activatable:supportsActivation(card.entry.id)&&card.entry.ready&&!card.spent}));
+  const primaryPlay=card=>card.activatable||card.entry.activating;
+  const focusedPlay=focusPlay?inPlay.filter(primaryPlay):inPlay;
+  if (focusPlay) inPlay.sort((a,b)=>Number(Boolean(primaryPlay(b)))-Number(Boolean(primaryPlay(a))));
   const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
   const handSize=combatStripSize(actor.hand.length);
   const energySize=resourceStripSize(energy);
-  const playSize=resourceStripSize(inPlay);
-  const strips=[handSize,...(!settings.focusPlay?[energySize]:[]),...(showInPlay?[playSize]:[])];
+  const playSize=resourceStripSize(focusedPlay.length?focusedPlay:inPlay);
+  const strips=[handSize,...(!focusPlay?[energySize]:[]),...(focusedPlay.length?[playSize]:[])];
   const cardCount=Math.max(1,strips.reduce((sum,strip)=>sum+strip.width,0));
   const stripPixels=strips.reduce((sum,strip)=>sum+strip.pixels,0);
   const stripRems=strips.reduce((sum,strip)=>sum+strip.gaps*.35+Number(strip.resources)*.5,0)+(strips.length-1)*.45;
@@ -2672,18 +2721,19 @@ function battlefield() {
   const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
     battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
   const zoom=battlefieldScales[battlefieldZoomIndex];
-  return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${settings.focusPlay?'data-focus-play':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
+  return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
     ${choice?`<div class="target-prompt combat-choice-popup">${choice}</div>`:''}
     <section class="hand-area">
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
-          <div class="hand-status"><h2>${button(escape(heroes[state.party[handIndex].id].name+'’s Hand'),'hide-spent',{
-            css:'quiet hide-spent-btn',pressed:settings.hideSpent,keyshortcuts:settings.handFocusKey,
-            nativeTitle:`Hide or show sideways cards (${settings.handFocusKey})${settings.focusPlay?` · Focus Play on (${settings.focusPlayKey})`:''}`,
-            describedBy:settings.focusPlay?'focus-play-status':undefined
-          })}</h2>${settings.focusPlay?'<span id="focus-play-status" hidden>Focus Play is on.</span>':''}</div>
+          <div class="hand-status"><h2>${button(escape(heroes[state.party[handIndex].id].name+'’s Hand'),maxHand?'max-hand':'hide-spent',{
+            css:'quiet hide-spent-btn',pressed:maxHand||hideSpent,keyshortcuts:maxHand?settings.maxHandKey:settings.handFocusKey,
+            nativeTitle:maxHand?`Max Hand Size on · Exit (${settings.maxHandKey})`:
+              `Hide or show sideways cards (${settings.handFocusKey})${focusPlay?` · Focus Play on (${settings.focusPlayKey})`:''}`,
+            describedBy:maxHand||focusPlay?'hand-view-status':undefined
+          })}</h2>${maxHand||focusPlay?`<span id="hand-view-status" hidden>${maxHand?'Max Hand Size is on.':'Focus Play is on.'}</span>`:''}</div>
           <div class="piles" role="group" aria-label="Combat dashboard">
           <div class="trackers">
             ${[['focus','Focus'],['mana','Mana']].map(([id,name])=>{
@@ -2728,8 +2778,8 @@ function battlefield() {
       </div>
       ${definition && targets[0]!==null && !cardPlayBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
         ${button('Cancel','cancel')}</div>` : ''}
-      <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}${(settings.focusPlay||!showEnergy)&&!showInPlay?' hand-focused':''}" ${settings.focusPlay?'data-focus-play':''}>
-        <div class="hand" style="${combatStripStyle(handSize)}" data-combat-scroll="hand" aria-label="Ability cards">${actor.hand.map(entry => {
+      <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Hand Size · Hand, Energy, and In-Play cards"':''}>
+        <div class="hand" style="${combatStripStyle(handSize)}" ${scroll('hand')} aria-label="Ability cards">${actor.hand.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
           const item = entryArt(entry);
           const definition = describeCard(entry);
@@ -2757,7 +2807,7 @@ function battlefield() {
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
             ${why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
-        ${showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" data-combat-scroll="resources" ${settings.hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
+        ${showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
             ${energy.map(({entry:source,index,spent},position) => {
               const relic = relics[source.id];
               const item = energyArt(source.id,source.upgraded);
@@ -2772,18 +2822,19 @@ function battlefield() {
                 condition:canDowngradeHeroicEnergy(source)||energyConditionReady(state,handIndex,source),
                 heroicFace:source.type==='heroic'?(source.upgraded?'upgraded':'base'):null
               })}</div>`;
-            }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`,settings.focusPlay):''}
-        ${showInPlay?resourceStrip('play','In Play',playSize,`<div class="resource-cards" data-combat-scroll="in-play" ${settings.hideSpent&&inPlay.some(card=>card.spent)?'tabindex="0" aria-label="In-Play cards, scroll for spent cards"':''}>
+            }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`,focusPlay):''}
+        ${inPlay.length?resourceStrip('play','In Play',playSize,`<div class="resource-cards" ${scroll('in-play')} ${hideSpent&&inPlay.some(card=>card.spent)?'tabindex="0" aria-label="In-Play cards, scroll for spent cards"':''}>
             ${inPlay.map(({entry,spent,activatable},position)=>{
               const item=entryArt(entry);
               const ready=activatable&&!actionsBlocked&&!readOnly;
-              return `${spentDivider(inPlay,position)}<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
+              const secondary=focusPlay&&!primaryPlay({entry,activatable});
+              return `${spentDivider(inPlay,position)}<div class="resource-stack ${spent?'spent-stack':''}" ${secondary?'data-focus-secondary hidden':''} style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
                 spent,activating:entry.activating,activation:ready?{type:'enhancement',key:entry.key}:null,
                 condition:!spent&&cardConditionReady(state,handIndex,entry,true),
                 triggerReady:entry.id==='SS01'&&!entry.done&&!actor.brilliance
               })}</div>`;
             }).join('')}
-          </div>`):''}
+          </div>`,!focusedPlay.length):''}
       </div></div>
     </section>
   </main>`;
@@ -3252,7 +3303,7 @@ function dialog() {
         <h3 id="keybind-heading">Keybinds</h3>
         ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Hide Spent'],
           ['mapKey','Open Map'],['referenceKey','Player Reference'],['openSettingsKey','Settings'],['logKey','Adventure Log'],['decksKey','Decks'],
-          ['playCardKey','Play Focused Card'],['activateEnergyKey','Activate All Energy'],['focusPlayKey','Focus Play']].map(([name,label])=>`<div class="setting"><span>${label}</span>
+          ['playCardKey','Play Focused Card'],['activateEnergyKey','Activate All Energy'],['focusPlayKey','Focus Play'],['maxHandKey','Max Hand Size']].map(([name,label])=>`<div class="setting"><span>${label}</span>
           <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
             'rebind-key',{value:name,label:`Change ${label} keybind`})}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
@@ -3739,8 +3790,7 @@ function render(options = {}) {
   for (const section of root.querySelectorAll('[data-setup-section]')) {
     section.scrollTop=setupSectionScroll.get(section.dataset.setupSection)??0;
   }
-  fitFocusEnergy();
-  fitSpentStrips();
+  fitCombatResources();
   for (const [key,scroll] of stripScroll) {
     const strip = root.querySelector(`[data-combat-scroll="${key}"]`);
     if (strip) strip.scrollLeft = options.animateSpentLayout&&strip.matches('.resource-cards')?0:scroll;
@@ -3922,7 +3972,7 @@ function render(options = {}) {
     if (pill.right>row.right) party.scrollLeft+=pill.right-row.right+2;
     else if (pill.left<row.left) party.scrollLeft-=row.left-pill.left+2;
   }
-  if (animateResources) {
+  if (animateResources&&!options.immediateHandLayout) {
     for (const card of root.querySelectorAll('[data-resource-card]')) {
       const pose = previousPoses.get(card.dataset.resourceCard);
       const angle = card.matches('.spent,.activating') ? 90 : 0;
@@ -4261,7 +4311,15 @@ function resourceActivation(control) {
   return type==='activate'?{type,hero:activeHero,index:resource}:{type,hero:activeHero,key:resource};
 }
 
+function toggleMaxHand() {
+  settings.maxHandSize=!settings.maxHandSize;
+  persistSettings();
+  render({immediateHandLayout:true});
+  document.querySelector('#announcement').textContent=settings.maxHandSize?'Max Hand Size enabled.':'Max Hand Size disabled.';
+}
+
 function toggleHideSpent() {
+  if (settings.maxHandSize) return;
   settings.hideSpent=!settings.hideSpent;
   persistSettings();
   render({animateSpentLayout:true});
@@ -5425,6 +5483,14 @@ root.addEventListener('wheel',event=>{
   event.preventDefault();
   deck.scrollBy({top:event.deltaY*unit,behavior:'instant'});
 },{passive:false});
+root.addEventListener('wheel',event=>{
+  if (event.ctrlKey||event.defaultPrevented||event.deltaX||!event.deltaY) return;
+  const tray=event.target.closest('.combat-cards[data-max-hand]');
+  if (!tray||tray.scrollWidth<=tray.clientWidth) return;
+  const unit=event.deltaMode===1?16:event.deltaMode===2?tray.clientWidth:1;
+  event.preventDefault();
+  tray.scrollBy({left:event.deltaY*unit,behavior:'instant'});
+},{passive:false});
 root.addEventListener('scroll',event=>{
   if (cardHoverPreview?.dataset.virtueSlot&&event.target.matches?.('.reward-deck-list')) return;
   if (!targetingHover()&&!pointerOnGrownCard()) clearCardHover();
@@ -6124,6 +6190,7 @@ root.addEventListener('click', event => {
   if (!toastPinned) error = '';
   try {
     if (act==='hide-spent') return toggleHideSpent();
+    if (act==='max-hand') return toggleMaxHand();
     if (act==='battlefield-zoom') {
       const table=root.querySelector('#combat-tabletop');
       const center=(table.scrollLeft+table.clientWidth/2)/table.scrollWidth;
@@ -6835,6 +6902,11 @@ document.addEventListener('keydown',event=>{
     if (!event.repeat) cycleHeroView((displayedHero()+1)%state.party.length);
     return;
   }
+  if (!panel&&screen==='run'&&state.phase==='combat'&&key===settings.maxHandKey.toLowerCase()) {
+    event.preventDefault();
+    if (!event.repeat) toggleMaxHand();
+    return;
+  }
   if (!panel&&screen==='run'&&state.phase==='combat'&&key===settings.handFocusKey.toLowerCase()) {
     event.preventDefault();
     if (!event.repeat) toggleHideSpent();
@@ -6842,7 +6914,7 @@ document.addEventListener('keydown',event=>{
   }
   if (!panel&&screen==='run'&&state.phase==='combat'&&key===settings.focusPlayKey.toLowerCase()) {
     event.preventDefault();
-    if (!event.repeat) {
+    if (!event.repeat&&!settings.maxHandSize) {
       settings.focusPlay=!settings.focusPlay;
       persistSettings();
       render({animateSpentLayout:true,fadeFocusPlay:true});

@@ -64,6 +64,7 @@ export function captureCombatAnchors(events) {
   const positions = new Map();
   const activating=new Set(events.filter(event=>event.mode==='ability-activate'&&!event.art[0]?.deferStack).map(event=>event.from));
   const stacking=new Set(events.filter(event=>event.mode==='ability-stack').map(event=>event.from));
+  const hitCheckDecks=new Set(events.filter(event=>event.mode==='check').map(event=>event.from));
   const ids = new Set(events.flatMap(event=>[event.from,event.to,event.art[0]?.impact?.rank,event.art[0]?.recipient,
     ...(event.art[0]?.anchors??[]),
     ...(event.mode==='energy-gain'?['hero:'+event.to.split(':')[1]]:[]),
@@ -113,6 +114,7 @@ export function captureCombatAnchors(events) {
     for (const element of candidates) {
       const enlarged=(zone==='hand'||activating.has(id))&&element===precise?document.querySelector(
         `.hover-card-face[data-source-slot="${CSS.escape(id)}"]:popover-open .hover-card-art > img`):null;
+      const checkDeck=hitCheckDecks.has(id)?element.querySelector('img')?.getBoundingClientRect():null;
       const sprite=enlarged??(zone==='hero'?element.querySelector('.hero-mat')??element:
         element===precise||zone==='intention'?element.querySelector('img')??element:element);
       const artBox=sprite.getBoundingClientRect();
@@ -125,6 +127,7 @@ export function captureCombatAnchors(events) {
           {width:enlarged?box.width:sprite.offsetWidth,height:enlarged?box.height:sprite.offsetHeight,angle:enlarged?0:parseFloat(getComputedStyle(sprite).rotate)||0}:null;
         const x=box.left+box.width/2, y=box.top+box.height/2;
         positions.set(id,{point:resourceFlight&&resourceCard?[x,y]:clampedPoint(x,y),box,face,resourceCard,
+          checkDeck:checkDeck?.width?{point:[checkDeck.left+checkDeck.width/2,checkDeck.top+checkDeck.height/2],width:checkDeck.width}:null,
           preservePose:zone==='hand'&&Boolean(enlarged),element:exact?element:null,anchor:element});
         break;
       }
@@ -1782,14 +1785,19 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const scene=spotlightScene(delay,Math.min(draw,140),release,duration);
       if (flip) {
         const half=draw/2/duration;
-        const halfway=[(a[0]+middle[0])/2,(a[1]+middle[1])/2];
-        animate(cardBack,[frame(a,'rotateY(0deg) scale(.32)',1,0),
-          frame(halfway,'rotateY(90deg) scale(.66)',1,half),
-          frame(halfway,'rotateY(90deg) scale(.66)',0,half)],
+        const origin=start?.checkDeck?.point??a;
+        const startScale=start?.checkDeck?start.checkDeck.width/width:.32;
+        const middleScale=(1+startScale)/2;
+        const departScale=startScale+(middleScale-startScale)*.12;
+        const halfway=[(origin[0]+middle[0])/2,(origin[1]+middle[1])/2];
+        const depart=[origin[0]+(halfway[0]-origin[0])*.12,origin[1]+(halfway[1]-origin[1])*.12];
+        const backEdge=`rotateY(90deg) scale(${middleScale})`;
+        const frontEdge=`rotateY(-90deg) scale(${middleScale})`;
+        animate(cardBack,[frame(origin,`rotateY(0deg) scale(${startScale})`,0,0),
+          frame(depart,`rotateY(11deg) scale(${departScale})`,1,half*.12),
+          frame(halfway,backEdge,1,half),frame(halfway,backEdge,0,half),frame(halfway,backEdge,0,1)],
           duration,delay,'check',width,null,height,'both',scene);
-        animate(shown,[frame(halfway,'rotateY(-90deg) scale(.66)',0,0),
-          frame(halfway,'rotateY(-90deg) scale(.66)',0,half),
-          frame(halfway,'rotateY(-90deg) scale(.66)',1,half),
+        animate(shown,[frame(halfway,frontEdge,0,0),frame(halfway,frontEdge,0,half),frame(halfway,frontEdge,1,half),
           frame(middle,'rotateY(0deg)',1,draw/duration),
           frame(middle,'rotateY(0deg)',1,release/duration),frame(b,'scale(.25)',0,1)],
           duration,delay,'check',width,null,height,'both',scene);
