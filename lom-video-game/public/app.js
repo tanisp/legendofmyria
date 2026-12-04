@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.68';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.69';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -3352,7 +3352,7 @@ function dialog() {
           <output>${settings.hoverGrowth}%</output>
         </span></label>
         <label class="setting">Preview help boxes <input type="checkbox" data-setting="previewHelp" ${settings.previewHelp?'checked':''}></label>
-        <label class="setting">Card Effect Previews <input type="checkbox" data-setting="cardEffectPreviews" ${settings.cardEffectPreviews?'checked':''}></label>
+        <label class="setting">Hover Card Effect Previews <input type="checkbox" data-setting="cardEffectPreviews" ${settings.cardEffectPreviews?'checked':''}></label>
         <label class="setting">Disable Battlefield Hover Growth <input type="checkbox" data-setting="disableBattlefieldHover" ${settings.disableBattlefieldHover?'checked':''}></label>
         <label class="setting"><span>Slow Hover Growth for Spent Cards<br><small class="sub">Adds 0.5 seconds to the hover delay for sideways cards.</small></span>
           <input type="checkbox" data-setting="slowPreviewSpent" ${settings.slowPreviewSpent?'checked':''}></label>
@@ -4759,7 +4759,7 @@ function renderCardForecast(drag, target) {
     forecast={changes:[],followUp:'Effects resolve on play'};
   }
   const targetAnchor=target==null?undefined:'target:'+target;
-  if (settings.cardEffectPreviews) paintCardForecast(drag,forecast,{target:targetAnchor});
+  paintCardForecast(drag,forecast,{target:targetAnchor});
   return Boolean(targetAnchor||forecast.changes.some(change=>change.id.startsWith('target:')||forecast.maxX));
 }
 
@@ -4770,14 +4770,17 @@ const cardHoverForecast={cardForecast:[]};
 function showHoverEffectForecast(control) {
   clearCardForecast(cardHoverForecast);
   if (!settings.cardEffectPreviews||!control||panel||root.querySelector('.combat-choice-popup')||selectedCard!==null) return;
+  const [zone,index,key]=control.closest('[data-motion-slot]')?.dataset.motionSlot.split(':')??[];
+  if (!['hand','played','energy'].includes(zone)) return;
+  const seat=Number(index);
+  const entry=state.combat?.heroes[seat]?.[zone].find(entry=>entry.key===Number(key));
+  if (!entry) return;
   try {
-    const card=control.matches('.hand-card')?prepareCard(Number(control.dataset.val)):null;
+    const card=zone==='hand'&&control.matches('.hand-card:not(.unplayable)')?prepareCard(entry.key):null;
     const activation=control.matches('[data-drag-activate]')?resourceActivation(control):null;
-    if (!card&&!activation) return;
-    const seat=card?.hero??activation.hero;
     const planning=combatPlanningState();
     const previews=card?card.targets.map(target=>forecastCard(planning,{...card,target})):
-      [forecastCard(planning,activation)];
+      activation?[forecastCard(planning,activation)]:[];
     const {maxX,followUp,activations=[],options}=previews[0]??{};
     const changes=new Map();
     for (const preview of previews) {
@@ -4789,7 +4792,10 @@ function showHoverEffectForecast(control) {
     const caster='hero:'+seat;
     const hero=changes.get(caster);
     changes.delete(caster);
-    const detail=options?.length?options.join(' or '):followUp;
+    const printedEffect=zone==='energy'?
+      (relics[entry.id]?.activationPreview||heroes[entry.id]?.passive||'Gain Energy when activated.'):
+      describeCard(entry)?.text;
+    const detail=(options?.length?options.join(' or '):followUp)||(!changes.size&&!hero?printedEffect:null);
     const showHero=hero||detail||activations.length||!changes.size;
     cardHoverForecast.zone=root.querySelector('[data-card-play-zone]');
     if (cardHoverForecast.zone) paintCardForecast(cardHoverForecast,{
@@ -4803,7 +4809,7 @@ function showHoverEffectForecast(control) {
 
 function showEnemyChoiceForecast(piece) {
   clearCardForecast(enemyChoicePreview);
-  if (!settings.cardEffectPreviews||!piece||panel||activeDrag||cardSpotlightOpen()) return;
+  if (!piece||panel||activeDrag||cardSpotlightOpen()) return;
   const control=piece.querySelector('[data-act="target"],[data-act="effect"]');
   if (!control) return;
   const target=piece.dataset.cardTarget;
@@ -4818,7 +4824,7 @@ function showEnemyChoiceForecast(piece) {
   if (!command) return;
   enemyChoicePreview.zone=piece.closest('[data-card-play-zone]');
   let forecast;
-  try { forecast=forecastCard(state,command); }
+  try { forecast=forecastCard(command.type==='play'?combatPlanningState():state,command); }
   catch { forecast={changes:[],followUp:enemyPromptLabel(state)??'Effects resolve when chosen'}; }
   paintCardForecast(enemyChoicePreview,forecast,{target:'target:'+target});
 }
@@ -4883,7 +4889,6 @@ function forecastToken({id,amount,minAmount,chance},gain=false) {
 
 function paintCardForecast(view,forecast,{target,stack=false,initial=false,color}={}) {
   clearCardForecast(view);
-  if (!settings.cardEffectPreviews) return false;
   const anchors = new Map([...view.zone.querySelectorAll('[data-event-anchor]')].map(piece=>[piece.dataset.eventAnchor,piece]));
   const primary = anchors.get(target);
   const {followUp,source,activations=[]}=forecast;

@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.69', kind:'minor', tags:['ux','bugfix'], notes:[
+    'Hover Card Effect Previews controls forecasts before targeting. Targeting always shows the forecast.'
+  ]},
   {version:'Beta v23.68', kind:'minor', tags:['rules','bugfix'], notes:[
     'When Mazarak flips, he summons three new Bat Swarms directly in front of himself, or as many as the battlefield has room for.'
   ]},
