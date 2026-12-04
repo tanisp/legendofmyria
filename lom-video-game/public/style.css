@@ -1908,16 +1908,7 @@ html.no-motion .shared-cursor { transition:none; }
 }
 #app:has(> .stats-screen)::before {
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-  background:linear-gradient(var(--history-shade),var(--history-shade)),var(--history-art) center / cover no-repeat;
-}
-#app:has(> [data-history-view="stats"]) {
-  --history-art:url("./art/stats-grain.jpg"); --history-shade:#0b0d1273;
-}
-#app:has(> [data-history-view="runs"]) {
-  --history-art:url("./art/run-history-streaks.jpg"); --history-shade:#0b0d12c7;
-}
-#app:has(> :is([data-history-view="recap"],.replay-screen)) {
-  --history-art:url("./art/run-recap-arc.jpg"); --history-shade:#0b0d12c7;
+  background:linear-gradient(#0b0d12c7,#0b0d12c7),url("./art/run-recap-arc.jpg") center / cover no-repeat;
 }
 .stats-screen {
   width:min(1480px,100%); margin-inline:auto; padding:clamp(.7rem,2vw,1.6rem);

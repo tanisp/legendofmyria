@@ -759,7 +759,7 @@ function filterSelect(label,key,values,filter,escape) {
 export function statsView({runs,filter,tab,selected,recap,loading,error,historyAccount,historyAccounts,canErase,...options}) {
   const {button,escape,artImage,runDeviceMark}=options;
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
-  if (selected) return `<main class="stats-screen" data-history-view="recap">
+  if (selected) return `<main class="stats-screen">
     <div>${button('← Back','stats-all',{css:'quiet',label:'Back to run history'})}</div>
     <div class="stats-heading"><h1 tabindex="-1">Run recap</h1><div class="stats-heading-actions">
       ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
@@ -814,7 +814,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
     body=types.map(type=>section(({fights:'Encounters',locations:'Locations',matchups:'Encounter and Location',paths:'Paths available and chosen',heroes:'Heroes',
       difficulty:'Difficulty combinations',campfires:'Campfire timing'})[type]??statsTabs[type],table(type,data[type],options))).join('');
   }
-  return `<main class="stats-screen" data-history-view="${tab==='runs'?'runs':'stats'}">
+  return `<main class="stats-screen">
     <div>${button('← Back','menu',{css:'quiet',label:'Back to main menu'})}</div>
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
       ${button('Open replay file','replay-import',{css:'quiet'})}

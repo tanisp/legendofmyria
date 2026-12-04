@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.110', kind:'minor', tags:['visual'], notes:[
+    'Stats & History, run recaps, and replays share one fixed background.'
+  ]},
   {version:'Beta v23.109', kind:'minor', tags:['visual'], notes:[
     'Statistics, the run list, and run recaps and replays have new textured backgrounds.'
   ]},
