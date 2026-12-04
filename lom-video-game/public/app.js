@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.28';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.29';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -5377,11 +5377,6 @@ root.addEventListener('click', event => {
       const previewControl=control.closest('.enemy-piece')?.querySelector('.enemy-face')??control;
       const face=previewControl.querySelector('.enemy-card-art')??event.target.closest('img')??previewControl.querySelector('.pair-ability, img');
       if (face) showCardPreview(previewControl,face.getAttribute('src'));
-    } else if (act==='card'&&control.matches('.hand-card:not(.unplayable)')&&state?.phase==='combat'&&
-        !combatActionsBlocked()&&!spectating()&&!isReady()) {
-      const key=Number(val);
-      selectedCard=selectedCard===key?null:key;
-      render();
     }
     return;
   }

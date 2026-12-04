@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.29', kind:'minor', tags:['ux'], notes:[
+    'On desktop, play cards from your hand by dragging them or using the Play Card shortcut. Clicking a card no longer selects it.'
+  ]},
   {version:'Beta v23.28', kind:'minor', tags:['ux','visual'], notes:[
     'The source card stays highlighted while targeting and keeps any Hover Growth until targeting ends.'
   ]},
