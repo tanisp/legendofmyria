@@ -549,8 +549,8 @@ dialog::backdrop { background:#080a10b3; }
   position:absolute; top:50%; translate:0 -50%; width:36px; height:44px; min-height:0; padding:0;
   font:28px/1 var(--sans); pointer-events:auto; z-index:2;
 }
-.spotlight-arrow[data-spotlight-step="-1"] { right:calc(100% + 8px); }
-.spotlight-arrow[data-spotlight-step="1"] { left:calc(100% + 8px); }
+.spotlight-arrow[data-spotlight-step="-1"] { right:calc(100% + var(--spotlight-gap,10px)); }
+.spotlight-arrow[data-spotlight-step="1"] { left:calc(100% + var(--spotlight-gap,10px)); }
 .spotlight-arrow[hidden] { display:none; }
 @media (pointer:coarse) {
   .spotlight-arrow.btn { display:none; }
@@ -581,7 +581,7 @@ dialog::backdrop { background:#080a10b3; }
 :is(#card-preview,.hover-location) > .health {
   position:absolute; bottom:0; left:100%; min-width:max-content;
 }
-#card-preview:not([data-inspection-ready]) :is(.hover-card-help,.spotlight-help-overflow,.hover-card-note,.hover-card-upgrade) { visibility:hidden; }
+#card-preview:not([data-inspection-ready]) :is(.hover-card-help,.spotlight-help-overflow,.hover-card-note,.hover-card-upgrade,.spotlight-arrow) { visibility:hidden; }
 .spotlight-help-overflow {
   position:absolute; left:50%; top:calc(50% + 50dvh - 8px); translate:-50% -100%;
   width:min(440px,calc(100vw - 16px)); max-height:min(17vh,150px); padding:3px;
@@ -869,11 +869,7 @@ dialog::backdrop { background:#080a10b3; }
 }
 .board-reward.pair-returning { pointer-events:none; }
 .board-reward.pair-returning > img { visibility:hidden; }
-.reward-pick-outline {
-  position:absolute; inset-inline:0; z-index:2; pointer-events:none; border-radius:var(--card-radius);
-  border:2px solid color-mix(in srgb,var(--pick-color) 70%,white);
-  box-shadow:0 0 10px 3px var(--pick-color); opacity:0;
-}
+.board-reward[data-pick-motion] { z-index:2; }
 .add-card:hover img { filter:drop-shadow(0 0 3px var(--accent-light)); }
 .pair-owner {
   position:absolute; left:50%; top:43.5%; translate:-50% -50%; z-index:1;
@@ -1162,7 +1158,6 @@ body:has(.combat-viewport) { overflow:hidden; }
   min-height:0; height:100%; aspect-ratio:2/3;
 }
 .battlefield .hand, .choice-cards, .resource-cards { container-type:size; }
-.spent-strip-spacer { flex:none; width:0; pointer-events:none; }
 .battlefield .card-stack, .resource-stack {
   width:clamp(clamp(var(--card-min-width),6vw,112px),min(70cqh,calc((100cqw + .35rem) / var(--strip-weight,1) - .35rem - 2px)),220px);
 }
@@ -1266,11 +1261,11 @@ body:has(.combat-viewport) { overflow:hidden; }
   .energy-area { min-width:23%; }
   .play-area { min-width:17%; }
   .energy-area:has(.combat-choice) { min-width:51%; }
-  .small-hand:not([data-focus-play],[data-max-hand]) .energy-area .resource-cards:not(:has(.spent-stack)) {
+  .small-hand:not([data-focus-play],[data-max-hand],[data-pack-spent]) .energy-area .resource-cards:not(:has(.spent-stack)) {
     display:grid; container-type:normal; align-content:start;
     grid-template-columns:repeat(auto-fill,minmax(min(100%,74px),1fr)); grid-auto-rows:minmax(99px,1fr);
   }
-  .small-hand:not([data-focus-play],[data-max-hand]) .energy-area .resource-cards:not(:has(.spent-stack)) .resource-stack { width:100%; min-width:0; }
+  .small-hand:not([data-focus-play],[data-max-hand],[data-pack-spent]) .energy-area .resource-cards:not(:has(.spent-stack)) .resource-stack { width:100%; min-width:0; }
   .combat-board-cell .board-intentions { gap:1px; }
   .board-intentions .intention-card small { font-size:clamp(.4rem,1.8cqw,.6rem); }
 
@@ -2553,16 +2548,17 @@ img.motion-trigger-source { visibility:hidden; }
 .battlefield .card-stack .discounted-face { display:grid; place-items:center; grid-template:minmax(0,1fr) / minmax(0,1fr); }
 .battlefield .card-stack .discounted-face img { width:auto; height:auto; max-width:100%; max-height:100%; }
 img.card-glow-playable,.art-button:has(img.card-glow-playable) { --card-glow:#a4dcff; }
+img.card-glow-discounted,.art-button:has(img.card-glow-discounted) { --card-glow:#74f3a2; }
 img.card-glow-warning,:is(.art-button,.intention-card):has(img.card-glow-warning) { --card-glow:#ff4b55; }
 img.card-glow-ready,:is(.art-button,.intention-card):has(img.card-glow-ready) {
   --card-glow:#ffd058; --glow-edge:2px; --glow-halo:5px; --glow-blur:8px; --glow-spread:1px;
 }
 /* The button clips its children's shadows, so glow around the composited card in its slot. */
-:is(.art-button,.intention-card):has(img:is(.card-glow-playable,.card-glow-warning,.card-glow-ready)) {
+:is(.art-button,.intention-card):has(img:is(.card-glow-playable,.card-glow-discounted,.card-glow-warning,.card-glow-ready)) {
   filter:drop-shadow(0 0 var(--glow-edge,1px) var(--card-glow))
     drop-shadow(0 0 var(--glow-halo,2.5px) color-mix(in srgb,var(--card-glow) 60%,transparent));
 }
-img:is(.card-glow-playable,.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card) img) {
+img:is(.card-glow-playable,.card-glow-discounted,.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card) img) {
   box-shadow:0 0 var(--glow-blur,4px) var(--glow-spread,.5px) color-mix(in srgb,var(--card-glow) 65%,transparent);
 }
 .art-button:has(img.card-glow-warning.card-glow-ready) {
@@ -3213,8 +3209,17 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .combat-cards[data-fit-layout] > .play-area { flex:0 0 var(--fit-play-width); min-width:0; }
 .combat-cards[data-fit-layout] > .energy-area { flex:1 1 0; min-width:0; }
 .combat-cards[data-focus-play] > .energy-area > .resource-cards { display:flex; container-type:size; }
+.combat-cards[data-pack-spent] > .hand { flex:0 1 var(--packed-hand-width,var(--strip-basis)); }
+.combat-cards[data-pack-spent] > .play-area { flex:0 1 var(--packed-play-width,var(--strip-basis)); min-width:0; }
+.combat-cards[data-pack-spent] > .energy-area { flex:0 1 var(--packed-energy-width,var(--strip-basis)); min-width:0; }
 
 @media (max-width:850px) and (orientation:portrait) {
+  .combat-cards[data-pack-spent]:has(> .play-area) {
+    grid-template-columns:var(--packed-energy-width,minmax(0,3fr)) var(--packed-play-width,minmax(0,2fr));
+  }
+  .combat-cards[data-pack-spent][data-in-play-first]:has(> .play-area) {
+    grid-template-columns:var(--packed-play-width,minmax(0,2fr)) var(--packed-energy-width,minmax(0,3fr));
+  }
   .combat-cards[data-fit-layout="split"]:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden])) {
     grid-template:"hand hand" minmax(0,1fr) "energy play" minmax(0,1fr) / minmax(0,1fr) var(--fit-play-width);
   }

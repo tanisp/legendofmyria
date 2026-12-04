@@ -1401,6 +1401,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (mode==='hero-token-update'||mode==='battle-token-update') {
       const tokens=art[0];
       const anchor=from??`hero:${tokens.hero}`;
+      if (tokens.afterDamage&&defeatedHealth.get(anchor)?.at(-1)?.hp<=0) continue;
       const at=tokens.attack?(arrivalFor(anchor)??(serialEnemy?Math.max(delay,endsAt):delay)):
         tokens.afterDamage||serialEnemy?Math.max(delay,endsAt):delay;
       const updateAt=tokens.attack?Math.max(at,nextHitAt.get(anchor)??0):at;
@@ -1746,7 +1747,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const duration=fadeAt+(cinematic?920:460);
       const {left,top,width,height}=(boardPosition(from)??start).box;
       const scene=document.createElement('div');
-      scene.className='combat-board-cell motion-death-overlay';
+      scene.className='battlefield combat-board-cell motion-death-overlay';
       if (cinematic) {
         scene.classList.add('motion-finisher-focus');
         animateBoard(scene,[{zIndex:0},{zIndex:5}],{duration:1,delay:finisherAt,fill:'backwards'});

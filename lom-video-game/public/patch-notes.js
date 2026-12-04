@@ -16,6 +16,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.92', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Enemy tokens stay in place on the tray through the death fade.',
+    'Both reward cards stretch when selected and compress when deselected.',
+    'Card spotlight arrows sit outside the help columns.',
+    'Playable cards with reduced Energy costs glow green.',
+    'Hide Spent packs the play zones around their cards and uses normal spacing before the sideways stack.'
+  ]},
   {version:'Beta v23.91', kind:'minor', tags:['bugfix','visual'], notes:[
     'Lethal Bleed and Poison ticks and multi-hit attacks share one cinematic slowdown while each hit shows its own HP change.',
     'Turn banners stay above spotlights, and token changes follow their combat cues.',
