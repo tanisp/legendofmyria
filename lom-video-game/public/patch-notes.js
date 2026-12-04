@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.83', kind:'minor', tags:['bugfix','rules'], notes:[
+    'Arcane Brilliance resolves the original play and its copy in order, with separate Main Deck checks when required.',
+    'Hit-check spotlights show one result for the card drawn, with individual target results when an attack is mixed.'
+  ]},
   {version:'Beta v23.82', kind:'minor', tags:['ux','bugfix'], notes:[
     'The stack shows one card-colored name badge, for the card currently resolving. Played cards enter the stack while Energy pays for them.',
     'Copies of activated cards and Relics appear sideways and fade in and out of the stack.',

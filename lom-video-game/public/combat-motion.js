@@ -1944,7 +1944,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
       delay=Math.max(arrival,endsAt);
     } else if (mode==='check') {
-      const {verdict,results=[]}=art[0]??{};
+      const {verdict,checkResult,results=[]}=art[0]??{};
       const flip=Boolean(art[0]?.image);
       const draw=flip?340:85, hold=1000, release=draw+hold, duration=release+260;
       const width=Math.min(230,innerWidth*.55,innerHeight*.48*5/7),height=width*7/5;
@@ -1979,14 +1979,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const stamp=(verdict,point,target=false)=>{
         const label=document.createElement('span');
         label.className=`motion-hit-result ${verdict}${target?' target-result':''}`;
-        label.textContent={crit:'Crit!',mixed:'Hit! · Miss!',hit:'Hit!',miss:'Miss!'}[verdict];
+        label.textContent={crit:'Crit!',hit:'Hit!',miss:'Miss!'}[verdict];
         scene.append(label);
         const transform=`${translate(point)} translate(-50%,${target?'-50%':'0'})`;
         const result=animateMotion(label,[{transform,opacity:1},{transform,opacity:1}],
           {duration:hold,delay:delay+draw});
         result.finished.then(()=>label.remove(),()=>label.remove());
       };
-      if (verdict) stamp(verdict,[middle[0],middle[1]+height/2+12]);
+      const result=checkResult??(verdict==='mixed'?'hit':verdict);
+      if (result) stamp(result,[middle[0],middle[1]+height/2+12]);
       if (verdict==='mixed') for (const {anchor,hit} of results) {
         const position=boardPosition(anchor);
         if (!position) continue;

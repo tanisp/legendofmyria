@@ -2865,6 +2865,38 @@ test('Arcane Brilliance waits for an Aggressive or Tactical card and skips Curse
   assert.equal(pulses(play(state,'defend')).length,1);
 });
 
+test('Arcane Brilliance checks each attack against the Stealth that remains',()=>{
+  for (const stealth of [1,2]) {
+    const run=encounterFixture('thetwins','BGL2');
+    const actor=run.combat.heroes[0];
+    actor.played.push({id:'SS01',key:run.nextKey++,ready:true});
+    actor.tokens={};
+    const foe=run.combat.enemies[0];
+    foe.hp=foe.max=30;
+    foe.tokens={stealth};
+    run.main=[{id:'TC04',hit:'Crit'},{id:'RV05',hit:'Miss'}];
+    run.mainDiscard=[];
+    const serial=run.combat.motionSerial;
+    const resolved=play(run,'strike',{target:foe.id});
+    const events=resolved.combat.motionEvents.filter(event=>event.id>serial);
+    const checks=events.filter(event=>event.mode==='check');
+    const attacks=events.filter(event=>event.mode==='sword-attack');
+    assert.equal(attacks.length,2);
+    assert.equal(checks.length,stealth);
+    assert.equal(checks[0].art[0].checkResult,'miss');
+    assert.ok(checks[0].id<attacks[0].id);
+    if(stealth===2) {
+      assert.equal(checks[1].art[0].checkResult,'crit');
+      assert.notEqual(checks[0].art[0].playKey,checks[1].art[0].playKey);
+      assert.ok(attacks[0].id<checks[1].id&&checks[1].id<attacks[1].id);
+    }
+    assert.deepEqual(resolved.mainDiscard.map(card=>card.hit),stealth===1?['Miss']:['Miss','Crit']);
+    const target=resolved.combat.enemies.find(enemy=>enemy.id===foe.id);
+    assert.equal(target.tokens.stealth,0);
+    assert.equal(target.hp,29);
+  }
+});
+
 test('condition highlights use the current fight and count Take Cover as a Tactical card on play',()=>{
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];

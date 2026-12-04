@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.82';
+import { createEffects } from './effect-runtime.js?v=v23.83';
 import { createEnemyRules } from './enemy-rules.js?v=v23.68';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1213,13 +1213,17 @@ function attack(state,attacker,from,targets,base,flags={}) {
   if(check){
     const results=targets.map(({target,actor,index})=>{
       const stealth=Boolean(actor.tokens.stealth);
-      return {anchor:index===undefined?'target:'+target.id:'hero:'+index,
-        hit:!blind&&!stealth||passesHitCheck(check.hit,blind,stealth)};
+      const checked=Boolean(blind||stealth);
+      return {anchor:index===undefined?'target:'+target.id:'hero:'+index,checked,
+        hit:!checked||passesHitCheck(check.hit,blind,stealth)};
     });
     const hits=results.filter(result=>result.hit).length;
     const verdict=check.hit==='Crit'?'crit':hits===0?'miss':hits===results.length?'hit':'mixed';
+    const checked=results.filter(result=>result.checked);
+    const checkResult=check.hit==='Crit'?'crit':checked.every(result=>result.hit)?'hit':
+      checked.every(result=>!result.hit)?'miss':check.hit.toLowerCase();
     if (!attacker.kind&&attacker.id!=='location') recordAttackCheck(state,statsSource?.seat,verdict);
-    combatMotion(state,'check','main:draw','main:discard',[{...abilityArt(check.id),verdict,results}]);
+    combatMotion(state,'check','main:draw','main:discard',[{...abilityArt(check.id),verdict,checkResult,results,playKey:flags.playKey}]);
     state.mainDiscard.push(check);
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
     visual(state, `Hit check · ${check.hit}`, [abilityArt(check.id)]);

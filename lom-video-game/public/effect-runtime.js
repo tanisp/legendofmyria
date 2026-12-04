@@ -237,7 +237,7 @@ export function createEffects(api) {
   }
   function start(state, raw, steps, before=false) {
     const battle=state.combat, id=String(state.nextKey++);
-    if (raw.replayDepth) recordUse(state,'cards',raw.card,raw.hero,'replayed');
+    if (raw.replayDepth||raw.repeatedPlay) recordUse(state,'cards',raw.card,raw.hero,'replayed');
     battle.contexts[id]=raw;
     (before?prepend:append)(state,id,steps);
     return id;
@@ -773,7 +773,7 @@ export function createEffects(api) {
         }
         if (spentBonus) tokenBonuses.push([specification.spend[0],spentBonus]);
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
-          card:context.card,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,
+          card:context.card,playKey:context.stagedTrigger?.key??context.key,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,
           targetBonuses:specification.targetBonuses,tokenBonuses,attackerTokens});
         const effects=[];
         for(const result of results) {
@@ -891,8 +891,10 @@ export function createEffects(api) {
           const copy=brillianceCopy??{...abilityArt(card),hero,id:card,key:`brilliance-${key}`,copy:true,awaitFocus:true};
           if (!brillianceCopy) combatMotion(state,'play-stage',null,`hero:${hero}`,[copy]);
           delete context.brillianceCopy;
-          start(state,{hero,card,key,target,x,cost,choiceCard:brilliance.id,choiceCardKey:brilliance.key,stagedTrigger:copy},
-            [['trigger-card'],['focus-staged-card'],...(programs[card]??[])],true);
+          // Replay the copy after the first card and its effects finish, using a fresh effect context.
+          start(state,{hero,card,key,target,x,cost,choiceCard:brilliance.id,choiceCardKey:brilliance.key,
+            stagedTrigger:copy,repeatedPlay:true},
+            [['trigger-card'],['focus-staged-card'],...(programs[card]??[]),['after-play'],['finish']]);
         }
         break;
       }
