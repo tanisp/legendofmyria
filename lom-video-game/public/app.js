@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.43';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.44';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.42';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -785,8 +785,16 @@ function lobbyRoster(room) {
 
 const setupHeroics = entry => [entry.id,...(playerCount<=2&&entry.mentor?[entry.mentor]:[])];
 
+const cardStackStep=1/5;
+function cardStackPreview(item,count,lazy=false) {
+  return `<div class="starter-stack-preview">
+    ${Array.from({length:count-1},(_,index)=>`<span class="starter-stack-copy" style="--copy-offset:${(count-1-index)*cardStackStep}">${artImage(item,'',lazy)}</span>`).join('')}
+    ${artButton(item,'card-face',{lazy,label:`${item.name} · ${count} copies`})}
+    <span class="starter-stack-count" aria-hidden="true">×${count}</span>
+  </div>`;
+}
+
 function starterDeck(loadout,heroic) {
-  const stackStep=1/5;
   const sections=[
     ['ability','Ability Deck',loadout.deck,abilityArt],
     ['energy','Energy Deck',[...loadout.energy,...heroic],energyArt]
@@ -795,7 +803,7 @@ function starterDeck(loadout,heroic) {
     for (const card of cards) piles.set(card,(piles.get(card)??0)+1);
     return {id,name,cards,piles,art};
   });
-  const slots=Math.max(...sections.map(({cards,piles})=>piles.size+(cards.length-piles.size)*stackStep));
+  const slots=Math.max(...sections.map(({cards,piles})=>piles.size+(cards.length-piles.size)*cardStackStep));
   const gaps=Math.max(...sections.map(({piles})=>piles.size-1));
   return sections.map(({id,name,cards,piles,art})=>`<section class="run-deck-group" aria-labelledby="starter-${id}">
     <h4 id="starter-${id}">${name} <span class="sub">${cards.length} cards</span></h4>
@@ -804,12 +812,8 @@ function starterDeck(loadout,heroic) {
       ${[...piles].map(([card,count])=>{
         const item=art(card);
         if (count===1) return artButton(item);
-        return `<div class="starter-card-stack" style="--starter-offset:${(count-1)*stackStep}">
-          <div class="starter-stack-preview">
-            ${Array.from({length:count-1},(_,index)=>`<span class="starter-stack-copy" style="--copy-offset:${(count-1-index)*stackStep}">${artImage(item)}</span>`).join('')}
-            ${artButton(item,'card-face',{label:`${item.name} · ${count} copies`})}
-            <span class="starter-stack-count" aria-hidden="true">×${count}</span>
-          </div>
+        return `<div class="starter-card-stack" style="--starter-offset:${(count-1)*cardStackStep}">
+          ${cardStackPreview(item,count)}
           <div class="starter-stack-expanded">${Array.from({length:count},()=>artButton(item)).join('')}</div>
         </div>`;
       }).join('')}
@@ -2294,22 +2298,35 @@ const combatPiles = {
 const sortedPileArt = pileCards => [...pileCards]
   .sort((a,b)=>(a.id??a).localeCompare(b.id??b,undefined,{numeric:true}))
   .map(entry=>typeof entry==='string'?energyArt(entry):entryArt(entry));
-function makePileGallery(pileCards, pile, lazy = false) {
-  return pileCards.length ? `<div class="deck-grid pile-gallery" data-pile="${pile}">${sortedPileArt(pileCards).map(item=>
+function makePileGallery(pileArt, pile, lazy = false) {
+  return pileArt.length ? `<div class="deck-grid pile-gallery" data-pile="${pile}">${pileArt.map(item=>
     `<div class="pile-copy">${artButton(item,'card-face',{lazy,label:item.name})}</div>`
   ).join('')}</div>` : '<p class="sub">This pile is empty.</p>';
 }
 const galleryColumns = length => Math.ceil(Math.max(1,length)/Math.max(1,Math.ceil(length/8)));
 const gallerySize = length => ` style="--gallery-columns:${galleryColumns(length)}"`;
 
-function sharedDeckGallery() {
-  const cards=sharedDeckCards(sharedDeck,sharedDeckZone);
+function sharedDeckGallery(cards) {
   const tabs=screen==='run'?`<div class="deck-switch" role="group" aria-label="Shared deck piles">
     ${['draw','discard'].map(zone=>button(`${zone==='draw'?'Draw':'Discard'} · ${sharedDeckCards(sharedDeck,zone).length}`,'shared-deck-zone',{
       value:zone,pressed:sharedDeckZone===zone
     })).join('')}
   </div>`:'';
-  return tabs+makePileGallery(cards,'shared',true);
+  if (sharedDeck==='main'&&sharedDeckZone==='discard') {
+    const newestFirst=cards.toReversed().map(entry=>entryArt(entry));
+    return tabs+makePileGallery(newestFirst,'shared',true);
+  }
+  const sorted=sortedPileArt(cards);
+  if (sharedDeck!=='relic'||!cards.length) return tabs+makePileGallery(sorted,'shared',true);
+  const stacks=new Map();
+  for (const item of sorted) {
+    if (!stacks.has(item.image)) stacks.set(item.image,{item,count:0});
+    stacks.get(item.image).count++;
+  }
+  return tabs+`<div class="deck-grid pile-gallery" data-pile="shared">${[...stacks.values()].map(({item,count})=>
+    count===1?`<div class="pile-copy relic-pile-card">${artButton(item,'card-face',{lazy:true})}</div>`
+      :`<div class="pile-copy relic-pile-card" style="--starter-offset:${(count-1)*cardStackStep}">${cardStackPreview(item,count,true)}</div>`
+  ).join('')}</div>`;
 }
 let handSelectionContext=null;
 let submittingHandSelection=false;
@@ -3161,10 +3178,11 @@ function dialog() {
     panelClass = 'large-dialog setup-upgrades';
     body = setupUpgrades(setup[setupSeat]);
   } else if (panel === 'shared-deck') {
+    const cards=sharedDeckCards(sharedDeck,sharedDeckZone);
     title = sharedDecks[sharedDeck].label;
     panelClass = 'large-dialog deck-panel sized-card-gallery shared-deck-panel';
-    panelStyle = gallerySize(sharedDeckCards(sharedDeck,sharedDeckZone).length);
-    body = sharedDeckGallery();
+    panelStyle = gallerySize(sharedDeck==='relic'?new Set(cards).size:cards.length);
+    body = sharedDeckGallery(cards);
   } else if (panel === 'map-view') {
     title = `Minimap · ${escape(mapPosition())}`;
     panelClass = 'large-dialog map-panel';
@@ -3372,6 +3390,7 @@ function render(options = {}) {
   const previousHover=cardHoverPreview&&{
     identity:cardHoverPreview.dataset.hoverIdentity,
     slot:cardHoverPreview.dataset.sourceSlot,
+    virtueSlot:cardHoverPreview.dataset.virtueSlot,
     boardAnchor:cardHoverPreview.dataset.boardAnchor,
     box:cardHoverPreview.querySelector('.hover-card-art').getBoundingClientRect()
   };
@@ -4662,8 +4681,12 @@ function positionCardPreview() {
   const fit=Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-20)/ratio);
   preview.style.width=fit*ratio+'px';
   const space=cardDetailSpace(preview.querySelector(':scope > .virtue-hover-note, :scope > .hover-card-upgrade'));
-  const height=Math.min(fit,innerHeight-20-space);
-  Object.assign(preview.style,{width:height*ratio+'px',height:height+'px',top:space?space+'px':''});
+  const upgrades=preview.querySelector('.spotlight-upgrades');
+  const below=upgrades?upgrades.offsetHeight+10+(innerWidth<720?74:0):0;
+  const height=Math.min(fit,innerHeight-20-space-below);
+  const top=below?Math.max(10+space,Math.min((innerHeight-height)/2,innerHeight-height-below-10)):space;
+  Object.assign(preview.style,{width:height*ratio+'px',height:height+'px',top:top?top+'px':'',
+    bottom:below?'auto':'',marginTop:below?'0':''});
   if (preview.hasAttribute('data-inspection-ready')) positionSpotlightHelp();
 }
 
@@ -4719,12 +4742,19 @@ function clearCardHover() {
   closingCardPreviews.clear();
   hoverCard=cardHoverPreview=null;
 }
+function pointerOnGrownCard() {
+  const point=mousePoint??hoverPointer;
+  const box=cardHoverPreview?.querySelector('.hover-card-art')?.getBoundingClientRect();
+  return point&&box&&point[0]>=box.left&&point[0]<=box.right&&point[1]>=box.top&&point[1]<=box.bottom;
+}
+
 function shrinkCardHover() {
   clearTimeout(cardHoverTimer);
   const face=cardHoverPreview;
   hoverCard=cardHoverPreview=null;
   if (!face) return;
-  const sourcePose=liftedCards.get(face)?.pose;
+  const lifted=liftedCards.get(face);
+  let sourcePose=lifted?.pose;
   if (!sourcePose||!settings.motion||matchMedia('(prefers-reduced-motion:reduce)').matches) {
     releaseHoverCard(face);
     return;
@@ -4733,6 +4763,21 @@ function shrinkCardHover() {
   face.dataset.shrinking='';
   const artwork=face.querySelector('.hover-card-art');
   const current=getComputedStyle(artwork).transform;
+  const source=lifted?.placeholder??lifted?.enemy?.querySelector('.enemy-tray-art');
+  const home=source?.getBoundingClientRect();
+  const resting=face.getBoundingClientRect();
+  let offscreen=false;
+  if (home?.width&&home.height&&resting.width&&resting.height) {
+    const angle=parseFloat(getComputedStyle(source).rotate)||0;
+    const sideways=Math.abs(angle)%180===90;
+    const ratio=resting.width/resting.height;
+    const width=lifted.enemy?home.width:Math.min(sideways?home.height:home.width,(sideways?home.width:home.height)*ratio);
+    const x=home.left+home.width/2-resting.left-resting.width/2;
+    const y=home.top+home.height/2-resting.top-resting.height/2;
+    sourcePose=`translate(${x}px,${y}px) rotate(${angle}deg) scale(${width/resting.width})`;
+    const clip=source.closest('.reward-deck-list')?.getBoundingClientRect();
+    offscreen=Boolean(clip&&(home.bottom<=clip.top||home.top>=clip.bottom));
+  }
   artwork.removeAttribute('data-hover-hit');
   artwork.removeAttribute('data-hover-draggable');
   artwork.getAnimations().forEach(animation=>animation.cancel());
@@ -4744,7 +4789,7 @@ function shrinkCardHover() {
       {duration:previewShrinkTime,fill:'both',easing:'ease-in-out'});
   }
   face.querySelector('.hover-resource-actions')?.remove();
-  const shrink=animateMotion(artwork,[{transform:current},{transform:sourcePose}],
+  const shrink=animateMotion(artwork,[{transform:current,opacity:1},{transform:sourcePose,opacity:offscreen?0:1}],
     {duration:previewShrinkTime,easing:'ease-in',fill:'both'});
   const finish=()=>{
     closingCardPreviews.delete(face);
@@ -4765,14 +4810,14 @@ function hoverHelpMarkup(help) {
   return `${boxes(help.left,'ranks')}${boxes(help.right,'effects')}${boxes(help.below,'below')}`;
 }
 
-function placeHoverHelp(face, card, inset, gap, warningSpace, sides={left:0,right:0}) {
+function placeHoverHelp(face, card, inset, gap, warningSpace, sides={left:0,right:0}, below=0) {
   const {left,top,right,bottom,width,height}=card;
   const bounds={left:inset,top:inset,right:innerWidth-inset,bottom:innerHeight-inset};
   const lanes={
     left:{...bounds,right:left-gap-sides.left},
     right:{...bounds,left:right+gap+sides.right},
     above:{...bounds,bottom:top-gap-warningSpace},
-    below:{...bounds,top:bottom+gap}
+    below:{...bounds,top:bottom+gap+below}
   };
   const placed=[];
   const groups=[
@@ -4983,6 +5028,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   }
   const slot=card.closest('[data-motion-slot]')?.dataset.motionSlot;
   if (slot) face.dataset.sourceSlot=slot;
+  if (clickControl?.matches('.virtue-rack [data-act="task"]')) face.dataset.virtueSlot=clickControl.dataset.rewardCard;
   const boardAnchor=board&&!control?.matches('.intention-card')&&control?.closest('[data-event-anchor]')?.dataset.eventAnchor;
   if (boardAnchor) face.dataset.boardAnchor=boardAnchor;
   if (clickControl) {
@@ -5134,9 +5180,10 @@ function hoverIdentity(anchor) {
 function restoreCardHover(previous) {
   if (!previous?.identity||!hoverPointer||hoverResumePoint||root.inert) return;
   const [x,y]=hoverPointer;
-  const {box,slot,boardAnchor}=previous;
+  const {box,slot,virtueSlot,boardAnchor}=previous;
   const within=x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom;
   const original=slot?root.querySelector(`[data-motion-slot="${CSS.escape(slot)}"] img`):
+    virtueSlot?root.querySelector(`.virtue-rack [data-act="task"][data-reward-card="${CSS.escape(virtueSlot)}"] img`):
     boardAnchor?root.querySelector(`[data-event-anchor="${CSS.escape(boardAnchor)}"] :is(.enemy-face,.hero-mat,.board-location > button) img`):null;
   const targeting=original?.closest('.hand-card[aria-pressed=true]')&&root.querySelector('main .target-bar');
   const retained=original&&(within||targeting);
@@ -5231,7 +5278,7 @@ root.addEventListener('wheel',event=>{
     if (!canScroll(left,section.scrollLeft,section.scrollWidth-section.clientWidth)&&
         !canScroll(top,section.scrollTop,section.scrollHeight-section.clientHeight)) continue;
     event.preventDefault();
-    if (!targetingHover()) clearCardHover();
+    if (!targetingHover()&&!pointerOnGrownCard()) clearCardHover();
     section.scrollBy({left,top,behavior:'instant'});
     return;
   }
@@ -5245,7 +5292,10 @@ root.addEventListener('wheel',event=>{
   event.preventDefault();
   deck.scrollBy({top:event.deltaY*unit,behavior:'instant'});
 },{passive:false});
-root.addEventListener('scroll',()=>{ if (!targetingHover()) clearCardHover(); },true);
+root.addEventListener('scroll',event=>{
+  if (cardHoverPreview?.dataset.virtueSlot&&event.target.matches?.('.reward-deck-list')) return;
+  if (!targetingHover()&&!pointerOnGrownCard()) clearCardHover();
+},true);
 window.addEventListener('resize',()=>{ if (!targetingHover()) clearCardHover(); });
 window.addEventListener('blur',()=>{
   if (activeDrag?.targeted) endBoardDrag();
@@ -5277,6 +5327,66 @@ for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEv
 root.addEventListener('scroll',()=>{
   root.querySelector('.log-section-preview:popover-open')?.hidePopover();
 },true);
+function spotlightUpgradeSeries(path) {
+  const face=Number(path.match(/\/assets\/face\/(\d+)/)?.[1]);
+  const heroic=Object.keys(heroes).find(id=>heroes[id].face===face||heroes[id].face+1===face);
+  if (heroic) return [false,true].map(upgraded=>({
+    ...energyArt(heroic,upgraded),name:`${heroes[heroic].energyName} · ${upgraded?'Upgraded':'Base'}`
+  }));
+  const family=Object.keys(cards).filter(id=>cards[id].core);
+  let start=family.find(id=>cards[id].face===face);
+  if (!start) return [];
+  for (let ancestor; (ancestor=family.find(id=>cards[id].next===start));) start=ancestor;
+  const tiers=[];
+  for (let id=start; id&&cards[id]; id=cards[id].next) tiers.push(abilityArt(id));
+  return tiers.length>1?tiers:[];
+}
+
+function markSpotlightTier(path) {
+  const current=gamePath(path).split('?')[0];
+  for (const button of cardSpotlight.querySelectorAll('[data-spotlight-tier]')) {
+    if (button.dataset.spotlightTier.split('?')[0]===current) button.setAttribute('aria-current','true');
+    else button.removeAttribute('aria-current');
+  }
+}
+
+function showSpotlightHelp(help) {
+  cardSpotlight.querySelectorAll('.hover-card-help,.spotlight-help-overflow').forEach(group=>group.remove());
+  if (help) cardSpotlight.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
+  cardSpotlight.style.setProperty('--hover-help-color',help?.color??'#405b78');
+  cardSpotlight.toggleAttribute('data-reaver-theme',help?.color===heroColors.reaver);
+}
+
+function showSpotlightTier(button) {
+  const scene=cardInspection;
+  if (!scene||scene.closing||button.hasAttribute('aria-current')) return;
+  const preview=cardSpotlight;
+  const path=button.dataset.spotlightTier;
+  const thumb=button.querySelector('img').getBoundingClientRect();
+  scene.animation?.cancel();
+  delete preview.dataset.inspectionReady;
+  preview.querySelector(':scope > :is(.hover-card-note,.hover-card-upgrade)')?.remove();
+  preview.querySelector('.discounted-cost').hidden=true;
+  const image=preview.querySelector(':scope > img');
+  image.classList.remove('card-glow-playable','card-glow-warning','card-glow-ready');
+  image.src=path;
+  image.alt=button.getAttribute('aria-label');
+  markSpotlightTier(path);
+  showSpotlightHelp(cardHoverHelp(path));
+  positionCardPreview();
+  const reveal=()=>{
+    if (cardInspection!==scene||scene.closing) return;
+    scene.animation?.cancel();
+    preview.dataset.inspectionReady='';
+    positionSpotlightHelp();
+  };
+  if (scene.motion&&thumb.width&&thumb.height) {
+    scene.animation=animateMotion(image,[{transform:spotlightPose(thumb,0)},{transform:'none'}],
+      {duration:80,easing:'ease-out',fill:'both'});
+    scene.animation.finished.then(reveal,()=>{});
+  } else reveal();
+}
+
 function showCardPreview(control,path) {
   const submenu=control.closest('#party-preview:popover-open');
   if (submenu) {
@@ -5291,6 +5401,8 @@ function showCardPreview(control,path) {
   clearCardForecast(enemyChoicePreview);
   closeMapPreview();
   const preview=cardSpotlight;
+  const host=control.closest('dialog[open]')??document.body;
+  if (preview.parentElement!==host) host.append(preview);
   const image=preview.querySelector(':scope > img');
   const enemy=control.matches('.enemy-face')?control.closest('.enemy-uses-tray'):null;
   const location=control.closest('.board-location');
@@ -5309,7 +5421,7 @@ function showCardPreview(control,path) {
   cardInspection=scene;
   delete preview.dataset.inspectionReady;
   preview.querySelectorAll('.tray-preview-overlay, :scope > small').forEach(overlay=>overlay.remove());
-  preview.querySelectorAll('.hover-card-help,.spotlight-help-overflow').forEach(group=>group.remove());
+  preview.querySelector('.spotlight-upgrades')?.remove();
   preview.classList.remove('enemy-preview','hero-tray-preview','enemy-large','tray-has-intentions');
   if (enemy) appendTrayOverlays(preview,enemy);
   if (control.matches('.hero-mat')) appendTrayOverlays(preview,control);
@@ -5339,9 +5451,14 @@ function showCardPreview(control,path) {
   image.src=enemy?source.src:gamePath(path);
   image.classList.toggle('enemy-tray-art',Boolean(enemy));
   const help=helpForCard(control,control.querySelector('.enemy-card-art')?.getAttribute('src')??path,enemy);
-  if (help) preview.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
-  preview.style.setProperty('--hover-help-color',help?.color??'#405b78');
-  preview.toggleAttribute('data-reaver-theme',help?.color===heroColors.reaver);
+  showSpotlightHelp(help);
+  const tiers=spotlightUpgradeSeries(path);
+  if (tiers.length) {
+    preview.insertAdjacentHTML('beforeend',`<div class="spotlight-upgrades" role="group" aria-label="Card upgrades" style="--tier-count:${tiers.length}">${tiers.map(tier=>
+      `<button type="button" class="btn art-button" data-spotlight-tier="${escape(gamePath(tier.image))}" aria-label="${escape(tier.name)}">${artImage(tier)}</button>`
+    ).join('')}</div>`);
+    markSpotlightTier(path);
+  }
   positionCardPreview();
   document.getSelection()?.removeAllRanges();
   promoteSpotlight(preview);
@@ -5351,6 +5468,7 @@ function showCardPreview(control,path) {
     scene.animation?.cancel();
     preview.dataset.inspectionReady='';
     positionSpotlightHelp();
+    preview.querySelector('.spotlight-upgrades button[aria-current="true"]')?.focus({preventScroll:true});
   };
   if (motion&&box?.width&&box.height) {
     const start=spotlightPose(from??box,fromHover?0:angle);
@@ -5383,12 +5501,17 @@ function positionSpotlightHelp() {
     group.removeAttribute('style');
   }
   const box=preview.getBoundingClientRect();
-  placeHoverHelp(preview,box,8,10,cardDetailSpace(preview.querySelector(':scope > :is(.hover-card-note,.hover-card-upgrade)')));
+  const upgradeBox=preview.querySelector('.spotlight-upgrades')?.getBoundingClientRect();
+  const below=upgradeBox?upgradeBox.bottom-box.bottom:0;
+  placeHoverHelp(preview,box,8,10,cardDetailSpace(preview.querySelector(':scope > :is(.hover-card-note,.hover-card-upgrade)')),
+    undefined,below);
   const missing=groups.filter(group=>group.hidden);
   if (!missing.length) return;
   const tray=document.createElement('div');
   tray.className='spotlight-help-overflow';
   tray.setAttribute('aria-label','More card help');
+  tray.style.top=(innerHeight-box.top-8)+'px';
+  if (upgradeBox) tray.style.maxHeight=Math.max(0,Math.min(150,innerHeight-upgradeBox.bottom-16))+'px';
   for (const group of missing) {
     group.hidden=false;
     group.removeAttribute('style');
@@ -5410,6 +5533,7 @@ function dismissCardPreview() {
     scene.subject?.classList.remove('spotlight-source-hidden');
     if (cardInspection!==scene) return;
     preview.hidePopover();
+    if (preview.parentElement!==document.body) document.body.append(preview);
     scene.animation?.cancel();
     cardInspection=null;
   };
@@ -5536,7 +5660,9 @@ root.addEventListener('pointerout',event=>{
 });
 document.addEventListener('click',event=>{
   if (cardSpotlightOpen()) {
-    dismissCardPreview();
+    const tier=event.target.closest('#card-preview [data-spotlight-tier]');
+    if (tier) showSpotlightTier(tier);
+    else dismissCardPreview();
     event.preventDefault();
     event.stopImmediatePropagation();
     return;

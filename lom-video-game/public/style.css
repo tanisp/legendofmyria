@@ -546,7 +546,17 @@ dialog::backdrop { background:#080a10b3; }
 #card-preview, #card-preview img, .art-button, .board-piece {
   -webkit-user-select:none; user-select:none;
 }
-#card-preview::backdrop { background:#0505086b; pointer-events:none; }
+#card-preview::backdrop { background:#050508b3; pointer-events:none; }
+.spotlight-upgrades {
+  --gallery-card:clamp(var(--card-min-width),10vw,134px);
+  position:absolute; top:calc(100% + 10px); left:50%; translate:-50% 0;
+  display:flex; gap:.4rem;
+  width:min(calc(100vw - 16px),calc(var(--tier-count) * var(--gallery-card) + (var(--tier-count) - 1) * .4rem));
+}
+.spotlight-upgrades .art-button { flex:0 1 var(--gallery-card); min-width:0; aspect-ratio:5/7; pointer-events:auto; }
+.spotlight-upgrades .art-button > img { width:100%; height:100%; }
+.spotlight-upgrades .art-button[aria-current=true] { outline:2px solid var(--accent-light); outline-offset:2px; }
+#card-preview:not([data-inspection-ready]) .spotlight-upgrades { visibility:hidden; }
 .spotlight-source-hidden { visibility:hidden; }
 :is(#card-preview,.hover-location) > .health {
   position:absolute; bottom:0; left:100%; min-width:max-content;
@@ -1467,6 +1477,15 @@ html.no-motion .shared-cursor { transition:none; }
   padding:.14rem .26rem; background:var(--surface-dark); border:1px solid var(--control-edge);
   border-radius:4px; font-size:.7rem; font-weight:750; line-height:1;
 }
+.relic-pile-card { align-self:start; }
+.relic-pile-card .starter-stack-preview {
+  --starter-face-width:calc(100% / (1 + var(--starter-offset)));
+  display:flex; align-items:start; position:relative;
+}
+.relic-pile-card .starter-stack-preview .art-button { width:var(--starter-face-width); aspect-ratio:5/7; }
+.relic-pile-card .starter-stack-copy { inset-block-end:auto; aspect-ratio:5/7; }
+.relic-pile-card :is(.art-button,.starter-stack-copy) > img { display:block; width:100%; height:100%; }
+.relic-pile-card .starter-stack-count { z-index:1; }
 .hero-preview :is(.run-deck-cards,.mentor-faces) .art-button { aspect-ratio:5/7; }
 .hero-preview :is(.run-deck-cards,.mentor-faces) .art-button img { width:100%; height:100%; }
 .mentor-picker { grid-column:1 / -1; }
@@ -1525,7 +1544,7 @@ html.no-motion .shared-cursor { transition:none; }
 .run-deck-group h4 { display:flex; align-items:baseline; gap:.5rem; margin:0 0 .4rem; }
 .run-deck-group h4 .sub { font-weight:400; }
 .reward-decks .run-deck-group h4 { flex-wrap:wrap; }
-.run-deck-cards { --deck-column-min:clamp(var(--card-min-width),10vw,160px); display:grid; grid-template-columns:repeat(auto-fill,minmax(max(var(--deck-column-min),calc((100% - 7 * .35rem) / 8)),1fr)); gap:.35rem; padding:2px; }
+.run-deck-cards { --deck-column-min:clamp(var(--card-min-width),10vw,160px); --deck-gap:.35rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(max(var(--deck-column-min),calc((100% - 7 * var(--deck-gap)) / 8)),1fr)); gap:var(--deck-gap); padding:2px; }
 .run-deck-cards .art-button { min-height:0; aspect-ratio:2/3; grid-template-rows:minmax(0,1fr); }
 
 .rewards { display:flex; flex-direction:column; gap:.3rem; }
@@ -1574,7 +1593,7 @@ html.no-motion .shared-cursor { transition:none; }
 .rewards-resolution { flex:1; min-height:0; margin-block-start:2.5rem; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:.45rem; }
 .virtue-rack,.reward-decks { min-height:0; min-width:0; padding:.4rem; border:1px solid var(--line); border-radius:7px; background:var(--panel); display:flex; gap:.4rem; }
 .virtue-rack {
-  --virtue-gap:.3rem;
+  --virtue-gap:.6rem;
   --virtue-size:min(clamp(62px,14vw,200px),max(48px,calc((100dvh - 12rem - (var(--virtue-count) - 1) * var(--virtue-gap)) / var(--virtue-count))));
   align-self:center; width:calc(var(--virtue-size) + .9rem); max-height:100%;
   flex-direction:column; overflow:auto; scrollbar-width:thin;
@@ -1584,7 +1603,7 @@ html.no-motion .shared-cursor { transition:none; }
 .reward-deck-list { flex:1; min-height:0; overflow:auto; overflow-anchor:none; scrollbar-width:thin; }
 .rewards-resolution h2 { font-size:clamp(.9rem,1.6vw,1.3rem); }
 .rewards-resolution .sub { font-size:.74rem; line-height:1.2; }
-.reward-decks .run-deck-cards { --deck-column-min:var(--card-min-width); }
+.reward-decks .run-deck-cards { --deck-column-min:var(--card-min-width); --deck-gap:.7rem; }
 .rewards-resolution .reward-deck-list button[data-reward-card] { touch-action:pan-y; cursor:grab; }
 .virtue-rack .board-drop-legal { position:relative; }
 .virtue-cards { display:grid; justify-items:center; gap:var(--virtue-gap); padding:2px; }
@@ -1624,7 +1643,7 @@ html.no-motion .shared-cursor { transition:none; }
 .reward-deck-choosing .art-button:not(.virtue-choice) img { opacity:.56; }
 .btn.virtue-choice img { outline:3px solid var(--accent); outline-offset:-3px; }
 .btn.virtue-choice:is(:hover,:focus-visible) img { outline:3px solid var(--accent-light); outline-offset:-3px; }
-.reward-add-cards { display:grid; flex:0 0 min(54%,335px,24vw); min-height:0; width:min(100%,1370px); align-self:center; gap:.3rem;
+.reward-add-cards { display:grid; flex:0 0 min(54%,335px,24vw); min-height:0; width:min(100%,1370px); align-self:center; gap:.6rem;
   grid-template-columns:repeat(6,minmax(0,1fr)); grid-template-rows:minmax(0,1fr); padding:2px; }
 .reward-add-cards .art-button { width:100%; min-width:0; }
 .formation {

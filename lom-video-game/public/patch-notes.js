@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.44', kind:'minor', tags:['bugfix','visual','ux'], notes:[
+    'Hovered cards stay grown through scrolling while the pointer remains on them. Selecting a Virtue holds its position as its choices scroll into view.',
+    'The Virtues tray and deck grids have twice the space between cards.',
+    'Card spotlights dim the backdrop further and show a selectable upgrade row for Core cards and Heroic Energy.',
+    'Duplicate relics stack with a copy count in the top-bar Relic Deck. Main Deck discards appear newest first.'
+  ]},
   {version:'Beta v23.43', kind:'minor', tags:['ux','visual'], notes:[
     'Continuing an adventure fades to black over one second as the menu accelerates offscreen. The Act and full party appear before the phase.',
     'The Virtues tray stays on the left, centers vertically, and fits its cards on a translucent panel. Completed Virtues remain in grayscale.',
