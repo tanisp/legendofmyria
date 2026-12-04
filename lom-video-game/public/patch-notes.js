@@ -16,6 +16,16 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.11', kind:'minor', tags:['visual','ux','bugfix'], notes:[
+    'Stealth dodges shroud the character in black mist and show a Dodged! badge.',
+    'Combat transitions wait for the final enemy to finish dying and leave the battlefield visible for one more second.',
+    'Rank damage forecasts update as Intention cards arrive. Solo forecasts use the hero’s defenses in every rank, and the badges use the standard battlefield control frame.',
+    'Enemy flips spotlight the tray and its overlays at the moment the enemy flips.',
+    'Attack tokens stay visible until impact, and start-of-turn token changes follow their effects.',
+    'Cessario flips on the same turn he frees the final Caged Spirit.',
+    'Hovering an Intention shows its highlight alongside the red targeting glow.',
+    'Reward cards deal in a quick stagger, independently of the combat animation queue.'
+  ]},
   {version:'Beta v23.10', kind:'minor', tags:['ux','bugfix'], notes:[
     'Previews have their own settings section, with toggles for battlefield hover previews and a longer hover delay for spent cards.',
     'Enemy targeting prompts explain the effect. Hover or focus a valid target to see the forecast.',

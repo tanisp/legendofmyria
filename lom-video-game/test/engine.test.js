@@ -437,6 +437,23 @@ test('RED refreshes and deals Energy before turn-start auto-activation',()=>{
   assert.equal(next.combat.heroes[0].energy.find(source=>source.id==='basic').ready,false);
 });
 
+test('Cessario flips immediately after freeing the last Caged Spirit',()=>{
+  for (const remaining of [1,2]) {
+    let state=encounterFixture('cessariospiritwarden','UWL1');
+    const warden=state.combat.enemies.find(foe=>foe.kind==='UW04');
+    const caged=state.combat.enemies.filter(foe=>foe.kind==='UW03').sort((a,b)=>a.slot-b.slot);
+    for (const spirit of caged.slice(remaining)) Object.assign(spirit,{kind:'UW03+',hp:null,max:null});
+    for (const foe of state.combat.enemies) foe.intentions=[];
+    const serial=state.combat.motionSerial;
+    state=resolveChoices(dispatch(state,{type:'end'}));
+    const flips=state.combat.motionEvents.filter(event=>event.id>serial&&event.mode==='enemy-flip');
+    const expected=[`target:${caged[0].id}`];
+    if (remaining===1) expected.push(`target:${warden.id}`);
+    assert.deepEqual(flips.map(event=>event.from),expected);
+    assert.equal(state.combat.enemies.find(foe=>foe.id===warden.id).kind,remaining===1?'UW04+':'UW04');
+  }
+});
+
 test('Unleashed Spirits are legal targets and receive on-hit tokens without taking damage',()=>{
   let state=encounterFixture('cessariospiritwarden','UWL1');
   const spirit=state.combat.enemies.find(foe=>foe.kind==='UW03'&&foe.slot===0);
@@ -1565,6 +1582,9 @@ test('incoming damage totals attacks by rank without consuming tokens or changin
   assert.equal(middle.sources[0].block,true);
   assert.equal(middle.damage,2);
   assert.equal(back.sources[0].id,'location');
+  assert.deepEqual(incomingDamage(state,{hiddenIntentions:new Set([
+    `intention:${first.id}:1`,`intention:${second.id}:0`,`intention:${second.id}:1`,'intention:location:0'
+  ])}).map(total=>total.attacks),[1,0,0]);
   assert.deepEqual(state,original);
 });
 
@@ -2043,12 +2063,14 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   const serial=state.combat.motionSerial;
   state=resolveChoices(play(state,'strike',{target:enemy.id}));
   assert.ok(after(serial).some(event=>event.from?.startsWith('hand:0:')&&event.to?.startsWith('played:0:')));
-  assert.ok(after(serial).some(event=>event.mode==='spend'&&event.art[0]?.name==='blind'));
+  const blind=after(serial).find(event=>event.mode==='battle-token-update'&&event.art[0].before.blind===1);
+  assert.ok(blind&&blind.id>after(serial).find(event=>event.mode==='check').id);
   assert.ok(after(serial).some(event=>event.mode==='shuffle'&&event.to==='main:draw'));
   assert.ok(after(serial).some(event=>event.mode==='check'&&event.art[0]?.image===faceURL(cards.TC04.face)));
   const scales={id:'TC10',key:state.nextKey++};
   state.combat.heroes[0].played.push(scales);
   state.combat.heroes[0].tokens.tough=1;
+  state.combat.heroes[0].tokens.block=1;
   state.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
   const end=state.combat.motionSerial;
   const hand=state.combat.heroes[0].hand.map(entry=>entry.key);
@@ -2060,7 +2082,9 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   const strike=after(end).find(event=>event.mode==='attack'&&event.to==='rank:0');
   assert.equal(strike?.from,`intention:${state.combat.enemies[0].id}:0`);
   assert.equal(strike.art[0].image,'/assets/intention/Front');
-  assert.ok(after(end).some(event=>event.mode==='hp'&&event.from==='hero:0'&&event.art[0].impact?.id===strike.from));
+  const hit=after(end).find(event=>event.mode==='hp'&&event.from==='hero:0'&&event.art[0].impact?.id===strike.from);
+  const block=after(end).find(event=>event.mode==='battle-token-update'&&event.art[0].before.block===1);
+  assert.ok(block&&hit&&strike.id<block.id&&block.id<hit.id);
   assert.ok(after(end).some(event=>event.mode==='card-trigger'&&event.from===`played:0:${scales.key}`));
   const nextHero=after(end).find(event=>event.mode==='turn-banner'&&event.art[0].team==='hero');
   const tough=after(end).find(event=>event.mode==='hero-token-update'&&event.art[0].before.tough===1);
@@ -2135,10 +2159,10 @@ test('a Blind enemy spends attack tokens against an empty rank without drawing a
     assert.deepEqual(next.main,occupied?[]:[card]);
     assert.deepEqual(next.mainDiscard,occupied?[card]:[]);
     assert.equal(events.filter(event=>event.mode==='check').length,Number(occupied));
-    for (const token of ['blind','strength']) {
-      assert.ok(events.some(event=>event.mode==='spend'&&event.from===`target:${foe.id}`&&event.art[0].name===token));
-    }
-    assert.ok(events.some(event=>event.mode==='attack'&&event.to===`rank:${rank}`));
+    const attack=events.find(event=>event.mode==='attack'&&event.to===`rank:${rank}`);
+    const consumed=events.find(event=>event.mode==='battle-token-update'&&event.from===`target:${foe.id}`);
+    assert.ok(attack&&consumed&&consumed.id>attack.id);
+    assert.deepEqual(consumed.art[0].after,{blind:0,strength:0});
   }
 });
 

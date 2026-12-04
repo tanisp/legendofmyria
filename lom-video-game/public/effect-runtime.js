@@ -712,7 +712,8 @@ export function createEffects(api) {
             break;
           }
         }
-        context.flags ??= {strength:take(state,actor,'strength')};
+        const attackerTokens={};
+        context.flags ??= {strength:take(state,actor,'strength',false,undefined,attackerTokens)};
         const spentBonus=specification.paid?specification.spend?.[1]??0:0;
         const power=val(a)+spentBonus;
         const missing=new Set(attackValueTokens(a));
@@ -728,7 +729,7 @@ export function createEffects(api) {
         if (spentBonus) tokenBonuses.push([specification.spend[0],spentBonus]);
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
           card:context.card,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,
-          targetBonuses:specification.targetBonuses,tokenBonuses});
+          targetBonuses:specification.targetBonuses,tokenBonuses,attackerTokens});
         const effects=[];
         for(const result of results) {
           if(result.hit&&specification.paid&&specification.markDamage) effects.push(['adjacent-damage',specification.markDamage]);

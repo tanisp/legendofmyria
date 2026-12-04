@@ -79,16 +79,17 @@ export function createEnemyRules(api) {
   }
   function flip(state, foe, next = enemies[foe.kind].alternate) {
     if (!next) return;
-    const previous = enemyArt(foe.kind);
+    const face=()=>({...enemyArt(foe.kind),actor:{...foe,tokens:{...foe.tokens},intentions:[...foe.intentions]}});
+    const previous = face();
     foe.kind = next;
     recordEnemy(state,next,'flipped');
     if (enemies[next].hp === null) foe.hp = null;
-    const art=[previous,enemyArt(next)];
-    if (state.combat.enemyTurn) combatMotion(state,'enemy-flip','target:'+foe.id,'target:'+foe.id,art);
+    const art=[previous,face()];
+    combatMotion(state,'enemy-flip','target:'+foe.id,'target:'+foe.id,art);
     for (const token of enemies[next].innate) addToken(state,foe,token,1);
+    art[1].actor.tokens={...foe.tokens};
     log(state,`${enemies[next].name} flipped.`);
-    visual(state, `${previous.name} flipped to ${enemies[next].name}`, art,'transform',
-      state.combat.enemyTurn?'target:'+foe.id:undefined);
+    visual(state, `${previous.name} flipped to ${enemies[next].name}`, art,'transform','target:'+foe.id);
     if (applies(state,'UWL2')) curse(state,'discard');
     if (next === 'MA07+') summon(state,'MA02',{count:3});
     if (next === 'UW03+') curse(state);
@@ -171,7 +172,7 @@ export function createEnemyRules(api) {
         focus();
         const front = matches(state,'UW03')[0];
         if (front) flip(state,front);
-        else flip(state,foe);
+        if (!matches(state,'UW03').length) flip(state,foe);
         break;
       }
       case 'UW04+': focus(); healFoe(state,foe,10);curse(state,'discard',3);break;

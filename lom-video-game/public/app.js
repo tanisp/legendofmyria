@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.4';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation } from './combat-motion.js?v=v23.9';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, waitForCombatOutro, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.11';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.10';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.11';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.7';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.10';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.11';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -220,7 +220,7 @@ let runTimer;
 let runClockStarted = null;
 let hiddenEnergyPoses = new Map();
 let redStripHold=null;
-const heldHeroTokens=new Map();
+const heldBoardTokens=new Map();
 
 function displayedHero() {
   const battle=state?.combat;
@@ -290,42 +290,52 @@ function boardTokens(actor,location=false) {
     --token-narrow-columns:${Math.min(2,counts.length)};--token-narrow-rows:${Math.ceil(counts.length/2)};--token-digits:${maxDigits}">${tokens(actor,!location)}</span>`;
 }
 
-function presentedHeroTokens(index,actor) {
-  const changes=heldHeroTokens.get(index);
+function presentedBoardTokens(anchor,actor) {
+  const changes=heldBoardTokens.get(anchor);
   if (!changes?.length) return actor;
   const tokens={...actor.tokens};
   for (const {before} of [...changes].reverse()) Object.assign(tokens,before);
   return {...actor,tokens};
 }
 
-function stageHeroTokens({hero,before},delay) {
-  const changes=heldHeroTokens.get(hero)??[];
-  const repaint=()=>{
-    const actor=state.combat?.heroes[hero];
-    const mat=root.querySelector(`.board-hero[data-event-anchor="hero:${hero}"] .hero-mat`);
-    if (!actor||!mat) return;
-    const markup=boardTokens(presentedHeroTokens(hero,actor));
-    mat.querySelector(':scope > .mat-tokens')?.remove();
+function stageBoardTokens({anchor,before,after},delay) {
+  const changes=heldBoardTokens.get(anchor)??[];
+  const hero=anchor.startsWith('hero:');
+  const location=anchor==='target:location';
+  const repaint=(resolved={})=>{
+    const shell=root.querySelector(`[data-event-anchor="${CSS.escape(anchor)}"]`);
+    const mat=hero?shell?.querySelector('.hero-mat'):location?shell:shell?.querySelector('.board-enemy-hud');
+    if (!mat) return;
+    const battle=state.combat;
+    const actor=hero?battle?.heroes[Number(anchor.slice(5))]:location?battle?.location:battle?.enemies.find(enemy=>`target:${enemy.id}`===anchor);
+    const previous=mat.querySelector(':scope > .mat-tokens');
+    const fallback=Object.fromEntries([...previous?.querySelectorAll('.token')??[]].map(token=>{
+      const [name,count]=token.getAttribute('aria-label').split(' ');
+      return [name,Number(count)];
+    }));
+    const markup=boardTokens(presentedBoardTokens(anchor,actor??{tokens:{...fallback,...resolved}}),location);
+    previous?.remove();
     if (markup) mat.insertAdjacentHTML('beforeend',markup);
-    if (hoverCard?.closest('.hero-mat')===mat) {
+    if (hoverCard?.closest('[data-event-anchor]')===shell) {
       const preview=cardHoverPreview?.querySelector('.hover-card-art');
-      preview?.querySelector('.mat-tokens')?.remove();
-      if (markup) preview?.insertAdjacentHTML('beforeend',markup);
+      const previewMat=preview?.querySelector('.board-enemy-hud')??preview;
+      previewMat?.querySelector('.mat-tokens')?.remove();
+      if (markup) previewMat?.insertAdjacentHTML('beforeend',markup);
     }
   };
   const step={before,timer:setTimeout(()=>{
     changes.splice(changes.indexOf(step),1);
-    if (!changes.length) heldHeroTokens.delete(hero);
-    repaint();
+    if (!changes.length) heldBoardTokens.delete(anchor);
+    repaint(after);
   },motionTime(delay))};
   changes.push(step);
-  heldHeroTokens.set(hero,changes);
+  heldBoardTokens.set(anchor,changes);
   repaint();
 }
 
 function stopRunCombatMotion() {
-  for (const changes of heldHeroTokens.values()) for (const {timer} of changes) clearTimeout(timer);
-  heldHeroTokens.clear();
+  for (const changes of heldBoardTokens.values()) for (const {timer} of changes) clearTimeout(timer);
+  heldBoardTokens.clear();
   stopCombatMotion();
 }
 
@@ -1146,9 +1156,11 @@ function threatDamageLabel(threat) {
     : `${damage} · Hit odds (${odds.join(', ')})`;
 }
 function threatBadge(incoming,preview,slot,name,occupant,heroName) {
+  const solo=state.party.length===1;
+  if (solo&&preview) incoming=preview;
   const sources=[...new Set(incoming.sources.map(source=>source.id))];
-  const heading=occupant?'Incoming to '+occupant:'Total incoming';
-  const personal=preview?`<b class="rank-threat-personal">${escape(heroName)}: ${threatDamageLabel(preview)}</b>`:'';
+  const heading=solo||occupant?'Incoming to '+(solo?heroName:occupant):'Total incoming';
+  const personal=preview&&!solo?`<b class="rank-threat-personal">${escape(heroName)}: ${threatDamageLabel(preview)}</b>`:'';
   return `<button type="button" class="rank-threat" data-threat-sources="${escape(sources.join(' '))}"
     aria-label="${escape(name+' damage forecast')}" aria-describedby="rank-threat-${slot}">
     <strong>${damageRange(incoming)}</strong> DMG
@@ -1158,8 +1170,42 @@ function threatBadge(incoming,preview,slot,name,occupant,heroName) {
   </button>`;
 }
 
+function unrevealedIntentions() {
+  return new Set([...pendingIntentions(),...(pendingCombatMotion?.events??[]).flatMap(event=>
+    event.mode==='deal'&&event.to?.startsWith('intention:')?[event.to]:[])]);
+}
+
+function refreshThreatBadges() {
+  if (screen!=='run'||state.phase!=='combat') return;
+  const viewer=displayedHero();
+  const viewerName=heroes[state.party[viewer].id].name;
+  const currentSlot=heroSlot(state.party,state.party[viewer]);
+  const slots=heroSlots(state.party.length);
+  const hiddenIntentions=unrevealedIntentions();
+  const threats=incomingDamage(state,{details:true,hiddenIntentions});
+  for (const piece of root.querySelectorAll('.board-hero[data-motion-rank]')) {
+    const old=piece.querySelector('.rank-threat');
+    if (!old) continue;
+    const slot=Number(piece.dataset.heroSlot);
+    const hero=state.party.find(hero=>heroSlot(state.party,hero)===slot);
+    const incoming=threats[slot];
+    const preview=currentSlot!==slot?incomingDamage(state,{details:true,hiddenIntentions,move:{hero:viewer,slot}})[slot]:null;
+    const template=document.createElement('template');
+    template.innerHTML=threatBadge(incoming,preview,slot,heroSlotLabel(slots,slot),hero?.hp>0?heroes[hero.id].name:null,viewerName);
+    const next=template.content.firstElementChild;
+    piece.classList.toggle('board-threat',incoming.attacks>0);
+    const hadFocus=old===document.activeElement;
+    const wasOpen=old.querySelector('.rank-threat-detail:popover-open');
+    if (wasOpen) markThreatSources();
+    old.replaceWith(next);
+    if (hadFocus) next.focus({preventScroll:true});
+    if (wasOpen) markThreatSources(next);
+  }
+}
+
 function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
-  const threats = battle ? incomingDamage(state,{details:true}) : null;
+  const hiddenIntentions=battle?unrevealedIntentions():null;
+  const threats = battle ? incomingDamage(state,{details:true,hiddenIntentions}) : null;
   const viewer=battle?displayedHero():null;
   const viewerName=battle?heroes[state.party[viewer].id].name:null;
   const currentSlot=battle?heroSlot(state.party,state.party[viewer]):-1;
@@ -1175,7 +1221,7 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
     const exhaustedTray=activeTray+'-exhausted';
     const effect = heroOptions.get(index);
     const incoming=threats?.[slot];
-    const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,move:{hero:viewer,slot}})[slot]:null;
+    const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,hiddenIntentions,move:{hero:viewer,slot}})[slot]:null;
     const canMove=battle&&canMoveHero(combatPlanningState(),activeHero,slot);
     const canSetRank=formation&&!spectating()&&index!==activeHero;
     const canDrag=hero&&(!inRoom()||index===activeHero)&&(formation||battle&&slots.some((_,dest)=>canMoveHero(combatPlanningState(),index,dest)));
@@ -1187,7 +1233,7 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
         data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?'Exhausted':hero.hp+' HP'}"
         ${effect?'':`aria-pressed="${index===activeHero}"`}>
         <img src="${exhausted?exhaustedTray:activeTray}" data-active-tray="${activeTray}" data-exhausted-tray="${exhaustedTray}" alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
-        ${battle?boardTokens(presentedHeroTokens(index,battle.heroes[index])):''}
+        ${battle?boardTokens(presentedBoardTokens(`hero:${index}`,battle.heroes[index])):''}
       </button>`:''}
       ${resolvingEffect?.performer===index?sharedEffectPopup(resolvingEffect):''}
       ${incoming?threatBadge(incoming,preview,slot,name,hero?.hp>0?heroes[hero.id].name:null,viewerName):''}
@@ -1419,7 +1465,7 @@ function presentEvents(previous, reset=false) {
       unseen.push(...changed.map(anchor=>({mode:'relocate',from:anchor,to:anchor,art:[]})));
     }
     if (before&&state.phase==='rewards') pendingPhaseIntro=actPhaseIntro(state,captureCombatOutro(root,unseen));
-    pendingBattleResult=Boolean(before&&terminalRun(state)&&root.querySelector('main.battlefield'));
+    pendingBattleResult=Boolean(before&&(terminalRun(state)||state.phase==='rewards')&&root.querySelector('main.battlefield'));
     if (unseen.length) {
       const previousTurn=sameBoard&&unseen.some(event=>event.mode==='turn-banner')
         ?{round:before.round,enemyTurn:before.enemyTurn}:null;
@@ -1931,15 +1977,13 @@ function actorIntentions(actor) {
   return actor.intentions.map((rank,index)=>intentionCard(rank,attackValues[index],actor,index));
 }
 
-function combatBoard(battle,targets,boardOptions,resolvingEffect) {
-  const actors=battle.enemies.filter(enemy=>enemy.hp!==0).sort((a,b)=>a.slot-b.slot);
-  const foes=actors.map(enemy=>{
+function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false) {
     const foe=enemies[enemy.kind];
-    const effect=boardOptions.enemies.get(enemy.id);
+    const effect=enemyOptions.get(enemy.id);
     const targetable=effect || targets.includes(enemy.id)&&!combatActionsBlocked();
     const slots=foe.large?2:1;
     const hasIntentionWell=foe.power!==null||enemy.intentions.length>0;
-    const intentions=actorIntentions(enemy);
+    const intentions=state.combat?actorIntentions(enemy):[];
     const emptyWells=hasIntentionWell?'<span class="tray-empty-well" aria-hidden="true"></span>'.repeat(Math.max(0,slots-intentions.length)):'';
     return `<div data-card-target="${enemy.id}" data-push-slot="${enemy.slot}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${foe.large?'enemy-large':''} ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
       <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
@@ -1950,11 +1994,22 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
       ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
       <div class="board-enemy-hud"><div class="enemy-card-hp">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
         <div class="board-intentions ${intentions.length>slots?'extra-intentions':''}">${intentions.join('')}${emptyWells}</div>
-        ${boardTokens(enemy)}
+        ${boardTokens(snapshot?enemy:presentedBoardTokens(`target:${enemy.id}`,enemy))}
       </div>
     </div>`;
 
-  }).join('');
+}
+
+function flipPiece(actor) {
+  if (!actor) return null;
+  const template=document.createElement('template');
+  template.innerHTML=enemyPieceMarkup(actor,[],new Map(),true);
+  return template.content.firstElementChild;
+}
+
+function combatBoard(battle,targets,boardOptions,resolvingEffect) {
+  const actors=battle.enemies.filter(enemy=>enemy.hp!==0).sort((a,b)=>a.slot-b.slot);
+  const foes=actors.map(enemy=>enemyPieceMarkup(enemy,targets,boardOptions.enemies)).join('');
   const location=locations[state.node.location];
   const effect=boardOptions.enemies.get('location');
   const targetable=effect || targets.includes('location')&&!combatActionsBlocked();
@@ -1963,7 +2018,7 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
     <button type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?'location':location.face)}"
       aria-label="${escape((effect?'Choose ':targetable?'Target ':'')+location.name+', '+ranges[currentLocationRank]+' Location')}"><img src="${gamePath(faceURL(location.face))}" alt=""></button>
     ${battle.location.max?health(battle.location.hp,battle.location.max):''}
-    ${boardTokens(battle.location,true)}
+    ${boardTokens(presentedBoardTokens('target:location',battle.location),true)}
     ${battle.location.intentions?.length?`<div class="board-intentions location-intentions">${actorIntentions(battle.location).join('')}</div>`:''}
   </div>`;
   const undealt=battle.intentionDeck?.length;
@@ -2967,7 +3022,7 @@ function render(options = {}) {
   clearCardForecast(stackPreview);
   clearCardForecast(enemyChoicePreview);
   if (resultTransition&&!options.revealResult) {
-    if (screen==='run'&&terminalRun(state)) return;
+    if (screen==='run'&&(terminalRun(state)||state.phase==='rewards')) return;
     stopRunCombatMotion();
     resultTransition=null;
     root.inert=false;
@@ -3015,21 +3070,29 @@ function render(options = {}) {
   keyboardReward=null;
   if (pendingBattleResult) {
     pendingBattleResult=false;
+    const terminal=terminalRun(state);
     root.querySelector('#card-preview:popover-open')?.hidePopover();
     root.querySelector('dialog[open]')?.close();
     root.querySelector('[data-event-popup]')?.replaceChildren();
     root.inert=true;
+    let deaths=[];
     if (pendingCombatMotion) {
       const {events,before}=pendingCombatMotion;
       pendingCombatMotion=null;
-      playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn);
+      deaths=events.filter(event=>event.mode==='death'&&event.from?.startsWith('target:enemy-'));
+      playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn,undefined,undefined,stageBoardTokens,{flipPiece});
     }
-    const transition=playResultTransition(root,()=>render({revealResult:true,focusHeading:true}));
+    const reveal=()=>{
+      if (resultTransition!==transition) return;
+      if (pendingPhaseIntro?.snapshot) pendingPhaseIntro.snapshot=captureCombatOutro(root,deaths);
+      render({revealResult:true,focusHeading:true});
+    };
+    const transition=terminal?playResultTransition(root,reveal,deaths.length>0):waitForCombatOutro(root,deaths.length>0).then(reveal);
     resultTransition=transition;
     transition.catch(()=>{}).finally(()=>{
       if (resultTransition!==transition) return;
       resultTransition=null;
-      root.inert=false;
+      root.inert=Boolean(activePhaseIntro||menuNavigation||activeRewardMotion);
       root.querySelector('.result h1')?.focus({preventScroll:true});
     });
     return;
@@ -3211,11 +3274,12 @@ function render(options = {}) {
       pendingBattleIntro?battleDelay+520:0;
     transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,playbackDelay,paintCombatTurn,
       delay=>{redDelay=delay;},
-      ({seat,keys},delay)=>{if (seat===displayedHero()) for (const key of keys) autoEnergyMoves.set(`energy-${key}`,delay);},stageHeroTokens,
-      {board:phaseIntro?.snapshot?.querySelector('.tabletop-mat'),heldStrips:heldStrips??redStripHold});
+      ({seat,keys},delay)=>{if (seat===displayedHero()) for (const key of keys) autoEnergyMoves.set(`energy-${key}`,delay);},stageBoardTokens,
+      {board:phaseIntro?.snapshot?.querySelector('.tabletop-mat'),heldStrips:heldStrips??redStripHold,onIntentionArrival:refreshThreatBadges,flipPiece});
   } else {
     syncIntentionPresentation();
     syncSummonPresentation();
+    syncFlipPresentation();
   }
   if (heldStrips&&(redDelay||transitionDelay)) {
     const hold=redStripHold=heldStrips;
@@ -5295,7 +5359,7 @@ root.addEventListener('pointermove',event=>{
     drag.forecast?.remove();
     if (drag.hover) {
       const slot=Number(drag.hover.dataset.heroSlot);
-      const threat=incomingDamage(state,{details:true,move:{hero:drag.hero,slot}})[slot];
+      const threat=incomingDamage(state,{details:true,hiddenIntentions:unrevealedIntentions(),move:{hero:drag.hero,slot}})[slot];
       const forecast=document.createElement('span');
       forecast.className='move-forecast';
       forecast.textContent=threatDamageLabel(threat);

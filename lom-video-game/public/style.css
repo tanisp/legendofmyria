@@ -688,13 +688,16 @@ dialog::backdrop { background:#080a10b3; }
   color:white; font:bold clamp(.85rem,1.9cqw,1.8rem)/1 Georgia,serif;
   text-shadow:0 1px 3px #000;
 }
-.rank-threat {
-  position:absolute; left:50%; top:calc(100% + .15rem); translate:-50% 0; border-radius:3px;
-  background:#381b18ed; color:#ffd2c3; padding:.12rem .22rem;
-  font-size:clamp(.55rem,.95cqw,.84rem); box-shadow:0 0 0 1px #b56d54;
+.board-piece .rank-threat {
+  width:max-content; height:auto; text-align:left; cursor:help;
+  position:absolute; left:50%; top:calc(100% + .15rem); translate:-50% 0; border-radius:5px;
+  border:1px solid color-mix(in srgb,var(--accent-light) 55%,transparent);
+  background:color-mix(in srgb,var(--control) 76%,transparent); color:var(--ink); padding:.14rem .32rem;
+  font-size:clamp(.55rem,.95cqw,.84rem); box-shadow:0 1px 4px #0006;
   z-index:2; max-width:100%; line-height:1.1; white-space:nowrap;
 }
-.board-hero:not(.board-threat) .rank-threat { background:#272a30ed; box-shadow:0 0 0 1px var(--line); }
+.board-hero:not(.board-threat) .rank-threat { border-color:var(--line); color:var(--muted); }
+.board-hero .rank-threat:is(:hover,:focus-visible) { background:var(--control-hover); color:var(--accent-light); }
 .rank-threat strong { font-size:1.13em; font-variant-numeric:tabular-nums; }
 .board-hero .board-move {
   position:absolute; inset:auto auto 7.5% 50%; translate:-50% 0; z-index:3;
@@ -970,7 +973,7 @@ body:has(.combat-viewport) { overflow:hidden; }
 .board-intentions .intention-card {
   position:relative; padding:0; min-height:0; border-radius:var(--card-radius); outline:none; box-shadow:none;
 }
-.board-intentions .intention-card:hover:not(:has(> img.card-glow-warning)),
+.board-intentions .intention-card:hover,
 .board-intentions .intention-card:focus-visible { outline:2px solid var(--accent); }
 .board-intentions .intention-card img { width:auto; height:clamp(19px,5.2cqw,100px); }
 .board-intentions .intention-card small, .hover-card-art > small, #card-preview > small {
@@ -1675,9 +1678,6 @@ html.no-motion .shared-cursor { transition:none; }
   .setup-footer .btn { min-height:39px; }
 }
 
-.board-piece .rank-threat {
-  width:max-content; height:auto; border:0; text-align:left; cursor:help;
-}
 .rank-threat-detail {
   position:fixed; inset:auto; margin:0; width:max-content; max-width:min(18rem,57vw); white-space:normal;
   padding:.44rem .55rem; background:var(--panel); color:var(--ink); border:1px solid var(--accent);
@@ -2088,6 +2088,13 @@ html.no-motion .shared-cursor { transition:none; }
   box-shadow:0 0 9px #bedcf47a,0 4px 9px #0008; text-shadow:0 2px 1px #1c2935;
 }
 .motion-hp-true { border-color:#a8a8ae; color:#fff; background:#111115; box-shadow:0 0 13px #000c; text-shadow:0 2px 1px #000; }
+.motion-hp-dodged { border-color:#a29da9; color:#fff; background:#09090c; box-shadow:0 0 14px #000d; text-shadow:0 2px 1px #000; }
+.motion-stealth-mist {
+  position:absolute; z-index:1; opacity:0; border-radius:45%; filter:blur(clamp(4px,1.1vw,14px));
+  background:radial-gradient(ellipse at 34% 58%,#050507da 0 19%,transparent 62%),
+    radial-gradient(ellipse at 70% 34%,#15121bdd 0 17%,transparent 59%),
+    radial-gradient(ellipse at 55% 76%,#09080edb 0 13%,transparent 57%);
+}
 .motion-hp-poison { border-color:#76df8a; color:#ecfff0; background:#164c26; box-shadow:0 0 13px #55d66e85; text-shadow:0 2px 1px #103a1a; }
 .motion-hp-bleed { border-color:#bb435b; color:#ffe9ed; background:#370914; box-shadow:0 0 13px #a1263e80; text-shadow:0 2px 1px #22050b; }
 .motion-steel-glint {
@@ -2159,6 +2166,9 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 .motion-summon-overlay { position:absolute; inset:0; background:none; border:0; }
 .motion-summon-piece { position:absolute; opacity:0; }
+.motion-flipping { visibility:hidden; }
+.motion-flip-overlay { position:absolute; inset:0; border:0; background:none; }
+.motion-flip-overlay .enemy-piece { backface-visibility:hidden; }
 .motion-enemy-effect {
   position:absolute; translate:-50% -105%; z-index:2; opacity:0;
   max-width:min(65vw,19rem); padding:.28rem .55rem; border:1px solid #b997dc; border-radius:6px;
