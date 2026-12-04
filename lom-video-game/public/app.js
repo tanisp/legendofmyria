@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.36';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.36';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.37';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.37';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.36';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.37';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.34';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -4746,7 +4746,7 @@ function appendTrayOverlays(container,tray) {
     container.classList.toggle('tray-has-intentions',tray.classList.contains('tray-has-intentions'));
   }
   const overlays=enemy?'.tray-hp, .board-enemy-hud > .board-intentions, .board-enemy-hud > .mat-tokens'
-    :':scope > .mat-hp:not([hidden]), :scope > .mat-tokens:not(:empty)';
+    :':scope > .mat-hp, :scope > .mat-tokens:not(:empty)';
   for (const overlay of tray.querySelectorAll(overlays)) {
     const copy=overlay.cloneNode(true);
     copy.classList.add('tray-preview-overlay');
@@ -4840,6 +4840,11 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
     if (hoverCard===card) hoverCard=placeholder;
     artwork.append(card);
     if (heroTray) appendTrayOverlays(artwork,control);
+    const health=location&&control.closest('.board-location')?.querySelector('.health')?.cloneNode(true);
+    if (health) {
+      health.classList.add('tray-preview-overlay');
+      artwork.append(health);
+    }
   }
   const cost=control?.querySelector('.discounted-cost');
   if (cost) artwork.append(cost.cloneNode(true));
@@ -4947,9 +4952,7 @@ function hoveredClickTarget(target) {
   return art&&cardHoverPreview?.contains(art)?liftedCards.get(cardHoverPreview)?.clickControl:null;
 }
 
-root.addEventListener('pointerover',event=>{
-  if (event.pointerType==='touch'||activeDrag||targetingHover()||inCardHoverArea(event.target)||cardSpotlightOpen()) return;
-  const next=hoverCardAt(event.target);
+function beginCardHover(next,event) {
   if (hoverResumePoint) {
     if (Math.hypot(event.clientX-hoverResumePoint[0],event.clientY-hoverResumePoint[1])<3) return;
     const previousTarget=document.elementFromPoint(...hoverResumePoint);
@@ -4972,12 +4975,34 @@ root.addEventListener('pointerover',event=>{
   };
   if (next.delay) cardHoverTimer=setTimeout(grow,next.delay);
   else grow();
+}
+const canBeginCardHover=event=>event.pointerType!=='touch'&&!activeDrag&&!targetingHover()&&
+  !inCardHoverArea(event.target)&&!cardSpotlightOpen();
+root.addEventListener('pointerover',event=>{
+  if (!canBeginCardHover(event)) return;
+  const next=hoverCardAt(event.target);
+  if (!next?.options.board) beginCardHover(next,event);
 });
 root.addEventListener('pointermove',event=>{
   if (hoverCard&&event.pointerType!=='touch') hoverPointer=[event.clientX,event.clientY];
+  if (!canBeginCardHover(event)) return;
+  const next=hoverCardAt(event.target);
+  if (!next?.options.board) return;
+  if (previousMousePoint) {
+    const [x,y]=previousMousePoint;
+    if (x===event.clientX&&y===event.clientY) return;
+    const previousTarget=document.elementFromPoint(x,y);
+    if (previousTarget&&hoverCardAt(previousTarget)?.anchor===next.anchor) return;
+  }
+  hoverResumePoint=null;
+  beginCardHover(next,event);
 });
+let previousMousePoint;
 for (const type of ['pointermove','pointerdown']) document.addEventListener(type,event=>{
-  if (event.pointerType==='mouse') mousePoint=[event.clientX,event.clientY];
+  if (event.pointerType==='mouse') {
+    previousMousePoint=mousePoint;
+    mousePoint=[event.clientX,event.clientY];
+  }
 },true);
 root.addEventListener('pointerout',event=>{
   if (!targetingHover()&&inCardHoverArea(event.target)&&!inCardHoverArea(event.relatedTarget)) shrinkCardHover();
@@ -6117,6 +6142,7 @@ root.addEventListener('pointerup',event=>{
   const drag = activeDrag;
   if (!drag||drag.pointer!==event.pointerId||drag.settling) return;
   if (!drag.ghost) return endBoardDrag();
+  if (drag.targeted&&event.pointerType==='mouse') hoverResumePoint=[event.clientX,event.clientY];
   const tile=dropDestination(drag,event);
   suppressDragClick=true;
   const animatedCard=tile&&!drag.reward?(drag.lifted?.[0]?.node??(drag.handChoice?drag.ghost:null)):null;

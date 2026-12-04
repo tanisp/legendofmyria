@@ -535,7 +535,7 @@ dialog::backdrop { background:#080a10b3; }
 }
 #card-preview::backdrop { background:#0505086b; pointer-events:none; }
 .spotlight-source-hidden { visibility:hidden; }
-#card-preview > .health {
+:is(#card-preview,.hover-location) > .health {
   position:absolute; bottom:0; left:100%; min-width:max-content;
 }
 #card-preview:not([data-inspection-ready]) :is(.hover-card-help,.spotlight-help-overflow,.hover-card-note) { visibility:hidden; }

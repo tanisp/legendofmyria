@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.37', kind:'minor', tags:['bugfix','visual','ux'], notes:[
+    'Battlefield Hover Growth starts when the cursor moves onto a piece, including after targeting.',
+    'HP counts in single points in 300 ms or less, including on enlarged characters. Damage and healing badges keep their size during Hover Growth.',
+    'Damage shake intensity rises 50% faster with damage.'
+  ]},
   {version:'Beta v23.36', kind:'minor', tags:['visual'], notes:['Damage numbers grow by 2.5% per point above 1 damage.']},
   {version:'Beta v23.35', kind:'minor', tags:['bugfix','ux'], notes:['Dismissing a card spotlight keeps its submenu open.']},
   {version:'Beta v23.34', kind:'minor', tags:['visual','ux'], notes:[

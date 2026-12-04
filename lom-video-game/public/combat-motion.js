@@ -168,7 +168,7 @@ function placeBattlefieldEffects() {
       continue;
     }
     const hover=art.getBoundingClientRect();
-    const scale=Math.min(hover.width/box.width,hover.height/box.height);
+    const scale=badge?1:Math.min(hover.width/box.width,hover.height/box.height);
     const x=hover.left+hover.width/2-(box.left+box.width/2)*scale;
     let y=hover.top-box.top*scale;
     if (badge&&node.style.top) y+=Math.max(0,node.offsetHeight*scale+8-(parseFloat(node.style.top)*scale+y));
@@ -280,14 +280,14 @@ export function syncIntentionPresentation() {
 }
 function paintMotionHealth(value,text,holdExhaustion=false) {
   value.textContent=text;
-  if (value.hasAttribute('aria-label')) value.setAttribute('aria-label',value.getAttribute('aria-label').replace(/^\d+/,text));
+  if (value.hasAttribute('aria-label')) value.setAttribute('aria-label',value.getAttribute('aria-label').replace(/^-?\d+/,text));
   const meter=value.closest('.health');
   const max=Number(text.match(/\/\s*(\d+)/)?.[1]);
   if (meter&&max>0) {
     meter.querySelector('i').style.width=Math.max(0,parseInt(text,10))/max*100+'%';
     meter.setAttribute('aria-label',`${parseInt(text,10)} of ${max} HP`);
   }
-  const tray=value.closest('.hero-mat')?.querySelector('img');
+  const tray=value.closest('.hero-mat,.hero-tray-preview')?.querySelector('img');
   if (!tray) return;
   const exhausted=!holdExhaustion&&parseInt(text,10)<=0;
   value.hidden=exhausted;
@@ -387,7 +387,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   }
 
   function shake(element,{amount,duration,delay},strength) {
-    const distance=strength*impactMultiplier(amount,.05);
+    const distance=strength*impactMultiplier(amount,.075);
     const frames=shakePattern.map(([x,y],index)=>{
       const progress=index/(shakePattern.length-1);
       const amplitude=distance*(1-progress)**1.45;
@@ -875,9 +875,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     fade.finished.then(()=>label.remove(),()=>label.remove());
   }
 
-  const healthRollLength=(previous,hp)=>Math.min(240,Math.max(0,Math.abs(previous-hp)-1)*22);
+  const healthValueSelector='.mat-hp,.tray-hp,.health span';
+  const healthRollLength=(previous,hp)=>Math.min(300/motionScale,55*Math.sqrt(Math.max(0,Math.abs(previous-hp)-1)));
+  function paintBattlefieldHealth(value,text,anchor,holdExhaustion=false) {
+    paintMotionHealth(value,text,holdExhaustion);
+    const hoverValue=anchor&&battlefieldHoverArt(anchor)?.querySelector(healthValueSelector);
+    if (hoverValue) paintMotionHealth(hoverValue,text,holdExhaustion);
+  }
 
-  function rollHealth(value,{previous,hp,at},done) {
+  function rollHealth(value,{previous,hp,at,anchor},done) {
     const count=Math.abs(hp-previous);
     if (!count) {
       if (done) animateBoard(value,[{},{}],{duration:1,delay:at}).finished.then(done,()=>{});
@@ -894,7 +900,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const steps=length?Math.min(count,1+Math.floor(elapsed/motionTime(length)*(count-1))):count;
         while (shown<steps) {
           const next=previous+direction*++shown;
-          paintMotionHealth(value,value.textContent.replace(/^-?\d+/,String(next)),hp<0);
+          paintBattlefieldHealth(value,value.textContent.replace(/^-?\d+/,String(next)),anchor,hp<0);
         }
       }
       if (shown===count) done?.();
@@ -1283,8 +1289,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       delay+=220;
     } else if (mode==='hp') {
       const endingAnchor=after.get(from)?.anchor;
-      const value=endingAnchor?.querySelector('.mat-hp,.tray-hp,.health span');
-      const hoverValue=battlefieldHoverArt(from)?.querySelector('.mat-hp,.tray-hp,.health span');
+      const value=endingAnchor?.querySelector(healthValueSelector);
       const change=art[0];
       if (!change) continue;
       const healing=Math.max(0,change.hp-change.previous);
@@ -1298,7 +1303,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         hitDelay=Math.max(hitDelay,nextHitAt.get(from)??0);
         nextHitAt.set(from,hitDelay+duration);
       }
-      const hpChange={hp:change.displayHP??change.hp,previous:change.previous,at:hitDelay};
+      const hpChange={hp:change.displayHP??change.hp,previous:change.previous,at:hitDelay,anchor:from};
       const dying=defeatedAnchors.has(from);
       if (dying) {
         const changes=defeatedHealth.get(from)??[];
@@ -1307,11 +1312,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
       if (value&&!dying&&!stagedHP.has(value)) {
         stagedHP.set(value,value.textContent.replace(/^-?\d+/,String(finalHP.get(from).hp)));
-        paintMotionHealth(value,value.textContent.replace(/^-?\d+/,String(change.previous)));
-      }
-      if (hoverValue&&!dying) {
-        paintMotionHealth(hoverValue,hoverValue.textContent.replace(/^-?\d+/,String(change.previous)),true);
-        rollHealth(hoverValue,hpChange);
+        paintBattlefieldHealth(value,value.textContent.replace(/^-?\d+/,String(change.previous)),from);
       }
       const position=boardPosition(from)??start;
       const {box}=position;
@@ -1362,7 +1363,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (value&&!dying) {
         const settle=()=>{
           if (finalHP.get(from)!==change||!stagedHP.has(value)) return;
-          paintMotionHealth(value,stagedHP.get(value));
+          paintBattlefieldHealth(value,stagedHP.get(value),from);
           stagedHP.delete(value);
         };
         if (change.displayHP<0) {
