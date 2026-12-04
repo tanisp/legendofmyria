@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.76', kind:'minor', tags:['ux'], notes:[
+    'Swipe a spotlighted card on mobile, or use the arrows beside it on desktop, to browse the same row.',
+    'On mobile, tap a DMG button to open its damage forecast and highlight the enemies behind it.'
+  ]},
   {version:'Beta v23.75', kind:'minor', tags:['visual','ux'], notes:[
     'Mobile card spotlights use two-thirds of the viewport width when the full card fits, with no help boxes.',
     'The card spotlight backdrop fades in and out, and the card returns to its spot within 100 ms.'

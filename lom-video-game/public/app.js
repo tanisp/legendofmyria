@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.75';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.76';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -29,7 +29,9 @@ cardSpotlight.id='card-preview';
 cardSpotlight.popover='manual';
 cardSpotlight.setAttribute('role','dialog');
 cardSpotlight.setAttribute('aria-label','Inspect card');
-cardSpotlight.innerHTML='<img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span>';
+cardSpotlight.innerHTML=`<img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span>
+  <button type="button" class="btn spotlight-arrow" data-spotlight-step="-1" aria-label="Previous card in row" hidden>‹</button>
+  <button type="button" class="btn spotlight-arrow" data-spotlight-step="1" aria-label="Next card in row" hidden>›</button>`;
 document.body.append(cardSpotlight);
 const cardSpotlightOpen=()=>cardSpotlight.matches(':popover-open');
 const {developerTools,offlineDownload=false}=access;
@@ -4980,8 +4982,9 @@ function positionCardPreview() {
   if (!cardInspection) return;
   const ratio=cardInspection.aspect||(image.naturalHeight?image.naturalWidth/image.naturalHeight:5/7);
   const mobile=mobileRewards.matches;
+  const sideSpace=cardInspection.row.length>1?104:20;
   const fit=mobile?Math.min(innerWidth*2/(3*ratio),innerHeight-20):
-    Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-20)/ratio);
+    Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-sideSpace)/ratio);
   preview.style.width=fit*ratio+'px';
   const space=cardDetailSpace(preview.querySelector(':scope > .virtue-hover-note, :scope > .hover-card-upgrade'));
   const upgrades=preview.querySelector('.spotlight-upgrades');
@@ -5739,7 +5742,35 @@ function showSpotlightTier(button) {
   positionCardPreview();
 }
 
-function showCardPreview(control,path) {
+const spotlightRows='.hand,.resource-cards,.party-preview-cards,.deck-grid,.run-deck-cards,'+
+  '.setup-upgrade-cards,.choice-cards,.reward-draft-mat,.tabletop-mat,.reward-add-cards,.log-section-preview';
+const spotlightFaces='.art-button[data-act="card"],[data-act="card-face"],.hero-mat[data-act="active"],.board-reward';
+
+function spotlightRow(control) {
+  const group=control.closest(spotlightRows);
+  if (!group||!control.matches(spotlightFaces)) return [control];
+  const current=control.getBoundingClientRect();
+  return [...group.querySelectorAll(spotlightFaces)].filter(card=>!card.disabled&&!card.closest('[hidden],[inert]')&&
+    card.closest(spotlightRows)===group&&card.querySelector('img')).map(card=>({card,box:card.getBoundingClientRect()}))
+    .filter(({box})=>box.width>0&&box.height>0&&
+      Math.min(current.bottom,box.bottom)-Math.max(current.top,box.top)>=Math.min(current.height,box.height)*.5)
+    .sort((a,b)=>a.box.left-b.box.left).map(({card})=>card);
+}
+
+function browseSpotlight(direction) {
+  const scene=cardInspection;
+  if (!scene||scene.closing) return;
+  const index=scene.row.indexOf(scene.control);
+  if (index<0) return;
+  const control=scene.row[index+direction];
+  if (!control?.isConnected) return;
+  const face=control.querySelector('.enemy-card-art,.pair-ability')??control.querySelector('img');
+  if (!face) return;
+  control.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+  showCardPreview(control,face.getAttribute('src'),{browsing:true});
+}
+
+function showCardPreview(control,path,{browsing=false}={}) {
   const submenu=control.closest('#party-preview:popover-open');
   if (submenu) {
     clearTimeout(partyPreviewTimer);
@@ -5753,6 +5784,10 @@ function showCardPreview(control,path) {
   clearCardForecast(enemyChoicePreview);
   closeMapPreview();
   const preview=cardSpotlight;
+  const previous=browsing?cardInspection:null;
+  previous?.animation?.cancel();
+  previous?.subject?.classList.remove('spotlight-source-hidden');
+  const row=previous?.row??spotlightRow(control);
   const host=control.closest('dialog[open]')??document.body;
   if (preview.parentElement!==host) host.append(preview);
   const image=preview.querySelector(':scope > img');
@@ -5769,8 +5804,13 @@ function showCardPreview(control,path) {
   const angle=Number.parseFloat(source?getComputedStyle(source).rotate:0)||0;
   const home={box,angle};
   const slot=source?.closest('[data-motion-slot]')?.dataset.motionSlot;
-  const scene={enemy,aspect,subject,source,home,slot,motion,path:source?.getAttribute('src')};
+  const scene={enemy,aspect,subject,source,home,slot,motion,path:source?.getAttribute('src'),row,control};
   cardInspection=scene;
+  const index=row.indexOf(control);
+  preview.toggleAttribute('data-spotlight-row',index>=0&&row.length>1);
+  for (const arrow of preview.querySelectorAll('[data-spotlight-step]')) {
+    arrow.hidden=index<0||!row[index+Number(arrow.dataset.spotlightStep)];
+  }
   preview.toggleAttribute('data-spotlight-motion',motion);
   preview.removeAttribute('data-spotlight-closing');
   delete preview.dataset.inspectionReady;
@@ -5815,16 +5855,19 @@ function showCardPreview(control,path) {
   }
   positionCardPreview();
   document.getSelection()?.removeAllRanges();
-  promoteSpotlight(preview);
+  if (!browsing) promoteSpotlight(preview);
   subject?.classList.add('spotlight-source-hidden');
   const reveal=()=>{
     if (cardInspection!==scene||scene.closing) return;
     scene.animation?.cancel();
     preview.dataset.inspectionReady='';
     positionSpotlightHelp();
-    preview.querySelector('.spotlight-upgrades button[aria-current="true"]')?.focus({preventScroll:true});
+    if (!browsing) preview.querySelector('.spotlight-upgrades button[aria-current="true"]')?.focus({preventScroll:true});
+    else if (document.activeElement.matches('.spotlight-arrow[hidden]')) {
+      preview.querySelector('.spotlight-arrow:not([hidden])')?.focus({preventScroll:true});
+    }
   };
-  if (motion&&box?.width&&box.height) {
+  if (!browsing&&motion&&box?.width&&box.height) {
     const start=spotlightPose(from??box,fromHover?0:angle);
     scene.animation=animateMotion(preview,[{transform:start},{transform:'none'}],
       {duration:80,easing:'ease-out',fill:'both'});
@@ -5858,8 +5901,10 @@ function positionSpotlightHelp() {
   const box=preview.getBoundingClientRect();
   const upgradeBox=preview.querySelector('.spotlight-upgrades')?.getBoundingClientRect();
   const below=upgradeBox?upgradeBox.bottom-box.bottom:0;
+  const sides={left:preview.querySelector('[data-spotlight-step="-1"]:not([hidden])')?44:0,
+    right:preview.querySelector('[data-spotlight-step="1"]:not([hidden])')?44:0};
   placeHoverHelp(preview,box,8,10,cardDetailSpace(preview.querySelector(':scope > :is(.hover-card-note,.hover-card-upgrade)')),
-    undefined,below);
+    sides,below);
   const missing=groups.filter(group=>group.hidden);
   if (!missing.length) return;
   const tray=document.createElement('div');
@@ -6031,11 +6076,34 @@ root.addEventListener('pointerout',event=>{
   clearTimeout(partyPreviewTimer);
   partyPreviewTimer=setTimeout(()=>closePartyPreview(),130);
 });
+let spotlightSwipe;
+let swallowSpotlightClick=false;
+document.addEventListener('pointerdown',()=>{swallowSpotlightClick=false;},true);
+cardSpotlight.addEventListener('pointerdown',event=>{
+  if (event.pointerType!=='touch'||!event.isPrimary||!mobileRewards.matches||
+      !cardSpotlight.hasAttribute('data-spotlight-row')||event.target!==cardSpotlight.firstElementChild) return;
+  spotlightSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+cardSpotlight.addEventListener('pointercancel',()=>{spotlightSwipe=null;});
+cardSpotlight.addEventListener('pointerup',event=>{
+  if (event.pointerId!==spotlightSwipe?.id) return;
+  const dx=event.clientX-spotlightSwipe.x;
+  const dy=event.clientY-spotlightSwipe.y;
+  spotlightSwipe=null;
+  if (Math.abs(dx)<36||Math.abs(dx)<Math.abs(dy)*1.3) return;
+  swallowSpotlightClick=true;
+  browseSpotlight(dx<0?1:-1);
+});
 document.addEventListener('click',event=>{
   if (cardSpotlightOpen()) {
+    const arrow=event.target.closest('#card-preview [data-spotlight-step]');
     const tier=event.target.closest('#card-preview [data-spotlight-tier]');
-    if (tier) showSpotlightTier(tier);
-    else dismissCardPreview();
+    if (!swallowSpotlightClick) {
+      if (arrow) browseSpotlight(Number(arrow.dataset.spotlightStep));
+      else if (tier) showSpotlightTier(tier);
+      else dismissCardPreview();
+    }
+    swallowSpotlightClick=false;
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
@@ -6103,12 +6171,22 @@ function markThreatSources(badge) {
 }
 for (const type of ['pointerover','focusin','pointerout','focusout']) root.addEventListener(type,event=>{
   const badge=event.target.closest('[data-threat-sources]');
-  if (!badge||event.pointerType==='touch'||badge.contains(event.relatedTarget)) return;
+  if (!badge||mobileRewards.matches||event.pointerType==='touch'||badge.contains(event.relatedTarget)) return;
   if (type==='focusin'&&!badge.matches(':focus-visible')) return;
   const next=type==='pointerover'||type==='focusin'?badge:
     root.querySelector(type==='pointerout'?'[data-threat-sources]:focus-visible':'[data-threat-sources]:hover');
   markThreatSources(next);
 });
+root.addEventListener('click',event=>{
+  const badge=event.target.closest('button.rank-threat');
+  if (!badge||!mobileRewards.matches||cardSpotlightOpen()) return;
+  markThreatSources(badge.querySelector(':popover-open')?undefined:badge);
+});
+document.addEventListener('pointerdown',event=>{
+  if (!mobileRewards.matches) return;
+  const badge=root.querySelector('.rank-threat:has(.rank-threat-detail:popover-open)');
+  if (badge&&!badge.contains(event.target)) markThreatSources();
+},true);
 
 for (const type of ['pointerover','focusin','pointerout','focusout']) root.addEventListener(type,event=>{
   const choice=event.target.closest('.choice-token');
@@ -6958,6 +7036,12 @@ document.addEventListener('keydown',event=>{
   const clock=event.target.closest('.run-clock[open]');
   if (clock&&event.key==='Escape') { event.preventDefault(); clock.open=false; return; }
   if (cardSpotlightOpen()) {
+    if (!mobileRewards.matches&&cardSpotlight.hasAttribute('data-spotlight-row')&&
+        ['ArrowLeft','ArrowRight'].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey) {
+      event.preventDefault();
+      if (!event.repeat) browseSpotlight(event.key==='ArrowLeft'?-1:1);
+      return;
+    }
     const menuKey=settings[menuKeybinds[panel]];
     const closesMenu=menuKey?.toLowerCase()===event.key.toLowerCase()&&
       !event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey;
