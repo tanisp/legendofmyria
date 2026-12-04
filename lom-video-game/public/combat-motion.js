@@ -441,7 +441,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (!piece) return;
     const face=piece.querySelector('.enemy-face,.board-location > button')??piece;
     const position=boardPosition(anchor);
-    const box=((name==='keen'||name==='blind')&&position?.face?.width?position.face:position?.box)??face.getBoundingClientRect();
+    const box=((name==='keen'||name==='blind'||name==='ward')&&position?.face?.width?position.face:position?.box)??face.getBoundingClientRect();
     const timing={duration,delay,easing:easing??'ease-out'};
     if (name==='stealth') return stealthMist(piece,box,duration,delay,anchor);
     if (name==='tough') return glint(piece,duration,delay);
@@ -468,10 +468,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       blind:'grayscale(.82) sepia(.64) saturate(2.8) hue-rotate(229deg) brightness(.85) drop-shadow(0 0 9px #a653e2)',
       curse:'grayscale(.8) sepia(1) saturate(3.5) hue-rotate(220deg) drop-shadow(0 0 6px #8b48c5)',
       heal:'brightness(1.20) drop-shadow(0 0 8px #47ee94) drop-shadow(0 0 3px #b0fccc)',
-      ward:'drop-shadow(0 0 8px #acdefd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
+      ward:'brightness(1.12) drop-shadow(0 0 8px #ff66cd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
     }[name];
     const aura=tint?animateBoard(face,[{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
-    const shapes={power:3,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:2,curse:6,ward:1,mark:1};
+    const shapes={power:3,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:2,curse:6,ward:2,mark:1};
     if (!shapes[name]) return aura;
     const effect=document.createElement('span');
     effect.className=`motion-token-effect motion-token-${name}`;
@@ -523,7 +523,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
             {transform:'translate(15px, -30px) scale(.35)',opacity:0}],
         curse:[{transform:'rotate(-25deg) scale(.68)'},{transform:'rotate(18deg) scale(1.06)',offset:.57},
           {transform:'rotate(39deg) scale(.95)'}],
-        ward:[{scale:'.80'},{scale:'1.13'}],mark:[{scale:'1.21'},{scale:'.83'}]
+        ward:index===0?
+          [{scale:'.65',opacity:0},{scale:'1.02',opacity:1,offset:.3},
+            {scale:'1',opacity:1,offset:.68},{scale:'1.09',opacity:0}]:
+          [{scale:'.72',opacity:0},{opacity:.86,offset:.32},{scale:'1.32',opacity:0}],
+        mark:[{scale:'1.21'},{scale:'.83'}]
       }[name];
       animateBoard(shape,frames,{duration:duration-offset,delay:delay+offset,fill:'backwards',easing:'ease-out'});
     }
@@ -1066,6 +1070,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   let projectileImpact=null;
   const arrivalFor=anchor=>projectileImpact&&(projectileImpact.targets.has(anchor)||
     projectileImpact.breath&&anchor.startsWith('hero:'))?projectileImpact.at:null;
+  const showWardBlock=(anchor,change,at)=>{
+    if (!(change.before?.ward>change.after?.ward)) return false;
+    tokenReaction(anchor,'ward',at,tokenMotionDuration);
+    endsAt=Math.max(endsAt,at+tokenMotionDuration);
+    return true;
+  };
   for (const event of batch) {
     const {mode,from,to,art,sequential}=event;
     if (mode!=='energy-gain'&&energyBatch) {
@@ -1151,7 +1161,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const anchor=from??`hero:${tokens.hero}`;
       const at=tokens.attack?(arrivalFor(anchor)??(serialEnemy?Math.max(delay,endsAt):delay)):
         tokens.afterDamage||serialEnemy?Math.max(delay,endsAt):delay;
-      onBoardTokens?.({...tokens,anchor},tokens.attack?Math.max(at,nextHitAt.get(anchor)??0):at);
+      const updateAt=tokens.attack?Math.max(at,nextHitAt.get(anchor)??0):at;
+      onBoardTokens?.({...tokens,anchor},updateAt);
+      showWardBlock(anchor,tokens,updateAt);
       continue;
     }
     if (mode==='enemy-step') {
@@ -1161,7 +1173,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       finishEnemyFocus();
     }
     if (serialEnemy&&mode!=='energy-gain') delay=Math.max(delay,endsAt);
-    if (mode==='spend'&&token?.before&&from) onBoardTokens?.({...token,anchor:from},delay);
+    if (mode==='spend'&&token?.before&&from) {
+      onBoardTokens?.({...token,anchor:from},delay);
+      if (showWardBlock(from,token,delay)) {
+        delay+=140;
+        continue;
+      }
+    }
     if (mode==='summon-shift') {
       let moved=false;
       for (const anchor of art[0].anchors) {

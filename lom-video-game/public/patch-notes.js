@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.49', kind:'minor', tags:['ux','visual'], notes:[
+    'The game remembers your Hide Spent preference when you reload.',
+    'Energy cost reductions keep their updated cost display and no longer trigger a gold glow.',
+    'A pink magic shield appears when a character gains Ward or Ward blocks a negative effect.'
+  ]},
   {version:'Beta v23.48', kind:'minor', tags:['ux'], notes:[
     'Press E to activate all ready Energy without activation effects. Change the shortcut in Settings under Keybinds.'
   ]},

@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.45';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.49';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.48';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.49';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -121,7 +121,7 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 let settings = { scale:100, previewHelp:true, disableBattlefieldHover:false, slowPreviewSpent:false,
-  slowMode:false, motion:true, combatPilesRight:false, autoActivateEnergy:autoActivateRelics===true,
+  slowMode:false, motion:true, combatPilesRight:false, hideSpent:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
@@ -138,7 +138,6 @@ for (const name of Object.keys(defaultKeys)) {
 const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
 let logDockPinned=false, logDockOpen=false, logDockScroll=0;
 const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
-let hideSpent = false;
 const battlefieldScales = [1,1.5,2];
 let battlefieldZoomIndex = 0;
 let rebindingKey = null;
@@ -1514,13 +1513,13 @@ function combatStripStyle({width,gaps,pixels,resources}) {
 
 function resourceStripSize(cards) {
   const spent=cards.filter(card=>card.spent).length;
-  return hideSpent&&cards.length
+  return settings.hideSpent&&cards.length
     ?combatStripSize(Math.max(1,cards.length-spent),0,true)
     :combatStripSize(cards.length,spent,true);
 }
 
 function spentDivider(cards,position) {
-  return hideSpent&&cards[position].spent&&!cards[position-1]?.spent?'<span class="spent-strip-spacer" aria-hidden="true"></span>':'';
+  return settings.hideSpent&&cards[position].spent&&!cards[position-1]?.spent?'<span class="spent-strip-spacer" aria-hidden="true"></span>':'';
 }
 
 function fitSpentStrips() {
@@ -2615,7 +2614,7 @@ function battlefield() {
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
           <div class="hand-status"><h2>${button(escape(heroes[state.party[handIndex].id].name+'’s Hand'),'hide-spent',{
-            css:'quiet hide-spent-btn',pressed:hideSpent,keyshortcuts:settings.handFocusKey,
+            css:'quiet hide-spent-btn',pressed:settings.hideSpent,keyshortcuts:settings.handFocusKey,
             nativeTitle:`Hide or show sideways cards (${settings.handFocusKey})`
           })}</h2></div>
           <div class="piles" role="group" aria-label="Combat dashboard">
@@ -2675,7 +2674,7 @@ function battlefield() {
           const spellFluxTarget = definition.type==='Enhancement' && actor.discounts?.Enhancement;
           const discountedCost = Number.isFinite(cost) && (cost!==definition.cost || spellFluxTarget) ? cost : undefined;
           const costChange = discountedCost===undefined ? 0 : cost-definition.cost;
-          const costGlow = costChange>0 ? 'card-glow-warning' : costChange<0||spellFluxTarget ? 'card-glow-ready' : '';
+          const costGlow = costChange>0 ? 'card-glow-warning' : '';
           const costLabel = costChange ? `, ${costChange>0?'increased':'reduced'} from ${definition.cost}` : '';
           const name = discountedCost===undefined ? item.name : `${item.name} · ${discountedCost} Energy${costLabel}`;
           const condition=cardConditionReady(state,handIndex,entry);
@@ -2695,7 +2694,7 @@ function battlefield() {
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
             ${why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
-        ${resourceStrip('energy','Energy',energySize,xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources" ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
+        ${resourceStrip('energy','Energy',energySize,xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources" ${settings.hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
             ${energy.map(({entry:source,index,spent},position) => {
               const relic = relics[source.id];
               const item = energyArt(source.id,source.upgraded);
@@ -2711,7 +2710,7 @@ function battlefield() {
                 heroicFace:source.type==='heroic'?(source.upgraded?'upgraded':'base'):null
               })}</div>`;
             }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`)}
-        ${inPlay.length?resourceStrip('play','In Play',playSize,`<div class="resource-cards" data-combat-scroll="in-play" ${hideSpent&&inPlay.some(card=>card.spent)?'tabindex="0" aria-label="In-Play cards, scroll for spent cards"':''}>
+        ${inPlay.length?resourceStrip('play','In Play',playSize,`<div class="resource-cards" data-combat-scroll="in-play" ${settings.hideSpent&&inPlay.some(card=>card.spent)?'tabindex="0" aria-label="In-Play cards, scroll for spent cards"':''}>
             ${inPlay.map(({entry,spent},position)=>{
               const item=entryArt(entry);
               const canActivate=supportsActivation(entry.id);
@@ -4167,7 +4166,8 @@ function resourceActivation(control) {
 }
 
 function toggleHideSpent() {
-  hideSpent=!hideSpent;
+  settings.hideSpent=!settings.hideSpent;
+  persistSettings();
   render({animateSpentLayout:true});
 }
 
@@ -6299,7 +6299,6 @@ root.addEventListener('click', event => {
         try { recordOfflineRun(state,terminalRun(state)?state.phase:'abandoned'); } catch {}
       }
       state = next;
-      hideSpent=false;
       localVotes={ready:[],travel:null};
       state.startedAt = Date.now();
       state.elapsedMs = 0;
