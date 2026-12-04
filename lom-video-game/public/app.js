@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.65';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.66';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -1479,7 +1479,7 @@ function artButton(item, action = 'card-face', options = {}) {
   const image=artImage(item,options.faceCss,options.lazy);
   const face = options.discountedCost === undefined ? image
     : `<span class="discounted-face">${image}<span class="discounted-cost" aria-hidden="true">${options.discountedCost}</span></span>`;
-  return button(face, action, {
+  return button(face+(options.overlay??''), action, {
     ...options, value:options.value ?? item.image, label:options.label ?? item.name,
     css:`art-button ${options.discountedCost === undefined?'':'discounted-card'} ${options.css ?? ''}`
   });
@@ -2518,6 +2518,7 @@ const handChoiceActions={
 };
 
 const handChoiceAction=control=>handChoiceActions[control.closest('[data-hand-choice]')?.dataset.handChoice];
+const handChoiceMark=(mark,className)=>`<span class="motion-hand-mark motion-hand-${mark} ${className}" aria-hidden="true"></span>`;
 
 function handEffectOptions(battle) {
   const options = new Map();
@@ -2879,6 +2880,7 @@ function battlefield() {
           if (effectChoice) return `<div class="card-stack" ${handSlot} data-hand-choice="${effectChoice.zone}">${artButton(item,'effect',{
             value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.kind,
             label:effectChoice.zone==='top'?`Put ${name} on top of your deck`:`${effectChoice.label} ${name}`,...costFace,
+            overlay:handChoiceMark(effectChoice.mark,'hand-choice-mark'),
             pressed:battle.prompt.handCount?handSelections.has(effectChoice.index):undefined
           })}${curseNotice}</div>`;
           if (cardPlayBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:cardLabel,...costFace})}${curseNotice}</div>`;
@@ -5364,7 +5366,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   if (cost) artwork.append(cost.cloneNode(true));
   if (clickControl?.matches('.hand-choice')) {
     const {mark}=handChoiceAction(clickControl);
-    artwork.insertAdjacentHTML('beforeend',`<span class="motion-hand-mark motion-hand-${mark} hover-hand-mark" aria-hidden="true"></span>`);
+    artwork.insertAdjacentHTML('beforeend',handChoiceMark(mark,'hover-hand-mark'));
   }
   const intentionDamage=board&&control?.matches('.intention-card')&&control.querySelector('small');
   if (intentionDamage) artwork.append(intentionDamage.cloneNode(true));

@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.66', kind:'minor', tags:['ux','bugfix'], notes:[
+    'Discard, Loss, and top-deck choices show their marks as soon as you hover or focus an eligible hand card.'
+  ]},
   {version:'Beta v23.65', kind:'minor', tags:['rules','visual'], notes:[
     'The Curse animation uses the card’s glowing purple sigil.',
     'Enemies summon directly in front of themselves unless the effect specifies another placement.',
