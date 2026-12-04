@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.27';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.28';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -4081,8 +4081,20 @@ function settleDraggedCards(drag,validDrop,finish) {
 function endBoardDrag() {
   const drag = activeDrag;
   activeDrag = null;
-  if (!drag?.ghost) return;
+  if (!drag) return;
+  if (!drag.ghost) {
+    if (drag.sourceHover&&cardHoverPreview===drag.sourceHover&&!targetingHover()&&hoverPointer&&
+        !inCardHoverArea(document.elementFromPoint(...hoverPointer))) shrinkCardHover();
+    return;
+  }
   root.removeAttribute('data-card-dragging');
+  if (drag.targeted) {
+    delete drag.control.dataset.targetingSource;
+    if (drag.sourceHover&&cardHoverPreview===drag.sourceHover) {
+      delete drag.sourceHover.dataset.targetingDrag;
+      if (!drag.sourceHover.hasAttribute('data-targeting-selection')) shrinkCardHover();
+    }
+  }
   drag.settling?.forEach(animation=>animation.cancel());
   for (const {node,placeholder,style} of drag.lifted??[]) {
     if (style===null) node.removeAttribute('style');
@@ -4117,7 +4129,8 @@ function updateTargetArrow(drag,event) {
   const context=canvas.getContext('2d');
   context.setTransform(scale,0,0,scale,0,0);
   context.clearRect(0,0,innerWidth,innerHeight);
-  const source = drag.origin??(drag.control.querySelector('img')??drag.control).getBoundingClientRect();
+  const source = drag.sourceHover?.querySelector('.hover-card-art').getBoundingClientRect()
+    ??drag.origin??(drag.control.querySelector('img')??drag.control).getBoundingClientRect();
   const x=source.left+source.width/2, y=source.top+source.height/2;
   const tipX=event.clientX, tipY=event.clientY;
   const dx=tipX-x, dy=tipY-y, length=Math.hypot(dx,dy);
@@ -4424,6 +4437,9 @@ const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-ar
 const cardImages='img[src*="/assets/face/"], img[src*="/art/zenith-heart/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
 let hoverCard, cardHoverTimer, cardHoverPreview, closingCardPreview, hoverPointer, hoverResumePoint;
 const liftedCards=new WeakMap();
+const targetingHover=()=>cardHoverPreview&&(
+  activeDrag?.sourceHover===cardHoverPreview||cardHoverPreview.hasAttribute('data-targeting-selection')
+);
 function releaseHoverCard(face) {
   if (!face) return;
   const lifted=liftedCards.get(face);
@@ -4683,6 +4699,9 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
   const identity=hoverIdentity(hoverCard);
   const clickControl=control?.matches('.resource-card')?control.querySelector('.resource-inspect'):
     control?.closest('[data-act]')??card.closest('[data-act]');
+  if (clickControl?.matches('.hand-card[aria-pressed=true]')&&root.querySelector('main .target-bar')) {
+    face.dataset.targetingSelection='';
+  }
   const slot=card.closest('[data-motion-slot]')?.dataset.motionSlot;
   if (slot) face.dataset.sourceSlot=slot;
   if (clickControl) {
@@ -4804,13 +4823,15 @@ function restoreCardHover(previous) {
   const [x,y]=hoverPointer;
   const {box,slot}=previous;
   const within=x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom;
-  const original=within&&slot?root.querySelector(`[data-motion-slot="${CSS.escape(slot)}"] img`):null;
-  const target=original??document.elementFromPoint(x,y);
+  const original=slot?root.querySelector(`[data-motion-slot="${CSS.escape(slot)}"] img`):null;
+  const targeting=original?.closest('.hand-card[aria-pressed=true]')&&root.querySelector('main .target-bar');
+  const retained=original&&(within||targeting);
+  const target=retained?original:document.elementFromPoint(x,y);
   if (!target||!root.contains(target)) return;
   const next=hoverCardAt(target);
   if (!next||hoverIdentity(next.anchor)!==previous.identity) return;
   hoverCard=next.anchor;
-  showHoverCard(next.card,next.control,next.options,false,within&&slot?box:undefined);
+  showHoverCard(next.card,next.control,next.options,false,retained?box:undefined);
   if (!cardHoverPreview) hoverCard=null;
 }
 
@@ -4820,7 +4841,7 @@ function hoveredClickTarget(target) {
 }
 
 root.addEventListener('pointerover',event=>{
-  if (event.pointerType==='touch'||activeDrag||inCardHoverArea(event.target)||root.querySelector('#card-preview:popover-open')) return;
+  if (event.pointerType==='touch'||activeDrag||targetingHover()||inCardHoverArea(event.target)||root.querySelector('#card-preview:popover-open')) return;
   if (hoverResumePoint&&Math.hypot(event.clientX-hoverResumePoint[0],event.clientY-hoverResumePoint[1])<3) return;
   hoverResumePoint=null;
   const next=hoverCardAt(event.target);
@@ -4842,9 +4863,10 @@ root.addEventListener('pointermove',event=>{
   if (hoverCard&&event.pointerType!=='touch') hoverPointer=[event.clientX,event.clientY];
 });
 root.addEventListener('pointerout',event=>{
-  if (inCardHoverArea(event.target)&&!inCardHoverArea(event.relatedTarget)) shrinkCardHover();
+  if (!targetingHover()&&inCardHoverArea(event.target)&&!inCardHoverArea(event.relatedTarget)) shrinkCardHover();
 });
 root.addEventListener('pointerdown',event=>{
+  if (targetingHover()) return;
   if (event.pointerType==='touch'||!inCardHoverArea(event.target)) clearCardHover();
   else hoverPointer=[event.clientX,event.clientY];
 },true);
@@ -4865,14 +4887,17 @@ root.addEventListener('wheel',event=>{
     if (!canScroll(left,section.scrollLeft,section.scrollWidth-section.clientWidth)&&
         !canScroll(top,section.scrollTop,section.scrollHeight-section.clientHeight)) continue;
     event.preventDefault();
-    clearCardHover();
+    if (!targetingHover()) clearCardHover();
     section.scrollBy({left,top,behavior:'instant'});
     return;
   }
 },{capture:true,passive:false});
-root.addEventListener('scroll',clearCardHover,true);
-window.addEventListener('resize',clearCardHover);
-window.addEventListener('blur',clearCardHover);
+root.addEventListener('scroll',()=>{ if (!targetingHover()) clearCardHover(); },true);
+window.addEventListener('resize',()=>{ if (!targetingHover()) clearCardHover(); });
+window.addEventListener('blur',()=>{
+  if (activeDrag?.targeted) endBoardDrag();
+  if (!targetingHover()) clearCardHover();
+});
 
 function showLogPreview(section,y) {
   const preview=section.querySelector('.log-section-preview');
@@ -5786,8 +5811,10 @@ root.addEventListener('pointerdown',event=>{
   }:null;
   const card = hero===null && !activation && !pair && !handChoice ? prepareCard(Number(control.dataset.val)) : null;
   if (hero===null && !card && !activation && !pair && !handChoice) return;
-  const cards=event.pointerType==='mouse'&&hero===null?captureDragCards(control):null;
-  activeDrag = {card,hero,activation,pair,handChoice,control,cards,pointer:event.pointerId,x:event.clientX,y:event.clientY};
+  const targeted=Boolean(card&&!card.untargeted);
+  const sourceHover=targeted&&liftedCards.get(cardHoverPreview)?.clickControl===control?cardHoverPreview:null;
+  const cards=!targeted&&event.pointerType==='mouse'&&hero===null?captureDragCards(control):null;
+  activeDrag = {card,hero,activation,pair,handChoice,control,cards,targeted,sourceHover,pointer:event.pointerId,x:event.clientX,y:event.clientY};
 });
 root.addEventListener('pointermove',event=>{
   if (previewOrigin && root.querySelector('#card-preview:popover-open')) {
@@ -5802,7 +5829,12 @@ root.addEventListener('pointermove',event=>{
   if (!drag || drag.pointer!==event.pointerId||drag.settling) return;
   if (!drag.ghost) {
     if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8) return;
-    clearCardHover();
+    if (drag.sourceHover&&drag.sourceHover===cardHoverPreview) drag.sourceHover.dataset.targetingDrag='';
+    else {
+      drag.sourceHover=null;
+      clearCardHover();
+    }
+    if (drag.targeted) drag.control.dataset.targetingSource='';
     const reward=drag.pair?showRewardDrop(drag.control):null;
     drag.zone = reward?.zone??root.querySelector('[data-card-play-zone]');
     drag.untargeted = Boolean(drag.activation || drag.handChoice || drag.card?.untargeted);
@@ -5819,10 +5851,9 @@ root.addEventListener('pointermove',event=>{
       drag.destinations = [...drag.zone.querySelectorAll('[data-card-target]')].filter(tile=>drag.card.targets.includes(tile.dataset.cardTarget));
     }
     const sourceImage = drag.control.querySelector('img');
-    drag.targeted = Boolean(drag.card && !drag.untargeted);
     drag.areaPreview = Boolean(drag.card && drag.untargeted && renderCardForecast(drag,drag.card.targets[0]));
     drag.arrow = drag.targeted || drag.areaPreview;
-    if (drag.cards&&!drag.targeted) {
+    if (drag.cards) {
       drag.origin=sourceImage.getBoundingClientRect();
       drag.liftedLayer=liftDraggedCards(drag);
     }

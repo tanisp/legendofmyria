@@ -889,7 +889,10 @@ dialog::backdrop { background:#080a10b3; }
 .art-button img { display:block; width:100%; height:100%; min-height:0; object-fit:contain; border-radius:var(--card-radius); }
 .art-button > img { width:auto; height:auto; max-width:100%; max-height:100%; }
 .btn.art-button:is(:hover,:focus-visible,[aria-pressed=true]) { background:transparent; box-shadow:none; outline:none; }
-.art-button:is(:hover,:focus-visible,[aria-pressed=true]) > :is(img,.discounted-face) { outline:1px solid var(--accent-light); outline-offset:-2px; border-radius:var(--card-radius); }
+.art-button:is(:hover,:focus-visible,[aria-pressed=true],[data-targeting-source]) > :is(img,.discounted-face),
+.hover-card-face:is([data-targeting-drag],[data-targeting-selection]) .hover-card-art > img {
+  outline:1px solid var(--accent-light); outline-offset:-2px; border-radius:var(--card-radius);
+}
 .art-button:is(:focus-visible,[aria-pressed=true]) > :is(img,.discounted-face) { outline-width:2px; }
 #card-preview { container-type:inline-size; }
 .btn.discounted-card { container-type:size; }
@@ -2787,6 +2790,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   filter:drop-shadow(0 0 6px #232632);
 }
 .hover-card-art[data-hover-hit] { pointer-events:auto; }
+.hover-card-face[data-targeting-drag] .hover-card-art { pointer-events:none; }
 .hover-card-art[data-hover-draggable],.hover-resource-actions [data-hover-activate] { cursor:grab; }
 #app[data-card-dragging],#app[data-card-dragging] * { cursor:grabbing !important; }
 .motion-resource-card {

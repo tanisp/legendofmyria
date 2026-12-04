@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.28', kind:'minor', tags:['ux','visual'], notes:[
+    'The source card stays highlighted while targeting and keeps any Hover Growth until targeting ends.'
+  ]},
   {version:'Beta v23.27', kind:'minor', tags:['visual'], notes:[
     'Targeting arrows have a translucent glow, wispy trails, and a luminous tip.'
   ]},
