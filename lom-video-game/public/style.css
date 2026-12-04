@@ -1371,6 +1371,9 @@ body:has(.combat-viewport) { overflow:hidden; }
 }
 .resource-stack [data-drag-activate] { cursor:grab; touch-action:pan-x; user-select:none; }
 :is(.settings-previews,.settings-keybinds) h3 { margin:.65rem .2rem .3rem; }
+@media (hover:none) and (pointer:coarse) {
+  .setting.hover-setting { display:none; }
+}
 .keybind-actions { display:flex; align-items:center; gap:.3rem; }
 .keybind-actions .btn { min-width:3.5rem; }
 .hand-actions kbd, .keybind-actions kbd {

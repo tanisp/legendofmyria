@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.72';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.73';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -3347,14 +3347,14 @@ function dialog() {
         <input type="checkbox" data-setting="autoActivateEnergy" ${settings.autoActivateEnergy?'checked':''}></label>
       <section class="settings-previews" aria-labelledby="preview-settings-heading">
         <h3 id="preview-settings-heading">Previews</h3>
-        <label class="setting">Hover Growth <span class="setting-range">
+        <label class="setting hover-setting">Hover Growth <span class="setting-range">
           <input type="range" data-setting="hoverGrowth" min="${hoverGrowthMin}" max="${hoverGrowthMax}" step="${hoverGrowthStep}" value="${settings.hoverGrowth}">
           <output>${settings.hoverGrowth}%</output>
         </span></label>
         <label class="setting">Preview help boxes <input type="checkbox" data-setting="previewHelp" ${settings.previewHelp?'checked':''}></label>
-        <label class="setting">Hover Card Effect Previews <input type="checkbox" data-setting="cardEffectPreviews" ${settings.cardEffectPreviews?'checked':''}></label>
-        <label class="setting">Disable Battlefield Hover Growth <input type="checkbox" data-setting="disableBattlefieldHover" ${settings.disableBattlefieldHover?'checked':''}></label>
-        <label class="setting"><span>Slow Hover Growth for Spent Cards<br><small class="sub">Adds 0.5 seconds to the hover delay for sideways cards.</small></span>
+        <label class="setting hover-setting">Hover Card Effect Previews <input type="checkbox" data-setting="cardEffectPreviews" ${settings.cardEffectPreviews?'checked':''}></label>
+        <label class="setting hover-setting">Disable Battlefield Hover Growth <input type="checkbox" data-setting="disableBattlefieldHover" ${settings.disableBattlefieldHover?'checked':''}></label>
+        <label class="setting hover-setting"><span>Slow Hover Growth for Spent Cards<br><small class="sub">Adds 0.5 seconds to the hover delay for sideways cards.</small></span>
           <input type="checkbox" data-setting="slowPreviewSpent" ${settings.slowPreviewSpent?'checked':''}></label>
       </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">

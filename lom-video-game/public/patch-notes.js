@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.73', kind:'minor', tags:['ux'], notes:[
+    'Mobile Settings leaves out hover-only controls.'
+  ]},
   {version:'Beta v23.72', kind:'minor', tags:['ux'], notes:[
     'The opening intro plays twice as fast the first time the game opens in a tab.'
   ]},
