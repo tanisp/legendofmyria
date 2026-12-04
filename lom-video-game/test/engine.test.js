@@ -498,6 +498,46 @@ test('X forecasts compare every payment and leave an exact chosen payment unchan
   }
 });
 
+test('Quick Slash cues Energy first, then the completed attack, then its draw',()=>{
+  const initial=encounterFixture('thetwins','BGL2');
+  initial.party[0].rank=0;
+  const actor=initial.combat.heroes[0];
+  actor.floating=0;
+  const foe=initial.combat.enemies[0];
+  foe.hp=foe.max=20;
+  foe.tokens={};
+  const key=initial.nextKey++;
+  actor.hand=[{id:'SH18',key}];
+  const serial=initial.combat.motionSerial;
+  const played=dispatch(initial,{type:'play',hero:0,key,target:foe.id});
+  const events=played.combat.motionEvents.filter(event=>event.id>serial);
+  const index=predicate=>events.findIndex(predicate);
+  const energy=index(event=>event.mode==='energy-gain');
+  const payment=index(event=>event.mode==='energy-spend');
+  const strike=index(event=>event.mode==='sword-attack');
+  const hit=index(event=>event.mode==='hp');
+  const cards=index(event=>event.mode==='deal'&&event.from==='draw:0');
+  assert.ok(energy>=0&&energy<payment&&payment<strike&&strike<hit&&hit<cards);
+  assert.equal(events[strike].sequential,true);
+  assert.equal(events[cards].sequential,true);
+  assert.equal(events[payment].art[0].before.floating,1);
+  assert.equal(events[payment].art[0].after.floating,0);
+});
+
+test('a Blind miss cues the attacker once for the attack',()=>{
+  const initial=encounterFixture('thetwins','BGL2');
+  initial.party[0].rank=0;
+  const actor=initial.combat.heroes[0],target=initial.combat.enemies[0];
+  actor.infiniteEnergy=true;
+  actor.tokens.blind=1;
+  target.tokens={};
+  initial.main=[{id:'strike',hit:'Miss'}];
+  const key=initial.nextKey++;
+  actor.hand=[{id:'strike',key}];
+  const played=dispatch(initial,{type:'play',hero:0,key,target:target.id});
+  assert.deepEqual(played.combat.motionEvents.filter(event=>event.mode==='blind-miss').map(event=>event.from),['hero:0']);
+});
+
 test('Multi-attacks throw separately while area attacks share a launch',()=>{
   const state=encounterFixture('thetwins','CRL3');
   const foe=state.combat.enemies[0];

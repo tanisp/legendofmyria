@@ -67,14 +67,18 @@ export function captureCombatAnchors(events) {
     if (precise) candidates.unshift(precise);
     if (actor && zone!=='target') candidates.push(actor);
     for (const element of candidates) {
-      const sprite=zone==='hero'?element.querySelector('.hero-mat')??element:
-        element===precise||zone==='intention'?element.querySelector('img')??element:element;
+      const enlarged=zone==='hand'&&element===precise?document.querySelector(
+        `.hover-card-face[data-source-slot="${CSS.escape(id)}"]:popover-open .hover-card-art > img`):null;
+      const sprite=enlarged??(zone==='hero'?element.querySelector('.hero-mat')??element:
+        element===precise||zone==='intention'?element.querySelector('img')??element:element);
       const artBox=sprite.getBoundingClientRect();
       const box=artBox.width&&artBox.height?artBox:element.getBoundingClientRect();
       if (box.width && box.height && box.right>0 && box.left<innerWidth && box.bottom>0 && box.top<innerHeight) {
         const exact=element===precise||zone==='intention';
         const face=zone==='target'?element.querySelector('.enemy-face,.board-location > button')?.getBoundingClientRect():null;
-        positions.set(id,{point:clampedPoint(box.left+box.width/2,box.top+box.height/2),box,face,element:exact?element:null,anchor:element});
+        const energyCard=exact&&(zone==='energy'||zone==='played')&&sprite.matches('img')?
+          {width:sprite.offsetWidth,height:sprite.offsetHeight,angle:parseFloat(getComputedStyle(sprite).rotate)||0}:null;
+        positions.set(id,{point:clampedPoint(box.left+box.width/2,box.top+box.height/2),box,face,energyCard,element:exact?element:null,anchor:element});
         break;
       }
     }
@@ -86,6 +90,8 @@ const cardBack = {image:'/assets/back/main'};
 const intentionBack = {image:'/assets/back/intention'};
 const energyBack = {image:'/assets/back/energy'};
 const rapidHitDuration = 220;
+const tokenMotionDuration = 600;
+const damageTokenStagger = 90;
 const pileGlowTail = 320;
 const impactMultiplier = (damage,step) => 1+Math.max(0,damage-1)*step;
 const shakePattern = [[0,0],[1,-.28],[-.96,.38],[.87,-.44],[-.77,.32],[.70,-.26],[-.62,.19],[.54,-.12],[-.42,.08],[.30,-.06],[-.20,.03],[0,0]];
@@ -310,7 +316,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       ward:'drop-shadow(0 0 8px #acdefd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
     }[name];
     const aura=tint?animateBoard(face,[{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
-    const shapes={power:3,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:1,keen:1,curse:6,ward:1,mark:1};
+    const shapes={power:3,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:1,curse:6,ward:1,mark:1};
     if (!shapes[name]) return aura;
     const effect=document.createElement('span');
     effect.className=`motion-token-effect motion-token-${name}`;
@@ -348,7 +354,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
             {translate:`${index%2?9:-9}px -24px`,scale:'1.18',opacity:0}],
         bleed:[{translate:'0 -15%',opacity:0},{opacity:1,offset:.18},{translate:'0 clamp(18px,4vw,60px)',opacity:.3}],
         vulnerable:[{translate:'0 0',rotate:'0deg'},{translate:index?'11px 12px':'-11px 7px',rotate:index?'24deg':'-24deg'}],
-        blind:[{scale:'1 1'},{scale:'1 .18',offset:.48},{scale:'1 .10'}],
+        blind:index===0?
+          [{opacity:0,scale:'.72 .34'},{opacity:1,scale:'1 1',offset:.24},
+            {opacity:1,scale:'1 .88',offset:.55},{opacity:0,scale:'1 .24'}]:
+          [{opacity:0,clipPath:'inset(0 100% 0 0)'},{opacity:1,offset:.37},
+            {opacity:1,clipPath:'inset(0)',offset:.59},{opacity:0,clipPath:'inset(0)'}],
         keen:[{translate:'0 10px',rotate:'-24deg',opacity:0},{translate:'0 -3px',rotate:'16deg',opacity:1,offset:.35},
           {translate:'0 -9px',rotate:'22deg',opacity:0}],
         curse:[{transform:'rotate(-25deg) scale(.68)'},{transform:'rotate(18deg) scale(1.06)',offset:.57},
@@ -358,6 +368,36 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       animateBoard(shape,frames,{duration:duration-offset,delay:delay+offset,fill:'backwards',easing:'ease-out'});
     }
     return animation;
+  }
+
+  function tokenGainBadge(anchor,token,delay) {
+    const position=after.get(anchor)??before.get(anchor);
+    const box=position?.face?.width?position.face:position?.box;
+    if (!box||!token.image) return;
+    const amount=token.after[token.name]-token.before[token.name];
+    const size=Math.max(27,Math.min(100,box.width*.76,box.height*.52));
+    const badge=document.createElement('span');
+    badge.className='motion-token-badge';
+    badge.setAttribute('aria-hidden','true');
+    const icon=document.createElement('img');
+    icon.src=path(token.image);
+    icon.alt='';
+    badge.append(icon);
+    if (amount>1) {
+      const count=document.createElement('b');
+      count.textContent='+'+amount;
+      badge.append(count);
+    }
+    const margin=size/2+8;
+    Object.assign(badge.style,{width:size+'px',height:size+'px',
+      left:Math.max(margin,Math.min(innerWidth-margin,box.left+box.width/2))+'px',
+      top:Math.max(size+16,box.top-5)+'px'});
+    layer.append(badge);
+    animateBoard(badge,[{opacity:0,transform:'translateY(8px) scale(.73)'},
+      {opacity:1,transform:'translateY(0) scale(1)',offset:.22},
+      {opacity:1,transform:'translateY(-3px) scale(1)',offset:.65},
+      {opacity:0,transform:'translateY(-11px) scale(.92)'}],
+      {duration:tokenMotionDuration,delay,fill:'both',easing:'ease-out'},()=>badge.remove());
   }
 
   function damageImpact(anchor,piece,{amount,duration,delay,statuses,attack}) {
@@ -376,8 +416,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
     }
     // Give simultaneous status effects distinct beats within the same damage animation.
-    const step=statuses.length>1?duration*.28:0;
-    statuses.forEach((status,index)=>tokenReaction(anchor,status,delay+index*step,duration-step,piece));
+    statuses.forEach((status,index)=>tokenReaction(anchor,status,delay+index*damageTokenStagger,tokenMotionDuration,piece));
   }
 
   function attackProjectile(source,destination,breath,delay,duration) {
@@ -405,35 +444,82 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
   }
 
-  function energyGain(source,target,art,delay) {
-    const glow=150,flight=335;
-    const card=source.element?.querySelector('img')??source.anchor?.querySelector('.hero-mat')??null;
-    const shimmer=[{filter:'none'},{filter:'brightness(1.28) drop-shadow(0 0 9px #57ec8e)',offset:.35},
-      {filter:'brightness(1.17) drop-shadow(0 0 6px #71ffb6)',offset:.66},{filter:'none'}];
-    if (card?.isConnected) animateBoard(card,shimmer,{duration:glow+180,delay});
-    else if (art.image) {
-      const copy=animate(art,[frame(source.point,'scale(.96)',0,0),frame(source.point,'scale(1)',.96,.20),
-        frame(source.point,'scale(1)',.80,.65),frame(source.point,'scale(.97)',0,1)],
-        glow+180,delay,'energy-source',source.box.width,null,source.box.height);
-      animateBoard(copy,shimmer,{duration:glow+180,delay});
+  function energyRise(point,width,delay,{meter=false}={}) {
+    const count=meter?3:5;
+    const height=meter?28:Math.max(34,Math.min(76,width*.44));
+    for (let index=0;index<count;index++) {
+      const wisp=document.createElement('span');
+      wisp.className=`motion-energy-wisp ${meter?'energy-meter-wisp':'energy-card-wisp'}`;
+      const spread=(index-(count-1)/2)*(meter?6:Math.min(16,width*.14));
+      Object.assign(wisp.style,{left:point[0]+spread+'px',top:point[1]+'px'});
+      layer.append(wisp);
+      animateBoard(wisp,[{opacity:0,transform:'translate(-50%,0) scale(.40)'},
+        {opacity:.94,offset:.28},{opacity:0,transform:`translate(calc(-50% + ${spread*.65}px),-${height}px) scale(.77)`}],
+        {duration:meter?190:320,delay:delay+index*18,fill:'both',easing:'ease-out'},()=>wisp.remove());
     }
-    const arc=clampedPoint((source.point[0]+target.point[0])/2,(source.point[1]+target.point[1])/2-45);
-    const gems=Math.min(5,art.amount);
-    let last;
-    for (let index=0;index<gems;index++) {
-      const gem=animate({image:'/art/reference/Combat_Energy_Gem.png'},[
-        frame(source.point,'scale(.38)',0,0),frame(source.point,'scale(1.04)',1,.16),
-        frame([arc[0]+index*7,arc[1]-index*7],'scale(.85)',1,.54),
-        frame(target.point,'scale(.42)',1,.88),frame(target.point,'scale(.17)',0,1)
-      ],flight,delay+glow+index*34,'energy-gain');
-      last=gem.getAnimations()[0];
+  }
+
+  function energyGain(source,target,destination,art,delay,shownAt) {
+    const format=source.energyCard??destination?.energyCard;
+    const canMove=Boolean(format&&source.element&&art.image);
+    const flip=art.previousImage&&canMove?250:0;
+    const glow=400, pulse=205, slide=canMove?235:0;
+    const meterAt=delay+flip+glow;
+    const slideAt=meterAt+pulse;
+    const origin=source.point;
+    const [x,y]=origin;
+    let lifted;
+    if (canMove) {
+      lifted=document.createElement('div');
+      lifted.className='motion-energy-card';
+      const {width,height}=format;
+      Object.assign(lifted.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'});
+      const arrive=destination?.point??origin;
+      const endFormat=destination?.energyCard??format;
+      const angle=format.angle;
+      const pose=`translate(-50%,-50%) rotate(${angle}deg)`;
+      const endPose=`translate(calc(-50% + ${arrive[0]-x}px),calc(-50% + ${arrive[1]-y}px)) rotate(${endFormat.angle}deg) scale(${endFormat.width/width})`;
+      const duration=slideAt+slide-shownAt;
+      const moveAt=(slideAt-shownAt)/duration;
+      const face=document.createElement('img');
+      face.src=path(art.image);
+      face.alt='';
+      lifted.append(face);
+      if (flip) {
+        const old=face.cloneNode(false);
+        old.src=path(art.previousImage);
+        lifted.append(old);
+        const half=flip/2;
+        animateBoard(old,[{transform:'rotateY(0deg)'},{transform:'rotateY(90deg)'}],
+          {duration:half,delay,fill:'both',easing:'ease-in'},()=>old.remove());
+        animateBoard(face,[{transform:'rotateY(-90deg)'},{transform:'rotateY(0deg)'}],
+          {duration:half,delay:delay+half,fill:'backwards',easing:'ease-out'});
+      }
+      const original=destination?.element?.querySelector('img');
+      original?.classList.add('motion-energy-covered');
+      layer.append(lifted);
+      animateBoard(lifted,[{transform:pose,opacity:1},{transform:pose,opacity:1,offset:moveAt,easing:'ease-in-out'},
+        {transform:endPose,opacity:1}],{duration,delay:shownAt,fill:'forwards'},()=>{
+          lifted.remove();
+          original?.classList.remove('motion-energy-covered');
+        });
     }
+    const card=lifted??source.element?.querySelector('img')??source.anchor?.querySelector('.hero-mat');
+    if (card?.isConnected) {
+      animateBoard(card,[{filter:'none'},{filter:'brightness(1.25) drop-shadow(0 0 9px #57ec8e)',offset:.22},
+        {filter:'brightness(1.14) drop-shadow(0 0 13px #71ffb6)',offset:.52},{filter:'none'}],
+        {duration:glow,delay:delay+flip,easing:'ease-in-out'});
+    }
+    const top=y-(format?(format.angle===90?format.width:format.height):source.box.height)/2;
+    energyRise([x,top+4],format?.width??source.box.width,delay+flip);
     const meter=target.anchor;
     if (meter?.matches('.energy-count,.party-energy-count')) {
-      animateBoard(meter,[{boxShadow:'none'},{boxShadow:'0 0 10px #59f3a9',offset:.24},{boxShadow:'none'}],
-        {duration:190,delay:delay+glow+flight+(gems-1)*34});
+      energyRise([target.point[0],target.box.top],target.box.width,meterAt,{meter:true});
+      animateBoard(meter,[{boxShadow:'none',backgroundColor:'',filter:'none'},
+        {boxShadow:'0 0 13px #59f3a9,inset 0 0 12px #75f7a6',backgroundColor:'#306b4b',filter:'brightness(1.35)',offset:.26},
+        {boxShadow:'none',backgroundColor:'',filter:'none'}],{duration:pulse,delay:meterAt,easing:'ease-out'});
     }
-    return {animation:last,duration:glow+flight+(gems-1)*34};
+    return {updateAt:meterAt+50,endAt:slideAt+slide};
   }
 
   function relocate(start,end) {
@@ -512,9 +598,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   function markHandCard(kind,origin,position,delay,duration) {
     const stamp=document.createElement('span');
     stamp.className=`motion-hand-mark motion-hand-${kind}`;
-    stamp.textContent=kind==='lost'?'×':'↓';
-    Object.assign(stamp.style,{left:origin[0]+'px',top:origin[1]+'px',
-      '--hand-mark-size':`${Math.min(90,(position?.box.width??100)*.54)}px`});
+    const fullWidth=position?.box.width??Math.min(94,Math.max(42,innerWidth*.06));
+    const fullHeight=position?.box.height??fullWidth*7/5;
+    Object.assign(stamp.style,{left:origin[0]+'px',top:origin[1]+'px',width:fullWidth+'px',height:fullHeight+'px'});
     layer.append(stamp);
     animateBoard(stamp,[{opacity:0,scale:'.62'},{opacity:1,scale:'1.05',offset:.22},{opacity:1,offset:.75},
       {opacity:0,scale:'.96'}],{duration,delay,fill:'both',easing:'ease-out'},()=>stamp.remove());
@@ -575,22 +661,29 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const flashed=new Set();
   const gainEnds=new Map();
   let energyBatch=null;
+  let redAt=0;
+  const dealtAt=new Map();
   let projectileImpact=null;
   const arrivalFor=anchor=>projectileImpact&&(projectileImpact.targets.has(anchor)||
     projectileImpact.breath&&anchor.startsWith('hero:'))?projectileImpact.at:null;
-  for (const {mode,from,to,art} of batch) {
+  for (const {mode,from,to,art,sequential} of batch) {
     if (mode!=='energy-gain'&&energyBatch) {
       delay=Math.max(delay,energyBatch.end);
       energyBatch=null;
     }
+    if (sequential) {
+      delay=Math.max(delay,endsAt,...gainEnds.values());
+      gainEnds.clear();
+      projectileImpact=null;
+    }
     const token=art[0];
     if (mode==='gain'&&token?.before&&to) {
-      const duration=460;
       if (!gainEnds.size) delay=Math.max(delay,endsAt);
       const start=Math.max(delay,gainEnds.get(to)??0,flipEnds.get(to)??0);
-      const animation=tokenReaction(to,token.name,start,duration);
-      onBoardTokens?.({...token,anchor:to},start+duration,animation);
-      gainEnds.set(to,start+duration);
+      tokenReaction(to,token.name,start,tokenMotionDuration);
+      tokenGainBadge(to,token,start);
+      onBoardTokens?.({...token,anchor:to},start+tokenMotionDuration*.15);
+      gainEnds.set(to,start+tokenMotionDuration);
       continue;
     }
     if (gainEnds.size) {
@@ -628,6 +721,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
     if (mode==='red-start') {
       delay=Math.max(delay,endsAt);
+      redAt=delay;
       onRedStart?.(delay);
       delay+=280;
       endsAt=delay;
@@ -635,8 +729,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
     if (mode==='auto-energy') {
       delay=Math.max(delay,endsAt);
-      onAutoEnergy?.(art[0],delay);
-      endsAt=delay+260;
+      continue;
+    }
+    if (mode==='energy-spend') {
+      delay=Math.max(delay,endsAt);
+      onBoardTokens?.({anchor:to,before:token.before,after:token.after},delay);
       continue;
     }
     if (mode==='hero-token-update'||mode==='battle-token-update') {
@@ -690,12 +787,17 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (mode==='energy-gain') {
       const tracker=end??after.get(`hero:${to.split(':')[1]}`);
       if (!tracker) continue;
-      const source=after.get(from)??start??tracker;
+      const destination=after.get(from);
+      const original=before.get(from);
+      const base=original?.energyCard?original:destination??start??tracker;
+      const source=redAt&&base.energyCard?{...base,energyCard:{...base.energyCard,angle:0}}:base;
       energyBatch??={start:Math.max(delay,endsAt),count:0,end:0};
       const at=energyBatch.start+energyBatch.count++*95;
-      const {animation,duration}=energyGain(source,tracker,token,at);
-      onBoardTokens?.({anchor:to,before:token.before,after:token.after},at+duration,animation);
-      energyBatch.end=Math.max(energyBatch.end,at+duration);
+      const shownAt=Math.min(at,Math.max(redAt,dealtAt.get(from)??0));
+      const {updateAt,endAt}=energyGain(source,tracker,destination,token,at,shownAt);
+      onBoardTokens?.({anchor:to,before:token.before,after:token.after},updateAt);
+      energyBatch.end=Math.max(energyBatch.end,endAt);
+      endsAt=Math.max(endsAt,endAt);
     } else if (mode==='card-trigger') {
       const exact=end?.element??start?.element;
       const source=after.get(from)?.element?after.get(from):start;
@@ -801,11 +903,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       endsAt=Math.max(endsAt,delay+duration);
       flipEnds.set(from,delay+duration);
       delay+=duration;
+    } else if (mode==='blind-miss') {
+      const at=projectileImpact?.at??delay;
+      tokenReaction(from,'blind',at,tokenMotionDuration);
+      endsAt=Math.max(endsAt,at+tokenMotionDuration);
     } else if (mode==='dodge') {
       const impactAt=arrivalFor(from)??delay;
       const piece=reactionPiece(from);
       if (!piece) continue;
-      const duration=620;
+      const duration=tokenMotionDuration;
       const box=(after.get(from)??start).box;
       stealthMist(piece,box,duration,impactAt);
       const {top}=box;
@@ -819,7 +925,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (defeated) defeated.style.visibility='hidden';
       const impacts=defeatedImpacts.get(from)??[];
       const appearsAt=flipEnds.get(from)??0;
-      const fadeAt=Math.max(delay,appearsAt,...impacts.map(impact=>impact.delay+impact.duration));
+      const fadeAt=Math.max(delay,appearsAt,...impacts.map(impact=>impact.endAt));
       const duration=fadeAt+460;
       const sprite=animate(item,[frame(a,'scale(1)',appearsAt?0:1,0),
         ...(appearsAt?[frame(a,'scale(1)',0,appearsAt/duration),frame(a,'scale(1)',1,appearsAt/duration)]:[]),
@@ -870,20 +976,23 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         verticalOffset+=height*1.2+6;
         return finished;
       });
-      hpEndAt.set(from,hitDelay+duration);
-      endsAt=Math.max(endsAt,hitDelay+duration);
+      const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
+      const reactionDuration=statuses.length?tokenMotionDuration+(statuses.length-1)*damageTokenStagger:
+        change.blocked?tokenMotionDuration:0;
+      const endAt=hitDelay+Math.max(duration,reactionDuration);
+      hpEndAt.set(from,endAt);
+      endsAt=Math.max(endsAt,endAt);
       const piece=reactionPiece(from);
       if (healing) tokenReaction(from,'heal',hitDelay,duration);
       else if (damage>0) {
-        const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
-        const impact={amount:damage,duration,delay:hitDelay,statuses,attack:change.hit};
+        const impact={amount:damage,duration,delay:hitDelay,endAt,statuses,attack:change.hit};
         if (piece&&!defeatedAnchors.has(from)) damageImpact(from,piece,impact);
         else if (start) {
           if (!defeatedImpacts.has(from)) defeatedImpacts.set(from,[]);
           defeatedImpacts.get(from).push(impact);
         }
         if (damage>=10&&damage>(boardShakes.get(hitDelay)?.amount??0)) boardShakes.set(hitDelay,impact);
-      } else if (piece&&change.blocked) glint(piece,duration,hitDelay);
+      } else if (piece&&change.blocked) glint(piece,tokenMotionDuration,hitDelay);
       const flashKey=rank?change.impact.id:from;
       if (change.hit&&damage>0&&from.startsWith('hero:')&&!flashed.has(flashKey)) {
         flashed.add(flashKey);
@@ -944,6 +1053,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     } else if (mode==='deal'||mode==='reward-deal') {
       const destination=end?.element;
       const duration=mode==='reward-deal'?240:300;
+      if (to?.startsWith('energy:')) dealtAt.set(to,delay+duration);
       const intention=to?.startsWith('intention:');
       if (intention) intentionStages.set(to,now+motionTime(delay+300));
       else if (destination) {
@@ -978,9 +1088,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const shown=art[0]??cardBack;
       if (mode==='curse') {
         if (shown.recipient) {
-          const reaction=460;
-          tokenReaction(shown.recipient,'curse',delay,reaction);
-          delay+=reaction;
+          tokenReaction(shown.recipient,'curse',delay,tokenMotionDuration);
+          delay+=tokenMotionDuration;
         }
       }
       highlightPile(from,delay,delay+draw);

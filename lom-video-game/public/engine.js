@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v23.12';
+import { createEffects } from './effect-runtime.js?v=v23.18';
 import { createEnemyRules } from './enemy-rules.js?v=v23.12';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1204,7 +1204,9 @@ function attack(state,attacker,from,targets,base,flags={}) {
     if (breath) anchors.unshift(...ranks.map((_,index)=>'rank:'+index));
     combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[{anchors}]);
   }
-  showConsumed(heroMotionAnchor(state,attacker),attackerTokens,attacker);
+  const attackerAnchor=heroMotionAnchor(state,attacker);
+  showConsumed(attackerAnchor,attackerTokens,attacker);
+  let blindShown=false;
   const results=targets.map(({target,actor,name,index})=>{
     const targetAnchor=index===undefined?'target:'+target.id:'hero:'+index;
     const weapon=flags.card?` with ${cards[flags.card].name}`:'';
@@ -1222,6 +1224,10 @@ function attack(state,attacker,from,targets,base,flags={}) {
     if (forecast) forecast.hits.set(target,Boolean(forecast.hits.get(target)||hit));
     const targetArt=[...attackArt,actorArt(state,target)];
     if(!hit){
+      if (blind&&!blindShown) {
+        combatMotion(state,'blind-miss',attackerAnchor,null);
+        blindShown=true;
+      }
       if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits missed');
       showConsumed(targetAnchor,defenderTokens,actor);
       if (stealth) combatMotion(state,'dodge',targetAnchor,null);
@@ -1522,19 +1528,21 @@ function gainFloatingEnergy(state,index,amount,source,options={}) {
   const zone=options.zone??'energy';
   const anchor=source?`${zone}:${index}:${source.key}`:'hero:'+index;
   const art=source?(zone==='energy'?energyArt(source.id,source.upgraded):abilityArt(source.id)):null;
-  combatMotion(state,'energy-gain',anchor,'energy-meter:'+index,[{...art,amount,before,
-    after:options.prepaid?before:energySnapshot(actor)}]);
+  const after=options.prepaid?{floating:before.floating+amount,available:before.available+amount}:energySnapshot(actor);
+  combatMotion(state,'energy-gain',anchor,'energy-meter:'+index,[{...art,amount,before,after,
+    ...(options.previousImage?{previousImage:options.previousImage}:{})}]);
+  return after;
 }
 
-function activate(state,index,source,automatic=false,prepaid=false) {
-  const before=energySnapshot(state.combat.heroes[index]);
+function activate(state,index,source,automatic=false,prepaid=false,priorEnergy) {
+  const before=priorEnergy??energySnapshot(state.combat.heroes[index]);
   if (!prepaid) {
     source.ready=false;
     delete source.pendingPayment;
   }
   const relic=relics[source.id];
   const chooseEnergy=relic?.activationAlternative&&!automatic;
-  if (!chooseEnergy) gainFloatingEnergy(state,index,1,source,{before,prepaid});
+  const awarded=chooseEnergy?before:gainFloatingEnergy(state,index,1,source,{before,prepaid});
   recordAction(state,'Energy activations');
   recordActionValue(state,'Activate Energy',1,index);
   if (relic) recordUse(state,'relics',source.id,index,'activated');
@@ -1549,6 +1557,7 @@ function activate(state,index,source,automatic=false,prepaid=false) {
       withCardLog(state,id,context,announce);
     }
   } else if (!automatic||relic?.activate) announce();
+  return awarded;
 }
 
 function activateBatch(state,index,sources) {
@@ -1636,16 +1645,21 @@ function playCard(state,command,payment) {
   const {actor,position,entry,definition,cost}=checkCardPlay(state,command,payment);
   if (payment) {
     require(state.combat.heldCardPayments?.[key],'That card’s payment is no longer reserved.');
+    let beforeSpend=energySnapshot(actor);
     for (const saved of payment.sources) {
       const source=actor.energy.find(item=>item.key===saved.key);
       if (source?.pendingPayment===key) delete source.pendingPayment;
-      activate(state,index,saved,true,true);
+      beforeSpend=activate(state,index,saved,true,true,beforeSpend);
     }
+    if (payment.sources.length) combatMotion(state,'energy-spend',null,'energy-meter:'+index,
+      [{before:beforeSpend,after:energySnapshot(actor)}]);
     delete state.combat.heldCardPayments[key];
   } else {
     if (!actor.infiniteEnergy) {
       for (const source of orderedPayment(actor,cost)) activate(state,index,source,true);
+      const beforeSpend=energySnapshot(actor);
       actor.floating-=cost;
+      if (cost) combatMotion(state,'energy-spend',null,'energy-meter:'+index,[{before:beforeSpend,after:energySnapshot(actor)}]);
     }
     useCardDiscounts(actor,cardDiscounts(actor,definition));
   }
@@ -1779,8 +1793,9 @@ function runCombatAction(state, command, payment) {
     else if(command.type==='downgrade'){
       const source=actor.energy[command.index];
       require(canDowngradeHeroicEnergy(source),'That Heroic Energy cannot downgrade now.');
+      const previousImage=energyArt(source.id,true).image;
       source.upgraded=false;
-      gainFloatingEnergy(state,index,1,source);
+      gainFloatingEnergy(state,index,1,source,{previousImage});
       recordActionValue(state,'Downgrade Heroic Energy',1,index);
       visual(state, `${source.name} downgraded`, [energyArt(source.id,true),energyArt(source.id)], 'transform');
     }else if(command.type==='hallway'){

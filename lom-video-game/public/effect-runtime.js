@@ -267,7 +267,14 @@ export function createEffects(api) {
       const {context,step}=battle.queue.shift();
       // Card placement and its payment are reversible until an effect changes play.
       const before=state.cardCheckpoint&&!['commit-play','trigger-card'].includes(step[0])?resolvedState(state,battle):null;
-      withCardLog(state,context,battle.contexts[context],()=>run(state,context,step));
+      const source=battle.contexts[context];
+      const serial=battle.motionSerial??0;
+      withCardLog(state,context,source,()=>run(state,context,step));
+      // A single effect can animate several cards or targets together. The next effect waits for it.
+      if (source?.card||source?.heroic||source?.relic) {
+        const first=battle.motionEvents?.find(event=>event.id>serial);
+        if (first) first.sequential=true;
+      }
       if(state.phase==='combat')api.queueExhaustionLoss(state);
       if (before!==null && before!==resolvedState(state,battle)) delete state.cardCheckpoint;
     }

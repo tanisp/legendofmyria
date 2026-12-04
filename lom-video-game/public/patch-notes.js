@@ -16,6 +16,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.18', kind:'minor', tags:['visual','ux'], notes:[
+    'Card effects animate in order. Quick Slash finishes its attack before drawing cards.',
+    'Energy rises from the card, the tracker flashes and updates, then the card moves into its stack.',
+    'Blind shows a glowing purple eye slash on gain and when it causes an attack to miss.',
+    'Loss and Discard marks cover the full hand card before departure. Enlarged hover cards keep their hit area and size when selected.',
+    'Token animations last 0.6 seconds. A badge shows each gain as the token appears on its recipient.'
+  ]},
   {version:'Beta v23.17', kind:'minor', tags:['visual'], notes:[
     'Map hexes shrink back into place when the pointer leaves, with a quick fade for their preview cards.',
     'Rewards cards deal at their previous speed again.',
