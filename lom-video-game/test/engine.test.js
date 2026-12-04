@@ -1181,6 +1181,25 @@ test('Mazarak counts himself and every other living Vampire when cursing each he
   assert.deepEqual(curses.map(event=>event.art[0].recipient),['hero:0','hero:0','hero:1','hero:1']);
 });
 
+test('the Vampire Noble summons a Bat Swarm into the defeated Vampire’s slot', () => {
+  for (const kind of ['MA10','MA09','MA07']) {
+    const initial=encounterFixture('mazaraklordofthemanor','MAL1');
+    for (const foe of initial.combat.enemies) foe.intentions=[];
+    const battle=resolveChoices(dispatch(initial,{type:'end'}));
+    const vampire=battle.combat.enemies.find(foe=>foe.kind===kind);
+    const revised=dispatch(battle,{type:'debug',hero:0,action:'kill-enemy',target:vampire.id});
+    const death=revised.combat.motionEvents.find(event=>event.mode==='death'&&event.from==='target:'+vampire.id);
+    const firstArrival=revised.combat.motionEvents.find(event=>event.id>death.id&&event.mode==='summon');
+    const bat=revised.combat.enemies.find(foe=>'target:'+foe.id===firstArrival.to);
+    assert.equal(bat.kind,'MA02');
+    assert.equal(bat.slot,vampire.slot);
+    if (kind==='MA09') {
+      const flip=revised.combat.motionEvents.find(event=>event.id>death.id&&event.mode==='enemy-flip');
+      assert.ok(firstArrival.id<flip.id);
+    }
+  }
+});
+
 test('Reinforcements spends HP only on successful summons and stops at zero', () => {
   const endTurn = state => {
     for (const foe of state.combat.enemies) foe.intentions=[];

@@ -41,7 +41,7 @@ export function createEnemyRules(api) {
   function placeSummonedEnemy(state,kind,slot,hp) {
     state.combat.enemies.push(makeEnemy(state,kind,slot,hp,true));
   }
-  function summon(state, kind, {count=1, hp=enemies[kind].hp, repeatable=false, location, source} = {}) {
+  function summon(state, kind, {count=1, hp=enemies[kind].hp, repeatable=false, location, source, at} = {}) {
     let remaining = count;
     while (remaining > 0) {
       const battle = state.combat;
@@ -63,10 +63,10 @@ export function createEnemyRules(api) {
       } else if (location === 'back') slot = Math.max(0,...alive.map(foe=>foe.slot+size(foe.kind)));
       else {
         const beforeSource=location==='front'?-1:alive.indexOf(source);
-        const index=Math.max(0,beforeSource);
+        const index=at===undefined?Math.max(0,beforeSource):alive.filter(foe=>foe.slot<at).length;
         const previous=alive[index-1];
         const freeFrom=previous?previous.slot+size(previous.kind):0;
-        slot=beforeSource<0?0:Math.max(freeFrom,source.slot-width);
+        slot=at??(beforeSource<0?0:Math.max(freeFrom,source.slot-width));
         let position=slot+width;
         const following=alive.slice(index);
         for (const foe of following) position=Math.max(position,foe.slot)+size(foe.kind);
@@ -79,8 +79,13 @@ export function createEnemyRules(api) {
         } else {
           // Close gaps only when the summon would otherwise run past the back of the board.
           position=0;
-          for (const [i,foe] of alive.entries()) {
-            if (i===index) {slot=position;position+=width;}
+          for (const foe of alive.slice(0,index)) {
+            foe.slot=position;
+            position+=size(foe.kind);
+          }
+          slot=position;
+          position+=width;
+          for (const foe of following) {
             foe.slot=position;
             position+=size(foe.kind);
           }
@@ -132,6 +137,9 @@ export function createEnemyRules(api) {
       visual(state, `The Graveyard returned ${enemies[kind].name} at 5 HP`, [actorArt(state,state.combat.location),enemyArt(kind)],'summon');
     }
     const foes = active(state.combat);
+    if (vampires.has(kind) && (kind==='MA09'||foes.some(foe=>foe.kind==='MA09'))) {
+      summon(state,'MA02',{at:defeated.slot});
+    }
     if (kind==='BG06'&&!state.combat.enemyTurn) {
       for (const hobgoblin of foes.filter(enemy=>enemy.kind==='BG07'||enemy.kind==='BG07+')) {
         for (const enemy of foes) addToken(state,enemy,'tough',1);
@@ -145,7 +153,6 @@ export function createEnemyRules(api) {
       if (kind==='CR01'&&enemy.kind==='CR02+') addToken(state,enemy,'strength',1);
       if (kind==='CR05+') addToken(state,enemy,'keen',1);
     }
-    if (vampires.has(kind) && (kind==='MA09'||matches(state,'MA09').length)) summon(state,'MA02',{location:'back'});
   }
 
   function onDamage(state, target, damage, fromAttack) {

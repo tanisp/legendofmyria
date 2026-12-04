@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.67', kind:'minor', tags:['rules','bugfix'], notes:[
+    'Bat Swarms summoned by the Vampire Noble’s death trigger appear in the defeated Vampire’s slot.'
+  ]},
   {version:'Beta v23.66', kind:'minor', tags:['ux','bugfix'], notes:[
     'Discard, Loss, and top-deck choices show their marks as soon as you hover or focus an eligible hand card.'
   ]},
