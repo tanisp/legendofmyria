@@ -375,11 +375,26 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const newTurn=(await host(path)).room;
     assert.equal(newTurn.run.combat.turnTransition,undefined);
     assert.equal(newTurn.run.combat.heroes[0].energy.find(source=>source.id==='R001').ready,true);
-    assert.equal(newTurn.run.combat.heroes[1].energy.find(source=>source.id==='R001').ready,false);
+    assert.equal(newTurn.run.combat.heroes[1].energy.find(source=>source.id==='R001').ready,true);
     assert.equal(newTurn.run.combat.prompt.source,'Tidecaller’s Ease');
     assert.deepEqual(newTurn.stack,{active:null,queued:[]});
     const queued=await act(host,{type:'choose-effect',plan:newTurn.run.combat.planId,option:0});
     assert.equal(queued.stack.queued[0].name,'Tidecaller’s Ease');
+    assert.equal(queued.run.combat.heroes[1].energy.find(source=>source.id==='R001').ready,true);
+    await delay(620);
+    const afterEase=(await guest(path+'/action',{command:{type:'resolve-stack'}})).room;
+    let settled=afterEase;
+    for (let choice=0;choice<4;choice++) {
+      const chooser=(await host(path)).room.run.combat.prompt;
+      if (!chooser) break;
+      settled=await act(host,{type:'choose-effect',option:0});
+    }
+    settled=(await guest(path)).room;
+    assert.equal(settled.run.combat.heroes[1].energy.find(source=>source.id==='R001').ready,false,JSON.stringify({stack:settled.stack,pending:settled.run.combat.pendingEase,auto:settled.run.combat.autoEnergyPending,prompt:settled.run.combat.prompt}));
+    const motion=settled.run.combat.motionEvents;
+    const ease=motion.findLastIndex(event=>event.mode==='card-trigger'&&event.art[0]?.name==='Tidecaller Heroic Energy');
+    const auto=motion.findLastIndex(event=>event.mode==='auto-energy');
+    assert.ok(ease>=0&&auto>ease);
 
     await post(host,'close',{},409);
     assert.equal((await host('/rooms',{capacity:3})).room.run.phase,'combat');

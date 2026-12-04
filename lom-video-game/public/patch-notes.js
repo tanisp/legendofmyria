@@ -16,6 +16,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.14', kind:'minor', tags:['visual','ux','bugfix'], notes:[
+    'Energy travels from the producing card to the tracker. Auto-Activate waits for RED and start-of-turn effects.',
+    'Sword strikes animate per attack or together for an area attack. Vilkatrax breathes across all ranks.',
+    'X-cost previews show damage and token ranges for spending zero through maximum Energy.',
+    'Rewards deal at half speed and use consistent hover highlighting. Combat wins sweep the battlefield down into the transition.',
+    'Poison sickens character art with green vapor and rising bubbles.'
+  ]},
   {version:'Beta v23.13', kind:'minor', tags:['visual'], notes:[
     'Poison and Bleed play their battlefield effects when they deal damage.',
     'Focus draws red sparks inward and Mana sends blue wisps spiraling upward.'

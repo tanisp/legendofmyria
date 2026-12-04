@@ -24,6 +24,7 @@ export function captureCombatAnchors(events) {
   const positions = new Map();
   const ids = new Set(events.flatMap(event=>[event.from,event.to,event.art[0]?.impact?.rank,event.art[0]?.recipient,
     ...(event.art[0]?.anchors??[]),
+    ...(event.mode==='energy-gain'?['hero:'+event.to.split(':')[1]]:[]),
     ...(event.mode==='cleanup-hand'?event.art.map(item=>`${event.from}:${item.key}`):[]),
     ...(event.art[0]?.results??[]).map(result=>result.anchor)]).filter(Boolean));
   for (const id of ids) {
@@ -190,7 +191,7 @@ export function stopCombatMotion() {
   outro?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.remove();
   outro=null;
-  resultVeil?.getAnimations().forEach(animation=>animation.cancel());
+  resultVeil?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   resultVeil?.remove();
   campfireRest?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   campfireRest?.remove();
@@ -301,13 +302,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       power:'drop-shadow(0 0 9px #ffd84b) brightness(1.27)',
       focus:'brightness(1.22) drop-shadow(0 0 9px #ff433f) drop-shadow(0 0 4px #ff542e)',
       mana:'brightness(1.16) drop-shadow(0 0 9px #599bff) drop-shadow(0 0 4px #1574ff)',
-      poison:'grayscale(1) sepia(1) saturate(4) hue-rotate(68deg) brightness(1.14)',
+      poison:'grayscale(.92) sepia(1) saturate(3.9) hue-rotate(68deg) brightness(.77) contrast(1.23)',
       bleed:'grayscale(.9) sepia(1) saturate(5) hue-rotate(315deg)',
       curse:'grayscale(.8) sepia(1) saturate(3.5) hue-rotate(220deg) drop-shadow(0 0 6px #8b48c5)',
       ward:'drop-shadow(0 0 8px #acdefd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
     }[name];
     const aura=tint?animateBoard(face,[{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
-    const shapes={power:3,focus:7,mana:5,block:1,poison:2,bleed:5,vulnerable:2,blind:1,keen:1,curse:6,ward:1,mark:1};
+    const shapes={power:3,focus:7,mana:5,block:1,poison:8,bleed:5,vulnerable:2,blind:1,keen:1,curse:6,ward:1,mark:1};
     if (!shapes[name]) return aura;
     const effect=document.createElement('span');
     effect.className=`motion-token-effect motion-token-${name}`;
@@ -335,7 +336,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           [{transform:'rotate(-60deg) scale(.85)',translate:'0 12%',opacity:0},
             {opacity:1,offset:.3},{transform:'rotate(134deg) scale(.84)',translate:'0 -34%',opacity:0}],
         block:[{scale:'.78',opacity:0},{scale:'1',opacity:1,offset:.25},{scale:'1.09',opacity:0}],
-        poison:[{rotate:'-110deg',scale:'.76'},{rotate:'110deg',scale:'1.08'}],
+        poison:index<2?
+          [{rotate:'-78deg',scale:'.68',opacity:0},{opacity:.75,offset:.36},{rotate:'86deg',scale:'1.10',opacity:0}]:
+          [{translate:'0 14px',scale:'.30',opacity:0},{translate:'0 0',scale:'.86',opacity:1,offset:.35},
+            {translate:`${index%2?9:-9}px -24px`,scale:'1.18',opacity:0}],
         bleed:[{translate:'0 -15%',opacity:0},{opacity:1,offset:.18},{translate:'0 clamp(18px,4vw,60px)',opacity:.3}],
         vulnerable:[{translate:'0 0',rotate:'0deg'},{translate:index?'11px 12px':'-11px 7px',rotate:index?'24deg':'-24deg'}],
         blind:[{scale:'1 1'},{scale:'1 .18',offset:.48},{scale:'1 .10'}],
@@ -355,6 +359,62 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     // Give simultaneous status effects distinct beats within the same damage animation.
     const step=statuses.length>1?duration*.28:0;
     statuses.forEach((status,index)=>tokenReaction(anchor,status,delay+index*step,duration-step,piece));
+  }
+
+  function attackProjectile(source,destination,breath,delay,duration) {
+    const projectile=document.createElement('span');
+    projectile.className=breath?'motion-dragon-breath':'motion-sword';
+    layer.append(projectile);
+    const [dx,dy]=destination.map((value,index)=>value-source[index]);
+    const angle=Math.atan2(dy,dx)*180/Math.PI;
+    if (breath) {
+      const width=Math.hypot(dx,dy);
+      projectile.style.width=`${width}px`;
+      projectile.style.setProperty('--breath-width',`${Math.max(34,Math.min(width*.25,104))}px`);
+      const position=`${translate(source)} translateY(-50%) rotate(${angle}deg)`;
+      animateBoard(projectile,[{transform:`${position} scaleX(.015)`,opacity:0},
+        {opacity:1,offset:.20},{transform:`${position} scaleX(1)`,opacity:1,offset:.66},
+        {transform:`${position} scaleX(1)`,opacity:0}],{duration,delay,easing:'ease-out'},()=>projectile.remove());
+    } else {
+      const arc=clampedPoint(source[0]+dx*.52,source[1]+dy*.52-Math.min(44,Math.hypot(dx,dy)*.14));
+      animateBoard(projectile,[frame(source,`rotate(${angle-105}deg) scale(.66)`,0,0),
+        frame(source,`rotate(${angle-35}deg)`,1,.12),
+        frame(arc,`rotate(${angle+165}deg)`,1,.52),
+        frame(destination,`rotate(${angle+285}deg) scale(1.12)`,1,.84),
+        frame(destination,`rotate(${angle+320}deg) scale(.64)`,0,1)],
+        {duration,delay,easing:'ease-in-out'},()=>projectile.remove());
+    }
+  }
+
+  function energyGain(source,target,art,delay) {
+    const glow=150,flight=335;
+    const card=source.element?.querySelector('img')??source.anchor?.querySelector('.hero-mat')??null;
+    const shimmer=[{filter:'none'},{filter:'brightness(1.28) drop-shadow(0 0 9px #57ec8e)',offset:.35},
+      {filter:'brightness(1.17) drop-shadow(0 0 6px #71ffb6)',offset:.66},{filter:'none'}];
+    if (card?.isConnected) animateBoard(card,shimmer,{duration:glow+180,delay});
+    else if (art.image) {
+      const copy=animate(art,[frame(source.point,'scale(.96)',0,0),frame(source.point,'scale(1)',.96,.20),
+        frame(source.point,'scale(1)',.80,.65),frame(source.point,'scale(.97)',0,1)],
+        glow+180,delay,'energy-source',source.box.width,null,source.box.height);
+      animateBoard(copy,shimmer,{duration:glow+180,delay});
+    }
+    const arc=clampedPoint((source.point[0]+target.point[0])/2,(source.point[1]+target.point[1])/2-45);
+    const gems=Math.min(5,art.amount);
+    let last;
+    for (let index=0;index<gems;index++) {
+      const gem=animate({image:'/art/reference/Combat_Energy_Gem.png'},[
+        frame(source.point,'scale(.38)',0,0),frame(source.point,'scale(1.04)',1,.16),
+        frame([arc[0]+index*7,arc[1]-index*7],'scale(.85)',1,.54),
+        frame(target.point,'scale(.42)',1,.88),frame(target.point,'scale(.17)',0,1)
+      ],flight,delay+glow+index*34,'energy-gain');
+      last=gem.getAnimations()[0];
+    }
+    const meter=target.anchor;
+    if (meter?.matches('.energy-count,.party-energy-count')) {
+      animateBoard(meter,[{boxShadow:'none'},{boxShadow:'0 0 10px #59f3a9',offset:.24},{boxShadow:'none'}],
+        {duration:190,delay:delay+glow+flight+(gems-1)*34});
+    }
+    return {animation:last,duration:glow+flight+(gems-1)*34};
   }
 
   function relocate(start,end) {
@@ -483,7 +543,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const nextHitAt=new Map();
   const flashed=new Set();
   const gainEnds=new Map();
+  let energyBatch=null;
+  let projectileImpact=null;
+  const arrivalFor=anchor=>projectileImpact&&(projectileImpact.targets.has(anchor)||
+    projectileImpact.breath&&anchor.startsWith('hero:'))?projectileImpact.at:null;
   for (const {mode,from,to,art} of batch) {
+    if (mode!=='energy-gain'&&energyBatch) {
+      delay=Math.max(delay,energyBatch.end);
+      energyBatch=null;
+    }
     const token=art[0];
     if (mode==='gain'&&token?.before&&to) {
       const duration=460;
@@ -543,16 +611,18 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (mode==='hero-token-update'||mode==='battle-token-update') {
       const tokens=art[0];
       const anchor=from??`hero:${tokens.hero}`;
-      const at=tokens.afterDamage||serialEnemy?Math.max(delay,endsAt):delay;
+      const at=tokens.attack?(arrivalFor(anchor)??(serialEnemy?Math.max(delay,endsAt):delay)):
+        tokens.afterDamage||serialEnemy?Math.max(delay,endsAt):delay;
       onBoardTokens?.({...tokens,anchor},tokens.attack?Math.max(at,nextHitAt.get(anchor)??0):at);
       continue;
     }
     if (mode==='enemy-step') {
+      projectileImpact=null;
       serialEnemy=containedEnemySequence=true;
       if (enemyFocus?.from===from&&enemyFocus.action===art[0]?.label) continue;
       finishEnemyFocus();
     }
-    if (serialEnemy) delay=Math.max(delay,endsAt);
+    if (serialEnemy&&mode!=='energy-gain') delay=Math.max(delay,endsAt);
     if (mode==='spend'&&token?.before&&from) onBoardTokens?.({...token,anchor:from},delay);
     if (mode==='summon-shift') {
       let moved=false;
@@ -564,6 +634,19 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (moved) delay+=280;
       continue;
     }
+    if (mode==='sword-attack'||mode==='dragon-breath') {
+      const origin=after.get(from)??before.get(from);
+      if (!origin) continue;
+      const breath=mode==='dragon-breath',duration=breath?530:320;
+      projectileImpact={at:delay+duration,targets:new Set(token.anchors),breath};
+      for (const target of token.anchors) {
+        const position=after.get(target)??before.get(target);
+        if (position) attackProjectile(origin.point,position.point,breath,delay,duration);
+      }
+      delay+=duration;
+      endsAt=Math.max(endsAt,delay);
+      continue;
+    }
     const recipient=mode==='curse'?token?.recipient:null;
     const start=before.get(from)??after.get(from)??after.get(recipient)??before.get(recipient);
     const end=after.get(to)??before.get(to);
@@ -573,7 +656,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const back=(from?.startsWith('intention')||to?.startsWith('intention')) ? intentionBack
       : from?.startsWith('energyDeck') ? energyBack : cardBack;
 
-    if (mode==='card-trigger') {
+    if (mode==='energy-gain') {
+      const tracker=end??after.get(`hero:${to.split(':')[1]}`);
+      if (!tracker) continue;
+      const source=after.get(from)??start??tracker;
+      energyBatch??={start:Math.max(delay,endsAt),count:0,end:0};
+      const at=energyBatch.start+energyBatch.count++*95;
+      const {animation,duration}=energyGain(source,tracker,token,at);
+      onBoardTokens?.({anchor:to,before:token.before,after:token.after},at+duration,animation);
+      energyBatch.end=Math.max(energyBatch.end,at+duration);
+    } else if (mode==='card-trigger') {
       const exact=end?.element??start?.element;
       const source=after.get(from)?.element?after.get(from):start;
       const duration=520;
@@ -679,14 +771,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       flipEnds.set(from,delay+duration);
       delay+=duration;
     } else if (mode==='dodge') {
+      const impactAt=arrivalFor(from)??delay;
       const piece=reactionPiece(from);
       if (!piece) continue;
       const duration=620;
       const box=(after.get(from)??start).box;
-      stealthMist(piece,box,duration,delay);
+      stealthMist(piece,box,duration,impactAt);
       const {top}=box;
-      impactBadge('Dodged!','dodged',0,a[0],Math.max(85,top+23),duration,delay);
-      endsAt=Math.max(endsAt,delay+duration);
+      impactBadge('Dodged!','dodged',0,a[0],Math.max(85,top+23),duration,impactAt);
+      endsAt=Math.max(endsAt,impactAt+duration);
     } else if (mode==='death' && start) {
       const artImage=start.anchor?.querySelector('.enemy-tray-art, .enemy-card-art, .board-location > button > img');
       const item=artImage?{image:artImage.getAttribute('src')}:art[0];
@@ -716,6 +809,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const value=endingAnchor?.querySelector('.mat-hp,.tray-hp,.health span');
       const change=art[0];
       if (!change) continue;
+      let hitDelay=arrivalFor(from)??delay;
       const rapidSequence=!serialEnemy&&hitCounts.get(from)>1;
       const amount=change.amount??Math.max(0,change.previous-change.hp);
       const damage=amount;
@@ -723,8 +817,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const baseDuration=rapidSequence?rapidHitDuration:large?560:360;
       const duration=baseDuration*impactMultiplier(damage,.02);
       if (rapidSequence) {
-        delay=Math.max(delay,nextHitAt.get(from)??0);
-        nextHitAt.set(from,delay+duration);
+        hitDelay=Math.max(hitDelay,nextHitAt.get(from)??0);
+        nextHitAt.set(from,hitDelay+duration);
       }
       if (value&&!stagedHP.has(value)) {
         stagedHP.set(value,value.textContent.replace(/^\d+/,String(finalHP.get(from).hp)));
@@ -741,22 +835,22 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const labels=badges.map(badge=>{
         const top=rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
         const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02);
-        const {height,finished}=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,a[0],top,badgeDuration,delay,{large,offset:verticalOffset});
+        const {height,finished}=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,a[0],top,badgeDuration,hitDelay,{large,offset:verticalOffset});
         verticalOffset+=height*1.2+6;
         return finished;
       });
-      endsAt=Math.max(endsAt,delay+duration);
+      endsAt=Math.max(endsAt,hitDelay+duration);
       const piece=reactionPiece(from);
       if (damage>0) {
         const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
-        const impact={amount:damage,duration,delay,statuses};
+        const impact={amount:damage,duration,delay:hitDelay,statuses};
         if (piece&&!defeatedAnchors.has(from)) damageImpact(from,piece,impact);
         else if (start) {
           if (!defeatedImpacts.has(from)) defeatedImpacts.set(from,[]);
           defeatedImpacts.get(from).push(impact);
         }
-        if (damage>=10&&damage>(boardShakes.get(delay)?.amount??0)) boardShakes.set(delay,impact);
-      } else if (piece&&change.blocked) glint(piece,duration,delay);
+        if (damage>=10&&damage>(boardShakes.get(hitDelay)?.amount??0)) boardShakes.set(hitDelay,impact);
+      } else if (piece&&change.blocked) glint(piece,duration,hitDelay);
       const flashKey=rank?change.impact.id:from;
       if (change.hit&&damage>0&&from.startsWith('hero:')&&!flashed.has(flashKey)) {
         flashed.add(flashKey);
@@ -766,7 +860,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         Object.assign(flash.style,{left:area.left+'px',top:area.top+'px',width:area.width+'px',height:area.height+'px'});
         layer.append(flash);
         const pulse=animateMotion(flash,[{opacity:0},{opacity:1,offset:.12},{opacity:0}],
-          {duration:300,delay,fill:'both',easing:'ease-out'});
+          {duration:300,delay:hitDelay,fill:'both',easing:'ease-out'});
         pulse.finished.then(()=>flash.remove(),()=>flash.remove());
       }
       Promise.all(labels).then(()=>{
@@ -815,7 +909,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       delay=arrival;
     } else if (mode==='deal'||mode==='reward-deal') {
       const destination=end?.element;
-      const duration=mode==='reward-deal'?240:300;
+      const duration=mode==='reward-deal'?480:300;
       const intention=to?.startsWith('intention:');
       if (intention) intentionStages.set(to,now+motionTime(delay+300));
       else if (destination) {
@@ -840,7 +934,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         frame(arc,'scale(.75)',1,.47),frame(b,'scale(1)',1,1)],duration,delay,'placement',width,finish);
       highlightPile(from,delay,delay+duration);
       highlightPile(to,delay+duration,delay+duration+pileGlowTail);
-      delay+=mode==='reward-deal'?25:65;
+      delay+=mode==='reward-deal'?50:65;
     } else if (mode==='check'||mode==='curse') {
       const {verdict,results=[]}=art[0]??{};
       const flip=mode==='check'&&Boolean(art[0]?.image);
@@ -901,6 +995,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       highlightPile(from,delay,delay+416);
       delay+=145;
     } else if (mode==='attack') {
+      projectileImpact=null;
       if (!end||!art[0]) continue;
       if (from?.startsWith('intention:')) {
         const arrival=intentionStages.get(from);
@@ -1068,7 +1163,7 @@ export function playCombatIntro(root,delay=0) {
   ],{duration:225,delay:delay+160+Math.min(index,5)*35,fill:'backwards',easing:'ease-out'}));
 }
 
-export function captureCombatOutro(root,events) {
+function captureCombatOutro(root,events) {
   const mat=root.querySelector('.combat-board-cell .tabletop-mat');
   if (!mat) return null;
   const clone=mat.cloneNode(true), box=mat.getBoundingClientRect();
@@ -1083,7 +1178,7 @@ export function captureCombatOutro(root,events) {
   return container;
 }
 
-export function playPhaseTransition({phase,title,subtitle,act,snapshot,delay=0,instantBlack=false}) {
+export function playPhaseTransition({phase,title,subtitle,act,delay=0,instantBlack=false}) {
   outro?.remove();
   const fadeToBlack=instantBlack?0:460, titleIn=220, titleHold=1000, fadeFromBlack=480;
   const veil=document.createElement('div');
@@ -1093,18 +1188,7 @@ export function playPhaseTransition({phase,title,subtitle,act,snapshot,delay=0,i
   veil.inert=true;
   const black=document.createElement('div');
   black.className='motion-phase-blackout';
-  const titleAt=delay+(snapshot?1040:0)+fadeToBlack;
-  if (snapshot) {
-    veil.classList.add('motion-combat-outro');
-    const banner=document.createElement('strong');
-    banner.className='motion-combat-won';
-    banner.textContent='Combat Won!';
-    animateMotion(snapshot,[{opacity:1},{opacity:.15},{opacity:0}],
-      {duration:460,delay,fill:'both'});
-    animateMotion(banner,[{opacity:0,scale:'.94'},{opacity:1,scale:'1',offset:.22},
-      {opacity:1,offset:.72},{opacity:0}],{duration:920,delay:delay+100,fill:'both'});
-    veil.append(snapshot,banner);
-  }
+  const titleAt=delay+fadeToBlack;
   veil.append(black);
   if (fadeToBlack) animateMotion(black,[{opacity:0},{opacity:1}],
     {duration:fadeToBlack,delay:titleAt-fadeToBlack,fill:'both',easing:'ease-in-out'});
@@ -1144,6 +1228,53 @@ export async function waitForCombatOutro(battlefield,holdAfterDeath=false) {
   const deaths=[...enemyDeathAnimations];
   const hold=holdAfterDeath?(deaths.length?settle(deaths):motion).then(()=>new Promise(resolve=>setTimeout(resolve,1000))):null;
   await Promise.all([motion,hold]);
+}
+
+export async function playCombatVictory(root,reveal,{deaths,final}) {
+  const scene=document.createElement('div');
+  scene.className='motion-victory-sweep';
+  scene.setAttribute('aria-hidden','true');
+  document.body.append(scene);
+  resultVeil=scene;
+  try {
+    await waitForCombatOutro(root,deaths.length>0);
+    if (!scene.isConnected) return;
+    const banner=document.createElement('strong');
+    banner.className='motion-combat-won';
+    banner.textContent='Combat Won!';
+    scene.append(banner);
+    await animateMotion(banner,[{opacity:0,scale:'.93'},{opacity:1,scale:'1',offset:.21},
+      {opacity:1,offset:.75},{opacity:0,scale:'1.02'}],{duration:1080,fill:'both'}).finished;
+
+    const board=captureCombatOutro(root,deaths);
+    const original=root.querySelector('.combat-board-cell');
+    const cover=document.createElement('div');
+    cover.className='motion-victory-curtain';
+    scene.prepend(cover);
+    const wipe=animateMotion(cover,[{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0)'}],
+      {duration:920,easing:'cubic-bezier(.45,0,.72,.62)',fill:'both'});
+    if (board) {
+      const box=original.getBoundingClientRect();
+      board.classList.add('motion-victory-board');
+      scene.append(board);
+      original.classList.add('motion-victory-hidden');
+      const cx=window.innerWidth/2-(parseFloat(board.style.left)+parseFloat(board.style.width)/2);
+      const width=window.innerWidth/parseFloat(board.style.width);
+      await Promise.all([wipe.finished,animateMotion(board,[
+        {transform:'translate(0,0) scale(1)'},
+        {transform:`translate(${cx}px,24px) scale(${Math.max(1,width)})`,offset:.22},
+        {transform:`translate(${cx}px,${window.innerHeight-box.top+box.height}px) scale(${Math.max(1,width)})`}
+      ],{duration:920,easing:'cubic-bezier(.45,0,.72,.62)',fill:'both'}).finished]);
+    } else await wipe.finished;
+    await animateMotion(cover,[{backgroundColor:'#15121b'},{backgroundColor:'#000'}],
+      {duration:220,fill:'forwards'}).finished;
+    reveal();
+    if (final) await animateMotion(scene,[{opacity:1},{opacity:0}],{duration:540,fill:'forwards'}).finished;
+  } finally {
+    root.querySelector('.motion-victory-hidden')?.classList.remove('motion-victory-hidden');
+    scene.remove();
+    if (resultVeil===scene) resultVeil=null;
+  }
 }
 
 export async function playResultTransition(battlefield,revealResult,holdAfterDeath=false) {

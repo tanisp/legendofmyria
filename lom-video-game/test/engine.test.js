@@ -450,6 +450,71 @@ test('RED refreshes and deals Energy before turn-start auto-activation',()=>{
   assert.equal(next.combat.heroes[0].energy.find(source=>source.id==='basic').ready,false);
 });
 
+test('Energy sources send floating Energy from their card to the tracker',()=>{
+  const initial=encounterFixture('thetwins','BGL2');
+  const actor=initial.combat.heroes[0];
+  const index=actor.energy.findIndex(source=>source.ready);
+  const serial=initial.combat.motionSerial;
+  const source=actor.energy[index];
+  const next=dispatch(initial,{type:'activate',hero:0,index});
+  const gain=next.combat.motionEvents.find(event=>event.id>serial&&event.mode==='energy-gain');
+  assert.equal(gain.from,`energy:0:${source.key}`);
+  assert.equal(gain.to,'energy-meter:0');
+  assert.equal(gain.art[0].before.floating,actor.floating);
+  assert.equal(gain.art[0].after.floating,actor.floating+1);
+  assert.equal(gain.art[0].after.available,gain.art[0].before.available);
+});
+
+test('X forecasts compare every payment and leave an exact chosen payment unchanged',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  actor.energy=[];
+  actor.floating=3;
+  state.party[0].rank=2;
+  const target=state.combat.enemies[0];
+  target.hp=target.max=30;
+  target.tokens={};
+  for (const [id,expected] of [['AD17',{minDamage:0,damage:3}],['CW13',{tokens:[{id:'poison',minAmount:1,amount:4}]}]]) {
+    const entry={id,key:state.nextKey++};
+    actor.hand=[entry];
+    const command={type:'play',hero:0,key:entry.key,target:target.id};
+    if (!cards[id].positions.includes(state.party[0].rank)) state.party[0].rank=cards[id].positions[0];
+    const change=forecastCard(state,command).changes.find(effect=>effect.target);
+    for (const [key,value] of Object.entries(expected)) assert.deepEqual(change[key],value);
+    const exact=forecastCard(state,{...command,x:1}).changes.find(effect=>effect.target);
+    if (id==='AD17') assert.equal(exact.damage,1);
+    else assert.deepEqual(exact.tokens,[{id:'poison',amount:2}]);
+  }
+});
+
+test('Multi-attacks throw separately while area attacks share a launch',()=>{
+  const state=encounterFixture('thetwins','CRL3');
+  const foe=state.combat.enemies[0];
+  foe.hp=foe.max=30;
+  const actor=state.combat.heroes[0], key=state.nextKey++;
+  actor.hand=[{id:'AD17',key}]; actor.floating=2;
+  state.party[0].rank=cards.AD17.positions[0];
+  const played=dispatch(state,{type:'play',hero:0,key,target:foe.id,x:2});
+  const swords=played.combat.motionEvents.filter(event=>event.mode==='sword-attack');
+  assert.equal(swords.length,2);
+  assert.ok(swords.every(event=>event.from==='hero:0'&&event.art[0].anchors[0]===`target:${foe.id}`));
+  const aoe=structuredClone(state);
+  aoe.party[0].rank=2;
+  aoe.combat.heroes[0].hand=[{id:'SS19',key}];
+  aoe.combat.heroes[0].infiniteEnergy=true;
+  aoe.combat.enemies[1].slot=aoe.combat.enemies[0].slot+2;
+  const blast=dispatch(aoe,{type:'play',hero:0,key,target:foe.id});
+  const volley=blast.combat.motionEvents.filter(event=>event.mode==='sword-attack');
+  assert.equal(volley.length,1);
+  assert.ok(aoe.combat.enemies.every(enemy=>volley[0].art[0].anchors.includes(`target:${enemy.id}`)));
+  for(const enemy of played.combat.enemies) enemy.intentions=[];
+  const next=resolveChoices(dispatch(played,{type:'end'}));
+  const breath=next.combat.motionEvents.find(event=>event.mode==='dragon-breath');
+  assert.equal(breath.from,'target:location');
+  assert.deepEqual(breath.art[0].anchors.slice(0,3),['rank:0','rank:1','rank:2']);
+  assert.ok(breath.art[0].anchors.includes(`target:${foe.id}`));
+});
+
 test('Cessario flips immediately after freeing the last Caged Spirit',()=>{
   for (const remaining of [1,2]) {
     let state=encounterFixture('cessariospiritwarden','UWL1');

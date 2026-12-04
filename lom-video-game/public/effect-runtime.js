@@ -544,7 +544,10 @@ export function createEffects(api) {
       case 'play-energy': playEnergy(state,context.hero,a??1);break;
       case 'add-energy': {
         const amount=a??1, before=actor.floating;
-        actor.floating+=amount;
+        const energy=actor.energy.find(item=>context.energyKey===undefined?
+          item.id===(context.relic??context.heroic):item.key===context.energyKey);
+        const card=actor.played.find(item=>item.key===context.key);
+        api.gainFloatingEnergy(state,context.hero,amount,energy??card,{zone:!energy&&card?'played':'energy'});
         if(amount>0) measure('Add Floating Energy',amount);
         api.log(state,`${heroes[hero.id].name} added ${amount} floating Energy · ${before} → ${actor.floating}.`);
         break;

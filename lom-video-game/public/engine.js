@@ -982,14 +982,25 @@ function heroTurnStart(state) {
 }
 
 function openHeroTurn(state) {
+  // A start-of-turn effect can append more work, including a player choice.
+  if (state.combat.queue.length) {
+    effects.start(state,{hero:0},[['hero-turn-open']]);
+    return;
+  }
+  const battle=state.combat;
+  delete battle.turnTransition;
   const preferences=autoEnergyPreferences.get(state);
-  state.combat.heroes.forEach((actor,index)=>{
+  if (preferences?.some(Boolean)&&battle.pendingEase?.some(({hero,key})=>tidecallerEaseChoice(state,hero,key).targets.length)) {
+    battle.autoEnergyPending=true;
+    return;
+  }
+  delete battle.autoEnergyPending;
+  battle.heroes.forEach((actor,index)=>{
     if (!preferences?.[index]) return;
     const sources=actor.energy.filter(canBatchActivate);
     if (sources.length) combatMotion(state,'auto-energy',null,null,[{seat:index,keys:sources.map(source=>source.key)}]);
     activateBatch(state,index,sources);
   });
-  delete state.combat.turnTransition;
 }
 
 function modifiedAttack(power,strong,weak) {
@@ -1185,6 +1196,13 @@ function attack(state,attacker,from,targets,base,flags={}) {
     visual(state, `Hit check · ${check.hit}`, [abilityArt(check.id)]);
   }
   if (impact) combatMotion(state,'attack',impact.id,impact.rank,[intention]);
+  else {
+    const breath=attacker.id==='location'&&state.node.location==='CRL3';
+    const anchors=targets.flatMap(({target,index})=>breath&&index!==undefined?[]:
+      [index===undefined?'target:'+target.id:'hero:'+index]);
+    if (breath) anchors.unshift(...ranks.map((_,index)=>'rank:'+index));
+    combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[{anchors}]);
+  }
   showConsumed(heroMotionAnchor(state,attacker),attackerTokens,attacker);
   const results=targets.map(({target,actor,name,index})=>{
     const targetAnchor=index===undefined?'target:'+target.id:'hero:'+index;
@@ -1488,14 +1506,30 @@ function refreshEnergy(state,index,source) {
   } else announce();
 }
 
+const energySnapshot=actor=>({floating:actor.floating,available:supply(actor)});
+
+function gainFloatingEnergy(state,index,amount,source,options={}) {
+  if (!amount) return;
+  const actor=state.combat.heroes[index];
+  const before=options.before??energySnapshot(actor);
+  if (!options.prepaid) actor.floating+=amount;
+  if (amount<0) return;
+  const zone=options.zone??'energy';
+  const anchor=source?`${zone}:${index}:${source.key}`:'hero:'+index;
+  const art=source?(zone==='energy'?energyArt(source.id,source.upgraded):abilityArt(source.id)):null;
+  combatMotion(state,'energy-gain',anchor,'energy-meter:'+index,[{...art,amount,before,
+    after:options.prepaid?before:energySnapshot(actor)}]);
+}
+
 function activate(state,index,source,automatic=false,prepaid=false) {
+  const before=energySnapshot(state.combat.heroes[index]);
   if (!prepaid) {
     source.ready=false;
     delete source.pendingPayment;
   }
   const relic=relics[source.id];
   const chooseEnergy=relic?.activationAlternative&&!automatic;
-  if (!prepaid&&!chooseEnergy) state.combat.heroes[index].floating++;
+  if (!chooseEnergy) gainFloatingEnergy(state,index,1,source,{before,prepaid});
   recordAction(state,'Energy activations');
   recordActionValue(state,'Activate Energy',1,index);
   if (relic) recordUse(state,'relics',source.id,index,'activated');
@@ -1505,7 +1539,7 @@ function activate(state,index,source,automatic=false,prepaid=false) {
     const forecast=forecasts.get(state);
     if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview});
     if (!forecast||forecast.planChoices) {
-      const context={hero:index,relic:source.id};
+      const context={hero:index,relic:source.id,energyKey:source.key};
       const id=effects.start(state,context,relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
       withCardLog(state,id,context,announce);
     }
@@ -1663,7 +1697,7 @@ function previewPush(state,target,count,source) {
 }
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
   finishIfNeeded,pushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
-  commitPlay,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
+  commitPlay,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});
 
 function openMap(state) {
@@ -1739,7 +1773,8 @@ function runCombatAction(state, command, payment) {
     else if(command.type==='downgrade'){
       const source=actor.energy[command.index];
       require(canDowngradeHeroicEnergy(source),'That Heroic Energy cannot downgrade now.');
-      source.upgraded=false;actor.floating++;
+      source.upgraded=false;
+      gainFloatingEnergy(state,index,1,source);
       recordActionValue(state,'Downgrade Heroic Energy',1,index);
       visual(state, `${source.name} downgraded`, [energyArt(source.id,true),energyArt(source.id)], 'transform');
     }else if(command.type==='hallway'){
@@ -1794,7 +1829,13 @@ export function matchEffectChoice(prompt,{signature,command}) {
 
 export function forecastCard(state, command, answers=[], payment, planChoices=false) {
   const outcomes=[];
-  function simulate(icons,weight) {
+  const entry=state.combat.heroes[command.hero]?.hand?.find(item=>item.key===command.key);
+  const maxX=command.x===undefined&&!payment&&(command.type===undefined||command.type==='play')&&
+    cards[entry?.id]?.cost==='X'?maximumX(state.combat.heroes[command.hero]):0;
+  // Ordinary pools are small. Debug pools can be huge, and repeated effects cap at 20.
+  const costs=maxX>20?[...Array.from({length:21},(_,cost)=>cost),maxX]:
+    Array.from({length:maxX+1},(_,cost)=>cost);
+  function simulate(icons,weight,x) {
     const simulated=structuredClone(withoutReplay(state));
     const forecast={icons,planChoices,checkIndex:0,damage:new Map(),overkill:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),
       possiblePushes:new Map(),activations:[]};
@@ -1805,7 +1846,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     try {
       if (command.type==='choose-effect') effects.choose(simulated,command.option);
       else {
-        runCombatAction(simulated,{type:'play',...command},payment);
+        runCombatAction(simulated,{type:'play',...command,...(maxX?{x}:{})},payment);
         effects.pump(simulated);
       }
       for (const answer of answers) {
@@ -1817,7 +1858,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
       if (error!==forecastBoundary) throw error;
     }
     if (forecast.nextCheck) {
-      for (const [icon,chance] of forecast.nextCheck) simulate([...icons,icon],weight*chance);
+      for (const [icon,chance] of forecast.nextCheck) simulate([...icons,icon],weight*chance,x);
       return;
     }
     const steps=pendingPushSteps(simulated.combat?.prompt);
@@ -1828,19 +1869,37 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         if (actor.id===id) forecast.pushes.set(actor,count);
       }
     }
-    outcomes.push({simulated,forecast,weight});
+    const optionalGains=new Map();
+    const prompt=simulated.combat?.prompt;
+    if (maxX&&prompt&&!prompt.handCount) {
+      const context=simulated.combat.contexts[prompt.context];
+      for (const [, ...steps] of prompt.choices) {
+        let seat=context?.ally??context?.hero;
+        for (const [op,token,amount] of steps) {
+          if (op==='set'&&token==='ally') seat=amount??context?.hero;
+          if (op!=='gain'||typeof amount!=='number') continue;
+          const actor=simulated.combat.heroes[seat];
+          if (!actor) continue;
+          const gain=token==='focus'||token==='mana'?Math.min(amount,10-actor[token]):amount;
+          const tokens=optionalGains.get(actor)??{};
+          tokens[token]=Math.max(tokens[token]??0,gain);
+          optionalGains.set(actor,tokens);
+        }
+      }
+    }
+    outcomes.push({simulated,forecast,weight,x,optionalGains});
   }
-  simulate([],1);
+  for (const x of costs) simulate([],1,x);
 
   const changes=[];
   function compare(id,name,before,oldHP,target,read) {
-    const results=outcomes.map(({simulated,forecast,weight})=>{
+    const results=outcomes.map(({simulated,forecast,weight,x,optionalGains})=>{
       const {actor,damageTarget}=read(simulated);
       const lostHP=forecast.damage.get(damageTarget);
       const damage=lostHP===undefined?undefined:lostHP+(forecast.overkill.get(damageTarget)??0);
       const transformed=actor.kind!==before.kind?foeName(simulated,actor):undefined;
       return {
-        actor,damage,weight,transformed,hit:forecast.hits.get(damageTarget),
+        actor,damage,weight,x,transformed,optional:optionalGains.get(actor),hit:forecast.hits.get(damageTarget),
         healing:transformed?0:Math.max(0,damageTarget.hp-oldHP+(lostHP??0)),
         defeated:oldHP>0&&damageTarget.hp===0,
         push:forecast.pushes.get(actor)??0,
@@ -1848,19 +1907,28 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         possiblePushes:forecast.possiblePushes.get(actor)??[]
       };
     });
-    const tokenIds=new Set(results.flatMap(({actor})=>Object.keys(actor.tokens)).concat(Object.keys(before.tokens),'focus','mana'));
+    const tokenIds=new Set(results.flatMap(({actor,optional})=>[...Object.keys(actor.tokens),...Object.keys(optional??{})]).concat(Object.keys(before.tokens),'focus','mana'));
     const tokens=[...tokenIds].flatMap(id=>{
       const count=actor=>actor[id]??actor.tokens[id]??0;
-      const deltas=results.map(({actor})=>count(actor)-count(before));
+      const deltas=results.flatMap(({actor,optional})=>{
+        const delta=count(actor)-count(before);
+        return optional?.[id]>0?[delta,delta+optional[id]]:[delta];
+      });
       const amounts=[Math.min(...deltas),Math.max(...deltas)];
       if (amounts[0]===amounts[1]) return amounts[0]?[{id,amount:amounts[0]}]:[];
+      if (maxX) return [{id,minAmount:amounts[0],amount:amounts[1]}];
       return amounts.filter(amount=>amount!==0).map(amount=>({id,amount,conditional:true}));
     });
     const attacks=results.some(result=>result.hit!==undefined);
     const damage=attacks||results.some(result=>result.damage!==undefined)
       ?Math.max(...results.map(result=>result.damage??0)):undefined;
     const minDamage=damage===undefined?undefined:Math.min(...results.map(result=>result.damage??0));
-    const chance=attacks?Number(results.reduce((sum,result)=>sum+(result.hit?result.weight:0),0).toFixed(10)):undefined;
+    const hitOdds=attacks?costs.flatMap(x=>{
+      const resultsForCost=results.filter(result=>result.x===x);
+      if (!resultsForCost.some(result=>result.hit!==undefined)) return [];
+      return [Number(resultsForCost.reduce((sum,result)=>sum+(result.hit?result.weight:0),0).toFixed(10))];
+    }):[];
+    const chance=hitOdds.length&&hitOdds.every(odds=>odds===hitOdds[0])?hitOdds[0]:undefined;
     const healing=Math.max(...results.map(result=>result.healing));
     const push=Math.max(...results.map(result=>result.push));
     const destinations=[...new Set(results.flatMap(({destination})=>destination===null?[]:[destination]))];
@@ -1892,13 +1960,14 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const signature=effectChoiceSignature(prompt);
   const preselectable=signature&&!pendingPushSteps(prompt).length&&outcomes.every(outcome=>!outcome.forecast.followUp&&
     effectChoiceSignature(outcome.simulated.combat?.prompt)===signature)?signature:null;
-  return {changes,check:outcomes.length>1,followUp:forecast.followUp??enemyPromptLabel(simulated),
+  const followUp=maxX?`Spend 0–${maxX} Energy`:forecast.followUp??enemyPromptLabel(simulated);
+  return {changes,check:outcomes.length>costs.length,followUp,...(maxX?{maxX}:{}),
     source:forecast.source??prompt?.source,activations:forecast.activations,preselectable};
 }
 
 export function canReady(state, seat, command) {
   switch (command.type) {
-    case 'end': return heroTurnOpen(state)&&!state.combat.prompt&&!state.combat.pendingEase?.some(item=>item.hero===seat);
+    case 'end': return heroTurnOpen(state)&&!state.combat.autoEnergyPending&&!state.combat.prompt&&!state.combat.pendingEase?.some(item=>item.hero===seat);
     case 'claim': return state.phase==='rewards'&&!state.reward.locked&&state.reward.picks[seat].every(pick=>pick!==null);
     case 'continue': return state.phase==='rewards'&&state.reward.locked&&!state.reward.tasks[seat].length;
     case 'confirm-formation': return state.phase==='formation';
@@ -2021,6 +2090,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
       effects.pump(state);
     }
   } else require(false, 'That action is unavailable here.');
+  if (state.phase==='combat'&&state.combat.autoEnergyPending&&!state.combat.prompt&&!state.combat.queue.length) openHeroTurn(state);
   if (state.phase!=='combat'||!state.combat.prompt) delete state.cardCheckpoint;
   else if (state.cardCheckpoint) state.combat.prompt.cancelable=true;
   state.revision++;
