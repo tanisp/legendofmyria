@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.95', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Summons and flips play in sequence, keeping moving enemy trays aligned with their spotlights.',
+    'The battlefield shakes briefly when a flipped boss lands.',
+    'Cards that already glow gold keep their glow while growing for a trigger.'
+  ]},
   {version:'Beta v23.94', kind:'minor', tags:['bugfix','visual'], notes:[
     'Manaflow settles into its real In-Play slot and glows at its normal size before drawing.'
   ]},

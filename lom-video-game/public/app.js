@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.94';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.95';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.94';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.95';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -436,7 +436,8 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
     }
     if (!changesBoard) return;
     const death=document.querySelector(`.motion-death-piece[data-death-anchor="${CSS.escape(anchor)}"]`);
-    for (const target of [shell,death]) {
+    const flip=document.querySelector(`.motion-flip-front[data-flip-anchor="${CSS.escape(anchor)}"]`);
+    for (const target of [shell,death,flip]) {
       const mat=hero?target?.querySelector('.hero-mat'):location?target:target?.querySelector('.board-enemy-hud');
       if (!mat) continue;
       const previous=mat.querySelector(':scope > .mat-tokens');
@@ -2422,10 +2423,10 @@ function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false
 
 }
 
-function flipPiece(actor) {
+function flipPiece(actor,front=false) {
   if (!actor) return null;
   const template=document.createElement('template');
-  template.innerHTML=enemyPieceMarkup(actor,[],new Map(),true);
+  template.innerHTML=enemyPieceMarkup(actor,[],new Map(),!front);
   return template.content.firstElementChild;
 }
 
@@ -3788,7 +3789,8 @@ function render(options = {}) {
       pendingCombatMotion=null;
       deaths=events.filter(event=>event.mode==='death'&&event.from?.startsWith('target:enemy-'));
       playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn,undefined,undefined,stageBoardTokens,
-        {flipPiece,combatEnding:true,combatWon:state.phase!=='defeat',finisherSeat:activeHero,hoverGrowth:settings.hoverGrowth});
+        {flipPiece,combatEnding:true,combatWon:state.phase!=='defeat',bossEncounter:encounters[state.node.encounter].boss,
+          finisherSeat:activeHero,hoverGrowth:settings.hoverGrowth});
     }
     const reveal=()=>{
       if (resultTransition!==transition) return;
@@ -4042,7 +4044,8 @@ function render(options = {}) {
         onHandArrival:at=>{handArrival=Math.max(handArrival,at);},
         onHandDraw:(slot,at)=>{ if (slot.startsWith(handPrefix)) handDraw=Math.min(handDraw,at); },
         onDiscardTransfer:(pile,delta,delay,card)=>stageDiscardTransfer(pile,delta,delay,card,previousDiscards?.[pile.split(':')[1]]),
-        onIntentionArrival:refreshThreatBadges,onTrapTrigger:refreshTrapMarkers,flipPiece,hoverGrowth:settings.hoverGrowth});
+        onIntentionArrival:refreshThreatBadges,onTrapTrigger:refreshTrapMarkers,flipPiece,
+        bossEncounter:encounters[state.node.encounter].boss,hoverGrowth:settings.hoverGrowth});
   } else {
     syncIntentionPresentation();
     syncSummonPresentation();
