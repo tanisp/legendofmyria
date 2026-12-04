@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.7', kind:'minor', tags:['feature','ux'], notes:[
+    'Recaps show multi-target hit totals, damage and token rates per round, peak token stacks, and counts by Virtue.',
+    'Enemy and Location stats show total and average damage. Boss faces and Corrupted Heroes are grouped, and enemy cards use tray-free artwork when available.',
+    'Attack damage added by tokens is tracked separately from Bleed and Poison damage over time.'
+  ]},
   {version:'Beta v23.6', kind:'minor', tags:['ux','visual'], notes:['Optional cost prompts name the payoff and show the cost and effect with their game icons.','Lightbringer’s Zeal performs a self-heal when no eligible hero needs healing.']},
   {version:'Beta v23.5', kind:'minor', tags:['ux','bugfix','visual'], notes:['Targeted cards require you to choose a target, even when only one enemy remains.','Arcane Brilliance is the only card that glows while waiting for its in-play effect.','Hit-check spotlights show Crit! when the revealed card is a critical hit.']},
   {version:'Beta v23.4', kind:'minor', tags:['bugfix','visual'], notes:['Light of War glows when you have Power or an enemy is marked. Mark-based cards glow when a marked target is in their range.']},

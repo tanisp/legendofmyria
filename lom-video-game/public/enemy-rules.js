@@ -1,6 +1,6 @@
 import { enemies } from './content.js?v=v18';
 import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v18';
-import { recordEnemy } from './run-stats.js?v=1.69';
+import { recordEnemy } from './run-stats.js?v=v23.7';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const hits = {
@@ -72,7 +72,7 @@ export function createEnemyRules(api) {
     if (!next) return;
     const previous = enemyArt(foe.kind);
     foe.kind = next;
-    recordEnemy(state,next,'seen');
+    recordEnemy(state,next,'flipped');
     if (enemies[next].hp === null) foe.hp = null;
     const art=[previous,enemyArt(next)];
     if (state.combat.enemyTurn) combatMotion(state,'enemy-flip','target:'+foe.id,'target:'+foe.id,art);

@@ -6,6 +6,11 @@ export const abilityArt = id => {
 };
 const printed = (card, name = card.name, face = card.face) => ({name,image:faceURL(face)});
 export const enemyArt = kind => printed(enemies[kind]);
+export const enemyCardArt = kind => {
+  const art=enemyArt(kind);
+  if (enemies[kind].tray) art.image=`/art/map-enemies/${enemies[kind].face}.jpg`;
+  return art;
+};
 export const intentionArt = rank => ({name:`${ranks[rank]} Intention`,image:'/assets/intention/'+ranks[rank]});
 export function energyArt(id, upgraded = false) {
   if (heroes[id]) return printed(heroes[id], `${heroes[id].name} Heroic Energy`, heroes[id].face + Number(upgraded));

@@ -22,19 +22,21 @@ const deck = value => object(value) && fields(value,['cards','energy','heroic'],
 const use = value => object(value) && identifier(value.id) &&
   fields(value,['seat','played','replayed','activated','energy','damage','kills','dealt','triggered','lost'],number);
 const source = value => use(value) && identifier(value.type);
+const hit = value => object(value) && number(value.amount) && source(value.source) && identifier(value.target) &&
+  fields(value,['totalDamage','enemiesHit','locationsHit'],number);
+const opponent = value => object(value) && fields(value,['seen','defeated','flipped','damageTaken'],number) && optional(value.defeatedBy,counts);
 const fight = value => object(value) && identifier(value.encounter) && identifier(value.location) &&
   ['won','lost','ongoing'].includes(value.result) && number(value.rounds) &&
   fields(value,['depth','durationMs','damageDealt'],number) &&
   list(value.party,hero=>deck(hero) && number(hero.startHp) && number(hero.damage) && number(hero.healed) &&
     fields(hero,['endHp','damageDealt','kills'],number) &&
-    fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed'],counts) &&
-    optional(hero.actionTotals,namedTotals) &&
-    optional(hero.biggestHit,hit=>object(hit)&&number(hit.amount)&&source(hit.source)&&identifier(hit.target))) &&
+    fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks'],counts) &&
+    fields(hero,['actionTotals','tokenImpactByType'],namedTotals) && optional(hero.biggestHit,hit)) &&
   list(value.cards,use) && list(value.relics,use) && list(value.sources,source) &&
-  object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&counts(row)) &&
-  fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType'],counts) &&
-  fields(value,['tokenDamage','actionTotals'],namedTotals) &&
-  optional(value.biggestHit,hit=>object(hit)&&number(hit.amount)&&source(hit.source)&&identifier(hit.target)) &&
+  object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&opponent(row)) &&
+  fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType','tokenPeaks','appliedTokenPeaks'],counts) &&
+  fields(value,['tokenDamage','tokenImpactByType','actionTotals'],namedTotals) && optional(value.biggestHit,hit) &&
+  optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)) &&
   (value.alternatives===undefined||list(value.alternatives,node=>object(node)&&
     fields(node,['encounter','location'],identifier)));
 const pick = value => object(value) && identifier(value.id) && optional(value.seat,number);

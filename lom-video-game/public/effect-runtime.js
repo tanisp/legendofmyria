@@ -1,7 +1,7 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v22.9';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23';
 import { programs, stanceTriggers } from './effects-2027.js?v=v22.5';
-import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v20';
+import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v23.7';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -68,23 +68,25 @@ export function createEffects(api) {
   const cardName = entry => cards[entry.id]?.name ?? entry.id;
   const available = (entry, type) => type==='any' || cards[entry.id]?.type===type;
   const tokenCount = (actor, name) => name==='focus'||name==='mana'?actor[name]:actor.tokens[name]??0;
-  function evaluate(state, context, expr, actor=actorFor(state,context)) {
+  function evaluate(state, context, expr, actor=actorFor(state,context), excludedTokens) {
     if (typeof expr==='number' || typeof expr==='boolean') return expr;
     if (expr==='X') return context.x ?? 0;
     const target=enemyFor(state,context);
-    const evalHere = value=>evaluate(state,context,value,actor);
+    const evalHere = value=>evaluate(state,context,value,actor,excludedTokens);
+    const ownToken = name=>excludedTokens?.has(name)?0:tokenCount(actor,name);
+    const enemyToken = name=>excludedTokens?.has(name)?0:target?.tokens[name]??0;
     switch (expr?.[0]) {
       case 'sum': return expr.slice(1).reduce((sum,item)=>sum+evalHere(item),0);
       case 'times': return evalHere(expr[1])*evalHere(expr[2]);
       case 'gte': return evalHere(expr[1])>=evalHere(expr[2]);
       case 'if': return evalHere(evalHere(expr[1])?expr[2]:expr[3]);
-      case 'per': return Math.floor(tokenCount(actor,expr[1])/expr[2])*expr[3];
-      case 'half-up': return Math.ceil(tokenCount(actor,expr[1])/2);
-      case 'stat': return tokenCount(actor,expr[1]);
+      case 'per': return Math.floor(ownToken(expr[1])/expr[2])*expr[3];
+      case 'half-up': return Math.ceil(ownToken(expr[1])/2);
+      case 'stat': return ownToken(expr[1]);
       case 'flag': return Boolean(actor[expr[1]]);
-      case 'enemy-has': return Number(Boolean(target?.tokens[expr[1]]));
-      case 'enemy-negatives': return negativeTokens.filter(token=>target?.tokens[token]>0).length;
-      case 'enemy-negative-count': return negativeTokens.reduce((sum,token)=>sum+(target?.tokens[token]??0),0);
+      case 'enemy-has': return Number(Boolean(enemyToken(expr[1])));
+      case 'enemy-negatives': return negativeTokens.filter(token=>enemyToken(token)>0).length;
+      case 'enemy-negative-count': return negativeTokens.reduce((sum,token)=>sum+enemyToken(token),0);
       case 'count-enemies': return active(state.combat).filter(enemy=>negativeTokens.some(token=>enemy.tokens[token])).length;
       case 'in-play': return actor.played.filter(entry=>entry.key!==context.key&&available(entry,expr[1])).length>=expr[2];
       case 'count-played': return actor.played.filter(entry=>available(entry,expr[1])&&
@@ -93,6 +95,13 @@ export function createEffects(api) {
       case 'last-cost': return context.lastCost ?? 0;
       default: throw Error('Unknown 2027 effect value '+JSON.stringify(expr));
     }
+  }
+  function attackValueTokens(expression) {
+    if (!Array.isArray(expression)) return [];
+    const [op,...args]=expression;
+    if (['per','half-up','stat','enemy-has'].includes(op)) return [args[0]];
+    if (['enemy-negatives','enemy-negative-count'].includes(op)) return negativeTokens;
+    return args.flatMap(attackValueTokens);
   }
   // Conditions apply to the current hero and selectable targets. Choices and draws stay unresolved.
   function hasReadyCondition(state,hero,entry,steps,inPlay,targets) {
@@ -683,9 +692,22 @@ export function createEffects(api) {
           }
         }
         context.flags ??= {strength:take(state,actor,'strength')};
-        const power=val(a)+(specification.paid?(specification.spend?.[1]??0):0);
+        const spentBonus=specification.paid?specification.spend?.[1]??0:0;
+        const power=val(a)+spentBonus;
+        const missing=new Set(attackValueTokens(a));
+        const evaluatePower=()=>Math.max(0,Math.floor(evaluate(state,context,a,actor,missing)||0));
+        let previous=missing.size?evaluatePower():val(a);
+        const tokenBonuses=[];
+        for (const token of missing) {
+          missing.delete(token);
+          const next=evaluatePower();
+          if (next>previous) tokenBonuses.push([token,next-previous]);
+          previous=next;
+        }
+        if (spentBonus) tokenBonuses.push([specification.spend[0],spentBonus]);
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
-          card:context.card,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,targetBonuses:specification.targetBonuses});
+          card:context.card,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,
+          targetBonuses:specification.targetBonuses,tokenBonuses});
         const effects=[];
         for(const result of results) {
           if(result.hit&&specification.paid&&specification.markDamage) effects.push(['adjacent-damage',specification.markDamage]);

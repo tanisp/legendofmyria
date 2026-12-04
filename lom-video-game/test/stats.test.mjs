@@ -113,6 +113,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   assert.match(recap,/Biggest hit/);
   assert.match(recap,/Damage dealt/);
   assert.match(recap,/Tokens applied/);
+  assert.match(recap,/Virtues performed/);
   assert.doesNotMatch(recap,/<details/);
 });
 
@@ -137,9 +138,11 @@ test('personal damage includes independently credited Poison and Bleed and older
   assert.equal(tracked.damageDealt,5);
   assert.deepEqual(tracked.party.map(hero=>hero.damageDealt),[2,3]);
   assert.deepEqual(tracked.party.map(hero=>hero.damageByType),[
-    {attack:0,true:0,token:2},{attack:1,true:0,token:2}
+    {attack:0,true:0,token:2,attackToken:0,dotToken:2},{attack:1,true:0,token:2,attackToken:0,dotToken:2}
   ]);
   assert.deepEqual(tracked.party.map(hero=>hero.tokenDamage),[{poison:2},{bleed:2}]);
+  assert.deepEqual(tracked.party.map(hero=>hero.tokenImpactByType),[{poison:{dotdealt:2}},{bleed:{dotdealt:2}}]);
+  assert.equal(tracked.party[0].appliedTokenPeaks.poison,2);
   assert.equal(heroPerformance(recap,1).dps,.5);
   assert.match(runDetail(recap,{escape:String,preview:art=>art.name},1),/Tidecaller · Personal stats/);
   assert.doesNotMatch(runDetail(recap,{escape:String,preview:art=>art.name},1),/Plague Wind/);
@@ -165,8 +168,37 @@ test('attack bonuses split from attack damage, and healing reports uses and actu
   play('strike',target);
   for (let count=0;count<3;count++) play('mend');
   const hero=run.stats.detail.fights[0].party[0];
-  assert.deepEqual(hero.damageByType,{attack:1,true:0,token:1});
+  assert.deepEqual(hero.damageByType,{attack:1,true:0,token:1,attackToken:1,dotToken:0});
   assert.deepEqual(hero.tokenDamage,{vulnerable:1});
   assert.deepEqual(hero.actionTotals.Attack,{count:1,value:2});
   assert.deepEqual(hero.actionTotals.Heal,{count:3,value:3});
+});
+
+test('a multi-target hit records its total, target count, token bonus and Location damage',()=>{
+  let run=dispatch(createRun([{id:'tidecaller',mentor:'adept',rank:2}],17),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'ZL01'},{allowDebug:true});
+  const [first,second]=run.combat.enemies;
+  first.slot=0; second.slot=2;
+  first.tokens={}; second.tokens={};
+  const actor=run.combat.heroes[0];
+  actor.infiniteEnergy=true;
+  actor.tokens={power:1};
+  actor.hand=['TC17','mend','strike','defend'].map(id=>({id,key:run.nextKey++}));
+  run=dispatch(run,{type:'play',hero:0,key:actor.hand[0].key,target:first.id});
+  const recap=summarizeRun(run,'offline','abandoned');
+  assert.equal(validOfflineRecap(recap),true);
+  const fight=recap.detail.fights[0];
+  assert.deepEqual(fight.biggestHit,{amount:6,source:{type:'cards',id:'TC17',seat:0},target:first.kind,
+    totalDamage:18,enemiesHit:2,locationsHit:1});
+  assert.deepEqual(fight.party[0].biggestHit,fight.biggestHit);
+  assert.deepEqual(fight.damageByType,{attack:9,true:0,token:9,attackToken:9,dotToken:0});
+  assert.equal(fight.party[0].tokenImpactByType.power.attackdealt,9);
+  assert.deepEqual(fight.locationStats,{damageTaken:6,defeated:0,bySeat:{0:{damageTaken:6,defeated:0}}});
+  for (const seat of [null,0]) {
+    const markup=runDetail(recap,{button:label=>label,escape:String,preview:art=>art.name},seat);
+    assert.match(markup,/2 enemies and 1 location hit · 18 total damage/);
+    assert.match(markup,/Damage per round/);
+    assert.match(markup,/Peak after applying/);
+    assert.match(markup,/<h2>Locations<\/h2>/);
+  }
 });

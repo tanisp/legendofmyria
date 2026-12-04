@@ -1,5 +1,5 @@
 export function freshRunStats() {
-  return {schema:3, deckChanges:[], assisted:false, decks:[], drafts:[], virtues:[], fights:[], campfires:[],
+  return {schema:4, deckChanges:[], assisted:false, decks:[], drafts:[], virtues:[], fights:[], campfires:[],
     phaseTiming:{startMs:0,entries:[]}};
 }
 
@@ -55,7 +55,7 @@ export function summarizePhaseTiming(run,elapsedMs=run.elapsedMs) {
     phaseTimesPartial:Boolean(timing.partial)};
 }
 
-const freshDamage = () => ({attack:0,true:0,token:0});
+const freshDamage = () => ({attack:0,true:0,token:0,attackToken:0,dotToken:0});
 
 export function openDraftStats(state) {
   if (!data(state)) return;
@@ -104,9 +104,11 @@ export function openFightStats(state,alternatives=[]) {
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,kills:0,
-      damageByType:freshDamage(),tokenDamage:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},actionTotals:{}})),
-    cards:[], relics:[], enemies:{}, sources:[], damageDealt:0, damageByType:freshDamage(), tokenDamage:{},
-    tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, biggestHit:null, actions:{}, actionTotals:{}
+      damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
+      tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
+    cards:[], relics:[], enemies:{}, sources:[], damageDealt:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
+    tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
+    locationStats:{damageTaken:0,defeated:0,bySeat:{}}, biggestHit:null, actions:{}, actionTotals:{}
   });
 }
 
@@ -122,8 +124,9 @@ export function closeFightStats(state,result) {
 export function recordEnemy(state,id,field) {
   const current=fight(state);
   if (!current) return;
-  const enemy=current.enemies[id]??={seen:0,defeated:0};
-  enemy[field]++;
+  const enemy=current.enemies[id]??={seen:0,defeated:0,flipped:0};
+  enemy[field]=(enemy[field]??0)+1;
+  if (field==='flipped') enemy.seen++;
 }
 
 export function recordUse(state,type,id,seat,field,amount=1) {
@@ -150,13 +153,21 @@ export function recordToken(state,actor,id,amount,applied,source) {
   const current=fight(state);
   if (!current||!state.combat||amount<=0) return;
   const recipient=state.combat.heroes.indexOf(actor);
+  const stack=actor.tokens[id]??actor[id]??0;
+  const peak=(row,field)=>{
+    if (row?.[field]) row[field][id]=Math.max(row[field][id]??0,stack);
+  };
   if (recipient>=0) {
     addCount(current,'tokenGains',id,amount);
     addCount(current.party[recipient],'tokenGains',id,amount);
+    peak(current,'tokenPeaks');
+    peak(current.party[recipient],'tokenPeaks');
     if (!['enemy','location'].includes(source?.type)) recordActionValue(state,'Gain Token',amount,recipient);
   } else if (applied) {
     addCount(current,'tokensApplied',id,amount);
     addCount(current.party[source?.seat],'tokensApplied',id,amount);
+    peak(current,'appliedTokenPeaks');
+    peak(current.party[source?.seat],'appliedTokenPeaks');
     recordActionValue(state,'Apply Token',amount,source?.seat);
   }
 }
@@ -189,23 +200,40 @@ export function recordActionValue(state,name,value,seat,count=1) {
   }
 }
 
-export function recordTokenImpact(state,target,token,value,prevented=false,performer) {
+export function recordTokenImpact(state,target,token,value,prevented=false,performer,origin='attack') {
   const current=fight(state);
   if (!current||!(value>0)) return;
-  const hero=state.party.includes(target);
+  const recipient=state.party.indexOf(target);
+  const hero=recipient>=0;
   const key=prevented?(hero?'preventedForHeroes':'preventedForEnemies'):(hero?'taken':'dealt');
   const row=(current.tokenDamage??={})[token]??={};
   row[key]=(row[key]??0)+value;
-  if (key==='dealt') addCount(current.party[performer],'tokenDamage',token,value);
+  const heroStats=current.party[performer];
+  if (key==='dealt') addCount(heroStats,'tokenDamage',token,value);
+  if (!prevented) {
+    for (const scope of [current,hero?current.party[recipient]:heroStats]) if (scope?.tokenImpactByType) {
+      const breakdown=scope.tokenImpactByType[token]??={};
+      const field=origin+key;
+      breakdown[field]=(breakdown[field]??0)+value;
+    }
+  }
 }
 
-export function recordHit(state,amount,source,target) {
+export function recordHit(state,results,source) {
   const current=fight(state);
-  if (!current?.actions||!amount||!['cards','relics','hero'].includes(source?.type)) return;
-  const hit={amount,source,target:target.kind??state.node.location};
-  if (amount>(current.biggestHit?.amount??0)) current.biggestHit=hit;
+  if (!current?.actions||!['cards','relics','hero'].includes(source?.type)) return;
+  const landed=results.filter(result=>result.hit);
+  const strongest=landed.reduce((best,result)=>result.damage>(best?.damage??0)?result:best,null);
+  if (!strongest) return;
+  const hit={amount:strongest.damage,source,target:strongest.target.kind??state.node.location,
+    totalDamage:landed.reduce((sum,result)=>sum+result.damage,0),
+    enemiesHit:landed.filter(result=>result.target.kind).length,
+    locationsHit:Number(landed.some(result=>result.target.id==='location'))};
+  const better=previous=>hit.amount>(previous?.amount??0)||
+    hit.amount===previous?.amount&&hit.totalDamage>(previous.totalDamage??previous.amount);
+  if (better(current.biggestHit)) current.biggestHit=hit;
   const hero=current.party[source.seat];
-  if (hero?.damageDealt!==undefined&&amount>(hero.biggestHit?.amount??0)) hero.biggestHit=hit;
+  if (hero?.damageDealt!==undefined&&better(hero.biggestHit)) hero.biggestHit=hit;
 }
 
 export function recordDeckChange(state,seat,id,source) {
@@ -216,7 +244,7 @@ export function recordDeckChange(state,seat,id,source) {
 export function recordDamage(state,target,amount,source,defeated=false,{attack=false,token,tokenBonus=0}={}) {
   const current=fight(state);
   if (!current||!amount) return;
-  if (token) recordTokenImpact(state,target,token,amount,false,source?.seat);
+  if (token) recordTokenImpact(state,target,token,amount,false,source?.seat,'dot');
   const seat=state.party.indexOf(target);
   if (seat!==-1) {
     current.party[seat].damage+=amount;
@@ -233,10 +261,28 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
       const kind=token?'token':attack?'attack':'true';
       scope.damageByType[kind]+=amount-tokenBonus;
       scope.damageByType.token+=tokenBonus;
+      if (scope.damageByType.attackToken!==undefined) {
+        scope.damageByType.attackToken+=tokenBonus;
+        scope.damageByType.dotToken+=token?amount:0;
+      }
     }
     if (hero?.damageDealt!==undefined) {
       hero.damageDealt+=amount;
-      if (defeated&&target.kind) hero.kills++;
+      if (defeated&&target.kind) {
+        hero.kills++;
+        const enemy=current.enemies[target.kind]??={seen:0,defeated:0,flipped:0};
+        addCount(enemy,'defeatedBy',source.seat,1);
+      }
+    }
+  }
+  if (target.id==='location'&&current.locationStats) {
+    const location=current.locationStats;
+    location.damageTaken+=amount;
+    if (defeated) location.defeated=1;
+    if (Number.isInteger(source?.seat)) {
+      const member=location.bySeat[source.seat]??={damageTaken:0,defeated:0};
+      member.damageTaken+=amount;
+      if (defeated) member.defeated=1;
     }
   }
   if (seat===-1&&['cards','relics'].includes(source?.type)) {

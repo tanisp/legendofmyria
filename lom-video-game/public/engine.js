@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v22.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v23.6';
-import { createEnemyRules } from './enemy-rules.js?v=v23.1';
+import { createEffects } from './effect-runtime.js?v=v23.7';
+import { createEnemyRules } from './enemy-rules.js?v=v23.7';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v20';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.7';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23';
 
@@ -997,7 +997,7 @@ function damageOnHit(state,modified,strong,weak,defender) {
     vulnerable:take(state,defender,'vulnerable'),tough:defender.tokens.tough??0});
 }
 
-function attackTokenImpact(state,target,actor,base,keen,strong,weak,hit,blind,stealth,performer) {
+function attackTokenImpact(state,target,actor,base,keen,strong,weak,hit,blind,stealth,performer,bonuses) {
   if (!target.hp||target.hp<0||target.infiniteHealth||enemyRules.damageImmune(state,target)) return 0;
   const block=Boolean(actor.tokens.block), vulnerable=Boolean(actor.tokens.vulnerable), tough=actor.tokens.tough??0;
   const damageWith=(power,modifiers)=>Math.min(target.hp,attackDamageValue(power,modifiers));
@@ -1009,10 +1009,18 @@ function attackTokenImpact(state,target,actor,base,keen,strong,weak,hit,blind,st
     if (stealth) recordTokenImpact(state,target,'stealth',avoided,true);
     return 0;
   }
-  const unboosted=damageWith(base,{weak,block,tough});
+  let power=base-bonuses.reduce((sum,[,value])=>sum+value,0);
+  const unboosted=damageWith(power,{weak,block,tough});
+  let previous=unboosted;
+  for (const [token,value] of bonuses) {
+    power+=value;
+    const next=damageWith(power,{weak,block,tough});
+    recordTokenImpact(state,target,token,next-previous,false,performer);
+    previous=next;
+  }
   const withKeen=damageWith(base+keen,{weak,block,tough});
   const withStrength=damageWith(base+keen,{strong,weak,block,tough});
-  if (keen) recordTokenImpact(state,target,'keen',withKeen-unboosted,false,performer);
+  if (keen) recordTokenImpact(state,target,'keen',withKeen-previous,false,performer);
   if (strong) recordTokenImpact(state,target,'strength',withStrength-withKeen,false,performer);
   if (vulnerable) recordTokenImpact(state,target,'vulnerable',actual-withStrength,false,performer);
   // Mitigation follows the game rule order and uses actual HP, including overkill limits.
@@ -1146,9 +1154,14 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const weapon=flags.card?` with ${cards[flags.card].name}`:'';
     const stealth=take(state,actor,'stealth');
     const hit=flags.guaranteed||(!blind&&!stealth)||passesHitCheck(forecastIcon??check?.hit,blind,stealth);
-    const attackBase=base+(flags.targetBonuses?.[target.id]??0)+(actor.tokens.blind?(flags.blindBonus??0):0);
+    const markBonus=flags.targetBonuses?.[target.id]??0;
+    const blindBonus=actor.tokens.blind?flags.blindBonus??0:0;
+    const attackBase=base+markBonus+blindBonus;
     const keen=attacker.tokens.keen??0;
-    const tokenBonus=forecast?0:attackTokenImpact(state,target,actor,attackBase,keen,strong,weak,hit,blind,stealth,statsSource?.seat);
+    const bonuses=[...(flags.tokenBonuses??[])];
+    if (markBonus) bonuses.push(['mark',markBonus]);
+    if (blindBonus) bonuses.push(['blind',blindBonus]);
+    const tokenBonus=forecast?0:attackTokenImpact(state,target,actor,attackBase,keen,strong,weak,hit,blind,stealth,statsSource?.seat,bonuses);
     if (forecast) forecast.hits.set(target,Boolean(forecast.hits.get(target)||hit));
     const targetArt=[...attackArt,actorArt(state,target)];
     if(!hit){
@@ -1210,11 +1223,11 @@ function attack(state,attacker,from,targets,base,flags={}) {
         armor.done=true;
       }
     }
-    recordHit(state,lost,statsSource,target);
     if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits landed');
     return {target,hit:true,damage:lost};
   });
   if (!attacker.kind&&attacker.id!=='location') {
+    recordHit(state,results,statsSource);
     recordActionValue(state,'Attack',results.reduce((sum,result)=>sum+result.damage,0),statsSource?.seat);
   }
   return results;
