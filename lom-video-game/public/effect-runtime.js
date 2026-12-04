@@ -887,6 +887,7 @@ export function createEffects(api) {
           if(follow.length) more([['draw',follow.length]]);
         }
         if(definition.type==='Enhancement') {
+          if (context.card==='SS05') api.landPlayedCard(state,context);
           const flow=actor.played.filter(entry=>entry.id==='SS05');
           const burn=actor.played.filter(entry=>entry.id==='SS06');
           for (const entry of flow) pulseCard(state,context.hero,entry);

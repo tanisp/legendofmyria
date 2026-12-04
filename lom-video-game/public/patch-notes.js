@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.93', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Manaflow lands in In-Play before its own trigger and card draw.'
+  ]},
   {version:'Beta v23.92', kind:'minor', tags:['bugfix','visual'], notes:[
     'Enemy tokens stay in place on the tray through the death fade.',
     'Both reward cards stretch when selected and compress when deselected.',

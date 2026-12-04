@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.91';
+import { createEffects } from './effect-runtime.js?v=v23.93';
 import { createEnemyRules } from './enemy-rules.js?v=v23.68';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1812,6 +1812,20 @@ export function resolvingCards(battle) {
   });
 }
 
+function landPlayedCard(state,context) {
+  if (!context.stagedPlay) return;
+  if (context.brillianceCopy) {
+    combatMotion(state,'play-land',`hero:${context.hero}`,null,[context.brillianceCopy]);
+    delete context.brillianceCopy;
+  }
+  const {hero:seat,entry}=context;
+  const actor=state.combat.heroes[seat];
+  const zone=['played','hand','loss','discard','draw'].find(zone=>actor[zone].some(card=>card.key===entry.key));
+  const to=zone==='played'||zone==='hand'?`${zone}:${seat}:${entry.key}`:zone?`${zone}:${seat}`:null;
+  combatMotion(state,'play-land',`hero:${seat}`,to,[{...abilityArt(entry.id),id:entry.id,key:entry.key}]);
+  delete context.stagedPlay;
+}
+
 function landPlayedCards(state,triggerContext) {
   for (const context of triggerContext?[triggerContext]:Object.values(state.combat.contexts)) {
     if (context.stagedTrigger) {
@@ -1819,18 +1833,7 @@ function landPlayedCards(state,triggerContext) {
       combatMotion(state,'play-land',`hero:${card.hero}`,card.origin,[card]);
       delete context.stagedTrigger;
     }
-    if (triggerContext) continue;
-    if (!context.stagedPlay) continue;
-    if (context.brillianceCopy) {
-      combatMotion(state,'play-land',`hero:${context.hero}`,null,[context.brillianceCopy]);
-      delete context.brillianceCopy;
-    }
-    const {hero:seat,entry}=context;
-    const actor=state.combat.heroes[seat];
-    const zone=['played','hand','loss','discard','draw'].find(zone=>actor[zone].some(card=>card.key===entry.key));
-    const to=zone==='played'||zone==='hand'?`${zone}:${seat}:${entry.key}`:zone?`${zone}:${seat}`:null;
-    combatMotion(state,'play-land',`hero:${seat}`,to,[{...abilityArt(entry.id),id:entry.id,key:entry.key}]);
-    delete context.stagedPlay;
+    if (!triggerContext) landPlayedCard(state,context);
   }
 }
 function useRelicLoss(state,index,offset) {
@@ -1875,7 +1878,7 @@ function previewPush(state,target,count,source) {
 }
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
   finishIfNeeded,pushEnemy,canPushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
-  commitPlay,landPlayedCards,effectChoiceCard,arcaneBrilliance,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
+  commitPlay,landPlayedCard,landPlayedCards,effectChoiceCard,arcaneBrilliance,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});
 
 function openMap(state) {

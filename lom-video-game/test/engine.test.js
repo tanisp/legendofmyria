@@ -2608,6 +2608,24 @@ test('played cards remain staged through choices and land once in their actual d
   assert.ok(!curse.combat.motionEvents.some(event=>event.id>landed[0].id&&event.mode==='move'&&event.to==='loss:0'));
 });
 
+test('Manaflow lands in In-Play before its own trigger and draw',()=>{
+  const run=encounterFixture('thetwins','BGL2');
+  const actor=run.combat.heroes[0];
+  const key=run.nextKey++;
+  actor.hand=[{id:'SS05',key}];
+  actor.draw=[{id:'strike',key:run.nextKey++},{id:'defend',key:run.nextKey++}];
+  const played=dispatch(run,{type:'play',hero:0,key,target:null});
+  const events=played.combat.motionEvents.filter(event=>event.id>run.combat.motionSerial);
+  const land=events.filter(event=>event.mode==='play-land'&&event.art[0]?.key===key);
+  assert.equal(land.length,1);
+  assert.equal(land[0].to,`played:0:${key}`);
+  const trigger=events.find(event=>event.mode==='card-trigger'&&event.from===land[0].to);
+  const draws=events.filter(event=>event.mode==='deal'&&event.from==='draw:0');
+  assert.equal(draws.length,2);
+  assert.ok(land[0].id<trigger.id&&draws.every(event=>trigger.id<event.id));
+  assert.deepEqual(played.combat.heroes[0].hand.map(card=>card.id).sort(),['defend','strike']);
+});
+
 test('Second Wind waits on the stack while Charged Thread pays for it',()=>{
   for (const reserve of [false,true]) {
     const run=encounterFixture('thetwins','BGL2');
