@@ -5,13 +5,13 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.47';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.48';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v23.45';
 import { replayView } from './replay-view.js?v=v23.9';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.40';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.48';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.47';
 import { debugPile } from './debug-rules.js?v=v18';
@@ -112,7 +112,7 @@ const spectating = () => inRoom()&&spectatedHero!==null;
 const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'openSettingsKey',log:'logKey',deck:'decksKey'};
 const defaultKeys = {
   proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H',
-  mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',playCardKey:'F'
+  mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',playCardKey:'F',activateEnergyKey:'E'
 };
 const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$/.test(key)||
   name==='pingKey'&&key==='Tab'||name==='openSettingsKey'&&key==='Escape');
@@ -2627,7 +2627,8 @@ function battlefield() {
             }).join('')}
             ${readOnly?`<span class="energy-count" data-motion-slot="energy-meter:${handIndex}" role="img" aria-label="${energyLabel}">${energyMeter}</span>`:button(energyMeter,'activate-energy',{
               css:'energy-count',motionSlot:`energy-meter:${handIndex}`,label:`Activate ready Energy without activation effects. ${energyLabel}`,
-              nativeTitle:`${energyLabel}. Click to activate all ready Energy without activation effects.`,disabled:batchDisabled
+              nativeTitle:`${energyLabel}. Activate all ready Energy without activation effects (${settings.activateEnergyKey}).`,
+              keyshortcuts:settings.activateEnergyKey,disabled:batchDisabled
             })}
           </div>
             ${[...Object.entries(combatPiles),['played',{label:'In-Play'}]].map(([id,pile])=>{
@@ -3190,7 +3191,7 @@ function dialog() {
         <h3 id="keybind-heading">Keybinds</h3>
         ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Hide Spent'],
           ['mapKey','Open Map'],['referenceKey','Player Reference'],['openSettingsKey','Settings'],['logKey','Adventure Log'],['decksKey','Decks'],
-          ['playCardKey','Play Focused Card']].map(([name,label])=>`<div class="setting"><span>${label}</span>
+          ['playCardKey','Play Focused Card'],['activateEnergyKey','Activate All Energy']].map(([name,label])=>`<div class="setting"><span>${label}</span>
           <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
             'rebind-key',{value:name,label:`Change ${label} keybind`})}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
@@ -6780,6 +6781,13 @@ document.addEventListener('keydown',event=>{
     return;
   }
   if (!state.combat || combatActionsBlocked()) return;
+  if (key===settings.activateEnergyKey.toLowerCase()) {
+    const energy=root.querySelector('[data-act="activate-energy"]:not(:disabled)');
+    if (!energy) return;
+    event.preventDefault();
+    if (!event.repeat) energy.click();
+    return;
+  }
   const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-activate]');
   const playing = key===settings.playCardKey.toLowerCase() && control?.classList.contains('hand-card');
   const activating = key==='a' && control?.hasAttribute('data-drag-activate');

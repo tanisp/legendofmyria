@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.48', kind:'minor', tags:['ux'], notes:[
+    'Press E to activate all ready Energy without activation effects. Change the shortcut in Settings under Keybinds.'
+  ]},
   {version:'Beta v23.47', kind:'minor', tags:['bugfix','visual'], notes:[
     'Pathfinder’s updated trap artwork now bypasses cached card faces, including when you resume a saved adventure.'
   ]},
