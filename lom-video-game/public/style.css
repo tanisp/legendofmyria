@@ -839,7 +839,11 @@ dialog::backdrop { background:#080a10b3; }
   position:fixed; margin:0; inset:auto; padding:0; border:0; background:transparent;
   max-width:none; max-height:none; overflow:visible; pointer-events:none;
 }
-.map-hover-hex::backdrop { background:#0b0d1266; pointer-events:none; }
+.map-hover-hex::backdrop {
+  background:#0b0d1266; pointer-events:none;
+  transition:background-color calc(95ms * var(--motion-scale,1)) ease-out;
+}
+.map-hover-hex.map-preview-closing::backdrop { background:transparent; }
 .map-travel-confirm { position:absolute; top:50%; translate:0 -50%; z-index:2; min-height:42px; pointer-events:auto; justify-content:center; }
 .map-hover-art { position:relative; width:100%; height:100%; }
 .map-hover-art > img { width:100%; height:100%; object-fit:contain; }
@@ -2164,11 +2168,16 @@ html.no-motion .shared-cursor { transition:none; }
 .motion-token-mark > i {
   inset:16%; border:2px dashed #fff0ca; border-radius:50%; box-shadow:0 0 10px #471f00,inset 0 0 10px #ffe4a558;
 }
+.motion-token-bleed::before {
+  content:""; position:absolute; inset:1%; border-radius:10%;
+  background:radial-gradient(ellipse at 50% 64%,#a5080890,transparent 76%);
+  box-shadow:inset 0 0 20px #971111a0;
+}
 .motion-token-bleed > i {
   top:calc(25% + mod(var(--shape), 2) * 18%); left:calc(17% + var(--shape) * 15%);
   width:clamp(4px,1.15vw,12px); aspect-ratio:2/3;
-  border-radius:65% 45% 68% 47%; background:linear-gradient(135deg,#f66568,#8b051d 72%);
-  box-shadow:0 1px 7px #530017;
+  border-radius:65% 45% 68% 47%; background:linear-gradient(135deg,#ff4949,#850606 72%);
+  box-shadow:0 1px 7px #590606;
 }
 .motion-token-block > i, .motion-token-vulnerable > i {
   inset:29% 26% 30%; filter:drop-shadow(0 0 7px #abd9ff);
@@ -2215,6 +2224,12 @@ html.no-motion .shared-cursor { transition:none; }
   position:absolute; z-index:1; opacity:0; border:2px solid #ff6f67; border-radius:7px;
   background:#ff2a324d; box-shadow:inset 0 0 24px #fe383e,0 0 14px #fb2f3eaa;
 }
+
+.motion-enemy-hit {
+  position:absolute; z-index:1; opacity:0; border-radius:var(--card-radius);
+  background:#ff171778; box-shadow:inset 0 0 22px #ff1616b3,0 0 11px #fd242480;
+}
+.motion-enemy-hit.motion-location-hit { clip-path:polygon(0 0,100% 0,100% 50%,50% 100%,0 50%); }
 
 /* The hand row sizes the button, but only the rendered artwork receives pointer input. */
 .battlefield .card-stack > .art-button { pointer-events:none; }
@@ -2378,7 +2393,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   pointer-events:none; container-type:inline-size; overflow:visible; max-width:none; max-height:none;
   border-radius:var(--card-radius);
 }
-.hover-card-art { position:relative; width:100%; height:100%; border-radius:inherit; filter:drop-shadow(0 .3rem .55rem #000a); }
+.hover-card-art { position:relative; width:100%; height:100%; border-radius:inherit; box-shadow:0 .3rem .55rem #000a; }
 .hover-card-slot { opacity:0 !important; }
 .hover-card-art img { display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit; }
 .enemy-preview {
@@ -2708,4 +2723,15 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .motion-victory-curtain { position:absolute; inset:0; background:#15121b; }
 .motion-victory-board { padding:0; display:block; box-shadow:0 18px 36px #000b; }
 .motion-victory-hidden { visibility:hidden; }
-.hover-card-face[data-reward-highlight] .hover-card-art { filter:none; }
+.hover-card-art.hover-location,.hover-card-face[data-reward-highlight] .hover-card-art { box-shadow:none; }
+
+.activation-card-flight {
+  position:fixed; z-index:49; pointer-events:none; object-fit:contain; border-radius:var(--card-radius);
+  box-shadow:0 2px 8px #0008;
+}
+.motion-hand-mark {
+  position:absolute; translate:-50% -50%; z-index:3; opacity:0; width:1.35em; aspect-ratio:1;
+  display:grid; place-items:center; border:2px solid currentColor; border-radius:16%; font:900 var(--hand-mark-size)/1 var(--sans);
+}
+.motion-hand-lost { color:#ff6b60; background:#4c1012e8; box-shadow:0 0 14px #e7393660; }
+.motion-hand-discarded { color:#e0e3e7; background:#34383ee8; box-shadow:0 0 12px #b6c1d459; }

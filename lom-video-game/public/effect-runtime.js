@@ -283,6 +283,8 @@ export function createEffects(api) {
     const target=enemyFor(state,context), more=steps=>prepend(state,id,steps);
     const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count);
     const handAction=zone=>zone==='loss'?'Lose Ability':zone==='top'?'Topdeck':'Discard';
+    const moveHand=(zone,entries)=>combatMotion(state,zone==='loss'||zone==='discard'?'hand-to-pile':'move',
+      'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),key:entry.key})),context.hero);
     const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
     const prompt=(label,choices,source)=>option(state,id,label,choices,source);
     const chooseTarget=(label,choices,source)=>{
@@ -442,7 +444,7 @@ export function createEffects(api) {
           const moved = actor.hand.splice(0);
           actor[a].push(...moved);
           measure(handAction(a),moved.length);
-          combatMotion(state,'stack','hand:'+context.hero,a+':'+context.hero,moved.slice(0,3).map(card=>abilityArt(card.id)),context.hero);
+          moveHand(a,moved);
           visual(state, `${heroes[hero.id].name} ${a==='loss'?'lost':'discarded'} ${moved.length} cards`, moved.map(card=>abilityArt(card.id)));
           break;
         }
@@ -477,7 +479,7 @@ export function createEffects(api) {
         } else {
           const zone=a==='top'?'draw':a;
           actor[zone].push(entry);
-          combatMotion(state,'move','hand:'+context.hero,zone+':'+context.hero,[abilityArt(entry.id)],context.hero);
+          moveHand(zone,[entry]);
         }
         break;
       }
@@ -522,7 +524,7 @@ export function createEffects(api) {
         const discarded=actor.hand.filter(e=>context.drawn?.includes(e.key)&&available(e,a));
         for(const entry of discarded) {
           actor.discard.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
-          combatMotion(state,'move','hand:'+context.hero,'discard:'+context.hero,[abilityArt(entry.id)],context.hero);
+          moveHand('discard',[entry]);
         }
         if(discarded.length) measure('Discard',discarded.length);
         break;
@@ -540,7 +542,7 @@ export function createEffects(api) {
         if(curses.length) gain(context.hero,'power',1);
         for(const entry of curses) actor.loss.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
         if(curses.length) measure('Lose Ability',curses.length);
-        if(curses.length) combatMotion(state,'stack','hand:'+context.hero,'loss:'+context.hero,[abilityArt('curse')]);
+        if(curses.length) moveHand('loss',curses);
         break;
       }
       case 'play-energy': playEnergy(state,context.hero,a??1);break;
@@ -775,6 +777,7 @@ export function createEffects(api) {
       case 'finish':
         if(!checkDeaths()) api.compact(state);
         break;
+      // Older saves may still include this trailing step.
       case 'exhaust-ability': {
         const entry=actor.played.find(card=>card.key===context.key);
         if (entry) entry.ready=false;

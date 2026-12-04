@@ -25,7 +25,7 @@ export function captureCombatAnchors(events) {
   const ids = new Set(events.flatMap(event=>[event.from,event.to,event.art[0]?.impact?.rank,event.art[0]?.recipient,
     ...(event.art[0]?.anchors??[]),
     ...(event.mode==='energy-gain'?['hero:'+event.to.split(':')[1]]:[]),
-    ...(event.mode==='cleanup-hand'?event.art.map(item=>`${event.from}:${item.key}`):[]),
+    ...(['cleanup-hand','hand-to-pile'].includes(event.mode)?event.art.map(item=>`${event.from}:${item.key}`):[]),
     ...(event.art[0]?.results??[]).map(result=>result.anchor)]).filter(Boolean));
   for (const id of ids) {
     const [zone, seat] = id.split(':');
@@ -73,7 +73,8 @@ export function captureCombatAnchors(events) {
       const box=artBox.width&&artBox.height?artBox:element.getBoundingClientRect();
       if (box.width && box.height && box.right>0 && box.left<innerWidth && box.bottom>0 && box.top<innerHeight) {
         const exact=element===precise||zone==='intention';
-        positions.set(id,{point:clampedPoint(box.left+box.width/2,box.top+box.height/2),box,element:exact?element:null,anchor:element});
+        const face=zone==='target'?element.querySelector('.enemy-face,.board-location > button')?.getBoundingClientRect():null;
+        positions.set(id,{point:clampedPoint(box.left+box.width/2,box.top+box.height/2),box,face,element:exact?element:null,anchor:element});
         break;
       }
     }
@@ -303,7 +304,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       focus:'brightness(1.22) drop-shadow(0 0 9px #ff433f) drop-shadow(0 0 4px #ff542e)',
       mana:'brightness(1.16) drop-shadow(0 0 9px #599bff) drop-shadow(0 0 4px #1574ff)',
       poison:'grayscale(.92) sepia(1) saturate(3.9) hue-rotate(68deg) brightness(.77) contrast(1.23)',
-      bleed:'grayscale(.9) sepia(1) saturate(5) hue-rotate(315deg)',
+      bleed:'grayscale(1) contrast(1.12)',
       curse:'grayscale(.8) sepia(1) saturate(3.5) hue-rotate(220deg) drop-shadow(0 0 6px #8b48c5)',
       heal:'brightness(1.20) drop-shadow(0 0 8px #47ee94) drop-shadow(0 0 3px #b0fccc)',
       ward:'drop-shadow(0 0 8px #acdefd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
@@ -359,8 +360,21 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     return animation;
   }
 
-  function damageImpact(anchor,piece,{amount,duration,delay,statuses}) {
+  function damageImpact(anchor,piece,{amount,duration,delay,statuses,attack}) {
     shake(piece,{amount,duration,delay},5);
+    if (attack&&anchor.startsWith('target:')) {
+      const position=after.get(anchor)??before.get(anchor);
+      const box=position?.face?.width?position.face:position?.box;
+      if (box) {
+        const flash=document.createElement('span');
+        flash.className='motion-enemy-hit';
+        Object.assign(flash.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+        if (anchor==='target:location') flash.classList.add('motion-location-hit');
+        layer.append(flash);
+        animateBoard(flash,[{opacity:0},{opacity:1,offset:.14},{opacity:.48,offset:.40},{opacity:0}],
+          {duration:Math.min(250,duration),delay,fill:'both',easing:'ease-out'},()=>flash.remove());
+      }
+    }
     // Give simultaneous status effects distinct beats within the same damage animation.
     const step=statuses.length>1?duration*.28:0;
     statuses.forEach((status,index)=>tokenReaction(anchor,status,delay+index*step,duration-step,piece));
@@ -493,6 +507,17 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const done=()=>{sprite.remove();onEnd?.();};
     animation.finished.then(done,done);
     return sprite;
+  }
+
+  function markHandCard(kind,origin,position,delay,duration) {
+    const stamp=document.createElement('span');
+    stamp.className=`motion-hand-mark motion-hand-${kind}`;
+    stamp.textContent=kind==='lost'?'×':'↓';
+    Object.assign(stamp.style,{left:origin[0]+'px',top:origin[1]+'px',
+      '--hand-mark-size':`${Math.min(90,(position?.box.width??100)*.54)}px`});
+    layer.append(stamp);
+    animateBoard(stamp,[{opacity:0,scale:'.62'},{opacity:1,scale:'1.05',offset:.22},{opacity:1,offset:.75},
+      {opacity:0,scale:'.96'}],{duration,delay,fill:'both',easing:'ease-out'},()=>stamp.remove());
   }
 
   function spotlightDim(wait,arrival,release,duration) {
@@ -851,7 +876,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (healing) tokenReaction(from,'heal',hitDelay,duration);
       else if (damage>0) {
         const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
-        const impact={amount:damage,duration,delay:hitDelay,statuses};
+        const impact={amount:damage,duration,delay:hitDelay,statuses,attack:change.hit};
         if (piece&&!defeatedAnchors.has(from)) damageImpact(from,piece,impact);
         else if (start) {
           if (!defeatedImpacts.has(from)) defeatedImpacts.set(from,[]);
@@ -892,32 +917,33 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       layer.append(focus);
       enemyFocus={element:focus,from,action,start:delay,length:260};
       delay+=140;
-    } else if (mode==='cleanup-hand') {
-      const duration=390, stagger=40;
-      const visible=art.flatMap(item=>{
-        const position=before.get(`${from}:${item.key}`);
-        return position?.element?[{item,position}]:[];
-      });
-      const cards=visible.length?visible:[{item:art[0]??cardBack,position:start}];
+    } else if (mode==='cleanup-hand'||mode==='hand-to-pile') {
+      const duration=390, marked=190;
+      const cards=art.length?art:[cardBack];
+      const stagger=Math.min(40,180/cards.length);
       const held=[...(heldStrips?.querySelectorAll(`[data-held-slot^="${CSS.escape(from)}:"]`)??[])];
       const cleanupAt=new Map();
-      cards.forEach(({item,position},index)=>{
+      cards.forEach((item,index)=>{
         const at=delay+index*stagger;
+        const exact=before.get(`${from}:${item.key}`)??after.get(`${from}:${item.key}`);
+        const position=exact?.element?exact:null;
         const origin=position?.point??a;
         cleanupAt.set(`${from}:${item.key}`,at);
-        animate(item,[frame(origin,'scale(1)',1,0),frame(b,'scale(.25)',0,1)],duration,at,'cleanup-card',
-          position?.element?position.box.width:undefined,null,position?.element?position.box.height:undefined);
+        animate(item,[frame(origin,'scale(1)',1,0),frame(origin,'scale(1)',1,marked/(marked+duration)),
+          frame(b,'scale(.25)',0,1)],marked+duration,at,'cleanup-card',
+          position?.box.width,null,position?.box.height);
+        markHandCard(to.startsWith('loss:')?'lost':'discarded',origin,position,at,marked+30);
       });
       for (const card of held) {
         const at=cleanupAt.get(card.dataset.heldSlot)??delay;
         animateBoard(card,[{opacity:0},{opacity:0}],{duration:1,delay:at},()=>card.remove());
       }
-      const arrival=delay+(cards.length-1)*stagger+duration;
-      highlightPile(to,delay+duration,arrival+pileGlowTail);
+      const arrival=delay+(cards.length-1)*stagger+marked+duration;
+      highlightPile(to,delay+marked+duration,arrival+pileGlowTail);
       delay=arrival;
     } else if (mode==='deal'||mode==='reward-deal') {
       const destination=end?.element;
-      const duration=mode==='reward-deal'?480:300;
+      const duration=mode==='reward-deal'?240:300;
       const intention=to?.startsWith('intention:');
       if (intention) intentionStages.set(to,now+motionTime(delay+300));
       else if (destination) {
@@ -942,7 +968,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         frame(arc,'scale(.75)',1,.47),frame(b,'scale(1)',1,1)],duration,delay,'placement',width,finish);
       highlightPile(from,delay,delay+duration);
       highlightPile(to,delay+duration,delay+duration+pileGlowTail);
-      delay+=mode==='reward-deal'?50:65;
+      delay+=mode==='reward-deal'?25:65;
     } else if (mode==='check'||mode==='curse') {
       const {verdict,results=[]}=art[0]??{};
       const flip=mode==='check'&&Boolean(art[0]?.image);
@@ -1025,9 +1051,20 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           wait.finished.then(()=>hold.remove(),()=>hold.remove());
         }
       }
-      animate(art[0],[frame(a,'scale(1)',0,0),frame(a,'scale(1)',1,.06),frame(b,'scale(1.08)',1,.86),
-        frame(b,'scale(.8)',0,1)],365,delay,'strike',start?.box.width);
-      delay+=365;
+      const arrivals=art[0].anchors?.map(key=>after.get(key)??before.get(key)).filter(Boolean)??[];
+      if (arrivals.length) {
+        const changeAt=135,duration=365;
+        const joint=a.map((coordinate,index)=>coordinate+(b[index]-coordinate)*.33);
+        animate(art[0],[frame(a,'scale(1)',1,0),frame(joint,'rotateY(80deg) scale(.68)',.92,.80),
+          frame(joint,'rotateY(90deg) scale(.56)',0,1)],changeAt,delay,'strike',start?.box.width);
+        for (const hit of arrivals) attackProjectile(joint,hit.point,false,delay+changeAt-22,duration-changeAt+22);
+        projectileImpact={at:delay+duration,targets:new Set(art[0].anchors),breath:false};
+        delay+=duration;
+      } else {
+        animate(art[0],[frame(a,'scale(1)',0,0),frame(a,'scale(1)',1,.06),frame(b,'scale(1.08)',1,.86),
+          frame(b,'scale(.8)',0,1)],365,delay,'strike',start?.box.width);
+        delay+=365;
+      }
     } else {
       const icons=mode==='gain'||mode==='spend';
       const items=art.length?art:[back];

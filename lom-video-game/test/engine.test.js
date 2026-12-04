@@ -1732,8 +1732,10 @@ test('activation-only targets are deferred and on-play targets still apply', () 
   assert.equal(foe().tokens.blind??0,0);
   state.combat.enemies[1].tokens.poison=2;
   state = activate('CW01');
-  assert.equal(played().ready,true);
+  assert.equal(played().ready,false);
   assert.equal(state.combat.prompt.label,'Creeping Darkness');
+  const canceled=dispatch(state,{type:'cancel-card'});
+  assert.equal(canceled.combat.heroes[0].played.find(card=>card.id==='CW01').ready,true);
   assert.deepEqual(state.combat.prompt.choices.map(([label])=>label),['Apply Blind','Copy adjacent tokens']);
   const copyMode = dispatch(state,{type:'choose-effect',option:1});
   assert.equal(copyMode.combat.prompt.label,'Choose an enemy');
@@ -2177,6 +2179,7 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   const strike=after(end).find(event=>event.mode==='attack'&&event.to==='rank:0');
   assert.equal(strike?.from,`intention:${state.combat.enemies[0].id}:0`);
   assert.equal(strike.art[0].image,'/assets/intention/Front');
+  assert.deepEqual(strike.art[0].anchors,['hero:0']);
   const hit=after(end).find(event=>event.mode==='hp'&&event.from==='hero:0'&&event.art[0].impact?.id===strike.from);
   const block=after(end).find(event=>event.mode==='battle-token-update'&&event.art[0].before.block===1);
   assert.ok(block&&hit&&strike.id<block.id&&block.id<hit.id);
@@ -2568,6 +2571,26 @@ test('the hit check reveal shows the actual result after Blind and Stealth',()=>
   area.main=[{id:'TC04',hit:'Hit'}];
   const result=play(area,'PF18',{target:null});
   assert.equal(result.combat.motionEvents.findLast(event=>event.mode==='check').art[0].verdict,'mixed');
+});
+
+test('conditional token previews calculate exact Hit and Crit odds',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const foe=state.combat.enemies[0];
+  foe.hp=foe.max=30;
+  foe.tokens={stealth:1};
+  actor.tokens={};
+  actor.infiniteEnergy=true;
+  state.party[0].rank=2;
+  foe.slot=2;
+  const key=state.nextKey++;
+  actor.hand=[{id:'TC16',key}];
+  const token=(x=1)=>forecastCard(state,{type:'play',hero:0,key,target:foe.id,...(x===null?{}:{x})}).changes
+    .find(change=>change.target).tokens.find(({id})=>id==='bleed');
+  assert.equal(token().chance,.5);
+  actor.tokens.blind=1;
+  assert.equal(token().chance,.16);
+  assert.equal(token(null).chance,.16);
 });
 
 test('attack motion distinguishes Stealth dodges, full blocks, and damage through defenses',()=>{

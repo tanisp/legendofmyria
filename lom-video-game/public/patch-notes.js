@@ -16,6 +16,17 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.17', kind:'minor', tags:['visual'], notes:[
+    'Map hexes shrink back into place when the pointer leaves, with a quick fade for their preview cards.',
+    'Rewards cards deal at their previous speed again.',
+    'Combat card previews animate smoothly before laying out their help boxes.',
+    'Bleed uses blood-red effects and enemies flash red when an attack damages them.',
+    'Sideways cards keep their stack order while moving.',
+    'In-Play cards turn when activated and turn back if their activation is canceled.',
+    'Hand cards show a red X for Loss or a gray down arrow for Discard before moving to their piles.',
+    'Intention cards turn into swords as they fly toward the heroes they target.',
+    'Combat previews show exact hit-check odds for conditional effects.'
+  ]},
   {version:'Beta v23.16', kind:'minor', tags:['visual'], notes:[
     'Rewards cards keep their artwork brightness on hover and in the enlarged preview.'
   ]},

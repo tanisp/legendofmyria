@@ -172,7 +172,7 @@ async function readBody(request,limit=16384) {
   return parsed;
 }
 
-function project(run,seat,developer,plan) {
+function project(run,seat,developer,plan,queue) {
   if (!run) return null;
   const {replay,...gameplay}=run;
   const view=structuredClone(gameplay);
@@ -224,6 +224,9 @@ function project(run,seat,developer,plan) {
       battle.waitingSource=battle.prompt.source;
       battle.prompt=null;
     }
+    const turning=new Set((queue??[]).filter(job=>job.seat===seat&&job.input.type==='enhancement').map(job=>job.input.key));
+    if (plan?.input.type==='enhancement'&&sameStage(run,plan.stage)) turning.add(plan.input.key);
+    for (const entry of battle.heroes[seat].played) if (turning.has(entry.key)) entry.ready=false;
     const context=battle.prompt?.context;
     battle.contexts=context?{[context]:battle.contexts[context]}:{};
     delete battle.queue;
@@ -516,7 +519,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?
             (owner===user?login.name:username??player.name):owner;
           return {...visible,user:playerName(player),accountName,confirmed:lobbySeatReady(room,player)};
-        }),run:project(room.run,seat,developer,currentSelection(room,seat))
+        }),run:project(room.run,seat,developer,currentSelection(room,seat),room.actionQueue)
       }
     };
   }

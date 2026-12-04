@@ -1195,7 +1195,8 @@ function attack(state,attacker,from,targets,base,flags={}) {
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
     visual(state, `Hit check · ${check.hit}`, [abilityArt(check.id)]);
   }
-  if (impact) combatMotion(state,'attack',impact.id,impact.rank,[intention]);
+  if (impact) combatMotion(state,'attack',impact.id,impact.rank,[
+    {...intention,anchors:targets.map(({index})=>'hero:'+index)}]);
   else {
     const breath=attacker.id==='location'&&state.node.location==='CRL3';
     const anchors=targets.flatMap(({target,index})=>breath&&index!==undefined?[]:
@@ -1680,12 +1681,13 @@ function useRelicLoss(state,index,offset) {
 function activateAbility(state,index,key) {
   const actor=state.combat.heroes[index], entry=actor.played.find(card=>card.key===key);
   require(entry?.ready&&!entry.done&&abilitiesOnActivate[entry.id],'This ability cannot be activated.');
+  entry.ready=false;
   recordUse(state,'cards',entry.id,index,'activated');
   recordActionValue(state,'Activate Ability',1,index);
   visual(state, `${cards[entry.id].name} activated`, [abilityArt(entry.id)]);
   const {type}=cards[entry.id], steps=abilitiesOnActivate[entry.id];
   const spend=type==='Sustain' ? [['spend-sustain']] : [];
-  effects.start(state,{hero:index,key,card:entry.id},[...steps,['exhaust-ability'],...spend,['finish']]);
+  effects.start(state,{hero:index,key,card:entry.id},[...steps,...spend,['finish']]);
 }
 const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});
 function previewPush(state,target,count,source) {
@@ -1911,6 +1913,9 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         possiblePushes:forecast.possiblePushes.get(actor)??[]
       };
     });
+    const oddsByCost=predicate=>costs.map(x=>Number(results.reduce((sum,result)=>
+      sum+(result.x===x&&predicate(result)?result.weight:0),0).toFixed(10)));
+    const oneChance=values=>values.every(value=>value===values[0])?values[0]:undefined;
     const tokenIds=new Set(results.flatMap(({actor,optional})=>[...Object.keys(actor.tokens),...Object.keys(optional??{})]).concat(Object.keys(before.tokens),'focus','mana'));
     const tokens=[...tokenIds].flatMap(id=>{
       const count=actor=>actor[id]??actor.tokens[id]??0;
@@ -1920,8 +1925,13 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
       });
       const amounts=[Math.min(...deltas),Math.max(...deltas)];
       if (amounts[0]===amounts[1]) return amounts[0]?[{id,amount:amounts[0]}]:[];
-      if (maxX) return [{id,minAmount:amounts[0],amount:amounts[1]}];
-      return amounts.filter(amount=>amount!==0).map(amount=>({id,amount,conditional:true}));
+      if (maxX) {
+        // X is chosen. Only compare odds across payments that can produce the effect.
+        const chance=oneChance(oddsByCost(({actor})=>count(actor)!==count(before)).filter(odds=>odds>0));
+        return [{id,minAmount:amounts[0],amount:amounts[1],...(chance<1?{chance}:{})}];
+      }
+      return amounts.filter(amount=>amount!==0).map(amount=>({id,amount,conditional:true,
+        chance:oneChance(oddsByCost(({actor})=>count(actor)-count(before)===amount))}));
     });
     const attacks=results.some(result=>result.hit!==undefined);
     const damage=attacks||results.some(result=>result.damage!==undefined)
@@ -1944,9 +1954,12 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     }
     const defeated=results.every(result=>result.defeated);
     const mayDefeat=!defeated&&results.some(result=>result.defeated);
+    const defeatChance=mayDefeat?oneChance(oddsByCost(result=>result.defeated)):undefined;
     const transformed=results.find(result=>result.transformed)?.transformed;
+    const transformChance=transformed?oneChance(oddsByCost(result=>result.transformed===transformed)):undefined;
     if (damage!==undefined||healing||tokens.length||defeated||mayDefeat||transformed||push||pushMoves.length) {
       changes.push({id,name,damage,minDamage,chance,healing,tokens,defeated,mayDefeat,target,transformed,push,
+        ...(defeatChance===undefined?{}:{defeatChance}),...(transformChance===undefined||transformChance===1?{}:{transformChance}),
         ...(pushMoves.length?{pushMoves}:{})});
     }
   }

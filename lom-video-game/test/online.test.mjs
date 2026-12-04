@@ -254,13 +254,14 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const initial=(await host(path)).room;
     const preselection=(await submit(host,initial.revision,{type:'enhancement',key:enhancement.key})).room;
     assert.ok(preselection.run.combat.planId);
-    assert.equal(preselection.run.combat.heroes[0].played.find(card=>card.key===enhancement.key).ready,true);
+    assert.equal(preselection.run.combat.heroes[0].played.find(card=>card.key===enhancement.key).ready,false);
     const observing=(await guest(path)).room;
     assert.equal(observing.run.combat.planId,undefined);
     assert.equal(observing.stack.active,null);
     assert.equal(observing.resolvingEffect,null);
-    await submit(host,preselection.revision,{type:'cancel-card',plan:preselection.run.combat.planId},
-      {...turn,revision:preselection.run.revision});
+    const canceledActivation=(await submit(host,preselection.revision,{type:'cancel-card',plan:preselection.run.combat.planId},
+      {...turn,revision:preselection.run.revision})).room;
+    assert.equal(canceledActivation.run.combat.heroes[0].played.find(card=>card.key===enhancement.key).ready,true);
     let prepared=(await submit(host,initial.revision,{type:'enhancement',key:enhancement.key})).room;
     for (let step=0;prepared.run.combat.planId;step++) {
       assert.ok(step<3,'Preselection finishes in a bounded number of choices');
