@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.84', kind:'minor', tags:['rules','ux'], notes:[
+    'If the first play defeats its target, choose another enemy in range for the Arcane Brilliance copy.'
+  ]},
   {version:'Beta v23.83', kind:'minor', tags:['bugfix','rules'], notes:[
     'Arcane Brilliance resolves the original play and its copy in order, with separate Main Deck checks when required.',
     'Hit-check spotlights show one result for the card drawn, with individual target results when an attack is mixed.'

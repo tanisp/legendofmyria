@@ -839,6 +839,20 @@ export function createEffects(api) {
       case 'focus-staged-card':
         combatMotion(state,'play-focus',null,`hero:${context.hero}`,[{key:context.stagedTrigger.key}]);
         break;
+      case 'resolve-brilliance-copy': {
+        const steps=programs[context.card]??[];
+        if (target?.kind&&target.hp===0) {
+          const alternatives=targetsInRange(state,cards[context.card].range).filter(foe=>foe.kind);
+          if (alternatives.length) {
+            prompt('Choose an enemy',alternatives.map(foe=>[
+              namedTarget(foe),['set','target',foe.id],...steps
+            ]),`${cards.SS01.name} · ${cards[context.card].name}`);
+            break;
+          }
+        }
+        more(steps);
+        break;
+      }
       case 'trigger-card': {
         const energy=context.heroic||context.relic;
         const source=energy
@@ -894,7 +908,7 @@ export function createEffects(api) {
           // Replay the copy after the first card and its effects finish, using a fresh effect context.
           start(state,{hero,card,key,target,x,cost,choiceCard:brilliance.id,choiceCardKey:brilliance.key,
             stagedTrigger:copy,repeatedPlay:true},
-            [['trigger-card'],['focus-staged-card'],...(programs[card]??[]),['after-play'],['finish']]);
+            [['trigger-card'],['focus-staged-card'],['resolve-brilliance-copy'],['after-play'],['finish']]);
         }
         break;
       }

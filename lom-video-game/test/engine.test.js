@@ -2897,6 +2897,41 @@ test('Arcane Brilliance checks each attack against the Stealth that remains',()=
   }
 });
 
+test('Arcane Brilliance asks for a new enemy after the original target dies',()=>{
+  for (const location of ['BGL2','MAL2']) {
+    const run=encounterFixture('thetwins',location);
+    const actor=run.combat.heroes[0];
+    actor.played.push({id:'SS01',key:run.nextKey++,ready:true});
+    actor.tokens={};
+    const [first,survivor]=run.combat.enemies;
+    first.slot=0;
+    first.hp=1;
+    first.tokens={};
+    survivor.slot=4;
+    survivor.hp=survivor.max=30;
+    survivor.tokens={stealth:1};
+    run.main=[{id:'TC04',hit:'Crit'}];
+    run.mainDiscard=[];
+    const pending=play(run,'strike',{target:first.id});
+    assert.equal(pending.combat.enemies[0].hp,0);
+    assert.equal(pending.combat.enemies[1].hp,30);
+    assert.equal(pending.main.length,1);
+    if (location==='MAL2') {
+      assert.equal(pending.combat.prompt,null);
+      continue;
+    }
+    const {prompt}=pending.combat;
+    assert.equal(prompt.source,'Arcane Brilliance · Strike');
+    assert.deepEqual(prompt.choices.map(([,step])=>step),[['set','target',survivor.id]]);
+    assert.match(enemyPromptLabel(pending),/^Choose an enemy to/);
+    assert.equal(resolvingCards(pending.combat).filter(card=>card.active)[0].name,'Strike');
+    const resolved=dispatch(pending,{type:'choose-effect',option:0});
+    assert.equal(resolved.combat.enemies[1].hp,29);
+    assert.deepEqual(resolved.mainDiscard.map(card=>card.hit),['Crit']);
+    assert.equal(resolved.combat.prompt,null);
+  }
+});
+
 test('condition highlights use the current fight and count Take Cover as a Tactical card on play',()=>{
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];
