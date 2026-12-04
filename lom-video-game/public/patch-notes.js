@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.24', kind:'minor', tags:['stats'], notes:[
+    'Biggest Hit and area attack totals include full damage and show the amount that was overkill.'
+  ]},
   {version:'Beta v23.23', kind:'minor', tags:['visual'], notes:[
     'Thrown swords grow 5% for each point of attack above 1.',
     'Lethal attacks show the full hit and can roll HP below zero. The recap tracks overkill separately.',

@@ -23,7 +23,9 @@ const use = value => object(value) && identifier(value.id) &&
   fields(value,['seat','played','replayed','activated','energy','damage','kills','dealt','triggered','lost'],number);
 const source = value => use(value) && identifier(value.type);
 const hit = value => object(value) && number(value.amount) && source(value.source) && identifier(value.target) &&
-  fields(value,['totalDamage','enemiesHit','locationsHit'],number);
+  fields(value,['totalDamage','enemiesHit','locationsHit'],number) &&
+  optional(value.overkillDamage,amount=>number(amount)&&amount>=0&&amount<=value.amount) &&
+  optional(value.totalOverkillDamage,amount=>number(amount)&&amount>=0&&amount<=(value.totalDamage??value.amount));
 const opponent = value => object(value) && fields(value,['seen','defeated','flipped','damageTaken'],number) && optional(value.defeatedBy,counts);
 const fight = value => object(value) && identifier(value.encounter) && identifier(value.location) &&
   ['won','lost','ongoing'].includes(value.result) && number(value.rounds) &&

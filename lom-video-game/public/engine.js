@@ -7,7 +7,7 @@ import { createEffects } from './effect-runtime.js?v=v23.21';
 import { createEnemyRules } from './enemy-rules.js?v=v23.19';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.23';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.24';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.19';
 
@@ -1318,7 +1318,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
       }
     }
     if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits landed');
-    return {target,hit:true,damage:lost};
+    return {target,hit:true,damage:lost,overkill:lost>0?Math.max(0,adjusted-lost):0};
   });
   if (!attacker.kind&&attacker.id!=='location') {
     recordHit(state,results,statsSource);

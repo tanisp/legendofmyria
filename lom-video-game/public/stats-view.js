@@ -471,9 +471,10 @@ function biggestHitMarkup(biggest,{escape,preview}) {
   if (!biggest) return '<p class="stats-note">No biggest hit recorded for this sample.</p>';
   const enemyCount=biggest.enemiesHit??0, locationCount=biggest.locationsHit??0;
   const targets=[enemyCount?`${enemyCount} ${enemyCount===1?'enemy':'enemies'}`:'',locationCount?'1 location':''].filter(Boolean).join(' and ');
+  const overkillLabel=amount=>Number.isFinite(amount)?` (${number(amount)} overkill)`:'';
   return `<div class="recap-highlight">${card.image?preview(card,'stats-thumb'):''}
-    <div><h3>Biggest hit · ${number(biggest.amount)} HP</h3><p>${escape(card.name)} → ${escape(enemies[biggest.target]?.name??locationName(biggest.target))}</p>
-    ${enemyCount+locationCount>1?`<p>${targets} hit · ${number(biggest.totalDamage)} total damage</p>`:''}</div></div>`;
+    <div><h3>Biggest hit · ${number(biggest.amount)} damage${overkillLabel(biggest.overkillDamage)}</h3><p>${escape(card.name)} → ${escape(enemies[biggest.target]?.name??locationName(biggest.target))}</p>
+    ${enemyCount+locationCount>1?`<p>${targets} hit · ${number(biggest.totalDamage)} total damage${overkillLabel(biggest.totalOverkillDamage)}</p>`:''}</div></div>`;
 }
 
 function actionStats(fights,options) {

@@ -188,8 +188,8 @@ test('a multi-target hit records its total, target count, token bonus and Locati
   const recap=summarizeRun(run,'offline','abandoned');
   assert.equal(validOfflineRecap(recap),true);
   const fight=recap.detail.fights[0];
-  assert.deepEqual(fight.biggestHit,{amount:6,source:{type:'cards',id:'TC17',seat:0},target:first.kind,
-    totalDamage:18,enemiesHit:2,locationsHit:1});
+  assert.deepEqual(fight.biggestHit,{amount:6,overkillDamage:0,source:{type:'cards',id:'TC17',seat:0},target:first.kind,
+    totalDamage:18,totalOverkillDamage:0,enemiesHit:2,locationsHit:1});
   assert.deepEqual(fight.party[0].biggestHit,fight.biggestHit);
   assert.deepEqual(fight.damageByType,{attack:9,true:0,token:9,attackToken:9,dotToken:0});
   assert.equal(fight.party[0].tokenImpactByType.power.attackdealt,9);
@@ -201,4 +201,45 @@ test('a multi-target hit records its total, target count, token bonus and Locati
     assert.match(markup,/Peak after applying/);
     assert.match(markup,/<h2>Locations<\/h2>/);
   }
+});
+
+test('Biggest Hit ranks by full damage and reports overkill for both the target and the volley',()=>{
+  let run=dispatch(createRun([{id:'lightbringer',mentor:'adept',rank:2}],17),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'ZL01'},{allowDebug:true});
+  const [first,second]=run.combat.enemies;
+  first.slot=0; first.hp=2; first.tokens={blind:1};
+  second.slot=2; second.tokens={};
+  const play=(id,keen=0)=>{
+    const key=run.nextKey++;
+    const actor=run.combat.heroes[0];
+    actor.infiniteEnergy=true;
+    actor.tokens={keen};
+    actor.hand=[{id,key}];
+    const target=id==='strike'?second.id:combatTargets(run,0,describeCard({id}),id)[0];
+    run=dispatch(run,{type:'play',hero:0,key,target});
+  };
+  play('strike',4);
+  assert.equal(run.stats.detail.fights[0].biggestHit.amount,5);
+  play('LB19');
+  const recap=summarizeRun(run,'offline','abandoned');
+  const fight=recap.detail.fights[0];
+  assert.equal(validOfflineRecap(recap),true);
+  assert.equal(fight.biggestHit.amount,6);
+  assert.equal(fight.biggestHit.overkillDamage,4);
+  assert.equal(fight.biggestHit.totalDamage,12);
+  assert.equal(fight.biggestHit.totalOverkillDamage,4);
+  assert.equal(fight.damageDealt,13);
+  assert.deepEqual(fight.party[0].biggestHit,fight.biggestHit);
+  const options={button:label=>label,escape:String,preview:art=>art.name};
+  for (const seat of [null,0]) {
+    const markup=runDetail(recap,options,seat);
+    assert.match(markup,/Biggest hit · 6 damage \(4 overkill\)/);
+    assert.match(markup,/2 enemies and 1 location hit · 12 total damage \(4 overkill\)/);
+  }
+  const legacy=structuredClone(recap);
+  delete legacy.detail.fights[0].biggestHit.overkillDamage;
+  delete legacy.detail.fights[0].biggestHit.totalOverkillDamage;
+  assert.doesNotMatch(runDetail(legacy,options),/damage \(\d+ overkill\)/);
+  legacy.detail.fights[0].biggestHit.totalOverkillDamage='unknown';
+  assert.equal(validOfflineRecap(legacy),false);
 });

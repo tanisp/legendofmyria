@@ -223,10 +223,13 @@ export function recordHit(state,results,source) {
   const current=fight(state);
   if (!current?.actions||!['cards','relics','hero'].includes(source?.type)) return;
   const landed=results.filter(result=>result.hit);
-  const strongest=landed.reduce((best,result)=>result.damage>(best?.damage??0)?result:best,null);
+  const fullDamage=result=>result.damage+(result.overkill??0);
+  const strongest=landed.reduce((best,result)=>fullDamage(result)>(best?fullDamage(best):0)?result:best,null);
   if (!strongest) return;
-  const hit={amount:strongest.damage,source,target:strongest.target.kind??state.node.location,
-    totalDamage:landed.reduce((sum,result)=>sum+result.damage,0),
+  const hit={amount:fullDamage(strongest),overkillDamage:strongest.overkill??0,source,
+    target:strongest.target.kind??state.node.location,
+    totalDamage:landed.reduce((sum,result)=>sum+fullDamage(result),0),
+    totalOverkillDamage:landed.reduce((sum,result)=>sum+(result.overkill??0),0),
     enemiesHit:landed.filter(result=>result.target.kind).length,
     locationsHit:Number(landed.some(result=>result.target.id==='location'))};
   const better=previous=>hit.amount>(previous?.amount??0)||
