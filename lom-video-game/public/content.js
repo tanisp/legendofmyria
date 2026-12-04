@@ -10,9 +10,12 @@ export function heroSlotLabel(slots,slot) {
   return ranks[rank]+(slots[slot+1]===rank?' · Forward':slots[slot-1]===rank?' · Rear':'');
 }
 export const ranges = ['Short', 'Medium', 'Long'];
-export const faceURL = face => '/assets/face/' + face +
+const heartFaces = {288:'front',289:'back'};
+export const faceURL = face => heartFaces[face]?`/art/zenith-heart/${heartFaces[face]}.webp`:'/assets/face/' + face +
   ([319,320].includes(face)?'?v=v22.9':face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
     [321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
+export const enemyTrayURL = face => heartFaces[face]?`/art/zenith-heart/${heartFaces[face]}-tray.webp`:
+  `/assets/enemy-tray/${face}${[276,277].includes(face)?'?v=1.69':[265,266,285,286].includes(face)?'?v=2':''}`;
 export const virtues = {
   Add: 'Gain a card from the Add pile (6 cards revealed to all players).',
   Alter: 'Remove a card. Gain the top card of the Main Deck.',

@@ -1,8 +1,9 @@
-import { enemies } from './content.js?v=v18';
-import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v18';
+import { enemies } from './content.js?v=v23.9';
+import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v23.9';
 import { recordEnemy } from './run-stats.js?v=v23.7';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
+const corruptedHeroes = new Set(['Z06','Z08','Z09','Z14']);
 const hits = {
   BG01:'weak', 'BG01+':'weak', BG07:'blind', 'BG07+':'blind',
   MA05:'weak', 'MA05+':'weak', 'MA07+':'bleed', MA08:'curse', MA09:'bleed', MA10:'bleed',
@@ -50,6 +51,7 @@ export function createEnemyRules(api) {
       const occupied = alive.reduce((sum, foe) => sum + (enemies[foe.kind].large ? 2 : 1),0);
       const width = enemies[kind].large ? 2 : 1;
       if (occupied + width > 6) break;
+      const previousSlots = alive.map(foe=>foe.slot);
       let slot = 0;
       if (location === 'short' || location === 'long') {
         slot = location === 'short' ? 0 : 4;
@@ -61,12 +63,19 @@ export function createEnemyRules(api) {
       else alive.forEach(foe=>{foe.slot += width;});
       if (slot+width>6) break;
       if (!repeatable) battle.summons.splice(supply,1);
+      const anchors=alive.filter((foe,index)=>foe.slot!==previousSlots[index]).map(foe=>'target:'+foe.id);
+      if (anchors.length) combatMotion(state,'summon-shift',null,null,[{anchors}]);
       placeSummonedEnemy(state,kind,slot,hp);
       log(state,`Summoned ${enemies[kind].name}.`);
       visual(state, `Summoned ${enemies[kind].name}`, [enemyArt(kind)],'summon');
       remaining--;
     }
     return count-remaining;
+  }
+  function summonCorruptedHeroes(state) {
+    const available=state.combat.summons.filter(kind=>corruptedHeroes.has(kind));
+    if (!available.length||active(state.combat).reduce((slots,foe)=>slots+(enemies[foe.kind].large?2:1),0)>=6) return;
+    for (const kind of shuffle(state,available)) if (!summon(state,kind)) break;
   }
   function flip(state, foe, next = enemies[foe.kind].alternate) {
     if (!next) return;
@@ -83,6 +92,7 @@ export function createEnemyRules(api) {
     if (applies(state,'UWL2')) curse(state,'discard');
     if (next === 'MA07+') summon(state,'MA02',{count:3});
     if (next === 'UW03+') curse(state);
+    if (next === 'Z18+') summonCorruptedHeroes(state);
   }
 
   function onDeath(state, defeated) {
@@ -198,7 +208,7 @@ export function createEnemyRules(api) {
       case 'Z18+':
         focus();
         addToken(state,foe,'ward',1);
-        for(const kind of shuffle(state,battle.summons.filter(kind=>['Z06','Z08','Z09','Z14'].includes(kind)))) summon(state,kind);
+        summonCorruptedHeroes(state);
         break;
     }
   }

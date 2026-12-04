@@ -1,15 +1,15 @@
 import { dispatchDebug } from './debug-rules.js?v=v18';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v22.9';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v23.7';
-import { createEnemyRules } from './enemy-rules.js?v=v23.7';
+import { createEffects } from './effect-runtime.js?v=v23.9';
+import { createEnemyRules } from './enemy-rules.js?v=v23.9';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.7';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.9';
 
 export const saveVersion = 2;
 export function heroTurnOpen(state) {
@@ -638,6 +638,25 @@ export function pendingPushForecast(state) {
   return {target:'target:'+id,changes};
 }
 
+function damagePortions(source,amount) {
+  if (!Array.isArray(source)) return null;
+  const portions=[];
+  for (const part of source) {
+    const loss=Math.min(amount,part.amount);
+    if (loss) portions.push({...part,amount:loss});
+    amount-=loss;
+    if (!amount) break;
+  }
+  return portions;
+}
+
+function damageMotion(state,anchor,change,impact,portions) {
+  const detail=new Map();
+  for (const {token,amount} of portions??[]) detail.set(token,(detail.get(token)??0)+amount);
+  combatMotion(state,'hp',anchor,null,[{...change,...(impact?{impact}:{}),
+    ...(detail.size?{damageParts:[...detail].map(([type,amount])=>({type,amount}))}:{})}]);
+}
+
 function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0) {
   const forecast = forecasts.get(state);
   const previous = forecast?.damage.get(target)??0;
@@ -649,32 +668,27 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0)
     if(seat<0)return 0;
     const name=heroes[target.id].name;
     const anchor='hero:'+seat;
-    combatMotion(state,'hp',anchor,null,[{previous:0,hp:0,label:`${amount} damage`,hit:fromAttack,amount,
-      ...(impact?{impact}:{})}]);
+    damageMotion(state,anchor,{previous:0,hp:0,label:`${amount} damage`,hit:fromAttack,amount},impact,damagePortions(source,amount));
     visual(state,`${name} took ${amount} damage while exhausted · each hero loses 1 in-play Energy`,
       [actorArt(state,target)],'exhausted-hit',anchor);
     state.combat.exhaustedHits=(state.combat.exhaustedHits??0)+1;
     return amount;
   }
   const real=Math.min(target.hp,amount);
+  const portions=damagePortions(source,real);
   target.hp-=real;
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
-  combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP',hit:fromAttack,amount:real,
-    ...(impact?{impact}:{})}]);
+  damageMotion(state,anchor,{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP',hit:fromAttack,amount:real},impact,portions);
   if (forecast) {
     forecast.damage.set(target,previous+real);
     if (fromAttack&&amount>real) forecast.overkill.set(target,(forecast.overkill.get(target)??0)+amount-real);
   }
   const causes=[];
-  if (Array.isArray(source)) {
-    let remaining=real;
+  if (portions) {
     const totals=new Map();
-    for (const part of source) {
-      const loss=Math.min(remaining,part.amount);
-      remaining-=loss;
-      if (loss) totals.set(part.target.id,(totals.get(part.target.id)??0)+loss);
-      recordDamage(state,target,loss,part.target,target.hp===0&&remaining===0,{token:part.token});
-      if (!remaining) break;
+    for (const [index,part] of portions.entries()) {
+      totals.set(part.target.id,(totals.get(part.target.id)??0)+part.amount);
+      recordDamage(state,target,part.amount,part.target,target.hp===0&&index===portions.length-1,{token:part.token});
     }
     causes.push(...Array.from(totals,([name,loss])=>`${name} ${loss}`));
   } else {
@@ -1328,7 +1342,8 @@ function completeHeroTurn(state) {
   for(const [index,actor] of state.combat.heroes.entries()){
     if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
     const hand=actor.hand.splice(0);
-    if (hand.length) combatMotion(state,'stack','hand:'+index,'discard:'+index,hand.slice(0,3).map(entry=>abilityArt(entry.id)),index);
+    if (hand.length) combatMotion(state,'cleanup-hand','hand:'+index,'discard:'+index,
+      hand.map(entry=>({...abilityArt(entry.id),key:entry.key})),index);
     actor.discard.push(...hand);
     const removed={discard:[],loss:[]};
     actor.played=actor.played.filter(entry=>{

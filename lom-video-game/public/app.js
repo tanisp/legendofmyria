@@ -1,27 +1,27 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.4';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation } from './combat-motion.js?v=v23.8';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation } from './combat-motion.js?v=v23.9';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.8';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.9';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v18.7';
-import { replayView } from './replay-view.js?v=v18';
+import { replayView } from './replay-view.js?v=v23.9';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.1';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.7';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.9';
 import { debugPile } from './debug-rules.js?v=v18';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL } from './content.js?v=v22.9';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.9';
 import { point,heroRank,enemySlot,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
-import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.7';
+import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.9';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.7';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.8';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.9';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -1412,7 +1412,8 @@ function presentEvents(previous, reset=false) {
     if (before&&after&&!pendingBattleIntro) {
       const changed=state.party.flatMap((hero,index)=>heroSlot(state.party,hero)===heroSlot(previous.party,previous.party[index])?[]:[`hero:${index}`]);
       const oldSlots=new Map(before.enemies.map(foe=>[foe.id,foe.slot]));
-      for (const foe of after.enemies) if (foe.hp!==0&&oldSlots.has(foe.id)&&oldSlots.get(foe.id)!==foe.slot) changed.push('target:'+foe.id);
+      const shifted=new Set(unseen.filter(event=>event.mode==='summon-shift').flatMap(event=>event.art[0].anchors));
+      for (const foe of after.enemies) if (foe.hp!==0&&oldSlots.has(foe.id)&&oldSlots.get(foe.id)!==foe.slot&&!shifted.has('target:'+foe.id)) changed.push('target:'+foe.id);
       if (after.location.hp!==0&&before.location.slot!==after.location.slot) changed.push('target:location');
       unseen.push(...changed.map(anchor=>({mode:'relocate',from:anchor,to:anchor,art:[]})));
     }
@@ -1941,7 +1942,7 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
     return `<div data-card-target="${enemy.id}" data-push-slot="${enemy.slot}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${foe.large?'enemy-large':''} ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
       <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
         aria-label="${escape((effect?'Choose ':targetable?'Target ':'')+foe.name)}">
-        <img class="enemy-tray-art" src="${gamePath(`/assets/enemy-tray/${foe.face}${[276,277].includes(foe.face)?'?v=1.69':[265,266,285,286].includes(foe.face)?'?v=2':''}`)}" alt="">
+        <img class="enemy-tray-art" src="${gamePath(enemyTrayURL(foe.face))}" alt="">
         <img class="enemy-card-art" src="${gamePath(faceURL(foe.face))}" alt="">
       </button>
       ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
@@ -2932,12 +2933,13 @@ function holdCombatStrips() {
   layer.setAttribute('aria-hidden','true');
   const battlefield=root.querySelector('main.battlefield');
   if (battlefield) layer.dataset.rows=getComputedStyle(battlefield).gridTemplateRows;
-  for (const image of root.querySelectorAll('.combat-cards-frame [data-motion-slot] .art-button > img')) {
+  for (const image of root.querySelectorAll('.combat-cards-frame [data-motion-slot] .art-button img')) {
     const box=image.getBoundingClientRect();
     const strip=image.closest('[data-combat-scroll]')?.getBoundingClientRect();
     if (!box.width||!box.height||box.left<0||box.right>innerWidth||!strip||
         box.right<=strip.left||box.left>=strip.right||box.bottom<=strip.top||box.top>=strip.bottom) continue;
     const copy=image.cloneNode(false);
+    copy.dataset.heldSlot=image.closest('[data-motion-slot]').dataset.motionSlot;
     const style=getComputedStyle(image);
     copy.removeAttribute('class');
     Object.assign(copy.style,{left:box.left+box.width/2+'px',top:box.top+box.height/2+'px',
@@ -3201,7 +3203,7 @@ function render(options = {}) {
     transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,playbackDelay,paintCombatTurn,
       delay=>{redDelay=delay;},
       ({seat,keys},delay)=>{if (seat===displayedHero()) for (const key of keys) autoEnergyMoves.set(`energy-${key}`,delay);},stageHeroTokens,
-      phaseIntro?.snapshot?.querySelector('.tabletop-mat'));
+      {board:phaseIntro?.snapshot?.querySelector('.tabletop-mat'),heldStrips:heldStrips??redStripHold});
   } else {
     syncIntentionPresentation();
     syncSummonPresentation();
@@ -3880,7 +3882,7 @@ const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
 const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-location button, .intention-card';
 const boardHoverControls='.hero-mat';
 const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open, .stats-thumb, .stats-card';
-const cardImages='img[src*="/assets/face/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
+const cardImages='img[src*="/assets/face/"], img[src*="/art/zenith-heart/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
 let hoverCard, cardHoverTimer, cardHoverPreview, closingCardPreview, hoverPointer;
 const liftedCards=new WeakMap();
 function releaseHoverCard(face) {

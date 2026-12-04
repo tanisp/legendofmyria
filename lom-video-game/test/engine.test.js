@@ -1061,15 +1061,26 @@ test('seeded Intention deals include the Location, leave no extra copies and res
   assert.ok(samples.some(([first,second])=>first!==second));
 });
 
-test('the Heart flips at eight Keen and summons the four current Corrupted Heroes', () => {
+test('the Heart summons all four Corrupted Heroes in seeded random order immediately on flipping', () => {
   let state=encounterFixture('theheartofcorruption','ZL01');
   const heart=state.combat.enemies[0];
   heart.tokens.keen=6;heart.intentions=[];
+  const before=structuredClone(state);
   state=resolveChoices(dispatch(state,{type:'end'}));
   assert.equal(state.combat.enemies[0].kind,'Z18+');
   assert.equal(state.combat.enemies[0].hp,99);
   const flip = state.visualEvents.find(event=>event.kind==='transform' && event.label.includes('flipped'));
-  assert.deepEqual(flip.art.map(card=>card.image),[enemies.Z18.face,enemies['Z18+'].face].map(face=>'/assets/face/'+face));
+  assert.deepEqual(flip.art.map(card=>card.image),[enemies.Z18.face,enemies['Z18+'].face].map(faceURL));
+  const lineup=run=>run.combat.enemies.filter(foe=>foe.kind!=='Z18+').sort((a,b)=>a.slot-b.slot).map(foe=>foe.kind);
+  assert.deepEqual([...lineup(state)].sort(),['Z06','Z08','Z09','Z14']);
+  const motions=state.combat.motionEvents;
+  const flipped=motions.find(event=>event.mode==='enemy-flip');
+  const shifted=motions.find(event=>event.mode==='summon-shift');
+  assert.ok(flipped.id<shifted.id&&shifted.id<motions.find(event=>event.mode==='summon').id);
+  assert.deepEqual(shifted.art[0].anchors,[`target:${heart.id}`]);
+  const simulate=random=>lineup(resolveChoices(dispatch({...structuredClone(before),random},{type:'end'})));
+  assert.deepEqual(simulate(before.random),lineup(state));
+  assert.ok(new Set([before.random,123,242,477,896].map(random=>simulate(random).join(','))).size>1);
   state.combat.enemies[0].intentions=[];
   state=resolveChoices(dispatch(state,{type:'end'}));
   assert.deepEqual(state.combat.enemies.slice(1).map(foe=>foe.kind).sort(),['Z06','Z08','Z09','Z14']);
@@ -2024,7 +2035,12 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   state.combat.heroes[0].tokens.tough=1;
   state.combat.enemies.forEach((foe,index)=>{foe.intentions=index===0?[0]:[];});
   const end=state.combat.motionSerial;
+  const hand=state.combat.heroes[0].hand.map(entry=>entry.key);
   state=resolveChoices(dispatch(state,{type:'end'}));
+  const cleanup=after(end).find(event=>event.mode==='cleanup-hand'&&event.from==='hand:0');
+  assert.deepEqual(cleanup.art.map(card=>card.key),hand);
+  assert.equal(cleanup.to,'discard:0');
+  assert.ok(cleanup.id<after(end).find(event=>event.mode==='turn-banner'&&event.art[0].team==='enemy').id);
   const strike=after(end).find(event=>event.mode==='attack'&&event.to==='rank:0');
   assert.equal(strike?.from,`intention:${state.combat.enemies[0].id}:0`);
   assert.equal(strike.art[0].image,'/assets/intention/Front');
@@ -2436,6 +2452,19 @@ test('attack motion distinguishes Stealth dodges, full blocks, and damage throug
     assert.equal(Boolean(impact?.blocked),['block','tough','combined'].includes(name),name);
     assert.equal(impact?.amount,name==='damage'?1:impact?0:undefined,name);
   }
+});
+
+test('damage motion reports separate Poison and Bleed amounts after the HP cap',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const target=state.combat.enemies[0];
+  target.hp=4;
+  target.tokens={poison:2,bleed:2};
+  state.combat.enemies.forEach(foe=>{foe.intentions=[];});
+  const next=resolveChoices(dispatch(state,{type:'end'}));
+  const change=next.combat.motionEvents.find(event=>event.mode==='hp'&&event.from===`target:${target.id}`).art[0];
+  assert.equal(change.amount,4);
+  assert.equal(change.hit,false);
+  assert.deepEqual(change.damageParts,[{type:'poison',amount:2},{type:'bleed',amount:2}]);
 });
 
 test('attackers spend Strength, Weak and Blind on both hits and misses', () => {

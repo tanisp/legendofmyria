@@ -1,6 +1,6 @@
-import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v18';
-import { formatGameVersion } from './patch-notes.js?v=v23.7';
-import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.7';
+import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v23.9';
+import { formatGameVersion } from './patch-notes.js?v=v23.9';
+import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v23.7';
 
 export const statsTabs = {runs:'Runs',phases:'Phase Time',cards:'Cards',fights:'Fights',enemies:'Enemies',locations:'Locations',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};

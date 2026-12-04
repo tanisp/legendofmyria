@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.9', kind:'minor', tags:['rules','bugfix','visual'], notes:[
+    'The Heart of Corruption summons the four Corrupted Heroes in random order as soon as it flips.',
+    'Enemies move aside before summons arrive, and unplayed hand cards visibly move to Discard during hero-turn cleanup.',
+    'All damage shakes the target. True damage uses a black badge, Poison uses green, and Bleed uses dark red.'
+  ]},
   {version:'Beta v23.8', kind:'minor', tags:['visual','ux'], notes:[
     'Attack damage shakes the target and scales the damage number and animation length. Hits of 10 or more also shake the battlefield.',
     'Stealth dodges fade out and back in. Fully blocked hits give the target a steel sheen and glint.'
