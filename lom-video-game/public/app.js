@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.78';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.79';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -156,6 +156,8 @@ let playerCount = 1;
 let adventureMode=null;
 let adventureSeed='';
 let replaceAdventurePending=false;
+let sandboxChoicePending=false;
+let sandboxSetup=false;
 let menuSection=null;
 let menuRoomCode='';
 let menuCodeCopied=false;
@@ -679,6 +681,15 @@ function replaceAdventurePrompt() {
   </div>`;
 }
 
+function offlineStartPrompt() {
+  if (!sandboxChoicePending||online.user?.developer!==true) return replaceAdventurePrompt();
+  return `<div class="replace-adventure" id="sandbox-choice" role="group" aria-labelledby="sandbox-label" tabindex="-1">
+    <p id="sandbox-label">Start a Sandbox Run?</p>
+    <small class="sub">Sandbox runs are temporary and stay out of Stats &amp; History.</small>
+    <div>${button('Sandbox Run','choose-sandbox',{css:'primary'})}${button('Normal Run','choose-normal')}</div>
+  </div>`;
+}
+
 function menuStartOptions() {
   return `${offlineDownload?'':`<div class="menu-modes" role="group" aria-label="Play mode">
     ${button('Offline','menu-mode',{value:'offline',pressed:adventureMode==='offline'})}
@@ -686,8 +697,8 @@ function menuStartOptions() {
   </div>`}
   ${adventureMode==='offline'?`<p id="menu-hero-count">How many heroes?</p>
     <div class="menu-hero-count" role="group" aria-labelledby="menu-hero-count">${Array.from({length:6},(_,i)=>
-      button(String(i+1),'menu-player-count',{value:i+1,pressed:replaceAdventurePending&&i+1===playerCount,label:i===0?'1 hero':`${i+1} heroes`})).join('')}</div>
-    ${replaceAdventurePrompt()}`:
+      button(String(i+1),'menu-player-count',{value:i+1,pressed:(replaceAdventurePending||sandboxChoicePending)&&i+1===playerCount,label:i===0?'1 hero':`${i+1} heroes`})).join('')}</div>
+    ${offlineStartPrompt()}`:
     adventureMode==='online'?(online.user?button('Open Lobby','online-host',{css:'primary'}):online.connection==='ready'?
       `<p class="sub">Sign in to host an online adventure.</p>${signInForm()}`:
       onlineConnection({...online,hosting:true,button,escape})):''}`;
@@ -759,7 +770,7 @@ function screenName(phase) {
 }
 
 function playerCountScreen() {
-  const replacement=adventureMode==='offline'?replaceAdventurePrompt():'';
+  const replacement=adventureMode==='offline'?offlineStartPrompt():'';
   return `<main class="shell player-count">
     ${button('← Back','menu',{css:'quiet setup-back'})}
     ${heading('Start Adventure')}
@@ -1041,7 +1052,7 @@ function setupScreen() {
         ${canBegin?button('Begin Adventure','online-start',{css:'primary',proceed:true}):
           button(confirmed?'Ready ✓':'Ready','online-confirm-hero',{css:'primary',disabled:confirmed||!entry||playerCount<=2&&!mentor,proceed:true})}`:incomplete!==-1&&incomplete!==setupSeat&&entry&&(playerCount>2||mentor)
         ?button(`Set Up Player ${incomplete+1} `+more,'setup-seat',{value:incomplete,css:'primary',proceed:true})
-        :button('Begin Adventure '+more,'begin',{css:'primary',disabled:incomplete!==-1,proceed:true})}</div>
+        :button((sandboxSetup?'Begin Sandbox ':'Begin Adventure ')+more,'begin',{css:'primary',disabled:incomplete!==-1||sandboxSetup&&online.user?.developer!==true,proceed:true})}</div>
   </main>`;
 }
 
@@ -2908,12 +2919,12 @@ function battlefield() {
 function resultScreen() {
   const victory = state.phase === 'victory';
   return `<main class="title-screen result"><div class="title-inner"><div class="title-copy">
-    <p class="eyebrow"><span class="diamond"></span> Adventure complete</p>
+    <p class="eyebrow"><span class="diamond"></span> ${state.sandbox?'Sandbox':'Adventure'} complete</p>
     <h1 tabindex="-1">${victory ? 'Victory!' : 'Defeat'}</h1>
     <p class="title-prose">${victory ? 'The Heart of Corruption has fallen.' : `Your journey ended at ${escape(encounters[state.node.encounter].name)}.`}</p>
     <p>${state.history.length} encounters cleared · ${elapsedRunTime()}</p>
     ${!victory&&state.defeatReason?`<p>${escape(state.defeatReason)}.</p>`:''}
-    <div class="title-actions">${button('Run Recap','run-recap')}${button('Main Menu ' + more, 'menu', {css:'primary',proceed:true})}</div>
+    <div class="title-actions">${state.sandbox?'':button('Run Recap','run-recap')}${button('Main Menu ' + more, 'menu', {css:'primary',proceed:true})}</div>
   </div></div></main>`;
 }
 
@@ -2977,6 +2988,7 @@ async function syncStoredHistory(owner) {
 }
 
 function recordOfflineRun(run,outcome=run.phase) {
+  if (run.sandbox) return Promise.resolve();
   const entry=summarizeRun(run,'offline',outcome);
   const key=historyKey(), owner=offlineOwner;
   if (erasedBrowserRuns(owner).has(entry.id)) return Promise.resolve();
@@ -3020,8 +3032,12 @@ function historyRuns() {
   const erased=erasedBrowserRuns(offlineOwner);
   const available=historyAccount?remoteRuns:[...(currentRunRecap?[currentRunRecap]:[]),...remoteRuns,...savedRuns(),...localRuns]
     .filter(run=>run.mode!=='offline'||!erased.has(run.id));
-  const records=new Map(available
-    .map(run=>[run.mode+':'+run.id,run]));
+  const records=new Map();
+  for (const run of available) {
+    const key=run.mode+':'+run.id;
+    const device=records.get(key)?.device;
+    records.set(key,!isRunDevice(run.device)&&isRunDevice(device)?{...run,device}:run);
+  }
   return [...records.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
 }
 
@@ -3252,7 +3268,7 @@ function deckGallery() {
 function closePanel() {
   const action = panel;
   rebindingKey = null;
-  panel = action==='patch-notes' && patchNotesFromSettings?'settings':null;
+  panel = action==='abandon-run'||action==='patch-notes'&&patchNotesFromSettings?'settings':null;
   if (action==='patch-notes') patchNotesFromSettings = false;
   render();
   if (action==='patch-notes') (panel?root.querySelector('#panel'):root).querySelector('[data-act="patch-notes"]')?.focus({preventScroll:true});
@@ -3262,6 +3278,7 @@ function closePanel() {
     root.querySelector(`[data-act="${opener}"]`)?.focus({preventScroll:true});
   }
   if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
+  if (action==='abandon-run') root.querySelector('[data-act="abandon-run"]')?.focus({preventScroll:true});
   if (action==='erase-run') root.querySelector('[data-act="erase-run"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
   if (['map-view','deck','upgrades','settings','debug','log','reference'].includes(action)) {
@@ -3311,6 +3328,13 @@ function dialog() {
     panelClass = 'close-lobby-dialog';
     body = `<p>Everyone will return to the room list. Your invite link will work again when you reopen the lobby.</p>
       ${button('Close Lobby','online-close',{css:'primary'})}`;
+  } else if (panel === 'abandon-run') {
+    title='Abandon Run?';
+    const description=state.sandbox?'This ends your sandbox session.':
+      inRoom()?'This ends the adventure for everyone and records it as Abandoned.':
+        'This ends your saved adventure and records it as Abandoned.';
+    body=`<p>${description}</p><div class="dialog-actions">${button('Cancel','close',{css:'quiet'})}
+      ${button('Abandon Run','confirm-abandon-run',{css:'primary'})}</div>`;
   } else if (panel === 'erase-run') {
     const run=selectedHistoryRun();
     if (!run) return '';
@@ -3377,7 +3401,9 @@ function dialog() {
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
         </div>`).join('')}
         ${rebindingKey?`<p class="sub" role="status">Press ${rebindingKey==='pingKey'?'Tab, ':''}Enter, a letter, or a number. Esc cancels. A activates a ready card.</p>`:''}
-      </section>${screen==='run'&&state.seed!==undefined?`<p>Adventure seed · <strong>${escape(state.seed)}</strong></p>`:''}${versionButton()}`;
+      </section>${screen==='run'&&state.seed!==undefined?`<p>${state.sandbox?'Sandbox seed':'Adventure seed'} · <strong>${escape(state.seed)}</strong></p>`:''}${versionButton()}
+      ${screen==='run'&&!terminalRun(state)?`<footer class="settings-run-actions">${button('Abandon Run','abandon-run',{css:'quiet',disabled:!canLead()})}
+        ${canLead()?'':'<p class="sub">Only the host can abandon a shared run.</p>'}</footer>`:''}`;
   } else if (panel === 'debug') {
     title = 'Debug';
     panelClass = 'large-dialog debug-panel';
@@ -4196,7 +4222,7 @@ function advanceCompletedRewards() {
 function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
-      screen:screen==='replay'?'stats':screen,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
+      screen:state?.sandbox?'menu':screen==='replay'?'stats':screen,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
       deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
@@ -4227,6 +4253,7 @@ function restoreView() {
   if (view.room) return;
   if (['players','setup'].includes(view.screen)) {
     screen = view.screen;
+    sandboxSetup=screen==='setup'&&view.sandboxSetup===true;
     adventureMode=['offline','online'].includes(view.adventureMode)?view.adventureMode:(view.screen==='setup'?'offline':null);
     playerCount=Number.isInteger(view.playerCount)&&heroSlots(view.playerCount)?.length?view.playerCount:1;
     setupSeat=Number.isInteger(view.setupSeat)&&view.setupSeat>=0&&view.setupSeat<playerCount?view.setupSeat:0;
@@ -4276,6 +4303,7 @@ function persist() {
     try { sessionStorage.setItem(onlineClockKey(online.room),String(state.elapsedMs)); } catch {}
     return;
   }
+  if (state.sandbox) return;
   try {
     writeOfflineSave(offlineOwner,state,undoHistory,phaseHistory);
     if (terminalRun(state)) recordOfflineRun(state);
@@ -6387,6 +6415,29 @@ function apply(command) {
   render({focusHeading:before !== state.phase || jumping || command.type==='claim'});
   if (localQueuedPlays.length) queueMicrotask(drainLocalPlays);
 }
+const canAbandonRun=()=>screen==='run'&&state&&!terminalRun(state)&&canLead();
+function abandonRun() {
+  if (!canAbandonRun()||panel!=='abandon-run') return;
+  if (inRoom()) return changeRoom('close',{abandon:true});
+  pauseRunClock();
+  if (state.sandbox) state=restoreOfflineSave();
+  else {
+    const abandoned={...state,finishedAt:Date.now()};
+    localStorage.removeItem(offlineSaveKey(offlineOwner));
+    recordOfflineRun(abandoned,'abandoned');
+    state=null;
+    undoHistory=[];
+    phaseHistory=[];
+  }
+  localQueuedPlays=[];
+  localEndChoice=null;
+  localVotes={ready:[],travel:null};
+  clearPopup();
+  panel=null;
+  menuSection=null;
+  screen='menu';
+  render({focusHeading:true});
+}
 function canCancelCard() {
   return screen==='run' && !panel && !spectating() && state?.phase==='combat' &&
     (selectedCard!==null || localEndChoice!==null || Boolean(state.combat.prompt?.cancelable&&state.cardCheckpoint));
@@ -6399,7 +6450,7 @@ function cancelCard() {
   else render();
 }
 function removeUndoneRecap(run) {
-  if (terminalRun(run)) {
+  if (!run.sandbox&&terminalRun(run)) {
     const id=summarizeRun(run,'offline').id;
     syncOfflineRecap(offlineOwner,{id,finishedAt:run.finishedAt??Date.now()},true);
     removeStoredRun(offlineOwner,id).catch(()=>{});
@@ -6489,6 +6540,12 @@ root.addEventListener('click', event => {
     if (act === 'menu') {
       localEndChoice=null;
       if (online.room) leaveRoomView();
+      if (state?.sandbox) {
+        pauseRunClock();
+        state=restoreOfflineSave();
+      }
+      sandboxChoicePending=false;
+      sandboxSetup=false;
       if (screen==='online') {
         online.invite='';
         online.hosting=false;
@@ -6509,6 +6566,8 @@ root.addEventListener('click', event => {
       document.querySelector('.menu-button-overlay')?.remove();
       if (motion&&opening) fadeMenuButtonsOut(control,fadeDuration);
       replaceAdventurePending=false;
+      sandboxChoicePending=false;
+      sandboxSetup=false;
       menuSection=opening?val:null;
       if (menuSection==='start') {
         setup=[];
@@ -6540,6 +6599,7 @@ root.addEventListener('click', event => {
     }
     if (act==='menu-mode') {
       replaceAdventurePending=false;
+      sandboxChoicePending=false;
       adventureMode=val;
       if (val==='online'&&online.user) return onlineClick('online-host');
       return render();
@@ -6597,10 +6657,10 @@ root.addEventListener('click', event => {
       if (online.room) leaveRoomView();
       setup=[]; playerCount=1; setupSeat=0;
       adventureSeed=val; adventureMode=offlineDownload?'offline':null;
-      panel=null; screen='players'; replaceAdventurePending=false;
+      panel=null; screen='players'; replaceAdventurePending=false; sandboxChoicePending=false; sandboxSetup=false;
       return render({focusHeading:true});
     }
-    if (act==='adventure-mode') { adventureMode=val; replaceAdventurePending=false; return render(); }
+    if (act==='adventure-mode') { adventureMode=val; replaceAdventurePending=false; sandboxChoicePending=false; return render(); }
     if (act==='player-count') {
       playerCount=Number(val);
       if (setup.length!==playerCount) { setup=[]; setupSeat=0; }
@@ -6614,13 +6674,24 @@ root.addEventListener('click', event => {
       root.querySelector(`[data-act="${countAction}"][data-val="${playerCount}"]`)?.focus();
       return;
     }
-    if (act==='confirm-adventure'||act==='menu-player-count'||act==='new-confirm') {
+    if (['confirm-adventure','menu-player-count','new-confirm','choose-sandbox','choose-normal'].includes(act)) {
+      const choseType=act==='choose-sandbox'||act==='choose-normal';
+      if (choseType&&(!sandboxChoicePending||online.user?.developer!==true)) return;
       if (act==='new-confirm'&&!replaceAdventurePending) return;
       if (act==='menu-player-count') {
         playerCount=Number(val);
         if (setup.length!==playerCount) { setup=[]; setupSeat=0; }
       }
-      if (act!=='new-confirm'&&state&&!terminalRun(state)) {
+      if (!choseType&&act!=='new-confirm'&&online.user?.developer===true) {
+        replaceAdventurePending=false;
+        sandboxChoicePending=true;
+        render();
+        root.querySelector('#sandbox-choice')?.focus();
+        return;
+      }
+      sandboxChoicePending=false;
+      sandboxSetup=act==='choose-sandbox';
+      if (!sandboxSetup&&act!=='new-confirm'&&state&&!terminalRun(state)) {
         replaceAdventurePending=true;
         render();
         root.querySelector('#replace-adventure')?.focus();
@@ -6741,6 +6812,11 @@ root.addEventListener('click', event => {
       panel = act;
       return render();
     }
+    if (act==='abandon-run'&&canAbandonRun()) {
+      panel=act;
+      return render();
+    }
+    if (act==='confirm-abandon-run') return abandonRun();
     if (act === 'close') return closePanel();
     if (act === 'hero' || act === 'random-hero') {
       const random = act==='random-hero';
@@ -6766,11 +6842,14 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act === 'begin') {
+      if (sandboxSetup&&online.user?.developer!==true) return;
       const seed=parseSeed(adventureSeed);
       const next=createRun(setup,seed??crypto.getRandomValues(new Uint32Array(1))[0],gameVersion);
-      if (state) {
+      if (sandboxSetup) next.sandbox=true;
+      else if (state) {
         try { recordOfflineRun(state,terminalRun(state)?state.phase:'abandoned'); } catch {}
       }
+      sandboxSetup=false;
       state = next;
       state.device=currentRunDevice();
       localVotes={ready:[],travel:null};
@@ -7071,6 +7150,13 @@ document.addEventListener('keydown',event=>{
     return;
   }
   if (key==='escape'&&event.repeat) { event.preventDefault(); return; }
+  if (key==='escape'&&!panel&&sandboxChoicePending) {
+    event.preventDefault();
+    sandboxChoicePending=false;
+    render();
+    root.querySelector(screen==='menu'?`[data-act="menu-player-count"][data-val="${playerCount}"]`:'[data-act="confirm-adventure"]')?.focus();
+    return;
+  }
   if (key==='escape'&&!panel&&replaceAdventurePending&&root.querySelector('#replace-adventure')) {
     event.preventDefault();
     root.querySelector('#replace-adventure [data-act="new-cancel"]')?.click();
@@ -7708,11 +7794,20 @@ function changeRoom(operation,payload={},submission=null) {
         (previous.travelProposal===current.travelProposal||current.travelProposal===payload.command.id)&&
         previous.ready.includes(previous.seat)===current.ready.includes(current.seat);
       const lobbyReady=operation==='hero'&&!current.run;
-      if (!samePhase||(!picksUnchanged&&!sameTurn&&!lobbyReady)||current.revision===revision) throw problem;
+      const sameAdventure=operation==='close'&&payload.abandon&&previous.run?.startedAt===current.run?.startedAt;
+      if ((!sameAdventure&&(!samePhase||!picksUnchanged&&!sameTurn&&!lobbyReady))||current.revision===revision) throw problem;
       next=await submit(current.revision);
     }
     if (online.room?.id!==id) return;
     submission?.settle();
+    if (operation==='close'&&payload.abandon) {
+      receiveRoom(next);
+      leaveRoomView();
+      screen='menu';
+      panel=null;
+      menuSection=null;
+      return render({focusHeading:true});
+    }
     if (operation==='close'||operation==='leave') {
       receiveRoom(next);
       return showClosedLobby(operation==='close'?'Lobby closed.':'You left the lobby.');
@@ -7881,7 +7976,7 @@ async function initializeOnline(restoreRoom) {
       return onlineOperation(()=>enterInvite(id));
     }
   }
-  if (screen==='menu'||screen==='online'||screen==='run'&&!inRoom()) render();
+  if (screen==='menu'||screen==='online'||['run','setup'].includes(screen)&&!inRoom()) render();
   if (screen==='online'&&online.hosting&&online.user&&!id) await onlineOperation(openOnlineLobby);
 }
 

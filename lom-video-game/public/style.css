@@ -1259,6 +1259,7 @@ body:has(.combat-viewport) { overflow:hidden; }
 
 }
 
+.settings-run-actions { margin-top:1rem; padding-top:.75rem; border-top:1px solid var(--line); }
 .dialog-actions { display:flex; align-items:center; gap:.35rem; }
 .debug-toolbar, .debug-tabs, .debug-form, .debug-list-heading, .debug-row-actions {
   display:flex; flex-wrap:wrap; align-items:end; gap:.45rem;

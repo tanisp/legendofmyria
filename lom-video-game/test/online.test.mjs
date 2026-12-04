@@ -546,6 +546,9 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.deepEqual((await developer(offlineDetail+'&account=player:test-guest')).run,JSON.parse(JSON.stringify(offlineRun)));
     assert.deepEqual((await guest(offlineDetail)).run,JSON.parse(JSON.stringify(offlineRun)));
     assert.deepEqual((await outsider(offlineDetail)).run,null);
+    await guest('/history',{owner,run:{...offlineRun,device:'computer'}});
+    await guest('/history',{owner,run:offlineRun});
+    assert.equal((await guest(offlineDetail)).run.device,'computer');
     await outsider('/history',{owner,action:'delete',id:offlineRun.id},403);
     await guest('/history',{owner,action:'delete',id:offlineRun.id});
     assert.deepEqual((await developer(offlineDetail+'&account=player:test-guest')).run,null);
@@ -639,6 +642,17 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
 
 
 
+    const running=(await host(path)).room;
+    await guest(path+'/close',{revision:running.revision,abandon:true},403);
+    const closed=(await host(path+'/close',{revision:running.revision,abandon:true}));
+    assert.equal(closed.hostLobby.running,false);
+    assert.equal(closed.rooms.some(room=>room.id===running.id),false);
+    await guest(path,undefined,410);
+    const abandonedHistory=(await guest('/history?mode=online')).runs.find(run=>run.outcome==='abandoned');
+    assert.equal(abandonedHistory.seed,124);
+    assert.equal((await host('/history?mode=online')).runs[0].outcome,'abandoned');
+    assert.equal((await host('/rooms',{})).room.id,running.id);
+    assert.equal((await guest('/history?mode=online')).runs[0].id,abandonedHistory.id);
   } finally {
     await new Promise(resolve=>server.close(resolve));
     await rm(directory,{recursive:true,force:true});

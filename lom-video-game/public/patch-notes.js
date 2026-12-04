@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.79', kind:'minor', tags:['feature','bugfix','stats'], notes:[
+    'Run history keeps the recorded device when an older browser copy syncs.',
+    'Developer accounts can start an offline Sandbox Run without adding it to Stats & History.',
+    'Abandon an offline or hosted online run from Settings.'
+  ]},
   {version:'Beta v23.78', kind:'minor', tags:['stats','ux'], notes:[
     'Stats & History shows a device icon and can filter or sort runs by device.',
     'New player accounts can use passwords of 4–128 characters.'

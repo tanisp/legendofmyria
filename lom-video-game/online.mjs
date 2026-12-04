@@ -16,6 +16,7 @@ const guestCookie = 'myria_guest';
 const stackDelayMs = 600;
 const sessionLife = 30 * 24 * 60 * 60 * 1000;
 const terminal = new Set(['victory','defeat']);
+const runOutcome = run => run?.abandoned ? 'abandoned' : terminal.has(run?.phase)?run.phase:null;
 const previousPhase = room => room.phaseHistory?.at(-1)??
   (!room.phaseHistory&&room.previous?.phase!==room.run?.phase?room.previous:undefined);
 const globalActions = new Set(['reveal-map','campfire']);
@@ -497,7 +498,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       user:login.guest?null:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',developer,studio:Boolean(login.studio)},
       hostLobby:hosted ? {
         id:hosted.id,open:!isClosed(hosted)&&!terminal.has(hosted.run?.phase),
-        running:Boolean(hosted.run&&!terminal.has(hosted.run.phase))
+        running:Boolean(hosted.run&&!isClosed(hosted)&&!runOutcome(hosted.run))
       } : null,
       rooms:Object.values(data.rooms).filter(candidate=>!isClosed(candidate)&&candidate.seats.some(player=>player.user===user))
         .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby',
@@ -531,8 +532,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const results=user.startsWith('guest:')||mode==='online'?[]:offlineHistory(directory,user,id);
     const add=(run,seats)=>{
       const seat=seats.findIndex(player=>player.user===user);
-      if (seat!==-1 && terminal.has(run?.phase) && (!id||id===runId(run))) {
-        results.push(summarizeRun(run,'online',run.phase,seat,{includeReplay:Boolean(id),device:seats[seat].device}));
+      const outcome=runOutcome(run);
+      if (seat!==-1 && outcome && (!id||id===runId(run))) {
+        results.push(summarizeRun(run,'online',outcome,seat,{includeReplay:Boolean(id),device:seats[seat].device}));
       }
     };
     if (mode!=='offline') {
@@ -554,7 +556,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       eraseOfflineRecap(directory,user,id);
       return user===login.user;
     }
-    const matches=(run,seats)=>terminal.has(run?.phase)&&id===runId(run)&&seats.some(seat=>seat.user===user);
+    const matches=(run,seats)=>runOutcome(run)&&id===runId(run)&&seats.some(seat=>seat.user===user);
     const rooms=Object.values(data.rooms).filter(room=>matches(room.run,room.seats));
     const archives=[...completedRooms()].filter(entry=>matches(entry.run,entry.players));
     for (const room of rooms) {
@@ -960,7 +962,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         else check(member,401,'Open the invite link to join as a guest.');
         const room=data.rooms[id];
         check(room,404,'That invite room could not be found.');
-        check(!isClosed(room),410,'The host closed this lobby.');
+        check(!isClosed(room),410,room.run?.abandoned?'The host abandoned this run.':'The host closed this lobby.');
         const seat=room.seats.findIndex(player=>player.user===member?.user);
         if (operation==='join') {
           if (seat!==-1) return send(200,answer(member,room));
@@ -1040,7 +1042,12 @@ export function createOnlineService({directory,origin,developers='',developerPas
           }
           if (operation==='close') {
             check(seat===0,403,'Only the host can close the lobby.');
-            check(!room.run,409,'This adventure has already started.');
+            if (payload.abandon===true) {
+              check(room.run&&!runOutcome(room.run),409,'This adventure is already over.');
+              room.run.abandoned=true;
+              room.run.finishedAt=Date.now();
+              room.run.elapsedMs=room.run.finishedAt-room.run.startedAt;
+            } else check(!room.run,409,'This adventure has already started.');
             data.hostLobbies[user]=room.id;
             room.closedAt=Date.now();
             room.revision++;
@@ -1133,7 +1140,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const room=match&&data.rooms[match[1]];
       check(room,404,'That invite room could not be found.');
       check(room.seats.some(player=>player.user===member.user),403,'Join the room first.');
-      check(!isClosed(room),410,'The host closed this lobby.');
+      check(!isClosed(room),410,room.run?.abandoned?'The host abandoned this run.':'The host closed this lobby.');
       const hovers=roomHovers(room);
       if (url.searchParams.get('revision')===String(room.revision)&&
           (!url.searchParams.has('ping')||url.searchParams.get('ping')===String(room.ping?.id??0))) {

@@ -101,10 +101,15 @@ export function storeOfflineRecap(directory,user,name,run) {
   const folder=accountFolder(directory,user);
   if (existsSync(resolve(folder,run.id+'.erased'))) return false;
   mkdirSync(folder,{recursive:true,mode:0o700});
+  const path=resolve(folder,run.id+'.json');
   const {replay,replayAvailable,...summary}=run;
+  if (!isRunDevice(summary.device)&&existsSync(path)) {
+    const {device}=json(path);
+    if (isRunDevice(device)) summary.device=device;
+  }
   atomic(resolve(folder,'account.json'),{user,name});
   if (replay) atomic(resolve(folder,run.id+'.replay'),replay);
-  atomic(resolve(folder,run.id+'.json'),{...summary,...(replay?{replayAvailable:true}:{})});
+  atomic(path,{...summary,...(replay?{replayAvailable:true}:{})});
   return true;
 }
 
