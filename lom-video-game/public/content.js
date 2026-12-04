@@ -78,7 +78,7 @@ export const heroes = {
 };
 // Selection accents matched to the 2027 card frames.
 export const heroColors = {
-  reaver:'#b34238', shifter:'#559447', spellslinger:'#8758b3', tidecaller:'#4e83b7',
+  reaver:'#bd302b', shifter:'#559447', spellslinger:'#8758b3', tidecaller:'#4e83b7',
   lightbringer:'#c2aa44', adept:'#ce7838', pathfinder:'#98734e', crow:'#448579'
 };
 export const regions = {

@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.41', kind:'minor', tags:['visual','ux'], notes:[
+    'The screen dims before Perform Virtues slides in, and the chosen pairs fly to the center during the transition.',
+    'Reaver’s accent is a stronger red.'
+  ]},
   {version:'Beta v23.40', kind:'minor', tags:['ux','visual'], notes:[
     'Card help shows action quantities and updated wording for actions, ranges, and Enhancement.',
     'Your selected Rewards use a stronger highlight and glow in your hero’s class color. Ability cards on the Rewards board grow 10 percentage points more on hover.',
