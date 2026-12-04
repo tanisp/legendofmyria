@@ -642,6 +642,29 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
 
 
 
+    const paymentFight=dispatch(createRun([{id:'adept',mentor:'reaver'},{id:'shifter',mentor:'lightbringer'}],124),
+      {type:'debug',hero:0,action:'jump-encounter',encounter:'hobgoblin',location:'BGL2'},{allowDebug:true});
+    paymentFight.party[0].hp=8;
+    const payer=paymentFight.combat.heroes[0];
+    payer.floating=0;
+    payer.mana=1;
+    const paymentCard={id:'RV05',key:paymentFight.nextKey++};
+    payer.hand=[paymentCard];
+    payer.energy=[{id:'R015',key:paymentFight.nextKey++,type:'relic',ready:true}];
+    const paymentStore=JSON.parse(await readFile(storage,'utf8'));
+    Object.assign(paymentStore.rooms[room.id],{run:paymentFight,ready:[],readyChoices:{},actionQueue:[],selectionPlans:{}});
+    await writeFile(storage,JSON.stringify(paymentStore));
+    service=createOnlineService({directory,developers:'test-dev'});
+    const paying=await act(host,{type:'play',key:paymentCard.key,target:null});
+    assert.equal(paying.run.combat.prompt.source,'Charged Thread');
+    assert.equal(paying.run.combat.planId,undefined);
+    const names=room=>room.run.combat.playingAbilities.map(({name,active,sideways})=>[name,active,Boolean(sideways)]).sort((a,b)=>Number(a[1])-Number(b[1]));
+    const stack=[['Second Wind',false,false],['Charged Thread',true,true]];
+    assert.deepEqual(names(paying),stack);
+    assert.deepEqual(names((await guest(path)).room),stack);
+    assert.equal(paying.run.party[0].hp,8);
+    assert.equal((await act(host,{type:'choose-effect',option:0})).run.party[0].hp,9);
+
     const running=(await host(path)).room;
     await guest(path+'/close',{revision:running.revision,abandon:true},403);
     const closed=(await host(path+'/close',{revision:running.revision,abandon:true}));

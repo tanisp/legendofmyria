@@ -26,7 +26,7 @@ export const virtues = {
   Refine: 'Remove a card from your deck.'
 };
 export const virtueFace = { Add:1, Improve:2, Refine:3, Discover:4, Alter:5, Hone:6 };
-export const negativeTokens = ['blind','weak','vulnerable','bleed','poison'];
+export const negativeTokens = ['blind','weak','vulnerable','bleed','poison','mark'];
 const glyphs = { '@':'Attack', '$':'Heal', '&':'Draw', '^':'Discard', '*':'Lose', '%':'Push', '}':'Refresh', '{':'Activate', '~':'target', '`':'range' };
 function plainText(source) {
   return source.replace(/\[\[\/?(?:action|box|attack|d)\]\]/gi, '')

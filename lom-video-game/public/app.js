@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.77';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.82';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.81';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.82';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.80';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.82';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -3777,7 +3777,7 @@ function render(options = {}) {
   const heldStrips=animateResources&&!redStripHold&&turningOver?holdCombatStrips(true):null;
   const layoutLayer=animateResources&&!turningOver&&!redStripHold&&!combatLayoutHold&&
     (drawingHand||pendingEvents.some(({mode,from,art})=>art.length&&from?.split(':')[1]===String(displayedHero())&&
-      ['energy-gain','ability-stack','cleanup-hand','cleanup-played','hand-to-pile'].includes(mode)))?holdCombatStrips(true):null;
+      ['energy-gain','energy-activate','ability-stack','cleanup-hand','cleanup-played','hand-to-pile'].includes(mode)))?holdCombatStrips(true):null;
   if (drawingHand&&layoutLayer) {
     const visible=new Set(state.combat.heroes[displayedHero()].hand.map(({key})=>handPrefix+key));
     for (const {mode,from,art} of pendingEvents) {
@@ -3985,14 +3985,14 @@ function render(options = {}) {
     const key='planned-'+(localEndChoice?'ready':state.combat.prompt?.context);
     const entry=promptContext.entry;
     if (preview&&entry&&state.combat.heroes[promptContext.hero].hand.some(card=>card.key===entry.key)) {
-      playingAbilities.push({...abilityArt(entry.id),hero:promptContext.hero,key:entry.key,
+      playingAbilities.push({...abilityArt(entry.id),hero:promptContext.hero,id:entry.id,key:entry.key,active:true,
         origin:`hand:${promptContext.hero}:${entry.key}`});
     } else if (!promptContext.stagedPlay) {
       const copy=promptContext.stagedTrigger??effectChoiceCard(state.combat,promptContext,key);
-      if (copy&&!playingAbilities.some(card=>card.key===copy.key)) playingAbilities.push(copy);
+      if (copy&&!playingAbilities.some(card=>card.key===copy.key)) playingAbilities.push({...copy,active:true});
     }
   }
-  syncPlayedAbilityMotion(playingAbilities.map(card=>({...card,anchor:`hero:${card.hero}`})),gamePath);
+  syncPlayedAbilityMotion(playingAbilities.map(card=>({...card,anchor:`hero:${card.hero}`})),gamePath,motion);
   if ((heldStrips||redStripHold&&(turningOver||redDelay))&&(redDelay||transitionDelay)) {
     const hold=redStripHold=heldStrips??redStripHold;
     if (heldStrips) document.body.append(hold);
@@ -6315,7 +6315,7 @@ function apply(command) {
     const queuedFrom=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches
       ?(committedCardPose?.slot===slot?committedCardPose.box:
         root.querySelector(`[data-motion-slot="${slot}"] img`)?.getBoundingClientRect()):null;
-    localQueuedPlays.push({command,item:entryArt(entry),fight:combatIdentity(),queuedFrom});
+    localQueuedPlays.push({command,item:{...entryArt(entry),id:entry.id},fight:combatIdentity(),queuedFrom});
     selectedCard=null;
     render();
     document.querySelector('#announcement').textContent=`${describeCard(entry).name} queued.`;

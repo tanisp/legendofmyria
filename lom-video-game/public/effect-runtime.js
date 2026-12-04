@@ -1,4 +1,4 @@
-import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v23.47';
+import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v23.82';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v23.80';
@@ -285,7 +285,7 @@ export function createEffects(api) {
       const battle=state.combat;
       const {context,step}=battle.queue.shift();
       // Card placement and its payment are reversible until an effect changes play.
-      const before=state.cardCheckpoint&&!['commit-play','trigger-card'].includes(step[0])?resolvedState(state,battle):null;
+      const before=state.cardCheckpoint&&!['commit-play','trigger-card','stage-choice-card','focus-staged-card'].includes(step[0])?resolvedState(state,battle):null;
       const source=battle.contexts[context];
       const serial=battle.motionSerial??0;
       withCardLog(state,context,source,()=>run(state,context,step,pumpStart));
@@ -817,6 +817,7 @@ export function createEffects(api) {
       case 'stack-ability': {
         const entry=actor.played.find(card=>card.key===context.key);
         if (!entry?.activating) break;
+        api.landPlayedCards(state,context);
         delete entry.activating;
         const slot=`played:${context.hero}:${entry.key}`;
         combatMotion(state,'ability-stack',slot,slot,[abilityArt(entry.id)]);
@@ -835,6 +836,9 @@ export function createEffects(api) {
       }
       case 'commit-play': api.commitPlay(state,context);break;
       case 'stage-choice-card': stageChoiceCard(state,id,pumpStart);break;
+      case 'focus-staged-card':
+        combatMotion(state,'play-focus',null,`hero:${context.hero}`,[{key:context.stagedTrigger.key}]);
+        break;
       case 'trigger-card': {
         const energy=context.heroic||context.relic;
         const source=energy
@@ -880,12 +884,15 @@ export function createEffects(api) {
               [['trigger-card'],['choose-target',2,[['apply','vulnerable',burn.length]]]],true);
           }
         }
-        const brilliance=!actor.brilliance&&['Aggressive','Tactical'].includes(definition.type)&&actor.played.find(entry=>entry.id==='SS01');
+        const brilliance=api.arcaneBrilliance(actor,definition);
         if(brilliance) {
           actor.brilliance=true;
-          const {hero,card,key,target,x,cost}=context;
-          start(state,{hero,card,key,target,x,cost,choiceCard:brilliance.id,choiceCardKey:brilliance.key},
-            [['trigger-card'],...(programs[card]??[])],true);
+          const {hero,card,key,target,x,cost,brillianceCopy}=context;
+          const copy=brillianceCopy??{...abilityArt(card),hero,id:card,key:`brilliance-${key}`,copy:true,awaitFocus:true};
+          if (!brillianceCopy) combatMotion(state,'play-stage',null,`hero:${hero}`,[copy]);
+          delete context.brillianceCopy;
+          start(state,{hero,card,key,target,x,cost,choiceCard:brilliance.id,choiceCardKey:brilliance.key,stagedTrigger:copy},
+            [['trigger-card'],['focus-staged-card'],...(programs[card]??[])],true);
         }
         break;
       }

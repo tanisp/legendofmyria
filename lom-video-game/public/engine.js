@@ -1,9 +1,9 @@
 import { dispatchDebug } from './debug-rules.js?v=v18';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.47';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.80';
+import { createEffects } from './effect-runtime.js?v=v23.82';
 import { createEnemyRules } from './enemy-rules.js?v=v23.68';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -489,7 +489,7 @@ function statusOrigins(actor,name,count) {
   const origins=count?(actor[name+'Origins']??[]).slice(-count):[];
   return [...Array(count-origins.length).fill(null),...origins];
 }
-const wardBlocksToken = token => token==='mark'||negativeTokens.includes(token);
+const wardBlocksToken = token => negativeTokens.includes(token);
 function showTokenChange(state,actor,mode,name,before,after) {
   const anchor=heroMotionAnchor(state,actor);
   if (anchor) combatMotion(state,mode,mode==='spend'?anchor:null,mode==='gain'?anchor:null,
@@ -1570,7 +1570,7 @@ function gainFloatingEnergy(state,index,amount,source,options={}) {
   const anchor=source?`${zone}:${index}:${source.key}`:'hero:'+index;
   const art=source?(zone==='energy'?energyArt(source.id,source.upgraded):abilityArt(source.id)):null;
   const after=options.prepaid?{floating:before.floating+amount,available:before.available+amount}:energySnapshot(actor);
-  combatMotion(state,'energy-gain',anchor,'energy-meter:'+index,[{...art,amount,before,after,
+  combatMotion(state,'energy-gain',anchor,'energy-meter:'+index,[{...art,amount,before,after,...(options.activated?{activated:true}:{}),
     ...(options.previousImage?{previousImage:options.previousImage}:{})}]);
   return after;
 }
@@ -1583,7 +1583,11 @@ function activate(state,index,source,automatic=false,prepaid=false,priorEnergy) 
   }
   const relic=relics[source.id];
   const chooseEnergy=relic?.activationAlternative&&!automatic;
-  const awarded=chooseEnergy?before:gainFloatingEnergy(state,index,1,source,{before,prepaid});
+  if (chooseEnergy) {
+    const slot=`energy:${index}:${source.key}`;
+    combatMotion(state,'energy-activate',slot,slot,[energyArt(source.id,source.upgraded)]);
+  }
+  const awarded=chooseEnergy?before:gainFloatingEnergy(state,index,1,source,{before,prepaid,activated:true});
   recordAction(state,'Energy activations');
   recordActionValue(state,'Activate Energy',1,index);
   if (relic) recordUse(state,'relics',source.id,index,'activated');
@@ -1593,8 +1597,9 @@ function activate(state,index,source,automatic=false,prepaid=false,priorEnergy) 
     const forecast=forecasts.get(state);
     if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview});
     if (!forecast||forecast.planChoices) {
-      const context={hero:index,relic:source.id,energyKey:source.key};
-      const id=effects.start(state,context,relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]]);
+      const context={hero:index,relic:source.id,energyKey:source.key,activated:true};
+      const steps=relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]];
+      const id=effects.start(state,context,[['stage-choice-card'],...steps]);
       withCardLog(state,id,context,announce);
     }
   } else if (!automatic||relic?.activate) announce();
@@ -1681,9 +1686,19 @@ export function refundCardPayment(state,payment) {
   if (state.cardCheckpoint?.combat) refundCardPayment(state.cardCheckpoint,payment);
 }
 
+const arcaneBrilliance=(actor,definition)=>!actor.brilliance&&['Aggressive','Tactical'].includes(definition.type)&&
+  actor.played.find(entry=>entry.id==='SS01');
+
 function playCard(state,command,payment) {
   const {hero:index,key,target,x}=command;
   const {actor,position,entry,definition,cost}=checkCardPlay(state,command,payment);
+  actor.hand.splice(position,1);
+  combatMotion(state,'play-stage',`hand:${index}:${key}`,`hero:${index}`,[
+    {...abilityArt(entry.id),id:entry.id,key,awaitFocus:true}
+  ]);
+  const brilliance=arcaneBrilliance(actor,definition);
+  const brillianceCopy=brilliance?{...abilityArt(entry.id),id:entry.id,hero:index,key:`brilliance-${key}`,copy:true,awaitFocus:true}:null;
+  if (brillianceCopy) combatMotion(state,'play-stage',null,`hero:${index}`,[brillianceCopy]);
   if (payment) {
     require(state.combat.heldCardPayments?.[key],'That card’s payment is no longer reserved.');
     let beforeSpend=energySnapshot(actor);
@@ -1704,18 +1719,17 @@ function playCard(state,command,payment) {
     }
     useCardDiscounts(actor,cardDiscounts(actor,definition));
   }
-  actor.hand.splice(position,1);
-  effects.start(state,{hero:index,card:entry.id,key,target,x:definition.cost==='X'?cost:x,entry,cost},
+  effects.start(state,{hero:index,card:entry.id,key,target,x:definition.cost==='X'?cost:x,entry,cost,stagedPlay:true,brillianceCopy},
     [['commit-play'],...definition.effects,['after-play'],['finish']]);
 }
 function commitPlay(state,context) {
   const {hero:index,entry,cost}=context;
   const actor=state.combat.heroes[index], definition=describeCard(entry);
   enterPlay(actor,entry);
+  const art={...abilityArt(entry.id),id:entry.id,key:entry.key};
+  if (context.stagedPlay) combatMotion(state,'play-focus',null,`hero:${index}`,[{key:entry.key}]);
+  else combatMotion(state,'play-stage',`hand:${index}:${entry.key}`,`hero:${index}`,[art]);
   context.stagedPlay=true;
-  combatMotion(state,'play-stage',`hand:${index}:${entry.key}`,`hero:${index}`,[
-    {...abilityArt(entry.id),key:entry.key}
-  ]);
   recordUse(state,'cards',entry.id,index,'played');
   recordActionValue(state,'Play Ability',1,index);
   recordUse(state,'cards',entry.id,index,'energy',cost);
@@ -1739,15 +1753,16 @@ export function effectChoiceCard(battle,context,key) {
   const art=energy?energyArt(id,source?.upgraded):abilityArt(id);
   if (!art) return null;
   const origin=source&&actor[zone].includes(source)?`${zone}:${hero}:${source.key}`:null;
-  return {...art,name:context.choiceCard?art.name:effectSource(context)??art.name,hero,id,key,copy:true,origin};
+  return {...art,name:context.choiceCard?art.name:effectSource(context)??art.name,hero,id,key,copy:true,sideways:Boolean(context.activated),origin};
 }
 
 export function resolvingCards(battle) {
-  return battle.playingAbilities??Object.values(battle.contexts).flatMap(context=>{
-    if(context.stagedTrigger) return [context.stagedTrigger];
+  return battle.playingAbilities??Object.entries(battle.contexts).flatMap(([contextId,context])=>{
+    const active=battle.prompt?.context===contextId;
+    if(context.stagedTrigger) return [{...context.stagedTrigger,active}];
     if(context.stagedPlay) {
       const {hero,entry:{id,key}}=context;
-      return [{...abilityArt(id),hero,id,key}];
+      return [{...abilityArt(id),hero,id,key,active},...(context.brillianceCopy?[context.brillianceCopy]:[])];
     }
     return [];
   });
@@ -1762,6 +1777,10 @@ function landPlayedCards(state,triggerContext) {
     }
     if (triggerContext) continue;
     if (!context.stagedPlay) continue;
+    if (context.brillianceCopy) {
+      combatMotion(state,'play-land',`hero:${context.hero}`,null,[context.brillianceCopy]);
+      delete context.brillianceCopy;
+    }
     const {hero:seat,entry}=context;
     const actor=state.combat.heroes[seat];
     const zone=['played','hand','loss','discard','draw'].find(zone=>actor[zone].some(card=>card.key===entry.key));
@@ -1796,7 +1815,7 @@ function activateAbility(state,index,key) {
   visual(state, `${cards[entry.id].name} activated`, [abilityArt(entry.id)]);
   const {type}=cards[entry.id], steps=abilitiesOnActivate[entry.id];
   const spend=type==='Sustain' ? [['spend-sustain']] : [];
-  effects.start(state,{hero:index,key,card:entry.id},[...steps,...spend,['finish'],['stack-ability']]);
+  effects.start(state,{hero:index,key,card:entry.id,activated:true},[['stage-choice-card'],...steps,...spend,['finish'],['stack-ability']]);
 }
 const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});
 function previewPush(state,target,count,source) {
@@ -1812,7 +1831,7 @@ function previewPush(state,target,count,source) {
 }
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
   finishIfNeeded,pushEnemy,canPushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
-  commitPlay,landPlayedCards,effectChoiceCard,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
+  commitPlay,landPlayedCards,effectChoiceCard,arcaneBrilliance,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});
 
 function openMap(state) {

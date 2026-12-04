@@ -1,3 +1,5 @@
+import { cards, heroes, heroColors, relics } from './content.js?v=v23.47';
+
 let motionScale=1;
 export function setSlowMotion(enabled) { motionScale=enabled?2:1; }
 export const motionTime=milliseconds=>milliseconds*motionScale;
@@ -66,7 +68,7 @@ function cardActionAnchors(event) {
 export function captureCombatAnchors(events) {
   const positions = new Map();
   const activating=new Set(events.filter(event=>event.mode==='ability-activate'&&!event.art[0]?.deferStack).map(event=>event.from));
-  const stacking=new Set(events.filter(event=>event.mode==='ability-stack').map(event=>event.from));
+  const stacking=new Set(events.filter(event=>['ability-stack','energy-gain','energy-activate'].includes(event.mode)).map(event=>event.from));
   const hitCheckDecks=new Set(events.filter(event=>event.mode==='check').map(event=>event.from));
   const ids = new Set(events.flatMap(event=>[event.from,event.to,event.art[0]?.impact?.rank,event.art[0]?.recipient,
     ...(event.art[0]?.anchors??[]),
@@ -162,6 +164,8 @@ const frame = (point, pose, opacity, offset) => ({
 
 let layer;
 const playedAbilityStages=new Map();
+let playedNameBadge, topPlayedAbility;
+let stackFocusOrder=0;
 const battlefieldEffects=new Map();
 let battlefieldEffectFrame=0;
 function battlefieldHoverArt(anchor) {
@@ -205,6 +209,15 @@ export function syncBattlefieldHoverMotion() {
   }
 }
 
+function reserveStackBadgeSpace() {
+  for (const {node,anchor,badge} of battlefieldEffects.values()) {
+    if (!badge||!node.matches('.motion-token-badge,.motion-hp-healed')) continue;
+    const room=anchor===topPlayedAbility?.anchor&&playedNameBadge?
+      Math.min(playedNameBadge.offsetHeight+5,Math.max(0,parseFloat(node.style.top)-node.offsetHeight-6)):0;
+    node.style.marginTop=room?`-${room}px`:'';
+  }
+}
+
 function attachBattlefieldEffect(node,anchor,box,{badge=false}={}) {
   if (!anchor||!box?.width||!box.height) {
     layer.append(node);
@@ -215,6 +228,7 @@ function attachBattlefieldEffect(node,anchor,box,{badge=false}={}) {
   wrapper.append(node);
   layer.append(wrapper);
   battlefieldEffects.set(wrapper,{node,anchor,box,badge});
+  if (badge&&topPlayedAbility) reserveStackBadgeSpace();
   if (!battlefieldEffectFrame&&battlefieldHoverArt()) battlefieldEffectFrame=requestAnimationFrame(placeBattlefieldEffects);
   return ()=>{
     battlefieldEffects.delete(wrapper);
@@ -238,14 +252,16 @@ function positionPlayedAbility(stage) {
   const gap=3;
   const damageButton=anchor.querySelector('.rank-threat')?.getBoundingClientRect();
   const stackAnchor=damageButton?.height?damageButton:box;
-  const badgeHeight=stage.badge.offsetHeight;
-  const badgeTop=Math.max(gap,box.top-(badgeHeight+gap)*(stage.depth+1));
-  Object.assign(stage.badge.style,{left:box.left+box.width/2+'px',top:badgeTop+'px'});
+  if (stage===topPlayedAbility&&playedNameBadge) {
+    Object.assign(playedNameBadge.style,{left:box.left+box.width/2+'px',
+      top:Math.max(gap,box.top-playedNameBadge.offsetHeight-gap)+'px'});
+  }
   const top=stackAnchor.bottom+gap+stage.depth*6;
   stage.node.style.setProperty('--hero-tray-width',box.width+'px');
-  stage.node.style.maxWidth=Math.max(1,(innerHeight-top-12)*5/7)+'px';
+  const available=Math.max(1,innerHeight-top-12);
+  stage.node.style.maxWidth=(stage.sideways?available*7/5:available*5/7)+'px';
   const width=parseFloat(getComputedStyle(stage.node).width)||box.width;
-  const height=width*7/5;
+  const height=width*(stage.sideways?5/7:7/5);
   const left=Math.max(4,Math.min(stackAnchor.left+(stackAnchor.width-width)/2+stage.depth*width*.16,innerWidth-width-4));
   stage.box={left,top,width,height};
   Object.assign(stage.node.style,{height:height+'px',transform:`translate(${left}px,${top}px)`});
@@ -260,16 +276,20 @@ function retargetStackMotion(animation,index,transform) {
 }
 
 function advancePlayedStack(anchor) {
-  const cards=[...playedAbilityStages.values()].filter(stage=>stage.anchor===anchor&&!stage.departed);
-  cards.forEach((stage,depth)=>{
+  const stack=[...playedAbilityStages.values()].filter(stage=>stage.anchor===anchor&&!stage.departed)
+    .sort((a,b)=>(b.focusOrder??0)-(a.focusOrder??0));
+  layer.prepend(...stack.slice().reverse().map(stage=>stage.node));
+  stack.forEach((stage,depth)=>{
     if (stage.depth===depth) return;
     const before=stage.node.getBoundingClientRect();
     stage.depth=depth;
     if (!positionPlayedAbility(stage)) return;
     const transform=stage.node.style.transform;
     const arriving=stage.arrival?.playState==='running'||stage.arrival?.pending;
-    retargetStackMotion(stage.arrival,-1,transform);
-    retargetStackMotion(stage.departure,0,transform);
+    if (!stage.copy) {
+      retargetStackMotion(stage.arrival,-1,transform);
+      retargetStackMotion(stage.departure,0,transform);
+    }
     if (arriving) return;
     stage.reflow?.cancel();
     const {left,top}=stage.box;
@@ -278,23 +298,56 @@ function advancePlayedStack(anchor) {
   });
 }
 
+function stackBadgeColor(id,name) {
+  if (cards[id]?.type==='Curse'||name==='Curse') return '#c982f1';
+  if (Object.hasOwn(heroes,id)||Object.hasOwn(relics,id)||id==='basic') return '#55cfa5';
+  return heroColors[cards[id]?.family?.toLowerCase()]??'#aeb7c2';
+}
+
+function focusPlayedAbility(stage) {
+  if (stage===topPlayedAbility) return;
+  topPlayedAbility=stage;
+  if (!stage) {
+    playedNameBadge?.remove();
+    playedNameBadge=null;
+    reserveStackBadgeSpace();
+    return;
+  }
+  if (!playedNameBadge) {
+    playedNameBadge=document.createElement('span');
+    playedNameBadge.className='motion-played-name';
+    layer.append(playedNameBadge);
+  }
+  stage.focusOrder=++stackFocusOrder;
+  playedNameBadge.textContent=stage.name;
+  playedNameBadge.style.setProperty('--stack-badge-color',stage.badgeColor);
+  advancePlayedStack(stage.anchor);
+  positionPlayedAbility(stage);
+  reserveStackBadgeSpace();
+}
+
+function releasePlayedFocus(stage) {
+  if (stage!==topPlayedAbility) return;
+  const next=[...playedAbilityStages.values()].filter(item=>item.focusOrder&&!item.departed)
+    .sort((a,b)=>b.focusOrder-a.focusOrder)[0];
+  focusPlayedAbility(next);
+}
+
 function createPlayedAbility(anchor,item,path) {
   const depth=Math.max(-1,...[...playedAbilityStages.values()].filter(stage=>stage.anchor===anchor&&!stage.departed).map(stage=>stage.depth))+1;
-  const node=document.createElement('img');
+  const node=document.createElement('div');
   node.className='motion-played-ability';
-  node.src=path(item.image);
-  node.alt='';
-  const badge=document.createElement('span');
-  badge.className='motion-played-name';
-  badge.textContent=item.name;
-  if (item.queued) badge.style.opacity=0;
-  const stage={node,badge,anchor,depth,key:item.key,copy:item.copy,queued:item.queued};
+  node.toggleAttribute('data-sideways',Boolean(item.sideways));
+  const art=document.createElement('img');
+  art.src=path(item.image);
+  art.alt='';
+  node.append(art);
+  const stage={node,anchor,depth,key:item.key,copy:item.copy,queued:item.queued,sideways:item.sideways,
+    name:item.name,badgeColor:stackBadgeColor(item.id,item.name)};
   ensureCombatLayer();
   layer.prepend(node);
-  layer.append(badge);
   if (!positionPlayedAbility(stage)) {
     node.remove();
-    badge.remove();
     return null;
   }
   const origin=item.queuedFrom;
@@ -307,22 +360,29 @@ function createPlayedAbility(anchor,item,path) {
   return stage;
 }
 
-export function syncPlayedAbilityMotion(pending,path) {
+export function syncPlayedAbilityMotion(pending,path,motion=true) {
   const live=new Set(pending.map(item=>item.key));
   const vacated=new Set();
   for (const [key,stage] of playedAbilityStages) {
     if (stage.waiting&&!live.has(key)&&!stage.leaving) {
       stage.node.remove();
-      stage.badge.remove();
+      stage.departed=true;
       playedAbilityStages.delete(key);
+      releasePlayedFocus(stage);
       vacated.add(stage.anchor);
     }
   }
   for (const item of pending) {
-    const stage=playedAbilityStages.get(item.key)??createPlayedAbility(item.anchor,item,path);
+    const existing=playedAbilityStages.get(item.key);
+    const origin=!existing&&motion&&!item.copy&&item.origin?
+      document.querySelector(`main [data-motion-slot="${CSS.escape(item.origin)}"] img`)?.getBoundingClientRect():null;
+    const stage=existing??createPlayedAbility(item.anchor,{...item,queuedFrom:item.queuedFrom??origin},path);
     if (stage) {
       stage.waiting=true;
       stage.previewOrigin=item.copy?null:item.origin;
+      if (!existing&&item.copy&&motion) stage.arrival=animateMotion(stage.node,[{opacity:0},{opacity:1}],
+        {duration:140,fill:'backwards',easing:'ease-out'});
+      if (item.active&&!stage.focusScheduled&&!stage.departed) focusPlayedAbility(stage);
     }
   }
   for (const anchor of vacated) advancePlayedStack(anchor);
@@ -432,6 +492,7 @@ function paintMotionHealth(value,text,holdExhaustion=false) {
 
 export function stopCombatMotion() {
   playedAbilityStages.clear();
+  focusPlayedAbility(null);
   for (const node of document.querySelectorAll('.motion-play-destination')) node.classList.remove('motion-play-destination');
   for (const element of staged) element.classList.remove('motion-arriving');
   staged.clear();
@@ -958,7 +1019,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const format=source.resourceCard??destination?.resourceCard;
     const canMove=Boolean(format&&source.element&&art.image);
     const flip=art.previousImage&&canMove?250:0;
-    const turning=canMove&&format.angle!==90&&destination?.resourceCard?.angle===90;
+    const turning=canMove&&format.angle!==90&&(art.activated||destination?.resourceCard?.angle===90);
     const turn=turning?resourceTurnDuration:0;
     const glow=400;
     const glowAt=delay+flip+turn;
@@ -1149,6 +1210,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const margin=large?Math.min(innerWidth/2,Math.max(65,label.offsetWidth*.59+8)):24;
     Object.assign(label.style,{left:Math.max(margin,Math.min(x,innerWidth-margin))+'px',
       top:Math.max(top,height*1.17+12)+offset+'px'});
+    if (topPlayedAbility&&type==='healed') reserveStackBadgeSpace();
     const frames=large?[
       {opacity:0,transform:'translateY(9px) scale(.72)'},
       {opacity:1,transform:'translateY(0) scale(1.17)',offset:.18},
@@ -1363,62 +1425,81 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (moved) delay=Math.max(delay,endsAt);
       continue;
     }
-    if (mode==='play-stage') {
-      const stage=playedAbilityStages.get(token.key)??createPlayedAbility(to,token,path);
+    if (mode==='play-stage'||mode==='play-focus') {
+      const stage=playedAbilityStages.get(token.key)??(mode==='play-stage'?createPlayedAbility(to,token,path):null);
       if (!stage) continue;
-      const stageDuration=stage.queued?0:220;
-      stage.queued=false;
-      const nameDuration=200;
-      const arriveAt=token.copy?delay:minimumDelay;
-      const card=before.get(from)??after.get(from);
-      const {left,top,width,height}=stage.box;
-      const origin=card?.element?card.box:before.get(to)?.box??stage.box;
-      const originWidth=card?.element?origin.width:width*.55;
-      const originHeight=card?.element?origin.height:height*.55;
-      const x=origin.left+(origin.width-originWidth)/2;
-      const y=origin.top+(origin.height-originHeight)/2;
-      if (stageDuration) stage.arrival=animateBoard(stage.node,[
-        {transform:`translate(${x}px,${y}px) scale(${originWidth/width},${originHeight/height})`,opacity:card?.element?1:0},
-        {opacity:1,offset:.08},
-        {transform:`translate(${left}px,${top}px)`,opacity:1}
-      ],{delay:arriveAt,duration:stageDuration,fill:'both',easing:'ease-out'});
-      const held=heldStrips?.querySelector(`[data-held-slot="${CSS.escape(from)}"]`);
-      if (held) animateBoard(held,[{opacity:0},{opacity:0}],{duration:1,delay:arriveAt},()=>held.remove());
-      const nameAt=Math.max(delay,arriveAt+stageDuration);
-      animateBoard(stage.badge,[{opacity:0},{opacity:1,offset:.18},{opacity:1}],
-        {duration:nameDuration,delay:nameAt,fill:'both'},()=>{stage.badge.style.opacity=1;});
-      delay=nameAt+nameDuration;
+      if (mode==='play-stage') {
+        const stageDuration=stage.queued?0:token.copy?140:220;
+        stage.queued=false;
+        const arriveAt=token.copy?Math.max(delay,endsAt):minimumDelay;
+        const card=before.get(from)??after.get(from);
+        const {width,height}=stage.box;
+        const origin=card?.element?card.box:stage.box;
+        if (stageDuration) {
+          const frames=token.copy?[{opacity:0},{opacity:1}]:[
+            {transform:`translate(${origin.left}px,${origin.top}px) scale(${origin.width/width},${origin.height/height})`,opacity:card?.element?1:0},
+            {opacity:1,offset:.08},
+            {transform:stage.node.style.transform,opacity:1}
+          ];
+          stage.arrival=animateBoard(stage.node,frames,{delay:arriveAt,duration:stageDuration,fill:'both',easing:'ease-out'});
+        }
+        stage.startsAt=now+motionTime(arriveAt);
+        stage.arrivesAt=now+motionTime(arriveAt+stageDuration);
+        if (!token.copy) {
+          const held=heldStrips?.querySelector(`[data-held-slot="${CSS.escape(from)}"]`);
+          if (held) animateBoard(held,[{opacity:0},{opacity:0}],{duration:1,delay:arriveAt},()=>held.remove());
+        }
+        if (token.awaitFocus) {
+          stage.focusScheduled=true;
+          continue;
+        }
+      }
+      const nameAt=Math.max(delay,endsAt,((stage.arrivesAt??now)-now)/motionScale);
+      stage.focusScheduled=true;
+      const focusAt=stage.copy&&mode==='play-stage'?Math.max(0,((stage.startsAt??now)-now)/motionScale):nameAt;
+      const marker=animateBoard(stage.node,[{},{}],{delay:focusAt,duration:0});
+      marker.finished.then(()=>{
+        if (playedAbilityStages.get(stage.key)===stage&&!stage.departed) focusPlayedAbility(stage);
+      },()=>{});
+      delay=nameAt+200;
       endsAt=Math.max(endsAt,delay);
       continue;
     }
     if (mode==='play-land') {
       const stage=playedAbilityStages.get(token.key);
       if (!stage) continue;
-      const target=after.get(to)??before.get(to);
-      const exact=target?.element;
       const startAt=Math.max(delay,endsAt);
-      const duration=230;
-      const {left,top,width,height}=stage.box;
-      const box=target?.box;
-      const targetWidth=exact?box.width:Math.min(width*.42,box?.width??width);
-      const targetHeight=exact?box.height:targetWidth*7/5;
-      const point=target?.point??[left+width/2,top+height/2];
-      const x=point[0]-targetWidth/2,y=point[1]-targetHeight/2;
+      const duration=stage.copy?140:230;
+      let frames;
+      if (stage.copy) frames=[{opacity:1},{opacity:0}];
+      else {
+        const target=after.get(to)??before.get(to);
+        const exact=target?.element;
+        const {left,top,width,height}=stage.box;
+        const box=target?.box;
+        const targetWidth=exact?box.width:Math.min(width*.42,box?.width??width);
+        const targetHeight=exact?box.height:targetWidth*7/5;
+        const point=target?.point??[left+width/2,top+height/2];
+        const x=point[0]-targetWidth/2,y=point[1]-targetHeight/2;
+        frames=[
+          {transform:`translate(${left}px,${top}px)`,opacity:1},
+          {transform:`translate(${x}px,${y}px) scale(${targetWidth/width},${targetHeight/height})`,opacity:exact?1:0}
+        ];
+      }
       stage.destination=to;
       stage.leaving=true;
-      animateBoard(stage.badge,[{opacity:1},{opacity:0}],{delay:startAt,duration:120,fill:'forwards'},()=>stage.badge.remove());
-      const departureMarker=animateBoard(stage.node,[{},{}],{delay:startAt,duration:0});
+      const departureMarker=animateBoard(stage.node,[{},{}],{delay:startAt+(stage.copy?duration:0),duration:0});
       departureMarker.finished.then(()=>{
         if (playedAbilityStages.get(token.key)!==stage) return;
         stage.departed=true;
+        releasePlayedFocus(stage);
         advancePlayedStack(stage.anchor);
       },()=>{});
-      stage.departure=animateBoard(stage.node,[
-        {transform:`translate(${left}px,${top}px)`,opacity:1},
-        {transform:`translate(${x}px,${y}px) scale(${targetWidth/width},${targetHeight/height})`,opacity:exact?1:0}
-      ],{delay:startAt,duration,fill:'forwards',easing:'ease-in-out'},()=>{
+      stage.departure=animateBoard(stage.node,frames,{delay:startAt,duration,fill:'forwards',easing:'ease-in-out'},()=>{
         stage.node.remove();
         if (playedAbilityStages.get(token.key)!==stage) return;
+        stage.departed=true;
+        releasePlayedFocus(stage);
         playedAbilityStages.delete(token.key);
         if (to&&!stage.copy) document.querySelector(`main [data-motion-slot="${CSS.escape(to)}"]`)?.classList.remove('motion-play-destination');
       });
@@ -1457,7 +1538,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const back=(from?.startsWith('intention')||to?.startsWith('intention')) ? intentionBack
       : from?.startsWith('energyDeck') ? energyBack : cardBack;
 
-    if (mode==='energy-gain') {
+    if (mode==='energy-activate') {
+      const source=before.get(from);
+      if (!source?.resourceCard||source.resourceCard.angle===90) continue;
+      delay=Math.max(delay,endsAt);
+      stackResource(from,source,after.get(to),token,{
+        delay,shownAt:delay,turn:resourceTurnDuration,kind:'energy'
+      });
+      delay+=resourceTurnDuration+resourceSlideDuration;
+      endsAt=delay;
+    } else if (mode==='energy-gain') {
       const tracker=end??after.get(`hero:${to.split(':')[1]}`);
       if (!tracker) continue;
       const destination=after.get(from);

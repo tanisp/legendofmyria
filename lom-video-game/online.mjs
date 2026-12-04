@@ -219,6 +219,7 @@ function project(run,seat,developer,plan,queue) {
       if (index===seat && hero.draw && !developer) hero.draw.sort((a,b)=>a.id.localeCompare(b.id)||a.key-b.key);
       if (index===seat && hero.energyDeck && !developer) hero.energyDeck.sort((a,b)=>String(a?.id??a).localeCompare(String(b?.id??b)));
     });
+    battle.playingAbilities=resolvingCards(battle);
     const promptOwner=battle.contexts[battle.prompt?.context]?.hero;
     if (battle.prompt && promptOwner!==seat) {
       battle.waitingFor=promptOwner;
@@ -232,7 +233,6 @@ function project(run,seat,developer,plan,queue) {
       entry.activating=true;
     }
     const context=battle.prompt?.context;
-    battle.playingAbilities=resolvingCards(battle);
     battle.contexts=context?{[context]:battle.contexts[context]}:{};
     delete battle.queue;
     view.cardCheckpoint=Boolean(view.cardCheckpoint&&battle.prompt);
@@ -735,7 +735,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const choice=simulated.combat?.prompt;
       const pushChoice=Boolean(pendingPushForecast(simulated));
       const context=choice&&simulated.combat.contexts[choice.context];
-      if (context?.hero===seat&&!pushChoice) {
+      if (context?.hero===seat&&!pushChoice&&!(input.type==='play'&&context.activated)) {
         let canChooseNow=choice.cancelable;
         if (!canChooseNow&&forecastActions.has(input.type)) {
           try {

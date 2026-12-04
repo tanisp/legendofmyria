@@ -2216,10 +2216,17 @@ img.motion-trigger-source { visibility:hidden; }
   width:min(var(--submenu-card-width),var(--hero-tray-width));
   transform-origin:top left; object-fit:contain; filter:drop-shadow(0 4px 6px #000b);
 }
+.motion-played-ability > img {
+  display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit;
+}
+.motion-played-ability[data-sideways] > img {
+  position:absolute; inset:50% auto auto 50%; max-width:none; max-height:none;
+  width:calc(100% * 5 / 7); height:140%; translate:-50% -50%; rotate:90deg;
+}
 .motion-played-name {
-  position:absolute; z-index:4; translate:-50% 0; opacity:0; max-width:min(15rem,42vw);
-  padding:.18em .55em; border:1px solid #ecd593; border-radius:5px;
-  background:#211c16ef; color:#fff0c9; text-align:center; font:700 clamp(.61rem,1vw,.94rem)/1.15 var(--serif);
+  position:absolute; z-index:1; translate:-50% 0; max-width:min(15rem,42vw);
+  padding:.18em .55em; border:1px solid var(--stack-badge-color); border-radius:5px;
+  background:color-mix(in srgb,var(--stack-badge-color) 23%,#13151a); color:color-mix(in srgb,var(--stack-badge-color) 38%,white); text-align:center; font:700 clamp(.61rem,1vw,.94rem)/1.15 var(--serif);
   box-shadow:0 2px 7px #000b;
 }
 .board-reward:has(.motion-arriving) { pointer-events:none; }

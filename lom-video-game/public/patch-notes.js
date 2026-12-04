@@ -16,6 +16,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.82', kind:'minor', tags:['ux','bugfix'], notes:[
+    'The stack shows one card-colored name badge, for the card currently resolving. Played cards enter the stack while Energy pays for them.',
+    'Copies of activated cards and Relics appear sideways and fade in and out of the stack.',
+    'Arcane Brilliance places a second copy of its eligible card on the stack.',
+    'Energy turns sideways before its activation effect in Max Card View.',
+    'Crow’s Acuity and other effects that count negative tokens include Mark.'
+  ]},
   {version:'Beta v23.81', kind:'minor', tags:['bugfix','ux'], notes:[
     'Spent Energy stays sideways through the enemy turn and keeps its proportions when the hero turn refreshes it.',
     'Click the hand heading to toggle Max Card View.'

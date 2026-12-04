@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, energyConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, heroTurnOpen, planEndTurn } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, energyConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, resolvingCards, heroTurnOpen, planEndTurn } from '../public/engine.js';
 import { cards, enemies, encounters, faceURL, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { enemyPromptLabel } from '../public/engine.js';
@@ -36,8 +36,9 @@ test('Arcane Venom names the calculated Poison and forecasts the chosen target',
   assert.equal(stacked.from,activation.from);
   const staged=choosing.combat.motionEvents.find(event=>event.mode==='play-stage'&&event.from===activation.from);
   assert.equal(staged.art[0].copy,true);
-  assert.equal(events.at(-1).mode,'play-land');
-  assert.equal(events.at(-1).art[0].key,staged.art[0].key);
+  assert.equal(staged.art[0].sideways,true);
+  const faded=events.find(event=>event.mode==='play-land'&&event.art[0].key===staged.art[0].key);
+  assert.ok(faded.id<stacked.id);
   const spent=after.combat.heroes[0].played.find(entry=>entry.key===key);
   assert.equal(spent.ready,false);
   assert.equal(spent.activating,undefined);
@@ -2547,6 +2548,43 @@ test('played cards remain staged through choices and land once in their actual d
   assert.ok(!curse.combat.motionEvents.some(event=>event.id>landed[0].id&&event.mode==='move'&&event.to==='loss:0'));
 });
 
+test('Second Wind waits on the stack while Charged Thread pays for it',()=>{
+  for (const reserve of [false,true]) {
+    const run=encounterFixture('thetwins','BGL2');
+    const actor=run.combat.heroes[0];
+    const entry={id:'RV05',key:run.nextKey++};
+    actor.hand=[entry];
+    actor.energy=[{id:'R015',key:run.nextKey++,type:'relic',ready:true}];
+    actor.floating=0;
+    actor.mana=1;
+    run.party[0].hp=8;
+    const command={type:'play',hero:0,key:entry.key,target:null};
+    const payment=reserve?reserveCardPayment(run,command):undefined;
+    const serial=run.combat.motionSerial;
+    const waiting=dispatch(run,command,{payment});
+    assert.equal(waiting.combat.prompt.source,'Charged Thread');
+    assert.equal(waiting.party[0].hp,8);
+    assert.ok(!waiting.combat.heroes[0].hand.length);
+    assert.ok(!waiting.combat.heroes[0].played.some(card=>card.key===entry.key));
+    const events=waiting.combat.motionEvents.filter(event=>event.id>serial);
+    const original=events.find(event=>event.mode==='play-stage'&&event.art[0].key===entry.key);
+    const pay=events.find(event=>event.mode==='energy-gain');
+    const copy=events.find(event=>event.mode==='play-stage'&&event.art[0].copy);
+    assert.ok(original.id<pay.id&&pay.id<copy.id);
+    assert.equal(copy.art[0].sideways,true);
+    assert.equal(resolvingCards(waiting.combat).find(card=>card.key===copy.art[0].key).active,true);
+    assert.equal(resolvingCards(waiting.combat).find(card=>card.key===entry.key).active,false);
+    assert.ok(!events.some(event=>event.mode==='play-focus'));
+    const after=dispatch(waiting,{type:'choose-effect',option:0});
+    assert.equal(after.party[0].hp,9);
+    const finished=after.combat.motionEvents;
+    const fade=finished.find(event=>event.mode==='play-land'&&event.art[0].key===copy.art[0].key);
+    const focus=finished.find(event=>event.mode==='play-focus'&&event.art[0].key===entry.key);
+    const heal=finished.find(event=>event.mode==='hp'&&event.art[0].label==='+1 HP');
+    assert.ok(fade.id<focus.id&&focus.id<heal.id);
+  }
+});
+
 test('Tidecaller’s Ease stages an Energy copy through targeting and push choices',()=>{
   const state=encounterFixture('thetwins','BGL2',[{id:'lightbringer',mentor:'tidecaller'}]);
   const actor=state.combat.heroes[0];
@@ -2784,6 +2822,22 @@ test('Pathfinder’s upgraded Perception draws when Sustains and Enhancements ar
   }
 });
 
+test('Crow’s Acuity counts Mark toward two negative tokens for each enemy',()=>{
+  const run=encounterFixture('thetwins','BGL2',[{id:'crow',mentor:'lightbringer',rank:0}]);
+  run.combat.enemies.forEach((enemy,index)=>{
+    enemy.intentions=[];
+    enemy.tokens=index===0?{mark:1,vulnerable:1}:{mark:1};
+  });
+  run.party[0].hp=10;
+  const serial=run.combat.motionSerial;
+  const next=resolveChoices(dispatch(run,{type:'end'}));
+  const events=next.combat.motionEvents.filter(event=>event.id>serial);
+  const draws=events.filter(event=>event.mode==='deal'&&event.from==='draw:0');
+  assert.equal(draws.length,6);
+  const acuity=events.find(event=>event.mode==='card-trigger'&&event.art[0]?.name==='Crow Heroic Energy');
+  assert.ok(acuity&&acuity.id<draws.at(-1).id);
+});
+
 test('Arcane Brilliance waits for an Aggressive or Tactical card and skips Curses and Sustains',()=>{
   let state=encounterFixture('thetwins','BGL2');
   state.combat.heroes[0].played=[{id:'SS01',key:state.nextKey++}];
@@ -2796,7 +2850,15 @@ test('Arcane Brilliance waits for an Aggressive or Tactical card and skips Curse
   const brilliance=state.combat.heroes[0].played.find(entry=>entry.id==='SS01');
   const pulses=run=>run.combat.motionEvents.filter(event=>event.mode==='card-trigger'&&event.from===`played:0:${brilliance.key}`);
   assert.equal(pulses(state).length,0);
+  const serial=state.combat.motionSerial;
   state=play(state,'defend');
+  const events=state.combat.motionEvents.filter(event=>event.id>serial);
+  const [original,copy]=events.filter(event=>event.mode==='play-stage'&&event.art[0].name==='Defend');
+  assert.equal(original.art[0].copy,undefined);
+  assert.equal(copy.art[0].copy,true);
+  const originalFocus=events.find(event=>event.mode==='play-focus'&&event.art[0].key===original.art[0].key);
+  const copyFocus=events.find(event=>event.mode==='play-focus'&&event.art[0].key===copy.art[0].key);
+  assert.ok(copy.id<originalFocus.id&&originalFocus.id<copyFocus.id);
   assert.equal(pulses(state).length,1);
   assert.equal(state.combat.heroes[0].brilliance,true);
   assert.equal(state.combat.heroes[0].tokens.tough,2);
