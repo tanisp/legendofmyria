@@ -5,13 +5,13 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.49';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.50';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v23.45';
 import { replayView } from './replay-view.js?v=v23.9';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.48';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.50';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.47';
 import { debugPile } from './debug-rules.js?v=v18';
@@ -112,7 +112,8 @@ const spectating = () => inRoom()&&spectatedHero!==null;
 const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'openSettingsKey',log:'logKey',deck:'decksKey'};
 const defaultKeys = {
   proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H',
-  mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',playCardKey:'F',activateEnergyKey:'E'
+  mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',
+  playCardKey:'G',activateEnergyKey:'E',focusHandKey:'F'
 };
 const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$/.test(key)||
   name==='pingKey'&&key==='Tab'||name==='openSettingsKey'&&key==='Escape');
@@ -121,10 +122,12 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 let settings = { scale:100, previewHelp:true, disableBattlefieldHover:false, slowPreviewSpent:false,
-  slowMode:false, motion:true, combatPilesRight:false, hideSpent:false, autoActivateEnergy:autoActivateRelics===true,
+  slowMode:false, motion:true, combatPilesRight:false, hideSpent:false, focusHand:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
+// F was the default for playing the focused card before Focus Hand was added.
+if (!validKeybind('focusHandKey',settings.focusHandKey)&&settings.playCardKey==='F') delete settings.playCardKey;
 const boundKeys=new Set();
 for (const name of Object.keys(defaultKeys)) {
   if (validKeybind(name,settings[name])&&!boundKeys.has(settings[name])) boundKeys.add(settings[name]);
@@ -2586,16 +2589,18 @@ function battlefield() {
   const xEntry=!readOnly&&!battle.prompt&&pendingXPlay?.hero===handIndex
     ?actor.hand.find(entry=>entry.key===pendingXPlay.key):null;
   const energyChoice=energyPrompt||xEntry;
+  const showEnergy=!settings.focusHand||Boolean(energyChoice);
   const active = actor.hand.find(entry => entry.key === selectedCard);
   const definition = active ? describeCard(active) : null;
   const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
   const location=locations[state.node.location];
   const inPlay = resourceOrder(abilitiesInPlay(actor),abilitySpent);
+  const showInPlay=!settings.focusHand&&inPlay.length>0;
   const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
   const handSize=combatStripSize(actor.hand.length);
   const energySize=energyChoice?combatStripSize(4,0,true):resourceStripSize(energy);
   const playSize=resourceStripSize(inPlay);
-  const strips=[handSize,energySize,...(inPlay.length?[playSize]:[])];
+  const strips=[handSize,...(showEnergy?[energySize]:[]),...(showInPlay?[playSize]:[])];
   const cardCount=Math.max(1,strips.reduce((sum,strip)=>sum+strip.width,0));
   const stripPixels=strips.reduce((sum,strip)=>sum+strip.pixels,0);
   const stripRems=strips.reduce((sum,strip)=>sum+strip.gaps*.35+Number(strip.resources)*.5,0)+(strips.length-1)*.45;
@@ -2665,7 +2670,7 @@ function battlefield() {
       </div>`:''}
       ${definition && targets[0]!==null && !actionsBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
         ${button('Cancel','cancel')}</div>` : ''}
-      <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}">
+      <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}${!showEnergy?' hand-focused':''}">
         <div class="hand" style="${combatStripStyle(handSize)}" data-combat-scroll="hand" aria-label="Ability cards">${actor.hand.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
           const item = entryArt(entry);
@@ -2694,7 +2699,7 @@ function battlefield() {
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
             ${why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
-        ${resourceStrip('energy','Energy',energySize,xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources" ${settings.hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
+        ${showEnergy?resourceStrip('energy','Energy',energySize,xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources" ${settings.hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
             ${energy.map(({entry:source,index,spent},position) => {
               const relic = relics[source.id];
               const item = energyArt(source.id,source.upgraded);
@@ -2709,8 +2714,8 @@ function battlefield() {
                 condition:canDowngradeHeroicEnergy(source)||energyConditionReady(state,handIndex,source),
                 heroicFace:source.type==='heroic'?(source.upgraded?'upgraded':'base'):null
               })}</div>`;
-            }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`)}
-        ${inPlay.length?resourceStrip('play','In Play',playSize,`<div class="resource-cards" data-combat-scroll="in-play" ${settings.hideSpent&&inPlay.some(card=>card.spent)?'tabindex="0" aria-label="In-Play cards, scroll for spent cards"':''}>
+            }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`):''}
+        ${showInPlay?resourceStrip('play','In Play',playSize,`<div class="resource-cards" data-combat-scroll="in-play" ${settings.hideSpent&&inPlay.some(card=>card.spent)?'tabindex="0" aria-label="In-Play cards, scroll for spent cards"':''}>
             ${inPlay.map(({entry,spent},position)=>{
               const item=entryArt(entry);
               const canActivate=supportsActivation(entry.id);
@@ -3190,7 +3195,7 @@ function dialog() {
         <h3 id="keybind-heading">Keybinds</h3>
         ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Hide Spent'],
           ['mapKey','Open Map'],['referenceKey','Player Reference'],['openSettingsKey','Settings'],['logKey','Adventure Log'],['decksKey','Decks'],
-          ['playCardKey','Play Focused Card'],['activateEnergyKey','Activate All Energy']].map(([name,label])=>`<div class="setting"><span>${label}</span>
+          ['playCardKey','Play Focused Card'],['activateEnergyKey','Activate All Energy'],['focusHandKey','Focus Hand']].map(([name,label])=>`<div class="setting"><span>${label}</span>
           <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
             'rebind-key',{value:name,label:`Change ${label} keybind`})}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
@@ -6710,6 +6715,16 @@ document.addEventListener('keydown',event=>{
   if (!panel&&screen==='run'&&state.phase==='combat'&&key===settings.handFocusKey.toLowerCase()) {
     event.preventDefault();
     if (!event.repeat) toggleHideSpent();
+    return;
+  }
+  if (!panel&&screen==='run'&&state.phase==='combat'&&key===settings.focusHandKey.toLowerCase()) {
+    event.preventDefault();
+    if (!event.repeat) {
+      settings.focusHand=!settings.focusHand;
+      persistSettings();
+      render({animateSpentLayout:true});
+      document.querySelector('#announcement').textContent=settings.focusHand?'Hand focused.':'Energy and In-Play areas shown.';
+    }
     return;
   }
   if (spectating()&&!panel) {

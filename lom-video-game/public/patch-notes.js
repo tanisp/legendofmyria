@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.50', kind:'minor', tags:['ux'], notes:[
+    'Press F for Focus Hand, which hides the Energy and In-Play areas while keeping required choices visible. The default Play Focused Card key is now G.'
+  ]},
   {version:'Beta v23.49', kind:'minor', tags:['ux','visual'], notes:[
     'The game remembers your Hide Spent preference when you reload.',
     'Energy cost reductions keep their updated cost display and no longer trigger a gold glow.',
