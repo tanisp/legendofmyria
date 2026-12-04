@@ -3,13 +3,13 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.47';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.47';
+import { createEffects } from './effect-runtime.js?v=v23.53';
 import { createEnemyRules } from './enemy-rules.js?v=v23.51';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.24';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
 export const saveVersion = 2;
 export function heroTurnOpen(state) {
@@ -594,6 +594,8 @@ function pushPlan(state,id,direction) {
   return to>=0&&to+width(target)<=6?[[target,to]]:[];
 }
 
+export const canPushEnemy = (state,id,direction) => pushPlan(state,id,direction).length>0;
+
 function pushEnemy(state,id,direction) {
   const plan=pushPlan(state,id,direction);
   if (!plan.length) return false;
@@ -602,6 +604,7 @@ function pushEnemy(state,id,direction) {
   const pushed=forecasts.get(state)?.pushed;
   target.slot=slot;
   pushed?.add(target);
+  combatMotion(state,'push-move',null,null,[{anchors:plan.map(([actor])=>'target:'+actor.id)}]);
   if (id==='location') {
     const name=locations[state.node.location].name;
     note(state,`${name} moved to ${ranges[slot/2]}.`);
@@ -768,6 +771,7 @@ function completeCombat(state, won, defeatReason) {
       if(source) energy.upgraded=source.upgraded;
     }
   }
+  landPlayedCards(state);
   state.lastCombatMotion=state.combat.motionEvents;
   state.combat=null;
   if(!won){
@@ -841,7 +845,7 @@ function draw(state,index,count,showBadge=true) {
 
       if(actor.energy.some(source=>source.type==='heroic'&&source.id==='tidecaller')) {
         if (state.concurrentChoices) (state.combat.pendingEase??=[]).push({hero:index,key:state.nextKey++});
-        else effects.start(state,{hero:index,heroic:'tidecaller'},[['choose-target',2,[['trigger-card'],['push',2],['damage',2]]],['finish']]);
+        else effects.start(state,{hero:index,heroic:'tidecaller'},[['trigger-card'],['choose-target',2,[['push',2],['damage',2]]],['finish']]);
       }
     }
     if (actor.infiniteDraw && !actor.draw.length) {
@@ -1465,7 +1469,7 @@ function endHeroTurn(state,plans) {
         const context={hero:index,heroic:'reaver'};
         if (Object.hasOwn(plan??{},'reaver')) {
           if (actor.hand.some(card=>card.key===plan.reaver)) {
-            effects.start(state,context,[['remove-hand','loss',plan.reaver]]);
+            effects.start(state,context,[['stage-choice-card'],['remove-hand','loss',plan.reaver]]);
           }
         } else {
           const {label,choices}=planEndTurn(state,index).prompt;
@@ -1692,16 +1696,67 @@ function playCard(state,command,payment) {
   effects.start(state,{hero:index,card:entry.id,key,target,x:definition.cost==='X'?cost:x,entry,cost},
     [['commit-play'],...definition.effects,['after-play'],['finish']]);
 }
-function commitPlay(state,{hero:index,entry,cost}) {
+function commitPlay(state,context) {
+  const {hero:index,entry,cost}=context;
   const actor=state.combat.heroes[index], definition=describeCard(entry);
   enterPlay(actor,entry);
-  combatMotion(state,'deal',`hand:${index}:${entry.key}`,`played:${index}:${entry.key}`,[abilityArt(entry.id)]);
+  context.stagedPlay=true;
+  combatMotion(state,'play-stage',`hand:${index}:${entry.key}`,`hero:${index}`,[
+    {...abilityArt(entry.id),key:entry.key}
+  ]);
   recordUse(state,'cards',entry.id,index,'played');
   recordActionValue(state,'Play Ability',1,index);
   recordUse(state,'cards',entry.id,index,'energy',cost);
   const message=`${heroes[state.party[index].id].name} played ${definition.name} · ${cost} Energy`;
   note(state,message+'.');
   visual(state,message,[abilityArt(entry.id)]);
+}
+export function effectChoiceCard(battle,context,key) {
+  if (!context||context.entry) return null;
+  const {hero,heroic,relic,energyKey}=context;
+  const card=context.choiceCard??context.card;
+  const actor=battle.heroes[hero];
+  if (!actor) return null;
+  const id=heroic??relic??card;
+  const energy=Boolean(heroic||relic);
+  const zone=energy?'energy':'played';
+  const source=energy
+    ?[...actor.energy,...(actor.energyLoss??[])].find(item=>energyKey===undefined?item.id===id:item.key===energyKey)
+    :actor.played.find(item=>item.key===(context.choiceCardKey??context.key))??actor.played.find(item=>item.id===card);
+  if (!source&&!heroic&&!relic&&!context.replayDepth) return null;
+  const art=energy?energyArt(id,source?.upgraded):abilityArt(id);
+  if (!art) return null;
+  const origin=source&&actor[zone].includes(source)?`${zone}:${hero}:${source.key}`:null;
+  return {...art,name:context.choiceCard?art.name:effectSource(context)??art.name,hero,id,key,copy:true,origin};
+}
+
+export function resolvingCards(battle) {
+  return battle.playingAbilities??Object.values(battle.contexts).flatMap(context=>{
+    if(context.stagedTrigger) return [context.stagedTrigger];
+    if(context.stagedPlay) {
+      const {hero,entry:{id,key}}=context;
+      return [{...abilityArt(id),hero,id,key}];
+    }
+    return [];
+  });
+}
+
+function landPlayedCards(state,triggerContext) {
+  for (const context of triggerContext?[triggerContext]:Object.values(state.combat.contexts)) {
+    if (context.stagedTrigger) {
+      const card=context.stagedTrigger;
+      combatMotion(state,'play-land',`hero:${card.hero}`,card.origin,[card]);
+      delete context.stagedTrigger;
+    }
+    if (triggerContext) continue;
+    if (!context.stagedPlay) continue;
+    const {hero:seat,entry}=context;
+    const actor=state.combat.heroes[seat];
+    const zone=['played','hand','loss','discard','draw'].find(zone=>actor[zone].some(card=>card.key===entry.key));
+    const to=zone==='played'||zone==='hand'?`${zone}:${seat}:${entry.key}`:zone?`${zone}:${seat}`:null;
+    combatMotion(state,'play-land',`hero:${seat}`,to,[{...abilityArt(entry.id),id:entry.id,key:entry.key}]);
+    delete context.stagedPlay;
+  }
 }
 function useRelicLoss(state,index,offset) {
   const actor=state.combat.heroes[index], source=actor.energy[offset];
@@ -1715,7 +1770,7 @@ function useRelicLoss(state,index,offset) {
   recordActionValue(state,'Lose Energy',1,index);
   visual(state, `${relic.name} lost to activate its effect`, [energyArt(source.id)]);
   if (!actor.energy.length&&finishIfNeeded(state))return;
-  effects.start(state,{hero:index,relic:source.id},[...(relic.range===undefined?relic.loss:[['choose-target',relic.range,relic.loss]]),['finish']]);
+  effects.start(state,{hero:index,relic:source.id,energyKey:source.key},[...(relic.range===undefined?relic.loss:[['choose-target',relic.range,relic.loss]]),['finish']]);
 }
 function activateAbility(state,index,key) {
   const actor=state.combat.heroes[index], entry=actor.played.find(card=>card.key===key);
@@ -1744,8 +1799,8 @@ function previewPush(state,target,count,source) {
   return true;
 }
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
-  finishIfNeeded,pushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
-  commitPlay,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
+  finishIfNeeded,pushEnemy,canPushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
+  commitPlay,landPlayedCards,effectChoiceCard,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});
 
 function openMap(state) {
@@ -1802,7 +1857,8 @@ function runCombatAction(state, command, payment) {
       const plan=tidecallerEaseChoice(state,index,command.key);
       require(plan?.targets.some(([,step])=>step[2]===command.target),'Choose a living target for Tidecaller’s Ease.');
       state.combat.pendingEase=state.combat.pendingEase.filter(item=>item.key!==plan.key);
-      effects.start(state,{...plan.context,target:command.target},[['trigger-card'],['push',2],['damage',2],['finish']]);
+      effects.start(state,{...plan.context,target:command.target},[[plan.targets.length>1?'stage-choice-card':'trigger-card'],
+        ['push',2],['damage',2],['finish']]);
     }else if(command.type==='move'){
       const slot=command.slot??command.rank;
       require(canMoveHero(state,index,slot),'Gain a Move and choose an adjacent slot.');

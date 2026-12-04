@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.49';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.53';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.52';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.53';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.24';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.51';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, saveVersion } from './engine.js?v=v23.53';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -225,8 +225,6 @@ let activePing;
 let pingTimer;
 let runTimer;
 let runClockStarted = null;
-let hiddenEnergyPoses = new Map();
-let hiddenEnergyAnchors = new Map();
 let redStripHold=null;
 let combatLayoutHold=null;
 let spentReflow=null;
@@ -1669,11 +1667,6 @@ function presentEvents(previous, reset=false) {
           if (anchor.resourceCard) Object.assign(anchor.resourceCard,{width:box.width,height:box.height});
         }
       }
-      if (sameBoard) for (const {mode,from} of unseen) {
-        if (mode==='energy-gain'&&!anchors.get(from)?.resourceCard&&hiddenEnergyAnchors.has(from)) {
-          anchors.set(from,hiddenEnergyAnchors.get(from));
-        }
-      }
       const previousDiscards=sameBoard?before.heroes.map(hero=>hero.discard):[];
       pendingCombatMotion={events:unseen,before:anchors,previousTurn,previousDiscards};
     }
@@ -2237,7 +2230,18 @@ function actorIntentions(actor) {
   return actor.intentions.map((rank,index)=>intentionCard(rank,attackValues[index],actor,index));
 }
 
-function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false) {
+function pushControls(push,name) {
+  if (!push) return '';
+  return `<div class="push-controls" role="group" aria-label="${escape('Push '+name)}">
+    ${button('Done','effect',{value:push.done,disabled:push.busy,css:'push-done',label:'Done pushing '+name})}
+    ${push.directions.map(({direction,index})=>button(direction<0?'←':'→','effect',{
+      css:'push-direction '+(direction<0?'push-short':'push-long'),value:index,disabled:push.busy,
+      label:'Push '+name+(direction<0?' toward Short':' toward Long')
+    })).join('')}
+  </div>`;
+}
+
+function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false,push) {
     const foe=enemies[enemy.kind];
     const effect=enemyOptions.get(enemy.id);
     const targetable=effect || targets.includes(enemy.id)&&!combatActionsBlocked();
@@ -2256,6 +2260,7 @@ function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false
         <div class="board-intentions ${intentions.length>slots?'extra-intentions':''}">${intentions.join('')}${emptyWells}</div>
         ${boardTokens(snapshot?enemy:presentedBoardTokens(`target:${enemy.id}`,enemy))}
       </div>
+      ${pushControls(push,foe.name)}
     </div>`;
 
 }
@@ -2294,7 +2299,7 @@ function refreshTrapMarkers() {
 
 function combatBoard(battle,targets,boardOptions,resolvingEffect) {
   const actors=battle.enemies.filter(enemy=>enemy.hp!==0).sort((a,b)=>a.slot-b.slot);
-  const foes=actors.map(enemy=>enemyPieceMarkup(enemy,targets,boardOptions.enemies)).join('');
+  const foes=actors.map(enemy=>enemyPieceMarkup(enemy,targets,boardOptions.enemies,false,boardOptions.pushes?.get(enemy.id))).join('');
   const location=locations[state.node.location];
   const effect=boardOptions.enemies.get('location');
   const targetable=effect || targets.includes('location')&&!combatActionsBlocked();
@@ -2304,6 +2309,7 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect) {
       aria-label="${escape((effect?'Choose ':targetable?'Target ':'')+location.name+', '+ranges[currentLocationRank]+' Location')}"><img src="${gamePath(faceURL(location.face))}" alt=""></button>
     ${battle.location.max?health(battle.location.hp,battle.location.max):''}
     ${boardTokens(presentedBoardTokens('target:location',battle.location),true)}
+    ${pushControls(boardOptions.pushes?.get('location'),location.name)}
     ${battle.location.intentions?.length?`<div class="board-intentions location-intentions">${actorIntentions(battle.location).join('')}</div>`:''}
   </div>`;
   const undealt=battle.intentionDeck?.length;
@@ -2424,12 +2430,17 @@ function handEffectOptions(battle) {
   return options;
 }
 function boardEffectOptions(battle) {
-  const result = {heroes:new Map(),enemies:new Map()};
+  const result = {heroes:new Map(),enemies:new Map(), pushes:new Map()};
   const placed = new Set(battle.enemies.filter(enemy=>enemy.hp!==0).map(enemy=>enemy.id));
   if (battle.location.hp!==0) placed.add('location');
   const addTarget = (map,key,index) => map.set(key,map.has(key)?null:{index});
   battle.prompt?.choices.forEach(([, first,...rest],index)=>{
     const [op,a,b] = first??[];
+    if (op==='do-push'&&placed.has(a)) {
+      const push=result.pushes.get(a)??{done:battle.prompt.choices.findIndex(([,step])=>!step),directions:[]};
+      if (canPushEnemy(state,a,b)) push.directions.push({direction:b,index});
+      result.pushes.set(a,push);
+    }
     let hero, enemy;
     if (op==='set'&&a==='target') enemy=b;
     if (op==='replay-at') enemy=b;
@@ -2465,7 +2476,7 @@ function optionalCostDetails([[op,resource,count],...effects]) {
     glyph:op==='lose-hp'?'$':'^',color:op==='lose-hp'?'#912b34':'#343944'};
 }
 
-function choiceOverlay(battle,handOptions,boardOptions) {
+function choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt) {
   const direct = new Set([...handOptions.values(),...boardOptions.heroes.values(),...boardOptions.enemies.values()].map(option=>option.index));
   const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
   const {choices,label:question}=battle.prompt;
@@ -2496,13 +2507,14 @@ function choiceOverlay(battle,handOptions,boardOptions) {
         'effect',{value:index,label:name,describedBy:id,css:'primary choice-action choice-token'});
     }
     if (item) return artButton(item,'effect',{value:index,label,css:'choice-art'});
-    return button(escape(label),'effect',{value:index,css:'primary choice-action'});
+    return button(escape(label),'effect',{value:index,css:'primary choice-action',
+      keyshortcuts:readyHandPrompt&&label==='Skip'?'Enter':undefined});
   }).join('');
-  return `<section class="combat-choice" aria-label="Card choice">
-    <h3>${choiceSourceMarkup(battle)}${escape(optional?optional.label+'?':question)}</h3>
+  const targetLabel=choosingTarget&&!options?enemyPromptLabel(state,battle):null;
+  return `<section class="combat-choice" role="dialog" aria-labelledby="combat-choice-question">
+    <h3 id="combat-choice-question">${choiceSourceMarkup(battle)}${escape(optional?optional.label+'?':targetLabel||question)}</h3>
     ${battle.planId?`<p class="sub">${battle.prompt.context==='ready'?'Your choice resolves when the party ends the turn.':'Choose before committing this effect.'}</p>`:''}
     ${battle.prompt.handCount?`<p class="sub" role="status">${handSelections.size} of ${battle.prompt.handCount} selected</p>`:''}
-    ${choosingTarget?'<p class="sub">Select a highlighted target on the battlefield.</p>':''}
     ${options?`<div class="choice-cards" data-combat-scroll="choices">${options}</div>`:''}</section>`;
 }
 
@@ -2575,21 +2587,20 @@ function battlefield() {
   syncHandSelection(presenting?localEndChoice?.prompt??state.combat.prompt:battle.prompt);
   const handOptions = handEffectOptions(battle);
   const boardOptions = boardEffectOptions(battle);
-  const {heroes:heroTargets,enemies:enemyTargets} = boardOptions;
-  const boardOnly = battle.prompt && heroTargets.size+enemyTargets.size===battle.prompt.choices.length;
-  const publicEffect=inRoom()&&!presenting?online.room.resolvingEffect:null;
+  if (presenting&&!readOnly) {
+    const {pushes}=boardEffectOptions(state.combat);
+    for (const [id,push] of pushes) boardOptions.pushes.set(id,{...push,busy:true});
+  }
+  const publicEffect=inRoom()&&!presenting&&!battle.prompt?online.room.resolvingEffect:null;
   const resolvingEffect=publicEffect?{...publicEffect,performer:publicEffect.chooser??publicEffect.seat}:null;
   const anchoredEffect=resolvingEffect&&state.party[resolvingEffect.performer];
-  const targetPrompt = boardOnly && selectedCard===null && (!resolvingEffect||battle.planId) && escape(enemyPromptLabel(state,battle));
   const readyHandPrompt = handOptions.size>0&&battle.contexts[battle.prompt.context]?.heroic==='reaver';
-  const energyPrompt = battle.prompt && !boardOnly && !readyHandPrompt;
   const handIndex = displayedHero();
   const teammate=readOnly?online.room.teammateViews?.[handIndex]:null;
   const actor = {...battle.heroes[handIndex],hand:visibleCombatHand(handIndex,handOptions)};
   const xEntry=!readOnly&&!battle.prompt&&pendingXPlay?.hero===handIndex
     ?actor.hand.find(entry=>entry.key===pendingXPlay.key):null;
-  const energyChoice=energyPrompt||xEntry;
-  const showEnergy=!settings.focusPlay||Boolean(energyChoice);
+  const showEnergy=!settings.focusPlay;
   const active = actor.hand.find(entry => entry.key === selectedCard);
   const definition = active ? describeCard(active) : null;
   const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
@@ -2600,7 +2611,7 @@ function battlefield() {
   const showInPlay=inPlay.length>0;
   const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
   const handSize=combatStripSize(actor.hand.length);
-  const energySize=energyChoice?combatStripSize(4,0,true):resourceStripSize(energy);
+  const energySize=resourceStripSize(energy);
   const playSize=resourceStripSize(inPlay);
   const strips=[handSize,...(showEnergy?[energySize]:[]),...(showInPlay?[playSize]:[])];
   const cardCount=Math.max(1,strips.reduce((sum,strip)=>sum+strip.width,0));
@@ -2612,11 +2623,13 @@ function battlefield() {
   const {floating,available}=shownEnergy(handIndex,actor);
   const energyLabel=energyMeterLabel(floating,available);
   const energyMeter = `<img class="energy-gem" src="./art/reference/Combat_Energy_Gem.png" alt=""><span class="energy-value">${floating}/${available}</span>`;
+  const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
+    battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
   const zoom=battlefieldScales[battlefieldZoomIndex];
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null&&inRoom()?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
-    ${targetPrompt?`<div class="target-prompt"><div class="event-popup" role="status"><p>${choiceSourceMarkup(battle)}${targetPrompt}</p></div></div>`:''}
+    ${choice?`<div class="target-prompt combat-choice-popup">${choice}</div>`:''}
     <section class="hand-area">
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
@@ -2666,11 +2679,6 @@ function battlefield() {
           </div>
         </div>
       </div>
-      ${readyHandPrompt?`<div class="target-bar ready-hand-prompt" role="group" aria-label="${escape(battle.prompt.source)}">
-        <span role="status"><strong>${escape(battle.prompt.source)}</strong> · ${escape(battle.prompt.label)}</span>
-        ${button('Skip','effect',{value:battle.prompt.choices.findIndex(([label])=>label==='Skip'),
-          keyshortcuts:'Enter',nativeTitle:'Skip (Enter)'})}
-      </div>`:''}
       ${definition && targets[0]!==null && !actionsBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
         ${button('Cancel','cancel')}</div>` : ''}
       <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}${!showEnergy&&!showInPlay?' hand-focused':''}">
@@ -2702,7 +2710,7 @@ function battlefield() {
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
             ${why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
-        ${showEnergy?resourceStrip('energy','Energy',energySize,xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):energyPrompt ? choiceOverlay(battle,handOptions,boardOptions) : `<div class="resource-cards" data-combat-scroll="resources" ${settings.hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
+        ${showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" data-combat-scroll="resources" ${settings.hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
             ${energy.map(({entry:source,index,spent},position) => {
               const relic = relics[source.id];
               const item = energyArt(source.id,source.upgraded);
@@ -3571,14 +3579,7 @@ function render(options = {}) {
   const oldLayout=layoutLayer||heldStrips&&drawingHand?new Map([...root.querySelectorAll(combatLayoutSelector)].map(node=>
     [spentLayoutKey(node),node.getBoundingClientRect()])):null;
   let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, handArrival=0, handDraw=Infinity;
-  const previousPoses = hiddenEnergyPoses;
-  hiddenEnergyPoses = new Map();
-  const energySlots=animateResources&&(state.combat.prompt||pendingXPlay)
-    ?[...root.querySelectorAll('.energy-area [data-motion-slot^="energy:"]')]:[];
-  if (energySlots.length) {
-    const anchors=captureCombatAnchors(energySlots.map(slot=>({from:slot.dataset.motionSlot,art:[]})));
-    hiddenEnergyAnchors=new Map([...anchors].filter(([,position])=>position.resourceCard));
-  }
+  const previousPoses=new Map();
   if (animateResources) for (const card of root.querySelectorAll('[data-resource-card]')) {
     const image = card.querySelector('img');
     const pose = getComputedStyle(image);
@@ -3759,6 +3760,23 @@ function render(options = {}) {
     syncSummonPresentation();
     syncFlipPresentation();
   }
+  const inCombat=screen==='run'&&state.phase==='combat';
+  const playingAbilities=inCombat?[...resolvingCards(state.combat)]:[];
+  const promptContext=inCombat&&(localEndChoice?.context??state.combat.contexts[state.combat.prompt?.context]);
+  if (promptContext&&
+      !playingAbilities.some(card=>card.copy&&card.hero===promptContext.hero)) {
+    const preview=localEndChoice||state.combat.planId;
+    const key='planned-'+(localEndChoice?'ready':state.combat.prompt?.context);
+    const entry=promptContext.entry;
+    if (preview&&entry&&state.combat.heroes[promptContext.hero].hand.some(card=>card.key===entry.key)) {
+      playingAbilities.push({...abilityArt(entry.id),hero:promptContext.hero,key:entry.key,
+        origin:`hand:${promptContext.hero}:${entry.key}`});
+    } else if (!promptContext.stagedPlay) {
+      const copy=promptContext.stagedTrigger??effectChoiceCard(state.combat,promptContext,key);
+      if (copy&&!playingAbilities.some(card=>card.key===copy.key)) playingAbilities.push(copy);
+    }
+  }
+  syncPlayedAbilityMotion(playingAbilities.map(card=>({...card,anchor:`hero:${card.hero}`})),gamePath);
   if (heldStrips&&(redDelay||transitionDelay)) {
     const hold=redStripHold=heldStrips;
     document.body.append(hold);
@@ -3828,12 +3846,7 @@ function render(options = {}) {
     if (pill.right>row.right) party.scrollLeft+=pill.right-row.right+2;
     else if (pill.left<row.left) party.scrollLeft-=row.left-pill.left+2;
   }
-  const energyChoice=animateResources&&root.querySelector('.energy-area .combat-choice');
-  if (!energyChoice) hiddenEnergyAnchors.clear();
   if (animateResources) {
-    if (energyChoice) {
-      for (const [key,pose] of previousPoses) if (key.startsWith('energy-')) hiddenEnergyPoses.set(key,pose);
-    }
     for (const card of root.querySelectorAll('[data-resource-card]')) {
       const pose = previousPoses.get(card.dataset.resourceCard);
       const angle = card.matches('.spent,.activating') ? 90 : 0;
@@ -4160,7 +4173,7 @@ function playPreparedCard(card,target,keyboard=false) {
   const pending=apply(command);
   if (keyboard) {
     const next = root.querySelector('.combat-board-cell .piece-targetable[data-act="effect"], .combat-board-cell .piece-targetable [data-act="effect"]')
-      ?? root.querySelector('.choice-cards button, .hand-card') ?? root.querySelector('[data-act="end"]:not(:disabled)');
+      ?? root.querySelector('.push-controls button, .choice-cards button, .hand-choice, .hand-card') ?? root.querySelector('[data-act="end"]:not(:disabled)');
     next?.focus({preventScroll:true});
   }
   return pending;
@@ -4742,7 +4755,7 @@ mobileRewards.addEventListener('change',()=>{
 const previewGrowthTime=75;
 const previewShrinkTime=150;
 const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
-const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-location button, .intention-card';
+const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-location > button, .intention-card';
 const virtueDragCard='.rewards-resolution .reward-deck-list button[data-reward-card]';
 const draggableCards=`.hand-choice,.hand-card:not(.unplayable),[data-drag-activate],[data-drag-reward],${virtueDragCard}`;
 const boardHoverControls='.hero-mat';
@@ -6007,7 +6020,9 @@ root.addEventListener('click', event => {
       const table=root.querySelector('#combat-tabletop');
       const center=(table.scrollLeft+table.clientWidth/2)/table.scrollWidth;
       battlefieldZoomIndex=(battlefieldZoomIndex+1)%battlefieldScales.length;
-      const zoom=battlefieldScales[battlefieldZoomIndex];
+      const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
+    battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
+  const zoom=battlefieldScales[battlefieldZoomIndex];
       const field=table.closest('.battlefield');
       field.classList.toggle('battlefield-zoomed',zoom>1);
       field.style.setProperty('--battlefield-zoom',zoom);
@@ -6772,7 +6787,7 @@ document.addEventListener('keydown',event=>{
     return;
   }
   if (key==='enter'&&!panel) {
-    const skip=root.querySelector('.ready-hand-prompt [data-act="effect"]:not(:disabled)');
+    const skip=root.querySelector('.combat-choice-popup [aria-keyshortcuts="Enter"]');
     if (skip) {
       event.preventDefault();
       if (!event.repeat) skip.click();
@@ -6780,7 +6795,7 @@ document.addEventListener('keydown',event=>{
     }
   }
   if (key===settings.proceedKey.toLowerCase()) {
-    if (key==='enter'&&event.target.closest('.hide-spent-btn,.energy-count,.hand-choice')) return;
+    if (key==='enter'&&event.target.closest('.hide-spent-btn,.energy-count,[data-act="effect"]')) return;
     if (!panel&&state?.combat?.prompt?.handCount) return;
     const surface=panel?root.querySelector('#panel'):root;
     const focusedCount=screen==='players'&&!panel?event.target.closest('[data-act="player-count"]'):null;

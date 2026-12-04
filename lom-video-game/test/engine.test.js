@@ -32,8 +32,12 @@ test('Arcane Venom names the calculated Poison and forecasts the chosen target',
   const after=dispatch(choosing,{type:'choose-effect',option:0});
   const events=after.combat.motionEvents.filter(event=>event.id>choosing.combat.motionSerial);
   assert.ok(events.some(event=>event.mode==='gain'&&event.art[0]?.name==='poison'));
-  assert.equal(events.at(-1).mode,'ability-stack');
-  assert.equal(events.at(-1).from,activation.from);
+  const stacked=events.find(event=>event.mode==='ability-stack');
+  assert.equal(stacked.from,activation.from);
+  const staged=choosing.combat.motionEvents.find(event=>event.mode==='play-stage'&&event.from===activation.from);
+  assert.equal(staged.art[0].copy,true);
+  assert.equal(events.at(-1).mode,'play-land');
+  assert.equal(events.at(-1).art[0].key,staged.art[0].key);
   const spent=after.combat.heroes[0].played.find(entry=>entry.key===key);
   assert.equal(spent.ready,false);
   assert.equal(spent.activating,undefined);
@@ -482,7 +486,9 @@ test('Lightbringer’s Zeal only asks when several living heroes in range need h
   assert.equal(two.combat.motionEvents.some(pulse),false);
   const healed=dispatch(two,{type:'choose-effect',option:1});
   assert.equal(heroTurnOpen(healed),true);
-  assert.equal(healed.combat.motionEvents.some(pulse),true);
+  const staged=two.combat.motionEvents.find(event=>event.mode==='play-stage'&&event.from===`energy:0:${zeal.key}`);
+  assert.equal(staged.art[0].name,'Lightbringer’s Zeal');
+  assert.ok(healed.combat.motionEvents.some(event=>event.mode==='play-land'&&event.art[0]?.key===staged.art[0].key));
   assert.deepEqual(healed.party.map(hero=>hero.hp),[9,9,7]);
 });
 
@@ -2341,7 +2347,15 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   state.mainDiscard=[{id:'TC04',hit:'Hit'}];
   const serial=state.combat.motionSerial;
   state=resolveChoices(play(state,'strike',{target:enemy.id}));
-  assert.ok(after(serial).some(event=>event.from?.startsWith('hand:0:')&&event.to?.startsWith('played:0:')));
+  const staged=after(serial).find(event=>event.mode==='play-stage');
+  const landing=after(serial).find(event=>event.mode==='play-land');
+  const key=state.combat.heroes[0].played[0].key;
+  assert.equal(staged.from,`hand:0:${key}`);
+  assert.equal(staged.to,'hero:0');
+  assert.equal(landing.from,'hero:0');
+  assert.equal(landing.to,`played:0:${key}`);
+  assert.ok(staged.id<after(serial).find(event=>event.mode==='check').id);
+  assert.ok(landing.id>after(serial).find(event=>event.mode==='hp').id);
   const blind=after(serial).find(event=>event.mode==='battle-token-update'&&event.art[0].before.blind===1);
   assert.ok(blind&&blind.id>after(serial).find(event=>event.mode==='check').id);
   assert.ok(after(serial).some(event=>event.mode==='shuffle'&&event.to==='main:draw'));
@@ -2379,17 +2393,45 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   assert.ok(after(end).some(event=>event.from==='played:0'&&event.to==='discard:0'));
 });
 
-test('Tidecaller’s Ease highlights its Energy when the shuffle effect resolves',()=>{
+test('played cards remain staged through choices and land once in their actual destination',()=>{
+  const run=encounterFixture('thetwins','BGL2');
+  const serial=run.combat.motionSerial;
+  const waiting=play(run,'AD08');
+  const initiated=waiting.combat.motionEvents.filter(event=>event.id>serial);
+  const staged=initiated.find(event=>event.mode==='play-stage');
+  assert.equal(staged.art[0].name,'Trinity');
+  assert.equal(waiting.combat.contexts[waiting.combat.prompt.context].stagedPlay,true);
+  assert.ok(!initiated.some(event=>event.mode==='play-land'));
+  const resolved=dispatch(JSON.parse(JSON.stringify(waiting)),{type:'choose-effect',option:5});
+  const landed=resolved.combat.motionEvents.filter(event=>event.mode==='play-land'&&event.id>serial);
+  assert.equal(landed.length,1);
+  assert.equal(landed[0].art[0].key,staged.art[0].key);
+  assert.ok(landed[0].id>resolved.combat.motionEvents.find(event=>event.mode==='gain'&&event.art[0]?.name==='ward').id);
+  const curse=play(resolved,'curse');
+  const loss=curse.combat.motionEvents.findLast(event=>event.mode==='play-land');
+  assert.equal(loss.to,'loss:0');
+  assert.ok(!curse.combat.motionEvents.some(event=>event.id>landed[0].id&&event.mode==='move'&&event.to==='loss:0'));
+});
+
+test('Tidecaller’s Ease stages an Energy copy through targeting and push choices',()=>{
   const state=encounterFixture('thetwins','BGL2',[{id:'lightbringer',mentor:'tidecaller'}]);
   const actor=state.combat.heroes[0];
   const source=actor.energy.find(card=>card.id==='tidecaller');
   actor.discard=actor.draw.splice(0);
   const triggered=dispatch(state,{type:'debug',action:'draw',hero:0,count:1},{allowDebug:true});
-  const isPulse=event=>event.mode==='card-trigger'&&event.from===`energy:0:${source.key}`;
   assert.equal(triggered.combat.prompt.source,'Tidecaller’s Ease');
-  assert.equal(triggered.combat.motionEvents.some(isPulse),false);
-  const next=dispatch(triggered,{type:'choose-effect',option:0});
-  assert.equal(next.combat.motionEvents.some(isPulse),true);
+  const staged=triggered.combat.motionEvents.find(event=>event.mode==='play-stage'&&event.from===`energy:0:${source.key}`);
+  assert.equal(staged.art[0].copy,true);
+  const choose=(run,label)=>dispatch(run,{type:'choose-effect',option:run.combat.prompt.choices.findIndex(([name])=>name===label)});
+  const target=triggered.combat.prompt.choices.findIndex(([,step])=>step[2]===triggered.combat.enemies[0].id);
+  const push=dispatch(triggered,{type:'choose-effect',option:target});
+  assert.ok(push.combat.prompt.choices.some(([label])=>label==='Toward Long'));
+  const second=choose(push,'Toward Long');
+  assert.equal(second.combat.contexts[second.combat.prompt.context].stagedTrigger.key,staged.art[0].key);
+  const resolved=choose(second,'Skip');
+  assert.equal(resolved.combat.prompt,null);
+  assert.equal(resolved.combat.motionEvents.filter(event=>event.mode==='play-stage'&&event.art[0]?.key===staged.art[0].key).length,1);
+  assert.ok(resolved.combat.motionEvents.some(event=>event.mode==='play-land'&&event.art[0]?.key===staged.art[0].key));
 });
 
 test('enemy motion targets an entire rank, including empty ranks, and skips missing Tactical actions', () => {

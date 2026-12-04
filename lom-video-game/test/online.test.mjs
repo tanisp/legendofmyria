@@ -394,7 +394,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     settled=(await guest(path)).room;
     assert.equal(settled.run.combat.heroes[1].energy.find(source=>source.id==='R001').ready,false,JSON.stringify({stack:settled.stack,pending:settled.run.combat.pendingEase,auto:settled.run.combat.autoEnergyPending,prompt:settled.run.combat.prompt}));
     const motion=settled.run.combat.motionEvents;
-    const ease=motion.findLastIndex(event=>event.mode==='card-trigger'&&event.art[0]?.name==='Tidecaller Heroic Energy');
+    const ease=motion.findLastIndex(event=>event.mode==='play-stage'&&event.art[0]?.name==='Tidecaller’s Ease');
     const auto=motion.findLastIndex(event=>event.mode==='auto-energy');
     assert.ok(ease>=0&&auto>ease);
 

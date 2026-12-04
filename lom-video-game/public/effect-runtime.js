@@ -242,8 +242,23 @@ export function createEffects(api) {
     (before?prepend:append)(state,id,steps);
     return id;
   }
-  function option(state, id, label, choices, source=effectSource(state.combat.contexts[id])) {
-    if (choices.length) state.combat.prompt={context:id,label,choices,source};
+  function stageChoiceCard(state,id,pumpStart) {
+    const battle=state.combat, context=battle.contexts[id];
+    if (context.stagedTrigger) return;
+    const card=api.effectChoiceCard(battle,context,`effect-${id}`);
+    if (!card) return;
+    context.stagedTrigger=card;
+    const previous=battle.motionEvents?.at(-1);
+    if (previous?.id>pumpStart&&previous.mode==='card-trigger'&&previous.from===card.origin) {
+      previous.mode='play-stage';
+      previous.art=[{...previous.art[0],...card}];
+    } else combatMotion(state,'play-stage',card.origin,`hero:${card.hero}`,[card]);
+  }
+  function option(state,id,label,choices,source,pumpStart) {
+    if (!choices.length) return;
+    stageChoiceCard(state,id,pumpStart);
+    const battle=state.combat, context=battle.contexts[id];
+    battle.prompt={context:id,label,choices,source:source??cards[context.choiceCard]?.name??effectSource(context)};
   }
   function choose(state,selection) {
     const prompt=state.combat.prompt;
@@ -258,12 +273,13 @@ export function createEffects(api) {
     pump(state);
   }
 
-  const resolvedState = (state,battle) => JSON.stringify([
+  const resolvedState = (state,battle,serial=battle.motionSerial??0) => JSON.stringify([
     state.random,state.party,state.main,state.mainDiscard,
-    battle.heroes,battle.enemies,battle.location,battle.summons,battle.motionSerial
+    battle.heroes,battle.enemies,battle.location,battle.summons,serial
   ]);
   function pump(state) {
     let remaining=2500;
+    const pumpStart=state.combat.motionSerial??0;
     while (state.phase==='combat'&&!state.combat.prompt&&state.combat.queue.length) {
       if (--remaining===0) throw Error('This card interaction exceeded the resolution limit.');
       const battle=state.combat;
@@ -272,19 +288,27 @@ export function createEffects(api) {
       const before=state.cardCheckpoint&&!['commit-play','trigger-card'].includes(step[0])?resolvedState(state,battle):null;
       const source=battle.contexts[context];
       const serial=battle.motionSerial??0;
-      withCardLog(state,context,source,()=>run(state,context,step));
+      withCardLog(state,context,source,()=>run(state,context,step,pumpStart));
       // A single effect can animate several cards or targets together. The next effect waits for it.
       if (source?.card||source?.heroic||source?.relic) {
         const first=battle.motionEvents?.find(event=>event.id>serial);
         if (first) first.sequential=true;
       }
       if(state.phase==='combat')api.queueExhaustionLoss(state);
-      if (before!==null && before!==resolvedState(state,battle)) delete state.cardCheckpoint;
+      if (before!==null) {
+        const changed=battle.motionEvents?.some(event=>event.id>serial&&event.mode!=='play-stage');
+        if (changed||before!==resolvedState(state,battle,serial)) delete state.cardCheckpoint;
+      }
+      if (state.phase==='combat'&&source?.stagedTrigger&&battle.prompt?.context!==context&&
+          !battle.queue.some(job=>job.context===context)) api.landPlayedCards(state,source);
     }
-    if (state.phase==='combat'&&!state.combat.prompt&&!state.combat.queue.length) state.combat.contexts={};
+    if (state.phase==='combat'&&!state.combat.prompt&&!state.combat.queue.length) {
+      api.landPlayedCards(state);
+      state.combat.contexts={};
+    }
   }
 
-  function run(state,id,[op,a,b,c,d]) {
+  function run(state,id,[op,a,b,c,d],pumpStart) {
     const battle=state.combat, context=battle.contexts[id], actor=actorFor(state,context), hero=state.party[context.hero];
     const source=context.relic?{type:'relics',id:context.relic,seat:context.hero}:
       context.card?{type:'cards',id:context.card,seat:context.hero}:
@@ -296,7 +320,7 @@ export function createEffects(api) {
     const moveHand=(zone,entries)=>combatMotion(state,zone==='loss'||zone==='discard'?'hand-to-pile':'move',
       'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),context.hero,entries.length);
     const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
-    const prompt=(label,choices,source)=>option(state,id,label,choices,source);
+    const prompt=(label,choices,source)=>option(state,id,label,choices,source,pumpStart);
     const chooseTarget=(label,choices,source)=>{
       if(choices.length===1) more(choices[0].slice(1));
       else prompt(label,choices,source);
@@ -404,7 +428,7 @@ export function createEffects(api) {
         const amount=val(a);
         if (!amount) break;
         const zeal=context.heroic==='lightbringer';
-        if (zeal) pulseCard(state,context.hero,actor.energy.find(source=>source.type==='heroic'&&source.id==='lightbringer'),'energy');
+        if (zeal&&!context.stagedTrigger) pulseCard(state,context.hero,actor.energy.find(source=>source.type==='heroic'&&source.id==='lightbringer'),'energy');
         for(const who of friendlyScope(state,context,b)) if(state.party[who].hp>0) {
           const recipient = state.party[who], previous = recipient.hp;
           recipient.hp=Math.min(heroHP,recipient.hp+amount);
@@ -424,7 +448,9 @@ export function createEffects(api) {
           pulseCard(state,context.hero,smite);
           actor.played.splice(actor.played.indexOf(smite),1);
           actor.hand.push(smite);
-          combatMotion(state,'move',`played:${context.hero}:${smite.key}`,`hand:${context.hero}:${smite.key}`,[abilityArt(smite.id)]);
+          if (!Object.values(battle.contexts).some(play=>play.stagedPlay&&play.key===smite.key)) {
+            combatMotion(state,'move',`played:${context.hero}:${smite.key}`,`hand:${context.hero}:${smite.key}`,[abilityArt(smite.id)]);
+          }
         }
         break;
       }
@@ -601,9 +627,7 @@ export function createEffects(api) {
       case 'push': {
         const count=val(a);
         if (!count||!target||target.hp===0) break;
-        const directions=target.id==='location'
-          ? [-1,1].filter(direction=>target.slot+2*direction>=0&&target.slot+2*direction<=4)
-          : target.kind&&active(state.combat).length>1&&!enemyRules.movementBlocked(state)?[-1,1]:[];
+        const directions=[-1,1].filter(direction=>api.canPushEnemy(state,target.id,direction));
         if(directions.length&&!previewPush(state,target,count,effectSource(context))) prompt('Push '+namedTarget(target),[
           ...directions.map(direction=>[direction<0?'Toward Short':'Toward Long',['do-push',target.id,direction,count,...(b?[true]:[])]]),['Skip']]);
         break;
@@ -700,7 +724,7 @@ export function createEffects(api) {
         if(index>=0) {
           const [entry] = actor.played.splice(index,1);
           actor.loss.push(entry);
-          combatMotion(state,'move','played:'+context.hero,'loss:'+context.hero,[abilityArt(entry.id)]);
+          if (!context.stagedPlay) combatMotion(state,'move','played:'+context.hero,'loss:'+context.hero,[abilityArt(entry.id)]);
           visual(state, `${heroes[hero.id].name} lost a card`, [abilityArt(entry.id)]);
         }
         break;
@@ -808,11 +832,12 @@ export function createEffects(api) {
         break;
       }
       case 'commit-play': api.commitPlay(state,context);break;
+      case 'stage-choice-card': stageChoiceCard(state,id,pumpStart);break;
       case 'trigger-card': {
         const energy=context.heroic||context.relic;
         const source=energy
           ?actor.energy.find(item=>context.energyKey===undefined?item.id===energy:item.key===context.energyKey)
-          :actor.played.find(entry=>entry.key===context.key);
+          :actor.played.find(entry=>entry.key===(context.choiceCardKey??context.key));
         pulseCard(state,context.hero,source,energy?'energy':'played');
         break;
       }
@@ -844,15 +869,21 @@ export function createEffects(api) {
         if(definition.type==='Enhancement') {
           const flow=actor.played.filter(entry=>entry.id==='SS05');
           const burn=actor.played.filter(entry=>entry.id==='SS06');
-          for (const entry of [...flow,...burn]) pulseCard(state,context.hero,entry);
+          for (const entry of flow) pulseCard(state,context.hero,entry);
           if(flow.length) more([['draw',flow.length*2]]);
-          if(burn.length) more([['choose-target',2,[['apply','vulnerable',burn.length]],cards.SS06.name]]);
+          if(burn.length) {
+            const [first,...copies]=burn;
+            for (const entry of copies) pulseCard(state,context.hero,entry);
+            start(state,{hero:context.hero,card:first.id,key:first.key},
+              [['trigger-card'],['choose-target',2,[['apply','vulnerable',burn.length]]]],true);
+          }
         }
         const brilliance=!actor.brilliance&&['Aggressive','Tactical'].includes(definition.type)&&actor.played.find(entry=>entry.id==='SS01');
         if(brilliance) {
           actor.brilliance=true;
-          pulseCard(state,context.hero,brilliance);
-          more(programs[context.card]??[]);
+          const {hero,card,key,target,x,cost}=context;
+          start(state,{hero,card,key,target,x,cost,choiceCard:brilliance.id,choiceCardKey:brilliance.key},
+            [['trigger-card'],...(programs[card]??[])],true);
         }
         break;
       }

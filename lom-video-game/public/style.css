@@ -2171,6 +2171,17 @@ img.motion-trigger-source { visibility:hidden; }
 .target-prompt .event-popup p { font-size:clamp(.92rem,2vw,1.38rem); }
 .motion-sprite.placement { max-height:none; }
 .motion-arriving { visibility:hidden; }
+.motion-play-destination { visibility:hidden; }
+.motion-played-ability {
+  position:absolute; inset:0 auto auto 0; z-index:1; display:block; border-radius:var(--card-radius);
+  transform-origin:top left; object-fit:contain; filter:drop-shadow(0 4px 6px #000b);
+}
+.motion-played-name {
+  position:absolute; z-index:4; translate:-50% 0; opacity:0; max-width:min(15rem,42vw);
+  padding:.18em .55em; border:1px solid #ecd593; border-radius:5px;
+  background:#211c16ef; color:#fff0c9; text-align:center; font:700 clamp(.61rem,1vw,.94rem)/1.15 var(--serif);
+  box-shadow:0 2px 7px #000b;
+}
 .board-reward:has(.motion-arriving) { pointer-events:none; }
 .motion-turn-banner {
   --turn-accent:#90cfff;
@@ -2994,3 +3005,38 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   background:radial-gradient(ellipse at 50% 82%,#fdfff9,#83ffbc 33%,#48e88a 49%,transparent 76%);
   filter:drop-shadow(0 0 5px #56f1a0);
 }
+
+.combat-choice-popup { z-index:49; }
+.combat-choice-popup > .combat-choice {
+  width:max-content; max-width:min(38rem,calc(100vw - 1.2rem)); max-height:min(64dvh,32rem);
+  background:var(--panel); text-align:center; padding:.5rem; gap:.45rem;
+  border-color:var(--accent); border-radius:8px; box-shadow:0 6px 26px #000b;
+}
+.combat-choice-popup h3 { padding:.2rem .45rem; }
+.combat-choice-popup .choice-cards {
+  container-type:normal; display:flex; min-height:0; overflow:auto; justify-content:safe center;
+  padding:.15rem; gap:.42rem;
+}
+.combat-choice-popup .choice-cards:has(.choice-action):not(:has(.choice-art)) {
+  gap:.42rem; flex-wrap:wrap;
+}
+.combat-choice-popup .choice-action {
+  flex:1 1 6rem; height:auto; min-height:2.4rem; padding:.48rem .65rem; border-radius:5px;
+}
+.combat-choice-popup .choice-art { width:clamp(62px,13vw,140px); }
+.combat-choice-popup button,.combat-choice-popup input { pointer-events:auto; }
+.combat-choice-popup .x-payment-options { flex-wrap:wrap; justify-content:center; }
+.motion-played-name { opacity:1; }
+.combat-board-cell .board-piece:has(> .push-controls) { z-index:12; }
+.push-controls { position:absolute; inset:0; z-index:14; pointer-events:none; }
+.push-controls button {
+  position:absolute; display:grid; place-items:center; margin:0;
+  min-width:30px; width:auto; height:auto; min-height:30px; padding:.18rem .46rem;
+  color:var(--ink); background:var(--panel); border:1px solid var(--accent);
+  border-radius:5px; box-shadow:0 2px 7px #000b; pointer-events:auto;
+}
+.push-controls button:is(:hover,:focus-visible) { color:var(--panel); background:var(--accent-light); }
+.push-controls .push-done { left:50%; top:0; translate:-50% -74%; font-size:clamp(.68rem,1.5vw,1rem); }
+.push-controls .push-direction { top:48%; translate:0 -50%; font-size:clamp(1.05rem,2vw,1.5rem); line-height:1; }
+.push-short { left:-.5rem; }
+.push-long { right:-.5rem; }
