@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.47';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.60';
+import { createEffects } from './effect-runtime.js?v=v23.80';
 import { createEnemyRules } from './enemy-rules.js?v=v23.68';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.24';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck } from './run-stats.js?v=v23.80';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -508,6 +508,7 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
   }
   if(wardBlocksToken(name)&&actor.tokens.ward) {
     const cancelled=Math.min(amount,actor.tokens.ward);
+    recordWardBlock(state,actor,name,cancelled);
     logCardToken(state,actor,'ward',actor.tokens.ward,actor.tokens.ward-cancelled,'spent');
     if (deferred) deferred.ward=actor.tokens.ward;
     actor.tokens.ward-=cancelled;amount-=cancelled;
@@ -814,7 +815,10 @@ function curseHero(state,index,zone='discard',count=1,deferred) {
   let remaining = curseCardsRemaining(state);
   const before=remaining;
   for(let i=0;i<count&&remaining>0;i++){
-    if(take(state,actor,'ward',false,undefined,deferred))continue;
+    if(take(state,actor,'ward',false,undefined,deferred)) {
+      recordWardBlock(state,actor,'curse');
+      continue;
+    }
     stopForecast(state,'A Curse may be added');
     const entry=cardInstance(state,'curse');
     remaining--;
@@ -858,6 +862,7 @@ function draw(state,index,count,showBadge=true) {
     const entry=actor.draw.pop();
     if (entry) {
       actor.hand.push(entry);
+      recordCardFlow(state,index,entry.id,'drawn');
       keys.push(entry.key);
       const art=abilityArt(entry.id);
       drawn.push(art);
@@ -1213,6 +1218,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     });
     const hits=results.filter(result=>result.hit).length;
     const verdict=check.hit==='Crit'?'crit':hits===0?'miss':hits===results.length?'hit':'mixed';
+    if (!attacker.kind&&attacker.id!=='location') recordAttackCheck(state,statsSource?.seat,verdict);
     combatMotion(state,'check','main:draw','main:discard',[{...abilityArt(check.id),verdict,results}]);
     state.mainDiscard.push(check);
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
@@ -1314,7 +1320,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
         if (target.hp>0) {
           const previous=target.hp;
           target.hp=Math.min(heroHP,target.hp+actor.mana);
-          recordHealing(state,index,target.hp-previous);
+          recordHealing(state,index,target.hp-previous,index,actor.mana);
           const recovered=target.hp-previous;
           if (recovered>0) {
             combatMotion(state,'hp',targetAnchor,null,[{previous,hp:target.hp,label:`+${recovered} HP`,hit:false}]);
@@ -1427,6 +1433,7 @@ function completeHeroTurn(state) {
   for(const [index,actor] of state.combat.heroes.entries()){
     if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
     const hand=actor.hand.splice(0);
+    for (const entry of hand) recordCardFlow(state,index,entry.id,'leftInHand');
     if (hand.length) combatMotion(state,'cleanup-hand','hand:'+index,'discard:'+index,
       hand.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),index,hand.length);
     actor.discard.push(...hand);

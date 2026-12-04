@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
-import { filterRuns, heroPerformance, runDetail } from '../public/stats-view.js';
+import { filterRuns, heroPerformance, runDetail, statsView } from '../public/stats-view.js';
 import { phaseTimeRows } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
 
@@ -11,6 +11,10 @@ test('abandoned runs enter the stats sample only when included explicitly', () =
   const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
   assert.deepEqual(filterRuns(runs,{sample:'all'}),runs.slice(0,2));
   assert.deepEqual(filterRuns(runs,{sample:'all',abandoned:'include'}),runs);
+  const render=runs=>statsView({runs,tab:'runs',filter:{abandoned:'include'},button:label=>label,escape:String,
+    runDeviceMark:()=>'',preview:()=>''});
+  assert.match(render(runs.map(run=>({...run,id:run.outcome,mode:'offline',route:[]}))),/50% \(1\/2\)/);
+  assert.match(render([]),/No matching runs/);
 });
 
 test('run history retains device metadata and filters or sorts old and new recaps', () => {
@@ -126,7 +130,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   ]);
   assert.deepEqual(summary.detail.virtues,data().virtues);
   const recap=runDetail(summary,{button:label=>label,escape:String,preview:art=>art.name});
-  assert.match(recap,/Biggest hit/);
+  assert.match(recap,/Biggest single hit/);
   assert.match(recap,/Damage dealt/);
   assert.match(recap,/Tokens applied/);
   assert.match(recap,/Virtues performed/);
@@ -188,6 +192,8 @@ test('attack bonuses split from attack damage, and healing reports uses and actu
   assert.deepEqual(hero.tokenDamage,{vulnerable:1});
   assert.deepEqual(hero.actionTotals.Attack,{count:1,value:2});
   assert.deepEqual(hero.actionTotals.Heal,{count:3,value:3});
+  assert.equal(hero.healingGiven,3);
+  assert.equal(hero.overhealing,0);
 });
 
 test('a multi-target hit records its total, target count, token bonus and Location damage',()=>{
@@ -207,6 +213,8 @@ test('a multi-target hit records its total, target count, token bonus and Locati
   assert.deepEqual(fight.biggestHit,{amount:6,overkillDamage:0,source:{type:'cards',id:'TC17',seat:0},target:first.kind,
     totalDamage:18,totalOverkillDamage:0,enemiesHit:2,locationsHit:1});
   assert.deepEqual(fight.party[0].biggestHit,fight.biggestHit);
+  assert.deepEqual(fight.biggestAreaHit,fight.biggestHit);
+  assert.deepEqual(fight.party[0].biggestAreaHit,fight.biggestHit);
   assert.deepEqual(fight.damageByType,{attack:9,true:0,token:9,attackToken:9,dotToken:0});
   assert.equal(fight.party[0].tokenImpactByType.power.attackdealt,9);
   assert.deepEqual(fight.locationStats,{damageTaken:6,defeated:0,bySeat:{0:{damageTaken:6,defeated:0}}});
@@ -249,7 +257,7 @@ test('Biggest Hit ranks by full damage and reports overkill for both the target 
   const options={button:label=>label,escape:String,preview:art=>art.name};
   for (const seat of [null,0]) {
     const markup=runDetail(recap,options,seat);
-    assert.match(markup,/Biggest hit · 6 damage \(4 overkill\)/);
+    assert.match(markup,/Biggest single hit · 6 damage \(4 overkill\)/);
     assert.match(markup,/2 enemies and 1 location hit · 12 total damage \(4 overkill\)/);
   }
   const legacy=structuredClone(recap);
@@ -258,4 +266,42 @@ test('Biggest Hit ranks by full damage and reports overkill for both the target 
   assert.doesNotMatch(runDetail(legacy,options),/damage \(\d+ overkill\)/);
   legacy.detail.fights[0].biggestHit.totalOverkillDamage='unknown';
   assert.equal(validOfflineRecap(legacy),false);
+});
+
+test('card usage records draws, plays, and the hand at cleanup separately by hero',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0},{id:'shifter',mentor:'pathfinder',rank:1}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const action=(type,values={})=>{run=dispatch(run,{type,...values},{elapsedMs:500});};
+  const current=()=>run.stats.detail.fights[0];
+  const used=(seat,id)=>current().cards.find(row=>row.seat===seat&&row.id===id);
+  const before=run.combat.heroes.map(actor=>actor.hand.map(({id})=>id));
+  for (const [seat,hand] of before.entries()) for (const id of new Set(hand)) {
+    assert.equal(used(seat,id).drawn,hand.filter(card=>card===id).length);
+  }
+  const actor=run.combat.heroes[0];
+  const key=run.nextKey++;
+  actor.infiniteEnergy=true;
+  actor.hand.push({id:'defend',key});
+  action('play',{hero:0,key,target:combatTargets(run,0,describeCard({id:'defend'}),'defend')[0]});
+  assert.equal(used(0,'defend').played,1);
+  run.combat.enemies.forEach(foe=>{foe.intentions=[];});
+  action('end');
+  while (run.combat.prompt) {
+    const skip=run.combat.prompt.choices.findIndex(([label])=>label==='Skip');
+    action('choose-effect',{option:Math.max(skip,0)});
+  }
+  for (const [seat,hand] of before.entries()) for (const id of new Set(hand)) {
+    assert.equal(used(seat,id).leftInHand,hand.filter(card=>card===id).length);
+  }
+  const summary=summarizeRun(run,'offline','abandoned');
+  assert.equal(validOfflineRecap(summary),true);
+  const options={button:label=>label,escape:String,preview:art=>art.name};
+  for (const seat of [null,0,1]) {
+    const markup=runDetail(summary,options,seat);
+    assert.match(markup,/Ability card usage/);
+    assert.match(markup,/In hand at cleanup/);
+    assert.match(markup,/1 of 1 fights have draws and cards left in hand recorded/);
+  }
+  delete summary.detail.fights[0].cardFlow;
+  assert.match(runDetail(summary,options),/0 of 1 fights have draws and cards left in hand recorded/);
 });

@@ -1,5 +1,5 @@
 export function freshRunStats() {
-  return {schema:4, deckChanges:[], assisted:false, decks:[], drafts:[], virtues:[], fights:[], campfires:[],
+  return {schema:5, deckChanges:[], assisted:false, decks:[], drafts:[], virtues:[], fights:[], campfires:[],
     phaseTiming:{startMs:0,entries:[]}};
 }
 
@@ -103,7 +103,9 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
+    cardFlow:true, supportTracking:true, areaHitTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
+      healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
     cards:[], relics:[], enemies:{}, sources:[], damageDealt:0, overkillDamage:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
@@ -137,10 +139,30 @@ export function recordUse(state,type,id,seat,field,amount=1) {
   row[field]=(row[field]??0)+amount;
 }
 
-export function recordHealing(state,seat,amount,performer=seat) {
-  const hero=fight(state)?.party[seat];
+export function recordHealing(state,seat,amount,performer=seat,attempted=amount) {
+  const current=fight(state);
+  const hero=current?.party[seat], healer=current?.party[performer];
   if (hero) hero.healed+=amount;
+  if (current?.supportTracking&&healer) {
+    healer.healingGiven+=amount;
+    healer.overhealing+=Math.max(0,attempted-amount);
+  }
   recordActionValue(state,'Heal',amount,performer);
+}
+
+export function recordCardFlow(state,seat,id,field) {
+  if (fight(state)?.cardFlow) recordUse(state,'cards',id,seat,field);
+}
+
+export function recordWardBlock(state,actor,id,amount=1) {
+  const current=fight(state);
+  if (current?.supportTracking) addCount(current.party[state.combat.heroes.indexOf(actor)],'wardBlocks',id,amount);
+}
+
+export function recordAttackCheck(state,seat,result) {
+  const current=fight(state);
+  const hero=current?.party[seat];
+  if (current?.supportTracking&&hero) addCount(hero,'attackChecks',result,1);
 }
 
 function addCount(row,field,id,amount) {
@@ -208,6 +230,7 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
   const key=prevented?(hero?'preventedForHeroes':'preventedForEnemies'):(hero?'taken':'dealt');
   const row=(current.tokenDamage??={})[token]??={};
   row[key]=(row[key]??0)+value;
+  if (prevented&&hero&&current.supportTracking) addCount(current.party[recipient],'prevented',token,value);
   const heroStats=current.party[performer];
   if (key==='dealt') addCount(heroStats,'tokenDamage',token,value);
   if (!prevented) {
@@ -237,11 +260,17 @@ export function recordHit(state,results,source) {
   if (better(current.biggestHit)) current.biggestHit=hit;
   const hero=current.party[source.seat];
   if (hero?.damageDealt!==undefined&&better(hero.biggestHit)) hero.biggestHit=hit;
+  if (current.areaHitTracking&&hit.enemiesHit+hit.locationsHit>1) {
+    const betterArea=previous=>hit.totalDamage>(previous?.totalDamage??0)||
+      hit.totalDamage===previous?.totalDamage&&hit.amount>previous.amount;
+    if (betterArea(current.biggestAreaHit)) current.biggestAreaHit=hit;
+    if (hero&&betterArea(hero.biggestAreaHit)) hero.biggestAreaHit=hit;
+  }
 }
 
 export function recordDeckChange(state,seat,id,source) {
   const detail=data(state);
-  if (detail) (detail.deckChanges??=[]).push({seat,id,source,encounter:state.node.encounter});
+  if (detail) (detail.deckChanges??=[]).push({seat,id,source,encounter:state.node.encounter,depth:state.node.depth});
 }
 
 export function recordOverkill(state,source,amount) {

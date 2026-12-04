@@ -21,7 +21,7 @@ const namedTotals = value => object(value) && Object.entries(value).every(([key,
 const cardRef = value => object(value) && ['card','energy','heroic'].includes(value.type) && identifier(value.id);
 const deck = value => object(value) && fields(value,['cards','energy','heroic'],ids);
 const use = value => object(value) && identifier(value.id) &&
-  fields(value,['seat','played','replayed','activated','energy','damage','kills','dealt','triggered','lost'],number);
+  fields(value,['seat','played','replayed','activated','energy','drawn','leftInHand','damage','kills','dealt','triggered','lost'],number);
 const source = value => use(value) && identifier(value.type);
 const hit = value => object(value) && number(value.amount) && source(value.source) && identifier(value.target) &&
   fields(value,['totalDamage','enemiesHit','locationsHit'],number) &&
@@ -32,13 +32,14 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
   ['won','lost','ongoing'].includes(value.result) && number(value.rounds) &&
   fields(value,['depth','durationMs','damageDealt'],number) &&
   list(value.party,hero=>deck(hero) && number(hero.startHp) && number(hero.damage) && number(hero.healed) &&
-    fields(hero,['endHp','damageDealt','kills'],number) &&
-    fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks'],counts) &&
-    fields(hero,['actionTotals','tokenImpactByType'],namedTotals) && optional(hero.biggestHit,hit)) &&
+    fields(hero,['endHp','damageDealt','kills','healingGiven','overhealing'],number) &&
+    fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks'],counts) &&
+    fields(hero,['actionTotals','tokenImpactByType'],namedTotals) && optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
   list(value.cards,use) && list(value.relics,use) && list(value.sources,source) &&
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&opponent(row)) &&
   fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType','tokenPeaks','appliedTokenPeaks'],counts) &&
-  fields(value,['tokenDamage','tokenImpactByType','actionTotals'],namedTotals) && optional(value.biggestHit,hit) &&
+  fields(value,['tokenDamage','tokenImpactByType','actionTotals'],namedTotals) && optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
+  ['cardFlow','supportTracking','areaHitTracking'].every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
   optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)) &&
   (value.alternatives===undefined||list(value.alternatives,node=>object(node)&&
     fields(node,['encounter','location'],identifier)));
@@ -53,7 +54,7 @@ const detail = value => object(value) && optional(value.build,identifier) &&
     list(draft.adds,pick)) &&
   list(value.virtues,use=>object(use)&&identifier(use.name)&&number(use.seat)&&
     optional(use.before,cardRef)&&optional(use.after,cardRef)) &&
-  (value.deckChanges===undefined||list(value.deckChanges,change=>pick(change)&&optional(change.source,identifier)));
+  (value.deckChanges===undefined||list(value.deckChanges,change=>pick(change)&&optional(change.source,identifier)&&optional(change.depth,number)));
 
 const replayActor = actor => object(actor) && fields(actor,['id'],identifier) &&
   fields(actor,['hp','slot','abilityCount','energyCount'],number) &&

@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.80', kind:'minor', tags:['stats','feature'], notes:[
+    'Run history tracks ability cards drawn, played, and left in hand at cleanup.',
+    'Compare each hero’s fight performance, healing, defense, critical checks, and biggest multi-target attack.',
+    'Review rewards and path choices by act, see tracking coverage, and count abandoned adventures separately from win rate.'
+  ]},
   {version:'Beta v23.79', kind:'minor', tags:['feature','bugfix','stats'], notes:[
     'Run history keeps the recorded device when an older browser copy syncs.',
     'Developer accounts can start an offline Sandbox Run without adding it to Stats & History.',
