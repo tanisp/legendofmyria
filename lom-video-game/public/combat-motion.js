@@ -224,7 +224,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const center = [innerWidth*.5,innerHeight*.45];
   const pileHighlights=new Map();
   const boardShakes=new Map();
-  const defeatedShakes=new Map();
+  const defeatedImpacts=new Map();
   const flipEnds=new Map();
 
   function animateBoard(element,frames,timing,cleanup) {
@@ -277,8 +277,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   }
 
   // Paint effects on the board piece, leaving its position and hit target intact.
-  function tokenReaction(anchor,name,delay,duration) {
-    const piece=reactionPiece(anchor);
+  function tokenReaction(anchor,name,delay,duration,piece=reactionPiece(anchor)) {
     if (!piece) return;
     const face=piece.querySelector('.enemy-face,.board-location > button')??piece;
     const box=(after.get(anchor)??before.get(anchor))?.box??face.getBoundingClientRect();
@@ -300,15 +299,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
     const tint={
       power:'drop-shadow(0 0 9px #ffd84b) brightness(1.27)',
-      focus:'drop-shadow(0 0 7px #ff433f) drop-shadow(0 0 4px #ff542e)',
-      mana:'drop-shadow(0 0 8px #599bff) drop-shadow(0 0 4px #1574ff)',
+      focus:'brightness(1.22) drop-shadow(0 0 9px #ff433f) drop-shadow(0 0 4px #ff542e)',
+      mana:'brightness(1.16) drop-shadow(0 0 9px #599bff) drop-shadow(0 0 4px #1574ff)',
       poison:'grayscale(1) sepia(1) saturate(4) hue-rotate(68deg) brightness(1.14)',
       bleed:'grayscale(.9) sepia(1) saturate(5) hue-rotate(315deg)',
       curse:'grayscale(.8) sepia(1) saturate(3.5) hue-rotate(220deg) drop-shadow(0 0 6px #8b48c5)',
       ward:'drop-shadow(0 0 8px #acdefd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
     }[name];
     const aura=tint?animateBoard(face,[{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
-    const shapes={power:3,block:1,poison:2,bleed:5,vulnerable:2,blind:1,keen:1,curse:6,ward:1,mark:1};
+    const shapes={power:3,focus:7,mana:5,block:1,poison:2,bleed:5,vulnerable:2,blind:1,keen:1,curse:6,ward:1,mark:1};
     if (!shapes[name]) return aura;
     const effect=document.createElement('span');
     effect.className=`motion-token-effect motion-token-${name}`;
@@ -326,6 +325,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const offset=index*duration/(shapes[name]*5);
       const frames={
         power:[{scale:'.50',opacity:0},{opacity:1,offset:.18},{scale:'1.27',opacity:0}],
+        focus:index===0?
+          [{scale:'.48',opacity:0},{scale:'1',opacity:1,offset:.63},{scale:'1.40',opacity:0}]:
+          [{scale:'1.38',opacity:0},{scale:'1.22',opacity:1,offset:.26},{scale:'.22',opacity:0}],
+        mana:index<2?
+          [{scale:'.69',translate:'0 20%',rotate:'-55deg',opacity:0},
+            {scale:'1.06',rotate:'38deg',opacity:1,offset:.48},
+            {scale:'.79',translate:'0 -32%',rotate:'140deg',opacity:0}]:
+          [{transform:'rotate(-60deg) scale(.85)',translate:'0 12%',opacity:0},
+            {opacity:1,offset:.3},{transform:'rotate(134deg) scale(.84)',translate:'0 -34%',opacity:0}],
         block:[{scale:'.78',opacity:0},{scale:'1',opacity:1,offset:.25},{scale:'1.09',opacity:0}],
         poison:[{rotate:'-110deg',scale:'.76'},{rotate:'110deg',scale:'1.08'}],
         bleed:[{translate:'0 -15%',opacity:0},{opacity:1,offset:.18},{translate:'0 clamp(18px,4vw,60px)',opacity:.3}],
@@ -340,6 +348,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       animateBoard(shape,frames,{duration:duration-offset,delay:delay+offset,fill:'backwards',easing:'ease-out'});
     }
     return animation;
+  }
+
+  function damageImpact(anchor,piece,{amount,duration,delay,statuses}) {
+    shake(piece,{amount,duration,delay},5);
+    // Give simultaneous status effects distinct beats within the same damage animation.
+    const step=statuses.length>1?duration*.28:0;
+    statuses.forEach((status,index)=>tokenReaction(anchor,status,delay+index*step,duration-step,piece));
   }
 
   function relocate(start,end) {
@@ -678,9 +693,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (!item) continue;
       const defeated=after.get(from)?.anchor;
       if (defeated) defeated.style.visibility='hidden';
-      const shakes=defeatedShakes.get(from)??[];
+      const impacts=defeatedImpacts.get(from)??[];
       const appearsAt=flipEnds.get(from)??0;
-      const fadeAt=Math.max(delay,appearsAt,...shakes.map(impact=>impact.delay+impact.duration));
+      const fadeAt=Math.max(delay,appearsAt,...impacts.map(impact=>impact.delay+impact.duration));
       const duration=fadeAt+460;
       const sprite=animate(item,[frame(a,'scale(1)',appearsAt?0:1,0),
         ...(appearsAt?[frame(a,'scale(1)',0,appearsAt/duration),frame(a,'scale(1)',1,appearsAt/duration)]:[]),
@@ -694,7 +709,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           death.finished.then(remove,remove);
         }
       }
-      for (const impact of shakes) shake(sprite,impact,5);
+      for (const impact of impacts) damageImpact(from,sprite,impact);
       delay+=220;
     } else if (mode==='hp') {
       const endingAnchor=after.get(from)?.anchor;
@@ -733,11 +748,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       endsAt=Math.max(endsAt,delay+duration);
       const piece=reactionPiece(from);
       if (damage>0) {
-        const impact={amount:damage,duration,delay};
-        if (piece&&!defeatedAnchors.has(from)) shake(piece,impact,5);
+        const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
+        const impact={amount:damage,duration,delay,statuses};
+        if (piece&&!defeatedAnchors.has(from)) damageImpact(from,piece,impact);
         else if (start) {
-          if (!defeatedShakes.has(from)) defeatedShakes.set(from,[]);
-          defeatedShakes.get(from).push(impact);
+          if (!defeatedImpacts.has(from)) defeatedImpacts.set(from,[]);
+          defeatedImpacts.get(from).push(impact);
         }
         if (damage>=10&&damage>(boardShakes.get(delay)?.amount??0)) boardShakes.set(delay,impact);
       } else if (piece&&change.blocked) glint(piece,duration,delay);

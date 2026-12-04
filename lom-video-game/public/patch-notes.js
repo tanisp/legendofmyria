@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.13', kind:'minor', tags:['visual'], notes:[
+    'Poison and Bleed play their battlefield effects when they deal damage.',
+    'Focus draws red sparks inward and Mana sends blue wisps spiraling upward.'
+  ]},
   {version:'Beta v23.12', kind:'minor', tags:['visual','ux'], notes:[
     'Characters animate when they gain or receive a token. Token counts update after the effect finishes.',
     'Purple tendrils appear around a hero receiving a Curse before the card enters its pile.'

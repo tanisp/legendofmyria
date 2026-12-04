@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.4';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, waitForCombatOutro, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.12';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, captureCombatOutro, playPhaseTransition, playResultTransition, waitForCombatOutro, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.13';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.12';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.13';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -1556,9 +1556,16 @@ function presentEvents(previous, reset=false) {
   if (!events.length) return;
   visualQueue.push(...events.filter(event=>featuredEvents.has(event.kind)));
   if (!popupEvent&&visualQueue.length) advanceVisual();
-  const routine=events.filter(event=>!featuredEvents.has(event.kind)&&
+  const animatedTrackers=new Set(animatedEnemyEffects?unseen.flatMap(({mode,to,art})=>
+    mode==='gain'&&art[0]?.before&&['focus','mana'].includes(art[0].name)?[`${to}:${art[0].name}`]:[]):[]);
+  const trackerAnimation=event=>{
+    const gain=event.label.match(/ gained \d+ (focus|mana) · /);
+    return gain&&animatedTrackers.has(`${event.anchor}:${gain[1]}`);
+  };
+  const routine=events.filter(event=>!featuredEvents.has(event.kind)&&!trackerAnimation(event)&&
     // Playback shows the hit, then the choice explains the Energy loss.
     (event.kind!=='exhausted-hit'||!combatPresentationPending()));
+  if (animatedTrackers.size) boardEvents=boardEvents.filter(event=>!trackerAnimation(event));
   if (!routine.length) return;
   const latest=new Map([...boardEvents,...routine].map(event=>[event.anchor??'summary',event]));
   boardEvents=[...latest.values()].sort((a,b)=>b.id-a.id).slice(0,5);

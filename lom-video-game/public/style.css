@@ -2100,6 +2100,33 @@ html.no-motion .shared-cursor { transition:none; }
 .motion-token-power > i, .motion-token-poison > i, .motion-token-ward > i {
   inset:9% -8%; border-radius:50%; border:2px solid #ffdc64; box-shadow:0 0 13px #ffc123,inset 0 0 8px #ffda52;
 }
+.motion-token-focus > i:first-child {
+  inset:25% 12%; border-radius:50%;
+  background:radial-gradient(ellipse,#fff0b5 0, #ff775a 10%,#ff373b65 32%,transparent 64%);
+  filter:drop-shadow(0 0 6px #ff3737);
+}
+.motion-token-focus > i:not(:first-child) {
+  inset:4% -35%; rotate:calc((var(--shape) - 1) * 60deg);
+}
+.motion-token-focus > i:not(:first-child)::before {
+  content:""; position:absolute; top:0; left:50%; translate:-50% 0;
+  width:clamp(2px,.42vw,6px); height:25%; border-radius:50%;
+  background:linear-gradient(transparent,#ff4337 55%,#fff2bf);
+  box-shadow:0 0 6px #f92f28;
+}
+.motion-token-mana > i:nth-child(-n+2) {
+  inset:19% -16%; border-radius:50%; border:2px solid transparent;
+  border-inline-color:#6bd7ff; border-top-color:#d8f8ff;
+  filter:drop-shadow(0 0 5px #359bff);
+}
+.motion-token-mana > i:nth-child(2) { inset:28% -22%; border-top-color:transparent; border-bottom-color:#4b9cff; }
+.motion-token-mana > i:nth-child(n+3) {
+  inset:12% -12%; rotate:calc((var(--shape) - 2) * 120deg);
+}
+.motion-token-mana > i:nth-child(n+3)::before {
+  content:""; position:absolute; top:0; left:50%; width:clamp(3px,.5vw,7px); aspect-ratio:1;
+  border-radius:50%; background:#c7f4ff; box-shadow:0 0 5px #92dfff,0 0 10px #2884f9;
+}
 .motion-token-poison > i {
   inset:14% -9%; border:3px solid transparent; border-inline-color:#99fa5b;
   box-shadow:none; filter:drop-shadow(0 0 6px #4beb53);
