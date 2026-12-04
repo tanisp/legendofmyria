@@ -1,4 +1,4 @@
-import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v23.9';
+import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v23.47';
 import { formatGameVersion } from './patch-notes.js?v=v23.9';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v23.7';

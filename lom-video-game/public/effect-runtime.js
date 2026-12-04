@@ -1,5 +1,5 @@
-import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v23.45';
-import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.45';
+import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v23.47';
+import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v23.7';
 

@@ -11,8 +11,9 @@ export function heroSlotLabel(slots,slot) {
 }
 export const ranges = ['Short', 'Medium', 'Long'];
 const heartFaces = {288:'front',289:'back'};
+const revisedTrapFaces = new Set([170,171,172]);
 export const faceURL = face => heartFaces[face]?`/art/zenith-heart/${heartFaces[face]}.webp`:'/assets/face/' + face +
-  ([319,320].includes(face)?'?v=v22.9':face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
+  (revisedTrapFaces.has(face)?'?v=v23.47':[319,320].includes(face)?'?v=v22.9':face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
     [321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
 export const enemyTrayURL = face => heartFaces[face]?`/art/zenith-heart/${heartFaces[face]}-tray.webp`:
   `/assets/enemy-tray/${face}${[276,277].includes(face)?'?v=1.69':[265,266,285,286].includes(face)?'?v=2':''}`;

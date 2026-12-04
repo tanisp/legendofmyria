@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.47', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Pathfinder’s updated trap artwork now bypasses cached card faces, including when you resume a saved adventure.'
+  ]},
   {version:'Beta v23.46', kind:'minor', tags:['bugfix','visual'], notes:[
     'Soul Fist and similar cards no longer glow gold for effects calculated from current totals. Actual breakpoints, conditional bonuses, and spend effects still glow when ready.'
   ]},
