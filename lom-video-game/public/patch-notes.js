@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.39', kind:'minor', tags:['visual','ux'], notes:[
+    'Dropped reward pairs immediately fly back to their slots and the drop box stays softly highlighted until they land.',
+    'Your selected reward pairs glow gold. Selected pairs on the sides fade in and out.',
+    'The Rewards instruction says “Drag one pair from each row here” or “Drag two pairs from each row here.” Virtues grow 10 percentage points less on hover.',
+    'Spotlighted cards reach the center within 100 ms at normal speed.'
+  ]},
   {version:'Beta v23.38', kind:'minor', tags:['visual','bugfix'], notes:[
     'The finishing blow highlights the hero and final enemy, then slows to quarter speed before Combat Won.',
     'Triggered cards grow and glow for a 300 ms animation that follows their movement.',

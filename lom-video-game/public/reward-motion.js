@@ -1,8 +1,8 @@
 import { rewardVirtueRack } from './engine.js?v=v23.4';
-import { animateMotion, promoteSpotlight } from './combat-motion.js?v=v23.38';
+import { animateMotion, promoteSpotlight } from './combat-motion.js?v=v23.39';
 
 const hold = 1000;
-const arrival = 320;
+const arrival = 100;
 const departure = 380;
 const turn = 370;
 const cardRatio = 5/7;

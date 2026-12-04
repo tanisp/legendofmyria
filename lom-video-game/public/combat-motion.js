@@ -1308,7 +1308,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const front=flipPiece?.(art[0].actor)??start?.anchor?.cloneNode(true);
       const back=flipPiece?.(art[1].actor)??end?.anchor?.cloneNode(true);
       if (!front||!back) continue;
-      const duration=1500, arrival=270, middle=440, flipped=610, release=1220;
+      const arrival=85, middle=arrival+170, flipped=middle+170, release=flipped+610, duration=release+280;
       const {left,top,width,height}=box;
       const scale=Math.min(Math.max(1.5,260/height),innerWidth*.80/width,innerHeight*.58/height);
       const dx=center[0]-left-width/2,dy=center[1]-top-height/2;
@@ -1591,7 +1591,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     } else if (mode==='check') {
       const {verdict,results=[]}=art[0]??{};
       const flip=Boolean(art[0]?.image);
-      const draw=260, turn=flip?340:0, hold=1000, release=draw+turn+hold, duration=release+260;
+      const draw=85, turn=flip?340:0, hold=1000, release=draw+turn+hold, duration=release+260;
       const width=Math.min(230,innerWidth*.55,innerHeight*.48*5/7),height=width*7/5;
       const middle=[innerWidth*.5,innerHeight*.48];
       const shown=art[0]??cardBack;

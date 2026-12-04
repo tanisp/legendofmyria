@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.38';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.38';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.39';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.39';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.38';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.39';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.34';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -188,6 +188,7 @@ let selectedCard = null;
 let pendingXPlay=null;
 let activeDrag = null;
 let keyboardReward = null;
+const rewardReturns=new Map();
 let backdropPress = null;
 let suppressDragClick = false;
 let selectedTask = null;
@@ -1377,13 +1378,15 @@ function tabletop(label, id, mat, pieces) {
 
 function rewardsBoard(draft) {
   const pairs=draft.picks[0].length===4?'two pairs from each row':'one pair from each row';
+  const returning=[...rewardReturns.values()].at(-1);
   const pieces=draft.rows.flatMap((row,r)=>row.map((pair,c)=>{
     const owner=draft.picks.findIndex(picks=>picks.some((pick,index)=>index%2===r&&pick===c));
     const definition=describeCard(pair.card);
     const ownerName=owner>=0?heroes[state.party[owner].id].name:'';
     const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', selected by '+ownerName:''}`;
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
-    return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''}" style="${point(rewardPair(r,c))}${ownership}"
+    const local=owner>=0&&owner===activeHero;
+    return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''} ${local?'pair-local':''} ${rewardReturns.has(`${r},${c}`)?'pair-returning':''}" style="${point(rewardPair(r,c))}${ownership}"
       type="button" data-act="reward-pair" data-val="${r},${c}" ${spectating()?'':'data-drag-reward'}
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
       aria-label="${escape(label)}" aria-keyshortcuts="I Space" aria-pressed="${owner===displayedHero()}">
@@ -1394,8 +1397,9 @@ function rewardsBoard(draft) {
   })).join('');
   return `<div class="reward-draft" role="region" aria-label="Rewards board with six top and six bottom pairs">
     <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div>
-      <p class="reward-draft-instruction">Drag ${pairs} to the middle.</p>
-      <button type="button" class="reward-drop" data-act="drop-reward" hidden></button></div>
+      <p class="reward-draft-instruction">Drag ${pairs} here.</p>
+      <button type="button" class="reward-drop${returning?' reward-drop-confirmed':''}" data-act="drop-reward"
+        ${returning?'disabled':'hidden'}>${returning?.label??''}</button></div>
   </div>`;
 }
 
@@ -1411,11 +1415,34 @@ function rewardPairPreviews(draft, row) {
     ${columns.map(col=>{
       const {card,virtue} = draft.rows[row][col];
       const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
-      return `<div class="reward-preview-pair">${faces.map(face=>artButton(face,'reward-pair',{
+      return `<div class="reward-preview-pair ${displayedHero()===activeHero?'pair-local':''}" data-reward-side-pair="${displayedHero()}:${row},${col}">${faces.map(face=>artButton(face,'reward-pair',{
         value:`${row},${col}`,label:`Deselect reward pair · ${face.name}`
       })).join('')}</div>`;
     }).join('')}
   </section>`;
+}
+
+function animateRewardSidePairs(previous) {
+  const layout=root.querySelector('.reward-draft-layout');
+  if (!layout) return;
+  for (const next of layout.querySelectorAll('[data-reward-side-pair]')) {
+    const key=next.dataset.rewardSidePair;
+    const old=previous.get(key);
+    if (old) {
+      old.node.classList.toggle('pair-local',next.classList.contains('pair-local'));
+      next.replaceWith(old.node);
+      previous.delete(key);
+    } else animateMotion(next,[{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'});
+  }
+  for (const {node,box,opacity} of previous.values()) {
+    if (!box.width||!box.height) continue;
+    node.classList.add('reward-pair-exiting');
+    node.inert=true;
+    Object.assign(node.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+    document.body.append(node);
+    const fade=animateMotion(node,[{opacity},{opacity:0}],{duration:150,easing:'ease-in',fill:'both'});
+    fade.finished.then(()=>node.remove(),()=>node.remove());
+  }
 }
 
 function artImage(item, css = '', lazy = false) {
@@ -3401,6 +3428,10 @@ function render(options = {}) {
     persist();
   }
   const scrolled = window.scrollY;
+  const sidePairs=motion&&screen==='run'&&state.phase==='rewards'&&!state.reward?.locked
+    ?new Map([...root.querySelectorAll('[data-reward-side-pair]')].map(node=>[node.dataset.rewardSidePair,{
+      node,box:node.getBoundingClientRect(),opacity:Number(getComputedStyle(node).opacity)
+    }])):null;
   const previousMenu=root.querySelector('.main-menu');
   const menuScroll=previousMenu?.classList.contains('menu-open')===Boolean(menuSection)?previousMenu?.scrollTop??0:0;
   const setupScroll = root.querySelector('main.setup')?.scrollTop ?? 0;
@@ -3505,6 +3536,7 @@ function render(options = {}) {
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog()}
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`;
   renderedScreen=screen;
+  if (sidePairs) animateRewardSidePairs(sidePairs);
   const mainMenu=root.querySelector('.main-menu');
   if (mainMenu) mainMenu.scrollTop=menuScroll;
   const dockBody=root.querySelector('.log-dock-body');
@@ -4078,10 +4110,67 @@ function showRewardDrop(control) {
   const [row,col]=control.dataset.val.split(',').map(Number);
   const zone=root.querySelector('.reward-drop');
   const deselect=state.reward.picks[activeHero].some((pick,index)=>index%2===row&&pick===col);
-  zone.textContent=deselect?'Drag here to deselect':'Drag here to select';
+  zone.textContent=deselect?'Drag here to deselect':root.querySelector('.reward-draft-instruction').textContent;
   zone.setAttribute('aria-label',deselect?'Deselect this reward pair':'Select this reward pair');
   zone.hidden=false;
-  return {row,col,zone,control};
+  zone.disabled=false;
+  zone.classList.remove('reward-drop-confirmed');
+  return {row,col,zone,control,deselect};
+}
+
+function returnRewardPair(drag) {
+  const {reward}=drag;
+  const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const carried=drag.lifted?.map(entry=>entry.node)??[...drag.ghost.querySelectorAll('img')];
+  const poses=motion?carried.map(image=>({image:image.cloneNode(false),box:image.getBoundingClientRect()})):[];
+  const key=reward.control.dataset.val;
+  const label=reward.zone.textContent;
+  endBoardDrag();
+  const homes=[...reward.control.querySelectorAll('img')].map(image=>image.getBoundingClientRect());
+  const flights=poses.flatMap(({image,box},index)=>{
+    const home=homes[index];
+    if (!box.width||!box.height||!home?.width||!home.height) return [];
+    image.className='reward-return-card'+(reward.deselect?'':' card-glow-ready');
+    image.alt='';
+    image.setAttribute('aria-hidden','true');
+    image.removeAttribute('style');
+    Object.assign(image.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+    document.body.append(image);
+    const flight=animateMotion(image,[{transform:'none'},
+      {transform:`translate(${home.left-box.left}px,${home.top-box.top}px) scale(${home.width/box.width},${home.height/box.height})`}],
+      {duration:180,easing:'ease-out',fill:'both'});
+    return [{image,flight}];
+  });
+  if (flights.length) {
+    const returning={label};
+    rewardReturns.set(key,returning);
+    reward.control.classList.add('pair-returning');
+    reward.zone.hidden=false;
+    reward.zone.disabled=true;
+    reward.zone.classList.add('reward-drop-confirmed');
+    Promise.allSettled(flights.map(({flight})=>flight.finished)).then(()=>{
+      for (const {image} of flights) image.remove();
+      if (rewardReturns.get(key)!==returning) return;
+      rewardReturns.delete(key);
+      root.querySelector(`.board-reward[data-val="${key}"]`)?.classList.remove('pair-returning');
+      const zone=root.querySelector('.reward-drop.reward-drop-confirmed');
+      const last=[...rewardReturns.values()].at(-1);
+      if (!zone) return;
+      if (last) zone.textContent=last.label;
+      else {
+        zone.hidden=true;
+        zone.disabled=false;
+        zone.classList.remove('reward-drop-confirmed');
+      }
+    });
+  }
+  try {
+    error='';
+    return sendRewardDrop(reward);
+  } catch (problem) {
+    error=problem.message;
+    render();
+  }
 }
 
 function sendRewardDrop(reward) {
@@ -4862,7 +4951,8 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   face.dataset.hoverIdentity=identity??'';
   cardHoverPreview=face;
   const widthLimit=Math.min(innerWidth-2*inset,(innerHeight-2*inset)*ratio);
-  const growth=(settings.hoverGrowth+(enemy?-10:menu?10:0))/100;
+  const smallerPreview=enemy||card.matches('img[src*="/assets/virtue/"]');
+  const growth=(settings.hoverGrowth+(smallerPreview?-10:menu?10:0))/100;
   const desiredWidth=Math.min(widthLimit,baseWidth*growth);
   face.style.width=desiredWidth+'px';
   root.append(face);
@@ -4895,7 +4985,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   } else revealDetails();
 }
 function hoverCardAt(target) {
-  if (target.closest('.virtue-complete, [data-map-scroll], .map-hover-preview')) return;
+  if (target.closest('.virtue-complete, .pair-returning, [data-map-scroll], .map-hover-preview')) return;
   const desktop=desktopCards.matches;
   if (!desktop&&target.closest('.action-stack')) return;
   const rewards=screen==='run'&&state.phase==='rewards';
@@ -5143,7 +5233,7 @@ function showCardPreview(control,path) {
   if (motion&&box?.width&&box.height) {
     const start=spotlightPose(from??box,fromHover?0:angle);
     scene.animation=animateMotion(preview,[{transform:start},{transform:'none'}],
-      {duration:250,easing:'ease-out',fill:'both'});
+      {duration:80,easing:'ease-out',fill:'both'});
     scene.animation.finished.then(reveal,()=>{});
   } else reveal();
 }
@@ -6145,6 +6235,7 @@ root.addEventListener('pointerup',event=>{
   if (drag.targeted&&event.pointerType==='mouse') hoverResumePoint=[event.clientX,event.clientY];
   const tile=dropDestination(drag,event);
   suppressDragClick=true;
+  if (drag.reward&&tile) return returnRewardPair(drag);
   const animatedCard=tile&&!drag.reward?(drag.lifted?.[0]?.node??(drag.handChoice?drag.ghost:null)):null;
   const animationBox=animatedCard?.getBoundingClientRect();
   const finish=()=>{
@@ -6152,8 +6243,7 @@ root.addEventListener('pointerup',event=>{
     if (!tile) return;
     error='';
     try {
-      if (drag.reward) sendRewardDrop(drag.reward);
-      else if (drag.activation) playWithCardPose(()=>apply(drag.activation),drag.control,animationBox);
+      if (drag.activation) playWithCardPose(()=>apply(drag.activation),drag.control,animationBox);
       else if (drag.handChoice) selectHandOption(drag.handChoice.option,drag.control,animationBox);
       else if (drag.card) playWithCardPose(
         ()=>playPreparedCard(drag.card,drag.untargeted?drag.card.targets[0]:tile.dataset.cardTarget),drag.control,animationBox);
