@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.103', kind:'minor', tags:['ux','visual'], notes:[
+    'All gameplay settings and keybinds have short descriptions, and spent cards add 0.3 seconds to hover growth.',
+    'Hero exhaustion uses the combat finisher slowdown, including the final exhaustion before a run defeat.'
+  ]},
   {version:'Beta v23.102', kind:'minor', tags:['ux'], notes:[
     'Desktop Focus Play prioritizes gold-glowing In-Play cards, including Arcane Brilliance before its effect triggers.'
   ]},

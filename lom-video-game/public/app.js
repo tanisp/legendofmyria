@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.97';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.103';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.102';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.103';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -124,6 +124,7 @@ const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY123456
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
+const spentHoverDelay=300;
 let settings = { scale:100, previewHelp:true, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
   slowMode:false, motion:true, combatPilesRight:false, inPlayBeforeEnergy:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
@@ -3458,37 +3459,59 @@ function dialog() {
       <ul class="patch-changes">${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul></section>`).join('');
   } else if (panel === 'settings') {
     title = 'Settings';
-    body = `<label class="setting">Text size <select data-setting="scale"><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
-      <label class="setting">Slow Mode <input type="checkbox" data-setting="slowMode" ${settings.slowMode?'checked':''}></label>
-      <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
-      <label class="setting">In-Play before Energy <input type="checkbox" data-setting="inPlayBeforeEnergy" ${settings.inPlayBeforeEnergy?'checked':''}></label>
-      <label class="setting">Pile buttons beside End Turn <input type="checkbox" data-setting="combatPilesRight" ${settings.combatPilesRight?'checked':''}></label>
-      <label class="setting"><span>Auto-Activate Energy<br><small class="sub">Activates all energy cards that don't have an activate effect.</small></span>
-        <input type="checkbox" data-setting="autoActivateEnergy" ${settings.autoActivateEnergy?'checked':''}></label>
+    const descriptionId=name=>`setting-description-${name}`;
+    const settingCopy=(name,label,description)=>`<span><span id="setting-label-${name}">${label}</span><br>
+      <small class="sub" id="${descriptionId(name)}">${description}</small></span>`;
+    const settingAttributes=name=>`data-setting="${name}" aria-labelledby="setting-label-${name}" aria-describedby="${descriptionId(name)}"`;
+    const checkbox=(name,label,description,hover=false)=>`<label class="setting${hover?' hover-setting':''}">
+      ${settingCopy(name,label,description)}<input type="checkbox" ${settingAttributes(name)} ${settings[name]?'checked':''}></label>`;
+    const keybinds=[
+      ['proceedKey','Proceed','Confirms the current step or ends your turn.'],
+      ['pingKey','Ping','Marks the card or board piece you point at for the party.'],
+      ...(canDevelop()?[['undoKey','Undo','Reverts the last action.']]:[]),
+      ['cycleHeroKey','Cycle Heroes','Switches to the next hero’s view.'],
+      ['handFocusKey','Hide Spent','Makes room for upright cards when the play area is crowded.'],
+      ['mapKey','Open Map','Opens or closes the minimap.'],
+      ['referenceKey','Player Reference','Opens or closes the rules reference.'],
+      ['openSettingsKey','Settings','Opens or closes this menu.'],
+      ['logKey','Adventure Log','Opens or closes the log of recent actions.'],
+      ['decksKey','Decks','Opens or closes the party’s decks.'],
+      ['playCardKey','Play Focused Card','Plays the focused card in your hand.'],
+      ['activateEnergyKey','Activate All Energy','Activates ready Energy with no activation effect.'],
+      ['focusPlayKey','Focus Play','Gives your hand and ready In-Play effects priority when space is tight.'],
+      ['maxHandKey','Max Card View','Shows full-size cards in one horizontally scrollable row.']
+    ];
+    body = `<label class="setting">${settingCopy('scale','Text size','Scales the game’s interface text.')}
+        <select ${settingAttributes('scale')}><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
+      ${checkbox('slowMode','Slow Mode','Slows down gameplay animations.')}
+      ${checkbox('motion','Interface motion','Enables gameplay animations and screen transitions.')}
+      ${checkbox('inPlayBeforeEnergy','In-Play before Energy','Puts In-Play cards in the middle and Energy on the right.')}
+      ${checkbox('combatPilesRight','Pile buttons beside End Turn','Moves combat pile buttons beside End Turn.')}
+      ${checkbox('autoActivateEnergy','Auto-Activate Energy',"Activates all energy cards that don't have an activate effect.")}
       <section class="settings-previews" aria-labelledby="preview-settings-heading">
         <h3 id="preview-settings-heading">Previews</h3>
-        <label class="setting hover-setting">Hover Growth <span class="setting-range">
-          <input type="range" data-setting="hoverGrowth" min="${hoverGrowthMin}" max="${hoverGrowthMax}" step="${hoverGrowthStep}" value="${settings.hoverGrowth}">
-          <output>${settings.hoverGrowth}%</output>
-        </span></label>
-        <label class="setting">Preview help boxes <input type="checkbox" data-setting="previewHelp" ${settings.previewHelp?'checked':''}></label>
-        <label class="setting hover-setting">Hover Card Effect Previews <input type="checkbox" data-setting="cardEffectPreviews" ${settings.cardEffectPreviews?'checked':''}></label>
-        <label class="setting hover-setting">Disable Battlefield Hover Growth <input type="checkbox" data-setting="disableBattlefieldHover" ${settings.disableBattlefieldHover?'checked':''}></label>
-        <label class="setting hover-setting"><span>Slow Hover Growth for Spent Cards<br><small class="sub">Adds 0.5 seconds to the hover delay for sideways cards.</small></span>
-          <input type="checkbox" data-setting="slowPreviewSpent" ${settings.slowPreviewSpent?'checked':''}></label>
+        <label class="setting hover-setting">${settingCopy('hoverGrowth','Hover Growth','Sets how large cards grow when hovered.')}
+          <span class="setting-range">
+            <input type="range" ${settingAttributes('hoverGrowth')} min="${hoverGrowthMin}" max="${hoverGrowthMax}" step="${hoverGrowthStep}" value="${settings.hoverGrowth}">
+            <output>${settings.hoverGrowth}%</output>
+          </span>
+        </label>
+        ${checkbox('previewHelp','Preview help boxes','Shows rules and keyword explanations beside spotlighted cards.')}
+        ${checkbox('cardEffectPreviews','Hover Card Effect Previews','Shows a card’s expected effects when you hover over it.',true)}
+        ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces at their normal size on hover.',true)}
+        ${checkbox('slowPreviewSpent','Slow Hover Growth for Spent Cards',`Adds ${spentHoverDelay/1000} seconds to the hover delay for sideways cards.`,true)}
       </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
-        ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Hide Spent'],
-          ['mapKey','Open Map'],['referenceKey','Player Reference'],['openSettingsKey','Settings'],['logKey','Adventure Log'],['decksKey','Decks'],
-          ['playCardKey','Play Focused Card'],['activateEnergyKey','Activate All Energy'],['focusPlayKey','Focus Play'],['maxHandKey','Max Card View']].map(([name,label])=>`<div class="setting"><span>${label}</span>
+        ${keybinds.map(([name,label,description])=>`<div class="setting">${settingCopy(name,label,description)}
           <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
-            'rebind-key',{value:name,label:`Change ${label} keybind`})}
+            'rebind-key',{value:name,label:`Change ${label} keybind`,describedBy:descriptionId(name)})}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
         </div>`).join('')}
         ${rebindingKey?`<p class="sub" role="status">Press ${rebindingKey==='pingKey'?'Tab, ':''}Enter, a letter, or a number. Esc cancels. A activates a ready card.</p>`:''}
       </section>${screen==='run'&&state.seed!==undefined?`<p>${state.sandbox?'Sandbox seed':'Adventure seed'} · <strong>${escape(state.seed)}</strong></p>`:''}${versionButton()}
-      ${screen==='run'&&!terminalRun(state)?`<footer class="settings-run-actions">${button('Abandon Run','abandon-run',{css:'quiet',disabled:!canLead()})}
+      ${screen==='run'&&!terminalRun(state)?`<footer class="settings-run-actions">${button('Abandon Run','abandon-run',{css:'quiet',disabled:!canLead(),describedBy:'abandon-run-description'})}
+        <p class="sub" id="abandon-run-description">Ends the current adventure.</p>
         ${canLead()?'':'<p class="sub">Only the host can abandon a shared run.</p>'}</footer>`:''}`;
   } else if (panel === 'debug') {
     title = 'Debug';
@@ -5722,7 +5745,7 @@ function hoverCardAt(target) {
   const board=Boolean(control?.closest('[data-tabletop="battle"], [data-tabletop="formation"]'));
   if (board&&(settings.disableBattlefieldHover||control.matches('[data-card-target] :is([data-act="target"],[data-act="effect"])'))) return;
   if (control?.classList.contains('resource-flipping')) return;
-  const delay=settings.slowPreviewSpent&&control?.matches('.resource-card.spent')?500:0;
+  const delay=settings.slowPreviewSpent&&control?.matches('.resource-card.spent')?spentHoverDelay:0;
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
   if (!card||desktop&&!board&&!card.matches(cardImages)) return;

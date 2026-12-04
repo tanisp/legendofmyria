@@ -1293,22 +1293,58 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   }
   if (finalHit&&!finishingEvents.includes(finalHit)) finishingEvents.push(finalHit);
   const finalSword=finishingEvents.find(event=>event.mode==='sword-attack'||event.mode==='dragon-breath');
-  const beats=finishingEvents.filter(event=>event.mode!=='check');
-  const finisherPaces=new Map(beats.map((event,index)=>[event,
-    finishingPace(1-.75*index/beats.length,1-.75*(index+1)/beats.length)]));
-  let finisherScene,finisherAt;
-  function beginFinisher() {
-    if (finisherScene) return;
+  const finisherPaces=new Map();
+  function paceFinisher(events) {
+    const beats=events.filter(event=>event.mode!=='check');
+    for (const [index,event] of beats.entries()) {
+      finisherPaces.set(event,finishingPace(1-.75*index/beats.length,1-.75*(index+1)/beats.length));
+    }
+  }
+  paceFinisher(finishingEvents);
+
+  const exhaustionSources=new Map();
+  for (const [index,event] of batch.entries()) {
+    const hit=event.art[0];
+    if (event.mode!=='hp'||!event.from?.startsWith('hero:')||hit?.hp!==0||!(hit.previous>0)) continue;
+    const earlier=batch.slice(0,index);
+    const attack=hit.hit&&earlier.findLast(candidate=>hit.impact?
+      candidate.mode==='attack'&&candidate.from===hit.impact.id:
+      (candidate.mode==='sword-attack'||candidate.mode==='dragon-breath')&&
+      (hit.group!==undefined?candidate.art[0]?.group===hit.group:candidate.art[0]?.anchors?.includes(event.from)));
+    const key=hit.group??(attack||event);
+    const scene=exhaustionSources.get(key)??{attack,heroes:new Set(),last:index};
+    scene.heroes.add(event.from);
+    scene.last=index;
+    exhaustionSources.set(key,scene);
+  }
+  const exhaustionStarts=new Map();
+  const exhaustionEnds=new Set();
+  for (const [key,scene] of exhaustionSources) {
+    const {attack,heroes,last}=scene;
+    const group=batch[last].art[0].group;
+    const attackIndex=batch.indexOf(attack);
+    const events=batch.slice(0,last+1).filter((event,index)=>{
+      if (event===attack||event===key) return true;
+      if (group===undefined) return attackIndex>=0&&index>attackIndex&&event.mode==='hp'&&heroes.has(event.from);
+      return event.art[0]?.group===group&&finishingModes.has(event.mode)&&
+        (event.mode!=='hp'||heroes.has(event.from));
+    });
+    paceFinisher(events);
+    exhaustionStarts.set(events[0],{heroes,events});
+    exhaustionEnds.add(batch[last]);
+  }
+
+  let finisherScene,exhaustionScene;
+  function beginFinisher(subjects) {
     delay=Math.max(delay,endsAt);
-    finisherAt=delay;
-    const hero=finalSword?.from??`hero:${finalHit.art[0].finisher.seat??finisherSeat}`;
-    const position=boardPosition(hero)??captureCombatAnchors([{from:hero,art:[]}]).get(hero);
-    const scene=document.createElement('div');
-    scene.className='motion-finisher-veil';
-    layer.append(scene);
-    const reveal=[scene];
-    const actor=position?.anchor?.querySelector('.hero-mat')?.cloneNode(true);
-    if (actor) {
+    const veil=document.createElement('div');
+    veil.className='motion-finisher-veil';
+    layer.append(veil);
+    const nodes=[veil],actors=new Map();
+    for (const [anchor,previousHP] of subjects) {
+      const position=boardPosition(anchor)??captureCombatAnchors([{from:anchor,art:[]}]).get(anchor);
+      const actor=position?.anchor?.querySelector('.hero-mat')?.cloneNode(true);
+      if (!actor) continue;
       const {left,top,width,height}=position.box;
       const stage=document.createElement('div');
       stage.className='battlefield combat-board-cell motion-finisher-actor motion-finisher-focus';
@@ -1320,11 +1356,24 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       piece.append(actor);
       stage.append(piece);
       layer.append(stage);
-      reveal.push(stage);
+      nodes.push(stage);
+      actors.set(anchor,piece);
+      const value=actor.querySelector(healthValueSelector);
+      if (value&&previousHP!==undefined) {
+        paintMotionHealth(value,value.textContent.replace(/^-?\d+/,String(previousHP)));
+      }
     }
-    finisherScene=reveal;
-    for (const node of reveal) animateBoard(node,[{opacity:0},{opacity:1}],{duration:165,delay,fill:'both'});
+    const start=delay;
+    for (const node of nodes) animateBoard(node,[{opacity:0},{opacity:1}],{duration:165,delay,fill:'both'});
     delay+=165;
+    return {start,nodes,actors};
+  }
+
+  function endFinisher(scene,at) {
+    const duration=190;
+    for (const node of scene.nodes) animateBoard(node,[{opacity:1},{opacity:0}],
+      {duration,delay:at,fill:'forwards'},()=>node.remove());
+    return at+duration;
   }
   const stackingAbilities=new Set(batch.filter(event=>event.mode==='ability-stack').map(event=>event.from));
   const activationTurns=new Map();
@@ -1389,7 +1438,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       endsAt=Math.max(endsAt,delay);
       gainEnds.clear();
     }
-    if (event===finishingEvents[0]) beginFinisher();
+    if (event===finishingEvents[0]) {
+      const hero=finalSword?.from??`hero:${finalHit.art[0].finisher.seat??finisherSeat}`;
+      finisherScene=beginFinisher([[hero]]);
+    }
+    const exhaustion=exhaustionStarts.get(event);
+    if (exhaustion) {
+      exhaustionScene=beginFinisher([...exhaustion.heroes].map(hero=>[
+        hero,exhaustion.events.find(beat=>beat.mode==='hp'&&beat.from===hero).art[0].previous
+      ]));
+    }
     if (finishingEvents.includes(event)) delay=Math.max(delay,endsAt);
     if (mode==='return-intention') continue;
     if (mode==='turn-banner') {
@@ -1824,7 +1882,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       scene.className='battlefield combat-board-cell motion-death-overlay';
       if (cinematic) {
         scene.classList.add('motion-finisher-focus');
-        animateBoard(scene,[{zIndex:0},{zIndex:5}],{duration:1,delay:finisherAt,fill:'backwards'});
+        animateBoard(scene,[{zIndex:0},{zIndex:5}],{duration:1,delay:finisherScene.start,fill:'backwards'});
       }
       scene.inert=true;
       scene.style.width=(board?.clientWidth??innerWidth)+'px';
@@ -1846,8 +1904,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const remove=()=>enemyDeathAnimations.delete(death);
         death.finished.then(remove,remove);
       }
-      if (cinematic) for (const node of finisherScene) animateBoard(node,[{opacity:1},{opacity:0}],
-        {duration:190,delay:duration,fill:'forwards'},()=>node.remove());
+      if (cinematic) endFinisher(finisherScene,duration);
       const health=sprite.querySelector('.tray-hp,.health span');
       const changes=defeatedHealth.get(from)??[];
       if (health&&changes.length) {
@@ -1876,7 +1933,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         hitDelay=Math.max(hitDelay,nextHitAt.get(from)??0);
         nextHitAt.set(from,hitDelay+duration);
       }
-      const hpChange={hp:change.displayHP??change.hp,previous:change.previous,at:hitDelay,anchor:from};
+      const exhaustionActor=pace&&exhaustionScene?.actors.get(from);
+      const hpChange={hp:exhaustionActor?change.hp:change.displayHP??change.hp,previous:change.previous,at:hitDelay,anchor:from};
       const dying=defeatedAnchors.has(from);
       if (dying) {
         const changes=defeatedHealth.get(from)??[];
@@ -1909,7 +1967,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const endAt=hitDelay+Math.max(duration,reactionDuration,healthRollLength(change.previous,hpChange.hp));
       hpEndAt.set(from,endAt);
       endsAt=Math.max(endsAt,endAt);
-      const piece=reactionPiece(from);
+      const piece=exhaustionActor||reactionPiece(from);
       if (healing) tokenReaction(from,'heal',hitDelay,duration);
       else if (damage>0) {
         const impact={amount:damage,duration,delay:hitDelay,endAt,statuses,attack:change.hit,easing:pace?.easing,
@@ -1926,11 +1984,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         flashed.add(flashKey);
         const flash=document.createElement('div');
         flash.className='motion-hero-hit'+(rank?' motion-rank-hit':'');
+        if (pace) flash.classList.add('motion-finisher-focus');
         const area=rank?.box??box;
         Object.assign(flash.style,{left:area.left+'px',top:area.top+'px',width:area.width+'px',height:area.height+'px'});
         const remove=attachBattlefieldEffect(flash,rank?null:from,box);
         const pulse=animateMotion(flash,[{opacity:0},{opacity:1,offset:.12},{opacity:0}],
-          {duration:300,delay:hitDelay,fill:'both',easing:'ease-out'});
+          {duration:300*(pace?.stretch??1),delay:hitDelay,fill:'both',easing:pace?.easing??'ease-out'});
         pulse.finished.then(remove,remove);
       }
       if (value&&!dying) {
@@ -1939,10 +1998,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           paintBattlefieldHealth(value,stagedHP.get(value),from);
           stagedHP.delete(value);
         };
-        if (change.displayHP<0) {
+        if (hpChange.hp<0) {
           rollHealth(value,hpChange);
           animateBoard(value,[{},{}],{duration:1,delay:endAt}).finished.then(settle,()=>{});
         } else rollHealth(value,hpChange,settle);
+      }
+      const sceneHealth=exhaustionActor?.querySelector(healthValueSelector);
+      if (sceneHealth) rollHealth(sceneHealth,{...hpChange,anchor:undefined});
+      if (exhaustionEnds.has(event)&&exhaustionScene) {
+        endsAt=delay=endFinisher(exhaustionScene,endsAt+(combatEnding&&!combatWon?260:100));
+        exhaustionScene=null;
       }
     } else if (mode==='enemy-step' && start) {
       const focus=document.createElement('div');
@@ -2159,11 +2224,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         return position?[{point:position.point,value:art[0].attackValues?.[anchor]}]:[];
       })??[];
       if (arrivals.length) {
-        const changeAt=135,duration=365;
+        const pace=finisherPaces.get(event);
+        const stretch=pace?.stretch??1;
+        const changeAt=135*stretch,duration=365*stretch;
         const joint=a.map((coordinate,index)=>coordinate+(b[index]-coordinate)*.33);
-        animate(art[0],[frame(a,'scale(1)',1,0),frame(joint,'rotateY(80deg) scale(.68)',.92,.80),
+        const sprite=animate(art[0],[frame(a,'scale(1)',1,0),frame(joint,'rotateY(80deg) scale(.68)',.92,.80),
           frame(joint,'rotateY(90deg) scale(.56)',0,1)],changeAt,delay,'strike',start?.box.width);
-        for (const hit of arrivals) attackProjectile(joint,hit.point,false,delay+changeAt-22,duration-changeAt+22,hit.value);
+        if (pace) sprite.classList.add('motion-finisher-focus');
+        for (const hit of arrivals) attackProjectile(joint,hit.point,false,delay+changeAt-22,duration-changeAt+22,hit.value,pace);
         projectileImpact={at:delay+duration,targets:new Set(art[0].anchors),breath:false};
         delay+=duration;
       } else {
