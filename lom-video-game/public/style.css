@@ -548,7 +548,14 @@ dialog::backdrop { background:#080a10b3; }
 #card-preview, #card-preview img, .art-button, .board-piece {
   -webkit-user-select:none; user-select:none;
 }
-#card-preview::backdrop { background:#050508b3; pointer-events:none; }
+#card-preview::backdrop { background-color:#050508b3; pointer-events:none; }
+#card-preview[data-spotlight-motion]::backdrop { transition:background-color 80ms ease-out; }
+#card-preview[data-spotlight-closing]::backdrop {
+  background-color:transparent; transition-duration:100ms; transition-timing-function:ease-in;
+}
+@starting-style {
+  #card-preview[data-spotlight-motion]:popover-open::backdrop { background-color:transparent; }
+}
 .spotlight-upgrades {
   --gallery-card:clamp(var(--card-min-width),10vw,134px);
   position:absolute; top:calc(100% + 10px); left:50%; translate:-50% 0;

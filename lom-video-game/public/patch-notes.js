@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.75', kind:'minor', tags:['visual','ux'], notes:[
+    'Mobile card spotlights use two-thirds of the viewport width when the full card fits, with no help boxes.',
+    'The card spotlight backdrop fades in and out, and the card returns to its spot within 100 ms.'
+  ]},
   {version:'Beta v23.74', kind:'minor', tags:['visual'], notes:[
     'Mobile card corners use a 4 px radius.'
   ]},

@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.74';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.75';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -4979,11 +4979,13 @@ function positionCardPreview() {
   const image=preview.querySelector(':scope > img');
   if (!cardInspection) return;
   const ratio=cardInspection.aspect||(image.naturalHeight?image.naturalWidth/image.naturalHeight:5/7);
-  const fit=Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-20)/ratio);
+  const mobile=mobileRewards.matches;
+  const fit=mobile?Math.min(innerWidth*2/(3*ratio),innerHeight-20):
+    Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-20)/ratio);
   preview.style.width=fit*ratio+'px';
   const space=cardDetailSpace(preview.querySelector(':scope > .virtue-hover-note, :scope > .hover-card-upgrade'));
   const upgrades=preview.querySelector('.spotlight-upgrades');
-  const below=upgrades?upgrades.offsetHeight+10+(innerWidth<720?74:0):0;
+  const below=upgrades?upgrades.offsetHeight+10+(!mobile&&innerWidth<720?74:0):0;
   const height=Math.min(fit,innerHeight-20-space-below);
   const top=below?Math.max(10+space,Math.min((innerHeight-height)/2,innerHeight-height-below-10)):space;
   Object.assign(preview.style,{width:height*ratio+'px',height:height+'px',top:top?top+'px':'',
@@ -5715,6 +5717,7 @@ function markSpotlightTier(path) {
 
 function showSpotlightHelp(help) {
   cardSpotlight.querySelectorAll('.hover-card-help,.spotlight-help-overflow').forEach(group=>group.remove());
+  if (mobileRewards.matches) return;
   if (help) cardSpotlight.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
   cardSpotlight.style.setProperty('--hover-help-color',help?.color??'#405b78');
   cardSpotlight.toggleAttribute('data-reaver-theme',help?.color===heroColors.reaver);
@@ -5768,6 +5771,8 @@ function showCardPreview(control,path) {
   const slot=source?.closest('[data-motion-slot]')?.dataset.motionSlot;
   const scene={enemy,aspect,subject,source,home,slot,motion,path:source?.getAttribute('src')};
   cardInspection=scene;
+  preview.toggleAttribute('data-spotlight-motion',motion);
+  preview.removeAttribute('data-spotlight-closing');
   delete preview.dataset.inspectionReady;
   preview.querySelectorAll('.tray-preview-overlay, :scope > small').forEach(overlay=>overlay.remove());
   preview.querySelector('.spotlight-upgrades')?.remove();
@@ -5838,6 +5843,7 @@ function spotlightPose(box,angle) {
 }
 
 function positionSpotlightHelp() {
+  if (mobileRewards.matches) return showSpotlightHelp(null);
   const preview=cardSpotlight;
   const overflow=preview.querySelector('.spotlight-help-overflow');
   if (overflow) {
@@ -5896,8 +5902,9 @@ function dismissCardPreview({immediate=false}={}) {
   const box=liveBox?.width&&liveBox.height?liveBox:scene.home.box;
   const angle=liveBox?Number.parseFloat(getComputedStyle(source).rotate)||0:scene.home.angle;
   if (!scene.motion||!box?.width||!box.height) return finish();
-  scene.animation=animateMotion(preview,[{transform:from},{transform:spotlightPose(box,angle)}],
-    {duration:220,easing:'ease-in',fill:'both'});
+  preview.setAttribute('data-spotlight-closing','');
+  scene.animation=preview.animate([{transform:from},{transform:spotlightPose(box,angle)}],
+    {duration:100,easing:'ease-in',fill:'both'});
   scene.animation.finished.then(finish,finish);
 }
 
