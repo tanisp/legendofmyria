@@ -3,10 +3,10 @@ const icon = (file,name,rule) => [name,rule,art(file)];
 const glyph = (character,color,name,rule) => [name,rule,{character,color}];
 export const curseDescription = 'A bad card that takes up hand space. Removed after Combat. Can be played to lose it.';
 export const abilityTypeHelp = {
-  Aggressive:icon('Type_Aggressive','Aggressive','This type counts for effects that refer to Aggressive cards. Discard it at cleanup unless it has Loss.'),
-  Tactical:icon('Type_Tactical','Tactical','This type counts for effects that refer to Tactical cards. Discard it at cleanup unless it has Loss.'),
-  Enhancement:icon('Type_Enhancement_V18','Enhancement','Stays in play for the rest of combat. An activated effect can be used while the card is ready and again after it refreshes.'),
-  Sustain:icon('Type_Sustain_V18','Sustain','Stays in play until its last effect resolves. Turn it sideways, then discard it at cleanup unless it has Loss.')
+  Aggressive:icon('Type_Aggressive','Aggressive','Effects occur when played, discarded during cleanup.'),
+  Tactical:['Tactical','Effects occur when played, discarded during cleanup.',{image:'/assets/face/229?v=v18'}],
+  Enhancement:icon('Type_Enhancement_V18','Enhancement','Remain in-play for the rest of combat.'),
+  Sustain:icon('Type_Sustain_V18','Sustain','Remains in-play until it has no effects left to perform.')
 };
 export const lossHelp=icon('Trait_Loss','Loss','This trait sends the played card to your Loss pile at its cleanup. A Sustain stays in play until its last effect resolves.');
 
@@ -122,7 +122,9 @@ export function playerReference({escape,gamePath,button,tokenRules,virtues,virtu
   ];
   const showSymbol = symbol => typeof symbol==='string'
     ? `<img class="reference-symbol" src="${escape(gamePath(symbol))}" alt="" loading="lazy">`
-    : `<span class="reference-symbol reference-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`;
+    : symbol.image
+      ? `<span class="reference-symbol tactical-type-crop" style="--type-art:url('${escape(gamePath(symbol.image))}')" aria-hidden="true"></span>`
+      : `<span class="reference-symbol reference-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`;
   return `<nav class="reference-jumps" aria-label="Reference sections">
     ${sections.map(([id,label])=>button(label,'reference-jump',{value:id,css:'quiet'})).join('')}
   </nav>${sections.map(([id,label,items])=>`<section class="reference-section">

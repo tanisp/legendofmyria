@@ -534,6 +534,26 @@ dialog::backdrop { background:#080a10b3; }
   -webkit-user-select:none; user-select:none;
 }
 #card-preview::backdrop { background:#0505086b; pointer-events:none; }
+.spotlight-source-hidden { visibility:hidden; }
+#card-preview > .health {
+  position:absolute; bottom:0; left:100%; min-width:max-content;
+}
+#card-preview:not([data-inspection-ready]) :is(.hover-card-help,.spotlight-help-overflow,.hover-card-note) { visibility:hidden; }
+.spotlight-help-overflow {
+  position:absolute; left:50%; top:calc(50% + 50dvh - 8px); translate:-50% -100%;
+  width:min(440px,calc(100vw - 16px)); max-height:min(17vh,150px); padding:3px;
+  display:grid; gap:8px; overflow:auto; overscroll-behavior:contain; pointer-events:auto;
+  background:var(--surface-dark,#171a22); border:1px solid var(--line,#4a5264); border-radius:8px;
+}
+.spotlight-help-overflow .hover-card-help { position:static; }
+.tactical-type-crop {
+  display:block; width:24px; aspect-ratio:52/30; border-radius:3px;
+  background:var(--type-art) 38.825% 94.9% / 1442.31% 3500% no-repeat;
+}
+.reference-symbol.tactical-type-crop { width:2.4rem; height:auto; align-self:center; }
+.setting-range { display:flex; align-items:center; gap:.55rem; }
+.setting-range input { width:clamp(80px,23vw,170px); }
+.setting-range output { min-width:4ch; text-align:right; font-variant-numeric:tabular-nums; }
 .combat-log { list-style:none; padding:0; font-size:.85rem; }
 .combat-log li { display:grid; gap:.32rem; padding:.42rem .22rem; border-bottom:1px solid var(--line); }
 .log-entry-art { display:flex; flex-wrap:wrap; align-items:center; gap:.22rem; }
@@ -1989,6 +2009,12 @@ html.no-motion .shared-cursor { transition:none; }
 .enhancement-count { color:#ffe477; }
 .sustain-count { color:#ffb878; }
 .combat-motion { position:fixed; inset:0; z-index:48; pointer-events:none; user-select:none; }
+.combat-motion:popover-open {
+  width:auto; height:auto; max-width:none; max-height:none; margin:0; padding:0; border:0;
+  overflow:visible; background:transparent; color:inherit;
+}
+.combat-motion::backdrop { background:transparent; pointer-events:none; }
+.motion-follow-piece { position:absolute; inset:0; transform-origin:top left; pointer-events:none; }
 .motion-sprite { position:absolute; inset:0 auto auto 0; opacity:0; object-fit:contain; width:clamp(42px,6vw,94px); max-height:135px; border-radius:5px; filter:drop-shadow(0 4px 6px #000a); }
 .motion-sprite.token { width:clamp(30px,5vw,68px); aspect-ratio:1; }
 .motion-sprite.strike { width:clamp(88px,12vw,200px); }
@@ -2035,6 +2061,9 @@ html.no-motion .shared-cursor { transition:none; }
   .spent-stack + .spent-stack .downgrade-symbol { display:inline; font-size:1.3em; }
 }
 .resource-card.spent .activation-zone:disabled { display:none; }
+.resource-card.activating { z-index:4; }
+.resource-card.activating,.resource-card.activating .resource-inspect { overflow:visible; }
+.resource-card.activating .resource-inspect img { rotate:90deg; }
 .hand-choice { touch-action:pan-x; cursor:grab; }
 .combat-board-cell[data-effect-drop]::after {
   content:attr(data-effect-drop); position:absolute; z-index:5; inset:50% auto auto 50%;
@@ -2292,19 +2321,22 @@ html.no-motion .shared-cursor { transition:none; }
 .battlefield .card-stack .discounted-face img { width:auto; height:auto; max-width:100%; max-height:100%; }
 img.card-glow-playable,.art-button:has(img.card-glow-playable) { --card-glow:#a4dcff; }
 img.card-glow-warning,:is(.art-button,.intention-card):has(img.card-glow-warning) { --card-glow:#ff4b55; }
-img.card-glow-ready,:is(.art-button,.intention-card):has(img.card-glow-ready) { --card-glow:#ffdc5c; }
+img.card-glow-ready,:is(.art-button,.intention-card):has(img.card-glow-ready) {
+  --card-glow:#ffd058; --glow-edge:2px; --glow-halo:5px; --glow-blur:8px; --glow-spread:1px;
+}
 /* The button clips its children's shadows, so glow around the composited card in its slot. */
 :is(.art-button,.intention-card):has(img:is(.card-glow-playable,.card-glow-warning,.card-glow-ready)) {
-  filter:drop-shadow(0 0 1px var(--card-glow)) drop-shadow(0 0 2.5px color-mix(in srgb,var(--card-glow) 60%,transparent));
+  filter:drop-shadow(0 0 var(--glow-edge,1px) var(--card-glow))
+    drop-shadow(0 0 var(--glow-halo,2.5px) color-mix(in srgb,var(--card-glow) 60%,transparent));
 }
 img:is(.card-glow-playable,.card-glow-warning,.card-glow-ready):not(:is(.art-button,.intention-card) img) {
-  box-shadow:0 0 4px .5px color-mix(in srgb,var(--card-glow) 65%,transparent);
+  box-shadow:0 0 var(--glow-blur,4px) var(--glow-spread,.5px) color-mix(in srgb,var(--card-glow) 65%,transparent);
 }
 .art-button:has(img.card-glow-warning.card-glow-ready) {
-  filter:drop-shadow(0 0 1px #ff4b55) drop-shadow(0 0 3px #ffdc5ca6);
+  filter:drop-shadow(0 0 1px #ff4b55) drop-shadow(0 0 6px #ffd058a6);
 }
 img.card-glow-warning.card-glow-ready:not(.art-button img) {
-  box-shadow:0 0 2px .5px #ff4b55,0 0 5px 1px #ffdc5ca6;
+  box-shadow:0 0 2px .5px #ff4b55,0 0 10px 2px #ffd058a6;
 }
 
 .hand-status .hide-spent-btn {
@@ -2800,6 +2832,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   clip-path:polygon(34% 0,66% 0,66% 58%,100% 58%,50% 100%,0 58%,34% 58%);
   filter:drop-shadow(0 0 6px #232632);
 }
+.hover-hand-mark { inset:0; translate:none; overflow:hidden; opacity:.85; }
 .hover-card-art[data-hover-hit] { pointer-events:auto; }
 .hover-card-face[data-targeting-drag] .hover-card-art { pointer-events:none; }
 .hover-card-art[data-hover-draggable],.hover-resource-actions [data-hover-activate] { cursor:grab; }

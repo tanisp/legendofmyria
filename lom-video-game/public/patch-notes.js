@@ -16,6 +16,16 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.34', kind:'minor', tags:['visual','ux'], notes:[
+    'Cards travel from their slot into the spotlight and back. Inspection shows help at 500 px tall for cards and 750 px for enemies when the screen has room.',
+    'Hover Growth is a 120%–200% slider with a 160% default. Enemies grow 10 points less and submenu cards grow 10 points more.',
+    'Tactical help uses the blue stripe from card art. Card type help explains when cards take effect and leave play.',
+    'Combat effects remain above hovered battlefield cards and follow their size. Unplayable hand cards have no glow.',
+    'In-Play activation turns the card sideways in place, resolves its effects, then slides it to the stack.',
+    'Reaver’s Fervor lets you directly choose a card to lose or skip. Hovering a card during a loss or discard choice shows its removal symbol.',
+    'Hover Growth waits for you to move onto a card after making a choice. Ready effects have a larger golden glow.',
+    'Click away from the cards to dismiss card submenus, including the hero tab.'
+  ]},
   {version:'Beta v23.33', kind:'minor', tags:['visual','ux','multiplayer'], notes:[
     'Hover Growth uses the card’s current size. It defaults to 140% and can be adjusted from 110% to 180%.',
     'Click or tap a card to spotlight it at 200 pixels wide in the center. Click or tap again to dismiss it.',

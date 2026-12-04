@@ -258,6 +258,21 @@ function encounterFixture(mash, location, setup=solo) {
   return dispatch(state,{type:'travel',id:node.id});
 }
 
+test('Reaver’s Fervor offers direct loss or Skip even with just one card in hand',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const key=state.nextKey++;
+  actor.hand=[{id:'strike',key}];
+  const choosing=dispatch(state,{type:'end'});
+  assert.equal(choosing.combat.prompt.label,'Choose a card in your hand to lose or skip.');
+  assert.deepEqual(choosing.combat.prompt.choices,[['Strike',['remove-hand','loss',key]],['Skip']]);
+  assert.equal(choosing.combat.heroes[0].hand[0].key,key);
+  const lost=dispatch(choosing,{type:'choose-effect',option:0});
+  const skipped=dispatch(choosing,{type:'choose-effect',option:1});
+  assert.ok(lost.combat.heroes[0].loss.some(card=>card.key===key));
+  assert.ok(!skipped.combat.heroes[0].loss.some(card=>card.key===key));
+});
+
 test('a targeted card forecast uses combat modifiers and leaves the live state intact', () => {
   const state = encounterFixture('thetwins','BGL2');
   const actor = state.combat.heroes[0];

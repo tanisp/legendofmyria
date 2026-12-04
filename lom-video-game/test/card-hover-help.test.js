@@ -8,6 +8,9 @@ test('hover help follows the card’s printed ranks, range, and effects', () => 
   assert.equal(bubble.title,undefined);
   assert.deepEqual(bubble.left.map(note=>note.title),['All Ranks','Long Range','Tactical']);
   assert.equal(bubble.left[0].art.length,3);
+  assert.equal(bubble.left[2].rule,'Effects occur when played, discarded during cleanup.');
+  assert.deepEqual(bubble.left[2].art,[{image:faceURL(cards.TC08.face)}]);
+  assert.equal(cardHoverHelp(faceURL(cards.strike.face)).left.at(-1).rule,bubble.left[2].rule);
   assert.deepEqual(bubble.right.map(note=>note.title),['Push 3','Weak','Vulnerable']);
   assert.equal(cardHoverHelp(faceURL(cards.AD17.face)).left[0].title,'Front Rank');
 });
@@ -15,8 +18,9 @@ test('hover help follows the card’s printed ranks, range, and effects', () => 
 test('card types and the Loss trait follow ranks and range, with other referenced types among effects', () => {
   const spellFlux = cardHoverHelp(faceURL(cards.SSb3.face));
   assert.equal(spellFlux.left.at(-1).title,'Sustain');
+  assert.equal(spellFlux.left.at(-1).rule,'Remains in-play until it has no effects left to perform.');
   assert.ok(spellFlux.right.every(note=>note.title!=='Sustain'));
-  assert.ok(spellFlux.right.some(note=>note.title==='Enhancement'));
+  assert.equal(spellFlux.right.find(note=>note.title==='Enhancement').rule,'Remain in-play for the rest of combat.');
   const combined = cardHoverHelp(faceURL(cards.CW07.face)).left.slice(-2);
   assert.deepEqual(combined.map(note=>note.title),['Sustain','Loss']);
   assert.deepEqual(combined[1].art,['/art/reference/Trait_Loss.png']);

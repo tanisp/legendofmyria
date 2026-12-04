@@ -1446,7 +1446,7 @@ export function planEndTurn(state,seat,selected={}) {
   const pending=(heroic,label,options,values)=>({choices,values,heroic,context:{hero:seat,heroic},
     prompt:{context:'ready',label,source:heroes[heroic].energyName,choices:options,cancelable:true}});
   if (has('reaver')&&!Object.hasOwn(choices,'reaver')) {
-    if (actor.hand.length) return pending('reaver','Lose a card from your hand?',
+    if (actor.hand.length) return pending('reaver','Choose a card in your hand to lose or skip.',
       [...actor.hand.map(({id,key})=>[cards[id].name,['remove-hand','loss',key]]),['Skip']],
       [...actor.hand.map(card=>card.key),null]);
     choices.reaver=null;
@@ -1461,10 +1461,15 @@ function endHeroTurn(state,plans) {
     for(const source of actor.energy.filter(source=>source.type==='heroic')){
       const plan=plans?.[index];
       if(source.id==='reaver'&&actor.hand.length) {
-        const steps=Object.hasOwn(plan??{},'reaver')?
-          (actor.hand.some(card=>card.key===plan.reaver)?[['remove-hand','loss',plan.reaver]]:[]):
-          [['choice','Lose a card from your hand?',[['Lose a card',['hand','loss',1]],['Skip']]]];
-        if (steps.length) effects.start(state,{hero:index,heroic:'reaver'},steps);
+        const context={hero:index,heroic:'reaver'};
+        if (Object.hasOwn(plan??{},'reaver')) {
+          if (actor.hand.some(card=>card.key===plan.reaver)) {
+            effects.start(state,context,[['remove-hand','loss',plan.reaver]]);
+          }
+        } else {
+          const {label,choices}=planEndTurn(state,index).prompt;
+          effects.start(state,context,[['choice',label,choices]]);
+        }
       }
       if(source.id==='pathfinder'&&!source.upgraded&&!actor.aggressive) {
         pulseCard(state,index,source,'energy');

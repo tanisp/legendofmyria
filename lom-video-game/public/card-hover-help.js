@@ -1,7 +1,7 @@
 import data from './data-2027.js?v=v18';
-import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues } from './content.js?v=v22.9';
+import { cards, enemies, heroes, heroColors, locations, ranges, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v22.9';
 import { enemyAttackToken } from './enemy-rules.js?v=v18';
-import { abilityTypeHelp, curseDescription, lossHelp } from './player-reference.js?v=v22.7';
+import { abilityTypeHelp, curseDescription, lossHelp } from './player-reference.js?v=v23.34';
 
 const image = name => '/art/reference/'+name+'.png';
 const glyph=(symbol,color)=>({symbol,color});
@@ -100,7 +100,8 @@ for (const [id,card] of Object.entries(cards)) {
   const left=card.positions.length?[rankNote(card.positions)]:[];
   if (card.range!==null) left.push(rangeNote(card.range));
   if (abilityTypeHelp[card.type]) {
-    left.push(entry(...abilityTypeHelp[card.type]));
+    const [title,rule,art]=abilityTypeHelp[card.type];
+    left.push(entry(title,rule,card.type==='Tactical'?{...art,image:card.image??faceURL(card.face)}:art));
     list.delete(card.type.toLowerCase());
   }
   if (card.trait==='Loss') left.push(entry(...lossHelp));

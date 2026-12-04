@@ -190,6 +190,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const {prompt,planId}=fervor.run.combat;
     const lostByFervor=fervor.run.combat.heroes[0].hand[0];
     assert.equal(prompt.source,'Reaver’s Fervor');
+    assert.equal(prompt.label,'Choose a card in your hand to lose or skip.');
     assert.ok(planId);
     assert.deepEqual(fervor.ready,[]);
     assert.deepEqual(prompt.choices.slice(0,-1).map(([,step])=>step),fervor.run.combat.heroes[0].hand.map(
