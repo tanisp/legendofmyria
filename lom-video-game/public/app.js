@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.53';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.54';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -5993,14 +5993,17 @@ root.addEventListener('error',event=>{
 root.addEventListener('click', event => {
   const mapCard=event.target.closest('img.map-card[data-map-preview="card"]');
   if (mapCard) return showCardPreview(mapCard,mapCard.getAttribute('src'));
-  const control = event.target.closest('[data-act]')??hoveredClickTarget(event.target);
+  const hovered=hoveredClickTarget(event.target);
+  const control = event.target.closest('[data-act]')??hovered;
   if (!control || control.disabled) return;
   const { act, val } = control.dataset;
   const art=event.target.closest('img');
-  const rewardFace=act==='reward-pair'&&control.matches('.board-reward')&&(art||mobileRewards.matches);
+  const rewardArt=art??(hovered===control?liftedCards.get(cardHoverPreview)?.card:null);
+  const rewardFace=act==='reward-pair'&&control.matches('.board-reward')&&
+    !rewardArt?.classList.contains('pair-virtue')&&(rewardArt||mobileRewards.matches);
   const heroFace=act==='active'&&control.matches('.hero-mat')&&art;
   if (act==='card-face'||act==='card'||rewardFace||heroFace) {
-    const face=control.querySelector('.enemy-card-art')??(heroFace?control.querySelector('img'):art)
+    const face=control.querySelector('.enemy-card-art')??(heroFace?control.querySelector('img'):rewardFace?rewardArt:art)
       ??control.querySelector('.pair-ability, img');
     if (face) showCardPreview(control,face.getAttribute('src'));
     return;
@@ -6020,9 +6023,7 @@ root.addEventListener('click', event => {
       const table=root.querySelector('#combat-tabletop');
       const center=(table.scrollLeft+table.clientWidth/2)/table.scrollWidth;
       battlefieldZoomIndex=(battlefieldZoomIndex+1)%battlefieldScales.length;
-      const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
-    battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
-  const zoom=battlefieldScales[battlefieldZoomIndex];
+      const zoom=battlefieldScales[battlefieldZoomIndex];
       const field=table.closest('.battlefield');
       field.classList.toggle('battlefield-zoomed',zoom>1);
       field.style.setProperty('--battlefield-zoom',zoom);

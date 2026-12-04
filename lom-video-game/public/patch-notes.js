@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.54', kind:'minor', tags:['ux','bugfix'], notes:[
+    'Click or tap the Virtue on the Rewards board to select or deselect its pair.',
+    'Restored the battlefield zoom control.'
+  ]},
   {version:'Beta v23.53', kind:'minor', tags:['visual','ux','multiplayer'], notes:[
     'Played cards move below their hero at slot width and stay there until their effects resolve. A 200 ms name badge precedes the effects, and overlapping plays stack to the right.',
     'Combat choices open in a centered popup. Triggered choices show a copy of the ability, relic, or Heroic Energy beneath the hero while the effect resolves.',
