@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.69';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.70';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -3673,8 +3673,7 @@ function render(options = {}) {
   if (pendingBattleResult) {
     pendingBattleResult=false;
     const terminal=terminalRun(state);
-    root.querySelector('dialog[open]')?.close();
-    root.querySelector('[data-event-popup]')?.replaceChildren();
+    clearCombatResultOverlays();
     root.inert=true;
     let deaths=[];
     if (pendingCombatMotion) {
@@ -5871,22 +5870,23 @@ function positionSpotlightHelp() {
   preview.append(tray);
 }
 
-function dismissCardPreview() {
+function dismissCardPreview({immediate=false}={}) {
   const scene=cardInspection;
-  if (!scene||scene.closing) return;
+  if (!scene||scene.closing&&!immediate) return;
   scene.closing=true;
   const preview=cardSpotlight;
-  const from=getComputedStyle(preview).transform;
+  const from=immediate?null:getComputedStyle(preview).transform;
   scene.animation?.cancel();
   delete preview.dataset.inspectionReady;
   const finish=()=>{
     scene.subject?.classList.remove('spotlight-source-hidden');
     if (cardInspection!==scene) return;
-    preview.hidePopover();
+    if (preview.matches(':popover-open')) preview.hidePopover();
     if (preview.parentElement!==document.body) document.body.append(preview);
     scene.animation?.cancel();
     cardInspection=null;
   };
+  if (immediate) return finish();
   let source=scene.source;
   if (!source?.isConnected&&scene.slot) {
     const slot=root.querySelector(`[data-motion-slot="${CSS.escape(scene.slot)}"]`);
@@ -5899,6 +5899,22 @@ function dismissCardPreview() {
   scene.animation=animateMotion(preview,[{transform:from},{transform:spotlightPose(box,angle)}],
     {duration:220,easing:'ease-in',fill:'both'});
   scene.animation.finished.then(finish,finish);
+}
+
+function clearCombatResultOverlays() {
+  clearPopup();
+  dismissCardPreview({immediate:true});
+  for (const popover of root.querySelectorAll(':popover-open')) popover.hidePopover();
+  for (const dialog of root.querySelectorAll('dialog[open]')) dialog.close();
+  for (const details of root.querySelectorAll('details[open]')) details.open=false;
+  root.querySelector('[data-event-popup]')?.replaceChildren();
+  // Keep the outgoing battlefield geometry for the recorded attack and death animations.
+  const overlays='.target-prompt,.target-bar,.push-controls,.board-move,.hallway-spend,.shared-effect-popup,'+
+    '.adventure-log-dock,.action-stack,.shared-hover-names,.shared-hover-detail';
+  for (const overlay of root.querySelectorAll(overlays)) {
+    overlay.style.visibility='hidden';
+  }
+  for (const piece of root.querySelectorAll('.piece-targetable')) piece.classList.remove('piece-targetable');
 }
 
 let partyPreviewTimer;

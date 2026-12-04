@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.70', kind:'minor', tags:['ux','visual'], notes:[
+    'Submenus, card spotlights, and choice prompts clear before the finishing blow plays.',
+    'The Improve preview backdrop fades in and out with the card.'
+  ]},
   {version:'Beta v23.69', kind:'minor', tags:['ux','bugfix'], notes:[
     'Hover Card Effect Previews controls forecasts before targeting. Targeting always shows the forecast.'
   ]},

@@ -2726,7 +2726,13 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 .hover-virtue-flip { position:absolute; inset:0; border-radius:inherit; transform-style:preserve-3d; }
 .hover-card-face[data-upgrade-preview]::backdrop {
-  background:#0505088c; pointer-events:none; transition:background-color 140ms ease;
+  background-color:#0505088c; pointer-events:none;
+}
+.hover-card-face.hover-card-motion[data-upgrade-preview]::backdrop {
+  transition:background-color 140ms ease-in-out;
+}
+@starting-style {
+  .hover-card-face.hover-card-motion[data-upgrade-preview]:popover-open::backdrop { background-color:transparent; }
 }
 .hover-card-face[data-upgrade-preview][data-shrinking]::backdrop { background-color:transparent; }
 .hover-virtue-flip img { position:absolute; inset:0; backface-visibility:hidden; }
