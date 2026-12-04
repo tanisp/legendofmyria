@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.37';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.37';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.38';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.38';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.37';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.38';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.34';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.24';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.34';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.38';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -1376,7 +1376,6 @@ function tabletop(label, id, mat, pieces) {
 }
 
 function rewardsBoard(draft) {
-  const verb=mobileRewards.matches?'Drag':'Choose';
   const pairs=draft.picks[0].length===4?'two pairs from each row':'one pair from each row';
   const pieces=draft.rows.flatMap((row,r)=>row.map((pair,c)=>{
     const owner=draft.picks.findIndex(picks=>picks.some((pick,index)=>index%2===r&&pick===c));
@@ -1395,7 +1394,7 @@ function rewardsBoard(draft) {
   })).join('');
   return `<div class="reward-draft" role="region" aria-label="Rewards board with six top and six bottom pairs">
     <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div>
-      <p class="reward-draft-instruction">${verb} ${pairs}</p>
+      <p class="reward-draft-instruction">Drag ${pairs} to the middle.</p>
       <button type="button" class="reward-drop" data-act="drop-reward" hidden></button></div>
   </div>`;
 }
@@ -3374,7 +3373,8 @@ function render(options = {}) {
       const {events,before}=pendingCombatMotion;
       pendingCombatMotion=null;
       deaths=events.filter(event=>event.mode==='death'&&event.from?.startsWith('target:enemy-'));
-      playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn,undefined,undefined,stageBoardTokens,{flipPiece});
+      playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn,undefined,undefined,stageBoardTokens,
+        {flipPiece,combatWon:state.phase!=='defeat',finisherSeat:activeHero,hoverGrowth:settings.hoverGrowth});
     }
     const reveal=()=>{
       if (resultTransition!==transition) return;
@@ -3614,7 +3614,7 @@ function render(options = {}) {
         onHandArrival:at=>{handArrival=Math.max(handArrival,at);},
         onHandDraw:(slot,at)=>{ if (slot.startsWith(handPrefix)) handDraw=Math.min(handDraw,at); },
         onDiscardTransfer:(pile,delta,delay,card)=>stageDiscardTransfer(pile,delta,delay,card,previousDiscards?.[pile.split(':')[1]]),
-        onIntentionArrival:refreshThreatBadges,flipPiece});
+        onIntentionArrival:refreshThreatBadges,flipPiece,hoverGrowth:settings.hoverGrowth});
   } else {
     syncIntentionPresentation();
     syncSummonPresentation();

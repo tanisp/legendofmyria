@@ -687,6 +687,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0)
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
   const reported=fromAttack?amount:real;
   damageMotion(state,anchor,{previous:target.hp+real,hp:target.hp,label:'−'+reported+' HP',hit:fromAttack,amount:reported,
+    ...(target.kind&&target.hp===0&&!enemies[target.kind].grey?{finisher:{seat:portions?.at(-1)?.target?.seat??source?.seat}}:{}),
     ...(fromAttack&&amount>real?{displayHP:target.hp+real-amount}:{})},impact,portions);
   if (target.kind&&amount>real) {
     if (portions) {

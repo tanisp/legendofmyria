@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.38', kind:'minor', tags:['visual','bugfix'], notes:[
+    'The finishing blow highlights the hero and final enemy, then slows to quarter speed before Combat Won.',
+    'Triggered cards grow and glow for a 300 ms animation that follows their movement.',
+    'Battle Trance and other In-Play cards turn in place when activating, including during hand reflow. Damage shake grows 10% per point above 1.',
+    'The Rewards board tells you how many pairs to drag from each row to the middle.'
+  ]},
   {version:'Beta v23.37', kind:'minor', tags:['bugfix','visual','ux'], notes:[
     'Battlefield Hover Growth starts when the cursor moves onto a piece, including after targeting.',
     'HP counts in single points in 300 ms or less, including on enlarged characters. Damage and healing badges keep their size during Hover Growth.',

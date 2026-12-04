@@ -2020,10 +2020,13 @@ html.no-motion .shared-cursor { transition:none; }
 .motion-sprite.strike { width:clamp(88px,12vw,200px); }
 .motion-sprite.check { max-height:none; backface-visibility:hidden; }
 .motion-sprite.cleanup-card { max-height:none; }
-.motion-card-trigger {
-  position:absolute; border-radius:5px;
-  border:1px solid #ffe996; box-shadow:0 0 8px #ffdc5c,inset 0 0 4px #ffdc5c;
-}
+.motion-trigger-card { position:absolute; translate:-50% -50%; z-index:3; pointer-events:none; }
+.motion-trigger-card img { display:block; width:100%; height:100%; border-radius:var(--card-radius); }
+img.motion-trigger-source { visibility:hidden; }
+.motion-finisher-veil { position:absolute; inset:0; background:#050408d1; z-index:4; opacity:0; }
+.motion-finisher-actor { position:absolute; inset:0 auto 0 0; background:none; border:0; opacity:0; container-type:inline-size; }
+.motion-finisher-actor .hero-mat { width:100%; height:100%; max-width:none; }
+.combat-motion .motion-finisher-focus { z-index:5; }
 .motion-sprite.card-trigger-fallback { filter:drop-shadow(0 0 4px #ffdc5c); }
 .combat-strip-hold { position:fixed; inset:0; z-index:47; pointer-events:none; }
 .combat-strip-copy { position:absolute; overflow:clip; }
