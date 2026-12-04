@@ -1282,8 +1282,12 @@ function attack(state,attacker,from,targets,base,flags={}) {
           const previous=target.hp;
           target.hp=Math.min(heroHP,target.hp+actor.mana);
           recordHealing(state,index,target.hp-previous);
-          if (target.hp>previous) visual(state,`${name} recovered ${target.hp-previous} HP from ${cards.CW07.name} · ${hpChange(previous,target.hp)}`,
-            [actorArt(state,target),abilityArt('CW07')],'action',targetAnchor);
+          const recovered=target.hp-previous;
+          if (recovered>0) {
+            combatMotion(state,'hp',targetAnchor,null,[{previous,hp:target.hp,label:`+${recovered} HP`,hit:false}]);
+            visual(state,`${name} recovered ${recovered} HP from ${cards.CW07.name} · ${hpChange(previous,target.hp)}`,
+              [actorArt(state,target),abilityArt('CW07')],'action',targetAnchor);
+          }
         }
         armor.done=true;
       }

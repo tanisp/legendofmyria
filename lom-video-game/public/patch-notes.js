@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.15', kind:'minor', tags:['visual'], notes:[
+    'Healing surrounds the character with green light and shows the actual HP restored above their card.'
+  ]},
   {version:'Beta v23.14', kind:'minor', tags:['visual','ux','bugfix'], notes:[
     'Energy travels from the producing card to the tracker. Auto-Activate waits for RED and start-of-turn effects.',
     'Sword strikes animate per attack or together for an area attack. Vilkatrax breathes across all ranks.',

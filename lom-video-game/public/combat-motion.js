@@ -305,10 +305,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       poison:'grayscale(.92) sepia(1) saturate(3.9) hue-rotate(68deg) brightness(.77) contrast(1.23)',
       bleed:'grayscale(.9) sepia(1) saturate(5) hue-rotate(315deg)',
       curse:'grayscale(.8) sepia(1) saturate(3.5) hue-rotate(220deg) drop-shadow(0 0 6px #8b48c5)',
+      heal:'brightness(1.20) drop-shadow(0 0 8px #47ee94) drop-shadow(0 0 3px #b0fccc)',
       ward:'drop-shadow(0 0 8px #acdefd)',mark:'drop-shadow(0 0 6px #ffe9cb)'
     }[name];
     const aura=tint?animateBoard(face,[{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
-    const shapes={power:3,focus:7,mana:5,block:1,poison:8,bleed:5,vulnerable:2,blind:1,keen:1,curse:6,ward:1,mark:1};
+    const shapes={power:3,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:1,keen:1,curse:6,ward:1,mark:1};
     if (!shapes[name]) return aura;
     const effect=document.createElement('span');
     effect.className=`motion-token-effect motion-token-${name}`;
@@ -335,6 +336,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
             {scale:'.79',translate:'0 -32%',rotate:'140deg',opacity:0}]:
           [{transform:'rotate(-60deg) scale(.85)',translate:'0 12%',opacity:0},
             {opacity:1,offset:.3},{transform:'rotate(134deg) scale(.84)',translate:'0 -34%',opacity:0}],
+        heal:index===0?
+          [{scale:'.64',opacity:0},{opacity:.92,offset:.28},{scale:'1.24',opacity:0}]:
+          [{scale:'.46',translate:'0 16px',opacity:0},{scale:'1',opacity:1,offset:.30},
+            {scale:'.68',translate:'0 -36px',opacity:0}],
         block:[{scale:'.78',opacity:0},{scale:'1',opacity:1,offset:.25},{scale:'1.09',opacity:0}],
         poison:index<2?
           [{rotate:'-78deg',scale:'.68',opacity:0},{opacity:.75,offset:.36},{rotate:'86deg',scale:'1.10',opacity:0}]:
@@ -541,6 +546,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (event.mode==='hp'&&event.art[0]?.hit) hitCounts.set(event.from,(hitCounts.get(event.from)??0)+1);
   }
   const nextHitAt=new Map();
+  const hpEndAt=new Map();
   const flashed=new Set();
   const gainEnds=new Map();
   let energyBatch=null;
@@ -809,13 +815,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const value=endingAnchor?.querySelector('.mat-hp,.tray-hp,.health span');
       const change=art[0];
       if (!change) continue;
-      let hitDelay=arrivalFor(from)??delay;
-      const rapidSequence=!serialEnemy&&hitCounts.get(from)>1;
-      const amount=change.amount??Math.max(0,change.previous-change.hp);
-      const damage=amount;
-      const large=change.hit||damage>0;
-      const baseDuration=rapidSequence?rapidHitDuration:large?560:360;
-      const duration=baseDuration*impactMultiplier(damage,.02);
+      const healing=Math.max(0,change.hp-change.previous);
+      let hitDelay=healing?Math.max(delay,hpEndAt.get(from)??0):arrivalFor(from)??delay;
+      const rapidSequence=!healing&&!serialEnemy&&hitCounts.get(from)>1;
+      const damage=change.amount??Math.max(0,change.previous-change.hp);
+      const large=change.hit||damage>0||healing>0;
+      const baseDuration=healing?680:rapidSequence?rapidHitDuration:large?560:360;
+      const duration=baseDuration*impactMultiplier(healing||damage,.02);
       if (rapidSequence) {
         hitDelay=Math.max(hitDelay,nextHitAt.get(from)??0);
         nextHitAt.set(from,hitDelay+duration);
@@ -827,21 +833,23 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const box=after.get(from)?.box??start.box;
       const rank=change.impact&&(before.get(change.impact.rank)??after.get(change.impact.rank));
       const badges=change.damageParts??[{
-        type:change.blocked?'blocked':!change.hit&&damage>0?'true':null,
-        amount,
-        label:change.blocked?'Blocked!':rank?(amount?'−'+amount:'0'):change.label
+        type:healing?'healed':change.blocked?'blocked':!change.hit&&damage>0?'true':null,
+        amount:healing||damage,
+        label:healing?`+${healing} HP`:change.blocked?'Blocked!':rank?(damage?'−'+damage:'0'):change.label
       }];
       let verticalOffset=0;
       const labels=badges.map(badge=>{
-        const top=rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
+        const top=healing?box.top-3:rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
         const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02);
         const {height,finished}=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,a[0],top,badgeDuration,hitDelay,{large,offset:verticalOffset});
         verticalOffset+=height*1.2+6;
         return finished;
       });
+      hpEndAt.set(from,hitDelay+duration);
       endsAt=Math.max(endsAt,hitDelay+duration);
       const piece=reactionPiece(from);
-      if (damage>0) {
+      if (healing) tokenReaction(from,'heal',hitDelay,duration);
+      else if (damage>0) {
         const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
         const impact={amount:damage,duration,delay:hitDelay,statuses};
         if (piece&&!defeatedAnchors.has(from)) damageImpact(from,piece,impact);

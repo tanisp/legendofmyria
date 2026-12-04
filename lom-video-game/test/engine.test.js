@@ -381,6 +381,17 @@ test('Ward spends one charge per Mark, other negative token, or incoming Curse',
   assert.equal(curseCardsRemaining(run),29);
 });
 
+test('healing motion uses actual HP restored and skips a full-health target',()=>{
+  for (const hp of [9,10]) {
+    const state=encounterFixture('thetwins','BGL2');
+    state.party[0].hp=hp;
+    const serial=state.combat.motionSerial;
+    const next=play(state,'mend');
+    const increases=next.combat.motionEvents.filter(event=>event.id>serial&&event.mode==='hp'&&event.from==='hero:0');
+    assert.deepEqual(increases.map(event=>event.art[0]),hp===10?[]:[{previous:9,hp:10,label:'+1 HP',hit:false}]);
+  }
+});
+
 test('Lightbringer’s Zeal only asks when several living heroes in range need healing',()=>{
   const state=encounterFixture('thetwins','BGL2',[
     {id:'lightbringer',rank:0},{id:'crow',rank:1},{id:'pathfinder',rank:2}

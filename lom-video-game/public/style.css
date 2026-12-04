@@ -2087,6 +2087,22 @@ html.no-motion .shared-cursor { transition:none; }
   border-color:#cfdfeb; color:#f2f8fd; background:#354755;
   box-shadow:0 0 9px #bedcf47a,0 4px 9px #0008; text-shadow:0 2px 1px #1c2935;
 }
+.motion-hp-healed {
+  border-color:#8befb0; color:#f1fff4; background:#155b33;
+  box-shadow:0 0 16px #62ef9c80,0 4px 9px #092216a6; text-shadow:0 2px 1px #0d4026;
+}
+.motion-token-heal > i:first-child {
+  inset:10% -5%; border-radius:47%; border:2px solid #91f3b6;
+  box-shadow:0 0 9px #3ae387,inset 0 0 14px #75ed9aaf;
+}
+.motion-token-heal > i:not(:first-child) {
+  left:calc(10% + (var(--shape) - 1) * 18%); top:calc(38% + mod(var(--shape), 3) * 16%);
+  width:clamp(7px,1.3vw,18px); aspect-ratio:1; filter:drop-shadow(0 0 4px #25f37d);
+}
+.motion-token-heal > i:not(:first-child)::before {
+  content:""; position:absolute; inset:0; background:#c0ffd0;
+  clip-path:polygon(36% 0,64% 0,64% 36%,100% 36%,100% 64%,64% 64%,64% 100%,36% 100%,36% 64%,0 64%,0 36%,36% 36%);
+}
 .motion-hp-true { border-color:#a8a8ae; color:#fff; background:#111115; box-shadow:0 0 13px #000c; text-shadow:0 2px 1px #000; }
 .motion-hp-dodged { border-color:#a29da9; color:#fff; background:#09090c; box-shadow:0 0 14px #000d; text-shadow:0 2px 1px #000; }
 .motion-stealth-mist {

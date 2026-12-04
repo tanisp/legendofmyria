@@ -398,6 +398,8 @@ export function createEffects(api) {
           recipient.hp=Math.min(heroHP,recipient.hp+amount);
           recordHealing(state,who,recipient.hp-previous,context.hero);
           const recovered=recipient.hp-previous;
+          if (recovered>0) combatMotion(state,'hp','hero:'+who,null,
+            [{previous,hp:recipient.hp,label:`+${recovered} HP`,hit:false}]);
           if (recovered>0||zeal) {
             const art=[actorArt(state,recipient)];
             const name=heroes[recipient.id].name;
