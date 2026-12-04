@@ -371,7 +371,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const duringRED=await act(guest,{type:'end'});
     assert.equal(duringRED.run.combat.prompt.label,'Choose an Energy card to lose');
     const waitingHost=(await host(path)).room;
-    assert.ok(waitingHost.run.combat.pendingEase.length>0);
+    assert.equal(waitingHost.run.combat.pendingEase?.length??0,0);
+    assert.equal(waitingHost.run.combat.heroes[0].hand.length,0);
     assert.equal(waitingHost.run.combat.planId,undefined);
     assert.deepEqual(waitingHost.stack,{active:null,queued:[]});
     await act(host,{type:'activate-energy'},409);

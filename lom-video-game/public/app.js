@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.106';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.108';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.107';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.108';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.106';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.108';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -97,8 +97,13 @@ const canLead = () => !inRoom() || online.room.seat===0;
 let localVotes={ready:[],travel:null};
 let localEndChoice=null;
 const votes=()=>inRoom()?{ready:online.room.ready,travel:online.room.travelProposal}:localVotes;
-const isReady=(index=activeHero)=>state?.phase==='rewards'&&state.reward.locked
-  ?!state.reward.tasks[index]?.length:votes().ready.includes(index);
+const isReady=(index=activeHero)=>{
+  if (state?.phase==='rewards') {
+    if (state.reward.locked) return !state.reward.tasks[index]?.length;
+    if (state.party.length>1) return canReady(state,index,{type:'claim'});
+  }
+  return votes().ready.includes(index);
+};
 const cooperative=()=>state.party.length>1||inRoom();
 const localParty=()=>state.party.length>1&&!inRoom();
 const usesReady=command=>cooperative()&&!['claim','continue'].includes(command.type)&&!(localParty()&&command.type==='travel');
@@ -1265,7 +1270,7 @@ function top() {
       </summary>
       <div class="submenu-surface run-clock-menu" aria-label="Time by act and phase" data-clock-times></div>
     </details>`:''}
-  </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),Boolean(battle?.prompt)||turnPresentationPending())}
+  </div>${screen==='run'?`<div class="top-party">${partyPills(displayedHero(),!inRoom()&&Boolean(battle?.prompt||localEndChoice))}
     ${inRoom()?sharedActionStack():''}</div>`:''}</header>`;
 }
 function visibleCombatHand(index,choices=null) {
@@ -1288,7 +1293,7 @@ const heroHealthLabel=hp=>hp<0?`Exhausted (${hp} HP)`:hp===0?'Exhausted':`${hp} 
 function partyPills(current=activeHero,locked=false) {
   const room=inRoom()?online.room:null;
   const battle=state.phase==='combat'?state.combat:null;
-  return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="${room?'Party status':'Switch hero'}">${state.party.map((hero,index)=>{
+  return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="Switch hero view">${state.party.map((hero,index)=>{
     const exhausted=hero.hp<=0;
     const player=room?.players[index];
     const account=player?.accountName??player?.user??online.user?.name??
@@ -1299,8 +1304,7 @@ function partyPills(current=activeHero,locked=false) {
     const draft=state.phase==='rewards'&&state.reward;
     const status=state.phase==='combat'?
       (choosing===index?'':isReady(index)?' · Ready':room&&!exhausted?' · Playing':''):
-      isReady(index)?' · Ready':room&&draft?(draft.locked?(draft.tasks[index].length?' · Resolving Virtues':' · Ready'):
-        (draft.picks[index].every(pick=>pick!==null)?' · Picks Ready':' · Choosing')):'';
+      isReady(index)?' · Ready':room&&draft?(draft.locked?' · Resolving Virtues':' · Choosing'):'';
     const name=heroes[hero.id].name;
     const health=heroHealthLabel(hero.hp);
     const ready=isReady(index)||status===' · Ready';
@@ -1309,7 +1313,7 @@ function partyPills(current=activeHero,locked=false) {
       :status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small><span data-party-health>${health}</span>${statusMarkup}</small>
       ${mentorName?`<small class="party-mentor" style="--mentor-color:${heroColors[mentor]}">${escape(mentorName)}</small>`:''}</span>`,
-    'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked||Boolean(room),
+    'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked,
       label:`${name} · ${health}${status} · ${account}${mentorName?' · '+mentorName+' Heroic Energy':''}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
@@ -6420,13 +6424,14 @@ document.addEventListener('click',event=>{
   }
   const preview=root.querySelector('#party-preview:popover-open');
   const source=hoveredClickTarget(event.target)??event.target;
-  if (preview&&!source.closest('#party-preview .party-preview-cards button')) {
-    const anchor=partyPreviewAnchor(preview);
-    closePartyPreview();
-    if (anchor?.contains(source)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
+  if (!preview||source.closest('#party-preview')) return;
+  const heroTab=source.closest('.top-party .party-pill');
+  if (heroTab&&!preview.dataset.pile) return;
+  const anchor=partyPreviewAnchor(preview);
+  closePartyPreview();
+  if (!heroTab&&anchor?.contains(source)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 },true);
 desktopLog.addEventListener('change',()=>{
@@ -7145,12 +7150,25 @@ root.addEventListener('click', event => {
       screen = 'run'; persist(); return render({focusHeading:true});
     }
     if (act === 'active') {
-      const member=control.closest('[data-party-hero]');
-      const touch=event.pointerType==='touch'||event.detail>0&&matchMedia('(hover:none)').matches;
-      if (member&&state.phase!=='combat'&&touch&&(inRoom()||Number(val)===activeHero)) {
-        return openPartyPreview(member,true);
+      if (!control.matches('.top-party .party-pill')) return selectActiveHero(Number(val));
+      if (control.getAttribute('aria-disabled')==='true') return;
+      const index=Number(val);
+      const preview=root.querySelector('#party-preview:popover-open');
+      const keepPreview=preview?.dataset.pile==='';
+      const pinned=preview?.dataset.pinned==='true';
+      const switching=index!==displayedHero();
+      if (switching) {
+        cycleHeroView(index);
+      } else if (keepPreview&&preview.dataset.hero===val) {
+        return;
       }
-      return selectActiveHero(Number(val));
+      const touch=event.pointerType==='touch'||event.detail>0&&matchMedia('(hover:none)').matches;
+      if (keepPreview||touch&&state.phase!=='combat'&&!switching) {
+        const member=root.querySelector(`.party-member[data-party-hero="${index}"]`);
+        if (keepPreview) closePartyPreview();
+        openPartyPreview(member,keepPreview?pinned:true);
+      }
+      return;
     }
     if (act==='advance-rewards'&&(state.party.length===1||state.reward?.manualAdvance)) {
       const type=completedRewardAction(state);

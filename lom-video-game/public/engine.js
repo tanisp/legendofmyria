@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.105';
+import { createEffects } from './effect-runtime.js?v=v23.108';
 import { createEnemyRules } from './enemy-rules.js?v=v23.68';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -975,7 +975,7 @@ function nextRound(state) {
     combatMotion(state,'deal','intention-deck',`intention:${source.id}:${index}`,[intentionArt(rank)]));
   note(state,`Round ${battle.round} · Hero Turn`);
   combatMotion(state,'red-start',null,null);
-  for(const [index,hero] of state.party.entries()){
+  for (const [index] of state.party.entries()) {
     const actor=battle.heroes[index];
     actor.floating=0;actor.aggressive=0;actor.sustains=0;actor.brilliance=false;
     actor.healed=false;actor.discounts={};
@@ -983,12 +983,15 @@ function nextRound(state) {
     if (Object.keys(before).length) combatMotion(state,'hero-token-update',null,null,[{hero:index,before}]);
     actor.tokens.tough=0;actor.tokens.keen=0;
     for(const card of actor.played)if(!card.done)card.ready=true;
-    effects.start(state,{hero:index},actor.energy.flatMap((source,offset)=>source.ready?[]:[['ready',offset]]));
+    effects.start(state,{hero:index,redPhase:'refresh'},actor.energy.flatMap((source,offset)=>source.ready?[]:[['ready',offset]]));
   }
   for(const [index,hero] of state.party.entries()){
     const legendary=hero.modifiers.includes('legendary');
     const energy=legendary&&hero.hp<=0 ? ['choose-energy-loss'] : ['play-energy',battle.round===1&&!legendary?2:1];
-    effects.start(state,{hero:index,...(energy[0]==='choose-energy-loss'?{effectName:'Legendary · Energy'}:{})},[energy,['draw',5,null,false]]);
+    effects.start(state,{hero:index,redPhase:'energy',...(energy[0]==='choose-energy-loss'?{effectName:'Legendary · Energy'}:{})},[energy]);
+  }
+  for (const [index] of state.party.entries()) {
+    effects.start(state,{hero:index,redPhase:'draw'},[['draw',5,null,false]]);
   }
   effects.start(state,{hero:0},[['hero-turn-start']]);
 }
@@ -1527,8 +1530,8 @@ function completeHeroTurn(state) {
       const lost=damage(state,hero,actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
       if (lost&&hero.hp<=0&&finishDefeatIfNeeded(state)) return;
     }
-    cleanupHeroCards(state,index);
   }
+  for (const [index] of state.party.entries()) cleanupHeroCards(state,index);
   if(state.combat.exhaustedHits||!finishIfNeeded(state))enemyTurn(state);
 }
 export function planEndTurn(state,seat,selected={}) {
@@ -1618,7 +1621,7 @@ export function playability(state,heroIndex,entry,prepaid=false) {
 }
 export const canBatchActivate = source => source.ready&&!relics[source.id]?.activate;
 
-function refreshEnergy(state,index,source) {
+function refreshEnergy(state,index,source,redPhase) {
   if (!source || source.ready) return;
   source.ready=true;
   recordActionValue(state,'Refresh Energy',1,index);
@@ -1627,7 +1630,7 @@ function refreshEnergy(state,index,source) {
   const announce=()=>visual(state,`${relic?.name??source.name} refreshed`,[energyArt(source.id,source.upgraded)]);
   if (relic?.refreshed) {
     recordUse(state,'relics',source.id,index,'triggered');
-    const context={hero:index,relic:source.id};
+    const context={hero:index,relic:source.id,redPhase};
     const id=effects.start(state,{...context,energyKey:source.key},[['trigger-card'],...relic.refreshed],true);
     withCardLog(state,id,context,announce);
   } else announce();

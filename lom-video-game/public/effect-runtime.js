@@ -294,6 +294,11 @@ export function createEffects(api) {
       } finally {
         api.recordForecastSources(state,battle,source,serial);
       }
+      if (source?.redPhase) {
+        for (const event of battle.motionEvents??[]) {
+          if (event.id>serial) event.partyMotion={phase:source.redPhase,seat:source.hero};
+        }
+      }
       // A single effect can animate several cards or targets together. The next effect waits for it.
       if (source?.card||source?.heroic||source?.relic) {
         const first=battle.motionEvents?.find(event=>event.id>serial);
@@ -603,7 +608,7 @@ export function createEffects(api) {
           [relics[source.id]?.name??source.name,['ready',i],['refresh',amount-1]]]));
         break;
       }
-      case 'ready': refreshEnergy(state,context.hero,actor.energy[a]);break;
+      case 'ready': refreshEnergy(state,context.hero,actor.energy[a],context.redPhase);break;
       case 'discount': actor.discounts[a]=b;break;
       case 'gain-main': {
         const card=drawMain(state);

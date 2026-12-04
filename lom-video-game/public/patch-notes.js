@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.108', kind:'minor', tags:['bugfix','multiplayer'], notes:[
+    'Hero tabs switch views on the first click, including when a hero’s deck submenu is open.',
+    'In party runs, heroes are marked Ready after selecting all of their reward pairs.',
+    'Heroes in a party play Energy, draw, and clean up together.'
+  ]},
   {version:'Beta v23.107', kind:'minor', tags:['bugfix','ux'], notes:[
     'Clicking the artwork in a Stats & History row now opens the run recap.'
   ]},

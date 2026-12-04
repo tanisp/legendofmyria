@@ -1409,6 +1409,39 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const flashed=new Set();
   const gainEnds=new Map();
   let energyBatch=null;
+  const partyCues=batch.map(event=>event.partyMotion??(
+    event.mode==='cleanup-hand'||event.mode==='cleanup-played'
+      ?{phase:'cleanup',seat:Number(event.from.split(':')[1])}:null));
+  const partySeats=new Map();
+  for (const cue of partyCues) {
+    if (!cue) continue;
+    const seats=partySeats.get(cue.phase)??new Set();
+    seats.add(cue.seat);
+    partySeats.set(cue.phase,seats);
+  }
+  let partyPhase;
+  let partySeat;
+
+  // Give each hero a timeline within a shared step, then wait for the slowest one.
+  function setPartyTiming(cue) {
+    const phase=partySeats.get(cue?.phase)?.size>1?cue.phase:null;
+    if (partyPhase?.name===phase&&partySeat===cue?.seat) return;
+    if (partyPhase) {
+      const finish=Math.max(delay,endsAt,energyBatch?.end??0,...gainEnds.values());
+      partyPhase.ends.set(partySeat,finish);
+      gainEnds.clear();
+      energyBatch=null;
+      if (partyPhase.name!==phase) {
+        endsAt=delay=Math.max(...partyPhase.ends.values());
+        partyPhase=null;
+      }
+    }
+    if (!phase) return;
+    partyPhase??={name:phase,start:Math.max(delay,endsAt),ends:new Map()};
+    partySeat=cue.seat;
+    endsAt=delay=partyPhase.ends.get(partySeat)??partyPhase.start;
+  }
+
   let redAt=0;
   const dealtAt=new Map();
   let deathEnd=0;
@@ -1421,7 +1454,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     endsAt=Math.max(endsAt,at+tokenMotionDuration);
     return true;
   };
-  for (const event of batch) {
+  for (const [index,event] of batch.entries()) {
+    setPartyTiming(partyCues[index]);
     const {mode,from,to,art,sequential}=event;
     if (mode!=='energy-gain'&&energyBatch) {
       delay=Math.max(delay,energyBatch.end);
@@ -2289,6 +2323,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       delay+=reshuffle?(items.length-1)*65+430:Math.min(150,5200/batch.length);
     }
   }
+  setPartyTiming(null);
   for (const anchor of advanceMoves.keys()) {
     const piece=deathSprites.get(anchor)??after.get(anchor)?.anchor;
     if (piece) followAdvances(piece,anchor);
