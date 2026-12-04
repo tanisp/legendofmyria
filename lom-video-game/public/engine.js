@@ -680,31 +680,23 @@ function damageMotion(state,anchor,change,impact,portions) {
 }
 
 function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0,group) {
-  const forecast = forecasts.get(state);
-  const previous = forecast?.damage.get(target)??0;
-  if (forecast) forecast.damage.set(target,previous);
-  if(target.hp===null||!(amount>0)||enemyRules.damageImmune(state,target))return 0;
+  const forecast=forecasts.get(state);
+  const forecastDamage=forecast?.damage.get(target)??0;
+  const previousHP=target.hp;
   const seat=state.party.indexOf(target);
-  if (seat>=0 && target.infiniteHealth) return 0;
-  if(target.hp<=0) {
-    if(seat<0)return 0;
-    const name=heroes[target.id].name;
-    const anchor='hero:'+seat;
-    damageMotion(state,anchor,{previous:0,hp:0,label:`${amount} damage`,hit:fromAttack,amount},impact,damagePortions(source,amount));
-    visual(state,`${name} took ${amount} damage while exhausted · each hero loses 1 in-play Energy`,
-      [actorArt(state,target)],'exhausted-hit',anchor);
-    state.combat.exhaustedHits=(state.combat.exhaustedHits??0)+1;
-    return amount;
-  }
-  const real=Math.min(target.hp,amount);
+  if (previousHP===null||!(amount>0)||enemyRules.damageImmune(state,target)||
+      (seat>=0?target.infiniteHealth:previousHP<=0)) return 0;
+  const real=seat>=0?amount:Math.min(previousHP,amount);
   const portions=damagePortions(source,real);
-  target.hp-=real;
+  const wasExhausted=previousHP<=0;
+  target.hp=previousHP-real;
+  const defeated=!wasExhausted&&target.hp<=0;
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
   const reported=fromAttack?amount:real;
-  damageMotion(state,anchor,{previous:target.hp+real,hp:target.hp,label:'−'+reported+' HP',hit:fromAttack,amount:reported,
+  damageMotion(state,anchor,{previous:previousHP,hp:target.hp,label:`−${reported} HP`,hit:fromAttack,amount:reported,
     ...(group===undefined?{}:{group}),
-    ...(target.kind&&target.hp===0&&!enemies[target.kind].grey?{finisher:{seat:portions?.at(-1)?.target?.seat??source?.seat}}:{}),
-    ...(fromAttack&&amount>real?{displayHP:target.hp+real-amount}:{})},impact,portions);
+    ...(target.kind&&defeated&&!enemies[target.kind].grey?{finisher:{seat:portions?.at(-1)?.target?.seat??source?.seat}}:{}),
+    ...(fromAttack&&amount>real?{displayHP:previousHP-amount}:{})},impact,portions);
   if (target.kind&&amount>real) {
     if (portions) {
       let hp=real;
@@ -716,7 +708,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0,
     } else recordOverkill(state,source,amount-real);
   }
   if (forecast) {
-    forecast.damage.set(target,previous+real);
+    forecast.damage.set(target,forecastDamage+real);
     if (fromAttack&&amount>real) forecast.overkill.set(target,(forecast.overkill.get(target)??0)+amount-real);
   }
   const causes=[];
@@ -724,20 +716,25 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0,
     const totals=new Map();
     for (const [index,part] of portions.entries()) {
       totals.set(part.target.id,(totals.get(part.target.id)??0)+part.amount);
-      recordDamage(state,target,part.amount,part.target,target.hp===0&&index===portions.length-1,{token:part.token});
+      recordDamage(state,target,part.amount,part.target,defeated&&index===portions.length-1,{token:part.token});
     }
     causes.push(...Array.from(totals,([name,loss])=>`${name} ${loss}`));
   } else {
-    recordDamage(state,target,real,source,target.hp===0,{attack:fromAttack,tokenBonus});
+    recordDamage(state,target,real,source,defeated,{attack:fromAttack,tokenBonus});
     if (!fromAttack&&seat<0&&Number.isInteger(source?.seat)) recordActionValue(state,'Deal True Damage',real,source.seat);
     if (source) causes.push(cards[source.id]?.name??relics[source.id]?.name??enemies[source.id]?.name??locations[source.id]?.name??source.id);
   }
-  if (!fromAttack) {
+  if (wasExhausted) {
+    const name=heroes[target.id].name;
+    visual(state,`${name} took ${real} damage while exhausted · each hero loses 1 in-play Energy`,
+      [actorArt(state,target)],'exhausted-hit',anchor);
+    state.combat.exhaustedHits=(state.combat.exhaustedHits??0)+1;
+  } else if (!fromAttack) {
     const art=actorArt(state,target);
     const cause=causes.length?' from '+causes.join(' + '):'';
-    visual(state,`${art.name} lost ${real} HP${cause} · ${hpChange(target.hp+real,target.hp)}`,[art],'action',anchor,[art]);
+    visual(state,`${art.name} lost ${real} HP${cause} · ${hpChange(previousHP,target.hp)}`,[art],'action',anchor,[art]);
   }
-  if(target.hp===0&&seat>=0) {
+  if (defeated&&seat>=0) {
     const actor=state.combat.heroes[seat];
     if (actor.energyDeck.length&&state.party.some(hero=>hero.hp>0)) {
       combatMotion(state,'stack','energyDeck:'+seat,'loss:'+seat,[],null,actor.energyDeck.length);
@@ -928,7 +925,7 @@ function startEffects(state,target,actor,isHero=false) {
       token:'bleed',amount:2,target:source??{type:'status',id:'Bleed'}
     })),undefined,0,group);
     if (isHero) {
-      if (target.hp===0&&finishDefeatIfNeeded(state)) return;
+      if (target.hp<=0&&finishDefeatIfNeeded(state)) return;
       enemyRules.onHeroBleed(state);
     }
     actor.tokens.bleed=Math.floor(bleed/2);
@@ -946,7 +943,7 @@ function startEffects(state,target,actor,isHero=false) {
       combatMotion(state,'battle-token-update',anchor,null,[{before:{bleed},after:{bleed:actor.tokens.bleed},afterDamage:true}]);
     }
   }
-  if (!poison||target.hp===0) return;
+  if (!poison||(target.hp!==null&&target.hp<=0)) return;
   let amount=1;
   if (!isHero&&active(state.combat).length) {
     for (const [index,hero] of state.combat.heroes.entries()) {
@@ -959,7 +956,7 @@ function startEffects(state,target,actor,isHero=false) {
   damage(state,target,poison*amount,false,statusOrigins(actor,'poison',poison).map(source=>({
     token:'poison',amount,target:source??{type:'status',id:'Poison'}
   })),undefined,0,group);
-  if (isHero&&target.hp===0) finishDefeatIfNeeded(state);
+  if (isHero&&target.hp<=0) finishDefeatIfNeeded(state);
 }
 export const buildIntentionDeck = heroCount => ranks.flatMap((_,rank)=>copies([rank],heroCount<=2?2:3));
 
@@ -990,7 +987,7 @@ function nextRound(state) {
   }
   for(const [index,hero] of state.party.entries()){
     const legendary=hero.modifiers.includes('legendary');
-    const energy=legendary&&hero.hp===0 ? ['choose-energy-loss'] : ['play-energy',battle.round===1&&!legendary?2:1];
+    const energy=legendary&&hero.hp<=0 ? ['choose-energy-loss'] : ['play-energy',battle.round===1&&!legendary?2:1];
     effects.start(state,{hero:index,...(energy[0]==='choose-energy-loss'?{effectName:'Legendary · Energy'}:{})},[energy,['draw',5,null,false]]);
   }
   effects.start(state,{hero:0},[['hero-turn-start']]);
@@ -1094,9 +1091,11 @@ function damageOnHit(state,modified,strong,weak,defender,deferred) {
 }
 
 function attackTokenImpact(state,target,actor,base,keen,strong,weak,hit,blind,stealth,performer,bonuses) {
-  if (!target.hp||target.hp<0||target.infiniteHealth||enemyRules.damageImmune(state,target)) return 0;
+  if (target.hp===null||target.infiniteHealth||enemyRules.damageImmune(state,target)) return 0;
+  const cap=state.party.includes(target)?Infinity:target.hp;
+  if (cap<=0) return 0;
   const block=Boolean(actor.tokens.block), vulnerable=Boolean(actor.tokens.vulnerable), tough=actor.tokens.tough??0;
-  const damageWith=(power,modifiers)=>Math.min(target.hp,attackDamageValue(power,modifiers));
+  const damageWith=(power,modifiers)=>Math.min(cap,attackDamageValue(power,modifiers));
   const actual=damageWith(base+keen,{strong,weak,block,vulnerable,tough});
   if (!hit) {
     // A shared miss is split so a single prevented hit is counted once.
@@ -1336,7 +1335,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
       targetArt,'action',targetAnchor,targetArt);
     const result={target,hit:true,damage:lost,overkill:lost>0?Math.max(0,adjusted-lost):0};
     if(index!==undefined){
-      if (beforeHP>0&&afterHP===0&&finishDefeatIfNeeded(state)) return result;
+      if (beforeHP>0&&afterHP<=0&&finishDefeatIfNeeded(state)) return result;
       const statusTokens={};
       if(flags.status==='curse')curseHero(state,index,'discard',1,statusTokens);
       else if(flags.status) {
@@ -1526,7 +1525,7 @@ function completeHeroTurn(state) {
     if (phantasm) {
       const hero=state.party[index];
       const lost=damage(state,hero,actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
-      if (lost&&hero.hp===0&&finishDefeatIfNeeded(state)) return;
+      if (lost&&hero.hp<=0&&finishDefeatIfNeeded(state)) return;
     }
     cleanupHeroCards(state,index);
   }

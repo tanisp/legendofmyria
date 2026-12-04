@@ -1,16 +1,16 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.105';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.106';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.105';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.106';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v23.45';
-import { replayView } from './replay-view.js?v=v23.9';
+import { replayView } from './replay-view.js?v=v23.106';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v23.80';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.105';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.106';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -691,10 +691,8 @@ function replaceAdventurePrompt() {
 
 function offlineStartPrompt() {
   if (!sandboxChoicePending||online.user?.developer!==true) return replaceAdventurePrompt();
-  return `<div class="replace-adventure" id="sandbox-choice" role="group" aria-labelledby="sandbox-label" tabindex="-1">
-    <p id="sandbox-label">Start a Sandbox Run?</p>
-    <small class="sub">Sandbox runs are temporary and stay out of Stats &amp; History.</small>
-    <div>${button('Sandbox Run','choose-sandbox',{css:'primary'})}${button('Normal Run','choose-normal')}</div>
+  return `<div class="replace-adventure" id="sandbox-choice" role="group" aria-label="Adventure type" tabindex="-1">
+    <div>${button('Normal','choose-normal',{css:'primary'})}${button('Sandbox','choose-sandbox')}</div>
   </div>`;
 }
 
@@ -1286,6 +1284,7 @@ function energyLeft(actor) {
   return actor.infiniteEnergy?'∞':supply(actor);
 }
 
+const heroHealthLabel=hp=>hp<0?`Exhausted (${hp} HP)`:hp===0?'Exhausted':`${hp} / 10 HP`;
 function partyPills(current=activeHero,locked=false) {
   const room=inRoom()?online.room:null;
   const battle=state.phase==='combat'?state.combat:null;
@@ -1303,7 +1302,7 @@ function partyPills(current=activeHero,locked=false) {
       isReady(index)?' · Ready':room&&draft?(draft.locked?(draft.tasks[index].length?' · Resolving Virtues':' · Ready'):
         (draft.picks[index].every(pick=>pick!==null)?' · Picks Ready':' · Choosing')):'';
     const name=heroes[hero.id].name;
-    const health=exhausted?'Exhausted':hero.hp+' / 10 HP';
+    const health=heroHealthLabel(hero.hp);
     const ready=isReady(index)||status===' · Ready';
     const statusMarkup=battle&&ready
       ?(room&&!exhausted?'<span class="party-status-reserve" aria-hidden="true"> · Playing</span>':'')
@@ -1411,7 +1410,7 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
       class="board-piece board-hero ${side!==null?'split-hero-slot':''} ${incoming?.attacks?'board-threat':''}" style="${point(heroRank(rank,side))}" aria-label="${name} hero slot">
       ${canSetRank?button('','formation-rank',{value:slot,css:'formation-slot-target',label:`Move ${heroes[state.party[activeHero].id].name} to ${name}`}):''}
       ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${canDrag?'data-drag-hero':''}
-        data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?'Exhausted':hero.hp+' HP'}"
+        data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?heroHealthLabel(hero.hp):hero.hp+' HP'}"
         ${effect?'':`aria-pressed="${index===activeHero}"`}>
         <img src="${exhausted?exhaustedTray:activeTray}" data-active-tray="${activeTray}" data-exhausted-tray="${exhaustedTray}" alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
         ${battle?boardTokens(presentedBoardTokens(`hero:${index}`,battle.heroes[index])):''}
@@ -3416,7 +3415,7 @@ function dialog() {
   if (panel === 'lobby-close') {
     title = 'Close this lobby?';
     panelClass = 'close-lobby-dialog';
-    body = `<p>Everyone will return to the room list. Your invite link will work again when you reopen the lobby.</p>
+    body = `<p>Everyone will return to the main menu. Your invite link will work again when you reopen the lobby.</p>
       ${button('Close Lobby','online-close',{css:'primary'})}`;
   } else if (panel === 'abandon-run') {
     title='Abandon Run?';
@@ -3846,7 +3845,7 @@ function render(options = {}) {
       if (resultTransition!==transition) return;
       render({revealResult:true,focusHeading:true});
     };
-    const defeat=state.phase==='defeat'?defeatMessage(state):null;
+    const defeat=state.phase==='defeat';
     const transition=playCombatEnd(root,reveal,{deaths,final:terminal,defeat,onOutro:clearCombatResultOverlays});
     resultTransition=transition;
     transition.catch(()=>{}).finally(()=>{
@@ -6260,7 +6259,7 @@ function clearCombatResultOverlays() {
       const label=member.querySelector('[data-party-health]');
       const tab=member.querySelector('.party-pill');
       const exhausted=hero.hp<=0;
-      const health=exhausted?'Exhausted':hero.hp+' / 10 HP';
+      const health=heroHealthLabel(hero.hp);
       tab.setAttribute('aria-label',tab.getAttribute('aria-label').replace(' · '+label.textContent+' · ',' · '+health+' · '));
       label.textContent=health;
       member.classList.toggle('party-exhausted',exhausted);
@@ -7985,14 +7984,25 @@ function receiveRoom(snapshot,{force=false}={}) {
   if (newPing) showPing(room.ping);
 }
 
-function showClosedLobby(message) {
+function showClosedLobby(message,{mainMenu=false}={}) {
   const id=online.room.id;
   leaveRoomView();
   online.rooms=online.rooms.filter(room=>room.id!==id);
-  screen='online';
   panel=null;
-  error=message;
-  render({focusHeading:true});
+  if (mainMenu) {
+    online.hosting=false;
+    online.resuming=false;
+    online.invite='';
+    screen='menu';
+    menuSection=null;
+    error='';
+    render({focusHeading:true});
+    document.querySelector('#announcement').textContent=message;
+  } else {
+    screen='online';
+    error=message;
+    render({focusHeading:true});
+  }
 }
 
 function scheduleRoomPoll() {
@@ -8018,7 +8028,7 @@ function scheduleRoomPoll() {
       }
     } catch (problem) {
       if ([403,410].includes(problem.status)&&online.room?.id===id) {
-        showClosedLobby(problem.status===410?problem.message:'This lobby was reset. Join again to play.');
+        showClosedLobby(problem.status===410?problem.message:'This lobby was reset. Join again to play.',{mainMenu:problem.status===410});
       } else if (problem.status===401 && online.room?.id===id) {
         leaveRoomView();
         setOfflineAccount(null);
@@ -8091,7 +8101,7 @@ function changeRoom(operation,payload={},submission=null) {
     }
     if (operation==='close'||operation==='leave') {
       receiveRoom(next);
-      return showClosedLobby(operation==='close'?'Lobby closed.':'You left the lobby.');
+      return showClosedLobby(operation==='close'?'Lobby closed.':'You left the lobby.',{mainMenu:operation==='close'});
     }
     if (payload.command?.type==='play') {
       selectedCard=null;

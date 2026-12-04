@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.106', kind:'minor', tags:['rules','visual'], notes:[
+    'Damage can take heroes below zero HP. They become exhausted at zero or below.',
+    'A loss uses the battlefield sweep to go straight to the defeat screen.',
+    'The offline mode picker shows Normal first and Sandbox second.',
+    'Closing an online lobby returns players to the main menu.'
+  ]},
   {version:'Beta v23.105', kind:'minor', tags:['bugfix','visual'], notes:[
     'Losses use the combat end transition with a Defeat banner and the reason for the loss.',
     'Combat stops as soon as all heroes are exhausted or a hero loses their last in-play Energy.'

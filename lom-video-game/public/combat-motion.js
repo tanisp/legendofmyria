@@ -425,7 +425,7 @@ let enemySequenceUntil=0;
 let turnSequenceUntil=0;
 let presentedTurn=null;
 const turnTimers=new Set();
-const isHeroExhaustion=({mode,from,art})=>mode==='hp'&&from?.startsWith('hero:')&&art[0]?.hp===0&&art[0].previous>0;
+const isHeroExhaustion=({mode,from,art})=>mode==='hp'&&from?.startsWith('hero:')&&art[0]?.hp<=0&&art[0].previous>0;
 export const turnPlaybackRemaining=()=>Math.max(0,turnSequenceUntil-performance.now());
 export function combatPlaybackRemaining() {
   const scheduled=timelineEndAt-performance.now();
@@ -1224,7 +1224,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (hoverValue) paintMotionHealth(hoverValue,text,holdExhaustion);
   }
 
-  function rollHealth(value,{previous,hp,at,anchor,holdExhaustion=hp<0},done) {
+  function rollHealth(value,{previous,hp,at,anchor,holdExhaustion=false},done) {
     const count=Math.abs(hp-previous);
     if (!count) {
       if (done) animateBoard(value,[{},{}],{duration:1,delay:at}).finished.then(done,()=>{});
@@ -1953,8 +1953,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
       const exhausts=isHeroExhaustion(event);
       const exhaustionActor=pace&&exhaustionScene?.actors.get(from);
-      const hp=exhaustionActor||exhausts?change.hp:change.displayHP??change.hp;
-      const hpChange={hp,previous:change.previous,at:hitDelay,anchor:from,holdExhaustion:exhausts||hp<0};
+      const hp=change.displayHP??change.hp;
+      const hpChange={hp,previous:change.previous,at:hitDelay,anchor:from,holdExhaustion:exhausts||change.displayHP<0};
       const dying=defeatedAnchors.has(from);
       if (dying) {
         const changes=defeatedHealth.get(from)??[];
@@ -2018,7 +2018,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         stagedHP.delete(value);
       };
       if (value&&!dying) {
-        if (exhausts||hp<0) {
+        if (hpChange.holdExhaustion) {
           rollHealth(value,hpChange);
           if (!exhausts) animateBoard(value,[{},{}],{duration:1,delay:endAt}).finished.then(settle,()=>{});
         } else rollHealth(value,hpChange,settle);
@@ -2522,21 +2522,14 @@ export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
     await waitForCombatOutro(root,deaths.length>0);
     if (!scene.isConnected) return;
     onOutro?.();
-    const banner=document.createElement(defeat?'div':'strong');
-    if (defeat) {
-      banner.className='motion-combat-defeat';
-      const title=document.createElement('strong');
-      title.textContent='Defeat!';
-      const reason=document.createElement('p');
-      reason.textContent=defeat;
-      banner.append(title,reason);
-    } else {
+    if (!defeat) {
+      const banner=document.createElement('strong');
       banner.className='motion-combat-won';
       banner.textContent='Combat Won!';
+      scene.append(banner);
+      await animateMotion(banner,[{opacity:0,scale:'.93'},{opacity:1,scale:'1',offset:.21},
+        {opacity:1,offset:.75},{opacity:0,scale:'1.02'}],{duration:1080,fill:'both'}).finished;
     }
-    scene.append(banner);
-    await animateMotion(banner,[{opacity:0,scale:'.93'},{opacity:1,scale:'1',offset:.21},
-      {opacity:1,offset:.75},{opacity:0,scale:'1.02'}],{duration:1080,fill:'both'}).finished;
 
     const board=captureCombatOutro(root,deaths);
     const original=root.querySelector('.combat-board-cell');

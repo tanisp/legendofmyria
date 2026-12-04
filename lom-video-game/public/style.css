@@ -153,7 +153,7 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
   border-color:var(--muted);
   box-shadow:inset 0 0 0 2px #17151b52;
 }
-.main-menu .menu-continue.primary { --primary:#f6f1e7; --primary-hover:#fffbf2; }
+.main-menu .menu-continue.primary,#sandbox-choice .primary { --primary:#f6f1e7; --primary-hover:#fffbf2; }
 .main-menu :is(.menu-action,.menu-icon,.title-account):hover:not(:disabled) { border-color:var(--ink); }
 .main-menu .menu-action[aria-expanded="true"]:not(.primary) {
   background:var(--control-active);
@@ -348,6 +348,7 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 .party-pill img { width:32px; height:32px; border-radius:5px 0 0 5px; }
 .party-pill span { display:grid; font-size:.75rem; line-height:1.15; }
 .party-pill small { color:var(--muted); font-size:.65rem; }
+.party-pill [data-party-health] { display:inline; font-size:inherit; }
 .party-pill[aria-pressed=true] { color:var(--accent-light); opacity:1; }
 .party-member { display:flex; flex:none; gap:.2rem; border-radius:6px; }
 .party-member.party-ready { outline:2px solid #8ee3a5; outline-offset:-1px; }
@@ -3093,23 +3094,12 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .x-payment-forecast .forecast-token { display:inline-flex; align-items:center; vertical-align:middle; gap:.18em; }
 .x-payment-forecast .forecast-token img { width:1.15em; height:1.15em; object-fit:contain; }
 .motion-victory-sweep { position:fixed; inset:0; overflow:hidden; z-index:60; pointer-events:none; }
-:is(.motion-combat-won,.motion-combat-defeat) {
+.motion-combat-won {
   position:absolute; z-index:1; top:50%; left:50%; translate:-50% -50%; width:max-content; max-width:calc(100% - 2rem);
   padding:.2em .65em .28em; text-align:center; color:#ffe4ab;
   font:800 clamp(2.1rem,7vw,5rem)/1.08 var(--serif); text-shadow:0 .08em .19em #120806;
   background:linear-gradient(#3b2830,#20151d); border:1px solid #d6a65f; border-radius:8px;
   box-shadow:inset 0 0 0 3px #1b1119,0 6px 18px #0009;
-}
-.motion-combat-defeat {
-  color:#ffe5e0;
-  border-color:#dd9a94;
-  background:linear-gradient(#482930,#24171c);
-  padding:.23em .7em .36em;
-}
-.motion-combat-defeat p {
-  margin:.35em 0 0;
-  font:600 clamp(.95rem,2.4vw,1.65rem)/1.25 var(--serif);
-  color:#fff1ee;
 }
 .motion-victory-track { position:absolute; inset-inline:0; }
 .motion-victory-curtain { position:absolute; inset:0; background:#15121b; }

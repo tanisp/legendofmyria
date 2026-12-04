@@ -20,7 +20,7 @@ export function replayView(run,replay,index,{button,escape,portrait,preview}) {
   const intentions=values=>list(values).map(rankLabel).filter(Boolean).map(escape).join(' · ');
   const activeParty=party.map((hero,seat)=>{
     const name=heroes[hero.id]?.name??run.party[seat]?.name??'Hero';
-    const hp=hero.hp===0?'Exhausted':Number.isFinite(hero.hp)?hero.hp+' HP':'';
+    const hp=hero.hp<0?`Exhausted (${hero.hp} HP)`:hero.hp===0?'Exhausted':Number.isFinite(hero.hp)?hero.hp+' HP':'';
     const role=[rankLabel(hero.rank),hp,list(frame.ready).includes(seat)?'Ready':''].filter(Boolean).join(' · ');
     const trackers=[['Focus',hero.focus],['Mana',hero.mana],['Floating Energy',hero.floating]].flatMap(([label,value])=>Number.isFinite(value)?[label+' '+value]:[]);
     const piles=list(hero.piles);

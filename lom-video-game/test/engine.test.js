@@ -1444,7 +1444,7 @@ test('a positive hit on an already exhausted hero makes each hero lose one in-pl
   assert.equal(impacts.length,1);
   assert.ok(strikes[0].id<impacts[0].id);
   assert.ok(impacts[0].art[0].amount>0);
-  assert.equal(impacts[0].art[0].hp,0);
+  assert.equal(impacts[0].art[0].hp,-3);
   const choice={type:'choose-effect',option:0};
   assert.deepEqual(dispatch(pending,choice),dispatch(JSON.parse(JSON.stringify(pending)),choice));
   pending=dispatch(pending,choice);
@@ -1458,7 +1458,7 @@ test('a positive hit on an already exhausted hero makes each hero lose one in-pl
     assert.deepEqual(actor.energyLoss.map(source=>source.key),oldEnergy[seat].slice(0,2));
     assert.ok(oldEnergy[seat].slice(0,2).every(key=>!actor.energy.some(source=>source.key===key)));
   }
-  assert.equal(pending.party[0].hp,0);
+  assert.equal(pending.party[0].hp,-6);
   assert.deepEqual(pending.party.slice(1).map(hero=>hero.hp),[10,10]);
 });
 
@@ -1473,7 +1473,7 @@ test('the exhausting hit, a zero-damage hit, and a missed hit do not remove Ener
     const result=dispatch(state,{type:'end'});
     assert.equal(result.combat.round,2,scenario);
     assert.ok(result.combat.heroes.every(actor=>!actor.energyLoss?.length),scenario);
-    assert.equal(result.party[0].hp,0,scenario);
+    assert.equal(result.party[0].hp,scenario==='first exhaustion'?-2:0,scenario);
   }
 });
 
@@ -1485,7 +1485,7 @@ test('losing a last in-play Energy ends the turn sequence before the next hero l
   assert.equal(pending.combat.contexts[pending.combat.prompt.context].hero,0);
   const result=dispatch(JSON.parse(JSON.stringify(pending)),{type:'choose-effect',option:0});
   assert.equal(result.phase,'defeat');
-  assert.deepEqual(result.party.map(hero=>hero.hp),[0,10,10]);
+  assert.deepEqual(result.party.map(hero=>hero.hp),[-3,10,10]);
   assert.equal(result.stats.detail.fights.at(-1).rounds,1);
   assert.equal(result.defeatReason,'A hero has lost their last Energy');
   const motion=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
@@ -1515,11 +1515,11 @@ test('exhausting the last hero stops the enemy turn at the lethal hit', () => {
   const result=dispatch(state,{type:'end'});
   assert.equal(result.phase,'defeat');
   assert.equal(result.defeatReason,'All heroes exhausted');
-  assert.deepEqual(result.party.map(hero=>hero.hp),[0,0,0]);
+  assert.deepEqual(result.party.map(hero=>hero.hp),[-2,0,0]);
   const motion=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
   assert.equal(motion.filter(event=>event.mode==='attack').length,1);
   assert.equal(motion.at(-1).mode,'hp');
-  assert.equal(motion.at(-1).art[0].hp,0);
+  assert.equal(motion.at(-1).art[0].hp,-2);
 });
 
 test('seeded Intention deals include the Location, leave no extra copies and reshuffle the full deck', () => {
@@ -1727,13 +1727,13 @@ test('difficulty modifiers control Basic Energy, starting Corruption, and campfi
   assert.equal(state.combat.heroes[0].energy.length,3);
 });
 
-test('exhausted Legendary heroes refresh, lose one Energy instead of playing one, then draw five', () => {
+test('Legendary heroes below zero HP refresh, lose one Energy instead of playing one, then draw five', () => {
   const setup=[
     {id:'spellslinger',mentor:'adept',modifiers:['legendary']},
     {id:'pathfinder',mentor:'shifter'}
   ];
   const state=encounterFixture('hobgoblin','BGL2',setup);
-  state.party[0].hp=0;
+  state.party[0].hp=-2;
   state.combat.enemies.forEach(foe=>{foe.intentions=[];});
   const actor=state.combat.heroes[0];
   actor.energy.forEach(source=>{source.ready=false;});
@@ -3329,12 +3329,12 @@ test('enemy-turn victory resolves damage reactions and clears expired cards befo
 
 test('a hero exhausted by Bleed does not take a follow-up Poison hit',()=>{
   const state=encounterFixture('thetwins','BGL2',duo);
-  state.party[0].hp=2;
+  state.party[0].hp=1;
   state.combat.heroes[0].tokens={poison:1,bleed:1};
   state.combat.enemies.forEach(foe=>{foe.intentions=[];});
   const next=resolveChoices(dispatch(state,{type:'end'}));
   const changes=next.combat.motionEvents.filter(event=>event.mode==='hp'&&event.from==='hero:0');
-  assert.equal(next.party[0].hp,0);
+  assert.equal(next.party[0].hp,-1);
   assert.deepEqual(changes.map(event=>event.art[0].damageParts),[[{type:'bleed',amount:2}]]);
   assert.ok(next.combat.heroes.every(actor=>actor.energy.length>=state.combat.heroes[0].energy.length));
 });
