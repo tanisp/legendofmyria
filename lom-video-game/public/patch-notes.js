@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.74', kind:'minor', tags:['visual'], notes:[
+    'Mobile card corners use a 4 px radius.'
+  ]},
   {version:'Beta v23.73', kind:'minor', tags:['ux'], notes:[
     'Mobile Settings leaves out hover-only controls.'
   ]},
