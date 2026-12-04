@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.27', kind:'minor', tags:['visual'], notes:[
+    'Targeting arrows have a translucent glow, wispy trails, and a luminous tip.'
+  ]},
   {version:'Beta v23.26', kind:'minor', tags:['ux','visual'], notes:[
     'Hover Growth preserves a dragged card’s enlarged size and highlight. Scrolling works even over a grown card.',
     'Targeted cards stay in place. A textured arrow curves from the card’s center to the cursor, and hovering a valid target shows the attack forecast.',

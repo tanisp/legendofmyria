@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.26';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.27';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -4106,24 +4106,6 @@ function dropDestination(drag,event) {
   return hit?.closest('.board-drop-legal');
 }
 
-function arrowTexture(context) {
-  const tile=document.createElement('canvas');
-  tile.width=14;
-  tile.height=14;
-  const grain=tile.getContext('2d');
-  grain.strokeStyle='#180f1770';
-  grain.beginPath();
-  grain.moveTo(0,12);
-  grain.lineTo(12,0);
-  grain.moveTo(12,14);
-  grain.lineTo(14,12);
-  grain.stroke();
-  grain.fillStyle='#fff8df85';
-  grain.fillRect(2,4,3,1);
-  grain.fillRect(8,10,4,1);
-  return context.createPattern(tile,'repeat');
-}
-
 function updateTargetArrow(drag,event) {
   const canvas=drag.ghost;
   const scale=Math.min(devicePixelRatio,2);
@@ -4156,18 +4138,46 @@ function updateTargetArrow(drag,event) {
   const head=Math.min(24,length*.42), wing=head*.55;
   const baseX=tipX-ux*head, baseY=tipY-uy*head;
   const neckX=tipX-ux*head*.7, neckY=tipY-uy*head*.7;
-  const shaftWidth=Math.min(8,head*.55);
-  const texture=drag.arrowTexture??=arrowTexture(context);
+  const shaftWidth=Math.min(5,head*.45);
+  const color=drag.arrowColor;
 
   const shaft=new Path2D();
   shaft.moveTo(x,y);
   shaft.bezierCurveTo(c1x,c1y,c2x,c2y,neckX,neckY);
+  context.save();
   context.lineCap='round';
-  for (const [color,lineWidth] of [['#17121a',shaftWidth+3],[drag.arrowColor,shaftWidth],[texture,shaftWidth]]) {
-    context.lineWidth=lineWidth;
-    context.strokeStyle=color;
+
+  const wisp=new Path2D();
+  wisp.moveTo(x,y);
+  wisp.bezierCurveTo(c1x-wing*1.8,c1y+head,c2x+wing,c2y-head*1.8,neckX,neckY);
+  wisp.moveTo(x,y);
+  wisp.bezierCurveTo(c1x+wing,c1y-head,c2x-wing*1.4,c2y+head,neckX,neckY);
+  context.strokeStyle=color;
+  context.globalAlpha=.32;
+  context.lineWidth=1.3;
+  context.stroke(wisp);
+
+  const body=context.createLinearGradient(x,y,tipX,tipY);
+  body.addColorStop(0,'#fff4d4');
+  body.addColorStop(.26,color);
+  body.addColorStop(.78,color);
+  body.addColorStop(1,'#fff8f1');
+  context.strokeStyle=body;
+  context.shadowColor=color;
+  context.shadowBlur=9*scale;
+  for (const [alpha,thickness] of [[.15,4],[.40,2],[.87,1]]) {
+    context.lineWidth=shaftWidth*thickness;
+    context.globalAlpha=alpha;
     context.stroke(shaft);
   }
+  context.shadowBlur=0;
+  context.strokeStyle='#fffaf0';
+  context.globalAlpha=.80;
+  context.lineWidth=1.25;
+  context.setLineDash([1,10,2,18]);
+  context.stroke(shaft);
+  context.setLineDash([]);
+
   const point=new Path2D();
   point.moveTo(tipX,tipY);
   point.lineTo(baseX-uy*wing,baseY+ux*wing);
@@ -4175,13 +4185,16 @@ function updateTargetArrow(drag,event) {
   point.lineTo(baseX+uy*wing,baseY-ux*wing);
   point.closePath();
   context.lineJoin='round';
-  context.lineWidth=2.5;
-  context.strokeStyle='#17121a';
+  context.globalAlpha=.54;
+  context.fillStyle=body;
+  context.fill(point);
+  context.globalAlpha=.90;
+  context.lineWidth=1.4;
+  context.strokeStyle='#fff8eb';
+  context.shadowColor=color;
+  context.shadowBlur=8*scale;
   context.stroke(point);
-  context.fillStyle=drag.arrowColor;
-  context.fill(point);
-  context.fillStyle=texture;
-  context.fill(point);
+  context.restore();
 }
 
 function clearCardForecast(drag) {
