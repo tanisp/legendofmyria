@@ -103,10 +103,10 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,kills:0,
+    party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
-    cards:[], relics:[], enemies:{}, sources:[], damageDealt:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
+    cards:[], relics:[], enemies:{}, sources:[], damageDealt:0, overkillDamage:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
     tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
     locationStats:{damageTaken:0,defeated:0,bySeat:{}}, biggestHit:null, actions:{}, actionTotals:{}
   });
@@ -239,6 +239,15 @@ export function recordHit(state,results,source) {
 export function recordDeckChange(state,seat,id,source) {
   const detail=data(state);
   if (detail) (detail.deckChanges??=[]).push({seat,id,source,encounter:state.node.encounter});
+}
+
+export function recordOverkill(state,source,amount) {
+  if (!(amount>0)||!['cards','relics','status','hero'].includes(source?.type)) return;
+  const current=fight(state);
+  if (!current) return;
+  current.overkillDamage=(current.overkillDamage??0)+amount;
+  const hero=current.party[source.seat];
+  if (hero) hero.overkillDamage=(hero.overkillDamage??0)+amount;
 }
 
 export function recordDamage(state,target,amount,source,defeated=false,{attack=false,token,tokenBonus=0}={}) {

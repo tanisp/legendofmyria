@@ -7,7 +7,7 @@ import { createEffects } from './effect-runtime.js?v=v23.21';
 import { createEnemyRules } from './enemy-rules.js?v=v23.19';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.7';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming } from './run-stats.js?v=v23.23';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.19';
 
@@ -685,7 +685,19 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0)
   const portions=damagePortions(source,real);
   target.hp-=real;
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
-  damageMotion(state,anchor,{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP',hit:fromAttack,amount:real},impact,portions);
+  const reported=fromAttack?amount:real;
+  damageMotion(state,anchor,{previous:target.hp+real,hp:target.hp,label:'−'+reported+' HP',hit:fromAttack,amount:reported,
+    ...(fromAttack&&amount>real?{displayHP:target.hp+real-amount}:{})},impact,portions);
+  if (target.kind&&amount>real) {
+    if (portions) {
+      let hp=real;
+      for (const part of damagePortions(source,amount)) {
+        const dealt=Math.min(hp,part.amount);
+        recordOverkill(state,part.target,part.amount-dealt);
+        hp-=dealt;
+      }
+    } else recordOverkill(state,source,amount-real);
+  }
   if (forecast) {
     forecast.damage.set(target,previous+real);
     if (fromAttack&&amount>real) forecast.overkill.set(target,(forecast.overkill.get(target)??0)+amount-real);
@@ -1199,14 +1211,15 @@ function attack(state,attacker,from,targets,base,flags={}) {
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
     visual(state, `Hit check · ${check.hit}`, [abilityArt(check.id)]);
   }
+  const attackValues={};
   if (impact) combatMotion(state,'attack',impact.id,impact.rank,[
-    {...intention,anchors:targets.map(({index})=>'hero:'+index)}]);
+    {...intention,anchors:targets.map(({index})=>'hero:'+index),attackValues}]);
   else {
     const breath=attacker.id==='location'&&state.node.location==='CRL3';
     const anchors=targets.flatMap(({target,index})=>breath&&index!==undefined?[]:
       [index===undefined?'target:'+target.id:'hero:'+index]);
     if (breath) anchors.unshift(...ranks.map((_,index)=>'rank:'+index));
-    combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[{anchors}]);
+    combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[{anchors,attackValues}]);
   }
   const attackerAnchor=heroMotionAnchor(state,attacker);
   showConsumed(attackerAnchor,attackerTokens,attacker);
@@ -1221,6 +1234,9 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const blindBonus=actor.tokens.blind?flags.blindBonus??0:0;
     const attackBase=base+markBonus+blindBonus;
     const keen=attacker.tokens.keen??0;
+    const modified=attackBase+keen;
+    const attackValue=modifiedAttack(modified,strong,weak);
+    attackValues[targetAnchor]=attackValue;
     const bonuses=[...(flags.tokenBonuses??[])];
     if (markBonus) bonuses.push(['mark',markBonus]);
     if (blindBonus) bonuses.push(['blind',blindBonus]);
@@ -1252,9 +1268,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
       }
       return {target,hit:false,damage:0};
     }
-    const modified=attackBase+keen;
     const beforeHP=target.hp;
-    const attackValue=modifiedAttack(modified,strong,weak);
     const hasDefense=actor.tokens.block>0||actor.tokens.tough>0;
     const vulnerable=Boolean(actor.tokens.vulnerable);
     const adjusted=damageOnHit(state,modified,strong,weak,actor,defenderTokens);

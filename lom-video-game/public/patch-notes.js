@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.23', kind:'minor', tags:['visual'], notes:[
+    'Thrown swords grow 5% for each point of attack above 1.',
+    'Lethal attacks show the full hit and can roll HP below zero. The recap tracks overkill separately.',
+    'Enemy outlines, attack origins, and effects follow enemies that move during their turn.'
+  ]},
   {version:'Beta v23.22', kind:'minor', tags:['visual'], notes:[
     'Activated In-Play cards turn sideways before sliding into the stack.',
     'Loss and Discard badges appear with the X or arrow when a card effect removes cards from hand.'

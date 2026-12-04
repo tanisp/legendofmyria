@@ -2735,7 +2735,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 
 .motion-sword,.motion-dragon-breath { position:absolute; left:0; top:0; opacity:0; pointer-events:none; }
 .motion-sword {
-  width:clamp(42px,7vw,110px); aspect-ratio:3/1; filter:drop-shadow(0 0 7px #fb302d) drop-shadow(0 2px 2px #320211);
+  width:calc(clamp(42px,7vw,110px) * var(--sword-scale,1)); aspect-ratio:3/1; filter:drop-shadow(0 0 7px #fb302d) drop-shadow(0 2px 2px #320211);
 }
 .motion-sword::before {
   content:""; position:absolute; inset:0;

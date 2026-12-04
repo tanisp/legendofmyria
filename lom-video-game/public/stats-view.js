@@ -311,6 +311,7 @@ function splitDamage(rows,allDamage) {
 }
 
 const damageDealt = fight => fight.damageDealt??total(fight.cards,'damage')+total(fight.relics,'damage');
+const totalOverkill = rows => rows.some(row=>row.overkillDamage!==undefined)?total(rows,'overkillDamage'):null;
 const perRound = (value,rounds) => rounds>0&&value!=null?value/rounds:null;
 
 function virtueTotals(uses) {
@@ -368,7 +369,7 @@ function heroRunDetail(run,seat,options) {
     (fight.biggestHit?.source.seat===seat?fight.biggestHit:null)));
   return `
     ${section(escape(hero.name)+' · Personal stats',`${recapMetrics([
-      ['Damage dealt',damage],...splitDamage(combatStats,damage),['Damage per round',perRound(damage,rounds),2],['DPS',dps,2],
+      ['Damage dealt',damage],['Overkill damage',totalOverkill(combatStats)],...splitDamage(combatStats,damage),['Damage per round',perRound(damage,rounds),2],['DPS',dps,2],
       ['Damage taken',total(combatStats,'damage')],['Damage taken per round',perRound(total(combatStats,'damage'),rounds),2],
       ['HP healed',total(fights.map(row=>row.member),'healed')],['Enemies defeated',total(fights,'kills')],
       ['Exhaustions',fights.reduce((sum,{fight})=>sum+total(fight.sources.filter(source=>source.seat===seat),'kills'),0)],
@@ -377,10 +378,10 @@ function heroRunDetail(run,seat,options) {
     <p class="stats-note">DPS uses damage in fights with recorded combat time.</p>
     ${fights.some(row=>!row.tracked)?'<p class="stats-note">Older fights show recorded Ability and Relic damage. Other sources may be missing.</p>':''}`)}
     ${section('Damage by fight',fights.length?`<div class="stats-table-wrap"><table class="stats-table">
-      <thead><tr><th scope="col">Encounter</th><th scope="col">Damage dealt</th>${damageColumns.map(([,label])=>
+      <thead><tr><th scope="col">Encounter</th><th scope="col">Damage dealt</th><th scope="col">Overkill damage</th>${damageColumns.map(([,label])=>
         `<th scope="col">${label}</th>`).join('')}<th scope="col">Damage per round</th><th scope="col">DPS</th><th scope="col">HP lost</th><th scope="col">HP healed</th></tr></thead>
       <tbody>${fights.map(({fight,member,damage})=>`<tr><th scope="row">${escape(encounterName(fight.encounter))}</th>
-        <td>${number(damage)}</td>${damageColumns.map(([id])=>`<td>${number(damageTypeValue(member,id))}</td>`).join('')}
+        <td>${number(damage)}</td><td>${number(member.overkillDamage)}</td>${damageColumns.map(([id])=>`<td>${number(damageTypeValue(member,id))}</td>`).join('')}
         <td>${formatNumber(perRound(damage,fight.rounds),2)}</td>
         <td>${formatNumber(fight.durationMs>0?damage*1000/fight.durationMs:null,2)}</td>
         <td>${number(member.damage)}</td><td>${number(member.healed)}</td></tr>`).join('')}</tbody>
@@ -480,7 +481,7 @@ function actionStats(fights,options) {
   const damage=fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
   return `${biggestHitMarkup(biggestHit(fights.map(fight=>fight.biggestHit)),options)}
     ${recapMetrics([
-      ['Damage dealt',damage],...splitDamage(fights,damage),['Damage per round',perRound(damage,total(fights,'rounds')),2],
+      ['Damage dealt',damage],['Overkill damage',totalOverkill(fights)],...splitDamage(fights,damage),['Damage per round',perRound(damage,total(fights,'rounds')),2],
       ['Cards played',fights.reduce((sum,fight)=>sum+total(fight.cards,'played'),0)],
       ['Relic activations',fights.reduce((sum,fight)=>sum+total(fight.relics,'activated'),0)],
       ...['Energy activations','Hits landed','Hits missed'].map(name=>[name,counts.get(name)]),
@@ -513,7 +514,7 @@ export function runDetail(run, options, seat=null) {
   const changeArt=ref=>ref?show(cardRef(ref),'stats-card'):'';
   return `
     ${section('Run summary',`${recapMetrics([
-      ['Damage dealt',totalDealt],...splitDamage(fights,totalDealt),['Damage per round',perRound(totalDealt,rounds),2],
+      ['Damage dealt',totalDealt],['Overkill damage',totalOverkill(fights)],...splitDamage(fights,totalDealt),['Damage per round',perRound(totalDealt,rounds),2],
       ['Damage taken',totalTaken],['Damage taken per round',perRound(totalTaken,rounds),2],
       ['Fights won',fights.filter(fight=>fight.result==='won').length],
       ['Fights lost',fights.filter(fight=>fight.result==='lost').length],

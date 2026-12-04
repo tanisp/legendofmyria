@@ -564,6 +564,23 @@ test('a Blind miss cues the attacker once for the attack',()=>{
   assert.deepEqual(played.combat.motionEvents.filter(event=>event.mode==='blind-miss').map(event=>event.from),['hero:0']);
 });
 
+test('lethal attacks show full damage and separate hero overkill from HP lost',()=>{
+  let state=encounterFixture('thetwins','BGL2');
+  const foe=state.combat.enemies[0];
+  foe.hp=2;
+  foe.tokens={tough:1};
+  state.combat.heroes[0].tokens={keen:6};
+  const before=state.combat.motionSerial;
+  state=play(state,'strike',{target:foe.id});
+  assert.equal(state.combat.enemies.find(enemy=>enemy.id===foe.id).hp,0);
+  const hit=state.combat.motionEvents.find(event=>event.id>before&&event.mode==='hp'&&event.from===`target:${foe.id}`);
+  assert.deepEqual([hit.art[0].previous,hit.art[0].hp,hit.art[0].displayHP,hit.art[0].amount],[2,0,-4,6]);
+  const fight=summarizeRun(state,'offline').detail.fights.at(-1);
+  assert.equal(fight.overkillDamage,4);
+  assert.equal(fight.party[0].overkillDamage,4);
+  assert.equal(fight.damageDealt,2);
+});
+
 test('Multi-attacks throw separately while area attacks share a launch',()=>{
   const state=encounterFixture('thetwins','CRL3');
   const foe=state.combat.enemies[0];
@@ -575,6 +592,7 @@ test('Multi-attacks throw separately while area attacks share a launch',()=>{
   const swords=played.combat.motionEvents.filter(event=>event.mode==='sword-attack');
   assert.equal(swords.length,2);
   assert.ok(swords.every(event=>event.from==='hero:0'&&event.art[0].anchors[0]===`target:${foe.id}`));
+  assert.deepEqual(swords.map(event=>event.art[0].attackValues[`target:${foe.id}`]),[1,1]);
   const aoe=structuredClone(state);
   aoe.party[0].rank=2;
   aoe.combat.heroes[0].hand=[{id:'SS19',key}];
@@ -584,6 +602,15 @@ test('Multi-attacks throw separately while area attacks share a launch',()=>{
   const volley=blast.combat.motionEvents.filter(event=>event.mode==='sword-attack');
   assert.equal(volley.length,1);
   assert.ok(aoe.combat.enemies.every(enemy=>volley[0].art[0].anchors.includes(`target:${enemy.id}`)));
+  const wave=structuredClone(aoe);
+  wave.combat.heroes[0].hand=[{id:'LB19',key}];
+  wave.party[0].rank=cards.LB19.positions[0];
+  wave.combat.enemies[0].tokens={blind:1,tough:3};
+  wave.combat.enemies[1].tokens={};
+  const ranged=dispatch(wave,{type:'play',hero:0,key,target:combatTargets(wave,0,cards.LB19,'LB19')[0]});
+  const sweep=ranged.combat.motionEvents.find(event=>event.mode==='sword-attack');
+  assert.equal(sweep.art[0].attackValues[`target:${foe.id}`],6);
+  assert.equal(sweep.art[0].attackValues[`target:${wave.combat.enemies[1].id}`],3);
   for(const enemy of played.combat.enemies) enemy.intentions=[];
   const next=resolveChoices(dispatch(played,{type:'end'}));
   const breath=next.combat.motionEvents.find(event=>event.mode==='dragon-breath');
