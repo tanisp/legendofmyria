@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.86';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.87';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.86';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.87';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -1198,7 +1198,11 @@ function prepareRunResume() {
 function paintCombatTurn(turn) {
   const label=root.querySelector('[data-battle-turn]');
   if (label) label.textContent=turnLabel(turn);
+  root.querySelector('main.battlefield')?.toggleAttribute('data-opponent-turn',Boolean(turn.enemyTurn));
+  if (turn.enemyTurn&&root.querySelector('.rank-threat-detail:popover-open')) markThreatSources();
 }
+
+const presentedCombatTurn=combat=>combatTurnOnScreen()??pendingCombatMotion?.previousTurn??combat;
 
 function runNavigation() {
   const {phase,reward,combat,node}=state;
@@ -1208,7 +1212,7 @@ function runNavigation() {
   const encounter=node&&encounters[node.encounter];
   let title, turn;
   if (combat) {
-    turn=combatTurnOnScreen()??pendingCombatMotion?.previousTurn??combat;
+    turn=presentedCombatTurn(combat);
     title=encounter.name;
   } else if (reward) title=reward.locked?'Performing Virtues':'Choosing Pairs';
   else if (phase==='formation') title='Starting Ranks';
@@ -1599,7 +1603,7 @@ function resourceStrip(zone,label,size,contents,hidden=false) {
 const portraitCombatLayout=matchMedia('(max-width:850px) and (orientation:portrait)');
 
 function combatStripWidth(section,count=Infinity) {
-  const strip=section.querySelector('.resource-cards')??section;
+  const strip=section.querySelector('.hand-scroll,.resource-cards')??section;
   const cards=[...strip.querySelectorAll('[data-motion-slot]:not([hidden])')].slice(0,count);
   const style=getComputedStyle(strip);
   const gap=(parseFloat(style.columnGap)||0)*Math.max(0,cards.length-1);
@@ -1672,7 +1676,8 @@ window.addEventListener('resize',fitCombatResources);
 
 const combatLayoutSelector='.combat-cards [data-motion-slot], [data-combat-divider]';
 const spentLayoutKey=node=>node.dataset.motionSlot??node.dataset.combatDivider;
-function animateCombatLayout(before,{duration=260,delay=0,includeResources=true}={}) {
+function animateCombatLayout(before,{duration=260,delay=0,includeResources=true,handWidth}={}) {
+  const timing={duration,delay,easing:'ease-in-out',fill:'backwards'};
   for (const node of root.querySelectorAll(combatLayoutSelector)) {
     if (node.querySelector('.motion-resource-covered')||!includeResources&&node.matches('.resource-stack')) continue;
     const old=before.get(spentLayoutKey(node));
@@ -1682,7 +1687,12 @@ function animateCombatLayout(before,{duration=260,delay=0,includeResources=true}
     const y=old.y+old.height/2-box.y-box.height/2;
     if (Math.abs(x)<1&&Math.abs(y)<1&&Math.abs(old.width-box.width)<1&&Math.abs(old.height-box.height)<1) continue;
     animateMotion(node,[{translate:`${x}px ${y}px`,scale:`${old.width/box.width} ${old.height/box.height}`},
-      {translate:'0 0',scale:'1 1'}],{duration,delay,easing:'ease-in-out',fill:'backwards'});
+      {translate:'0 0',scale:'1 1'}],timing);
+  }
+  const hand=root.querySelector('[data-combat-scroll="hand"]');
+  const width=hand?.getBoundingClientRect().width;
+  if (handWidth&&width&&Math.abs(handWidth-width)>=1) {
+    animateMotion(hand,[{width:handWidth+'px'},{width:width+'px'}],timing);
   }
 }
 
@@ -2628,6 +2638,7 @@ function choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt) {
   const direct = new Set([...handOptions.values(),...boardOptions.heroes.values(),...boardOptions.enemies.values()].map(option=>option.index));
   const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
   const {choices,label:question}=battle.prompt;
+  const pileReturn=choices.some(([,step])=>step?.[0]==='take-from'&&step[1]!=='hand');
   const optional=choices.length===2&&choices[1].length===1&&choices[1][0]==='Skip'&&choices[0].length>2
     ?optionalCostDetails(choices[0].slice(1)):null;
   const options=battle.prompt.choices.map(([label,...steps],index)=>{
@@ -2659,7 +2670,7 @@ function choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt) {
       keyshortcuts:readyHandPrompt&&label==='Skip'?'Enter':undefined});
   }).join('');
   const targetLabel=choosingTarget&&!options?enemyPromptLabel(state,battle):null;
-  return `<section class="combat-choice" role="dialog" aria-labelledby="combat-choice-question">
+  return `<section class="combat-choice" ${pileReturn?`data-pile-return-choice style="--return-options:${choices.length}"`:''} role="dialog" aria-labelledby="combat-choice-question">
     <h3 id="combat-choice-question">${choiceSourceMarkup(battle)}${escape(optional?optional.label+'?':choiceQuestion(targetLabel||question))}</h3>
     ${battle.planId?`<p class="sub">${battle.prompt.context==='ready'?'Your choice resolves when the party ends the turn.':'Choose before committing this effect.'}</p>`:''}
     ${battle.prompt.handCount?`<p class="sub" role="status">${handSelections.size} of ${battle.prompt.handCount} selected</p>`:''}
@@ -2861,7 +2872,7 @@ function battlefield() {
         }).join('')}
       </div>`,!focusedPlay.length):'';
   const zoom=battlefieldScales[battlefieldZoomIndex];
-  return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
+  return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} ${presentedCombatTurn(battle).enemyTurn?'data-opponent-turn':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect,hallwaySpend)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
     ${choice?`<div class="target-prompt combat-choice-popup">${choice}</div>`:''}
@@ -2919,7 +2930,7 @@ function battlefield() {
       ${definition && targets[0]!==null && !cardPlayBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
         ${button('Cancel','cancel')}</div>` : ''}
       <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${settings.inPlayBeforeEnergy?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
-        <div class="hand" style="${combatStripStyle(handSize)}" ${scroll('hand')} aria-label="Ability cards">${actor.hand.map(entry => {
+        <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${actor.hand.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
           const item = entryArt(entry);
           const definition = describeCard(entry);
@@ -2951,7 +2962,7 @@ function battlefield() {
           const faceCss=`${costFace.faceCss} ${playableGlow}`;
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${cardLabel}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
             ${curseNotice||(why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:'')}</div>`;
-        }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
+        }).join('') || '<p class="sub">No cards in hand.</p>'}</div></div>
         ${settings.inPlayBeforeEnergy?playStrip+energyStrip:energyStrip+playStrip}
       </div></div>
     </section>
@@ -3806,8 +3817,8 @@ function render(options = {}) {
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
   const stripScroll = [...root.querySelectorAll('[data-combat-scroll]')].map(strip=>[strip.dataset.combatScroll,strip.scrollLeft]);
   const animateResources = screen==='run'&&state.phase==='combat'&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const previousSpentLayout=(options.animateSpentLayout||options.animateMaxHandExit)&&animateResources&&!combatLayoutHold&&!redStripHold
-    ?holdCombatStrips(true,!options.animateMaxHandExit,options.animateMaxHandExit):null;
+  const previousSpentLayout=(options.animateSpentLayout||options.animateMaxHandLayout)&&animateResources&&!combatLayoutHold&&!redStripHold
+    ?holdCombatStrips(true,!options.animateMaxHandLayout,options.animateMaxHandLayout):null;
   if (!animateResources&&redStripHold) {
     redStripHold.remove();
     redStripHold=null;
@@ -3836,6 +3847,7 @@ function render(options = {}) {
   }
   const oldLayout=layoutLayer||heldStrips&&drawingHand?new Map([...root.querySelectorAll(combatLayoutSelector)].map(node=>
     [spentLayoutKey(node),node.getBoundingClientRect()])):null;
+  const oldHandWidth=oldLayout&&root.querySelector('[data-combat-scroll="hand"]')?.getBoundingClientRect().width;
   let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, handArrival=0, handDraw=Infinity;
   const previousPoses=new Map();
   if (animateResources) for (const card of root.querySelectorAll('[data-resource-card]')) {
@@ -4055,7 +4067,7 @@ function render(options = {}) {
     };
     animation.finished.then(release,release);
     // Resource faces already interpolate their rotation, position and size below.
-    if (oldLayout) animateCombatLayout(oldLayout,{duration:220,delay:duration,includeResources:false});
+    if (oldLayout) animateCombatLayout(oldLayout,{duration:220,delay:duration,includeResources:false,handWidth:oldHandWidth});
   }
   if (redStripHold) root.querySelector('.combat-cards-frame')?.classList.add('combat-strip-hidden');
   const revealHand=Number.isFinite(handDraw)?handDraw:handArrival;
@@ -4064,7 +4076,7 @@ function render(options = {}) {
     Math.min(revealResources,revealHand):Math.max(revealResources,revealHand,handArrival);
   if (layoutLayer&&releaseLayoutAt) {
     const duration=releaseLayoutAt===resourceSlide?resourceSlideDuration:Number.isFinite(handDraw)?220:260;
-    const hold={layer:layoutLayer,animation:null,oldLayout,duration,releaseAt:performance.now()+motionTime(releaseLayoutAt)};
+    const hold={layer:layoutLayer,animation:null,oldLayout,handWidth:oldHandWidth,duration,releaseAt:performance.now()+motionTime(releaseLayoutAt)};
     combatLayoutHold=hold;
     document.body.append(layoutLayer);
     hold.animation=animateMotion(layoutLayer,[{opacity:1},{opacity:1}],{duration:releaseLayoutAt,fill:'both'});
@@ -4077,13 +4089,13 @@ function render(options = {}) {
     hold.animation.finished.then(reveal,reveal);
   } else layoutLayer?.remove();
   if (combatLayoutHold) {
-    const {layer,oldLayout,duration,releaseAt}=combatLayoutHold;
+    const {layer,oldLayout,handWidth,duration,releaseAt}=combatLayoutHold;
     root.querySelector('.combat-cards-frame')?.classList.add('combat-layout-hidden','hand-play-through');
     for (const copy of layer.querySelectorAll('[data-held-slot^="hand:"]')) {
       const live=root.querySelector(`.hand [data-motion-slot="${CSS.escape(copy.dataset.heldSlot)}"]`);
       if (live) copy.style.visibility='hidden';
     }
-    animateCombatLayout(oldLayout,{duration,delay:Math.max(0,releaseAt-performance.now())/motionTime(1)});
+    animateCombatLayout(oldLayout,{duration,delay:Math.max(0,releaseAt-performance.now())/motionTime(1),handWidth});
   }
   scheduleCombatPresentation();
   if (!popupEvent&&visualQueue.length) advanceVisual();
@@ -4148,7 +4160,7 @@ function render(options = {}) {
     const battlefield=root.querySelector('main.battlefield');
     if (battlefield) battlefield.style.gridTemplateRows=redStripHold.dataset.rows;
   }
-  if (previousSpentLayout) animateStripLayout(previousSpentLayout,options.fadeFocusPlay||options.animateMaxHandExit,options.animateMaxHandExit);
+  if (previousSpentLayout) animateStripLayout(previousSpentLayout,options.fadeFocusPlay||options.animateMaxHandLayout,options.animateMaxHandLayout);
   const modal = document.querySelector('#panel');
   if (modal) {
     modal.showModal();
@@ -4462,10 +4474,9 @@ function resourceActivation(control) {
 }
 
 function toggleMaxHand() {
-  const animateMaxHandExit=settings.maxHandSize;
   settings.maxHandSize=!settings.maxHandSize;
   persistSettings();
-  render({immediateHandLayout:true,animateMaxHandExit});
+  render({immediateHandLayout:true,animateMaxHandLayout:true});
   document.querySelector('#announcement').textContent=settings.maxHandSize?'Max Card View enabled.':'Max Card View disabled.';
 }
 

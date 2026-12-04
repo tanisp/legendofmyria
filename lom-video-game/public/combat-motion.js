@@ -172,7 +172,7 @@ const heroBadges=new Map();
 let heroBadgeFrame=0;
 
 function syncHeroDamageTrackers() {
-  const covered=new Set();
+  const covered=new Set([...playedAbilityStages.values()].map(stage=>stage.anchor));
   if (playedNameBadge&&topPlayedAbility) covered.add(topPlayedAbility.anchor);
   for (const [animation,anchor] of heroBadges) {
     if (animation.currentTime!==null&&animation.currentTime>=animation.effect.getTiming().delay) covered.add(anchor);
@@ -238,9 +238,9 @@ export function syncBattlefieldHoverMotion() {
   }
 }
 
-function reserveStackBadgeSpace() {
+function reserveHealingBadgeSpace() {
   for (const {node,anchor,badge} of battlefieldEffects.values()) {
-    if (!badge||!node.matches('.motion-token-badge,.motion-hp-healed')) continue;
+    if (!badge||!node.matches('.motion-hp-healed')) continue;
     const room=anchor===topPlayedAbility?.anchor&&playedNameBadge?
       Math.min(playedNameBadge.offsetHeight+5,Math.max(0,parseFloat(node.style.top)-node.offsetHeight-6)):0;
     node.style.marginTop=room?`-${room}px`:'';
@@ -257,7 +257,6 @@ function attachBattlefieldEffect(node,anchor,box,{badge=false}={}) {
   wrapper.append(node);
   layer.append(wrapper);
   battlefieldEffects.set(wrapper,{node,anchor,box,badge});
-  if (badge&&topPlayedAbility) reserveStackBadgeSpace();
   if (!battlefieldEffectFrame&&battlefieldHoverArt()) battlefieldEffectFrame=requestAnimationFrame(placeBattlefieldEffects);
   return ()=>{
     battlefieldEffects.delete(wrapper);
@@ -278,15 +277,17 @@ function positionPlayedAbility(stage) {
   const anchor=document.querySelector(`[data-event-anchor="${CSS.escape(stage.anchor)}"]`);
   const box=(anchor?.querySelector('.hero-mat')??anchor)?.getBoundingClientRect();
   if (!box?.width||!box.height) return false;
-  const gap=3;
   if (stage===topPlayedAbility&&playedNameBadge) {
+    const tracker=anchor.querySelector('.rank-threat');
+    playedNameBadge.style.minHeight=tracker?.offsetHeight?tracker.offsetHeight+'px':'';
     Object.assign(playedNameBadge.style,{left:box.left+box.width/2+'px',
-      top:Math.max(gap,box.top-playedNameBadge.offsetHeight-gap)+'px'});
+      top:Math.max(3,box.top-playedNameBadge.offsetHeight-4)+'px'});
+    reserveHealingBadgeSpace();
   }
-  const top=box.bottom+gap+stage.depth*6;
+  const top=box.bottom+8+stage.depth*6;
   stage.node.style.setProperty('--hero-tray-width',box.width+'px');
   const available=Math.max(1,innerHeight-top-12);
-  stage.node.style.maxWidth=(stage.sideways?available*7/5:available*5/7)+'px';
+  stage.node.style.maxWidth=(stage.sideways?available:available*5/7)+'px';
   const width=parseFloat(getComputedStyle(stage.node).width)||box.width;
   const height=width*(stage.sideways?5/7:7/5);
   const left=Math.max(4,Math.min(box.left+(box.width-width)/2+stage.depth*width*.16,innerWidth-width-4));
@@ -337,7 +338,7 @@ function focusPlayedAbility(stage) {
   if (!stage) {
     playedNameBadge?.remove();
     playedNameBadge=null;
-    reserveStackBadgeSpace();
+    reserveHealingBadgeSpace();
     syncHeroDamageTrackers();
     return;
   }
@@ -351,7 +352,6 @@ function focusPlayedAbility(stage) {
   playedNameBadge.style.setProperty('--stack-badge-color',stage.badgeColor);
   advancePlayedStack(stage.anchor);
   positionPlayedAbility(stage);
-  reserveStackBadgeSpace();
   syncHeroDamageTrackers();
 }
 
@@ -810,7 +810,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     group.push({badge,start:delay,center,size});
     badgeGroups.set(anchor,group);
     Object.assign(badge.style,{width:size+'px',height:size+'px',
-      top:Math.max(size+16,box.top-5)+'px'});
+      top:Math.max(size+16,box.top-(anchor.startsWith('hero:')?8:5))+'px'});
     const remove=attachBattlefieldEffect(badge,anchor,position?.box,{badge:true});
     const animation=animateBoard(badge,[{opacity:0,transform:'translateY(8px) scale(.73)'},
       {opacity:1,transform:'translateY(0) scale(1)',offset:.22},
@@ -1246,7 +1246,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const margin=large?Math.min(innerWidth/2,Math.max(65,label.offsetWidth*.59+8)):24;
     Object.assign(label.style,{left:Math.max(margin,Math.min(x,innerWidth-margin))+'px',
       top:Math.max(top,height*1.17+12)+offset+'px'});
-    if (topPlayedAbility&&type==='healed') reserveStackBadgeSpace();
+    if (topPlayedAbility&&type==='healed') reserveHealingBadgeSpace();
     const frames=large?[
       {opacity:0,transform:'translateY(9px) scale(.72)'},
       {opacity:1,transform:'translateY(0) scale(1.17)',offset:.18},
@@ -1538,6 +1538,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         stage.departed=true;
         releasePlayedFocus(stage);
         playedAbilityStages.delete(token.key);
+        syncHeroDamageTrackers();
         if (to&&!stage.copy) document.querySelector(`main [data-motion-slot="${CSS.escape(to)}"]`)?.classList.remove('motion-play-destination');
       });
       delay=startAt+duration;

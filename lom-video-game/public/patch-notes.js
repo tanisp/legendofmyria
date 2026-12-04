@@ -16,6 +16,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.87', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Hand cards stay visible as the hand and separators move during card play.',
+    'Cards resize and separators move when entering or leaving Max Card View.',
+    'Resolving cards use a smaller stack with more room below the hero. Sideways cards retain their full size, and action and token badges overlap the card name.',
+    'Damage trackers sit below the hero, fade out during the Enemy Turn, and return at the Hero Turn.',
+    'Return-card choices fit the pile and use the same card size as pile submenus.'
+  ]},
   {version:'Beta v23.86', kind:'minor', tags:['visual','ux'], notes:[
     'The damage tracker sits above each hero and fades while a badge is showing. Resolving cards stack directly below the hero.'
   ]},
