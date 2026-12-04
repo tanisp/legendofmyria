@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.72', kind:'minor', tags:['ux'], notes:[
+    'The opening intro plays twice as fast the first time the game opens in a tab.'
+  ]},
   {version:'Beta v23.71', kind:'minor', tags:['visual'], notes:[
     'Changed Ability costs use the Energy gem behind the updated number.'
   ]},

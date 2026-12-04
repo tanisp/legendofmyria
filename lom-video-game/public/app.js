@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.71';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.72';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -537,14 +537,14 @@ async function playMenuOpening() {
   try {
     const logoImage=logo.querySelector('img');
     const images=[logoImage,backdrop.querySelector('img')];
-    await Promise.race([Promise.allSettled(images.map(image=>image.decode())),new Promise(resolve=>setTimeout(resolve,900))]);
+    await Promise.race([Promise.allSettled(images.map(image=>image.decode())),new Promise(resolve=>setTimeout(resolve,450))]);
     if (screen!=='menu') return;
     const bounds=logo.getBoundingClientRect();
     const ratio=(logoImage.naturalWidth/logoImage.naturalHeight)||2;
     const width=Math.min(bounds.width,bounds.height*ratio);
     const scale=Math.min(innerWidth*1.04,innerHeight*ratio*.72)/width;
     const centered={translate:`${innerWidth/2-bounds.left-bounds.width/2}px ${innerHeight/2-bounds.top-bounds.height/2}px`,scale};
-    const creditDuration=3000, fadeDuration=1500, gap=500, buttonFade=370;
+    const creditDuration=1500, fadeDuration=750, gap=250, buttonFade=185;
     const titleStart=creditDuration+fadeDuration+gap;
     const titleDuration=fadeDuration+gap;
     const subtitleStart=titleStart+titleDuration;
