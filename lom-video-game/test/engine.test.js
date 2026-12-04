@@ -741,7 +741,7 @@ test('one Adventure Log entry combines a card’s damage, HP change, tokens and 
   assert.equal(entries.length,1);
   assert.match(entries[0],/played Impale.*for 2 damage.*23 → 21 HP.*gained 1 bleed.*0 → 1.*Chose/s);
   const motion=played.combat.motionEvents.findLast(event=>event.mode==='hp');
-  assert.deepEqual(motion.art[0],{previous:23,hp:21,label:'−2 HP',hit:true});
+  assert.deepEqual(motion.art[0],{previous:23,hp:21,label:'−2 HP',hit:true,amount:2});
 });
 
 test('draft picks transfer and replace within a row, then cleanup discards the temporary board', () => {
@@ -2417,6 +2417,25 @@ test('the hit check reveal shows the actual result after Blind and Stealth',()=>
   area.main=[{id:'TC04',hit:'Hit'}];
   const result=play(area,'PF18',{target:null});
   assert.equal(result.combat.motionEvents.findLast(event=>event.mode==='check').art[0].verdict,'mixed');
+});
+
+test('attack motion distinguishes Stealth dodges, full blocks, and damage through defenses',()=>{
+  for (const [name,tokens,keen,blind] of [
+    ['dodge',{stealth:1},0,false],['miss',{},0,true],['block',{block:1},0,false],
+    ['tough',{tough:1},0,false],['combined',{block:1,tough:1},2,false],['damage',{block:1},2,false]
+  ]) {
+    const state=encounterFixture('thetwins','BGL2');
+    const enemy=state.combat.enemies[0];
+    enemy.tokens=tokens;
+    state.main=[{id:'TC04',hit:'Miss'}];
+    state.combat.heroes[0].tokens={keen,blind:Number(blind)};
+    const played=play(state,'strike',{target:enemy.id});
+    const events=played.combat.motionEvents.filter(event=>event.id>state.combat.motionSerial&&event.from==='target:'+enemy.id);
+    assert.equal(events.some(event=>event.mode==='dodge'),name==='dodge',name);
+    const impact=events.find(event=>event.mode==='hp')?.art[0];
+    assert.equal(Boolean(impact?.blocked),['block','tough','combined'].includes(name),name);
+    assert.equal(impact?.amount,name==='damage'?1:impact?0:undefined,name);
+  }
 });
 
 test('attackers spend Strength, Weak and Blind on both hits and misses', () => {

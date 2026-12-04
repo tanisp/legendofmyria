@@ -649,8 +649,8 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0)
     if(seat<0)return 0;
     const name=heroes[target.id].name;
     const anchor='hero:'+seat;
-    combatMotion(state,'hp',anchor,null,[{previous:0,hp:0,label:`${amount} damage`,hit:fromAttack,
-      ...(impact?{impact,amount}:{})}]);
+    combatMotion(state,'hp',anchor,null,[{previous:0,hp:0,label:`${amount} damage`,hit:fromAttack,amount,
+      ...(impact?{impact}:{})}]);
     visual(state,`${name} took ${amount} damage while exhausted · each hero loses 1 in-play Energy`,
       [actorArt(state,target)],'exhausted-hit',anchor);
     state.combat.exhaustedHits=(state.combat.exhaustedHits??0)+1;
@@ -659,8 +659,8 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0)
   const real=Math.min(target.hp,amount);
   target.hp-=real;
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
-  combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP',hit:fromAttack,
-    ...(impact?{impact,amount:real}:{})}]);
+  combatMotion(state,'hp',anchor,null,[{previous:target.hp+real,hp:target.hp,label:'−'+real+' HP',hit:fromAttack,amount:real,
+    ...(impact?{impact}:{})}]);
   if (forecast) {
     forecast.damage.set(target,previous+real);
     if (fromAttack&&amount>real) forecast.overkill.set(target,(forecast.overkill.get(target)??0)+amount-real);
@@ -1166,6 +1166,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const targetArt=[...attackArt,actorArt(state,target)];
     if(!hit){
       if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits missed');
+      if (stealth) combatMotion(state,'dodge',targetAnchor,null);
       const checkReason=[blind?'Blind':'',stealth?'Stealth':''].filter(Boolean).join(' + ');
       visual(state,`${from} missed ${name}${weapon} · ${checkReason} · 0 damage`,
         targetArt,'action',targetAnchor,targetArt);
@@ -1186,12 +1187,16 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const modified=attackBase+keen;
     const beforeHP=target.hp;
     const attackValue=modifiedAttack(modified,strong,weak);
+    const hasDefense=actor.tokens.block>0||actor.tokens.tough>0;
+    const vulnerable=Boolean(actor.tokens.vulnerable);
     const adjusted=damageOnHit(state,modified,strong,weak,actor);
     const lost=damage(state,target,adjusted,true,statsSource,impact,tokenBonus);
     const afterHP=target.hp;
-    if (index!==undefined&&lost===0) {
+    const blocked=adjusted===0&&hasDefense&&attackDamageValue(modified,{strong,weak,vulnerable,tough:0})>0;
+    if (lost===0&&(blocked||index!==undefined)) {
       combatMotion(state,'hp',targetAnchor,null,[{
-        previous:beforeHP,hp:afterHP,label:lost?`${lost} damage`:'0 HP',hit:true,...(impact?{impact,amount:lost}:{})
+        previous:beforeHP,hp:afterHP,label:blocked?'Blocked':'0 HP',hit:true,amount:0,
+        ...(blocked?{blocked:true}:{}),...(impact?{impact}:{})
       }]);
     }
     const defense=adjusted===attackValue?'':` · Attack ${attackValue} → ${adjusted} after target modifiers`;

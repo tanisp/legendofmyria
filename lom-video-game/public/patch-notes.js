@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.8', kind:'minor', tags:['visual','ux'], notes:[
+    'Attack damage shakes the target and scales the damage number and animation length. Hits of 10 or more also shake the battlefield.',
+    'Stealth dodges fade out and back in. Fully blocked hits give the target a steel sheen and glint.'
+  ]},
   {version:'Beta v23.7', kind:'minor', tags:['feature','ux'], notes:[
     'Recaps show multi-target hit totals, damage and token rates per round, peak token stacks, and counts by Virtue.',
     'Enemy and Location stats show total and average damage. Boss faces and Corrupted Heroes are grouped, and enemy cards use tray-free artwork when available.',
