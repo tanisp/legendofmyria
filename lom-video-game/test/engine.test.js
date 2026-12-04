@@ -3,12 +3,28 @@ import assert from 'node:assert/strict';
 import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, energyConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, heroTurnOpen, planEndTurn } from '../public/engine.js';
 import { cards, enemies, encounters, faceURL, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
+import { enemyPromptLabel } from '../public/engine.js';
 import { parseSeed } from '../public/seed.js';
 import { adventureLogSections, summarizeRun } from '../public/run-history.js';
 import { validOfflineRecap } from '../history-sync.mjs';
 
 const solo = [{ id: 'reaver', mentor: 'spellslinger', rank: 0 }];
 const duo = [...solo, { id: 'tidecaller', mentor: 'shifter', rank: 1 }];
+
+test('Arcane Venom names the calculated Poison and forecasts the chosen target',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const key=state.nextKey++;
+  actor.played.push({id:'CW03',key,ready:true});
+  actor.mana=5;
+  state.combat.enemies.forEach(foe=>{foe.tokens={};});
+  const choosing=dispatch(state,{type:'enhancement',hero:0,key});
+  assert.equal(enemyPromptLabel(choosing),'Choose an enemy to apply 3 Poison to');
+  const target=choosing.combat.prompt.choices[0][1][2];
+  const preview=forecastCard(choosing,{type:'choose-effect',option:0,target});
+  assert.deepEqual(preview.changes.find(change=>change.id===`target:${target}`).tokens,[{id:'poison',amount:3}]);
+  assert.equal(choosing.combat.enemies[0].tokens.poison,undefined);
+});
 
 test('Virtues retain their original slots when resolving duplicate rewards out of order', () => {
   let state=createRun(solo,48);

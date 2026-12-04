@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v23.9';
+import { createEffects } from './effect-runtime.js?v=v23.10';
 import { createEnemyRules } from './enemy-rules.js?v=v23.9';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1724,6 +1724,26 @@ function runCombatAction(state, command, payment) {
 // Preview possible hit checks without reading hidden cards or changing the saved fight.
 export const effectChoiceSignature = prompt => prompt?JSON.stringify([prompt.label,prompt.source,prompt.choices]):null;
 
+export function enemyPromptLabel(state,battle=state.combat) {
+  const prompt=battle?.prompt;
+  if (prompt?.context==='ease') return 'Choose an enemy to push up to 2 times and deal 2 damage to';
+  if (prompt?.label!=='Choose an enemy') return prompt?.label;
+  const context=battle.contexts[prompt.context];
+  if (!context) return prompt.label;
+  const purpose=includeAmounts=>new Set(prompt.choices.flatMap(([,first,...steps])=>
+    first?.[0]==='set'&&first[1]==='target'?[effects.describeEnemyEffects(state,{...context,target:first[2]},steps,includeAmounts)]:[]));
+  const specific=purpose(true);
+  const common=specific.size===1?specific:purpose(false);
+  const description=common.size===1?[...common][0]:null;
+  return description?`${prompt.label} to ${description}`:prompt.label;
+}
+
+export function cardTargetPrompt(state,hero,entry) {
+  const card=describeCard(entry);
+  const purpose=effects.describeEnemyEffects(state,{hero,card:entry.id,key:entry.key},card.effects,false);
+  return purpose?`Choose an enemy to ${purpose}`:`Choose an enemy for ${card.name}`;
+}
+
 export function matchEffectChoice(prompt,{signature,command}) {
   if (!prompt) return null;
   if (effectChoiceSignature(prompt)===signature) return command;
@@ -1755,8 +1775,11 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     const battle=simulated.combat;
     battle.queue ??= [];
     try {
-      runCombatAction(simulated,{type:'play',...command},payment);
-      effects.pump(simulated);
+      if (command.type==='choose-effect') effects.choose(simulated,command.option);
+      else {
+        runCombatAction(simulated,{type:'play',...command},payment);
+        effects.pump(simulated);
+      }
       for (const answer of answers) {
         const chosen=matchEffectChoice(simulated.combat?.prompt,answer);
         if (!chosen) break;
@@ -1841,7 +1864,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const signature=effectChoiceSignature(prompt);
   const preselectable=signature&&!pendingPushSteps(prompt).length&&outcomes.every(outcome=>!outcome.forecast.followUp&&
     effectChoiceSignature(outcome.simulated.combat?.prompt)===signature)?signature:null;
-  return {changes,check:outcomes.length>1,followUp:forecast.followUp??prompt?.label,
+  return {changes,check:outcomes.length>1,followUp:forecast.followUp??enemyPromptLabel(simulated),
     source:forecast.source??prompt?.source,activations:forecast.activations,preselectable};
 }
 

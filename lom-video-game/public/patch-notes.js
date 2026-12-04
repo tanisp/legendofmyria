@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.10', kind:'minor', tags:['ux','bugfix'], notes:[
+    'Previews have their own settings section, with toggles for battlefield hover previews and a longer hover delay for spent cards.',
+    'Enemy targeting prompts explain the effect. Hover or focus a valid target to see the forecast.',
+    'Greyed-out, unreachable map hexes no longer open previews.'
+  ]},
   {version:'Beta v23.9', kind:'minor', tags:['rules','bugfix','visual'], notes:[
     'The Heart of Corruption summons the four Corrupted Heroes in random order as soon as it flips.',
     'Enemies move aside before summons arrive, and unplayed hand cards visibly move to Discard during hero-turn cleanup.',

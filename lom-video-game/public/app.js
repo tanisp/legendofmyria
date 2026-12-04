@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.9';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.10';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.7';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.9';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.10';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -112,7 +112,8 @@ const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY123456
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,...preferences} = savedSettings;
 const hoverGrowthOptions=[25,50,75,100,150,200];
-let settings = { scale:100, previewHelp:true, slowMode:false, motion:true, combatPilesRight:false, autoActivateEnergy:autoActivateRelics===true,
+let settings = { scale:100, previewHelp:true, disableBattlefieldHover:false, slowPreviewSpent:false,
+  slowMode:false, motion:true, combatPilesRight:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
 if (!hoverGrowthOptions.includes(settings.hoverPreviewGrowth)) settings.hoverPreviewGrowth=100;
 const adjustedHoverSize=(base,standard)=>standard<=base?standard:
@@ -1689,13 +1690,14 @@ function mapTable(preview = false) {
     const complete=cleared.has(node.id);
     const canTravel=reachable.has(node.id)&&!complete;
     const skipped=!complete&&node.id!==currentHex&&!future.has(node.id);
+    const canPreview=visible&&!complete&&!skipped;
     const proposed=canTravel&&voting.travel===node.id;
     const name=visible?encounter.name:regions[encounter.region].name+' · Unrevealed';
     return `<button type="button" class="board-piece map-hex ${skipped?'map-skipped':''} ${complete?'map-cleared':''}" style="${point(mapHex(node.id))}"
-      data-act="${canTravel?'travel':'view-map-hex'}" data-val="${node.id}" ${visible&&!complete&&!preview?'data-map-preview="hex"':''}
+      data-act="${canTravel?'travel':'view-map-hex'}" data-val="${node.id}" ${canPreview&&!preview?'data-map-preview="hex"':''}
       aria-label="${escape(name+(canTravel?', choose path':complete?', completed':skipped?', inaccessible':''))}"
       ${canTravel&&inRoom()?`aria-pressed="${proposed&&voting.ready.includes(activeHero)}"`:''}
-      ${visible&&!complete?'':'disabled'}>
+      ${canPreview?'':'disabled'}>
       <span class="map-hex-face map-face-front">${mapHexFaces(node,visible)}</span>
       ${!preview&&pendingMapReveal?.ids.includes(node.id)?`<span class="map-hex-face map-face-back" aria-hidden="true">${mapHexFaces(node,false)}</span>`:''}
       ${complete?'<span class="map-cleared-mark" aria-hidden="true"></span>':''}
@@ -1791,7 +1793,7 @@ function placeMapDetails(hex,viewport,details,virtue,widths,confirmation) {
 }
 
 function openMapPreview(control,{travel=false,hover=false}={}) {
-  if (mapPreviewControl===control||control.querySelector('.map-face-back')||document.querySelector('.map-creation')) return;
+  if (!control.dataset.mapPreview||mapPreviewControl===control||control.querySelector('.map-face-back')||document.querySelector('.map-creation')) return;
   closeMapPreview();
   const anchor=control.getBoundingClientRect();
   const inset=8,gap=10,buttonWidth=76;
@@ -2198,7 +2200,7 @@ function battlefield() {
   const publicEffect=inRoom()&&!presenting?online.room.resolvingEffect:null;
   const resolvingEffect=publicEffect?{...publicEffect,performer:publicEffect.chooser??publicEffect.seat}:null;
   const anchoredEffect=resolvingEffect&&state.party[resolvingEffect.performer];
-  const targetPrompt = boardOnly && selectedCard===null && (!resolvingEffect||battle.planId) && escape(battle.prompt.label);
+  const targetPrompt = boardOnly && selectedCard===null && (!resolvingEffect||battle.planId) && escape(enemyPromptLabel(state,battle));
   const readyHandPrompt = battle.prompt?.context==='ready'&&handOptions.size>0;
   const energyPrompt = battle.prompt && !boardOnly && !readyHandPrompt;
   const handIndex = displayedHero();
@@ -2281,7 +2283,7 @@ function battlefield() {
         <span role="status"><strong>${escape(battle.prompt.source)}</strong> · Choose a card in your hand to lose when the party ends the turn.</span>
         ${button('Skip','effect',{value:battle.prompt.choices.findIndex(([label])=>label==='Skip')})}
       </div>`:''}
-      ${definition && targets[0]!==null && !actionsBlocked ? `<div class="target-bar"><span>Choose a highlighted target</span>
+      ${definition && targets[0]!==null && !actionsBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
         ${button('Cancel','cancel')}</div>` : ''}
       <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}">
         <div class="hand" style="${combatStripStyle(handSize)}" data-combat-scroll="hand" aria-label="Ability cards">${actor.hand.map(entry => {
@@ -2762,15 +2764,21 @@ function dialog() {
   } else if (panel === 'settings') {
     title = 'Settings';
     body = `<label class="setting">Text size <select data-setting="scale"><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
-      <label class="setting">Hover preview growth <select data-setting="hoverPreviewGrowth">
-        ${hoverGrowthOptions.map(percent=>`<option value="${percent}" ${settings.hoverPreviewGrowth===percent?'selected':''}>${percent}%</option>`).join('')}
-      </select></label>
-      <label class="setting">Preview help boxes <input type="checkbox" data-setting="previewHelp" ${settings.previewHelp?'checked':''}></label>
       <label class="setting">Slow Mode <input type="checkbox" data-setting="slowMode" ${settings.slowMode?'checked':''}></label>
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
       <label class="setting">Pile buttons beside End Turn <input type="checkbox" data-setting="combatPilesRight" ${settings.combatPilesRight?'checked':''}></label>
       <label class="setting"><span>Auto-Activate Energy<br><small class="sub">Activates all energy cards that don't have an activate effect.</small></span>
         <input type="checkbox" data-setting="autoActivateEnergy" ${settings.autoActivateEnergy?'checked':''}></label>
+      <section class="settings-previews" aria-labelledby="preview-settings-heading">
+        <h3 id="preview-settings-heading">Previews</h3>
+        <label class="setting">Hover preview growth <select data-setting="hoverPreviewGrowth">
+          ${hoverGrowthOptions.map(percent=>`<option value="${percent}" ${settings.hoverPreviewGrowth===percent?'selected':''}>${percent}%</option>`).join('')}
+        </select></label>
+        <label class="setting">Preview help boxes <input type="checkbox" data-setting="previewHelp" ${settings.previewHelp?'checked':''}></label>
+        <label class="setting">Disable Battlefield Hover Previews <input type="checkbox" data-setting="disableBattlefieldHover" ${settings.disableBattlefieldHover?'checked':''}></label>
+        <label class="setting"><span>Slow Preview Spent Cards<br><small class="sub">Adds 0.5 seconds to the hover delay for sideways cards.</small></span>
+          <input type="checkbox" data-setting="slowPreviewSpent" ${settings.slowPreviewSpent?'checked':''}></label>
+      </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
         ${[['proceedKey','Proceed'],['pingKey','Ping'],...(canDevelop()?[['undoKey','Undo']]:[]),['cycleHeroKey','Cycle Heroes'],['handFocusKey','Hide Spent'],
@@ -2957,6 +2965,7 @@ function render(options = {}) {
   if (root.querySelector('.rank-threat-detail:popover-open')) markThreatSources();
   closeMapPreview();
   clearCardForecast(stackPreview);
+  clearCardForecast(enemyChoicePreview);
   if (resultTransition&&!options.revealResult) {
     if (screen==='run'&&terminalRun(state)) return;
     stopRunCombatMotion();
@@ -3722,6 +3731,47 @@ function renderCardForecast(drag, target) {
 }
 
 const stackPreview={cardForecast:[]};
+const enemyChoicePreview={cardForecast:[]};
+
+function showEnemyChoiceForecast(piece) {
+  clearCardForecast(enemyChoicePreview);
+  if (!piece||panel||activeDrag||root.querySelector('#card-preview:popover-open')) return;
+  const control=piece.querySelector('[data-act="target"],[data-act="effect"]');
+  if (!control) return;
+  const target=piece.dataset.cardTarget;
+  let command;
+  if (control.dataset.act==='target') {
+    const card=prepareCard(selectedCard);
+    if (card?.xCost&&maximumX(state.combat.heroes[card.hero])) {
+      enemyChoicePreview.zone=piece.closest('[data-card-play-zone]');
+      paintCardForecast(enemyChoicePreview,{changes:[],followUp:'Choose how much Energy to spend after targeting.'},{target:'target:'+target});
+      return;
+    }
+    if (card) command={type:'play',hero:card.hero,key:card.key,target,...(card.xCost?{x:0}:{})};
+  } else if (state.combat.prompt?.context==='ease') {
+    const ease=tidecallerEaseChoice(state,activeHero);
+    if (ease) command={type:'tidecaller-ease',hero:activeHero,key:ease.key,target};
+  } else if (state.combat.prompt) command={type:'choose-effect',option:Number(control.dataset.val),target};
+  if (!command) return;
+  enemyChoicePreview.zone=piece.closest('[data-card-play-zone]');
+  let forecast;
+  try { forecast=forecastCard(state,command); }
+  catch { forecast={changes:[],followUp:enemyPromptLabel(state)??'Effects resolve when chosen'}; }
+  paintCardForecast(enemyChoicePreview,forecast,{target:'target:'+target});
+}
+
+for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEventListener(type,event=>{
+  const selector='[data-card-target].piece-targetable';
+  const piece=event.target.closest(selector);
+  if (!piece||event.pointerType==='touch'||piece.contains(event.relatedTarget)) return;
+  if (type==='focusin'&&!event.target.matches(':focus-visible')) return;
+  const entering=type==='pointerover'||type==='focusin';
+  const retained=type==='pointerout'?
+    root.querySelector(`${selector} :focus-visible`)?.closest(selector):root.querySelector(`${selector}:hover`);
+  showEnemyChoiceForecast(entering?piece:retained);
+});
+root.addEventListener('pointerdown',()=>clearCardForecast(enemyChoicePreview),true);
+
 function showStackForecast(row) {
   clearCardForecast(stackPreview);
   if (!row||panel||activeDrag||root.querySelector('#card-preview:popover-open')) return;
@@ -4203,11 +4253,13 @@ function hoverCardAt(target) {
   const draftHover=draft&&!menuPreview;
   const virtue=target.closest('img[src*="/assets/virtue/"]');
   if (!desktop&&rewards&&!draftHover&&!menuPreview&&!virtue) return;
-  const delay=desktop||draftHover||menuPreview?fastPreviewDelay:compactHoverDelay;
   const control=target.closest('.enemy-piece')?.querySelector('.enemy-face')
     ??target.closest('.resource-card')??target.closest(cardHoverControls+', '+boardHoverControls);
   const board=Boolean(control?.closest('[data-tabletop="battle"], [data-tabletop="formation"]'));
+  if (board&&(settings.disableBattlefieldHover||control.matches('[data-card-target] :is([data-act="target"],[data-act="effect"])'))) return;
   if (control?.classList.contains('resource-flipping')) return;
+  const baseDelay=desktop||draftHover||menuPreview?fastPreviewDelay:compactHoverDelay;
+  const delay=baseDelay+(settings.slowPreviewSpent&&control?.matches('.resource-card.spent')?500:0);
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
   if (!card||desktop&&!board&&!card.matches(cardImages)) return;
@@ -4479,6 +4531,7 @@ window.addEventListener('resize',()=>{
   positionStackTab();
   positionSharedEffect();
   placeCardForecasts(stackPreview.cardForecast);
+  placeCardForecasts(enemyChoicePreview.cardForecast);
   positionErrorToast();
   positionThreatDetail();
 });
@@ -4487,6 +4540,7 @@ root.addEventListener('scroll',event=>{
   if (boardEvents.length) paintBoardEvents();
   positionSharedEffect();
   placeCardForecasts(stackPreview.cardForecast);
+  placeCardForecasts(enemyChoicePreview.cardForecast);
   positionThreatDetail();
 },true);
 
@@ -5640,11 +5694,14 @@ root.addEventListener('change', event => {
     if (field==='modifier') root.querySelector(`[data-field="modifier"][value="${control.value}"]`)?.focus({preventScroll:true});
   } else if (control.dataset.setting) {
     const key = control.dataset.setting;
+    const scroll=control.closest('dialog').scrollTop;
     settings[key] = control.type==='checkbox' ? control.checked : Number(control.value);
     persistSettings();
     if (key==='autoActivateEnergy'&&online.room) syncEnergyPreference(online.room.id);
     render();
-    if (key==='autoActivateEnergy') root.querySelector('[data-setting="autoActivateEnergy"]')?.focus({preventScroll:true});
+    const dialog=root.querySelector('#panel');
+    if (dialog) dialog.scrollTop=scroll;
+    root.querySelector(`[data-setting="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
   }
 });
 root.addEventListener('cancel', event => {

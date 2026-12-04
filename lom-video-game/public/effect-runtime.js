@@ -103,6 +103,27 @@ export function createEffects(api) {
     if (['enemy-negatives','enemy-negative-count'].includes(op)) return negativeTokens;
     return args.flatMap(attackValueTokens);
   }
+
+  function describeEnemyEffects(state,context,steps,includeAmounts=true) {
+    const count=expression=>{
+      if (!includeAmounts) return '';
+      const value=Math.max(0,Math.floor(evaluate(state,context,expression)||0));
+      return `${value} `;
+    };
+    return [...new Set((steps??[]).flatMap(([op,a,b])=>{
+      switch (op) {
+        case 'apply': return `apply ${count(b)}${a.charAt(0).toUpperCase()+a.slice(1)} to`;
+        case 'hit': return 'attack';
+        case 'push': return includeAmounts?`push up to ${count(a).trim()} times`:'push';
+        case 'damage': return `deal ${count(a)}damage to`;
+        case 'execute': return 'defeat if its HP is low enough';
+        case 'erode': return 'turn its Block or Tough into Weak';
+        case 'copy-negative': return a==='in'?'copy a negative token from an adjacent enemy onto':'copy its negative token to adjacent enemies';
+        case 'replay-at': return `replay ${cards[a].name} against`;
+        default: return [];
+      }
+    }))].join(' and ');
+  }
   // Conditions apply to the current hero and selectable targets. Choices and draws stay unresolved.
   function hasReadyCondition(state,hero,entry,steps,inPlay,targets) {
     const current=state.combat.heroes[hero];
@@ -837,5 +858,5 @@ export function createEffects(api) {
       default: throw Error('Unimplemented 2027 action '+op);
     }
   }
-  return {start,pump,choose,hasReadyCondition};
+  return {start,pump,choose,hasReadyCondition,describeEnemyEffects};
 }

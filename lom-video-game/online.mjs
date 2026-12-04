@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice } from './public/engine.js';
 import { encounters, heroes } from './public/content.js';
 import { historyDetail, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
@@ -112,7 +112,7 @@ function resolvingAction(room,includePrivate=false) {
   const name=prompt.source??effectSource(context)??origin?.name??'Combat effect';
   const forecast=pendingPushForecast(room.run)??((origin?.image===art?.image||origin?.name===name)?origin?.forecast:null);
   return {seat:origin?.seat??context?.hero??null,chooser:context?.hero??null,name,
-    label:prompt.label,image:art?.image??origin?.image??null,
+    label:enemyPromptLabel(room.run),image:art?.image??origin?.image??null,
     ...(forecast?{forecast}:{}),
     ...(origin&&origin.name!==name?{origin:origin.name}:{})};
 }
