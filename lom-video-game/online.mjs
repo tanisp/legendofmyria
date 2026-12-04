@@ -226,7 +226,10 @@ function project(run,seat,developer,plan,queue) {
     }
     const turning=new Set((queue??[]).filter(job=>job.seat===seat&&job.input.type==='enhancement').map(job=>job.input.key));
     if (plan?.input.type==='enhancement'&&sameStage(run,plan.stage)) turning.add(plan.input.key);
-    for (const entry of battle.heroes[seat].played) if (turning.has(entry.key)) entry.ready=false;
+    for (const entry of battle.heroes[seat].played) if (turning.has(entry.key)) {
+      entry.ready=false;
+      entry.activating=true;
+    }
     const context=battle.prompt?.context;
     battle.contexts=context?{[context]:battle.contexts[context]}:{};
     delete battle.queue;

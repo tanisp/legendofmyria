@@ -22,11 +22,21 @@ test('Arcane Venom names the calculated Poison and forecasts the chosen target',
   const activation=choosing.combat.motionEvents.find(event=>event.id>state.combat.motionSerial&&event.mode==='ability-activate');
   assert.equal(activation.from,`played:0:${key}`);
   assert.equal(activation.to,activation.from);
+  assert.equal(choosing.combat.heroes[0].played.find(entry=>entry.key===key).activating,true);
+  assert.ok(!choosing.combat.motionEvents.some(event=>event.mode==='ability-stack'));
   assert.equal(enemyPromptLabel(choosing),'Choose an enemy to apply 3 Poison to');
   const target=choosing.combat.prompt.choices[0][1][2];
   const preview=forecastCard(choosing,{type:'choose-effect',option:0,target});
   assert.deepEqual(preview.changes.find(change=>change.id===`target:${target}`).tokens,[{id:'poison',amount:3}]);
   assert.equal(choosing.combat.enemies[0].tokens.poison,undefined);
+  const after=dispatch(choosing,{type:'choose-effect',option:0});
+  const events=after.combat.motionEvents.filter(event=>event.id>choosing.combat.motionSerial);
+  assert.ok(events.some(event=>event.mode==='gain'&&event.art[0]?.name==='poison'));
+  assert.equal(events.at(-1).mode,'ability-stack');
+  assert.equal(events.at(-1).from,activation.from);
+  const spent=after.combat.heroes[0].played.find(entry=>entry.key===key);
+  assert.equal(spent.ready,false);
+  assert.equal(spent.activating,undefined);
 });
 
 test('Virtues retain their original slots when resolving duplicate rewards out of order', () => {

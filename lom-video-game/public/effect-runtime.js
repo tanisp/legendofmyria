@@ -786,6 +786,14 @@ export function createEffects(api) {
       case 'finish':
         if(!checkDeaths()) api.compact(state);
         break;
+      case 'stack-ability': {
+        const entry=actor.played.find(card=>card.key===context.key);
+        if (!entry?.activating) break;
+        delete entry.activating;
+        const slot=`played:${context.hero}:${entry.key}`;
+        combatMotion(state,'ability-stack',slot,slot,[abilityArt(entry.id)]);
+        break;
+      }
       // Older saves may still include this trailing step.
       case 'exhaust-ability': {
         const entry=actor.played.find(card=>card.key===context.key);

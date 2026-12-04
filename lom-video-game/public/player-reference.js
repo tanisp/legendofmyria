@@ -64,10 +64,10 @@ const phases = [
 
 const guide = [
   ['Start an adventure','Choose Offline or Online, select your hero and difficulty, then begin. At one or two heroes, choose a second Heroic Energy for each hero.'],
-  ['Draft rewards','On desktop, click a pair to select it and click it again to deselect it. On mobile, drag a pair to the center to select or deselect it. Choose one pair from each row. In solo opening Rewards, choose two from each row. Hover or tap a card for a preview. Claim the pairs, then use the selected Virtues in your deck.'],
+  ['Draft rewards','Drag a pair to the center to select or deselect it. On desktop, you can also click between the cards. Choose one pair from each row. In solo opening Rewards, choose two from each row. Claim the pairs, then use the selected Virtues in your deck.'],
   ['Choose a route','Set your starting rank after opening Rewards. On the map, click a reachable hex once to reveal it. Click again to inspect the Location and enemies, then confirm Travel.'],
   ['Get your cards','At the start of each Hero Turn, RED refreshes spent cards, puts Energy into play, and draws five ability cards into your hand. When the ability deck runs out, the discard is shuffled into a new deck. Card effects can draw more.'],
-  ['Play and preview cards','Hover over a card or tap its face for a preview. To play an ability, drag it from your hand onto the battlefield or onto a highlighted target. Drag a ready Energy card or click its Activate area to use it.'],
+  ['Play and inspect cards','Hover to enlarge a card. Click or tap its face to spotlight it, then click or tap anywhere to close it. Drag an ability from your hand to the battlefield or to a highlighted target to play it. Drag a ready Energy card or click its Activate area to use it.'],
   ['Prepare for enemy attacks','Intentions show which ranks the enemies will attack. Hover a rank’s damage number for the breakdown. Drag your hero to an adjacent slot to spend Move.'],
   ['Finish and repeat','End your turn to let enemies act. In co-op, use Ready where shown. After a win, take your rewards, return to the map, and continue toward the Zenith.']
 ];

@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v23.31';
+import { createEffects } from './effect-runtime.js?v=v23.33';
 import { createEnemyRules } from './enemy-rules.js?v=v23.19';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1715,14 +1715,15 @@ function activateAbility(state,index,key) {
   const actor=state.combat.heroes[index], entry=actor.played.find(card=>card.key===key);
   require(entry?.ready&&!entry.done&&abilitiesOnActivate[entry.id],'This ability cannot be activated.');
   entry.ready=false;
+  entry.activating=true;
   const anchor=`played:${index}:${key}`;
-  combatMotion(state,'ability-activate',anchor,anchor,[abilityArt(entry.id)]);
+  combatMotion(state,'ability-activate',anchor,anchor,[{...abilityArt(entry.id),deferStack:true}]);
   recordUse(state,'cards',entry.id,index,'activated');
   recordActionValue(state,'Activate Ability',1,index);
   visual(state, `${cards[entry.id].name} activated`, [abilityArt(entry.id)]);
   const {type}=cards[entry.id], steps=abilitiesOnActivate[entry.id];
   const spend=type==='Sustain' ? [['spend-sustain']] : [];
-  effects.start(state,{hero:index,key,card:entry.id},[...steps,...spend,['finish']]);
+  effects.start(state,{hero:index,key,card:entry.id},[...steps,...spend,['finish'],['stack-ability']]);
 }
 const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});
 function previewPush(state,target,count,source) {

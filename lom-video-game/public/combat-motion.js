@@ -62,7 +62,8 @@ function cardActionAnchors(event) {
 
 export function captureCombatAnchors(events) {
   const positions = new Map();
-  const activating=new Set(events.filter(event=>event.mode==='ability-activate').map(event=>event.from));
+  const activating=new Set(events.filter(event=>event.mode==='ability-activate'&&!event.art[0]?.deferStack).map(event=>event.from));
+  const stacking=new Set(events.filter(event=>event.mode==='ability-stack').map(event=>event.from));
   const ids = new Set(events.flatMap(event=>[event.from,event.to,event.art[0]?.impact?.rank,event.art[0]?.recipient,
     ...(event.art[0]?.anchors??[]),
     ...(event.mode==='energy-gain'?['hero:'+event.to.split(':')[1]]:[]),
@@ -116,13 +117,14 @@ export function captureCombatAnchors(events) {
         element===precise||zone==='intention'?element.querySelector('img')??element:element);
       const artBox=sprite.getBoundingClientRect();
       const box=artBox.width&&artBox.height?artBox:element.getBoundingClientRect();
-      if (box.width&&box.height&&(activating.has(id)&&element===precise||box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight)) {
+      const resourceFlight=(activating.has(id)||stacking.has(id))&&element===precise;
+      if (box.width&&box.height&&(resourceFlight||box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight)) {
         const exact=element===precise||zone==='intention';
         const face=zone==='target'?element.querySelector('.enemy-face,.board-location > button')?.getBoundingClientRect():null;
         const resourceCard=exact&&(zone==='energy'||zone==='played')&&sprite.matches('img')?
           {width:enlarged?box.width:sprite.offsetWidth,height:enlarged?box.height:sprite.offsetHeight,angle:enlarged?0:parseFloat(getComputedStyle(sprite).rotate)||0}:null;
         const x=box.left+box.width/2, y=box.top+box.height/2;
-        positions.set(id,{point:activating.has(id)&&resourceCard?[x,y]:clampedPoint(x,y),box,face,resourceCard,
+        positions.set(id,{point:resourceFlight&&resourceCard?[x,y]:clampedPoint(x,y),box,face,resourceCard,
           preservePose:zone==='hand'&&Boolean(enlarged),element:exact?element:null,anchor:element});
         break;
       }
@@ -1023,11 +1025,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       onBoardTokens?.({anchor:to,before:token.before,after:token.after},updateAt);
       energyBatch.end=Math.max(energyBatch.end,endAt);
       endsAt=Math.max(endsAt,endAt);
-    } else if (mode==='ability-activate') {
+    } else if (mode==='ability-stack'||mode==='ability-activate'&&!art[0]?.deferStack) {
       if (!start?.resourceCard||start.resourceCard.angle===90||!art[0]?.image) continue;
       const turn=resourceTurnDuration;
       const destination=end?.resourceCard?.angle===90?end:null;
-      stackResource(from,start,destination,art[0],{delay,shownAt:delay,turn,kind:'in-play'});
+      stackResource(from,start,destination,art[0],{delay,shownAt:mode==='ability-stack'?0:delay,turn,kind:'in-play'});
       delay+=turn+inPlaySlideDuration;
       endsAt=Math.max(endsAt,delay);
     } else if (mode==='card-trigger') {

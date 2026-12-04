@@ -16,6 +16,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.33', kind:'minor', tags:['visual','ux','multiplayer'], notes:[
+    'Hover Growth uses the card’s current size. It defaults to 140% and can be adjusted from 110% to 180%.',
+    'Click or tap a card to spotlight it at 200 pixels wide in the center. Click or tap again to dismiss it.',
+    'Activated In-Play cards stay in place until their effects resolve, then move to the spent stack.'
+  ]},
   {version:'Beta v23.32', kind:'minor', tags:['visual','ux'], notes:[
     'Activated In-Play cards slide all the way into their stack slot.',
     'Dragged cards trail the pointer a little more.'
