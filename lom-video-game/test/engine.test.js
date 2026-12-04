@@ -1477,17 +1477,49 @@ test('the exhausting hit, a zero-damage hit, and a missed hit do not remove Ener
   }
 });
 
-test('losing a last in-play Energy defeats the run even while other heroes still have HP', () => {
+test('losing a last in-play Energy ends the turn sequence before the next hero loses Energy', () => {
   const state=exhaustionFixture(0,2);
-  state.combat.heroes[0].energy=state.combat.heroes[0].energy.slice(0,1);
-  const lostKeys=state.combat.heroes.map(actor=>actor.energy[0].key);
-  const result=resolveChoices(dispatch(state,{type:'end'}));
+  const soloEnergy=state.combat.heroes[1].energy[0];
+  state.combat.heroes[1].energy=[soloEnergy];
+  const pending=dispatch(state,{type:'end'});
+  assert.equal(pending.combat.contexts[pending.combat.prompt.context].hero,0);
+  const result=dispatch(JSON.parse(JSON.stringify(pending)),{type:'choose-effect',option:0});
   assert.equal(result.phase,'defeat');
   assert.deepEqual(result.party.map(hero=>hero.hp),[0,10,10]);
   assert.equal(result.stats.detail.fights.at(-1).rounds,1);
-  assert.match(result.visualEvents.at(-1).label,/lost their last in-play Energy/);
-  assert.equal(result.lastCombatMotion.filter(event=>event.mode==='move'&&event.from?.startsWith('energy:')).length,lostKeys.length);
-  assert.equal(result.lastCombatMotion.filter(event=>event.mode==='return-intention').length,1);
+  assert.equal(result.defeatReason,'A hero has lost their last Energy');
+  const motion=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
+  const losses=motion.filter(event=>event.mode==='move'&&event.from?.startsWith('energy:'));
+  assert.deepEqual(losses.map(event=>event.from.split(':')[1]),['0','1']);
+  assert.equal(losses.at(-1).from,`energy:1:${soloEnergy.key}`);
+  assert.equal(motion.at(-1),losses.at(-1));
+  assert.equal(motion.filter(event=>event.mode==='attack').length,1);
+  assert.equal(motion.filter(event=>event.mode==='return-intention').length,1);
+});
+
+test('a saved Energy-loss choice stops if another hero has already lost their last Energy', () => {
+  const pending=dispatch(exhaustionFixture(0,2),{type:'end'});
+  const spent=pending.combat.heroes[1];
+  spent.energyLoss=spent.energy.splice(0);
+  const resumed=JSON.parse(JSON.stringify(pending));
+  const result=dispatch(resumed,{type:'choose-effect',option:0});
+  assert.equal(result.phase,'defeat');
+  assert.equal(result.defeatReason,'A hero has lost their last Energy');
+  assert.equal(result.lastCombatMotion.at(-1).id,resumed.combat.motionSerial);
+});
+
+test('exhausting the last hero stops the enemy turn at the lethal hit', () => {
+  const state=exhaustionFixture(1,2);
+  state.party.slice(1).forEach(hero=>{hero.hp=0;});
+  state.combat.heroes[0].energyDeck=['basic'];
+  const result=dispatch(state,{type:'end'});
+  assert.equal(result.phase,'defeat');
+  assert.equal(result.defeatReason,'All heroes exhausted');
+  assert.deepEqual(result.party.map(hero=>hero.hp),[0,0,0]);
+  const motion=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
+  assert.equal(motion.filter(event=>event.mode==='attack').length,1);
+  assert.equal(motion.at(-1).mode,'hp');
+  assert.equal(motion.at(-1).art[0].hp,0);
 });
 
 test('seeded Intention deals include the Location, leave no extra copies and reshuffle the full deck', () => {

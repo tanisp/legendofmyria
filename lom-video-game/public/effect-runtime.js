@@ -278,6 +278,7 @@ export function createEffects(api) {
     battle.heroes,battle.enemies,battle.location,battle.summons,serial
   ]);
   function pump(state) {
+    if (!state.combat||api.finishDefeatIfNeeded(state)) return;
     let remaining=2500;
     const pumpStart=state.combat.motionSerial??0;
     while (state.phase==='combat'&&!state.combat.prompt&&state.combat.queue.length) {
@@ -921,7 +922,7 @@ export function createEffects(api) {
         chooseEnemy('Choose an enemy',targetsInRange(state,a??cards[context.card].range).map(foe=>[namedTarget(foe),['set','target',foe.id],...b]),c);
         break;
       case 'choose-energy-loss': {
-        const choices=actor.energy.map((source,index)=>[source.name,['remove-energy',index,a]]);
+        const choices=actor.energy.map((source,index)=>[source.name,['remove-energy',index]]);
         if(choices.length===1)more(choices[0].slice(1));
         else prompt('Choose an Energy card to lose',choices);
         break;
@@ -932,10 +933,10 @@ export function createEffects(api) {
           (actor.energyLoss??=[]).push(source);
           measure('Lose Energy',1);
           const art=[energyArt(source.id,source.upgraded)];
-          combatMotion(state,'move','energy:'+context.hero,'loss:'+context.hero,art);
+          combatMotion(state,'move',`energy:${context.hero}:${source.key}`,'loss:'+context.hero,art);
           if(source.type==='relic'||relics[source.id])recordUse(state,'relics',source.id,context.hero,'lost');
           visual(state, `${heroes[hero.id].name} lost ${source.name}`, art);
-          if(!b&&!actor.energy.length)finishIfNeeded(state);
+          if (!actor.energy.length) api.finishDefeatIfNeeded(state);
         }
         break;
       }

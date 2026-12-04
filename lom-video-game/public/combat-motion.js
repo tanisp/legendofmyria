@@ -2271,6 +2271,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const icons=mode==='gain'||mode==='spend';
       const items=art.length?art:[back];
       const reshuffle=mode==='stack'&&from?.startsWith('discard:')&&to?.startsWith('draw:');
+      if (mode==='move'&&combatEnding&&from?.startsWith('energy:')&&to?.startsWith('loss:')&&start?.element) {
+        animateBoard(start.element,[{visibility:'hidden'},{visibility:'hidden'}],{duration:1,delay,fill:'forwards'});
+      }
       if (!icons) {
         const arrival=delay+(items.length-1)*65+430;
         highlightPile(from,delay,arrival);
@@ -2509,7 +2512,7 @@ export async function waitForCombatOutro(battlefield,holdAfterDeath=false) {
   await Promise.all([motion,hold]);
 }
 
-export async function playCombatVictory(root,reveal,{deaths,final,onOutro}) {
+export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
   const scene=document.createElement('div');
   scene.className='motion-victory-sweep';
   scene.setAttribute('aria-hidden','true');
@@ -2519,9 +2522,18 @@ export async function playCombatVictory(root,reveal,{deaths,final,onOutro}) {
     await waitForCombatOutro(root,deaths.length>0);
     if (!scene.isConnected) return;
     onOutro?.();
-    const banner=document.createElement('strong');
-    banner.className='motion-combat-won';
-    banner.textContent='Combat Won!';
+    const banner=document.createElement(defeat?'div':'strong');
+    if (defeat) {
+      banner.className='motion-combat-defeat';
+      const title=document.createElement('strong');
+      title.textContent='Defeat!';
+      const reason=document.createElement('p');
+      reason.textContent=defeat;
+      banner.append(title,reason);
+    } else {
+      banner.className='motion-combat-won';
+      banner.textContent='Combat Won!';
+    }
     scene.append(banner);
     await animateMotion(banner,[{opacity:0,scale:'.93'},{opacity:1,scale:'1',offset:.21},
       {opacity:1,offset:.75},{opacity:0,scale:'1.02'}],{duration:1080,fill:'both'}).finished;
@@ -2557,26 +2569,5 @@ export async function playCombatVictory(root,reveal,{deaths,final,onOutro}) {
     root.querySelector('.motion-victory-hidden')?.classList.remove('motion-victory-hidden');
     scene.remove();
     if (resultVeil===scene) resultVeil=null;
-  }
-}
-
-export async function playResultTransition(battlefield,revealResult,{holdAfterDeath=false,onOutro}={}) {
-  const veil=document.createElement('div');
-  veil.className='motion-result-veil';
-  veil.setAttribute('aria-hidden','true');
-  document.body.append(veil);
-  resultVeil=veil;
-  try {
-    await waitForCombatOutro(battlefield,holdAfterDeath);
-    if (!veil.isConnected) return;
-    onOutro?.();
-    const blackout=animateMotion(veil,[{opacity:0},{opacity:1,offset:.86},{opacity:1}],
-      {duration:1450,fill:'forwards',easing:'ease-in-out'});
-    await blackout.finished;
-    revealResult();
-    await animateMotion(veil,[{opacity:1},{opacity:0}],{duration:620,fill:'forwards',easing:'ease-out'}).finished;
-  } finally {
-    veil.remove();
-    if (resultVeil===veil) resultVeil=null;
   }
 }

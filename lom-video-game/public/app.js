@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.104';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.105';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.104';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.105';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.98';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.105';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -1308,7 +1308,7 @@ function partyPills(current=activeHero,locked=false) {
     const statusMarkup=battle&&ready
       ?(room&&!exhausted?'<span class="party-status-reserve" aria-hidden="true"> · Playing</span>':'')
       :status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
-    const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small>${health}${statusMarkup}</small>
+    const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small><span data-party-health>${health}</span>${statusMarkup}</small>
       ${mentorName?`<small class="party-mentor" style="--mentor-color:${heroColors[mentor]}">${escape(mentorName)}</small>`:''}</span>`,
     'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked||Boolean(room),
       label:`${name} · ${health}${status} · ${account}${mentorName?' · '+mentorName+' Heroic Energy':''}`,keyshortcuts:battle?undefined:'I'});
@@ -3003,6 +3003,9 @@ function battlefield() {
   </main>`;
 }
 
+const defeatMessage=run=>`${run.defeatReason??(run.party.every(hero=>hero.hp<=0)?
+  'All heroes exhausted':'A hero has lost their last Energy')}.`;
+
 function resultScreen() {
   const victory = state.phase === 'victory';
   return `<main class="title-screen result"><div class="title-inner"><div class="title-copy">
@@ -3010,7 +3013,7 @@ function resultScreen() {
     <h1 tabindex="-1">${victory ? 'Victory!' : 'Defeat'}</h1>
     <p class="title-prose">${victory ? 'The Heart of Corruption has fallen.' : `Your journey ended at ${escape(encounters[state.node.encounter].name)}.`}</p>
     <p>${state.history.length} encounters cleared · ${elapsedRunTime()}</p>
-    ${!victory&&state.defeatReason?`<p>${escape(state.defeatReason)}.</p>`:''}
+    ${victory?'':`<p>${escape(defeatMessage(state))}</p>`}
     <div class="title-actions">${state.sandbox?'':button('Run Recap','run-recap')}${button('Main Menu ' + more, 'menu', {css:'primary',proceed:true})}</div>
   </div></div></main>`;
 }
@@ -3843,8 +3846,8 @@ function render(options = {}) {
       if (resultTransition!==transition) return;
       render({revealResult:true,focusHeading:true});
     };
-    const transition=state.phase==='defeat'?playResultTransition(root,reveal,{holdAfterDeath:deaths.length>0,onOutro:clearCombatResultOverlays}):
-      playCombatVictory(root,reveal,{deaths,final:terminal,onOutro:clearCombatResultOverlays});
+    const defeat=state.phase==='defeat'?defeatMessage(state):null;
+    const transition=playCombatEnd(root,reveal,{deaths,final:terminal,defeat,onOutro:clearCombatResultOverlays});
     resultTransition=transition;
     transition.catch(()=>{}).finally(()=>{
       if (resultTransition!==transition) return;
@@ -6251,6 +6254,19 @@ function clearResolvedCombatChoices() {
 }
 
 function clearCombatResultOverlays() {
+  if (state.phase==='defeat') {
+    for (const member of root.querySelectorAll('.party-combat-member')) {
+      const hero=state.party[Number(member.dataset.partyHero)];
+      const label=member.querySelector('[data-party-health]');
+      const tab=member.querySelector('.party-pill');
+      const exhausted=hero.hp<=0;
+      const health=exhausted?'Exhausted':hero.hp+' / 10 HP';
+      tab.setAttribute('aria-label',tab.getAttribute('aria-label').replace(' · '+label.textContent+' · ',' · '+health+' · '));
+      label.textContent=health;
+      member.classList.toggle('party-exhausted',exhausted);
+      if (exhausted) member.style.setProperty('--party-hero-color','#898989');
+    }
+  }
   clearPopup();
   dismissCardPreview({immediate:true});
   for (const popover of root.querySelectorAll(':popover-open')) popover.hidePopover();

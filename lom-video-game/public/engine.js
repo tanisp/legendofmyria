@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.98';
+import { createEffects } from './effect-runtime.js?v=v23.105';
 import { createEnemyRules } from './enemy-rules.js?v=v23.68';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -739,7 +739,9 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0,
   }
   if(target.hp===0&&seat>=0) {
     const actor=state.combat.heroes[seat];
-    if (actor.energyDeck.length) combatMotion(state,'stack','energyDeck:'+seat,'loss:'+seat,[],null,actor.energyDeck.length);
+    if (actor.energyDeck.length&&state.party.some(hero=>hero.hp>0)) {
+      combatMotion(state,'stack','energyDeck:'+seat,'loss:'+seat,[],null,actor.energyDeck.length);
+    }
     actor.energyDeck=[];
     note(state,`${heroes[target.id].name} is exhausted.`);
   }
@@ -763,20 +765,23 @@ function resolveDeaths(state) {
   }
   if (defeated) compact(state,true);
 }
+function finishDefeatIfNeeded(state) {
+  const reason=state.party.every(hero=>hero.hp<=0)?'All heroes exhausted':
+    state.combat.heroes.some(actor=>!actor.energy.length&&actor.energyLoss?.length)?'A hero has lost their last Energy':null;
+  if (!reason) return false;
+  stopForecast(state,reason);
+  return completeCombat(state,false,reason);
+}
+
 function finishIfNeeded(state) {
-  const exhausted = state.party.every(hero=>hero.hp<=0);
-  const depleted=state.combat.heroes.findIndex(actor=>!actor.energy.length&&actor.energyLoss?.length);
-  if (exhausted || depleted>=0 || !active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) {
-    const reason=depleted>=0?`${heroes[state.party[depleted].id].name} lost their last in-play Energy`:
-      exhausted?'The party is exhausted':null;
-    stopForecast(state,reason??'Combat won');
-    if (state.combat.enemyTurn) {
-      cleanupEnemyIntentions(state,true);
-      for (const [index] of state.party.entries()) cleanupHeroCards(state,index);
-    }
-    return completeCombat(state,!reason,reason);
+  if (finishDefeatIfNeeded(state)) return true;
+  if (active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) return false;
+  stopForecast(state,'Combat won');
+  if (state.combat.enemyTurn) {
+    cleanupEnemyIntentions(state,true);
+    for (const [index] of state.party.entries()) cleanupHeroCards(state,index);
   }
-  return false;
+  return completeCombat(state,true);
 }
 
 function completeCombat(state, won, defeatReason) {
@@ -793,7 +798,7 @@ function completeCombat(state, won, defeatReason) {
   state.combat=null;
   if(!won){
     state.phase='defeat';
-    state.defeatReason=defeatReason??'The party is exhausted';
+    state.defeatReason=defeatReason;
     note(state,'Defeat');
     visual(state,state.defeatReason,startingEnemies(state.node).map(enemyArt),'outcome');
     return true;
@@ -922,7 +927,10 @@ function startEffects(state,target,actor,isHero=false) {
     damage(state,target,2*bleed,false,origins.map(source=>({
       token:'bleed',amount:2,target:source??{type:'status',id:'Bleed'}
     })),undefined,0,group);
-    if (isHero) enemyRules.onHeroBleed(state);
+    if (isHero) {
+      if (target.hp===0&&finishDefeatIfNeeded(state)) return;
+      enemyRules.onHeroBleed(state);
+    }
     actor.tokens.bleed=Math.floor(bleed/2);
     if (!isHero) {
       for (const [index,hero] of state.combat.heroes.entries()) {
@@ -951,6 +959,7 @@ function startEffects(state,target,actor,isHero=false) {
   damage(state,target,poison*amount,false,statusOrigins(actor,'poison',poison).map(source=>({
     token:'poison',amount,target:source??{type:'status',id:'Poison'}
   })),undefined,0,group);
+  if (isHero&&target.hp===0) finishDefeatIfNeeded(state);
 }
 export const buildIntentionDeck = heroCount => ranks.flatMap((_,rank)=>copies([rank],heroCount<=2?2:3));
 
@@ -990,7 +999,10 @@ function heroTurnStart(state) {
   const battle=state.combat;
   for(const [index,hero] of state.party.entries()){
     const actor=battle.heroes[index];
-    if(hero.hp>0)startEffects(state,hero,actor,true);
+    if (hero.hp>0) {
+      startEffects(state,hero,actor,true);
+      if (!state.combat) return;
+    }
     for(const card of actor.played){
       const steps=startOfTurnAbilities[card.id];
       if(steps&&!card.done){
@@ -1259,7 +1271,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
   const attackerAnchor=heroMotionAnchor(state,attacker);
   showConsumed(attackerAnchor,attackerTokens,attacker);
   let blindShown=false;
-  const results=targets.map(({target,actor,name,index})=>{
+  const resolveTarget=({target,actor,name,index})=>{
     const targetAnchor=index===undefined?'target:'+target.id:'hero:'+index;
     const weapon=flags.card?` with ${cards[flags.card].name}`:'';
     const defenderTokens={};
@@ -1322,7 +1334,9 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const outcome=beforeHP===null?' · No HP to lose':` for ${lost} damage · ${hpChange(beforeHP,afterHP)}${defense}`;
     visual(state,`${from} hit ${name}${weapon}${outcome}`,
       targetArt,'action',targetAnchor,targetArt);
+    const result={target,hit:true,damage:lost,overkill:lost>0?Math.max(0,adjusted-lost):0};
     if(index!==undefined){
+      if (beforeHP>0&&afterHP===0&&finishDefeatIfNeeded(state)) return result;
       const statusTokens={};
       if(flags.status==='curse')curseHero(state,index,'discard',1,statusTokens);
       else if(flags.status) {
@@ -1354,8 +1368,13 @@ function attack(state,attacker,from,targets,base,flags={}) {
       }
     }
     if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits landed');
-    return {target,hit:true,damage:lost,overkill:lost>0?Math.max(0,adjusted-lost):0};
-  });
+    return result;
+  };
+  const results=[];
+  for (const target of targets) {
+    results.push(resolveTarget(target));
+    if (!state.combat) return results;
+  }
   if (!attacker.kind&&attacker.id!=='location') {
     recordHit(state,results,statsSource);
     recordActionValue(state,'Attack',results.reduce((sum,result)=>sum+result.damage,0),statsSource?.seat);
@@ -1375,7 +1394,7 @@ function queueExhaustionLoss(state) {
   delete battle.exhaustedHits;
   const steps=[];
   for(let hit=0;hit<hits;hit++){
-    for(const [hero] of state.party.entries()) steps.push([{hero,effectName:'Exhausted hero damaged'},[['choose-energy-loss',true]]]);
+    for(const [hero] of state.party.entries()) steps.push([{hero,effectName:'Exhausted hero damaged'},[['choose-energy-loss']]]);
     steps.push([{hero:0},[['check-combat-end']]]);
   }
   for(const [context,queue] of steps.reverse())effects.start(state,context,queue,true);
@@ -1430,6 +1449,7 @@ function enemyStage(state,stage,id,offset) {
     const intention=foe.intentions[offset];
     const hits=attack(state,foe,enemies[foe.kind].name,wrap(intention),enemyRules.attackValue(state,foe),
       {status:enemyRules.attackToken(foe.kind),intention,intentionIndex:offset});
+    if (!state.combat) return;
     returnEnemyIntention(state,foe,offset,intention);
     if(hits.some(hit=>hit.damage>0))enemyRules.afterDealingDamage(state,foe);
     resolveDeaths(state);
@@ -1446,10 +1466,12 @@ function enemyStage(state,stage,id,offset) {
     if(id==='UWL3'){
       const intention=location.intentions[offset];
       attack(state,location,locations[id].name,wrap(intention),3,{status:'curse',intention,intentionIndex:offset});
+      if (!state.combat) return;
       returnEnemyIntention(state,location,offset,intention);
     } else {
       attack(state,location,locations[id].name,[...wrap(null),...active(battle).map(actor=>({target:actor,actor,name:foeName(state,actor)}))],1,
         {group:`location:${battle.round}:dragon-breath`});
+      if (!state.combat) return;
     }
     resolveDeaths(state);
     if(!battle.exhaustedHits)finishIfNeeded(state);
@@ -1501,7 +1523,11 @@ function completeHeroTurn(state) {
   if (state.stats) state.stats.turns++;
   const phantasm=darkPhantasm(state.combat);
   for(const [index,actor] of state.combat.heroes.entries()){
-    if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
+    if (phantasm) {
+      const hero=state.party[index];
+      const lost=damage(state,hero,actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
+      if (lost&&hero.hp===0&&finishDefeatIfNeeded(state)) return;
+    }
     cleanupHeroCards(state,index);
   }
   if(state.combat.exhaustedHits||!finishIfNeeded(state))enemyTurn(state);
@@ -1850,11 +1876,11 @@ function useRelicLoss(state,index,offset) {
   if (source.ready) activate(state,index,source);
   actor.energy.splice(offset,1);
   (actor.energyLoss??=[]).push(source);
-  combatMotion(state,'move','energy:'+index,'loss:'+index,[energyArt(source.id)]);
+  combatMotion(state,'move',`energy:${index}:${source.key}`,'loss:'+index,[energyArt(source.id,source.upgraded)]);
   recordUse(state,'relics',source.id,index,'lost');
   recordActionValue(state,'Lose Energy',1,index);
   visual(state, `${relic.name} lost to activate its effect`, [energyArt(source.id)]);
-  if (!actor.energy.length&&finishIfNeeded(state))return;
+  if (!actor.energy.length&&finishDefeatIfNeeded(state))return;
   effects.start(state,{hero:index,relic:source.id,energyKey:source.key},[...(relic.range===undefined?relic.loss:[['choose-target',relic.range,relic.loss]]),['finish']]);
 }
 function activateAbility(state,index,key) {
@@ -1884,7 +1910,7 @@ function previewPush(state,target,count,source) {
   return true;
 }
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
-  finishIfNeeded,pushEnemy,canPushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
+  finishIfNeeded,finishDefeatIfNeeded,pushEnemy,canPushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
   commitPlay,landPlayedCard,landPlayedCards,effectChoiceCard,arcaneBrilliance,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
   recordForecastSources,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});

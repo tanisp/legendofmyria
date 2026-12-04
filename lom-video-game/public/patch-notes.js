@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.105', kind:'minor', tags:['bugfix','visual'], notes:[
+    'Losses use the combat end transition with a Defeat banner and the reason for the loss.',
+    'Combat stops as soon as all heroes are exhausted or a hero loses their last in-play Energy.'
+  ]},
   {version:'Beta v23.104', kind:'minor', tags:['bugfix','visual'], notes:[
     'Hero trays flip to the exhausted side after the damage resolves.',
     'End Hero Turn greys out at the turn change, including when the enemy turn ends the fight.',
