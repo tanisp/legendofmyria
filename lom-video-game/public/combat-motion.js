@@ -49,6 +49,9 @@ function cardAction({mode,from,to,art,cardCount}) {
   if (mode==='deal'&&from?.startsWith('draw:')&&to?.startsWith('hand:')&&cardCount) {
     return {seat:to.split(':')[1],name:'draw',count:cardCount};
   }
+  if (mode==='hand-to-pile'&&to?.startsWith('draw:')) {
+    return {seat:to.split(':')[1],name:'topdeck',count:cardCount??art.length};
+  }
   const pile=to?.match(/^(discard|loss):(\d+)$/);
   if (!pile||!from?.includes(':')||!['hand-to-pile','stack','move','play-land'].includes(mode)) return null;
   if (mode==='stack'&&from.startsWith('played:')&&pile[1]==='discard') return null;
@@ -725,7 +728,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const action=cardAction(event);
     if (!action?.count) return;
     const icon=document.createElement('span');
-    icon.textContent={draw:'&',discard:'^',loss:'*'}[action.name];
+    icon.textContent={draw:'&',discard:'^',loss:'*',topdeck:'↑'}[action.name];
     motionBadge('hero:'+action.seat,icon,action.count,delay,action.name);
   }
 
@@ -1739,7 +1742,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           ...(marked?[frame(origin,'scale(1)',1,marked/(marked+duration))]:[]),
           frame(b,'scale(.25)',0,1)],marked+duration,at,'cleanup-card',
           position?.box.width,null,position?.box.height,position?.preservePose?'both':'forwards');
-        if (marked) markHandCard(to.startsWith('loss:')?'lost':'discarded',origin,position,at,marked+30);
+        if (marked) {
+          const mark={loss:'lost',discard:'discarded',draw:'topdecked'}[to.split(':')[0]];
+          if (mark) markHandCard(mark,origin,position,at,marked+30);
+        }
       });
       if (to.startsWith('discard:')) {
         for (let i=0;i<count;i++) onDiscardTransfer?.(to,1,delay+i*stagger+marked+duration,art[i]);

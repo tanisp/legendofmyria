@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.47';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.53';
+import { createEffects } from './effect-runtime.js?v=v23.60';
 import { createEnemyRules } from './enemy-rules.js?v=v23.51';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1416,9 +1416,11 @@ function endEnemyRound(state) {
   delete state.combat.enemyTurn;
   if(!finishIfNeeded(state))nextRound(state);
 }
+export const darkPhantasm = battle => active(battle).find(foe=>foe.kind.startsWith('MA03'));
+
 function completeHeroTurn(state) {
   if (state.stats) state.stats.turns++;
-  const phantasm=active(state.combat).find(foe=>foe.kind.startsWith('MA03'));
+  const phantasm=darkPhantasm(state.combat);
   for(const [index,actor] of state.combat.heroes.entries()){
     if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
     const hand=actor.hand.splice(0);

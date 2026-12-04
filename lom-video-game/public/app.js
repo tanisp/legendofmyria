@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.58';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.60';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.59';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.60';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.24';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, saveVersion } from './engine.js?v=v23.53';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.60';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -123,7 +123,7 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 let settings = { scale:100, previewHelp:true, disableBattlefieldHover:false, slowPreviewSpent:false,
-  slowMode:false, motion:true, combatPilesRight:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
+  slowMode:false, motion:true, combatPilesRight:false, inPlayBeforeEnergy:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
@@ -2511,11 +2511,19 @@ function selectHandOption(index,control,draggedBox) {
   }
 }
 
+const handChoiceActions={
+  discard:{label:'Discard',kind:'discard',mark:'discarded'},
+  loss:{label:'Lose',kind:'lose',mark:'lost'},
+  top:{label:'Put on top of deck',kind:'topdeck',mark:'topdecked'}
+};
+
+const handChoiceAction=control=>handChoiceActions[control.closest('[data-hand-choice]')?.dataset.handChoice];
+
 function handEffectOptions(battle) {
   const options = new Map();
   battle.prompt?.choices.forEach(([, ...steps],index)=>{
-    const step = steps.find(([op,zone])=>op==='remove-hand' && (zone==='discard'||zone==='loss'));
-    if (step) options.set(step[2],{index,action:step[1]==='loss'?'Lose':'Discard'});
+    const step=steps.find(([op,zone])=>op==='remove-hand'&&Object.hasOwn(handChoiceActions,zone));
+    if (step) options.set(step[2],{index,zone:step[1],...handChoiceActions[step[1]]});
   });
   return options;
 }
@@ -2695,6 +2703,7 @@ function battlefield() {
   const anchoredEffect=resolvingEffect&&state.party[resolvingEffect.performer];
   const readyHandPrompt = handOptions.size>0&&battle.contexts[battle.prompt.context]?.heroic==='reaver';
   const handIndex = displayedHero();
+  const cursesDamage=Boolean(darkPhantasm(battle));
   const teammate=readOnly?online.room.teammateViews?.[handIndex]:null;
   const actor = {...battle.heroes[handIndex],hand:visibleCombatHand(handIndex,handOptions)};
   const xEntry=!readOnly&&pendingXPlay?.hero===handIndex
@@ -2729,6 +2738,34 @@ function battlefield() {
   const energyMeter = `<img class="energy-gem" src="./art/reference/Combat_Energy_Gem.png" alt=""><span class="energy-value">${floating}/${available}</span>`;
   const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
     battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
+  const energyStrip=showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
+        ${energy.map(({entry:source,index,spent},position) => {
+          const relic = relics[source.id];
+          const item = energyArt(source.id,source.upgraded);
+          const ready = source.ready&&!actionsBlocked&&!readOnly;
+          const bottomAction = readOnly?null:relic?.loss
+            ? {action:'lose-relic',label:'Lose',index,disabled:actionsBlocked}
+            : canDowngradeHeroicEnergy(source)&&!actionsBlocked
+              ? {action:'downgrade',label:'Downgrade',index}
+              : null;
+          return `${spentDivider(energy,position)}<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
+            spent,activation:ready?{type:'activate',index}:null,bottomAction,
+            condition:canDowngradeHeroicEnergy(source)||energyConditionReady(state,handIndex,source),
+            heroicFace:source.type==='heroic'?(source.upgraded?'upgraded':'base'):null
+          })}</div>`;
+        }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`,focusPlay):'';
+  const playStrip=inPlay.length?resourceStrip('play','In Play',playSize,`<div class="resource-cards" ${scroll('in-play')} ${hideSpent&&inPlay.some(card=>card.spent)?'tabindex="0" aria-label="In-Play cards, scroll for spent cards"':''}>
+        ${inPlay.map(({entry,spent,activatable},position)=>{
+          const item=entryArt(entry);
+          const ready=activatable&&!actionsBlocked&&!readOnly;
+          const secondary=focusPlay&&!primaryPlay({entry,activatable});
+          return `${spentDivider(inPlay,position)}<div class="resource-stack ${spent?'spent-stack':''}" ${secondary?'data-focus-secondary hidden':''} style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
+            spent,activating:entry.activating,activation:ready?{type:'enhancement',key:entry.key}:null,
+            condition:!spent&&cardConditionReady(state,handIndex,entry,true),
+            triggerReady:entry.id==='SS01'&&!entry.done&&!actor.brilliance
+          })}</div>`;
+        }).join('')}
+      </div>`,!focusedPlay.length):'';
   const zoom=battlefieldScales[battlefieldZoomIndex];
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect,hallwaySpend)}</div></div>
@@ -2786,7 +2823,7 @@ function battlefield() {
       </div>
       ${definition && targets[0]!==null && !cardPlayBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
         ${button('Cancel','cancel')}</div>` : ''}
-      <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Hand Size · Hand, Energy, and In-Play cards"':''}>
+      <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${settings.inPlayBeforeEnergy?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Hand Size · Hand, Energy, and In-Play cards"':''}>
         <div class="hand" style="${combatStripStyle(handSize)}" ${scroll('hand')} aria-label="Ability cards">${actor.hand.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
           const item = entryArt(entry);
@@ -2800,49 +2837,26 @@ function battlefield() {
           const name = discountedCost===undefined ? item.name : `${item.name} · ${discountedCost} Energy${costLabel}`;
           const condition=cardConditionReady(state,handIndex,entry);
           const glow=condition?'card-glow-ready':'';
+          const curseWarning=cursesDamage&&definition.type==='Curse'?'Lose 1 HP at the end of your turn.':'';
+          const curseNotice=curseWarning?`<span class="play-block-reason card-warning-text" aria-hidden="true">${curseWarning}</span>`:'';
+          const cardLabel=curseWarning?`${name} · ${curseWarning}`:name;
           const why=readOnly||cardPlayBlocked?'':playability(state,handIndex,entry);
-          const costFace = {discountedCost,faceCss:readOnly||cardPlayBlocked||why?'':`${costGlow} ${glow}`};
-          if (readOnly) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,...costFace})}</div>`;
+          const costFace = {discountedCost,faceCss:curseWarning?'card-glow-warning':readOnly||cardPlayBlocked||why?'':`${costGlow} ${glow}`};
+          if (readOnly) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:cardLabel,...costFace})}${curseNotice}</div>`;
           const effectChoice = handOptions.get(entry.key);
-          if (effectChoice) return `<div class="card-stack" ${handSlot}>${artButton(item,'effect',{
-            value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.action.toLowerCase(),label:`${effectChoice.action} ${name}`,...costFace,
+          if (effectChoice) return `<div class="card-stack" ${handSlot} data-hand-choice="${effectChoice.zone}">${artButton(item,'effect',{
+            value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.kind,
+            label:effectChoice.zone==='top'?`Put ${name} on top of your deck`:`${effectChoice.label} ${name}`,...costFace,
             pressed:battle.prompt.handCount?handSelections.has(effectChoice.index):undefined
-          })}</div>`;
-          if (cardPlayBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:name,...costFace})}</div>`;
+          })}${curseNotice}</div>`;
+          if (cardPlayBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:cardLabel,...costFace})}${curseNotice}</div>`;
           const warning=Boolean(why&&why!=='Curse');
-          const playableGlow=!readyToEnd&&!why&&!costGlow&&!glow?'card-glow-playable':'';
+          const playableGlow=!curseWarning&&!readyToEnd&&!why&&!costGlow&&!glow?'card-glow-playable':'';
           const faceCss=`${costFace.faceCss} ${playableGlow}`;
-          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${name}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
-            ${why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:''}</div>`;
+          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${cardLabel}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
+            ${curseNotice||(why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:'')}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div>
-        ${showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
-            ${energy.map(({entry:source,index,spent},position) => {
-              const relic = relics[source.id];
-              const item = energyArt(source.id,source.upgraded);
-              const ready = source.ready&&!actionsBlocked&&!readOnly;
-              const bottomAction = readOnly?null:relic?.loss
-                ? {action:'lose-relic',label:'Lose',index,disabled:actionsBlocked}
-                : canDowngradeHeroicEnergy(source)&&!actionsBlocked
-                  ? {action:'downgrade',label:'Downgrade',index}
-                  : null;
-              return `${spentDivider(energy,position)}<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
-                spent,activation:ready?{type:'activate',index}:null,bottomAction,
-                condition:canDowngradeHeroicEnergy(source)||energyConditionReady(state,handIndex,source),
-                heroicFace:source.type==='heroic'?(source.upgraded?'upgraded':'base'):null
-              })}</div>`;
-            }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`,focusPlay):''}
-        ${inPlay.length?resourceStrip('play','In Play',playSize,`<div class="resource-cards" ${scroll('in-play')} ${hideSpent&&inPlay.some(card=>card.spent)?'tabindex="0" aria-label="In-Play cards, scroll for spent cards"':''}>
-            ${inPlay.map(({entry,spent,activatable},position)=>{
-              const item=entryArt(entry);
-              const ready=activatable&&!actionsBlocked&&!readOnly;
-              const secondary=focusPlay&&!primaryPlay({entry,activatable});
-              return `${spentDivider(inPlay,position)}<div class="resource-stack ${spent?'spent-stack':''}" ${secondary?'data-focus-secondary hidden':''} style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
-                spent,activating:entry.activating,activation:ready?{type:'enhancement',key:entry.key}:null,
-                condition:!spent&&cardConditionReady(state,handIndex,entry,true),
-                triggerReady:entry.id==='SS01'&&!entry.done&&!actor.brilliance
-              })}</div>`;
-            }).join('')}
-          </div>`,!focusedPlay.length):''}
+        ${settings.inPlayBeforeEnergy?playStrip+energyStrip:energyStrip+playStrip}
       </div></div>
     </section>
   </main>`;
@@ -3293,6 +3307,7 @@ function dialog() {
     body = `<label class="setting">Text size <select data-setting="scale"><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
       <label class="setting">Slow Mode <input type="checkbox" data-setting="slowMode" ${settings.slowMode?'checked':''}></label>
       <label class="setting">Interface motion <input type="checkbox" data-setting="motion" ${settings.motion ? 'checked' : ''}></label>
+      <label class="setting">In-Play before Energy <input type="checkbox" data-setting="inPlayBeforeEnergy" ${settings.inPlayBeforeEnergy?'checked':''}></label>
       <label class="setting">Pile buttons beside End Turn <input type="checkbox" data-setting="combatPilesRight" ${settings.combatPilesRight?'checked':''}></label>
       <label class="setting"><span>Auto-Activate Energy<br><small class="sub">Activates all energy cards that don't have an activate effect.</small></span>
         <input type="checkbox" data-setting="autoActivateEnergy" ${settings.autoActivateEnergy?'checked':''}></label>
@@ -4622,12 +4637,10 @@ function updateTargetArrow(drag,event) {
     drag.arrowColor=getComputedStyle(canvas).color;
     drag.arrowTarget=active;
   }
-  const lift=Math.min(160,length*.65);
-  const bend=lift*.25*(1-Math.abs(dx)/length);
-  const c1x=x+dx*.12+bend, c1y=y+dy*.20-lift;
-  const c2x=tipX-dx*.30+bend, c2y=tipY-dy*.16-lift*.52;
-  const angle=Math.atan2(tipY-c2y,tipX-c2x);
-  const ux=Math.cos(angle), uy=Math.sin(angle);
+  const ux=dx/length, uy=dy/length;
+  const lift=Math.min(150,length*.6)*Math.abs(ux);
+  const c1x=x+dx*.24, c1y=y+dy*.24-lift;
+  const c2x=tipX-dx*.34, c2y=tipY-dy*.34;
   const head=Math.min(24,length*.42), wing=head*.55;
   const baseX=tipX-ux*head, baseY=tipY-uy*head;
   const neckX=tipX-ux*head*.7, neckY=tipY-uy*head*.7;
@@ -5264,7 +5277,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const cost=control?.querySelector('.discounted-cost');
   if (cost) artwork.append(cost.cloneNode(true));
   if (clickControl?.matches('.hand-choice')) {
-    const mark=clickControl.classList.contains('hand-choice-lose')?'lost':'discarded';
+    const {mark}=handChoiceAction(clickControl);
     artwork.insertAdjacentHTML('beforeend',`<span class="motion-hand-mark motion-hand-${mark} hover-hand-mark" aria-hidden="true"></span>`);
   }
   const intentionDamage=board&&control?.matches('.intention-card')&&control.querySelector('small');
@@ -5491,12 +5504,28 @@ root.addEventListener('wheel',event=>{
   event.preventDefault();
   deck.scrollBy({top:event.deltaY*unit,behavior:'instant'});
 },{passive:false});
+function combatChoiceScroll(target) {
+  const source=hoveredClickTarget(target)??target;
+  return source.closest('.combat-choice-popup')?.querySelector('.choice-cards');
+}
+
 function maxHandScrollTarget(target) {
-  if (!settings.maxHandSize||screen!=='run'||state.phase!=='combat'||panel||root.inert||cardSpotlightOpen()||
+  if (!settings.maxHandSize||screen!=='run'||state.phase!=='combat'||panel||root.inert||cardSpotlightOpen()||combatChoiceScroll(target)||
       target.closest('dialog, .combat-choice-popup, .adventure-log-dock, [popover]:not(.hover-card-face), .run-clock[open]')) return null;
   const tray=root.querySelector('[data-combat-scroll="max-hand"]');
   return tray&&tray.scrollWidth>tray.clientWidth?tray:null;
 }
+
+root.addEventListener('wheel',event=>{
+  if (event.ctrlKey||event.defaultPrevented||!event.cancelable) return;
+  const choices=combatChoiceScroll(event.target);
+  if (!choices||choices.scrollWidth<=choices.clientWidth) return;
+  const delta=event.deltaX||(choices.scrollHeight<=choices.clientHeight?event.deltaY:0);
+  if (!delta) return;
+  const unit=event.deltaMode===1?16:event.deltaMode===2?choices.clientWidth:1;
+  event.preventDefault();
+  choices.scrollBy({left:delta*unit,behavior:'instant'});
+},{passive:false});
 
 root.addEventListener('wheel',event=>{
   if (event.ctrlKey||event.defaultPrevented) return;
@@ -6639,7 +6668,7 @@ root.addEventListener('pointerdown',event=>{
   const pair = control.hasAttribute('data-drag-reward');
   const virtueCard=control.matches(virtueDragCard);
   const handChoice=control.classList.contains('hand-choice')?{
-    option:Number(control.dataset.val),action:control.classList.contains('hand-choice-lose')?'lose':'discard'
+    option:Number(control.dataset.val),action:handChoiceAction(control).label.toLowerCase()
   }:null;
   const card = hero===null && !activation && !pair && !handChoice && !virtueCard ? prepareCard(Number(control.dataset.val)) : null;
   if (hero===null && !card && !activation && !pair && !handChoice && !virtueCard) return;

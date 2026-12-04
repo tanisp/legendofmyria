@@ -317,7 +317,7 @@ export function createEffects(api) {
     const target=enemyFor(state,context), more=steps=>prepend(state,id,steps);
     const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count);
     const handAction=zone=>zone==='loss'?'Lose Ability':zone==='top'?'Topdeck':'Discard';
-    const moveHand=(zone,entries)=>combatMotion(state,zone==='loss'||zone==='discard'?'hand-to-pile':'move',
+    const moveHand=(zone,entries)=>combatMotion(state,'hand-to-pile',
       'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),context.hero,entries.length);
     const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
     const prompt=(label,choices,source)=>option(state,id,label,choices,source,pumpStart);
@@ -670,12 +670,14 @@ export function createEffects(api) {
       case 'copy-negative': {
         const neighbors=enemyScope(state,context,'neighbors');
         if(a==='out') {
+          if (!neighbors.length) break;
           const options=negativeTokens.filter(token=>target?.tokens[token]).map(token=>[token,['apply',token,1,'neighbors']]);
-          prompt('Copy a negative token to adjacent enemies',options);
+          chooseTarget('Copy a negative token to adjacent enemies',options);
         } else {
           for(const foe of neighbors) {
             const options=negativeTokens.filter(token=>foe.tokens[token]).map(token=>[token,['apply',token,1]]);
-            if(options.length) more([['choice','Copy a token from '+namedTarget(foe),options]]);
+            if (options.length===1) more(options[0].slice(1));
+            else if (options.length) more([['choice','Copy a token from '+namedTarget(foe),options]]);
           }
         }
         break;

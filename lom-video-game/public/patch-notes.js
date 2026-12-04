@@ -16,6 +16,14 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.60', kind:'minor', tags:['ux','bugfix'], notes:[
+    'Combat choice menus keep their own scrolling in Max Hand Size.',
+    'Choose cards directly from your hand. A green up arrow marks cards going on top of the Ability Deck.',
+    'In-Play before Energy in Settings swaps the two combat zones.',
+    'Targeting arrowheads point from the card toward the cursor.',
+    'Curse cards glow red and show the end-of-turn HP warning while Dark Phantasm is active.',
+    'Spreading or copying negative tokens skips the prompt when there is only one eligible token.'
+  ]},
   {version:'Beta v23.59', kind:'minor', tags:['visual','ux'], notes:[
     'The decks stay in full color while choosing a card for Add.'
   ]},

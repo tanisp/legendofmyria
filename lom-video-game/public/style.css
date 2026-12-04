@@ -1969,6 +1969,9 @@ html.no-motion .shared-cursor { transition:none; }
     display:grid; grid-template:"hand hand" minmax(0,1fr) "energy play" minmax(0,1fr) / minmax(0,3fr) minmax(0,2fr);
     gap:.25rem;
   }
+  .combat-cards[data-in-play-first] {
+    grid-template:"hand hand" minmax(0,1fr) "play energy" minmax(0,1fr) / minmax(0,2fr) minmax(0,3fr);
+  }
   .combat-cards:not(:has(> .play-area:not([hidden]))) { grid-template:"hand" minmax(0,1fr) "energy" minmax(0,1fr) / minmax(0,1fr); }
   .combat-cards:has(> .play-area:not([hidden])):not(:has(> .energy-area:not([hidden]))) { grid-template:"hand" minmax(0,1fr) "play" minmax(0,1fr) / minmax(0,1fr); }
   .combat-cards:not(:has(> .combat-resources:not([hidden]))) { grid-template:"hand" minmax(0,1fr) / minmax(0,1fr); }
@@ -2267,6 +2270,8 @@ img.motion-trigger-source { visibility:hidden; }
 .motion-action-badge[data-action="draw"] { --badge-color:#23c6eb; }
 .motion-action-badge[data-action="discard"] { --badge-color:#d3d8df; }
 .motion-action-badge[data-action="loss"] { --badge-color:#ff735b; }
+.motion-action-badge[data-action="topdeck"] { --badge-color:#80efa3; }
+.motion-action-badge[data-action="topdeck"] > span { font-family:system-ui,sans-serif; font-weight:850; }
 .motion-action-badge[data-action="curse"] > img {
   filter:drop-shadow(0 0 6px #c171f3) drop-shadow(0 2px 3px #181020);
 }
@@ -2978,6 +2983,12 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   clip-path:polygon(34% 0,66% 0,66% 58%,100% 58%,50% 100%,0 58%,34% 58%);
   filter:drop-shadow(0 0 6px #232632);
 }
+.motion-hand-topdecked { background:#0c32254d; }
+.motion-hand-topdecked::before {
+  inset:6% 7%; background:linear-gradient(#94ffae,#27ba69);
+  clip-path:polygon(50% 0,100% 42%,66% 42%,66% 100%,34% 100%,34% 42%,0 42%);
+  filter:drop-shadow(0 0 6px #123827);
+}
 .hover-hand-mark { inset:0; translate:none; overflow:hidden; opacity:.85; }
 .hover-card-art[data-hover-hit] { pointer-events:auto; }
 .hover-card-face[data-targeting-drag] .hover-card-art { pointer-events:none; }
@@ -3010,6 +3021,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   background:var(--panel); text-align:center; padding:.5rem; gap:.45rem;
   border-color:var(--accent); border-radius:8px; box-shadow:0 6px 26px #000b;
 }
+.combat-choice-popup > .combat-choice:has(.choice-art) { pointer-events:auto; }
 .combat-choice-popup h3 { padding:.2rem .45rem; }
 .combat-choice-popup .choice-cards {
   container-type:normal; display:flex; min-height:0; overflow:auto; justify-content:safe center;
@@ -3057,17 +3069,19 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .combat-cards[data-fit-layout] > .hand { flex:0 0 var(--fit-hand-width); }
 .combat-cards[data-fit-layout] > .play-area { flex:0 0 var(--fit-play-width); min-width:0; }
 .combat-cards[data-fit-layout] > .energy-area { flex:1 1 0; min-width:0; }
-.combat-cards[data-focus-play] > .energy-area { order:1; }
 .combat-cards[data-focus-play] > .energy-area > .resource-cards { display:flex; container-type:size; }
 
 @media (max-width:850px) and (orientation:portrait) {
   .combat-cards[data-fit-layout="split"]:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden])) {
     grid-template:"hand hand" minmax(0,1fr) "energy play" minmax(0,1fr) / minmax(0,1fr) var(--fit-play-width);
   }
-  .combat-cards[data-focus-play][data-fit-layout="split"]:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden])) {
+  .combat-cards[data-in-play-first][data-fit-layout="split"]:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden])) {
     grid-template:"hand hand" minmax(0,1fr) "play energy" minmax(0,1fr) / var(--fit-play-width) minmax(0,1fr);
   }
   .combat-cards[data-fit-layout="single"]:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden])) {
+    grid-template:"hand energy play" minmax(0,1fr) / var(--fit-hand-width) minmax(0,1fr) var(--fit-play-width);
+  }
+  .combat-cards[data-in-play-first][data-fit-layout="single"]:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden])) {
     grid-template:"hand play energy" minmax(0,1fr) / var(--fit-hand-width) var(--fit-play-width) minmax(0,1fr);
   }
   .combat-cards[data-fit-layout="single"]:has(> .energy-area:not([hidden])):not(:has(> .play-area:not([hidden]))) {

@@ -1907,6 +1907,22 @@ test('Stance attacks choose a Short target only after another Sustain is played'
   }
 });
 
+test('negative-token spreads apply the only option automatically',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  state.party[0].rank=0;
+  const [target,neighbor]=state.combat.enemies;
+  target.tokens={poison:2};
+  neighbor.tokens={};
+  const spread=play(structuredClone(state),'CW10',{target:target.id});
+  assert.equal(spread.combat.prompt,null);
+  assert.equal(spread.combat.enemies[1].tokens.poison,1);
+
+  target.tokens.blind=1;
+  const choosing=play(state,'CW10',{target:target.id});
+  assert.deepEqual(choosing.combat.prompt.choices.map(([name])=>name),['blind','poison']);
+  assert.equal(choosing.combat.enemies[1].tokens.poison,undefined);
+});
+
 test('activation-only targets are deferred and on-play targets still apply', () => {
   let state = encounterFixture('thetwins','BGL2');
   const activate = id => dispatch(state,{type:'enhancement',hero:0,
@@ -1927,10 +1943,14 @@ test('activation-only targets are deferred and on-play targets still apply', () 
   assert.deepEqual(state.combat.prompt.choices.map(([label])=>label),['Apply Blind','Copy adjacent tokens']);
   const copyMode = dispatch(state,{type:'choose-effect',option:1});
   assert.equal(copyMode.combat.prompt.label,'Choose an enemy');
-  const copyTarget = dispatch(copyMode,{type:'choose-effect',option:0});
-  assert.match(copyTarget.combat.prompt.label,/Copy a token from/);
-  const copied = dispatch(copyTarget,{type:'choose-effect',option:0});
+  const copied=dispatch(copyMode,{type:'choose-effect',option:0});
+  assert.equal(copied.combat.prompt,null);
   assert.equal(copied.combat.enemies[0].tokens.poison,1);
+  const multiple=structuredClone(copyMode);
+  multiple.combat.enemies[1].tokens.weak=1;
+  const copyTarget=dispatch(multiple,{type:'choose-effect',option:0});
+  assert.match(copyTarget.combat.prompt.label,/Copy a token from/);
+  assert.deepEqual(copyTarget.combat.prompt.choices.map(([label])=>label),['weak','poison']);
 
   state = activateChoice();
   assert.equal(state.combat.prompt.label,'Choose an enemy');
