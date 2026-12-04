@@ -288,7 +288,11 @@ export function createEffects(api) {
       const before=state.cardCheckpoint&&!['commit-play','trigger-card','stage-choice-card','focus-staged-card'].includes(step[0])?resolvedState(state,battle):null;
       const source=battle.contexts[context];
       const serial=battle.motionSerial??0;
-      withCardLog(state,context,source,()=>run(state,context,step,pumpStart));
+      try {
+        withCardLog(state,context,source,()=>run(state,context,step,pumpStart));
+      } finally {
+        api.recordForecastSources(state,battle,source,serial);
+      }
       // A single effect can animate several cards or targets together. The next effect waits for it.
       if (source?.card||source?.heroic||source?.relic) {
         const first=battle.motionEvents?.find(event=>event.id>serial);

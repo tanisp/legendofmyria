@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.97';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.98';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.97';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.98';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -4864,7 +4864,7 @@ function updateTargetArrow(drag,event) {
   context.restore();
 }
 
-function clearCardForecast(drag) {
+function clearCardForecast(drag,{keepTriggers=false}={}) {
   const entries=drag.cardForecast??[];
   for (const {badge,anchor,pushPreview} of entries) {
     badge.remove();
@@ -4873,7 +4873,53 @@ function clearCardForecast(drag) {
     anchor.style.removeProperty('--forecast-color');
   }
   drag.cardForecast = [];
+  if (!keepTriggers) syncForecastTriggers(drag,[]);
   if (entries.length) repositionPlayedAbilities();
+}
+
+function positionForecastTriggers(view) {
+  for (const {source,node} of view?.forecastTriggers?.values()??[]) {
+    const box=source.getBoundingClientRect();
+    const strip=source.closest('.resource-cards')?.getBoundingClientRect();
+    const visible=box.width&&box.height&&getComputedStyle(source).visibility==='visible'&&
+      (!strip||box.right>strip.left&&box.left<strip.right);
+    Object.assign(node.style,{left:box.left+box.width/2+'px',top:box.top+box.height/2+'px',
+      width:source.offsetWidth+'px',height:source.offsetHeight+'px',rotate:getComputedStyle(source).rotate,
+      visibility:visible?'visible':'hidden'});
+  }
+}
+
+function syncForecastTriggers(view,triggers) {
+  const shown=view.forecastTriggers??new Map();
+  const slots=new Set(triggers.map(trigger=>trigger.slot).filter(Boolean));
+  for (const [slot,entry] of shown) {
+    if (slots.has(slot)&&entry.source.isConnected) continue;
+    entry.node.remove();
+    shown.delete(slot);
+  }
+  for (const slot of slots) {
+    if (shown.has(slot)) continue;
+    const source=root.querySelector(`[data-motion-slot="${CSS.escape(slot)}"] .resource-inspect img`);
+    if (!source?.offsetWidth||!source.offsetHeight||getComputedStyle(source).visibility!=='visible') continue;
+    const node=document.createElement('div');
+    node.className='forecast-trigger-card';
+    node.setAttribute('aria-hidden','true');
+    const face=source.cloneNode(false);
+    face.removeAttribute('style');
+    face.alt='';
+    node.append(face);
+    document.body.append(node);
+    const scale=settings.hoverGrowth/100;
+    face.style.scale=scale;
+    if (settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const filter=getComputedStyle(face).filter;
+      animateMotion(face,[{scale:1,filter:source.classList.contains('card-glow-ready')?filter:'none'},
+        {scale,filter}],{duration:140,easing:'ease-out'});
+    }
+    shown.set(slot,{source,node});
+  }
+  view.forecastTriggers=shown;
+  positionForecastTriggers(view);
 }
 
 function renderCardForecast(drag, target) {
@@ -4906,7 +4952,8 @@ function showHoverEffectForecast(control) {
     const planning=combatPlanningState();
     const previews=card?card.targets.map(target=>forecastCard(planning,{...card,target})):
       activation?[forecastCard(planning,activation)]:[];
-    const {maxX,followUp,activations=[],options}=previews[0]??{};
+    const {maxX,followUp,source,activations=[],options}=previews[0]??{};
+    const triggers=[...new Map(previews.flatMap(preview=>preview.triggers??[]).map(trigger=>[trigger.slot,trigger])).values()];
     const changes=new Map();
     for (const preview of previews) {
       for (const change of preview.changes) {
@@ -4921,11 +4968,11 @@ function showHoverEffectForecast(control) {
       (relics[entry.id]?.activationPreview||heroes[entry.id]?.passive||'Gain Energy when activated.'):
       describeCard(entry)?.text;
     const detail=(options?.length?options.join(' or '):followUp)||(!changes.size&&!hero?printedEffect:null);
-    const showHero=hero||detail||activations.length||!changes.size;
+    const showHero=hero||detail||activations.length||triggers.length||!changes.size;
     cardHoverForecast.zone=root.querySelector('[data-card-play-zone]');
     if (cardHoverForecast.zone) paintCardForecast(cardHoverForecast,{
       changes:[...(showHero?[hero??{id:caster,name:heroes[state.party[seat].id].name,tokens:[]}]:[]),
-        ...changes.values()],maxX,followUp:detail,activations
+        ...changes.values()],maxX,followUp:detail,source,activations,triggers
     });
   } catch {
     // The card can become unavailable while the pointer is over it.
@@ -4933,7 +4980,7 @@ function showHoverEffectForecast(control) {
 }
 
 function showEnemyChoiceForecast(piece) {
-  clearCardForecast(enemyChoicePreview);
+  clearCardForecast(enemyChoicePreview,{keepTriggers:Boolean(piece||selectedCard!==null)});
   if (!piece||panel||activeDrag||cardSpotlightOpen()) return;
   const control=piece.querySelector('[data-act="target"],[data-act="effect"]');
   if (!control) return;
@@ -5013,29 +5060,39 @@ function forecastToken({id,amount,minAmount,chance,additional},gain=false) {
 }
 
 function paintCardForecast(view,forecast,{target,stack=false,initial=false,color}={}) {
-  clearCardForecast(view);
+  clearCardForecast(view,{keepTriggers:true});
   const anchors = new Map([...view.zone.querySelectorAll('[data-event-anchor]')].map(piece=>[piece.dataset.eventAnchor,piece]));
   const primary = anchors.get(target);
-  const {followUp,source,activations=[]}=forecast;
+  const {followUp,source,activations=[],triggers=[]}=forecast;
+  syncForecastTriggers(view,[...triggers,...activations]);
   const changes=[...forecast.changes];
+  if (!primary&&!changes.some(change=>anchors.has(change.id))&&(triggers.length||activations.length)&&view.card) {
+    const hero=view.card.hero;
+    changes.push({id:'hero:'+hero,name:heroes[state.party[hero].id].name,tokens:[]});
+  }
   if (!primary&&!changes.some(change=>anchors.has(change.id))) return false;
   if (primary && !changes.some(change=>change.id===target)) {
     const name = target==='target:location' ? locations[state.node.location].name : primary.dataset.pingName;
     changes.unshift({id:target,name,target:true,tokens:[]});
   }
+  const attributed=new Set(changes.flatMap(change=>Object.values(change.sources??{}).flat()));
+  const otherTriggers=[...new Set(triggers.map(trigger=>trigger.name))].filter(name=>!attributed.has(name)&&name!==source);
   for (const [index,change] of changes.entries()) {
     const {id,name,damage,chance,healing,tokens,gainOptions,energy,defeated,mayDefeat,defeatChance,transformed,transformChance,push,pushMoves=[]}=change;
     const anchor = anchors.get(id);
     if (!anchor) continue;
+    const attribution=effect=>change.sources?.[effect]?.length?
+      ` <small>· ${change.sources[effect].map(escape).join(', ')}</small>`:'';
     const effects = [
-      damage!==undefined?`${damageRange(change)} damage${chance<1?` (${hitPercent(chance)})`:''}`:'',healing?`+${healing} HP`:'',
-      energy?`Gain ${energy} Energy`:'',
-      push?`Push up to ${push}`:'',
+      damage!==undefined?`${damageRange(change)} damage${chance<1?` (${hitPercent(chance)})`:''}${attribution('damage')}`:'',
+      healing?`+${healing} HP${attribution('healing')}`:'',
+      energy?`Gain ${energy} Energy${attribution('energy')}`:'',
+      push?`Push up to ${push}${attribution('push')}`:'',
       ...pushMoves.map(({to,possible})=>`${possible?'Push option':'Push'} to ${ranges[Math.floor(to/2)]}${id==='target:location'?'':` slot ${to%2+1}`}`),
       gainOptions?`Gain ${gainOptions.map(token=>forecastToken(token,true)).join(' or ')}`:'',
       ...tokens.map(token=>{
         const gain=id.startsWith('hero:')&&token.amount>0&&(token.minAmount??0)>=0;
-        return (gain?'Gain ':'')+forecastToken(token,gain);
+        return (gain?'Gain ':'')+forecastToken(token,gain)+attribution(token.id);
       }),
       defeated?'Defeated':mayDefeat?(defeatChance===undefined?
         (forecast.maxX?'Defeat depends on Energy':'May defeat'):`Defeated (${hitPercent(defeatChance)})`):'',
@@ -5051,6 +5108,7 @@ function paintCardForecast(view,forecast,{target,stack=false,initial=false,color
     badge.innerHTML = (initial?'<small>On play</small>':'')+`<strong>${escape(name)}</strong>`
       + (effects.length?`<div class="forecast-effects">${effects.map(effect=>`<span>${effect}</span>`).join('')}</div>`:'')
       + (detail?`<small>${source?escape(source)+' · ':''}${escape(detail)}</small>`:effects.length?'':'<small>No immediate change</small>')
+      + (index===0&&otherTriggers.length?`<small>Triggers ${otherTriggers.map(escape).join(', ')}</small>`:'')
       + (index===0 && activations.length?`<small>Energy activations</small>${activations.map(relic=>
         `<small class="forecast-relic"><b>${escape(relic.name)}</b> · ${escape(relic.description??'Resolve its effect.')}</small>`).join('')}`:'');
     root.append(badge);
@@ -6269,10 +6327,14 @@ window.addEventListener('resize',()=>{
   placeCardForecasts(stackPreview.cardForecast);
   placeCardForecasts(enemyChoicePreview.cardForecast);
   placeCardForecasts(cardHoverForecast.cardForecast);
+  for (const view of [stackPreview,enemyChoicePreview,cardHoverForecast,activeDrag]) positionForecastTriggers(view);
   positionErrorToast();
   positionThreatDetail();
 });
 root.addEventListener('scroll',event=>{
+  if (event.target.matches?.('.resource-cards,.combat-cards')) {
+    for (const view of [stackPreview,enemyChoicePreview,cardHoverForecast,activeDrag]) positionForecastTriggers(view);
+  }
   if (!event.target.matches?.('.tabletop-scroll')) return;
   positionSharedEffect();
   placeCardForecasts(stackPreview.cardForecast);
@@ -7131,7 +7193,7 @@ root.addEventListener('pointermove',event=>{
     updateTargetArrow(drag,event);
     if (drag.targeted && drag.hover!==previous) {
       if (drag.hover) renderCardForecast(drag,drag.hover.dataset.cardTarget);
-      else clearCardForecast(drag);
+      else clearCardForecast(drag,{keepTriggers:true});
     }
   }
   if (drag.hero!==null&&state.phase==='combat'&&drag.hover!==previous) {

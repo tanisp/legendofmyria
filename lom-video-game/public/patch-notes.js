@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.98', kind:'minor', tags:['visual','ux'], notes:[
+    'Effect previews name the cards and Energy that trigger, and those cards grow and glow while targeting.'
+  ]},
   {version:'Beta v23.97', kind:'minor', tags:['bugfix','visual'], notes:[
     'Enemies advance between doubled card plays, even when the copy defeats an enemy that just moved.'
   ]},

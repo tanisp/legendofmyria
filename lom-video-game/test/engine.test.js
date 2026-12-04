@@ -2975,6 +2975,24 @@ test('Arcane Brilliance checks each attack against the Stealth that remains',()=
   }
 });
 
+test('card forecasts name a triggered Stance and tie its damage to the affected enemy',()=>{
+  const run=encounterFixture('thetwins','BGL2');
+  const actor=run.combat.heroes[0];
+  const stance={id:'ADa2',key:run.nextKey++};
+  actor.played=[stance];
+  actor.energy=[];
+  actor.floating=10;
+  actor.hand=[{id:'SH17',key:run.nextKey++}];
+  const [target,inactive]=run.combat.enemies;
+  Object.assign(target,{tokens:{},hp:20});
+  Object.assign(inactive,{dead:true,hp:0});
+  const preview=forecastCard(run,{type:'play',hero:0,key:actor.hand[0].key,target:target.id});
+  assert.deepEqual(preview.triggers,[{name:'Stance of Fury II',slot:`played:0:${stance.key}`}]);
+  const change=preview.changes.find(change=>change.id===`target:${target.id}`);
+  assert.deepEqual(change.sources,{damage:['Stance of Fury II']});
+  assert.ok(change.damage>0);
+});
+
 test('Arcane Brilliance asks for a new enemy after the original target dies',()=>{
   for (const location of ['BGL2','MAL2']) {
     const run=encounterFixture('thetwins',location);

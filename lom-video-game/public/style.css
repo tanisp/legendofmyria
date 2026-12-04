@@ -1365,6 +1365,13 @@ body:has(.combat-viewport) { overflow:hidden; }
   box-shadow:0 3px 14px #000a; font-size:clamp(.68rem,1.6vw,.86rem); line-height:1.2;
 }
 .card-forecast small { font-size:.9em; color:var(--accent-light); }
+.forecast-trigger-card {
+  position:fixed; translate:-50% -50%; z-index:48; pointer-events:none;
+}
+.forecast-trigger-card img {
+  display:block; width:100%; height:100%; border-radius:var(--card-radius);
+  filter:drop-shadow(0 0 3px #ffc94d) drop-shadow(0 0 8px #ffbe4788);
+}
 .forecast-effects { display:flex; flex-wrap:wrap; gap:.15rem .4rem; align-items:center; }
 .forecast-token { display:inline-flex; gap:.15rem; align-items:center; white-space:nowrap; }
 .forecast-token img { width:1em; height:1em; object-fit:contain; }

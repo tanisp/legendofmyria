@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.93';
+import { createEffects } from './effect-runtime.js?v=v23.98';
 import { createEnemyRules } from './enemy-rules.js?v=v23.68';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1645,7 +1645,8 @@ function activate(state,index,source,automatic=false,prepaid=false,priorEnergy) 
   // Automatic payment must use the Energy branch of an either/or relic.
   if (relic?.activate&&(!relic.activationAlternative||chooseEnergy)) {
     const forecast=forecasts.get(state);
-    if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview});
+    if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview,
+      ...(source.key===undefined?{}:{slot:`energy:${index}:${source.key}`})});
     if (!forecast||forecast.planChoices) {
       const context={hero:index,relic:source.id,energyKey:source.key,activated:true};
       const steps=relic.range===undefined?relic.activate:[['choose-target',relic.range,relic.activate]];
@@ -1885,6 +1886,7 @@ function previewPush(state,target,count,source) {
 const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
   finishIfNeeded,pushEnemy,canPushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
   commitPlay,landPlayedCard,landPlayedCards,effectChoiceCard,arcaneBrilliance,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
+  recordForecastSources,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});
 
 function openMap(state) {
@@ -2016,6 +2018,37 @@ export function matchEffectChoice(prompt,{signature,command}) {
   return multi?{...command,options}:{...command,option:options[0]};
 }
 
+function recordForecastSources(state,battle,context,serial) {
+  const forecast=forecasts.get(state);
+  if (!forecast||serial===battle.motionSerial) return;
+  const actor=battle.heroes[context?.hero];
+  const energy=context?.relic||context?.heroic;
+  const key=energy?context.energyKey??actor?.energy.find(item=>item.id===energy)?.key:context?.choiceCardKey??context?.key;
+  const slot=key===undefined?null:`${energy?'energy':'played'}:${context.hero}:${key}`;
+  let trigger=forecast.triggers.get(slot)??forecast.activations.find(entry=>entry.slot===slot);
+  const mark=(anchor,effect)=>{
+    if (!anchor||!trigger||!effect) return;
+    const effects=forecast.sources.get(anchor)??new Map();
+    const names=effects.get(effect)??new Set();
+    names.add(trigger.name);
+    effects.set(effect,names);
+    forecast.sources.set(anchor,effects);
+  };
+  for (const event of battle.motionEvents.filter(event=>event.id>serial)) {
+    const {mode,from,to,art:[item]}=event;
+    if (mode==='card-trigger'&&item?.name) {
+      if (from===forecast.originalSlot) continue;
+      trigger={slot:from,name:energy&&from===slot?effectSource(context)??item.name:item.name};
+      forecast.triggers.set(from,trigger);
+    } else if (mode==='hp') mark(from,item.hp>item.previous?'healing':'damage');
+    else if (mode==='sword-attack') for (const anchor of item.anchors) mark(anchor,'damage');
+    else if (mode==='gain') mark(to,item.name);
+    else if (mode==='spend') mark(from,item.name);
+    else if (mode==='push-move') for (const anchor of item.anchors) mark(anchor,'push');
+    else if (mode==='energy-gain') mark(to?.replace('energy-meter:','hero:'),'energy');
+  }
+}
+
 export function forecastCard(state, command, answers=[], payment, planChoices=false) {
   const outcomes=[];
   const gainChoices=new Map();
@@ -2028,7 +2061,8 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   function simulate(icons,weight,x,gainOption) {
     const simulated=structuredClone(withoutReplay(state));
     const forecast={icons,planChoices,checkIndex:0,damage:new Map(),overkill:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),
-      possiblePushes:new Map(),activations:[]};
+      possiblePushes:new Map(),activations:[],triggers:new Map(),sources:new Map(),
+      originalSlot:entry?`played:${command.hero}:${entry.key}`:null};
     forecasts.set(simulated,forecast);
     restoreBattleState(simulated);
     const battle=simulated.combat;
@@ -2174,8 +2208,15 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     const defeatChance=mayDefeat?oneChance(oddsByCost(result=>result.defeated)):undefined;
     const transformed=results.find(result=>result.transformed)?.transformed;
     const transformChance=transformed?oneChance(oddsByCost(result=>result.transformed===transformed)):undefined;
+    const sources={};
+    for (const {forecast} of outcomes) {
+      for (const [effect,names] of forecast.sources.get(id)??[]) {
+        sources[effect]=[...new Set([...(sources[effect]??[]),...names])];
+      }
+    }
     if (damage!==undefined||healing||energy||tokens.length||gainOptions||defeated||mayDefeat||transformed||push||pushMoves.length) {
       changes.push({id,name,damage,minDamage,chance,healing,tokens,defeated,mayDefeat,target,transformed,push,
+        ...(Object.keys(sources).length?{sources}:{}),
         ...(defeatChance===undefined?{}:{defeatChance}),...(transformChance===undefined||transformChance===1?{}:{transformChance}),
         ...(pushMoves.length?{pushMoves}:{}),...(gainOptions?{gainOptions}:{}),...(energy?{energy}:{})});
     }
@@ -2198,8 +2239,9 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const options=!maxX&&!forecast.followUp&&prompt?.choices.length<=3&&
     prompt.choices.every(([,step,...rest])=>!rest.length&&['gain','heal','add-energy','draw'].includes(step?.[0]))
     ?prompt.choices.map(([label])=>label):undefined;
+  const triggers=[...new Map(outcomes.flatMap(({forecast})=>[...forecast.triggers])).values()];
   return {changes,check:outcomes.some(outcome=>outcome.forecast.icons.length),followUp,...(maxX?{maxX}:{}),
-    source:forecast.source??prompt?.source,activations:forecast.activations,preselectable,...(options?{options}:{})};
+    source:forecast.source??prompt?.source,activations:forecast.activations,triggers,preselectable,...(options?{options}:{})};
 }
 
 export function canReady(state, seat, command) {
