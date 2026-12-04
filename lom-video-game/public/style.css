@@ -771,11 +771,19 @@ dialog::backdrop { background:#080a10b3; }
 }
 .board-piece .rank-threat {
   width:max-content; height:auto; text-align:left; cursor:help;
-  position:absolute; left:50%; top:calc(100% + .15rem); translate:-50% 0; border-radius:5px;
+  position:absolute; left:50%; bottom:calc(100% + 3px); translate:-50% 0; border-radius:5px;
   border:1px solid color-mix(in srgb,var(--accent-light) 55%,transparent);
   background:color-mix(in srgb,var(--control) 76%,transparent); color:var(--ink); padding:.14rem .32rem;
   font-size:clamp(.55rem,.95cqw,.84rem); box-shadow:0 1px 4px #0006;
   z-index:2; max-width:100%; line-height:1.1; white-space:nowrap;
+  transition:opacity 120ms ease,visibility 0s;
+}
+.board-hero[data-threat-obscured] .rank-threat {
+  opacity:0; visibility:hidden; pointer-events:none; transition-delay:0s,120ms;
+}
+.board-hero[data-threat-obscured] .rank-threat-detail { visibility:hidden; }
+@media (prefers-reduced-motion:reduce) {
+  .board-piece .rank-threat,.board-hero[data-threat-obscured] .rank-threat { transition:none; }
 }
 .board-hero:not(.board-threat) .rank-threat { border-color:var(--line); color:var(--muted); }
 .board-hero .rank-threat:is(:hover,:focus-visible) { background:var(--control-hover); color:var(--accent-light); }

@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.86', kind:'minor', tags:['visual','ux'], notes:[
+    'The damage tracker sits above each hero and fades while a badge is showing. Resolving cards stack directly below the hero.'
+  ]},
   {version:'Beta v23.85', kind:'minor', tags:['bugfix','visual'], notes:[
     'Dragged combat choices keep their position while other actions resolve.',
     'Card previews show guaranteed token gains separately from extra gains that depend on the outcome or a follow-up choice.',
