@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.16', kind:'minor', tags:['visual'], notes:[
+    'Rewards cards keep their artwork brightness on hover and in the enlarged preview.'
+  ]},
   {version:'Beta v23.15', kind:'minor', tags:['visual'], notes:[
     'Healing surrounds the character with green light and shows the actual HP restored above their card.'
   ]},

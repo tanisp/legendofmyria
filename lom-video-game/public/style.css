@@ -765,9 +765,9 @@ dialog::backdrop { background:#080a10b3; }
 .pair-0 .pair-ability, .pair-1 .pair-virtue { bottom:0; }
 .pair-virtue { height:37%; }
 .pair-ability { height:50%; }
-.board-reward:is(:hover,:focus-visible,[data-reward-preview]) img { filter:brightness(1.16) drop-shadow(0 0 3px var(--pair-color)); outline:2px solid var(--pair-color); outline-offset:-2px; }
+.board-reward:is(:hover,:focus-visible,[data-reward-preview]) img { filter:drop-shadow(0 0 3px var(--pair-color)); outline:2px solid var(--pair-color); outline-offset:-2px; }
 .board-reward.pair-claimed img { box-shadow:0 0 0 4px var(--pair-color); }
-.add-card:hover img { filter:brightness(1.16) drop-shadow(0 0 3px var(--accent-light)); }
+.add-card:hover img { filter:drop-shadow(0 0 3px var(--accent-light)); }
 .pair-owner {
   position:absolute; left:50%; top:43.5%; translate:-50% -50%; z-index:1;
   padding:1px clamp(1px,3cqw,4px); border-radius:3px; color:var(--coal); background:var(--pair-color);
@@ -1561,7 +1561,7 @@ html.no-motion .shared-cursor { transition:none; }
   background:linear-gradient(90deg,transparent,#fcf4df 20% 80%,transparent);
   box-shadow:0 0 8px #ffe4a5;
 }
-.reward-deck-choosing .art-button:not(.virtue-choice):not(:hover):not(:focus-visible) img { opacity:.56; }
+.reward-deck-choosing .art-button:not(.virtue-choice) img { opacity:.56; }
 .btn.virtue-choice img { outline:3px solid var(--accent); outline-offset:-3px; }
 .btn.virtue-choice:is(:hover,:focus-visible) img { outline:3px solid var(--accent-light); outline-offset:-3px; }
 .reward-add-cards { display:grid; flex:0 0 min(54%,335px,24vw); min-height:0; width:min(100%,1370px); align-self:center; gap:.3rem;

@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.15';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.16';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -4370,6 +4370,7 @@ function showHoverCard(card,control,{magnification,draft,minimumWidth,showHelp,d
       card.style.filter=getComputedStyle(card).filter;
       face.setAttribute('data-reward-highlight','');
     }
+    if (card.closest('.reward-deck-choosing')) card.style.opacity=getComputedStyle(card).opacity;
     card.replaceWith(placeholder);
     if (hoverCard===card) hoverCard=placeholder;
     artwork.append(card);
