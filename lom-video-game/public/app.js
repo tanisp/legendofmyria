@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.4';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.20';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playResultTransition, playCombatVictory, pendingIntentions, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation } from './combat-motion.js?v=v23.21';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.20';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.21';
 import { cardHoverHelp } from './card-hover-help.js?v=v22.9';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.7';
 import { abilitiesOnActivate } from './effects-2027.js?v=v22.5';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.19';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, saveVersion } from './engine.js?v=v23.21';
 
 const root = document.querySelector('#app');
 const {developerTools,offlineDownload=false}=access;
@@ -222,6 +222,7 @@ let redStripHold=null;
 let combatLayoutHold=null;
 const heldBoardTokens=new Map();
 const heldCurseCards=new Map();
+const discardTransfers=new Map();
 
 function displayedHero() {
   const battle=state?.combat;
@@ -312,15 +313,41 @@ function refreshCurseCounts(pile) {
     deck.querySelector('strong').textContent=count;
     deck.setAttribute('aria-label',`Curse Deck · ${count} cards`);
   }
+  refreshCombatPile(pile);
+}
+
+function shownDiscardCount(pile,count) {
+  const pending=discardTransfers.get(pile);
+  return pending?Math.max(0,count-pending.moves.reduce((sum,entry)=>sum+entry.delta,0)):count;
+}
+
+function stageDiscardTransfer(pile,delta,delay,card,startingEntries) {
+  const pending=discardTransfers.get(pile)??{moves:[],entries:startingEntries?.slice()};
+  const entry={delta,timer:setTimeout(()=>{
+    if (discardTransfers.get(pile)!==pending) return;
+    pending.moves.splice(pending.moves.indexOf(entry),1);
+    if (delta<0) pending.entries?.splice(0,-delta);
+    else if (card?.id) pending.entries?.push({id:card.id,key:card.key});
+    if (!pending.moves.length) discardTransfers.delete(pile);
+    refreshCombatPile(pile);
+  },motionTime(delay))};
+  pending.moves.push(entry);
+  discardTransfers.set(pile,pending);
+  refreshCombatPile(pile);
+}
+
+function refreshCombatPile(pile) {
   const trigger=root.querySelector(`[data-act="view-pile"][data-val="${CSS.escape(pile)}"]`);
   if (!trigger) return;
   const [zone,seat]=pile.split(':');
   const entries=state.combat?.heroes[Number(seat)]?.[zone];
-  const count=entries?visiblePileCards(entries).length:
+  const current=entries?visiblePileCards(entries).length:
     (online.room?.teammateViews?.[seat]?.piles?.[zone]??0)-[...heldCurseCards.values()].filter(held=>held.pile===pile).length;
+  const count=shownDiscardCount(pile,current);
   const label=combatPiles[zone]?.label;
   if (!label) return;
   trigger.toggleAttribute('data-preview-empty',count<=0);
+  trigger.disabled=count<=0||spectating();
   trigger.setAttribute('aria-label',count>0?`${label} · ${count}`:`${label} · Empty`);
   trigger.querySelector('.pile-label').textContent=count>0?`${label} · ${count}`:label;
   trigger.querySelector('.pile-count-mobile')?.remove();
@@ -350,6 +377,7 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
     entry.timer=afterPlayback(()=>{
       if (heldCurseCards.get(curse)!==entry) return;
       heldCurseCards.delete(curse);
+      discardTransfers.get(pile)?.entries?.push({id:'curse',key:curse});
       refreshCurseCounts(pile);
     });
     refreshCurseCounts(pile);
@@ -425,6 +453,8 @@ function stopRunCombatMotion() {
   for (const {timer} of heldCurseCards.values()) clearTimeout(timer);
   heldBoardTokens.clear();
   heldCurseCards.clear();
+  for (const {moves} of discardTransfers.values()) for (const {timer} of moves) clearTimeout(timer);
+  discardTransfers.clear();
   stopCombatMotion();
 }
 
@@ -1552,7 +1582,17 @@ function presentEvents(previous, reset=false) {
       const changed=state.party.flatMap((hero,index)=>heroSlot(state.party,hero)===heroSlot(previous.party,previous.party[index])?[]:[`hero:${index}`]);
       const oldSlots=new Map(before.enemies.map(foe=>[foe.id,foe.slot]));
       const shifted=new Set(unseen.filter(event=>event.mode==='summon-shift').flatMap(event=>event.art[0].anchors));
-      for (const foe of after.enemies) if (foe.hp!==0&&oldSlots.has(foe.id)&&oldSlots.get(foe.id)!==foe.slot&&!shifted.has('target:'+foe.id)) changed.push('target:'+foe.id);
+      const advancing=after.enemies.filter(foe=>foe.hp!==0&&oldSlots.has(foe.id)&&oldSlots.get(foe.id)!==foe.slot&&!shifted.has('target:'+foe.id))
+        .map(foe=>'target:'+foe.id);
+      let deathIndex=unseen.findIndex(event=>event.mode==='death'&&event.from.startsWith('target:enemy-'));
+      if (advancing.length&&deathIndex>=0) {
+        for (let i=deathIndex+1;i<unseen.length;i++) {
+          const event=unseen[i];
+          if (event.sequential||['enemy-step','turn-banner','summon-shift'].includes(event.mode)) break;
+          if (event.mode==='death'&&event.from.startsWith('target:enemy-')) deathIndex=i;
+        }
+        unseen.splice(deathIndex+1,0,{mode:'death-advance',from:null,to:null,art:[{anchors:advancing}]});
+      } else changed.push(...advancing);
       if (after.location.hp!==0&&before.location.slot!==after.location.slot) changed.push('target:location');
       unseen.push(...changed.map(anchor=>({mode:'relocate',from:anchor,to:anchor,art:[]})));
     }
@@ -1567,7 +1607,8 @@ function presentEvents(previous, reset=false) {
           anchors.set(from,hiddenEnergyAnchors.get(from));
         }
       }
-      pendingCombatMotion={events:unseen,before:anchors,previousTurn};
+      const previousDiscards=sameBoard?before.heroes.map(hero=>hero.discard):[];
+      pendingCombatMotion={events:unseen,before:anchors,previousTurn,previousDiscards};
     }
   }
   if (pendingBattleResult) return;
@@ -2418,7 +2459,8 @@ function battlefield() {
           </div>
             ${[...Object.entries(combatPiles),['played',{label:'In-Play'}]].map(([id,pile])=>{
               const played=id==='played';
-              const size=played?actor.played.length:readOnly?teammate?.piles?.[id]??null:pileEntries(actor,id).length;
+              const current=played?actor.played.length:readOnly?teammate?.piles?.[id]??null:pileEntries(actor,id).length;
+              const size=shownDiscardCount(`${id}:${handIndex}`,current);
               const label=size>0?`${pile.label} · ${size}`:pile.label;
               return `<button type="button" class="btn pile-preview-trigger ${played?'in-play-preview-trigger':''}" data-act="${played?'in-play-preview':'view-pile'}"
               data-val="${id}:${handIndex}" data-party-hero="${handIndex}" data-preview-pile="${id}"
@@ -3264,7 +3306,7 @@ function render(options = {}) {
   const heldStrips=animateResources&&!redStripHold&&turningOver?holdCombatStrips():null;
   const layoutLayer=animateResources&&!turningOver&&!redStripHold&&!combatLayoutHold&&
     pendingEvents.some(({mode,from,art})=>art.length&&from?.split(':')[1]===String(displayedHero())&&
-      ['energy-gain','cleanup-hand','hand-to-pile'].includes(mode))?holdCombatStrips(true):null;
+      ['energy-gain','cleanup-hand','cleanup-played','hand-to-pile'].includes(mode))?holdCombatStrips(true):null;
   const oldLayout=layoutLayer?new Map([...root.querySelectorAll(combatLayoutSelector)].map(node=>
     [spentLayoutKey(node),node.getBoundingClientRect()])):null;
   let redDelay=0, energySlide=Infinity, energySlideDuration=0, handArrival=0;
@@ -3414,7 +3456,7 @@ function render(options = {}) {
   const battleDelay=entryIntro?.duration??introDelay;
   const revealAt=phaseIntro?.resuming?entryIntro?.revealAt??0:0;
   if (pendingCombatMotion) {
-    const {events,before}=pendingCombatMotion;
+    const {events,before,previousDiscards}=pendingCombatMotion;
     pendingCombatMotion=null;
     const playbackDelay=phaseIntro?.resuming?Math.max(battleDelay,revealAt+(menuNavigation?720:0)):
       pendingBattleIntro?battleDelay+520:0;
@@ -3428,6 +3470,7 @@ function render(options = {}) {
           energySlideDuration=duration;
         },
         onHandArrival:at=>{handArrival=Math.max(handArrival,at);},
+        onDiscardTransfer:(pile,delta,delay,card)=>stageDiscardTransfer(pile,delta,delay,card,previousDiscards?.[pile.split(':')[1]]),
         onIntentionArrival:refreshThreatBadges,flipPiece});
   } else {
     syncIntentionPresentation();
@@ -4761,7 +4804,7 @@ function openPartyPreview(member,pinned=false,focus=false) {
       ${pile?'':`<p class="sub">${escape(member.dataset.partyInfo)}</p>`}</div>
     ${pile?'':button('Close','close-party-preview',{css:'quiet'})}
   </div>
-  ${inPlayOnly?playedCards():pile?section('',sortedPileArt(pileEntries(actor,pile)).map(item=>card(item)),'This pile is empty.')
+  ${inPlayOnly?playedCards():pile?section('',sortedPileArt(discardTransfers.get(`${pile}:${index}`)?.entries??pileEntries(actor,pile)).map(item=>card(item)),'This pile is empty.')
     :actor?section('Hand',visibleCombatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
     +section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
       resourceOrder(actor.energy,source=>!source.ready,energyPriority).map(({entry:source,spent})=>card(energyArt(source.id,source.upgraded),spent)),'No Energy cards in play.')

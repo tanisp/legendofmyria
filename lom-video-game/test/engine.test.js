@@ -528,6 +528,25 @@ test('Quick Slash cues Energy first, then the completed attack, then its draw',(
   assert.equal(events[payment].art[0].after.floating,0);
 });
 
+test('a lethal status advances surviving enemies unless the Hallway prevents movement',()=>{
+  for (const location of ['BGL2','MAL2']) {
+    const initial=encounterFixture('thetwins',location);
+    const [dying,survivor]=initial.combat.enemies;
+    dying.slot=0;
+    dying.hp=1;
+    dying.tokens={poison:1};
+    survivor.slot=3;
+    for (const foe of initial.combat.enemies) foe.intentions=[];
+    const serial=initial.combat.motionSerial;
+    const next=resolveChoices(dispatch(initial,{type:'end'}));
+    const events=next.combat.motionEvents.filter(event=>event.id>serial);
+    const damage=events.find(event=>event.mode==='hp'&&event.from==='target:'+dying.id);
+    assert.equal(damage.art[0].hp,0);
+    assert.ok(events.some(event=>event.mode==='death'&&event.from==='target:'+dying.id));
+    assert.equal(next.combat.enemies.find(foe=>foe.id===survivor.id).slot,location==='MAL2'?3:0);
+  }
+});
+
 test('a Blind miss cues the attacker once for the attack',()=>{
   const initial=encounterFixture('thetwins','BGL2');
   initial.party[0].rank=0;
@@ -2219,6 +2238,9 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   const cleanup=after(end).find(event=>event.mode==='cleanup-hand'&&event.from==='hand:0');
   assert.deepEqual(cleanup.art.map(card=>card.key),hand);
   assert.equal(cleanup.to,'discard:0');
+  const playedCleanup=after(end).find(event=>event.mode==='cleanup-played'&&event.from==='played:0');
+  assert.equal(playedCleanup.to,'discard:0');
+  assert.deepEqual(playedCleanup.art.map(card=>card.id),['strike']);
   assert.ok(cleanup.id<after(end).find(event=>event.mode==='turn-banner'&&event.art[0].team==='enemy').id);
   const strike=after(end).find(event=>event.mode==='attack'&&event.to==='rank:0');
   assert.equal(strike?.from,`intention:${state.combat.enemies[0].id}:0`);
@@ -2229,6 +2251,9 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   assert.ok(block&&hit&&strike.id<block.id&&block.id<hit.id);
   assert.ok(after(end).some(event=>event.mode==='card-trigger'&&event.from===`played:0:${scales.key}`));
   const nextHero=after(end).find(event=>event.mode==='turn-banner'&&event.art[0].team==='hero');
+  const turnDraw=after(end).filter(event=>event.id>nextHero.id&&event.mode==='deal'&&event.from==='draw:0');
+  assert.equal(turnDraw.length,5);
+  assert.ok(turnDraw.every(event=>event.cardCount===undefined));
   const tough=after(end).find(event=>event.mode==='hero-token-update'&&event.art[0].before.tough===1);
   assert.ok(tough&&tough.id>nextHero.id);
   assert.ok(after(end).some(event=>event.mode==='return-intention'&&event.to==='intention-deck'));
@@ -2304,6 +2329,7 @@ test('a Blind enemy spends attack tokens against an empty rank without drawing a
     const attack=events.find(event=>event.mode==='attack'&&event.to===`rank:${rank}`);
     const consumed=events.find(event=>event.mode==='battle-token-update'&&event.from===`target:${foe.id}`);
     assert.ok(attack&&consumed&&consumed.id>attack.id);
+    assert.equal(Boolean(attack.art[0].empty),!occupied);
     assert.deepEqual(consumed.art[0].after,{blind:0,strength:0});
   }
 });

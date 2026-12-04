@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.9';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v22.5';
-import { createEffects } from './effect-runtime.js?v=v23.19';
+import { createEffects } from './effect-runtime.js?v=v23.21';
 import { createEnemyRules } from './enemy-rules.js?v=v23.19';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -720,16 +720,19 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0)
 }
 function resolveDeaths(state) {
   const battle=state.combat;
+  let defeated=false;
   for(let count=0;count<40;count++){
     const dead=battle.enemies.find(foe=>foe.hp===0&&!foe.dead);
     if(!dead)break;
     dead.dead=true;
+    defeated=true;
     combatMotion(state,'death','target:'+dead.id,null,[enemyArt(dead.kind)]);
     recordEnemy(state,dead.kind,'defeated');
     note(state,`${enemies[dead.kind].name} was defeated.`);
     visual(state, `${enemies[dead.kind].name} defeated`, [enemyArt(dead.kind)]);
     enemyRules.onDeath(state,dead);
   }
+  if (defeated) compact(state);
 }
 function finishIfNeeded(state) {
   const exhausted = state.party.every(hero=>hero.hp<=0);
@@ -811,7 +814,7 @@ function curseHero(state,index,zone='discard',count=1,deferred) {
 function curse(state,zone='discard',count=1) {
   state.party.forEach((_,index)=>curseHero(state,index,zone,count));
 }
-function draw(state,index,count) {
+function draw(state,index,count,showBadge=true) {
   const actor=state.combat.heroes[index], keys=[], drawn=[];
   if (count>0 && (actor.draw?.length || actor.discard?.length || actor.infiniteDraw || !actor.draw)) {
     stopForecast(state,`Draw up to ${count} ${count===1?'card':'cards'}`);
@@ -819,7 +822,7 @@ function draw(state,index,count) {
   for(let i=0;i<count;i++){
     if(!actor.draw.length&&actor.discard.length){
       const discard=actor.discard.splice(0);
-      combatMotion(state,'stack','discard:'+index,'draw:'+index,discard.slice(0,3).map(entry=>abilityArt(entry.id)),index);
+      combatMotion(state,'stack','discard:'+index,'draw:'+index,discard.slice(0,3).map(entry=>abilityArt(entry.id)),index,discard.length);
       actor.draw=shuffle(state,discard);
       combatMotion(state,'shuffle','draw:'+index,'draw:'+index);
 
@@ -843,7 +846,7 @@ function draw(state,index,count) {
     }
   }
   if (drawn.length) {
-    state.combat.motionEvents.at(-1).cardCount=drawn.length;
+    if (showBadge) state.combat.motionEvents.at(-1).cardCount=drawn.length;
     recordActionValue(state,'Draw',drawn.length,index);
     visual(state, `${heroes[state.party[index].id].name} drew ${drawn.length === 1 ? 'a card' : drawn.length+' cards'}`, drawn,'action','hero:'+index);
   }
@@ -937,7 +940,7 @@ function nextRound(state) {
   for(const [index,hero] of state.party.entries()){
     const legendary=hero.modifiers.includes('legendary');
     const energy=legendary&&hero.hp===0 ? ['choose-energy-loss'] : ['play-energy',battle.round===1&&!legendary?2:1];
-    effects.start(state,{hero:index,...(energy[0]==='choose-energy-loss'?{effectName:'Legendary · Energy'}:{})},[energy,['draw',5]]);
+    effects.start(state,{hero:index,...(energy[0]==='choose-energy-loss'?{effectName:'Legendary · Energy'}:{})},[energy,['draw',5,null,false]]);
   }
   effects.start(state,{hero:0},[['hero-turn-start']]);
 }
@@ -1163,7 +1166,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const miss=`${from} attacked an empty rank and missed.`;
     note(state,miss);
     visual(state,miss,attackArt,'action',undefined,attackArt);
-    if (impact) combatMotion(state,'attack',impact.id,impact.rank,[intention]);
+    if (impact) combatMotion(state,'attack',impact.id,impact.rank,[{...intention,empty:true}]);
     showConsumed(heroMotionAnchor(state,attacker),attackerTokens,attacker);
     if (!attacker.kind&&attacker.id!=='location') recordActionValue(state,'Attack',0,flags.statsSource?.seat);
     return [];
@@ -1401,7 +1404,7 @@ function completeHeroTurn(state) {
     if(phantasm)damage(state,state.party[index],actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
     const hand=actor.hand.splice(0);
     if (hand.length) combatMotion(state,'cleanup-hand','hand:'+index,'discard:'+index,
-      hand.map(entry=>({...abilityArt(entry.id),key:entry.key})),index,hand.length);
+      hand.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),index,hand.length);
     actor.discard.push(...hand);
     const removed={discard:[],loss:[]};
     actor.played=actor.played.filter(entry=>{
@@ -1409,12 +1412,12 @@ function completeHeroTurn(state) {
       if(type==='Enhancement'||type==='Sustain'&&!entry.done)return true;
       const zone=trait==='Loss'||entry.forceLoss?'loss':'discard';
       actor[zone].push(entry);
-      removed[zone].push(abilityArt(entry.id));
+      removed[zone].push({...abilityArt(entry.id),id:entry.id,key:entry.key});
       return false;
     });
     for (const [zone,items] of Object.entries(removed)) {
-      if (items.length) combatMotion(state,'stack','played:'+index,zone+':'+index,
-        items.slice(0,3),null,items.length);
+      if (items.length) combatMotion(state,zone==='discard'?'cleanup-played':'stack','played:'+index,zone+':'+index,
+        zone==='discard'?items:items.slice(0,3),null,items.length);
     }
     if (hand.length+removed.discard.length) recordActionValue(state,'Cleanup Discard',hand.length+removed.discard.length,index);
     if (removed.loss.length) recordActionValue(state,'Cleanup Loss',removed.loss.length,index);

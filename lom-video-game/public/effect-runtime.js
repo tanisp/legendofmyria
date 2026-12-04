@@ -206,8 +206,10 @@ export function createEffects(api) {
         if (foe===target) return false;
         if (target.id==='location') return sharesLocationRank(foe,target);
         if (foe.id==='location') return sharesLocationRank(target,foe);
-        return foe.slot===target.slot+(enemies[target.kind]?.large?2:1)||
-          target.slot===foe.slot+(enemies[foe.kind]?.large?2:1);
+        const targetEnd=target.slot+(enemies[target.kind]?.large?2:1);
+        const foeEnd=foe.slot+(enemies[foe.kind]?.large?2:1);
+        return foe.slot===targetEnd||target.slot===foeEnd||
+          (target.hp===0&&foe.slot<targetEnd&&target.slot<foeEnd);
       }).sort((left,right)=>targetPriority(left)-targetPriority(right));
     }
     if (Array.isArray(scope)&&scope[0]==='consecutive') {
@@ -291,7 +293,7 @@ export function createEffects(api) {
     const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count);
     const handAction=zone=>zone==='loss'?'Lose Ability':zone==='top'?'Topdeck':'Discard';
     const moveHand=(zone,entries)=>combatMotion(state,zone==='loss'||zone==='discard'?'hand-to-pile':'move',
-      'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),key:entry.key})),context.hero,entries.length);
+      'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),context.hero,entries.length);
     const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
     const prompt=(label,choices,source)=>option(state,id,label,choices,source);
     const chooseTarget=(label,choices,source)=>{
@@ -394,7 +396,7 @@ export function createEffects(api) {
       }
       case 'draw': {
         const recipientIndices=friendlyScope(state,context,b);
-        for(const who of recipientIndices) context.drawn=draw(state,who,val(a));
+        for(const who of recipientIndices) context.drawn=draw(state,who,val(a),c!==false);
         break;
       }
       case 'heal': {

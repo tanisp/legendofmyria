@@ -16,6 +16,16 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.21', kind:'minor', tags:['visual','bugfix'], notes:[
+    'Lethal hits show 0 HP at impact, then the enemy and its Intentions fade together.',
+    'Surviving enemies advance after the death animation and before the next effect.',
+    'Cleanup cards fly straight to Discard and update its count on arrival. Cleanup and the standard five-card draw skip their badges.',
+    'HP counts up or down as the healing or damage badge appears.',
+    'Blind centers the slashed purple eye and briefly tints the character purple.',
+    'Simultaneous badges stay centered together above the character.',
+    'Curses fly straight to their pile. The pile flashes purple as the Curse badge and hero reaction play.',
+    'Intentions fade in place when their target rank is empty.'
+  ]},
   {version:'Beta v23.20', kind:'minor', tags:['visual'], notes:[
     'Gaining Keen shows a glinting sword centered on the character and a gold glow.',
     'The Energy tracker flashes as the card creates Energy.'
