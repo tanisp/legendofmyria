@@ -228,12 +228,14 @@ function ensureCombatLayer() {
 function positionPlayedAbility(stage) {
   const box=document.querySelector(`[data-event-anchor="${CSS.escape(stage.anchor)}"]`)?.getBoundingClientRect();
   if (!box?.width||!box.height) return false;
-  const width=box.width,height=width*7/5;
-  const left=Math.max(4,Math.min(box.left+stage.depth*width*.16,innerWidth-width-4));
+  stage.node.style.setProperty('--hero-tray-width',box.width+'px');
+  const width=parseFloat(getComputedStyle(stage.node).width)||box.width;
+  const height=width*7/5;
+  const left=Math.max(4,Math.min(box.left+(box.width-width)/2+stage.depth*width*.16,innerWidth-width-4));
   const top=Math.max(4,Math.min(box.bottom+4,innerHeight-height-12)+stage.depth*6);
   stage.box={left,top,width,height};
   Object.assign(stage.badge.style,{left:box.left+box.width/2+'px',top:Math.max(8,box.top-26-stage.depth*22)+'px'});
-  Object.assign(stage.node.style,{width:width+'px',height:height+'px',transform:`translate(${left}px,${top}px)`});
+  Object.assign(stage.node.style,{height:height+'px',transform:`translate(${left}px,${top}px)`});
   return true;
 }
 
@@ -246,11 +248,21 @@ function createPlayedAbility(anchor,item,path) {
   const badge=document.createElement('span');
   badge.className='motion-played-name';
   badge.textContent=item.name;
-  const stage={node,badge,anchor,depth,key:item.key,copy:item.copy};
-  if (!positionPlayedAbility(stage)) return null;
+  if (item.queued) badge.style.opacity=0;
+  const stage={node,badge,anchor,depth,key:item.key,copy:item.copy,queued:item.queued};
   ensureCombatLayer();
   layer.prepend(node);
+  if (!positionPlayedAbility(stage)) {
+    node.remove();
+    return null;
+  }
   layer.append(badge);
+  const origin=item.queuedFrom;
+  if (origin?.width&&origin.height) {
+    const {width,height}=stage.box;
+    animateMotion(node,[{transform:`translate(${origin.left}px,${origin.top}px) scale(${origin.width/width},${origin.height/height})`},
+      {transform:node.style.transform}],{duration:220,easing:'ease-out'});
+  }
   playedAbilityStages.set(item.key,stage);
   return stage;
 }
@@ -1280,7 +1292,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const preceding=[...playedAbilityStages.values()];
       const stage=playedAbilityStages.get(token.key)??createPlayedAbility(to,token,path);
       if (!stage) continue;
-      const stageDuration=220;
+      const stageDuration=stage.queued?0:220;
+      stage.queued=false;
       const nameDuration=200;
       const arriveAt=preceding.length&&!token.copy?Math.max(minimumDelay,0):delay;
       const card=before.get(from)??after.get(from);
@@ -1290,7 +1303,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const originHeight=card?.element?origin.height:height*.55;
       const x=origin.left+(origin.width-originWidth)/2;
       const y=origin.top+(origin.height-originHeight)/2;
-      animateBoard(stage.node,[
+      if (stageDuration) animateBoard(stage.node,[
         {transform:`translate(${x}px,${y}px) scale(${originWidth/width},${originHeight/height})`,opacity:0},
         {opacity:1,offset:.08},
         {transform:`translate(${left}px,${top}px)`,opacity:1}
@@ -1760,20 +1773,24 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     } else if (mode==='check') {
       const {verdict,results=[]}=art[0]??{};
       const flip=Boolean(art[0]?.image);
-      const draw=85, turn=flip?340:0, hold=1000, release=draw+turn+hold, duration=release+260;
+      const draw=flip?340:85, hold=1000, release=draw+hold, duration=release+260;
       const width=Math.min(230,innerWidth*.55,innerHeight*.48*5/7),height=width*7/5;
       const middle=[innerWidth*.5,innerHeight*.48];
       const shown=art[0]??cardBack;
       highlightPile(from,delay,delay+draw);
       highlightPile(to,delay+duration,delay+duration+pileGlowTail);
-      const scene=spotlightScene(delay,draw,release,duration);
+      const scene=spotlightScene(delay,Math.min(draw,140),release,duration);
       if (flip) {
-        const half=(draw+turn/2)/duration;
-        animate(cardBack,[frame(a,'scale(.32)',0,0),frame(middle,'rotateY(0deg)',1,draw/duration),
-          frame(middle,'rotateY(90deg)',1,half),frame(middle,'rotateY(90deg)',0,half),frame(middle,'rotateY(90deg)',0,1)],
+        const half=draw/2/duration;
+        const halfway=[(a[0]+middle[0])/2,(a[1]+middle[1])/2];
+        animate(cardBack,[frame(a,'rotateY(0deg) scale(.32)',1,0),
+          frame(halfway,'rotateY(90deg) scale(.66)',1,half),
+          frame(halfway,'rotateY(90deg) scale(.66)',0,half)],
           duration,delay,'check',width,null,height,'both',scene);
-        animate(shown,[frame(middle,'rotateY(-90deg)',0,0),frame(middle,'rotateY(-90deg)',0,half),
-          frame(middle,'rotateY(-90deg)',1,half),frame(middle,'rotateY(0deg)',1,(draw+turn)/duration),
+        animate(shown,[frame(halfway,'rotateY(-90deg) scale(.66)',0,0),
+          frame(halfway,'rotateY(-90deg) scale(.66)',0,half),
+          frame(halfway,'rotateY(-90deg) scale(.66)',1,half),
+          frame(middle,'rotateY(0deg)',1,draw/duration),
           frame(middle,'rotateY(0deg)',1,release/duration),frame(b,'scale(.25)',0,1)],
           duration,delay,'check',width,null,height,'both',scene);
       } else {
@@ -1788,7 +1805,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         scene.append(label);
         const transform=`${translate(point)} translate(-50%,${target?'-50%':'0'})`;
         const result=animateMotion(label,[{transform,opacity:1},{transform,opacity:1}],
-          {duration:hold,delay:delay+draw+turn});
+          {duration:hold,delay:delay+draw});
         result.finished.then(()=>label.remove(),()=>label.remove());
       };
       if (verdict) stamp(verdict,[middle[0],middle[1]+height/2+12]);

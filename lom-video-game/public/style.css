@@ -492,7 +492,6 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 .target-bar > span { flex: 1; }
 .target-bar .btn { min-height: 29px; padding: .24rem .43rem; }
 .hand { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: .45rem; }
-.btn.hand-card.unplayable { opacity: .67; }
 
 dialog { color:var(--ink); width:min(600px,calc(100% - 1.2rem)); max-height:85svh; border:1px solid var(--control-edge); border-radius:10px; background:var(--panel); padding:1.1rem; }
 dialog::backdrop { background:#080a10b3; }
@@ -1116,7 +1115,6 @@ body:has(.combat-viewport) { overflow:hidden; }
   width:clamp(clamp(var(--card-min-width),6vw,112px),min(70cqh,calc((100cqw + .35rem) / var(--strip-weight,1) - .35rem - 2px)),220px);
 }
 .battlefield .hand-card { grid-template-rows:minmax(0,1fr); min-height:0; }
-.btn.hand-card.unplayable { opacity:.85; }
 .combat-resources {
   position:relative; min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr);
   padding:.18rem .25rem; border-left:1px solid transparent;
@@ -1216,11 +1214,11 @@ body:has(.combat-viewport) { overflow:hidden; }
   .energy-area { min-width:23%; }
   .play-area { min-width:17%; }
   .energy-area:has(.combat-choice) { min-width:51%; }
-  .small-hand .energy-area .resource-cards:not(:has(.spent-stack)) {
+  .small-hand:not([data-focus-play]) .energy-area .resource-cards:not(:has(.spent-stack)) {
     display:grid; container-type:normal; align-content:start;
     grid-template-columns:repeat(auto-fill,minmax(min(100%,74px),1fr)); grid-auto-rows:minmax(99px,1fr);
   }
-  .small-hand .energy-area .resource-cards:not(:has(.spent-stack)) .resource-stack { width:100%; min-width:0; }
+  .small-hand:not([data-focus-play]) .energy-area .resource-cards:not(:has(.spent-stack)) .resource-stack { width:100%; min-width:0; }
   .combat-board-cell .board-intentions { gap:1px; }
   .board-intentions .intention-card small { font-size:clamp(.4rem,1.8cqw,.6rem); }
 
@@ -2066,8 +2064,9 @@ html.no-motion .shared-cursor { transition:none; }
   max-width:max(7px,calc(var(--token-column-width) * .6 - 4px));
   margin-inline-end:1px;
 }
+:root { --submenu-card-width:clamp(var(--card-min-width),10vw,134px); }
 .sized-card-gallery, #party-preview.sized-card-gallery {
-  --gallery-card:clamp(var(--card-min-width),10vw,134px);
+  --gallery-card:var(--submenu-card-width);
   --gallery-gap:.4rem;
   width:min(calc(100vw - 1rem),max(11rem,calc(var(--gallery-columns) * (var(--gallery-card) + var(--gallery-gap)) - var(--gallery-gap) + 1.75rem)));
   padding:.65rem;
@@ -2174,6 +2173,7 @@ img.motion-trigger-source { visibility:hidden; }
 .motion-play-destination { visibility:hidden; }
 .motion-played-ability {
   position:absolute; inset:0 auto auto 0; z-index:1; display:block; border-radius:var(--card-radius);
+  width:min(var(--submenu-card-width),var(--hero-tray-width));
   transform-origin:top left; object-fit:contain; filter:drop-shadow(0 4px 6px #000b);
 }
 .motion-played-name {
@@ -2780,7 +2780,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 
   .hero-tile img { height:clamp(38px,8.6dvh,100px); }
 
-  .sized-card-gallery, #party-preview.sized-card-gallery { --gallery-card:var(--desktop-small-card); }
+  :root { --submenu-card-width:var(--desktop-small-card); }
   .sized-card-gallery :is(.pile-gallery,.run-deck-cards),
   #party-preview.sized-card-gallery .party-preview-cards {
     grid-template-columns:repeat(auto-fill,var(--gallery-card));
@@ -3040,3 +3040,37 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .push-controls .push-direction { top:48%; translate:0 -50%; font-size:clamp(1.05rem,2vw,1.5rem); line-height:1; }
 .push-short { left:-.5rem; }
 .push-long { right:-.5rem; }
+
+.battlefield[data-focus-play] .hide-spent-btn {
+  color:#bce9ff; text-decoration:underline; text-decoration-thickness:2px;
+  text-decoration-color:#78cffb; text-underline-offset:.18em;
+}
+.combat-cards[data-focus-play]:has(> .energy-area:not([hidden])) > .hand {
+  flex:0 0 var(--focus-hand-width);
+}
+.combat-cards[data-focus-play]:has(> .energy-area:not([hidden])) > .play-area {
+  flex:0 0 var(--focus-play-width); min-width:0;
+}
+.combat-cards[data-focus-play] > .energy-area {
+  flex:1 1 0; order:1; min-width:0;
+}
+.combat-cards[data-focus-play] > .energy-area > .resource-cards {
+  display:flex; container-type:size;
+}
+
+@media (max-width:850px) and (orientation:portrait) {
+  .combat-cards[data-focus-play]:has(> .energy-area:not([hidden])):not(:has(> .play-area)) {
+    grid-template:"hand energy" minmax(0,1fr) / var(--focus-hand-width) minmax(0,1fr);
+  }
+  .combat-cards[data-focus-play]:has(> .energy-area:not([hidden])):has(> .play-area) {
+    grid-template:"hand hand" minmax(0,1fr) "play energy" minmax(0,1fr) / var(--focus-play-width) minmax(0,1fr);
+  }
+}
+@media (pointer:coarse), (max-width:700px) and (orientation:portrait) {
+  .battlefield[data-focus-play] .hand-info .hand-status {
+    display:flex; grid-column:1 / -1; grid-row:2;
+  }
+}
+
+/* The old resource strip can animate while the remaining hand stays playable. */
+.combat-layout-hidden.hand-play-through .hand { visibility:visible; }

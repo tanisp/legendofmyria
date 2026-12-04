@@ -16,6 +16,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.55', kind:'minor', tags:['ux','visual'], notes:[
+    'Focus Play fades cards in and out, gives the hand and playable In-Play cards first use of the tray, and shows Energy in the space left over.',
+    'The hand label shows separate indicators for Focus Play and Hide Spent. All-spent zones show their cards, and mixed zones show a sliver of the first spent card.',
+    'Cards resolving beneath a hero use submenu sizing capped at the width of the hero tray.',
+    'The hand stays playable during combat animations, and offline plays queue behind unresolved choices.',
+    'Cards blocked by Energy or rank stay fully opaque, and hit checks flip as they travel to the spotlight.'
+  ]},
   {version:'Beta v23.54', kind:'minor', tags:['ux','bugfix'], notes:[
     'Click or tap the Virtue on the Rewards board to select or deselect its pair.',
     'Restored the battlefield zoom control.'
