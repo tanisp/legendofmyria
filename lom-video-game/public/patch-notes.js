@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.90', kind:'minor', tags:['visual','ux'], notes:[
+    'Damage trackers remain visible while cards resolve during the Hero Turn.'
+  ]},
   {version:'Beta v23.89', kind:'minor', tags:['bugfix','visual'], notes:[
     'The Mana and Focus counts stay visible above the tracker icon and glow at 10.'
   ]},

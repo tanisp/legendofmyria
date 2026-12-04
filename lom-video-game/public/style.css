@@ -778,12 +778,12 @@ dialog::backdrop { background:#080a10b3; }
   z-index:2; max-width:100%; line-height:1.1; white-space:nowrap;
   transition:opacity 120ms ease,visibility 0s;
 }
-:is(.board-hero[data-threat-obscured],.battlefield[data-opponent-turn]) .rank-threat {
+.battlefield[data-opponent-turn] .rank-threat {
   opacity:0; visibility:hidden; pointer-events:none; transition-delay:0s,120ms;
 }
-:is(.board-hero[data-threat-obscured],.battlefield[data-opponent-turn]) .rank-threat-detail { visibility:hidden; }
+.battlefield[data-opponent-turn] .rank-threat-detail { visibility:hidden; }
 @media (prefers-reduced-motion:reduce) {
-  .board-piece .rank-threat,:is(.board-hero[data-threat-obscured],.battlefield[data-opponent-turn]) .rank-threat { transition:none; }
+  .board-piece .rank-threat,.battlefield[data-opponent-turn] .rank-threat { transition:none; }
 }
 .board-hero:not(.board-threat) .rank-threat { border-color:var(--line); color:var(--muted); }
 .board-hero .rank-threat:is(:hover,:focus-visible) { background:var(--control-hover); color:var(--accent-light); }
