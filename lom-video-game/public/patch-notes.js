@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.111', kind:'minor', tags:['ux'], notes:[
+    'The top bar stays visible while scrolling Stats & History, run recaps, and replays.'
+  ]},
   {version:'Beta v23.110', kind:'minor', tags:['visual'], notes:[
     'Stats & History, run recaps, and replays share one fixed background.'
   ]},

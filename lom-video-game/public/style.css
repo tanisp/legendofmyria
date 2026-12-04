@@ -1906,6 +1906,9 @@ html.no-motion .shared-cursor { transition:none; }
 #app:has(> .stats-screen) {
   position:relative; isolation:isolate; background:#101114;
 }
+#app:has(> .stats-screen) > .top {
+  position:sticky; top:0;
+}
 #app:has(> .stats-screen)::before {
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background:linear-gradient(#0b0d12c7,#0b0d12c7),url("./art/run-recap-arc.jpg") center / cover no-repeat;
