@@ -16,6 +16,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.32', kind:'minor', tags:['visual','ux'], notes:[
+    'Activated In-Play cards slide all the way into their stack slot.',
+    'Dragged cards trail the pointer a little more.'
+  ]},
   {version:'Beta v23.31', kind:'minor', tags:['bugfix','rules','ux'], notes:[
     'Push works on Thick Mist and other locations without HP.',
     'Hover Growth begins immediately, with the optional delay for spent cards still available.',

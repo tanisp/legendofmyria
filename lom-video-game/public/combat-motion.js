@@ -121,7 +121,8 @@ export function captureCombatAnchors(events) {
         const face=zone==='target'?element.querySelector('.enemy-face,.board-location > button')?.getBoundingClientRect():null;
         const resourceCard=exact&&(zone==='energy'||zone==='played')&&sprite.matches('img')?
           {width:enlarged?box.width:sprite.offsetWidth,height:enlarged?box.height:sprite.offsetHeight,angle:enlarged?0:parseFloat(getComputedStyle(sprite).rotate)||0}:null;
-        positions.set(id,{point:clampedPoint(box.left+box.width/2,box.top+box.height/2),box,face,resourceCard,
+        const x=box.left+box.width/2, y=box.top+box.height/2;
+        positions.set(id,{point:activating.has(id)&&resourceCard?[x,y]:clampedPoint(x,y),box,face,resourceCard,
           preservePose:zone==='hand'&&Boolean(enlarged),element:exact?element:null,anchor:element});
         break;
       }
@@ -139,6 +140,7 @@ const damageTokenStagger = 90;
 const pileGlowTail = 320;
 const resourceTurnDuration = 170;
 const resourceSlideDuration = 235;
+const inPlaySlideDuration = 290;
 const impactMultiplier = (damage,step) => 1+Math.max(0,damage-1)*step;
 const shakePattern = [[0,0],[1,-.28],[-.96,.38],[.87,-.44],[-.77,.32],[.70,-.26],[-.62,.19],[.54,-.12],[-.42,.08],[.30,-.06],[-.20,.03],[0,0]];
 const translate = ([x,y]) => `translate(${x}px,${y}px)`;
@@ -595,7 +597,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const endWidth=destination?.resourceCard?.width??width;
     const endAngle=turn?90:destination?.resourceCard?.angle??angle;
     const slideAt=delay+flip+turn+pause;
-    const duration=slideAt+resourceSlideDuration-shownAt;
+    const slide=kind==='in-play'?inPlaySlideDuration:resourceSlideDuration;
+    const duration=slideAt+slide-shownAt;
     const offset=time=>(time-shownAt)/duration;
     const pose=rotation=>`translate(-50%,-50%) rotate(${rotation}deg)`;
     const endPose=`translate(calc(-50% + ${endX-x}px),calc(-50% + ${endY-y}px)) rotate(${endAngle}deg) scale(${endWidth/width})`;
@@ -617,19 +620,35 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {duration:half,delay:delay+half,fill:'backwards',easing:'ease-out'});
     }
     const original=destination?.element?.querySelector('img');
+    const endOpacity=original&&kind==='in-play'?Number(getComputedStyle(original).opacity):1;
     original?.classList.add('motion-resource-covered');
-    layer.append(lifted);
+    const strip=kind==='in-play'&&destination?.element?.closest('.resource-cards');
+    let flight=lifted;
+    if (strip) {
+      const clip=strip.getBoundingClientRect();
+      const previous=destination.element.previousElementSibling;
+      const cover=previous?.matches('.spent-stack')?previous.getBoundingClientRect().right:clip.left;
+      const left=Math.min(clip.right,Math.max(0,clip.left,cover));
+      const right=Math.max(0,innerWidth-clip.right);
+      const landingMask=`inset(${Math.max(0,clip.top)}px ${right}px ${Math.max(0,innerHeight-clip.bottom)}px ${left}px)`;
+      flight=document.createElement('div');
+      flight.className='motion-stack-flight';
+      flight.append(lifted);
+      animateBoard(flight,[{clipPath:'inset(0px)'},{clipPath:landingMask}],
+        {duration:slide,delay:slideAt,fill:'both',easing:'ease-in-out'});
+    }
+    layer.append(flight);
     animateBoard(lifted,[{transform:pose(angle),opacity:1},
       ...(turn?[{transform:pose(angle),opacity:1,offset:offset(delay+flip),easing:'ease-in-out'}]:[]),
       ...(turn&&pause?[{transform:pose(finalAngle),opacity:1,offset:offset(slideAt-pause)}]:[]),
       {transform:pose(finalAngle),opacity:1,offset:offset(slideAt),easing:'ease-in-out'},
-      {transform:endPose,opacity:1}],{duration,delay:shownAt,fill:'forwards'},()=>{
-        lifted.remove();
+      {transform:endPose,opacity:endOpacity}],{duration,delay:shownAt,fill:'forwards'},()=>{
+        flight.remove();
         original?.classList.remove('motion-resource-covered');
       });
     const held=heldStrips?.querySelector(`[data-held-slot="${CSS.escape(from)}"]`);
     if (held) animateBoard(held,[{opacity:0},{opacity:0}],{duration:1,delay:shownAt},()=>held.remove());
-    if (turn) onResourceSlide?.(slideAt,resourceSlideDuration);
+    if (turn) onResourceSlide?.(slideAt,slide);
     return lifted;
   }
 
@@ -1009,7 +1028,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const turn=resourceTurnDuration;
       const destination=end?.resourceCard?.angle===90?end:null;
       stackResource(from,start,destination,art[0],{delay,shownAt:delay,turn,kind:'in-play'});
-      delay+=turn+resourceSlideDuration;
+      delay+=turn+inPlaySlideDuration;
       endsAt=Math.max(endsAt,delay);
     } else if (mode==='card-trigger') {
       const exact=end?.element??start?.element;
