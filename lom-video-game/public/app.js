@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=1.60';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v21.5';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.34';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.35';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.34';
 import { adventureLogSections, summarizeRun } from './run-history.js?v=v20';
 import { parseSeed } from './seed.js';
@@ -5042,6 +5042,11 @@ root.addEventListener('scroll',()=>{
   root.querySelector('.log-section-preview:popover-open')?.hidePopover();
 },true);
 function showCardPreview(control,path) {
+  const submenu=control.closest('#party-preview:popover-open');
+  if (submenu) {
+    clearTimeout(partyPreviewTimer);
+    submenu.dataset.pinned='true';
+  }
   const lifted=liftedCards.get(cardHoverPreview);
   const fromHover=lifted?.clickControl===control;
   const from=fromHover?cardHoverPreview.querySelector('.hover-card-art').getBoundingClientRect():null;
@@ -5156,7 +5161,7 @@ function positionSpotlightHelp() {
   preview.append(tray);
 }
 
-function dismissCardPreview(afterReturn) {
+function dismissCardPreview() {
   const scene=cardInspection;
   if (!scene||scene.closing) return;
   scene.closing=true;
@@ -5170,7 +5175,6 @@ function dismissCardPreview(afterReturn) {
     preview.hidePopover();
     scene.animation?.cancel();
     cardInspection=null;
-    afterReturn?.();
   };
   let source=scene.source;
   if (!source?.isConnected&&scene.slot) {
@@ -5298,16 +5302,15 @@ root.addEventListener('pointerout',event=>{
   partyPreviewTimer=setTimeout(()=>closePartyPreview(),130);
 });
 document.addEventListener('click',event=>{
-  const preview=root.querySelector('#party-preview:popover-open');
-  const source=hoveredClickTarget(event.target)??event.target;
-  const insideCard=source.closest('#party-preview .party-preview-cards button');
   if (cardSpotlightOpen()) {
-    const box=cardSpotlight.getBoundingClientRect();
-    const insideArt=event.clientX>=box.left&&event.clientX<=box.right&&event.clientY>=box.top&&event.clientY<=box.bottom;
-    dismissCardPreview(preview&&!insideArt?()=>closePartyPreview():undefined);
+    dismissCardPreview();
     event.preventDefault();
     event.stopImmediatePropagation();
-  } else if (preview&&!insideCard) {
+    return;
+  }
+  const preview=root.querySelector('#party-preview:popover-open');
+  const source=hoveredClickTarget(event.target)??event.target;
+  if (preview&&!source.closest('#party-preview .party-preview-cards button')) {
     const anchor=partyPreviewAnchor(preview);
     closePartyPreview();
     if (anchor?.contains(source)) {

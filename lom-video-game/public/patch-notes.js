@@ -16,6 +16,7 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.35', kind:'minor', tags:['bugfix','ux'], notes:['Dismissing a card spotlight keeps its submenu open.']},
   {version:'Beta v23.34', kind:'minor', tags:['visual','ux'], notes:[
     'Cards travel from their slot into the spotlight and back. Inspection shows help at 500 px tall for cards and 750 px for enemies when the screen has room.',
     'Hover Growth is a 120%–200% slider with a 160% default. Enemies grow 10 points less and submenu cards grow 10 points more.',
