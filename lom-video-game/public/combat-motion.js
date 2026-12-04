@@ -501,8 +501,7 @@ function paintMotionHealth(value,text,holdExhaustion=false) {
   if (!tray) return;
   const exhausted=!holdExhaustion&&parseInt(text,10)<=0;
   value.hidden=exhausted;
-  const source=exhausted?tray.dataset.exhaustedTray:tray.dataset.activeTray;
-  if (source&&source!==tray.getAttribute('src')) tray.src=source;
+  tray.toggleAttribute('data-tray-exhausted',exhausted);
 }
 
 export function stopCombatMotion() {
@@ -1253,8 +1252,6 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
 
   function flipHeroTray(health,at,reveal) {
     const tray=health.closest('.hero-mat');
-    const back=new Image();
-    back.src=tray.querySelector('img').dataset.exhaustedTray;
     const half=220;
     const edge=animateBoard(tray,[{transform:'perspective(600px) rotateY(0deg)'},{transform:'perspective(600px) rotateY(90deg)'}],
       {delay:at,duration:half,easing:'ease-in',fill:'forwards'});

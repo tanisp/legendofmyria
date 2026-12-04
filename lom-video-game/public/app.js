@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.108';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.113';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.112';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v23.113';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -1403,7 +1403,6 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
     const exhausted=battle&&hero?.hp<=0;
     const viewed=battle&&index===viewer;
     const activeTray=hero&&gamePath(`/assets/hero-mat/${hero.id}`);
-    const exhaustedTray=activeTray+'-exhausted';
     const effect = heroOptions.get(index);
     const incoming=threats?.[slot];
     const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,hiddenIntentions,move:{hero:viewer,slot}})[slot]:null;
@@ -1417,7 +1416,7 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
       ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${canDrag?'data-drag-hero':''}
         data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?heroHealthLabel(hero.hp):hero.hp+' HP'}"
         ${viewed?'data-viewed-hero':''} ${effect?'':`aria-pressed="${index===(battle?viewer:activeHero)}"`}>
-        <img src="${exhausted?exhaustedTray:activeTray}" data-active-tray="${activeTray}" data-exhausted-tray="${exhaustedTray}" alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
+        <img src="${activeTray}"${exhausted?' data-tray-exhausted':''} alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
         ${battle?boardTokens(presentedBoardTokens(`hero:${index}`,battle.heroes[index])):''}
       </button>`:''}
       ${resolvingEffect?.performer===index?sharedEffectPopup(resolvingEffect):''}
@@ -6136,6 +6135,7 @@ function showCardPreview(control,path,{browsing=false}={}) {
   image.onload=positionCardPreview;
   image.src=enemy?source.src:gamePath(path);
   image.classList.toggle('enemy-tray-art',Boolean(enemy));
+  image.toggleAttribute('data-tray-exhausted',Boolean(source?.hasAttribute('data-tray-exhausted')));
   const help=helpForCard(control,control.querySelector('.enemy-card-art')?.getAttribute('src')??path,enemy);
   showSpotlightHelp(help);
   const tiers=spotlightUpgradeSeries(path);

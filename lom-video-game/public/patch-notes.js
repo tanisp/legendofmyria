@@ -16,6 +16,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.113', kind:'minor', tags:['visual'], notes:[
+    'Exhausted heroes flip to a grayscale version of their front-side tray.'
+  ]},
+  {version:'Beta v23.113', kind:'minor', tags:['visual'], notes:[
+    'Exhausted hero trays flip to a grayscale version of their front artwork.'
+  ]},
   {version:'Beta v23.112', kind:'minor', tags:['visual','ux'], notes:[
     'Battlefield heroes highlight on hover, and the hero you are viewing has a persistent double outline.'
   ]},
