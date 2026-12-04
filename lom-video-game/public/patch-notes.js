@@ -16,6 +16,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v23.71', kind:'minor', tags:['visual'], notes:[
+    'Changed Ability costs use the Energy gem behind the updated number.'
+  ]},
   {version:'Beta v23.70', kind:'minor', tags:['ux','visual'], notes:[
     'Submenus, card spotlights, and choice prompts clear before the finishing blow plays.',
     'The Improve preview backdrop fades in and out with the card.'

@@ -976,10 +976,12 @@ dialog::backdrop { background:#080a10b3; }
 .discounted-card:hover:not(:focus-visible,[aria-pressed=true]) > .discounted-face { outline:none; }
 .discounted-cost:not([hidden]) {
   position:absolute; top:2.5%; left:3.8%; width:18%; aspect-ratio:1; display:grid; place-items:center;
-  border-radius:50%; border:1px solid #9ffce7; background:#104d43; color:#effff9; pointer-events:none;
+  background:url("./art/reference/Combat_Energy_Gem.png") center / contain no-repeat;
+  color:#effff9; pointer-events:none;
   font:750 clamp(.72rem,min(12cqw,8.57cqh),3.25rem)/1 system-ui,sans-serif;
-  text-shadow:0 1px 2px #000;
+  text-shadow:0 1px 2px #000,0 0 3px #092d23;
 }
+.discounted-face:has(> :is(.hover-card-slot,.spotlight-source-hidden)) > .discounted-cost { visibility:hidden; }
 #card-preview .discounted-cost { font-size:clamp(.72rem,12cqw,3.25rem); }
 .reward-options .art-button, .add-choices .art-button { width:clamp(64px,9vw,112px); aspect-ratio:2/3; }
 
