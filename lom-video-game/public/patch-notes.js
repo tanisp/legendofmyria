@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v424', tags:['stats','ux'], notes:[
+    'Recap charts use grey for True damage, white for Ability damage, and blue for Damage blocked.'
+  ]},
   {version:'Beta v423', tags:['stats','ux'], notes:[
     'Token stats credit indirect damage and mitigation without counting the same HP twice in the run totals.',
     'Token, enemy, and location stats hide zero values.',

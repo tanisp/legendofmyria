@@ -395,11 +395,11 @@ test('run summary charts separate damage and account for defense tracking covera
     .map(([,legend])=>[...legend.matchAll(/--slice-color:([^"]+)" aria-hidden="true"><\/i>([^<]+)<\/dt>/g)]);
   assert.deepEqual(legends[0].map(([,color,label])=>label),
     ['Attack damage','True damage','Attack token damage','DoT token damage','Unsplit token damage','Ability damage']);
-  assert.deepEqual(legends[0].map(([,color])=>color),['#ee8078','#000000','#f2d65c','#f7a873','#c89be8','#76b8ef']);
+  assert.deepEqual(legends[0].map(([,color])=>color),['#ee8078','#898989','#f2d65c','#f7a873','#c89be8','#ffffff']);
   assert.deepEqual(legends[1].map(([,color,label])=>[label,color]),[
-    ['Damage blocked','#9ba3ad'],['Damage avoided','#c89be8'],['HP healed','#79ce9c']
+    ['Damage blocked','#76b8ef'],['Damage avoided','#c89be8'],['HP healed','#79ce9c']
   ]);
-  assert.match(summary,/conic-gradient\(#9ba3ad 0% [^,]+,#c89be8 /);
+  assert.match(summary,/conic-gradient\(#76b8ef 0% [^,]+,#c89be8 /);
   assert.match(summary,/<strong>36<\/strong><span>Damage dealt/);
   assert.match(summary,/Attack damage<\/dt><dd>15<\/dd>/);
   assert.match(summary,/Attack token damage<\/dt><dd>6<\/dd>/);

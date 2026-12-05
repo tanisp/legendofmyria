@@ -644,8 +644,8 @@ const totalOverkill = rows => rows.some(row=>row.overkillDamage!==undefined)?tot
 const perRound = (value,rounds) => rounds>0&&value!=null?value/rounds:null;
 
 const offenseColors={
-  'Attack damage':'#ee8078', 'True damage':'#000000', 'Attack token damage':'#f2d65c',
-  'DoT token damage':'#f7a873', 'Ability damage':'#76b8ef', 'Unsplit token damage':'#c89be8', 'Unclassified damage':'#a4adbf'
+  'Attack damage':'#ee8078', 'True damage':'#898989', 'Attack token damage':'#f2d65c',
+  'DoT token damage':'#f7a873', 'Ability damage':'#ffffff', 'Unsplit token damage':'#c89be8', 'Unclassified damage':'#a4adbf'
 };
 
 function recapPie(label,value,entries) {
@@ -694,7 +694,7 @@ function runSummaryCharts(fights,damage,kills,rounds) {
   const healed=fights.reduce((sum,fight)=>sum+total(fight.party,'healed'),0);
   const offense=recapPie('Damage dealt',damage,breakdown.map(([label,value])=>[label,value,offenseColors[label]]));
   const defense=recapPie('Damage mitigated',(avoided??0)+(blocked??0)+healed,[
-    ['Damage avoided',avoided,'#c89be8'],['Damage blocked',blocked,'#9ba3ad'],['HP healed',healed,'#79ce9c']
+    ['Damage avoided',avoided,'#c89be8'],['Damage blocked',blocked,'#76b8ef'],['HP healed',healed,'#79ce9c']
   ]);
   return `<div class="recap-summary-charts">
     <section class="recap-summary-chart"><h3>Offense</h3><div class="recap-summary-chart-body">
