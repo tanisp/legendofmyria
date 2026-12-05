@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v359';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v360';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -158,6 +158,7 @@ let battlefieldZoomIndex = 0;
 let rebindingKey = null;
 let screen = 'menu';
 let setup = [];
+let syncSetupDifficulty = true;
 let playerCount = 1;
 let adventureMode=null;
 let adventureSeed='';
@@ -989,6 +990,12 @@ function setSharedHover(target,pointer=null,offset=null) {
   if (online.room) queueSharedHover(online.room.id);
 }
 
+const canSyncSetupDifficulty=()=>adventureMode==='offline'&&!online.room&&playerCount>1;
+const sharedSetupModifiers=()=>setup[setupSeat]?.modifiers??setup.find(Boolean)?.modifiers??[];
+function setSharedSetupModifiers(modifiers) {
+  for (const hero of setup) if (hero) hero.modifiers=[...modifiers];
+}
+
 function setupScreen() {
   const entry = setup[setupSeat];
   const hero = entry && heroes[entry.id];
@@ -996,6 +1003,7 @@ function setupScreen() {
   const loadout = entry && startingLoadout(entry,playerCount);
   const [[,normalRules],...difficultyModifiers]=difficultyRules;
   const lobby=online.room;
+  const sharedDifficulty=canSyncSetupDifficulty();
   const confirmed=lobby?.players[lobby.seat]?.confirmed;
   const canBegin=lobby?.seat===0&&lobby.players.every(player=>player.confirmed);
   const incomplete = setup.findIndex(choice=>!choice || playerCount<=2&&!choice.mentor);
@@ -1022,7 +1030,7 @@ function setupScreen() {
           </div>
           <fieldset class="difficulty-modifiers" aria-describedby="difficulty-modifiers-help">
             <legend>Difficulty Modifiers</legend>
-            <p id="difficulty-modifiers-help" class="sub">You may choose any number of these to make the game harder. These modifiers are individual.</p>
+            <p id="difficulty-modifiers-help" class="sub">Choose any number of modifiers. ${sharedDifficulty&&syncSetupDifficulty?'Changes apply to every hero.':'Changes apply to this hero.'}</p>
             ${difficultyModifiers.map(([name,text])=>{
               const modifier=name.toLowerCase();
               const selected=entry.modifiers.includes(modifier);
@@ -1059,6 +1067,9 @@ function setupScreen() {
       ${lobby?lobby.seat===0?button('Close Lobby','online-confirm-close',{css:'quiet'}):
         button('Leave Lobby','online-leave',{css:'quiet'}):''}
       </div>${entry?button('Upgrades','upgrades',{css:'quiet'}):''}
+      ${sharedDifficulty?`<label class="setup-difficulty-sync">
+        <input type="checkbox" data-sync-setup-difficulty ${syncSetupDifficulty?'checked':''}> Sync hero difficulty
+      </label>`:''}
       ${!lobby||lobby.seat===0?`<label class="setup-seed">Seed <input data-run-seed type="text"
         placeholder="Random" autocomplete="off" spellcheck="false" value="${escape(adventureSeed)}" aria-label="Adventure seed, 1 to 12 characters (optional)"></label>`:''}
       ${lobby?`${confirmed?button('Unready','online-unready',{css:'quiet'}):''}
@@ -4412,7 +4423,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:state?.sandbox?'menu':screen==='replay'?'stats':screen,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,sequentialBuildFilter:true,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
+      syncSetupDifficulty,deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,sequentialBuildFilter:true,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
 }
@@ -4453,6 +4464,8 @@ function restoreView() {
       return {id:hero.id,mentor:playerCount<=2&&Object.hasOwn(heroes,hero.mentor)?hero.mentor:null,
         modifiers:['heroic','legendary','corrupted'].filter(modifier=>hero.modifiers?.includes(modifier))};
     });
+    syncSetupDifficulty=view.syncSetupDifficulty!==false;
+    if (canSyncSetupDifficulty()&&syncSetupDifficulty) setSharedSetupModifiers(sharedSetupModifiers());
   }
   if (view.screen==='run' && state) screen = 'run';
   if (view.screen==='online') {
@@ -6911,6 +6924,7 @@ root.addEventListener('click', event => {
       menuSection=opening?val:null;
       if (menuSection==='start') {
         setup=[];
+        syncSetupDifficulty=true;
         adventureMode=offlineDownload?'offline':null;
         adventureSeed='';
         playerCount=1;
@@ -6996,6 +7010,7 @@ root.addEventListener('click', event => {
     if (act==='reuse-seed') {
       if (online.room) leaveRoomView();
       setup=[]; playerCount=1; setupSeat=0;
+      syncSetupDifficulty=true;
       adventureSeed=val; adventureMode=offlineDownload?'offline':null;
       panel=null; screen='players'; replaceAdventurePending=false; sandboxChoicePending=false; sandboxSetup=false;
       return render({focusHeading:true});
@@ -7166,7 +7181,8 @@ root.addEventListener('click', event => {
       const id = random?heroIds[Math.floor(Math.random()*heroIds.length)]:val;
       const previous = setup[setupSeat];
       if (random || previous?.id!==id) {
-        setup[setupSeat]={id,mentor:null,modifiers:previous?.modifiers??[]};
+        const modifiers=canSyncSetupDifficulty()&&syncSetupDifficulty?sharedSetupModifiers():previous?.modifiers??[];
+        setup[setupSeat]={id,mentor:null,modifiers:[...modifiers]};
         if (playerCount<=2) {
           for (const entry of setup) if (entry?.mentor===id) entry.mentor=null;
           const mentors=mentorChoices(setupSeat);
@@ -7850,10 +7866,18 @@ root.addEventListener('change', event => {
     if (field==='hero') debugView.target = 'hero';
     debugError = '';
     render();
+  } else if (control.hasAttribute('data-sync-setup-difficulty')&&canSyncSetupDifficulty()) {
+    syncSetupDifficulty=control.checked;
+    if (syncSetupDifficulty) setSharedSetupModifiers(sharedSetupModifiers());
+    render();
+    root.querySelector('[data-sync-setup-difficulty]')?.focus({preventScroll:true});
   } else if (control.dataset.field) {
     const { field, index } = control.dataset;
     if(field==='modifier') {
-      setup[index].modifiers=control.checked?[...setup[index].modifiers,control.value]:setup[index].modifiers.filter(modifier=>modifier!==control.value);
+      const previous=setup[index].modifiers.filter(modifier=>modifier!==control.value);
+      const modifiers=control.checked?[...previous,control.value]:previous;
+      if (canSyncSetupDifficulty()&&syncSetupDifficulty) setSharedSetupModifiers(modifiers);
+      else setup[index].modifiers=modifiers;
     } else setup[index][field] = field === 'rank' ? Number(control.value) : control.value;
     render();
     if (field==='modifier') root.querySelector(`[data-field="modifier"][value="${control.value}"]`)?.focus({preventScroll:true});

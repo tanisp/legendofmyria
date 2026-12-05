@@ -1837,6 +1837,8 @@ html.no-motion .shared-cursor { transition:none; }
 .player-count h2 { margin:0; font-size:clamp(1rem,2vw,1.5rem); }
 
 .setup-seed { display:flex; align-items:center; gap:.35rem; color:var(--muted); font-size:.78rem; }
+.setup-difficulty-sync { display:inline-flex; align-items:center; gap:.35rem; padding:.25rem .3rem; min-height:39px; font-size:.78rem; cursor:pointer; }
+.setup-difficulty-sync:focus-within { outline:2px solid var(--accent-light); outline-offset:-2px; border-radius:5px; }
 .setup-seed input {
   width:8rem; padding:.3rem .45rem; border:1px solid var(--control-edge); border-radius:5px;
   background:var(--control); color:var(--ink); font:inherit; font-variant-numeric:tabular-nums;

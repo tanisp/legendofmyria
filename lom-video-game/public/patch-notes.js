@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v360', tags:['ux'], notes:[
+    'Offline parties sync difficulty modifiers by default. Turn off Sync hero difficulty during setup to choose modifiers per hero.'
+  ]},
   {version:'Beta v359', tags:['ux'], notes:[
     'Hero tabs abbreviate Heroic, Legendary, and Corrupted as HC, LG, and CR and spell out Normal.'
   ]},
