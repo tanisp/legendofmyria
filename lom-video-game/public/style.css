@@ -1668,12 +1668,14 @@ html.no-motion .shared-cursor { transition:none; }
     --reward-board-max:1740px;
   }
 }
+@media (pointer:fine) {
+  .adventure-viewport:has(> .rewards [data-reward-board="desktop"]) > .top .top-party {
+    inset-block-start:100%; inset-inline:0; margin-inline:auto;
+  }
+}
 @media (min-width:1100px) and (pointer:fine) {
   .adventure-viewport:has(> .rewards [data-reward-board="desktop"]) {
     --reward-gutter:max(9.5rem,15%);
-  }
-  .adventure-viewport:has(> .rewards [data-reward-board="desktop"]) .top-party {
-    max-width:calc(var(--reward-gutter) - var(--party-inset));
   }
   .adventure-viewport > .rewards:has([data-reward-board="desktop"]) { position:relative; }
   .adventure-viewport > .rewards .reward-draft-layout:has([data-reward-board="desktop"]) {

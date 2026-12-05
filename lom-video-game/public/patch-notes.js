@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v379', tags:['ux'], notes:[
+    'Hero tabs float across the top of the desktop Rewards board.'
+  ]},
   {version:'Beta v378', tags:['ux'], notes:[
     'The Rewards drop hint fades after opening and returns while dragging, with regular-weight text.',
     'Desktop side drops work without visible boxes.',
