@@ -534,7 +534,7 @@ function recapPie(label,value,entries) {
 }
 
 function defenseTotals(fights) {
-  let avoided=0,blocked=0,rounds=0,trackedFights=0;
+  let avoided=0,blocked=0,healed=0,rounds=0,trackedFights=0;
   for (const fight of fights) {
     const members=fight.party.map(member=>member.prevented);
     const older=Object.entries(fight.tokenDamage??{});
@@ -543,17 +543,18 @@ function defenseTotals(fights) {
     const prevented=token=>tracked?total(members,token):fight.tokenDamage[token]?.preventedForHeroes??0;
     avoided+=prevented('blind')+prevented('stealth');
     blocked+=prevented('weak')+prevented('block')+prevented('tough');
+    healed+=total(fight.party,'healed');
     rounds+=fight.rounds??0;
     trackedFights++;
   }
-  return {avoided:trackedFights?avoided:null,blocked:trackedFights?blocked:null,rounds,trackedFights};
+  return {avoided:trackedFights?avoided:null,blocked:trackedFights?blocked:null,healed,rounds,trackedFights};
 }
 
 function runSummaryCharts(fights,damage,kills,rounds) {
   const split=splitDamage(fights,damage);
   const breakdown=split.length?split:damage>0?[['Unclassified damage',damage]]:
     ['attack','true','attackToken','dotToken'].map(id=>[damageTypes[id],null]);
-  const {avoided,blocked,rounds:defenseRounds,trackedFights}=defenseTotals(fights);
+  const {avoided,blocked,healed:trackedHealing,rounds:defenseRounds,trackedFights}=defenseTotals(fights);
   const taken=fights.reduce((sum,fight)=>sum+total(fight.party,'damage'),0);
   const healed=fights.reduce((sum,fight)=>sum+total(fight.party,'healed'),0);
   const offense=recapPie('Damage dealt',damage,breakdown.map(([label,value])=>[label,value,offenseColors[label]]));
@@ -568,13 +569,11 @@ function runSummaryCharts(fights,damage,kills,rounds) {
     </div></section>
     <section class="recap-summary-chart"><h3>Defense</h3><div class="recap-summary-chart-body">
       ${defense}${recapMetrics([
-        ['Damage avoided per round',perRound(avoided,defenseRounds),2],
-        ['Damage blocked per round',perRound(blocked,defenseRounds),2],
-        ['HP healed per round',perRound(healed,rounds),2],
+        ['Damage mitigated per round',perRound((avoided??0)+(blocked??0)+trackedHealing,defenseRounds),2],
         ['Damage taken',taken],['Damage taken per round',perRound(taken,rounds),2]
       ])}
     </div>
-      ${trackedFights<fights.length?`<p class="stats-note">${trackedFights} of ${fights.length} fights have damage prevention recorded. Prevention averages use those fights.</p>`:''}
+      ${trackedFights<fights.length?`<p class="stats-note">${trackedFights} of ${fights.length} fights have damage prevention recorded. Mitigation per round uses those fights.</p>`:''}
     </section>
   </div>`;
 }
