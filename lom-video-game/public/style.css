@@ -244,7 +244,7 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
 }
 .motion-result-title { position:absolute; text-align:center; }
 .motion-result-black { position:absolute; inset:0; background:#000; }
-[data-result-intro=""] .result h1 { visibility:hidden; }
+[data-result-intro] .result h1 { visibility:hidden; }
 [data-result-intro] :is(.result .eyebrow,.result-details,.adventure-log-dock),
 [data-result-intro] > .top { opacity:0; }
 .result-details {

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v391', tags:['ux','visual'], notes:[
+    'The Victory or Defeat title stays centered through the background fade, then rises as the details appear.'
+  ]},
   {version:'Beta v390', tags:['ux','visual'], notes:[
     'Victory and Defeat open with a centered title, followed by the background and run details.'
   ]},

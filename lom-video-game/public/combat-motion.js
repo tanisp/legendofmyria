@@ -2828,16 +2828,15 @@ async function revealCombatResult(root,scene,artReady) {
         {transform:centered,opacity:1},{transform:centered,opacity:1}],{duration:700,easing:'ease-out'}),
       Promise.race([artReady,new Promise(resolve=>setTimeout(resolve,1250))])
     ]);
+    await animate(black,[{opacity:1},{opacity:0}],{duration:750,easing:'ease-out'});
+    const details=root.querySelectorAll(':scope > .top,.adventure-log-dock,.result .eyebrow,.result-details');
     await Promise.all([
-      animate(black,[{opacity:1},{opacity:0}],{duration:750,easing:'ease-out'}),
       animate(title,[{transform:centered},{transform:'none'}],
-        {duration:500,delay:250,easing:'cubic-bezier(.3,0,.22,1)'})
+        {duration:500,easing:'cubic-bezier(.3,0,.22,1)'}),
+      ...[...details].map(element=>animate(element,[{opacity:0},{opacity:1}],{duration:500,easing:'ease-out'}))
     ]);
-    root.setAttribute('data-result-intro','details');
-    title.remove();
-    await Promise.all([...root.querySelectorAll(':scope > .top,.adventure-log-dock,.result .eyebrow,.result-details')]
-      .map(element=>animate(element,[{opacity:0},{opacity:1}],{duration:500,easing:'ease-out'})));
   } finally {
+    title.remove();
     root.removeAttribute('data-result-intro');
     for (const animation of animations) animation.cancel();
   }
