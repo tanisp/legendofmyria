@@ -357,6 +357,14 @@ test('run summary charts separate damage and account for defense tracking covera
   recap.detail.fights.push(older);
   const markup=runDetail(recap,{escape:String,preview:()=>'',button:label=>label});
   const summary=markup.split('<h2>Fight route</h2>')[0];
+  const legends=[...summary.matchAll(/<dl class="recap-pie-legend">(.*?)<\/dl>/g)].slice(0,2)
+    .map(([,legend])=>[...legend.matchAll(/--slice-color:([^"]+)" aria-hidden="true"><\/i>([^<]+)<\/dt>/g)]);
+  assert.deepEqual(legends[0].map(([,color,label])=>label),
+    ['Attack damage','True damage','Attack token damage','DoT token damage','Unsplit token damage','Ability damage']);
+  assert.deepEqual(legends[1].map(([,color,label])=>[label,color]),[
+    ['Damage blocked','#76b8ef'],['Damage avoided','#c89be8'],['HP healed','#79ce9c']
+  ]);
+  assert.match(summary,/conic-gradient\(#76b8ef 0% [^,]+,#c89be8 /);
   assert.match(summary,/<strong>36<\/strong><span>Damage dealt/);
   assert.match(summary,/Attack damage<\/dt><dd>15<\/dd>/);
   assert.match(summary,/Attack token damage<\/dt><dd>6<\/dd>/);

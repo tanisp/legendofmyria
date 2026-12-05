@@ -615,9 +615,10 @@ const offenseColors={
 };
 
 function recapPie(label,value,entries) {
-  const sum=entries.reduce((total,[,amount])=>total+Math.max(0,amount??0),0);
+  const sorted=[...entries].sort(([,a],[,b])=>(b??-Infinity)-(a??-Infinity));
+  const sum=sorted.reduce((total,[,amount])=>total+Math.max(0,amount??0),0);
   let angle=0;
-  const stops=entries.flatMap(([,amount,color])=>{
+  const stops=sorted.flatMap(([,amount,color])=>{
     if (!(amount>0)) return [];
     const start=angle;
     angle+=amount/sum*100;
@@ -627,7 +628,7 @@ function recapPie(label,value,entries) {
     <div class="recap-pie-ring"${stops.length?` style="--pie-fill:conic-gradient(${stops.join(',')})"`:''}>
       <div class="recap-pie-total"><strong>${number(value)}</strong><span>${label}</span></div>
     </div>
-    <dl class="recap-pie-legend">${entries.map(([name,amount,color])=>
+    <dl class="recap-pie-legend">${sorted.map(([name,amount,color])=>
       `<div><dt><i style="--slice-color:${color}" aria-hidden="true"></i>${name}</dt><dd>${number(amount)}</dd></div>`).join('')}</dl>
   </div>`;
 }
@@ -659,7 +660,7 @@ function runSummaryCharts(fights,damage,kills,rounds) {
   const healed=fights.reduce((sum,fight)=>sum+total(fight.party,'healed'),0);
   const offense=recapPie('Damage dealt',damage,breakdown.map(([label,value])=>[label,value,offenseColors[label]]));
   const defense=recapPie('Damage mitigated',(avoided??0)+(blocked??0)+healed,[
-    ['Damage avoided',avoided,'#76b8ef'],['Damage blocked',blocked,'#f2c56d'],['HP healed',healed,'#79ce9c']
+    ['Damage avoided',avoided,'#c89be8'],['Damage blocked',blocked,'#76b8ef'],['HP healed',healed,'#79ce9c']
   ]);
   return `<div class="recap-summary-charts">
     <section class="recap-summary-chart"><h3>Offense</h3><div class="recap-summary-chart-body">

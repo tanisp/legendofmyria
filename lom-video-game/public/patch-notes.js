@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v422', tags:['stats','ux'], notes:[
+    'Offense and Defense charts sort by value. Damage blocked is blue and damage avoided is purple.'
+  ]},
   {version:'Beta v421', tags:['stats','ux'], notes:[
     'Each combat recap shows Offense and Defense charts and the heroes’ starting and ending HP.'
   ]},
