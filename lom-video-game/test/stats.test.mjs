@@ -21,8 +21,9 @@ test('the second encounter keeps its plus label in run history and both recap vi
   assert.ok(run.log.includes('Entered The Twins+.'));
   for (const seat of [null,0]) {
     const view=runDetail(recap,{escape:String,preview:()=>'',button:label=>label},seat);
-    assert.match(view,/>Combat 1 · Hobgoblin<\/h3>/);
-    assert.match(view,/>Combat 2 · The Twins\+<\/h3>/);
+    assert.match(view,/>Combat 1 · Hobgoblin<\/(?:h3|span)>/);
+    assert.match(view,/>Combat 2 · The Twins\+<\/(?:h3|span)>/);
+    assert.match(view,/id="recap-combat-1"/);
     assert.match(view,/<nav class="recap-combat-jumps"[^>]*>Combat 1Combat 2\+<\/nav>/);
   }
 });
@@ -57,7 +58,7 @@ test('run summary charts separate damage and account for defense tracking covera
   assert.match(summary,/Attack token damage<\/dt><dd>6<\/dd>/);
   assert.match(summary,/DoT token damage<\/dt><dd>4<\/dd>/);
   assert.match(summary,/Unsplit token damage<\/dt><dd>2<\/dd>/);
-  assert.match(summary,/<strong>13<\/strong><span>Recorded HP saved or restored/);
+  assert.match(summary,/<strong>13<\/strong><span>Damage mitigated/);
   assert.match(summary,/Damage mitigated per round<\/dt><dd>6<\/dd>/);
   assert.match(summary,/Damage taken per round<\/dt><dd>2<\/dd>/);
   assert.match(summary,/Total rounds played<\/dt><dd>3<\/dd>/);
@@ -84,7 +85,7 @@ test('hero recap charts match their disclosures and use only that hero’s stats
     const charts=disclosures[seat][1].split('</summary>')[1].trim();
     assert.ok(personal.includes(charts));
     assert.match(charts,new RegExp(`<strong>${offense}</strong><span>Damage dealt`));
-    assert.match(charts,new RegExp(`<strong>${defense}</strong><span>Recorded HP saved or restored`));
+    assert.match(charts,new RegExp(`<strong>${defense}</strong><span>Damage mitigated`));
     assert.match(charts,new RegExp(`Overkill damage</dt><dd>${overkill}</dd>`));
     assert.match(charts,new RegExp(`Enemies defeated</dt><dd>${kills}</dd>`));
   }
@@ -346,13 +347,10 @@ test('a multi-target hit records its total, target count, token bonus and Locati
     assert.match(markup,/Damage per round/);
     assert.match(markup,/Peak after applying/);
     assert.match(markup,/<h2>Locations<\/h2>/);
-    assert.match(markup,/Enemy HP lost/);
-    assert.match(markup,/<h3>Even Angrier Twin\+?<\/h3>\s*<dl[^>]*><div><dt>HP lost<\/dt><dd>6<\/dd>/);
-    if (seat!==null) assert.match(markup,/HP you dealt/);
+    assert.doesNotMatch(markup,/<h[24]>Enemy HP lost/);
   }
   delete fight.enemyInstances;
   assert.equal(validOfflineRecap(recap),true);
-  assert.match(runDetail(recap,{escape:String,preview:art=>art.name}),/Enemy HP loss is unavailable for this combat/);
 });
 
 test('Biggest Hit ranks by full damage and reports overkill for both the target and the volley',()=>{

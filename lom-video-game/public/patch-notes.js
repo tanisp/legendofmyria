@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v401', tags:['stats','ux'], notes:[
+    'Fight Route shows one combat per row with its full map hex and removes the individual enemy HP loss galleries.',
+    'The Defense chart total is labeled Damage mitigated.'
+  ]},
   {version:'Beta v400', tags:['stats','ux'], notes:[
     'Run Recap shows personal offense and defense charts when you select a hero or expand their charts below the party summary.'
   ]},

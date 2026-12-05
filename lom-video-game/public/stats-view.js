@@ -321,8 +321,8 @@ function table(type,entries,options,columns=tables[type]) {
     </tbody></table></div>`;
 }
 
-function statsGallery(items,{escape,preview},size,strip=false) {
-  return `<div class="stats-gallery stats-gallery-${size}${strip?' stats-gallery-strip':''}"${strip?' role="region" aria-label="Enemies in combat" tabindex="0"':''}>${items.map(({name,assets=[],symbol,values})=>
+function statsGallery(items,{escape,preview},size) {
+  return `<div class="stats-gallery stats-gallery-${size}">${items.map(({name,assets=[],symbol,values})=>
     `<article class="stats-gallery-item">
       ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${size}`)??'').join('')}</div>`:''}
       ${symbol?`<span class="stats-asset stats-asset-symbol stats-action-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`:''}
@@ -331,7 +331,7 @@ function statsGallery(items,{escape,preview},size,strip=false) {
     </article>`).join('')}</div>`;
 }
 
-const jumpTarget = id=>`id="recap-${id}" class="recap-jump-target" tabindex="-1"`;
+const jumpTarget = (id,css='')=>`id="recap-${id}" class="recap-jump-target${css?' '+css:''}" tabindex="-1"`;
 const section = (title,body,id) => `<section class="stats-section"><h2${id?' '+jumpTarget(id):''}>${title}</h2>${body}</section>`;
 
 function combatJumps(fights,{button,artImage},combatNumber=(_,index)=>index+1) {
@@ -558,7 +558,7 @@ function runSummaryCharts(fights,damage,kills,rounds) {
   const taken=fights.reduce((sum,fight)=>sum+total(fight.party,'damage'),0);
   const healed=fights.reduce((sum,fight)=>sum+total(fight.party,'healed'),0);
   const offense=recapPie('Damage dealt',damage,breakdown.map(([label,value])=>[label,value,offenseColors[label]]));
-  const defense=recapPie('Recorded HP saved or restored',(avoided??0)+(blocked??0)+healed,[
+  const defense=recapPie('Damage mitigated',(avoided??0)+(blocked??0)+healed,[
     ['Damage avoided',avoided,'#76b8ef'],['Damage blocked',blocked,'#f2c56d'],['HP healed',healed,'#79ce9c']
   ]);
   return `<div class="recap-summary-charts">
@@ -593,25 +593,6 @@ function encounterStats(fights,options,seat=null) {
       ...enemyHpColumns('HP dealt to enemy','Avg HP dealt to enemy per combat')];
   return `${section('Enemies',table('enemies',opponents.enemies,options,columns))}
     ${section('Locations',table('locations',opponents.locations,options,locationColumns))}`;
-}
-
-function enemyHpGallery(fight,options,seat=null) {
-  const instances=Object.values(fight.enemyInstances??{});
-  if (!instances.length) return '<p class="stats-note">Enemy HP loss is unavailable for this combat.</p>';
-  const names=instances.map(instance=>artFor('enemies',instance.kind));
-  const counts=new Map();
-  const seen=new Map();
-  for (const {name} of names) counts.set(name,(counts.get(name)??0)+1);
-  const rows=instances.map((instance,index)=>{
-      const art=names[index];
-      const ordinal=(seen.get(art.name)??0)+1;
-      seen.set(art.name,ordinal);
-      const name=art.name+(counts.get(art.name)>1?` #${ordinal}`:'');
-      const values=[['HP lost',number(instance.hpLost)]];
-      if (seat!==null) values.push(['HP you dealt',number(instance.bySeat[seat]??0)]);
-      return {name,assets:[art],values};
-  });
-  return statsGallery(rows,options,'enemy',true);
 }
 
 export function heroPerformance(run,seat) {
@@ -668,15 +649,13 @@ function heroRunDetail(run,seat,options) {
     ${section('Damage by fight',combatJumps(fights.map(row=>row.fight),options,fight=>run.detail.fights.indexOf(fight)+1)+(fights.length?`<div class="stats-table-wrap"><table class="stats-table">
       <thead><tr><th scope="col">Encounter</th><th scope="col">Damage dealt</th><th scope="col">Overkill damage</th>${damageColumns.map(([,label])=>
         `<th scope="col">${label}</th>`).join('')}<th scope="col">Damage per round</th><th scope="col">DPS</th><th scope="col">HP lost</th><th scope="col">Healing given</th><th scope="col">Healing received</th><th scope="col">Enemies defeated</th><th scope="col">Exhaustions</th></tr></thead>
-      <tbody>${fights.map(({fight,member,damage})=>`<tr><th scope="row">${escape(encounterName(fight.encounter,fight.depth??run.detail.fights.indexOf(fight)))}</th>
+      <tbody>${fights.map(({fight,member,damage},index)=>`<tr><th scope="row"><span ${jumpTarget('combat-'+index)}>Combat ${run.detail.fights.indexOf(fight)+1} · ${escape(encounterName(fight.encounter,fight.depth??run.detail.fights.indexOf(fight)))}</span></th>
         <td>${number(damage)}</td><td>${number(member.overkillDamage)}</td>${damageColumns.map(([id])=>`<td>${number(damageTypeValue(member,id))}</td>`).join('')}
         <td>${formatNumber(perRound(damage,fight.rounds),2)}</td>
         <td>${formatNumber(fight.durationMs>0?damage*1000/fight.durationMs:null,2)}</td>
         <td>${number(member.damage)}</td><td>${number(member.healingGiven)}</td><td>${number(member.healed)}</td><td>${number(member.kills)}</td>
         <td>${number(total(fight.sources.filter(source=>source.seat===seat),'kills'))}</td></tr>`).join('')}</tbody>
     </table></div>`:'<p>No recorded fights.</p>'),'combats')}
-    ${fights.length?section('Enemy HP lost by combat',fights.map(({fight},index)=>
-      `<h3 ${jumpTarget('combat-'+index)}>Combat ${run.detail.fights.indexOf(fight)+1} · ${escape(encounterName(fight.encounter,fight.depth??run.detail.fights.indexOf(fight)))}</h3>${enemyHpGallery(fight,options,seat)}`).join('')):''}
     ${topDamageSources(fights.map(({fight})=>fight),options,seat)}
     ${encounterStats(fights.map(({fight})=>fight),options,seat)}
     ${section('Actions',hitHighlights(fights.map(({fight,member})=>({
@@ -816,7 +795,7 @@ function actionStats(fights,options) {
 export function runDetail(run, options, seat=null) {
   if (!run.detail) return '<p class="stats-empty">Detailed tracking is unavailable for this run.</p>';
   if (seat!==null&&run.party[seat]) return heroRunDetail(run,seat,options);
-  const {escape,preview,artImage}=options;
+  const {escape,preview,artImage,button,mapHexFaces}=options;
   const {fights,virtues,drafts,campfires,deckChanges=[]}=run.detail;
   const show=(art,css='stats-thumb')=>art?.image?preview(art,css):'';
   const hero=seat=>run.party[seat]?.name??'Hero';
@@ -846,10 +825,17 @@ export function runDetail(run, options, seat=null) {
         ${heroSummaryCharts(heroPerformance(run,seat))}
       </details>`;
     }).join('')):''}
-    ${section('Fight route',fights.length?combatJumps(fights,options)+`<div class="recap-fights recap-fight-list">${fights.map((fight,index)=>`<article class="recap-fight" data-result="${escape(fight.result)}">
-      <header>${show(artFor('fights',fight.encounter),'recap-hex')}<div><h3 ${jumpTarget('combat-'+index)}>Combat ${index+1} · ${escape(encounterName(fight.encounter,fight.depth??index))}</h3>
-        <p>${escape(locationName(fight.location))}</p><p><b>${escape({won:'Won',lost:'Lost',ongoing:'Unfinished'}[fight.result]??fight.result)}</b>
-         · ${fight.rounds} rounds · ${time(fight.durationMs)}</p><small>${formatNumber(perRound(damageDealt(fight),fight.rounds),2)} damage per round</small></div></header>
+    ${section('Fight route',fights.length?combatJumps(fights,options)+`<div class="recap-fight-list">${fights.map((fight,index)=>{
+      const depth=fight.depth??index;
+      const name=encounterName(fight.encounter,depth);
+      const location=locationName(fight.location);
+      const hex=encounters[fight.encounter]&&mapHexFaces&&button?button(`<span class="map-hex-face">${mapHexFaces({...fight,depth},true)}</span>`,
+        'card-face',{css:'recap-hex',label:`Inspect ${name} map hex`}):show(artFor('fights',fight.encounter));
+      return `<article ${jumpTarget('combat-'+index,'recap-fight')} data-result="${escape(fight.result)}">
+      ${hex}<div class="recap-fight-details">
+      <header><h3>Combat ${index+1} · ${escape(name)}</h3>
+        <p>${escape(location)}</p><p><b>${escape({won:'Won',lost:'Lost',ongoing:'Unfinished'}[fight.result]??fight.result)}</b>
+         · ${fight.rounds} rounds · ${time(fight.durationMs)}</p><small>${formatNumber(perRound(damageDealt(fight),fight.rounds),2)} damage per round</small></header>
       <div class="recap-bars">${[['Dealt',damageDealt(fight)],['Taken',total(fight.party,'damage')]].map(([name,value])=>
         `<div><span>${name}</span><meter min="0" max="${maxDamage}" value="${value}" aria-label="Damage ${name.toLowerCase()}"></meter><b>${number(value)}</b></div>`).join('')}</div>
       <div class="stats-table-wrap"><table class="stats-table">
@@ -869,8 +855,8 @@ export function runDetail(run, options, seat=null) {
           <td>${number(fight.supportTracking?total(fight.party,'healingGiven'):null)}</td><td>${number(total(fight.party,'healed'))}</td>
           <td>${number(total(Object.values(fight.enemies),'defeated'))}</td><td>${number(total(fight.sources,'kills'))}</td></tr>
         </tbody></table></div>
-        <h4>Enemy HP lost</h4>${enemyHpGallery(fight,options)}
-      </article>`).join('')}</div>`:'<p>No fights taken.</p>','combats')}
+      </div></article>`;
+    }).join('')}</div>`:'<p>No fights taken.</p>','combats')}
     ${topDamageSources(fights,options)}
     ${section('Phase time',phaseTimingTable([run]))}
     ${encounterStats(fights,options)}
