@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v363', tags:['bugfix','ux'], notes:[
+    'Recap shortcuts stay with the header while the artwork loads.'
+  ]},
   {version:'Beta v362', tags:['stats','ux'], notes:[
     'Run recaps include shortcuts to sections and individual combats in party and hero views.',
     'Run History uses larger text and game artwork to display card, enemy, token, action, and Virtue stats.',

@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v362';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v363';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -3218,19 +3218,12 @@ function statsScreen() {
     preview:(art,css)=>artButton(art,'card-face',{label:art.name,css,lazy:true})});
 }
 
-function positionRecapNavigation() {
-  const nav=root.querySelector('.recap-jumps');
-  if (nav) nav.style.setProperty('--recap-header-height',root.querySelector('.top').offsetHeight+'px');
-}
-
 function jumpToRecapSection(id) {
   const target=root.querySelector('#recap-'+CSS.escape(id));
   if (!target) return;
-  const header=root.querySelector('.top').offsetHeight;
-  const nav=id==='overview'?0:root.querySelector('.recap-jumps')?.offsetHeight??0;
-  const top=window.scrollY+target.getBoundingClientRect().top-header-nav-10;
+  target.style.scrollMarginTop=root.querySelector('.top').offsetHeight+10+'px';
   target.focus({preventScroll:true});
-  window.scrollTo({top,behavior:'instant'});
+  target.scrollIntoView({block:'start',behavior:'instant'});
 }
 
 async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount=false}={}) {
@@ -4075,7 +4068,8 @@ function render(options = {}) {
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog()}
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`;
   renderedScreen=screen;
-  if (screen==='stats') positionRecapNavigation();
+  const recapNavigation=root.querySelector('.recap-jumps');
+  if (recapNavigation) root.querySelector('.top').append(recapNavigation);
   if (sidePairs) animateRewardSidePairs(sidePairs);
   if (previousRewardBoard) animateRewardPicks(previousRewardBoard);
   const mainMenu=root.querySelector('.main-menu');
@@ -6543,7 +6537,6 @@ desktopLog.addEventListener('change',()=>{
   if (screen==='run'&&logDockPinned) render();
 });
 window.addEventListener('resize',()=>{
-  if (screen==='stats') positionRecapNavigation();
   if (cardSpotlightOpen()) positionCardPreview();
   const partyPreview=root.querySelector('#party-preview:popover-open');
   if (partyPreview) positionPartyPreview(partyPreview);
