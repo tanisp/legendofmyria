@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v388', tags:['ux','visual','bugfix'], notes:[
+    'Mobile Add shows three cards per row. Add and Improve preview the card before confirmation.',
+    'The mobile map opens slightly closer, and combat visuals follow the zoomed battlefield while panning.',
+    'On mobile, Tactical and Enhancement cards lead In Play, which gains space as more cards are played and Energy is spent.',
+    'Ghostly Tendrils receives an Intention even when enemies have used the whole deck.'
+  ]},
   {version:'Beta v387', tags:['ux','rules'], notes:[
     'X-cost cards use arrows to adjust Energy, starting at floating Energy.',
     'Replayed cards keep the original X and ask for fresh targets and choices.'

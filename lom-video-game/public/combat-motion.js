@@ -87,7 +87,7 @@ export function captureCombatAnchors(events) {
       if (slots.length) {
         const left=Math.min(...slots.map(slot=>slot.left)), right=Math.max(...slots.map(slot=>slot.right));
         const top=Math.min(...slots.map(slot=>slot.top)), bottom=Math.max(...slots.map(slot=>slot.bottom));
-        positions.set(id,{point:clampedPoint((left+right)/2,(top+bottom)/2),
+        positions.set(id,{point:[(left+right)/2,(top+bottom)/2],
           box:{left,top,width:right-left,height:bottom-top}});
       }
       continue;
@@ -102,7 +102,7 @@ export function captureCombatAnchors(events) {
       : document.querySelector(`[data-act="view-pile"][data-val="${id}"]`);
     if (pile) {
       const box=pile.getBoundingClientRect();
-      if (box.width&&box.height&&box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight) {
+      if (box.width&&box.height&&(zone==='intention-deck'||box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight)) {
         positions.set('pile:'+pileID(id),{anchor:pile,box});
       }
     }
@@ -117,7 +117,7 @@ export function captureCombatAnchors(events) {
     const candidates = selector ? [...document.querySelectorAll(selector)] : [];
     if (pile&&!candidates.includes(pile)) candidates.push(pile);
     if (precise) candidates.unshift(precise);
-    if (actor && zone!=='target') candidates.push(actor);
+    if (actor && zone!=='target' && zone!=='intention') candidates.push(actor);
     for (const element of candidates) {
       const enlarged=(zone==='hand'||activating.has(id))&&element===precise?document.querySelector(
         `.hover-card-face[data-source-slot="${CSS.escape(id)}"]:popover-open .hover-card-art > img`):null;
@@ -128,7 +128,7 @@ export function captureCombatAnchors(events) {
       const box=artBox.width&&artBox.height?artBox:element.getBoundingClientRect();
       const resourceFlight=(activating.has(id)||stacking.has(id))&&element===precise;
       const exactDestination=element===precise&&playDestinations.has(id);
-      const boardPiece=zone==='hero'||zone==='target';
+      const boardPiece=['hero','target','intention','intention-deck'].includes(zone);
       if (box.width&&box.height&&(boardPiece||resourceFlight||exactDestination||element.hasAttribute('data-transient-hand')||
           box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight)) {
         const exact=element===precise||zone==='intention';
@@ -136,7 +136,7 @@ export function captureCombatAnchors(events) {
         const resourceCard=exact&&(zone==='energy'||zone==='played')&&sprite.matches('img')?
           {width:enlarged?box.width:sprite.offsetWidth,height:enlarged?box.height:sprite.offsetHeight,angle:enlarged?0:parseFloat(getComputedStyle(sprite).rotate)||0}:null;
         const x=box.left+box.width/2, y=box.top+box.height/2;
-        positions.set(id,{point:resourceFlight&&resourceCard?[x,y]:clampedPoint(x,y),box,face,resourceCard,
+        positions.set(id,{point:boardPiece||resourceFlight&&resourceCard?[x,y]:clampedPoint(x,y),box,face,resourceCard,
           checkDeck:checkDeck?.width?{point:[checkDeck.left+checkDeck.width/2,checkDeck.top+checkDeck.height/2],width:checkDeck.width}:null,
           preservePose:zone==='hand'&&Boolean(enlarged),element:exact?element:null,anchor:element});
         break;
@@ -176,6 +176,7 @@ let playedNameBadge, topPlayedAbility;
 let stackFocusOrder=0;
 const battlefieldEffects=new Map();
 let battlefieldEffectFrame=0;
+const liveBattlefield=()=>document.querySelector('#combat-tabletop .tabletop-mat');
 function battlefieldHoverArt(anchor) {
   return document.querySelector(anchor
     ?`.hover-card-face[data-board-anchor="${CSS.escape(anchor)}"]:popover-open .hover-card-art`
@@ -183,19 +184,38 @@ function battlefieldHoverArt(anchor) {
 }
 function placeBattlefieldEffects() {
   battlefieldEffectFrame=0;
-  if (!battlefieldHoverArt()) return;
-  for (const [wrapper,{anchor,box,node,badge}] of battlefieldEffects) {
-    const art=battlefieldHoverArt(anchor);
-    if (!art) {
-      wrapper.style.removeProperty('transform');
-      continue;
+  const mat=liveBattlefield();
+  const board=mat?.getBoundingClientRect();
+  const windowBox=mat?.parentElement.getBoundingClientRect();
+  const boardClip=windowBox&&mat.offsetWidth>mat.parentElement.clientWidth
+    ?`inset(0 ${Math.max(0,innerWidth-windowBox.right)}px 0 ${Math.max(0,windowBox.left)}px)`:'none';
+  const actors=new Map();
+  const poses=[];
+  for (const [wrapper,{anchor,box,node,badge,boardOrigin,clip}] of battlefieldEffects) {
+    if (anchor&&!actors.has(anchor)) {
+      const art=battlefieldHoverArt(anchor);
+      const selector=CSS.escape(anchor);
+      const piece=mat?.querySelector(`[data-event-anchor="${selector}"]`) ??
+        document.querySelector(`[data-death-anchor="${selector}"]`);
+      const actor=anchor.startsWith('hero:')?piece?.querySelector('.hero-mat'):piece;
+      actors.set(anchor,{art,live:(art??actor)?.getBoundingClientRect()});
     }
-    const hover=art.getBoundingClientRect();
-    const scale=badge?1:Math.min(hover.width/box.width,hover.height/box.height);
-    const x=hover.left+hover.width/2-(box.left+box.width/2)*scale;
-    let y=hover.top-box.top*scale;
-    if (badge&&node.style.top) y+=Math.max(0,node.offsetHeight*scale+8-(parseFloat(node.style.top)*scale+y));
-    wrapper.style.transform=`translate(${x}px,${y}px) scale(${scale})`;
+    const {art,live}=actors.get(anchor)??{};
+    const current=live?.width&&live.height?live:board;
+    const original=current===live?box:boardOrigin;
+    let transform='';
+    if (current?.width&&original?.width) {
+      const scale=badge?1:Math.min(current.width/original.width,current.height/original.height);
+      const x=current.left+current.width/2-(original.left+original.width/2)*scale;
+      let y=current.top-original.top*scale;
+      if (badge&&node.style.top) y+=Math.max(0,node.offsetHeight+8-(parseFloat(node.style.top)+y));
+      if (x||y||scale!==1) transform=`translate(${x}px,${y}px) scale(${scale})`;
+    }
+    poses.push({wrapper,transform,clip,clipPath:art?'none':boardClip});
+  }
+  for (const {wrapper,transform,clip,clipPath} of poses) {
+    if (wrapper.style.transform!==transform) wrapper.style.transform=transform;
+    if (clip&&clip.style.clipPath!==clipPath) clip.style.clipPath=clipPath;
   }
   if (battlefieldEffects.size) battlefieldEffectFrame=requestAnimationFrame(placeBattlefieldEffects);
 }
@@ -211,9 +231,6 @@ export function syncBattlefieldHoverMotion() {
   } else {
     if (layer.matches(':popover-open')) layer.hidePopover();
     layer.removeAttribute('popover');
-    cancelAnimationFrame(battlefieldEffectFrame);
-    battlefieldEffectFrame=0;
-    for (const wrapper of battlefieldEffects.keys()) wrapper.style.removeProperty('transform');
   }
 }
 
@@ -226,20 +243,26 @@ function reserveHealingBadgeSpace() {
   }
 }
 
-function attachBattlefieldEffect(node,anchor,box,{badge=false}={}) {
-  if (!anchor||!box?.width||!box.height) {
-    layer.append(node);
+function attachBattlefieldEffect(node,anchor,box,{badge=false,boardOrigin,scene=layer,clipped=true}={}) {
+  boardOrigin??=liveBattlefield()?.getBoundingClientRect();
+  if (!boardOrigin?.width||anchor&&(!box?.width||!box.height)) {
+    scene.append(node);
     return ()=>node.remove();
   }
   const wrapper=document.createElement('div');
   wrapper.className='motion-follow-piece';
   wrapper.append(node);
-  layer.append(wrapper);
-  battlefieldEffects.set(wrapper,{node,anchor,box,badge});
-  if (!battlefieldEffectFrame&&battlefieldHoverArt()) battlefieldEffectFrame=requestAnimationFrame(placeBattlefieldEffects);
+  const clip=clipped?document.createElement('div'):null;
+  if (clip) {
+    clip.className='motion-board-clip';
+    clip.append(wrapper);
+  }
+  scene.append(clip??wrapper);
+  battlefieldEffects.set(wrapper,{node,anchor,box,badge,boardOrigin,clip});
+  if (!battlefieldEffectFrame) placeBattlefieldEffects();
   return ()=>{
     battlefieldEffects.delete(wrapper);
-    wrapper.remove();
+    (clip??wrapper).remove();
   };
 }
 
@@ -603,6 +626,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (!event.art[0].moves) for (const anchor of event.art[0].anchors) legacyMoves.add(anchor);
   }
   const boardBounds=board?.getBoundingClientRect();
+  const panningBoard=board&&board.offsetWidth>board.parentElement.clientWidth;
   function slotLeft(anchor,slot) {
     if (anchor==='target:location') return locationSlot(slot/2).left;
     if (!anchor.startsWith('hero:')) return enemySlot(slot).left;
@@ -630,13 +654,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const shape=enemySlot(slot,enemies[summon.actor?.kind]?.large?2:1);
     const box={left:boardBounds.left+shape.left*boardBounds.width/100,top:boardBounds.top+shape.top*boardBounds.height/100,
       width:shape.width*boardBounds.width/100,height:shape.height*boardBounds.height/100};
-    return {box,point:clampedPoint(box.left+box.width/2,box.top+box.height/2)};
+    return {box,point:[box.left+box.width/2,box.top+box.height/2]};
   }
   const effectPosition=anchor=>{
     const position=boardPosition(anchor);
     const box=battlefieldHoverArt(anchor)?.getBoundingClientRect();
-    return position&&box?.width?{...position,box,point:clampedPoint(box.left+box.width/2,box.top+box.height/2)}:position;
+    return position&&box?.width?{...position,box,point:[box.left+box.width/2,box.top+box.height/2]}:position;
   };
+  const attachToBoard=(node,anchor,box,options)=>
+    attachBattlefieldEffect(node,anchor,box,{boardOrigin:boardBounds,...options});
   const moveDuration=280;
 
   function intentionPosition(anchor) {
@@ -938,7 +964,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const projectile=document.createElement('span');
     projectile.className=breath?'motion-dragon-breath':'motion-sword';
     if (pace) projectile.classList.add('motion-finisher-focus');
-    layer.append(projectile);
+    const remove=attachToBoard(projectile,null,null,{clipped:!pace});
     const [dx,dy]=destination.map((value,index)=>value-source[index]);
     const angle=Math.atan2(dy,dx)*180/Math.PI;
     if (breath) {
@@ -948,16 +974,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const position=`${translate(source)} translateY(-50%) rotate(${angle}deg)`;
       animateBoard(projectile,[{transform:`${position} scaleX(.015)`,opacity:0},
         {opacity:1,offset:.20},{transform:`${position} scaleX(1)`,opacity:1,offset:.66},
-        {transform:`${position} scaleX(1)`,opacity:0}],{duration,delay,easing:'ease-out'},()=>projectile.remove());
+        {transform:`${position} scaleX(1)`,opacity:0}],{duration,delay,easing:'ease-out'},remove);
     } else {
       projectile.style.setProperty('--sword-scale',impactMultiplier(attackValue,.05));
-      const arc=clampedPoint(source[0]+dx*.52,source[1]+dy*.52-Math.min(44,Math.hypot(dx,dy)*.14));
+      const arc=[source[0]+dx*.52,source[1]+dy*.52-Math.min(44,Math.hypot(dx,dy)*.14)];
       animateBoard(projectile,[frame(source,`rotate(${angle-105}deg) scale(.66)`,0,0),
         frame(source,`rotate(${angle-35}deg)`,1,.12),
         frame(arc,`rotate(${angle+165}deg)`,1,.52),
         frame(destination,`rotate(${angle+285}deg) scale(1.12)`,1,.84),
         frame(destination,`rotate(${angle+320}deg) scale(.64)`,0,1)],
-        {duration,delay,easing:pace?.easing??'ease-in-out'},()=>projectile.remove());
+        {duration,delay,easing:pace?.easing??'ease-in-out'},remove);
     }
   }
 
@@ -1187,38 +1213,26 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const {left,top,width,height}=box;
         Object.assign(pulse.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px',
           borderRadius:getComputedStyle(anchor).borderRadius});
-        layer.append(pulse);
+        const remove=id==='intention-deck'?attachToBoard(pulse):()=>pulse.remove();
+        if (id!=='intention-deck') layer.append(pulse);
         const duration=end-start;
         const fadeIn=Math.min(85,duration/3);
         const animation=animateMotion(pulse,[{opacity:0},{opacity:1,offset:fadeIn/duration},
           {opacity:1,offset:1-Math.min(185,duration/2)/duration},{opacity:0}],{duration,delay:start,fill:'both'});
-        animation.finished.then(()=>pulse.remove(),()=>pulse.remove());
+        animation.finished.then(remove,remove);
       }
     }
   }
 
   function finishEnemyFocus() {
     if (!enemyFocus) return;
-    const {element,from,start,length}=enemyFocus;
+    const {element,remove,start,length}=enemyFocus;
     delay=Math.max(delay,endsAt,start+length)+70;
     const duration=delay-start;
     const fade=70/duration;
     const animation=animateMotion(element,[{opacity:0},{opacity:1,offset:fade},{opacity:1,offset:1-fade},{opacity:0}],
       {duration,delay:start,fill:'both'});
-    animation.finished.then(()=>element.remove(),()=>element.remove());
-    const selector=CSS.escape(from);
-    const follow=()=>{
-      if (!element.isConnected) return;
-      if (animation.currentTime>=motionTime(start)) {
-        const piece=document.querySelector(`main.battlefield [data-event-anchor="${selector}"], [data-death-anchor="${selector}"]`);
-        if (piece) {
-          const {left,top,width,height}=piece.getBoundingClientRect();
-          Object.assign(element.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
-        }
-      }
-      requestAnimationFrame(follow);
-    };
-    follow();
+    animation.finished.then(remove,remove);
     endsAt=Math.max(endsAt,delay);
     enemyFocus=null;
   }
@@ -1231,9 +1245,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (width) sprite.style.width=width+'px';
     if (height) sprite.style.height=height+'px';
     endsAt=Math.max(endsAt,wait+length);
-    scene.append(sprite);
+    const remove=kind==='board-intention'?attachToBoard(sprite):()=>{
+      sprite.remove();
+    };
+    if (kind!=='board-intention') scene.append(sprite);
     const animation=animateMotion(sprite,frames,{duration:length,delay:wait,fill,easing:'ease-in-out'});
-    const done=()=>{sprite.remove();onEnd?.();};
+    const done=()=>{remove();onEnd?.();};
     animation.finished.then(done,done);
     return sprite;
   }
@@ -1267,12 +1284,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const label=document.createElement('span');
     label.className='motion-enemy-effect';
     label.textContent=text;
-    const [x,y]=clampedPoint(box.left+box.width/2,box.bottom);
+    const [x,y]=[box.left+box.width/2,box.top+box.height];
     Object.assign(label.style,{left:`${x}px`,top:`${y}px`});
-    layer.append(label);
+    const remove=attachToBoard(label);
     const fade=animateMotion(label,[{opacity:0},{opacity:1,offset:.24},{opacity:1,offset:.77},{opacity:0}],
       {duration,delay:wait,fill:'both'});
-    fade.finished.then(()=>label.remove(),()=>label.remove());
+    fade.finished.then(remove,remove);
   }
 
   const healthValueSelector='.mat-hp,.tray-hp,.health span';
@@ -1748,7 +1765,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
     const recipient=mode==='curse'?token?.recipient:null;
     const onBoard=id=>id?.startsWith('hero:')||id?.startsWith('target:');
-    const start=mode==='attack'&&from?.startsWith('intention:')?intentionPosition(from):
+    const start=from?.startsWith('intention:')?intentionPosition(from):
       onBoard(from)?boardPosition(from):before.get(from)??after.get(from)??boardPosition(recipient);
     const end=onBoard(to)?boardPosition(to):after.get(to)??before.get(to);
     if (!start&&!end) continue;
@@ -1852,13 +1869,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const aura=document.createElement('div');
       aura.className='motion-summon-aura';
       Object.assign(aura.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
-      layer.append(aura);
+      const removeAura=attachToBoard(aura);
       const glow=animateMotion(aura,[
         {opacity:0,scale:'.76'},
         {opacity:1,scale:'1',offset:.34},
         {opacity:0,scale:'1.13'}
       ],{duration,delay,fill:'both',easing:'ease-out'});
-      glow.finished.then(()=>aura.remove(),()=>aura.remove());
+      glow.finished.then(removeAura,removeAura);
       // Render the entrance on the motion layer so a board refresh cannot reveal it early.
       piece.classList.remove('motion-arriving');
       piece.classList.add('motion-summon-piece');
@@ -1868,7 +1885,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const overlay=document.createElement('div');
       overlay.className='combat-board-cell motion-summon-overlay';
       overlay.append(piece);
-      layer.append(overlay);
+      const removeOverlay=attachToBoard(overlay);
       const entrance=animateMotion(piece,[
         {opacity:0,scale:'.88',translate:'0 12px'},
         {opacity:0,scale:'.88',translate:'0 12px',offset:.17},
@@ -1878,7 +1895,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       stagedSummons.set(to,entrance);
       summonEnds.set(to,delay+duration);
       const release=()=>{
-        overlay.remove();
+        removeOverlay();
         if (stagedSummons.get(to)===entrance) stagedSummons.delete(to);
         syncSummonPresentation();
       };
@@ -1897,8 +1914,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const bossLanding=bossEncounter&&front.classList.contains('enemy-large');
       const arrival=85, middle=arrival+170, flipped=middle+170, release=flipped+610, duration=release+280;
       const {left,top,width,height}=box;
-      const scale=Math.min(Math.max(1.5,260/height),innerWidth*.80/width,innerHeight*.58/height);
-      const dx=center[0]-left-width/2,dy=center[1]-top-height/2;
+      const scale=panningBoard?1.2:Math.min(Math.max(1.5,260/height),innerWidth*.80/width,innerHeight*.58/height);
+      const dx=panningBoard?0:center[0]-left-width/2,dy=panningBoard?0:center[1]-top-height/2;
       const pose=angle=>`translate(${dx}px,${dy}px) scale(${scale}) rotateY(${angle}deg)`;
       const overlay=document.createElement('div');
       overlay.className='battlefield combat-board-cell motion-flip-overlay';
@@ -1915,7 +1932,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       front.dataset.flipAnchor=from;
       back.classList.add('motion-flip-back');
       followBoardMoves(front,from,delay);
-      spotlightScene(delay,arrival,release,duration).append(overlay);
+      const remove=panningBoard?attachToBoard(overlay):()=>overlay.remove();
+      if (!panningBoard) spotlightScene(delay,arrival,release,duration).append(overlay);
       const frontMotion=animateMotion(front,[{transform:'none',opacity:1},
         {transform:pose(0),opacity:1,offset:arrival/duration},{transform:pose(90),opacity:1,offset:middle/duration},
         {transform:pose(90),opacity:0,offset:middle/duration},{transform:pose(90),opacity:0}],{duration,delay,fill:'both'});
@@ -1926,7 +1944,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {transform:'none',opacity:1}],{duration,delay,fill:'both'});
       stagedFlips.set(from,backMotion);
       const finish=()=>{
-        overlay.remove();
+        remove();
         frontMotion.cancel();
         if (stagedFlips.get(from)===backMotion) stagedFlips.delete(from);
         syncFlipPresentation();
@@ -1986,13 +2004,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       sprite.classList.add('motion-death-piece');
       Object.assign(sprite.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px',visibility:'visible'});
       scene.append(sprite);
-      layer.append(scene);
+      const removeScene=attachToBoard(scene,null,null,{clipped:!cinematic});
       followBoardMoves(sprite,from,fadeAt);
       const death=animateBoard(sprite,[
         {scale:1,opacity:appearsAt?0:1,offset:0},
         ...(appearsAt?[{scale:1,opacity:0,offset:appearsAt/duration},{scale:1,opacity:1,offset:appearsAt/duration}]:[]),
         {scale:1,opacity:1,offset:fadeAt/duration},{scale:.96,opacity:0}
-      ],{duration,fill:'both',easing:'ease-in-out'},()=>scene.remove());
+      ],{duration,fill:'both',easing:'ease-in-out'},removeScene);
       if (from.startsWith('target:enemy-')) {
         enemyDeathAnimations.add(death);
         const remove=()=>enemyDeathAnimations.delete(death);
@@ -2115,7 +2133,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
     } else if (mode==='enemy-step' && start) {
       const focus=document.createElement('div');
-      const {left,top,width,height}=(boardPosition(from)??start).box;
+      const box=(boardPosition(from)??start).box;
+      const {left,top,width,height}=box;
       const action=art[0]?.label;
       focus.className='motion-enemy-focus';
       focus.dataset.action=action;
@@ -2123,13 +2142,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const label=document.createElement('span');
       label.textContent=[art[0]?.label,art[0]?.name].filter(Boolean).join(' · ');
       focus.append(label);
-      layer.append(focus);
-      enemyFocus={element:focus,from,action,start:delay,length:260};
+      const remove=attachToBoard(focus,from,box);
+      enemyFocus={element:focus,remove,from,action,start:delay,length:260};
       delay+=140;
     } else if (mode==='cleanup-intention'&&start?.element) {
       const duration=260;
       animateBoard(start.element,[{visibility:'hidden'},{visibility:'hidden'}],{duration:1,delay,fill:'forwards'});
-      animate(art[0],[frame(a,'scale(1)',1,0),frame(b,'scale(.34)',0,1)],duration,delay,'card',
+      animate(art[0],[frame(a,'scale(1)',1,0),frame(b,'scale(.34)',0,1)],duration,delay,'board-intention',
         start.box.width,null,start.box.height,'forwards');
       endsAt=Math.max(endsAt,delay+duration);
     } else if (mode==='cleanup-hand'||mode==='cleanup-played'||mode==='hand-to-pile') {
@@ -2197,7 +2216,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         staged.add(destination);
         destination.classList.add('motion-arriving');
       }
-      const width=destination?destination.querySelector('img')?.offsetWidth??end.box.width:undefined;
+      const width=intention?end?.box.width:destination?destination.querySelector('img')?.offsetWidth??end.box.width:undefined;
       const stagedUntil=intentionStages.get(to);
       const finish=()=>{
         if (intention) {
@@ -2210,12 +2229,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         destination.classList.remove('motion-arriving');
         staged.delete(destination);
       };
-      const arc=clampedPoint((a[0]+b[0])/2,(a[1]+b[1])/2-22);
+      const midpoint=[(a[0]+b[0])/2,(a[1]+b[1])/2-22];
+      const arc=intention?midpoint:clampedPoint(...midpoint);
       const fromHand=from?.startsWith('hand:')&&start?.element&&start.box.width;
       const scale=fromHand?Math.min(3,(width??fromHand)/fromHand):1;
       const frames=fromHand?[frame(a,'scale(1)',1,0),frame(arc,`scale(${(1+scale)/2})`,1,.47),
         frame(b,`scale(${scale})`,1,1)]:[frame(a,'scale(.3)',0,0),frame(arc,'scale(.75)',1,.47),frame(b,'scale(1)',1,1)];
-      animate(art[0]??back,frames,duration,delay,'placement',fromHand||width,finish,fromHand?start.box.height:undefined,
+      animate(art[0]??back,frames,duration,delay,intention?'board-intention':'placement',fromHand||width,finish,
+        intention?end?.box.height:fromHand?start.box.height:undefined,
         fromHand?'forwards':'both');
       highlightPile(from,delay,delay+duration);
       highlightPile(to,delay+duration,delay+duration+pileGlowTail);
@@ -2320,14 +2341,13 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           hold.append(card);
           const damage=start.element.querySelector('small');
           if (damage) hold.append(damage.cloneNode(true));
-          layer.append(hold);
           const owner='target:'+from.split(':')[1];
-          followBoardMoves(hold,owner,delay);
+          const remove=attachToBoard(hold,owner,boardPosition(owner)?.box);
           const shown=Math.max(0,delay-showAfter);
           const duration=shown+fade;
           animateBoard(hold,[{opacity:1},
             ...(empty?[{opacity:1,offset:shown/duration},{opacity:0}]:[{opacity:1}])],
-            {duration,delay:showAfter},()=>hold.remove());
+            {duration,delay:showAfter},remove);
         }
       }
       if (empty) {
@@ -2345,14 +2365,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const changeAt=135*stretch,duration=365*stretch;
         const joint=a.map((coordinate,index)=>coordinate+(b[index]-coordinate)*.33);
         const sprite=animate(art[0],[frame(a,'scale(1)',1,0),frame(joint,'rotateY(80deg) scale(.68)',.92,.80),
-          frame(joint,'rotateY(90deg) scale(.56)',0,1)],changeAt,delay,'strike',start?.box.width);
+          frame(joint,'rotateY(90deg) scale(.56)',0,1)],changeAt,delay,'board-intention',start?.box.width);
         if (pace) sprite.classList.add('motion-finisher-focus');
         for (const hit of arrivals) attackProjectile(joint,hit.point,false,delay+changeAt-22,duration-changeAt+22,hit.value,pace);
         projectileImpact={at:delay+duration,targets:new Set(art[0].anchors),breath:false};
         delay+=duration;
       } else {
         animate(art[0],[frame(a,'scale(1)',0,0),frame(a,'scale(1)',1,.06),frame(b,'scale(1.08)',1,.86),
-          frame(b,'scale(.8)',0,1)],365,delay,'strike',start?.box.width);
+          frame(b,'scale(.8)',0,1)],365,delay,'board-intention',start?.box.width);
         delay+=365;
       }
     } else if (mode==='move'&&from?.startsWith('energy:')&&to?.startsWith('loss:')&&art[0]) {

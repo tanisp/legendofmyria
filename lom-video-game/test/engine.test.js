@@ -221,7 +221,10 @@ test('one to six players can draft and enter combat with the player-count setup'
     state=dispatch(state,{type:'travel',id:node.id});
     assert.equal(state.combat.heroes.length,count);
     assert.ok(state.combat.heroes.every(hero=>hero.hand.length===5));
-    assert.equal(state.combat.location.intentions.length,count<=2?0:1);
+    assert.equal(state.combat.location.intentions.length,1);
+    assert.ok(incomingDamage(state,{details:true}).some(threat=>
+      threat.sources.some(source=>source.id==='location'&&source.damage===3)));
+    assert.ok(state.combat.motionEvents.some(event=>event.mode==='deal'&&event.to==='intention:location:0'));
   }
 });
 

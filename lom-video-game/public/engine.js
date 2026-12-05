@@ -993,7 +993,11 @@ function nextRound(state) {
   for(const foe of active(battle)){
     foe.intentions=enemies[foe.kind].power===null?[]:intentions.splice(0,enemies[foe.kind].large?2:1);
   }
-  battle.location.intentions=state.node.location==='UWL3'&&battle.location.hp>0?intentions.splice(0,1):[];
+  battle.location.intentions=[];
+  if (state.node.location==='UWL3'&&battle.location.hp>0) {
+    const draw=intentions.length?intentions:shuffle(state,buildIntentionDeck(state.party.length));
+    battle.location.intentions=draw.splice(0,1);
+  }
   for (const source of [...active(battle),battle.location]) source.intentions.forEach((rank,index)=>
     combatMotion(state,'deal','intention-deck',`intention:${source.id}:${index}`,[intentionArt(rank)]));
   note(state,`Round ${battle.round} · Hero Turn`);
