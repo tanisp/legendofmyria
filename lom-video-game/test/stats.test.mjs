@@ -38,7 +38,10 @@ test('the second encounter keeps its plus label in run history and both recap vi
       assert.match(combat,/<h3>Offense<\/h3>[\s\S]*<h3>Defense<\/h3>/);
       assert.doesNotMatch(combat,/<(?:table|meter)\b|Healing given|Healing received/);
     }
-    if (seat===null) assert.doesNotMatch(view,/<nav class="recap-combat-jumps"/);
+    if (seat===null) {
+      assert.doesNotMatch(view,/<nav class="recap-combat-jumps"/);
+      assert.match(view,/<h2>Enemies<\/h2>[\s\S]*<h2>What exhausted the heroes<\/h2>[\s\S]*<h2>Locations<\/h2>/);
+    }
     else assert.match(view,/<nav class="recap-combat-jumps"[^>]*>Combat 1Combat 2\+<\/nav>/);
   }
 });
@@ -258,7 +261,7 @@ test('token recaps keep shape order within each type and show only applicable ef
     tokenImpactByType:{keen:{attackdealt:3,attacktaken:6},poison:{dotdealt:4}}});
   fight.party[0].wardBlocks={curse:1,blind:2};
   const markup=runDetail(recap,{escape:String,preview:()=>''});
-  const tokenMarkup=markup.split('id="recap-tokens"')[1].split('<h2>Virtues</h2>')[0];
+  const tokenMarkup=markup.split('id="recap-tokens"')[1].split('id="recap-actions"')[0];
   const order=[...tokenMarkup.matchAll(/<h[345]>([^<]+)<\/h[345]>/g)].map(match=>match[1]);
   assert.deepEqual(order,['Positive tokens','Strength','Block','Keen','Ward','Move',
     'Negative tokens','Weak','Poison','Mark','Special tokens','Focus','Mana']);
@@ -806,6 +809,10 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
   for (const seat of [null,0,1]) {
     const markup=runDetail(summary,options,seat);
     assert.match(markup,/Ability card usage/);
+    const titles=[...markup.matchAll(/<h2(?: [^>]*)?>([^<]+)<\/h2>/g)].map(([,title])=>title);
+    const cardsIndex=titles.indexOf('Ability card usage');
+    assert.deepEqual(titles.slice(cardsIndex,cardsIndex+5),['Ability card usage','Enemies','Locations','Tokens','Actions']);
+    assert.ok(!titles.includes('What exhausted the heroes'));
     assert.match(markup,/In hand at cleanup/);
     assert.match(markup,/1 of 1 fights have draws and cards left in hand recorded/);
   }

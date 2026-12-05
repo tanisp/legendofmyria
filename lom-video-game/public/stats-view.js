@@ -742,10 +742,11 @@ function virtueTotals({drafts,fights,mapVirtuesSeen},options,seat=null) {
   })),options,'symbol');
 }
 
-function encounterStats(fights,options,seat=null) {
+function encounterStats(fights,options,{seat=null,afterEnemies=''}={}) {
   const opponents=opponentStats(fights,seat);
   const columns=seat===null?tables.enemies:[recorded('defeated','Defeated'),...tables.enemies.slice(1)];
   return `${section('Enemies',table('enemies',opponents.enemies,options,columns))}
+    ${afterEnemies}
     ${section('Locations',table('locations',opponents.locations,options,locationColumns))}`;
 }
 
@@ -808,10 +809,10 @@ function heroRunDetail(run,seat,options) {
     })),options)+topDamageSources(fights.map(({fight})=>fight),options,seat))}
     ${section('Defensive Highlights',defensiveHighlights(fights.map(({fight})=>fight),options,seat)+
       supportTable(fights.map(({fight})=>fight),options,seat))}
-    ${encounterStats(fights.map(({fight})=>fight),options,seat)}
-    ${section('Actions',actionTotals(combatStats,options),'actions')}
     ${section('Ability card usage',runCardUsage(run,fights.map(({fight})=>fight),options,seat),'cards')}
+    ${encounterStats(fights.map(({fight})=>fight),options,{seat})}
     ${section('Tokens',tokenStats(combatStats,options,true),'tokens')}
+    ${section('Actions',actionTotals(combatStats,options),'actions')}
     ${section('Virtues',virtueTotals(run.detail,options,seat))}
     ${section('Relics',uses.length?statsGallery(uses.map(row=>{
         const art=artFor(row.type,row.id);
@@ -1057,10 +1058,14 @@ export function runDetail(run, options, seat=null) {
   const replacements=virtues.filter(use=>use.before&&use.after);
   const kills=fights.reduce((sum,fight)=>sum+total(Object.values(fight.enemies??{}),'defeated'),0);
   const defeats=fights.flatMap(fight=>fight.sources.filter(source=>source.kills));
+  const exhausted=defeats.length||fights.some(fight=>fight.party.some(member=>member.startHp>0&&member.endHp!=null&&member.endHp<=0));
   const totalDealt=fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
   const rounds=total(fights,'rounds');
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
   const changeArt=ref=>ref?show(cardRef(ref),'stats-card'):'';
+  const exhaustionSection=exhausted?section('What exhausted the heroes',defeats.length?
+    `<div class="recap-chips">${defeats.map(row=>chip(sourceArt(row),hero(row.seat)+' · '+row.kills+' KO'+(row.kills===1?'':'s'))).join('')}</div>`:
+    '<p>Exhaustion source unavailable.</p>'):'';
   return `
     ${section('Game time',phaseTimingTable([run]))}
     ${section('Run summary',`${runSummaryCharts(fights,totalDealt,kills,rounds)}
@@ -1070,12 +1075,11 @@ export function runDetail(run, options, seat=null) {
       combatRecap(run,fight,index,index+1,options)).join('')}</div>`:'<p>No fights taken.</p>','combats')}
     ${section('Offensive Highlights',hitHighlights(fights,options)+topDamageSources(fights,options))}
     ${section('Defensive Highlights',defensiveHighlights(fights,options)+supportTable(fights,options))}
-    ${encounterStats(fights,options)}
-    ${section('What exhausted the heroes',`<div class="recap-chips">${defeats.map(row=>chip(sourceArt(row),hero(row.seat)+' · '+row.kills+' KO'+(row.kills===1?'':'s'))).join('')||'<p>No recorded exhaustions.</p>'}</div>`)}
-    ${section('Actions',actionStats(fights,options),'actions')}
-    ${section('Tokens',tokenStats(fights,options),'tokens')}
-    ${section('Virtues',virtueTotals(run.detail,options))}
     ${section('Ability card usage',runCardUsage(run,fights,options),'cards')}
+    ${encounterStats(fights,options,{afterEnemies:exhaustionSection})}
+    ${section('Tokens',tokenStats(fights,options),'tokens')}
+    ${section('Actions',actionStats(fights,options),'actions')}
+    ${section('Virtues',virtueTotals(run.detail,options))}
     ${section('Choices by act',actChoices(run,options))}
     ${section('Deck changes',`
       <p>${picked.length} draft picks · ${passed} passed · ${added.length} Add Virtues · ${deckChanges.length} combat additions · ${removed.length} removed · ${replacements.length} upgraded or replaced</p>

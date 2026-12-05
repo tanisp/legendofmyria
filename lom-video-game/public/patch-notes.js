@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v426', tags:['stats','ux'], notes:[
+    'Ability card usage appears above Enemies and Locations, and Actions follows Tokens.',
+    'The exhaustion section appears below Enemies when a hero was exhausted.'
+  ]},
   {version:'Beta v425', tags:['stats','ux'], notes:[
     'Removed the Hero charts section from the party Run Recap.'
   ]},
