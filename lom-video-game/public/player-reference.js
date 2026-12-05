@@ -27,6 +27,7 @@ const actions = [
   glyph('~','#ffffff','Target','Actions on a card share an enemy target unless the card gives different instructions.'),
   glyph('`','#ffffff','Range','Use the card’s range for this effect. A large enemy is in range if any part of it is in reach.')
 ];
+export const actionSymbols = Object.fromEntries(actions.map(([name,,symbol])=>[name,symbol]));
 
 const cardSymbols = [
   icon('Energy_Gem','Energy','The number is the Energy cost. X spends all floating Energy. When none is floating, choose how much to spend, including 0. Unspent floating Energy stays available until cleanup.'),

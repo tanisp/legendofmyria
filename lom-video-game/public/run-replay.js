@@ -1,8 +1,7 @@
-import { availableNodes } from './engine.js?v=v23.45';
-import { cards, encounters, enemies, heroes, heroSlot, locations, relics } from './content.js?v=v18';
+import { availableNodes } from './engine.js?v=v362';
+import { cards, encounters, encounterName, enemies, heroes, heroSlot, locations, relics } from './content.js?v=v362';
 
 const outcomeLabel={victory:'Victory!',defeat:'Defeat',abandoned:'Adventure abandoned'};
-const encounterName=id=>encounters[id]?.name??'Encounter';
 const locationName=id=>locations[id]?.name??'Location';
 const energyName=id=>heroes[id]?.energyName??relics[id]?.name??'Basic Energy';
 const abilityName=id=>cards[id]?.name??'Ability';
@@ -26,7 +25,7 @@ function snapshot(state, votes) {
   const reward=state.reward;
   const revealed=new Set(state.revealedNodes);
   return {
-    phase:state.phase,encounter:state.node?.encounter,location:state.node?.location,
+    phase:state.phase,encounter:state.node?.encounter,location:state.node?.location,depth:state.node?.depth,
     round:battle?.round,party,campfire:state.campfire,ready:[...(votes?.ready??[])],
     ...(battle?{
       foes:battle.enemies.filter(foe=>!foe.dead&&foe.hp!==0).map(foe=>({
@@ -38,7 +37,7 @@ function snapshot(state, votes) {
       prompt:battle.prompt?.label
     }:{}),
     ...(state.phase==='map'?{destinations:availableNodes(state).map(node=>revealed.has(node.id)
-      ?{encounter:node.encounter,location:node.location,region:encounters[node.encounter].region}
+      ?{encounter:node.encounter,location:node.location,depth:node.depth,region:encounters[node.encounter].region}
       :{region:encounters[node.encounter].region})}:{}),
     ...(state.phase==='rewards'&&reward?{
       rewards:{rows:reward.rows.map(row=>row.map(pair=>({id:pair.card.id,virtue:pair.virtue}))),
@@ -87,7 +86,7 @@ function describeDecision(state,command,seat) {
     case 'reveal-map': return {title:'Revealed travel options'};
     case 'travel': {
       const node=state.route.flat().find(node=>node.id===command.id);
-      return {title:'Traveled to '+encounterName(node?.encounter)};
+      return {title:'Traveled to '+(encounterName(node)??'Encounter')};
     }
     case 'campfire': return {title:'Used the campfire'};
     case 'claim': return {title:'Claimed Rewards'};
@@ -132,7 +131,7 @@ function legacyFrames(run) {
   const draftAt=depth=>{
     for(const [index,draft] of (detail?.drafts??[]).entries()) {
       if (draft.depth!==depth||!draft.pairs?.length) continue;
-      const title=depth<0?'Opening draft':'Rewards after '+encounterName(draft.encounter);
+      const title=depth<0?'Opening draft':'Rewards after '+(encounterName(draft)??'Encounter');
       const picks=party.map((_,seat)=>draft.pairs.flatMap((row,r)=>row.flatMap((pair,c)=>pair.seat===seat?[[r,c]]:[])));
       frames.push({phase:'rewards',title,party,rewards:{rows:draft.pairs,picks,locked:draft.status==='claimed',summary:true,bonus:draft.bonus}});
       for(const virtue of detail.virtues?.filter(item=>item.draft===index)??[]) {
@@ -149,10 +148,11 @@ function legacyFrames(run) {
   };
   draftAt(-1);
   campAt(-1);
-  for(const fight of detail?.fights??[]) {
-    frames.push({phase:'map',encounter:fight.encounter,location:fight.location,title:'Traveled to '+encounterName(fight.encounter),
+  for(const [index,fight] of (detail?.fights??[]).entries()) {
+    const depth=fight.depth??index;
+    frames.push({phase:'map',encounter:fight.encounter,location:fight.location,depth,title:'Traveled to '+(encounterName({...fight,depth})??'Encounter'),
       party:party.map((hero,i)=>({...hero,hp:fight.party[i]?.startHp})),destinations:fight.alternatives});
-    frames.push({phase:'combat',encounter:fight.encounter,location:fight.location,round:fight.rounds,
+    frames.push({phase:'combat',encounter:fight.encounter,location:fight.location,depth,round:fight.rounds,
       title:{won:'Encounter won',lost:'Encounter lost'}[fight.result]??'Encounter recorded',
       party:party.map((hero,i)=>({...hero,hp:fight.party[i]?.endHp})),
       notes:[fight.damageDealt+' damage dealt · '+fight.party.reduce((sum,hero)=>sum+hero.damage,0)+' damage taken']});

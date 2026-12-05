@@ -7,6 +7,26 @@ import { filterRuns, heroPerformance, runDetail, statsView } from '../public/sta
 import { phaseTimeRows } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
 
+test('the second encounter keeps its plus label in run history and both recap views',()=>{
+  let run=createRun([{id:'reaver',mentor:'adept',rank:0}],242);
+  for (const [depth,encounter] of [[0,'hobgoblin'],[1,'thetwins']]) {
+    for (const node of run.route.flat()) if (node.encounter===encounter) node.encounter='androminusthewarlord';
+    run.route[depth][0].encounter=encounter;
+    run=dispatch(run,{type:'debug',hero:0,action:'jump-encounter',encounter,location:'BGL2'},{allowDebug:true});
+    run=dispatch(run,{type:'debug',hero:0,action:'win'},{allowDebug:true});
+  }
+  const recap=summarizeRun(run,'offline','victory');
+  assert.deepEqual(recap.route,['Hobgoblin','The Twins+']);
+  assert.equal(recap.lastEncounter,'The Twins+');
+  assert.ok(run.log.includes('Entered The Twins+.'));
+  for (const seat of [null,0]) {
+    const view=runDetail(recap,{escape:String,preview:()=>'',button:label=>label},seat);
+    assert.match(view,/>Combat 1 · Hobgoblin<\/h3>/);
+    assert.match(view,/>Combat 2 · The Twins\+<\/h3>/);
+    assert.match(view,/<nav class="recap-combat-jumps"[^>]*>Combat 1Combat 2\+<\/nav>/);
+  }
+});
+
 test('abandoned runs enter the stats sample only when included explicitly', () => {
   const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
   assert.deepEqual(filterRuns(runs,{sample:'all'}),runs.slice(0,2));
@@ -207,7 +227,8 @@ test('cards receive the HP prevented by their own Weak, Block and Tough tokens',
     const view=runDetail(recap,{escape:String,preview:art=>art.name},seat);
     assert.match(view,/Poison and Bleed HP/);
     assert.match(view,/HP saved/);
-    assert.match(view,/Defend<\/span><\/th>\s*(<td>[^<]*<\/td>){6}<td>1<\/td>/);
+    const defend=view.match(/<h3>Defend<\/h3>\s*<dl[^>]*>(.*?)<\/dl>/s)?.[1];
+    assert.match(defend,/<dt>HP saved<\/dt><dd>1<\/dd>/);
   }
   const overall=statsView({runs:[recap],tab:'cards',filter:{sample:'all',abandoned:'include'},
     button:label=>label,escape:String,preview:art=>art.name});
@@ -272,7 +293,7 @@ test('a multi-target hit records its total, target count, token bonus and Locati
     assert.match(markup,/Peak after applying/);
     assert.match(markup,/<h2>Locations<\/h2>/);
     assert.match(markup,/Enemy HP lost/);
-    assert.match(markup,/Even Angrier Twin\+?<\/span><\/th>\s*<td>6<\/td>/);
+    assert.match(markup,/<h3>Even Angrier Twin\+?<\/h3>\s*<dl[^>]*><div><dt>HP lost<\/dt><dd>6<\/dd>/);
     if (seat!==null) assert.match(markup,/HP you dealt/);
   }
   delete fight.enemyInstances;

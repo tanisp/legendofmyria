@@ -2,7 +2,7 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypt
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
-import { encounters, heroes } from './public/content.js';
+import { encounters, encounterName, heroes } from './public/content.js';
 import { historyDetail, isRunDevice, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
@@ -55,7 +55,7 @@ function actionFace(state,seat,input) {
     activate:'Activate',downgrade:'Downgrade','lose-relic':'Lose'
   }[input.type]+' '+art.name):pair?art.name+' · '+pair.virtue:art?.name??(
     input.type==='resolve-reward'?virtue:input.type==='reveal-add'?'Reveal Add':
-    destination&&encounters[destination.encounter]? 'Travel to '+encounters[destination.encounter].name:null
+    destination&&encounters[destination.encounter]? 'Travel to '+encounterName(destination):null
   )??actionNames[input.type]??'Card action';
   return {seat,name,image:art?.image??null};
 }

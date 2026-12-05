@@ -1,5 +1,5 @@
-import { cards, encounters, heroes, relics } from './content.js?v=v18';
-import { replayForSeat } from './run-replay.js?v=v18';
+import { cards, encounterName, heroes, relics } from './content.js?v=v362';
+import { replayForSeat } from './run-replay.js?v=v362';
 import { runId } from './seed.js';
 import { summarizePhaseTiming } from './run-stats.js?v=v20';
 
@@ -58,7 +58,7 @@ export function adventureLogSections(log,events=[],cardAt={},artAt={}) {
 }
 
 export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeReplay=true,device=run.device}={}) {
-  const route = new Map(run.route.flat().map(node=>[node.id,node.encounter]));
+  const route = new Map(run.route.flat().map(node=>[node.id,node]));
   const finishedAt = run.finishedAt ?? Date.now();
   return {
     id: runId({...run,finishedAt}),
@@ -66,8 +66,8 @@ export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeRe
     durationMs:mode==='offline'?run.elapsedMs:run.startedAt?finishedAt-run.startedAt:null,
     turns:run.stats?.turns,
     campfire:run.campfire,
-    route:run.history.map(id=>encounters[route.get(id)]?.name).filter(Boolean),
-    lastEncounter:encounters[run.node?.encounter]?.name,
+    route:run.history.map(id=>encounterName(route.get(id))).filter(Boolean),
+    lastEncounter:encounterName(run.node),
     party:run.party.map((hero,index)=>({
       id:hero.id, name:heroes[hero.id].name, hp:hero.hp, modifiers:hero.modifiers,
       ...(seat===null||seat===index?{

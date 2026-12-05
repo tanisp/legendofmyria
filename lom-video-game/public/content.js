@@ -66,6 +66,8 @@ const hexBonuses = {
 export const encounters = Object.fromEntries(Object.entries(data.mashes).map(([id,mash]) => [id,{
   ...mash,bonus:hexBonuses[id]??null,hex:mash.final?'/assets/zenith':`./art/hexes/${id}.png`
 }]));
+export const encounterLabel = (name,depth) => name&&depth===1&&!name.endsWith('+')?name+'+':name;
+export const encounterName = node => encounterLabel(encounters[node?.encounter]?.name,node?.depth);
 
 export const heroes = {
   reaver:{name:'Reaver', role:'Vanguard',rank:0,prefix:'RV',face:305,energyName:'Reaver’s Fervor',passive:'At end of turn, you may lose a card in your hand.'},

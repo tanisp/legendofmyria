@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v362', tags:['stats','ux'], notes:[
+    'Run recaps include shortcuts to sections and individual combats in party and hero views.',
+    'Run History uses larger text and game artwork to display card, enemy, token, action, and Virtue stats.',
+    'The second combat uses its + label on the map, in combat, and in run recaps and replays.'
+  ]},
   {version:'Beta v361', tags:['ux','visual'], notes:[
     'Setup hero tabs show difficulty, and the whole difficulty option can be selected.',
     'Starter Deck cards grow to use available space.'

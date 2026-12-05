@@ -1,7 +1,7 @@
 import { dispatchDebug } from './debug-rules.js?v=v18';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
 import { createEffects } from './effect-runtime.js?v=v355';
 import { createEnemyRules } from './enemy-rules.js?v=v357';
@@ -372,7 +372,7 @@ function revealReachable(state) {
   const revealed = new Set(state.revealedNodes ?? []);
   const newlyRevealed = availableNodes(state).filter(node=>!revealed.has(node.id));
   state.revealedNodes=[...revealed,...newlyRevealed.map(node=>node.id)];
-  if (newlyRevealed.length) note(state,`Revealed ${newlyRevealed.map(node=>encounters[node.encounter].name).join(', ')} on the map.`);
+  if (newlyRevealed.length) note(state,`Revealed ${newlyRevealed.map(encounterName).join(', ')} on the map.`);
 }
 function upgradeEnergy(state, source) {
   if (source.upgraded) return;
@@ -460,9 +460,9 @@ function enterCombat(state,node,alternatives) {
   state.party.forEach((hero,index)=>{
     if(hero.curseNext){curseHero(state,index);hero.curseNext=false;}
   });
-  note(state,`Entered ${encounter.name}.`);
+  note(state,`Entered ${encounterName(node)}.`);
   state.battleVisualStart = state.visualSerial ?? 0;
-  visual(state, `Entered ${encounter.name}`, lineup.map(enemyArt));
+  visual(state, `Entered ${encounterName(node)}`, lineup.map(enemyArt));
   nextRound(state);
   effects.pump(state);
 }
@@ -817,9 +817,9 @@ function completeCombat(state, won, defeatReason) {
   if (encounter.final) {
     state.phase='victory';
     note(state,'Victory');
-    visual(state,`Defeated ${encounter.name}`,encounter.foes.map(enemyArt),'outcome');
+    visual(state,`Defeated ${encounterName(state.node)}`,encounter.foes.map(enemyArt),'outcome');
   } else {
-    note(state,`Defeated ${encounter.name}.`);
+    note(state,`Defeated ${encounterName(state.node)}.`);
     openRewards(state,encounter.bonus);
   }
   return true;
@@ -1938,7 +1938,7 @@ const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeA
 
 function openMap(state) {
   state.phase = 'map';
-  note(state,`Opened the map at ${state.node?encounters[state.node.encounter].name:'Start'}.`);
+  note(state,`Opened the map at ${encounterName(state.node)??'Start'}.`);
   revealReachable(state);
 }
 

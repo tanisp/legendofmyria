@@ -1,4 +1,4 @@
-import { cards, encounters, enemies, heroes, locations, ranks, ranges } from './content.js?v=v23.9';
+import { cards, encounterName, encounterLabel, enemies, heroes, locations, ranks, ranges } from './content.js?v=v362';
 import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=v23.9';
 
 const phases={rewards:'Rewards',formation:'Starting formation',map:'Map',combat:'Battlefield',victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
@@ -10,6 +10,10 @@ const knownArt=(id,source,art)=>Object.hasOwn(source,id)?art(id):null;
 export function replayView(run,replay,index,{button,escape,portrait,preview}) {
   const frame=replay.frames[index];
   const party=list(frame.party);
+  const fights=run.detail?.fights??[];
+  const fightIndex=fights.findIndex(fight=>fight.encounter===frame.encounter&&fight.location===frame.location);
+  const depth=frame.depth??fights[fightIndex]?.depth??fightIndex;
+  const title=frame.title?.startsWith('Traveled to ')?encounterLabel(frame.title,depth):frame.title;
   const reward=frame.rewards;
   const showArt=(art,css='replay-card')=>art?.image?preview(art,css):'';
   const showCard=id=>showArt(knownArt(id,cards,abilityArt));
@@ -44,14 +48,14 @@ export function replayView(run,replay,index,{button,escape,portrait,preview}) {
   const foes=list(frame.foes).map(foe=>opponent(knownArt(foe.id,enemies,enemyArt),foe)).join('');
   const location=locations[frame.location];
   const locationCard=frame.locationState&&location?opponent({name:location.name,image:'/assets/face/'+location.face},frame.locationState):'';
-  const optionList=list(frame.destinations).map(node=>`<li>${escape(encounters[node.encounter]?.name??'Unrevealed hex')}${locations[node.location]?' · '+escape(locations[node.location].name):''}</li>`).join('');
+  const optionList=list(frame.destinations).map(node=>`<li>${escape(encounterName({...node,depth:node.depth??depth+1})??'Unrevealed hex')}${locations[node.location]?' · '+escape(locations[node.location].name):''}</li>`).join('');
   const rewardPairs=reward?list(reward.rows).map((row,r)=>`<div class="replay-pairs">${list(row).map((pair,c)=>{
     const owners=list(reward.picks).flatMap((picks,seat)=>list(picks).some((pick,i)=>reward.summary
       ?Array.isArray(pick)&&pick[0]===r&&pick[1]===c:i%2===r&&pick===c)?[heroes[party[seat]?.id]?.name]:[]).filter(Boolean);
     return `<div class="${owners.length?'replay-picked':''}">${showCard(pair.id)}
       <span><b>${escape(pair.virtue)}</b>${owners.length?'<br>'+escape(owners.join(', ')):''}</span></div>`;
   }).join('')}</div>`).join(''):'';
-  const context=[phases[frame.phase],encounters[frame.encounter]?.name,location?.name,frame.round?'Round '+frame.round:null].filter(Boolean).join(' · ');
+  const context=[phases[frame.phase],encounterName({...frame,depth}),location?.name,frame.round?'Round '+frame.round:null].filter(Boolean).join(' · ');
   const max=replay.frames.length-1;
   return `<main class="stats-screen replay-screen">
     <div>${button('← Back','replay-exit',{css:'quiet',label:'Back to run history or recap'})}</div>
@@ -65,7 +69,7 @@ export function replayView(run,replay,index,{button,escape,portrait,preview}) {
       replay.partial?'<p class="stats-note">Partial replay. Only captured decisions and states are available.</p>':''}
     <section class="replay-step" aria-live="polite">
       <p>${escape(context)}${run.seed===undefined?'':' · Seed '+escape(run.seed)}</p>
-      <h2>${escape(frame.title)}</h2>
+      <h2>${escape(title)}</h2>
       ${frame.before?'<p>Snapshot before this decision</p>':''}
       ${frame.prompt?`<p>Pending choice · ${escape(frame.prompt)}</p>`:''}
     </section>

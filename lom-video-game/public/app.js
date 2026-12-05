@@ -5,23 +5,23 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v361';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v362';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
-import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
+import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
-import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v23.45';
-import { replayView } from './replay-view.js?v=v23.106';
+import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v362';
+import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v357';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v362';
 import { debugPile } from './debug-rules.js?v=v18';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v23.47';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.47';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v357';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v357';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v362';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -740,7 +740,7 @@ function menuContinue(label,action,heroIds,act,detail,primary) {
 
 function menu() {
   const resume = state && !terminalRun(state);
-  const place = state?.node ? encounters[state.node.encounter].name : '';
+  const place = encounterName(state?.node)??'';
   const onlineSaves=activeOnlineRooms();
   const onlineSave=onlineSaves.length===1?onlineSaves[0]:null;
   const onlineAct=onlineSave?actNumerals[onlineSave.act-1]:null;
@@ -1231,7 +1231,7 @@ function prepareRunResume() {
   pendingPhaseIntro={
     phase,act:runAct(state),resuming:true,party,
     title:phase==='formation'?'Rewards':phase==='combat'?'Combat':screenName(phase),
-    subtitle:combat?encounters[node.encounter].name:
+    subtitle:combat?encounterName(node):
       reward?(reward.locked?'Performing Virtues':'Choosing Pairs'):phase==='formation'?'Starting Ranks':undefined
   };
   if (combat) {
@@ -1253,11 +1253,10 @@ function runNavigation() {
   const act=runAct(state);
   const phases=['Rewards','Map','Combat'];
   const step=phase==='rewards'||phase==='formation'?0:phase==='map'?1:2;
-  const encounter=node&&encounters[node.encounter];
   let title, turn;
   if (combat) {
     turn=presentedCombatTurn(combat);
-    title=encounter.name;
+    title=encounterName(node);
   } else if (reward) title=reward.locked?'Performing Virtues':'Choosing Pairs';
   else if (phase==='formation') title='Starting Ranks';
   else if (phase==='map') title='Choosing Your Path';
@@ -1819,7 +1818,7 @@ function presentEvents(previous, reset=false) {
         }
         pendingRewardMotion={plan,before,hero:heroes[state.party[seat].id].name,outgoing};
       }
-      if (before&&state.reward.bonus&&state.node) pendingRewardBonus=encounters[state.node.encounter].name;
+      if (before&&state.reward.bonus&&state.node) pendingRewardBonus=encounterName(state.node);
     }
     if (previous&&state.phase==='map'&&previous.phase!=='map') {
       pendingMapReveal={creating:state.depth===-1,ids:availableNodes(state).map(node=>node.id)};
@@ -1827,7 +1826,7 @@ function presentEvents(previous, reset=false) {
     }
     if (previous?.phase==='map'&&after&&state.node?.id!==previous.node?.id) {
       pendingMapTravel=captureMapTravel(root,state.node.id);
-      pendingPhaseIntro={phase:'combat',title:'Combat',subtitle:encounters[state.node.encounter].name};
+      pendingPhaseIntro={phase:'combat',title:'Combat',subtitle:encounterName(state.node)};
     }
     pendingBattleIntro=Boolean(after&&(!before||previous.node?.id!==state.node?.id||after.motionSerial<before.motionSerial));
     if (pendingBattleIntro && after.campfireHealing) {
@@ -2114,7 +2113,7 @@ function formationScreen() {
 }
 
 function mapPosition() {
-  return state.node ? encounters[state.node.encounter].name : 'Start';
+  return encounterName(state.node)??'Start';
 }
 
 function mapHexFaces(node, visible) {
@@ -2126,12 +2125,12 @@ function mapHexFaces(node, visible) {
     const location=locations[node.location];
     return `<span class="map-zenith-encounter">
       <img class="map-zenith-portrait" src="./art/hexes/zenith-heart.jpg" alt="">
-      <strong>${escape(encounter.name)}</strong>
+      <strong>${escape(encounterLabel(encounter.name,node.depth))}</strong>
     </span><img src="${location?gamePath(faceURL(location.face)):bottom}" alt="${location?escape(location.name):''}">`;
   }
   const back = `/assets/hex-back/${encounter.region}`;
   const location = visible ? locations[node.location] : null;
-  return `<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss?'boss':'combat'}`)}" alt="${visible?escape(encounter.name):''}">
+  return `<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss?'boss':'combat'}`)}" alt="${visible?escape(encounterLabel(encounter.name,node.depth)):''}">
     <img ${visible?'':'class="location-back"'} src="${gamePath(location?faceURL(location.face):`${back}/location`)}" alt="${location?escape(location.name):''}">`;
 }
 
@@ -2159,7 +2158,7 @@ function mapTable(preview = false) {
     const skipped=!complete&&node.id!==currentHex&&!future.has(node.id);
     const canPreview=visible&&!complete&&!skipped;
     const proposed=canTravel&&voting.travel===node.id;
-    const name=visible?encounter.name:regions[encounter.region].name+' · Unrevealed';
+    const name=visible?encounterLabel(encounter.name,node.depth):regions[encounter.region].name+' · Unrevealed';
     return `<button type="button" class="board-piece map-hex ${skipped?'map-skipped':''} ${complete?'map-cleared':''}" style="${point(mapHex(node.id))}"
       data-act="${canTravel?'travel':'view-map-hex'}" data-val="${node.id}" ${canPreview&&!preview?'data-map-preview="hex"':''}
       aria-label="${escape(name+(canTravel?', choose path':complete?', completed':skipped?', inaccessible':''))}"
@@ -3084,7 +3083,7 @@ function resultScreen() {
   return `<main class="title-screen result"><div class="title-inner"><div class="title-copy">
     <p class="eyebrow"><span class="diamond"></span> ${state.sandbox?'Sandbox':'Adventure'} complete</p>
     <h1 tabindex="-1">${victory ? 'Victory!' : 'Defeat'}</h1>
-    <p class="title-prose">${victory ? 'The Heart of Corruption has fallen.' : `Your journey ended at ${escape(encounters[state.node.encounter].name)}.`}</p>
+    <p class="title-prose">${victory ? 'The Heart of Corruption has fallen.' : `Your journey ended at ${escape(encounterName(state.node))}.`}</p>
     <p>${state.history.length} encounters cleared · ${elapsedRunTime()}</p>
     ${victory?'':`<p>${escape(defeatMessage(state))}</p>`}
     <div class="title-actions">${state.sandbox?'':button('Run Recap','run-recap')}${button('Main Menu ' + more, 'menu', {css:'primary',proceed:true})}</div>
@@ -3167,6 +3166,10 @@ function recap(entry,seat=null) {
   const duration=Math.floor((entry.durationMs??0)/1000);
   const time=entry.durationMs==null?'':` · ${Math.floor(duration/60)}m ${duration%60}s ${entry.mode==='online'?'elapsed':'played'}`;
   const deck=(label,cards)=>cards?.length?`<p><b>${label}</b> · ${escape(cards.join(', '))}</p>`:'';
+  const route=entry.route.map(encounterLabel);
+  const lastFight=entry.detail?.fights.at(-1);
+  const lastDepth=lastFight?.depth??(entry.outcome==='defeat'?route.length:route.length-1);
+  const lastEncounter=encounterLabel(entry.lastEncounter,lastDepth);
   const roster=entry.detail?`<div class="recap-roster" role="group" aria-label="Run stats by hero">
     ${button('Party overview','recap-seat',{value:'party',pressed:seat===null,css:'recap-party'})}
     ${entry.party.map((hero,index)=>{
@@ -3183,7 +3186,7 @@ function recap(entry,seat=null) {
       <p>${escape(new Date(entry.finishedAt).toLocaleString())}
         ${entry.seed===undefined?'':` · Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}`}
         ${entry.turns===undefined?'':` · ${entry.turns} turns completed`} · Campfire ${entry.campfire?'used':'unused'}</p>
-      <p><b>Cleared</b> · ${escape(entry.route.join(' → ')||'No encounters')}${entry.lastEncounter&&entry.outcome!=='victory'?` · Last encounter: ${escape(entry.lastEncounter)}`:''}</p>
+      <p><b>Cleared</b> · ${escape(route.join(' → ')||'No encounters')}${lastEncounter&&entry.outcome!=='victory'?` · Last encounter: ${escape(lastEncounter)}`:''}</p>
       ${roster||entry.party.map(hero=>`<section><div><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
         <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Normal'}</p>
         ${deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</div></section>`).join('')}
@@ -3213,6 +3216,21 @@ function statsScreen() {
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css)=>artButton(art,'card-face',{label:art.name,css,lazy:true})});
+}
+
+function positionRecapNavigation() {
+  const nav=root.querySelector('.recap-jumps');
+  if (nav) nav.style.setProperty('--recap-header-height',root.querySelector('.top').offsetHeight+'px');
+}
+
+function jumpToRecapSection(id) {
+  const target=root.querySelector('#recap-'+CSS.escape(id));
+  if (!target) return;
+  const header=root.querySelector('.top').offsetHeight;
+  const nav=id==='overview'?0:root.querySelector('.recap-jumps')?.offsetHeight??0;
+  const top=window.scrollY+target.getBoundingClientRect().top-header-nav-10;
+  target.focus({preventScroll:true});
+  window.scrollTo({top,behavior:'instant'});
 }
 
 async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount=false}={}) {
@@ -4057,6 +4075,7 @@ function render(options = {}) {
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog()}
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`;
   renderedScreen=screen;
+  if (screen==='stats') positionRecapNavigation();
   if (sidePairs) animateRewardSidePairs(sidePairs);
   if (previousRewardBoard) animateRewardPicks(previousRewardBoard);
   const mainMenu=root.querySelector('.main-menu');
@@ -5379,7 +5398,7 @@ const cardHoverControls='.art-button, .resource-card, .enemy-face, .board-locati
 const virtueDragCard='.rewards-resolution .reward-deck-list button[data-reward-card]';
 const draggableCards=`.hand-choice,.hand-card:not(.unplayable),[data-drag-activate],[data-drag-reward],${virtueDragCard}`;
 const boardHoverControls='.hero-mat';
-const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open, .stats-thumb, .stats-card';
+const fastPreviewMenus='dialog[open], #party-preview:popover-open, .log-entry-art, .log-section-preview:popover-open, .stats-thumb, .stats-card, .stats-asset';
 const cardImages='img[src*="/assets/face/"], img[src*="/art/zenith-heart/"], img[src*="/assets/virtue/"], img[src*="/assets/intention/"], img[src$="/assets/curse"], img[src$="/assets/corruption"]';
 let hoverCard, cardHoverTimer, cardHoverPreview, hoverPointer, hoverResumePoint, mousePoint, renderedCombatChoice;
 const closingCardPreviews=new Set();
@@ -6524,6 +6543,7 @@ desktopLog.addEventListener('change',()=>{
   if (screen==='run'&&logDockPinned) render();
 });
 window.addEventListener('resize',()=>{
+  if (screen==='stats') positionRecapNavigation();
   if (cardSpotlightOpen()) positionCardPreview();
   const partyPreview=root.querySelector('#party-preview:popover-open');
   if (partyPreview) positionPartyPreview(partyPreview);
@@ -6987,8 +7007,11 @@ root.addEventListener('click', event => {
     if (act==='recap-seat') {
       const run=selectedHistoryRun();
       if (run?.detail&&(val==='party'||run.party[Number(val)])) recapSeat=val==='party'?null:Number(val);
-      return render();
+      render();
+      root.querySelector('[data-act="recap-seat"][aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
     }
+    if (act==='recap-jump') return jumpToRecapSection(val);
     if (act==='stats-all') {
       const id=selectedRun, position=historyListPosition;
       selectedRun=null;
@@ -7008,8 +7031,11 @@ root.addEventListener('click', event => {
     }
     if (act==='stats-sort') {
       const [sortKind,sort]=val.split(':');
-      statsOrder={sortKind,sort,ascending:control.closest('th')?.getAttribute('aria-sort')==='descending'};
-      return render();
+      const column=control.closest('th');
+      statsOrder={sortKind,sort,ascending:column?column.getAttribute('aria-sort')==='descending':control.getAttribute('aria-pressed')!=='true'};
+      render();
+      root.querySelector(`[data-act="stats-sort"][data-val="${CSS.escape(val)}"]`)?.focus({preventScroll:true});
+      return;
     }
     if (act==='stats-export') return exportStats();
     if (act==='erase-run'&&online.user?.developer===true&&selectedHistoryRun()) {
@@ -7878,6 +7904,11 @@ root.addEventListener('change', event => {
     });
   } else if (control.hasAttribute('data-history-account')) {
     openStatsHistory({account:control.value,keepSelection:false,focusAccount:true});
+  } else if (control.dataset.statsGallerySort) {
+    const sortKind=control.dataset.statsGallerySort;
+    statsOrder={sortKind,sort:control.value,ascending:false};
+    render();
+    root.querySelector(`[data-stats-gallery-sort="${CSS.escape(sortKind)}"]`)?.focus({preventScroll:true});
   } else if (control.dataset.statsFilter) {
     const key=control.dataset.statsFilter;
     statsFilter[key]=control.value;
