@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v374', tags:['ux'], notes:[
+    'Drag a reward pair off either side of the desktop board to select it.'
+  ]},
   {version:'Beta v373', tags:['bugfix','ux'], notes:[
     'The full desktop Rewards board fits between the header and footer.'
   ]},

@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v373';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v374';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -1501,6 +1501,8 @@ function rewardsBoard(draft) {
   return `<div class="reward-draft" data-reward-board="${board}" role="region" aria-label="Rewards board with six top and six bottom pairs">
     <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-${board}.webp)">${pieces}</div>
       ${board==='desktop'?rewardPairPreviews(draft,0)+rewardPairPreviews(draft,1):''}
+      ${board==='desktop'?`<div class="reward-side-drop reward-side-drop-left" aria-hidden="true" hidden>Drop to select</div>
+        <div class="reward-side-drop reward-side-drop-right" aria-hidden="true" hidden>Drop to select</div>`:''}
       <p class="reward-draft-instruction">Drag ${pairs} to the middle.</p>
       <button type="button" class="reward-drop${returning?' reward-drop-confirmed':''}" data-act="drop-reward"
         ${returning?'disabled':'hidden'}>${returning?.label??''}</button></div>
@@ -4969,7 +4971,10 @@ function endBoardDrag() {
   if (drag.pair) drag.zone.hidden=true;
   drag.zone.classList.remove('card-drop-untargeted','board-drop-hover');
   delete drag.zone.dataset.effectDrop;
-  for (const tile of drag.destinations) tile.classList.remove('board-drop-legal','board-drop-hover');
+  for (const tile of drag.destinations) {
+    tile.classList.remove('board-drop-legal','board-drop-hover');
+    if (tile.matches('.reward-side-drop')) tile.hidden=true;
+  }
   if (root.hasPointerCapture(drag.pointer)) root.releasePointerCapture(drag.pointer);
 }
 
@@ -7493,6 +7498,12 @@ root.addEventListener('pointermove',event=>{
     if (reward) {
       drag.reward=reward;
       drag.destinations=[reward.zone];
+      if (!reward.deselect) {
+        for (const side of reward.zone.parentElement.querySelectorAll('.reward-side-drop')) {
+          side.hidden=false;
+          drag.destinations.push(side);
+        }
+      }
     } else if (drag.virtueCard) {
       const target=drag.control.dataset.act==='resolve'&&drag.zone.querySelector('.virtue-rack button[aria-pressed="true"]');
       if (target) drag.destinations=[target];
