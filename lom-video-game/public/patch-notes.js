@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v409', tags:['stats','ux'], notes:[
+    'Locations stack repeated copies and show Destroyed, Damage, and per-round stats beside the art on desktop and below it on mobile.',
+    'Recaps track Curses given by Locations and show dashes where the count is unavailable.'
+  ]},
   {version:'Beta v408', tags:['stats','ux'], notes:[
     'Enemy recaps show applicable token and Curse stats with a dash when the run did not track them.'
   ]},

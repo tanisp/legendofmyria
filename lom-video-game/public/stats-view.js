@@ -1,8 +1,8 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v362';
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v407';
-import { enemyAttackToken, enemyGivesCurses } from './enemy-rules.js?v=v408';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v409';
+import { enemyAttackToken, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v409';
 import { isRunDevice, runDevices } from './run-history.js?v=v362';
 import { actionSymbols } from './player-reference.js?v=v362';
 
@@ -74,9 +74,12 @@ function opponentStats(fights,seat=null) {
     }
     const encountered=new Set(groups.keys());
     const effects=new Set();
-    const place=places.get(fight.location)??{id:fight.location,seen:0,directDamage:0,kills:0,damageTaken:0,defeated:0};
+    const place=places.get(fight.location)??{id:fight.location,seen:0,locationRounds:0,directDamage:0,kills:0,
+      damageTaken:0,defeated:0,cursesGiven:0,effectRounds:0};
     places.set(fight.location,place);
     place.seen++;
+    place.locationRounds+=fight.rounds??0;
+    let locationEffectsTracked=fight.locationEffectsTracking;
     if (fight.locationStats) {
       const result=seat===null?fight.locationStats:fight.locationStats.bySeat?.[seat];
       place.defeatsTracked=true;
@@ -91,6 +94,7 @@ function opponentStats(fights,seat=null) {
         tokensApplied=source.heroDebuffsApplied??(enemyRecapTokens.has(enemyAttackToken(source.id))?(source.tokensApplied??0):0);
         if (tokensApplied||source.cursesGiven) effects.add(group);
       }
+      if (source.type==='location'&&source.id===fight.location&&source.cursesGiven) locationEffectsTracked=true;
       if (seat!==null&&source.seat!==seat) continue;
       const row=source.type==='enemy'?enemy(enemyGroup(source.id)):source.type==='location'?places.get(source.id):null;
       if (!row) continue;
@@ -99,8 +103,15 @@ function opponentStats(fights,seat=null) {
         row.tokensApplied+=tokensApplied;
         row.cursesGiven+=source.cursesGiven??0;
       }
-      else row.directDamage+=source.damage;
+      else {
+        row.directDamage+=source.damage;
+        row.cursesGiven+=source.cursesGiven??0;
+      }
       row.kills+=source.kills;
+    }
+    if (locationEffectsTracked) {
+      place.effectsTracked=true;
+      place.effectRounds+=fight.rounds??0;
     }
     for (const group of encountered) {
       const row=enemy(group);
@@ -268,17 +279,19 @@ const fightColumns = [
 const recorded = (key,label) => ({key,label,get:row=>row.defeatsTracked?row[key]:null,format:number});
 const enemyColumns=[field('defeated','Defeated'),field('damage','Damage'),
   average('avgDamage','Damage per round','damage','rounds',value=>formatNumber(value,2)),field('kills','Exhaustions')];
-const enemyEffectColumns=[
-  ['tokensApplied','Tokens applied',tokenEnemyGroups],['cursesGiven','Curses given',curseEnemyGroups]
-].flatMap(([key,label,groups])=>{
-  const visible=row=>groups.has(row.id)||row[key]>0;
+function opponentEffectColumns(key,label,applies) {
+  const visible=row=>applies(row.id)||row[key]>0;
   return [
     {key,label,get:row=>row.effectsTracked?row[key]:null,format:number,visible},
     {...average(key+'PerRound',label+' per round',key,'effectRounds',value=>formatNumber(value,2)),visible}
   ];
-});
-const locationColumns=[field('seen','Encountered'),recorded('defeated','Destroyed'),recorded('damageTaken','HP dealt to location'),
-  field('directDamage','HP lost to location'),average('avgDamage','HP lost per location','directDamage','seen'),field('kills','Exhaustions')];
+}
+const enemyEffectColumns=[...opponentEffectColumns('tokensApplied','Tokens applied',id=>tokenEnemyGroups.has(id)),
+  ...opponentEffectColumns('cursesGiven','Curses given',id=>curseEnemyGroups.has(id))];
+const locationColumns=[{...recorded('defeated','Destroyed'),get:row=>row.defeatsTracked&&locations[row.id]?.hp!==null?row.defeated:null},field('directDamage','Damage'),
+  average('locationDamagePerRound','Damage per round','directDamage','locationRounds',value=>formatNumber(value,2)),
+  field('kills','Exhaustions'),{...recorded('damageTaken','HP dealt to location'),visible:row=>locations[row.id]?.hp!==null},
+  ...opponentEffectColumns('cursesGiven','Curses given',locationGivesCurses)];
 const cardFlowColumns=[
   {key:'drawn',label:'Drawn',get:row=>row.flowFights?row.drawn:null,format:number},
   field('played','Played'),
@@ -293,7 +306,8 @@ const tables = {
     ...cardFlowColumns,field('replayed','Replayed'),field('activated','Activated'),field('damage','HP dealt'),...cardImpactColumns,
     field('kills','Kills'),field('runs','Runs owned'),wins('Win rate owned')],
   paths:[field('offered','Available'),field('picked','Chosen'),rate('pickRate','Choice rate','picked','offered')],
-  fights:fightColumns,locations:[...locationColumns,...fightColumns.slice(1)],matchups:fightColumns,
+  fights:fightColumns,locations:[...locationColumns,...fightColumns.slice(1).map(column=>
+    column.key==='avgDamage'?{...column,label:'Avg party HP lost in combat'}:column)],matchups:fightColumns,
   enemies:[...enemyColumns,...enemyEffectColumns],
   virtues:[field('offered','Offered'),field('picked','Picked'),field('passed','Passed'),rate('pickRate','Pick rate','picked','offered'),
     field('bonus','Region resolves'),field('resolved','Resolved'),field('used','Applied'),field('runs','Runs applied'),wins('Win rate applied')],
@@ -308,7 +322,8 @@ const tables = {
 function table(type,entries,options,columns=tables[type]) {
   const {button=label=>label,escape,preview,sort,sortKind,ascending}=options;
   const rows=[...entries.values()].map(row=>({...row,art:row.art??artFor(type,row.id)}));
-  const customSort=type!=='enemies'&&type===sortKind;
+  const opponent=type==='enemies'||type==='locations';
+  const customSort=!opponent&&type===sortKind;
   const order=columns.find(column=>customSort&&column.key===sort)??columns[0];
   rows.sort((a,b)=>{
     const left=order.get(a),right=order.get(b);
@@ -318,12 +333,12 @@ function table(type,entries,options,columns=tables[type]) {
   });
   if (!rows.length) return '<p class="stats-empty">No matching records yet.</p>';
   if (['cards','relics','locations','enemies','virtues'].includes(type)) {
-    const sort=button&&type!=='enemies'?`<div class="stats-gallery-sort"><label>Sort by <select data-stats-gallery-sort="${type}">
+    const sort=button&&!opponent?`<div class="stats-gallery-sort"><label>Sort by <select data-stats-gallery-sort="${type}">
       ${columns.map(column=>`<option value="${column.key}"${column===order?' selected':''}>${column.label}</option>`).join('')}</select></label>
       ${button(sortKind===type&&ascending?'Low to high':'High to low','stats-sort',{
         value:type+':'+order.key,css:'quiet',pressed:sortKind===type&&ascending, label:'Reverse sort direction'
       })}</div>`:'';
-    const items=rows.map(row=>({id:row.id,name:row.name??row.art.name,assets:[row.art],count:type==='enemies'?row.seen:1,
+    const items=rows.map(row=>({id:row.id,name:row.name??row.art.name,assets:[row.art],count:opponent?row.seen:1,
       values:columns.filter(column=>!column.visible||column.visible(row))
         .map(column=>[column.label,column.format(column.get(row),row)])
     }));
@@ -333,7 +348,7 @@ function table(type,entries,options,columns=tables[type]) {
         <h3>${label}</h3>${statsGallery(group,options,'enemy')}
       </section>`:'';
     }).join('');
-    return sort+statsGallery(items,options,type==='virtues'?'symbol':'card');
+    return sort+statsGallery(items,options,type==='locations'?'location':type==='virtues'?'symbol':'card');
   }
   return `<div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Name</th>
     ${columns.map(column=>`<th scope="col"${column===order?` aria-sort="${type===sortKind&&ascending?'ascending':'descending'}"`:''}>
@@ -347,8 +362,9 @@ function table(type,entries,options,columns=tables[type]) {
 }
 
 function statsGallery(items,{escape,preview},size) {
+  const opponent=size==='enemy'||size==='location';
   const heading=size==='enemy'?'h4':'h3';
-  return `<div class="stats-gallery stats-gallery-${size}">${items.map(({name,assets=[],symbol,values,count=1})=>
+  return `<div class="stats-gallery stats-gallery-${size}${opponent?' stats-gallery-opponents':''}">${items.map(({name,assets=[],symbol,values,count=1})=>
     `<article class="stats-gallery-item">
       ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${size}`,count)??'').join('')}</div>`:''}
       ${symbol?`<span class="stats-asset stats-asset-symbol stats-action-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`:''}

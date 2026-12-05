@@ -1,6 +1,6 @@
 import { enemies } from './content.js?v=v23.9';
 import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v23.19';
-import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v405';
+import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v409';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const corruptedHeroes = ['Z06','Z08','Z09','Z14'];
@@ -13,6 +13,8 @@ const hits = {
 export const enemyAttackToken = kind => hits[kind];
 const curseEffects=new Set(['MA03','MA03+','MA07','UW03+','UW04+','UW06','CR03']);
 export const enemyGivesCurses=kind=>enemyAttackToken(kind)==='curse'||curseEffects.has(kind);
+const curseLocations=new Set(['UWL2','UWL3','CRL1','ZL01']);
+export const locationGivesCurses=id=>curseLocations.has(id);
 
 export function createEnemyRules(api) {
   const { active, addToken, take, log, shuffle, loseHP, curse, resolveDeaths } = api;
@@ -23,6 +25,7 @@ export function createEnemyRules(api) {
   const inRange = (state, rank) => active(state.combat).filter(enemy => hasSlot(enemy, rank));
   const matches = (state, kind) => active(state.combat).filter(enemy => enemy.kind === kind);
   const curseFrom=(state,foe,zone,count)=>curse(state,zone,count,{type:'enemy',id:foe.kind});
+  const curseFromLocation=(state,zone,count)=>curse(state,zone,count,{type:'location',id:state.node.location});
   const healFoe = (state,enemy,amount) => {
     if (enemy.hp === null) return;
     const previous = enemy.hp;
@@ -126,7 +129,7 @@ export function createEnemyRules(api) {
     for (const token of enemies[next].innate) addToken(state,foe,token,1);
     log(state,`${enemies[next].name} flipped.`);
     visual(state, `${previous.name} flipped to ${enemies[next].name}`, art,'transform','target:'+foe.id);
-    if (applies(state,'UWL2')) curse(state,'discard');
+    if (applies(state,'UWL2')) curseFromLocation(state,'discard');
     if (next === 'MA07+') summon(state,'MA02',{count:3,repeatable:true,source:foe});
     if (next === 'UW03+') curseFrom(state,foe);
     if (next === 'Z18+') summonCorruptedHeroes(state,foe);
@@ -134,7 +137,7 @@ export function createEnemyRules(api) {
 
   function onDeath(state, defeated) {
     const kind = defeated.kind;
-    if (applies(state,'UWL2')) curse(state,'discard');
+    if (applies(state,'UWL2')) curseFromLocation(state,'discard');
     if (applies(state,'MAL3')) {
       loseHP(state,state.combat.location,state.combat.location.hp);
       placeSummonedEnemy(state,kind,defeated.slot,5);
@@ -176,7 +179,7 @@ export function createEnemyRules(api) {
   function onMove(state, foe, previous) {
     if (!applies(state,'CRL1')) return;
     const rank=locationRank(state);
-    if (!hasSlot(foe,rank,previous)&&hasSlot(foe,rank)) curse(state,'shuffle',2);
+    if (!hasSlot(foe,rank,previous)&&hasSlot(foe,rank)) curseFromLocation(state,'shuffle',2);
   }
 
   function tactical(state, foe, focus) {
@@ -273,7 +276,7 @@ export function createEnemyRules(api) {
         targets.forEach(foe=>addToken(state,foe,'stealth',1));
         break;
       }
-      case 'ZL01': focus(); curse(state,'shuffle');break;
+      case 'ZL01': focus(); curseFromLocation(state,'shuffle');break;
       case 'MAL1': {
         const targets=foes.filter(foe=>foe.hp!==null&&foe.hp<=6);
         if (targets.length) focus();

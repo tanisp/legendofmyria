@@ -104,7 +104,7 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    cardFlow:true, supportTracking:true, areaHitTracking:true, cardImpactTracking:true, enemyEffectsTracking:true,
+    cardFlow:true, supportTracking:true, areaHitTracking:true, cardImpactTracking:true, enemyEffectsTracking:true, locationEffectsTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
@@ -185,9 +185,9 @@ function fightSource(current,{type,id},seat) {
   return row;
 }
 
-export function recordEnemyEffect(state,source,seat,field,amount) {
+export function recordOpponentEffect(state,source,seat,field,amount) {
   const current=fight(state);
-  if (!current||source?.type!=='enemy'||amount<=0) return;
+  if (!current||!['enemy','location'].includes(source?.type)||amount<=0) return;
   const row=fightSource(current,source,seat);
   row[field]=(row[field]??0)+amount;
 }
@@ -201,7 +201,7 @@ export function recordToken(state,actor,id,amount,applied,source) {
     if (row?.[field]) row[field][id]=Math.max(row[field][id]??0,stack);
   };
   if (recipient>=0) {
-    if (enemyRecapTokens.has(id)) recordEnemyEffect(state,source,recipient,'heroDebuffsApplied',amount);
+    if (enemyRecapTokens.has(id)) recordOpponentEffect(state,source,recipient,'heroDebuffsApplied',amount);
     addCount(current,'tokenGains',id,amount);
     addCount(current.party[recipient],'tokenGains',id,amount);
     peak(current,'tokenPeaks');

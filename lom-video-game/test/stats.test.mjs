@@ -142,6 +142,31 @@ test('enemy recap shows dashes for untracked effects and zeroes for tracked figh
   assert.match(runDetail(recap,options),/<h4>Cessario Spirit Warden<\/h4>\s*<dl[^>]*>.*<dt>Curses given<\/dt><dd>—<\/dd>/);
 });
 
+test('location recaps stack repeat visits and distinguish location damage and Curse coverage',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'theheartofcorruption',location:'ZL01'},{allowDebug:true});
+  run.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+  run=dispatch(run,{type:'end',hero:0});
+  const skip=run.combat.prompt.choices.findIndex(choice=>choice[0]==='Skip');
+  run=dispatch(run,{type:'choose-effect',hero:0,option:skip});
+  const recap=summarizeRun(run,'offline','defeat');
+  assert.equal(validOfflineRecap(recap),true);
+  const [fight]=recap.detail.fights;
+  assert.deepEqual(fight.sources,[{type:'location',id:'ZL01',seat:0,damage:0,kills:0,cursesGiven:1}]);
+  const options={escape:String,button:label=>label,preview:(art,css,count)=>`<img class="${css}" data-count="${count}">`};
+  const legacy={...fight,rounds:2,locationEffectsTracking:undefined,sources:[{type:'location',id:'ZL01',seat:0,damage:4,kills:0}]};
+  recap.detail.fights=[legacy];
+  const locationMarkup=()=>runDetail(recap,options).split('<h2>Locations</h2>')[1].split('</section>')[0];
+  assert.match(locationMarkup(),/<dt>Curses given<\/dt><dd>—<\/dd>.*<dt>Curses given per round<\/dt><dd>—<\/dd>/);
+  recap.detail.fights.push(fight);
+  const markup=locationMarkup();
+  assert.doesNotMatch(markup,/Encountered|data-stats-gallery-sort/);
+  assert.match(markup,/class="stats-asset stats-asset-location" data-count="2"/);
+  assert.match(markup,/<dl[^>]+><div><dt>Destroyed<\/dt><dd>0<\/dd>/);
+  assert.match(markup,/<dt>Damage<\/dt><dd>4<\/dd>.*<dt>Damage per round<\/dt><dd>1<\/dd>/);
+  assert.match(markup,/<dt>Curses given<\/dt><dd>1<\/dd>.*<dt>Curses given per round<\/dt><dd>0.5<\/dd>/);
+});
+
 test('run summary charts separate damage and account for defense tracking coverage',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
