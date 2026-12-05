@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v353', tags:['ux'], notes:[
+    'Grayed-out cards stay in place when hovered during Virtues.',
+    'Scrolling dismisses enlarged card hover previews.'
+  ]},
   {version:'Beta v352', tags:['ux','visual'], notes:[
     'Selecting an ability type during Virtues grays out cards of other types.'
   ]},

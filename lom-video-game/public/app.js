@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v352';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v353';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -5385,12 +5385,6 @@ function clearCardHover() {
   closingCardPreviews.clear();
   hoverCard=cardHoverPreview=null;
 }
-function pointerOnGrownCard() {
-  const point=mousePoint??hoverPointer;
-  const box=cardHoverPreview?.querySelector('.hover-card-art')?.getBoundingClientRect();
-  return point&&box&&point[0]>=box.left&&point[0]<=box.right&&point[1]>=box.top&&point[1]<=box.bottom;
-}
-
 function shrinkCardHover() {
   clearCardForecast(cardHoverForecast);
   clearTimeout(cardHoverTimer);
@@ -5697,7 +5691,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
       card.style.filter=getComputedStyle(card).filter;
       face.setAttribute('data-reward-highlight','');
     }
-    if (card.closest('.reward-deck-choosing,.reward-type-muted')) {
+    if (card.closest('.reward-deck-choosing')) {
       const {opacity,filter}=getComputedStyle(card);
       card.style.opacity=opacity;
       card.style.filter=filter;
@@ -5795,7 +5789,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
 }
 function hoverCardAt(target) {
   if (root.querySelector('.combat-choice-popup:not([data-attack-targeting])')&&!target.closest('.combat-choice-popup,.hand-choice')) return;
-  if (target.closest('.virtue-complete,.reward-deck-choosing .art-button:not(.virtue-choice),.pair-returning,[data-map-scroll],.map-hover-preview,.hallway-spend')) return;
+  if (target.closest('.virtue-complete,.reward-type-muted,.reward-deck-choosing .art-button:not(.virtue-choice),.pair-returning,[data-map-scroll],.map-hover-preview,.hallway-spend')) return;
   const desktop=desktopCards.matches;
   if (!desktop&&target.closest('.action-stack')) return;
   const rewards=screen==='run'&&state.phase==='rewards';
@@ -5930,7 +5924,6 @@ root.addEventListener('wheel',event=>{
     if (!canScroll(left,section.scrollLeft,section.scrollWidth-section.clientWidth)&&
         !canScroll(top,section.scrollTop,section.scrollHeight-section.clientHeight)) continue;
     event.preventDefault();
-    if (!targetingHover()&&!pointerOnGrownCard()) clearCardHover();
     section.scrollBy({left,top,behavior:'instant'});
     return;
   }
@@ -6001,10 +5994,13 @@ root.addEventListener('touchmove',event=>{
   maxHandSwipe={x:clientX,y:clientY};
 },{passive:false});
 for (const type of ['touchend','touchcancel']) root.addEventListener(type,()=>{maxHandSwipe=null;});
-root.addEventListener('scroll',event=>{
-  if (cardHoverPreview?.dataset.virtueSlot&&event.target.matches?.('.reward-deck-list')) return;
-  if (!targetingHover()&&!pointerOnGrownCard()) clearCardHover();
-},true);
+function dismissCardHoverOnScroll() {
+  if (targetingHover()||(!hoverCard&&!closingCardPreviews.size)) return;
+  hoverResumePoint=mousePoint??hoverPointer;
+  clearCardHover();
+}
+root.addEventListener('scroll',dismissCardHoverOnScroll,true);
+window.addEventListener('scroll',dismissCardHoverOnScroll);
 window.addEventListener('resize',()=>{ if (!targetingHover()) clearCardHover(); });
 window.addEventListener('blur',()=>{
   if (activeDrag?.targeted) endBoardDrag();
