@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v380';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v381';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -1336,6 +1336,7 @@ const heroHealthLabel=hp=>hp<=0?'Exhausted':`${hp} / 10 HP`;
 function partyPills(current=activeHero,locked=false) {
   const room=inRoom()?online.room:null;
   const battle=state.phase==='combat'?state.combat:null;
+  const themed=battle||['rewards','map'].includes(state.phase);
   return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="Switch hero view">${state.party.map((hero,index)=>{
     const exhausted=hero.hp<=0;
     const player=room?.players[index];
@@ -1359,8 +1360,8 @@ function partyPills(current=activeHero,locked=false) {
       label:`${name} · ${health}${status} · ${account} · ${difficulty.full}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
-    return `<div class="party-member${ready?' party-ready':''}${exhausted?' party-exhausted':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-hero-id="${hero.id}" data-party-info="${escape(account)}"
-      ${battle?`style="--party-hero-color:${exhausted?'#898989':heroColors[hero.id]}"`:''}>
+    return `<div class="party-member${ready?' party-ready':''}${exhausted?' party-exhausted':''}${themed?' party-themed':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-hero-id="${hero.id}" data-party-info="${escape(account)}"
+      ${themed?`style="--party-hero-color:${exhausted?'#898989':heroColors[hero.id]}"`:''}>
       ${tab}${battle?`<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
         aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${ready?'Ready':`${count} ${count===1?'card':'cards'} in hand · ${energy} Energy available`} · View cards">
         <span class="party-hand-count"><img src="${gamePath('/assets/back/main')}" alt=""><b>${count}</b></span>
@@ -6838,7 +6839,23 @@ function apply(command) {
   }
   persist();
   if (!pendingBattleResult) announceRunLog(command.type==='cancel-card'?'Card action canceled.':state.log[0] ?? '');
+  const rewardStep=command.type==='pick'?{type:'claim'}:command.type==='resolve-reward'?{type:'continue'}:null;
+  const seat=activeHero;
+  const nextHero=rewardStep&&localParty()&&command.hero===seat&&
+      !canReady(previous,seat,rewardStep)&&canReady(state,seat,rewardStep)
+    ?state.party.map((_,offset)=>(seat+offset+1)%state.party.length).find(index=>!canReady(state,index,rewardStep))
+    :undefined;
+  if (nextHero!==undefined&&!pendingRewardMotion) return selectActiveHero(nextHero);
+
+  const run=state;
   render({focusHeading:before !== state.phase || jumping || command.type==='claim'});
+  if (nextHero!==undefined) {
+    const switchHero=()=>{
+      if (screen==='run'&&state===run&&activeHero===seat) selectActiveHero(nextHero);
+    };
+    if (activeRewardMotion) activeRewardMotion.finished.then(switchHero);
+    else switchHero();
+  }
   if (localQueuedPlays.length) queueMicrotask(drainLocalPlays);
 }
 const canAbandonRun=()=>screen==='run'&&state&&!terminalRun(state)&&canLead();

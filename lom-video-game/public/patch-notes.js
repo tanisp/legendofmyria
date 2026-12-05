@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v381', tags:['ux','bugfix'], notes:[
+    'Offline parties switch to the next unfinished hero after choosing reward pairs or resolving Virtues.',
+    'The hero you are viewing has a gold border around their tab.',
+    'Rewards and Map hero tabs use the same hero colors as combat.'
+  ]},
   {version:'Beta v380', tags:['ux'], notes:[
     'Desktop Rewards uses the same left-aligned hero tabs as the Map, above the reward cards.'
   ]},
