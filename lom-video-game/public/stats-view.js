@@ -1,9 +1,9 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v417';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v418';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
-import { isRunDevice, runDevices } from './run-history.js?v=v362';
+import { isRunDevice, runDevices } from './run-history.js?v=v418';
 import { actionSymbols } from './player-reference.js?v=v362';
 
 export const statsTabs = {runs:'Runs',phases:'Phase Time',cards:'Cards',fights:'Fights',enemies:'Enemies',locations:'Locations',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
@@ -546,8 +546,42 @@ function topDamageSources(fights,options,seat=null) {
     return statsGallery([{name:art.name,assets:[art],values:[[{cards:'Ability',relics:'Relic',tokens:'Token'}[kind]+' damage',number(lead.damage)]]}],
       options,kind==='tokens'?'symbol':'card');
   });
-  return rows.length?section('Top damage sources','<div class="recap-damage-sources">'+rows.join('')+'</div>'+
-    '<p class="stats-note">Card and Relic damage can include bonuses also credited to tokens. These figures overlap.</p>'):'';
+  return rows.length?'<h3>Top damage sources</h3><div class="recap-damage-sources">'+rows.join('')+'</div>'+
+    '<p class="stats-note">Card and Relic damage can include bonuses also credited to tokens. These figures overlap.</p>':'';
+}
+
+function defensiveHighlights(fights,options,seat=null) {
+  const cardTotals=new Map(), tokenTotals=new Map();
+  for (const fight of fights) {
+    for (const kind of ['cards','relics','heroicUses']) for (const row of fight[kind]??[]) {
+      if ((seat!==null&&row.seat!==seat)||!(row.hpSaved>0||row.healed>0)) continue;
+      const key=kind+':'+row.id;
+      const summary=cardTotals.get(key)??{kind,id:row.id,mitigated:0,healed:0};
+      summary.mitigated+=row.hpSaved??0;
+      summary.healed+=row.healed??0;
+      cardTotals.set(key,summary);
+    }
+    const scope=seat===null?fight:fight.party[seat];
+    if (!scope) continue;
+    const tokens=scope.heroTokenImpact??(seat===null?fight.tokenDamage:scope.prevented);
+    for (const [id,row] of Object.entries(tokens??{})) {
+      const amount=scope.heroTokenImpact?row.prevented:seat===null?row.preventedForHeroes:row;
+      if (amount>0) tokenTotals.set(id,{id,mitigated:(tokenTotals.get(id)?.mitigated??0)+amount});
+    }
+  }
+  const items=[
+    ['Top damage-mitigating card',cardTotals,'mitigated','Damage mitigated','card'],
+    ['Top damage-mitigating token',tokenTotals,'mitigated','Damage mitigated','token'],
+    ['Top healing card',cardTotals,'healed','HP healed','card']
+  ];
+  return '<div class="recap-damage-sources">'+items.map(([title,totals,field,label,size])=>{
+    const lead=[...totals.values()].filter(row=>row[field]>0).sort((a,b)=>b[field]-a[field])[0];
+    const art=lead&&(size==='token'?{name:lead.id[0].toUpperCase()+lead.id.slice(1),image:'/assets/token/'+lead.id}:
+      lead.kind==='heroicUses'?energyArt(lead.id):artFor(lead.kind,lead.id));
+    return `<div><h3>${title}</h3>${lead
+      ?statsGallery([{name:art.name,assets:[art],values:[[label,number(lead[field])]]}],options,size)
+      :'<p class="stats-note">No recorded source.</p>'}</div>`;
+  }).join('')+'</div>';
 }
 
 function supportMetrics(members) {
@@ -643,17 +677,31 @@ function runSummaryCharts(fights,damage,kills,rounds) {
   </div>`;
 }
 
-function virtueTotals(uses,drafts,options) {
-  const performed=new Map(), seen=new Map();
+function virtueTotals({drafts,fights,mapVirtuesSeen},options,seat=null) {
+  const picked=new Map(), seen=new Map();
   const increment=(counts,name)=>counts.set(name,(counts.get(name)??0)+1);
-  for (const use of uses) if (use.before||use.after) increment(performed,use.name);
+  const legacyReveals=new Map();
+  for (const fight of fights) {
+    const bonus=encounters[fight.encounter]?.bonus;
+    if (bonus) {
+      increment(picked,bonus);
+      legacyReveals.set(fight.id??`${fight.depth}:${fight.encounter}`,bonus);
+    }
+    for (const node of fight.alternatives??[]) {
+      const offered=encounters[node.encounter]?.bonus;
+      if (offered) legacyReveals.set(node.id??`${fight.depth}:${node.encounter}`,offered);
+    }
+  }
+  for (const name of mapVirtuesSeen??legacyReveals.values()) increment(seen,name);
   for (const draft of drafts) {
-    for (const row of draft.pairs) for (const pair of row) increment(seen,pair.virtue);
-    if (draft.bonus&&draft.status==='claimed') increment(seen,draft.bonus);
+    for (const row of draft.pairs) for (const pair of row) {
+      increment(seen,pair.virtue);
+      if (draft.status==='claimed'&&Number.isInteger(pair.seat)&&(seat===null||pair.seat===seat)) increment(picked,pair.virtue);
+    }
   }
   return statsGallery(Object.keys(virtueFace).map(name=>({
     name,assets:[artFor('virtues',name)],values:[
-      ['Times seen',number(seen.get(name)??0)],['Times performed',number(performed.get(name)??0)]
+      ['Times seen',number(seen.get(name)??0)],['Times picked',number(picked.get(name)??0)]
     ]
   })),options,'symbol');
 }
@@ -726,16 +774,17 @@ function heroRunDetail(run,seat,options) {
         <td>${number(member.damage)}</td><td>${number(member.healingGiven)}</td><td>${number(member.healed)}</td><td>${number(member.kills)}</td>
         <td>${number(total(fight.sources.filter(source=>source.seat===seat),'kills'))}</td></tr>`).join('')}</tbody>
     </table></div>`:'<p>No recorded fights.</p>'),'combats')}
-    ${topDamageSources(fights.map(({fight})=>fight),options,seat)}
-    ${encounterStats(fights.map(({fight})=>fight),options,seat)}
-    ${section('Actions',hitHighlights(fights.map(({fight,member})=>({
+    ${section('Offensive Highlights',hitHighlights(fights.map(({fight,member})=>({
       biggestHit:member.biggestHit??(fight.biggestHit?.source.seat===seat?fight.biggestHit:null),
       biggestAreaHit:member.biggestAreaHit,areaHitTracking:fight.areaHitTracking
-    })),options)+actionTotals(combatStats,options),'actions')}
+    })),options)+topDamageSources(fights.map(({fight})=>fight),options,seat))}
+    ${section('Defensive Highlights',defensiveHighlights(fights.map(({fight})=>fight),options,seat))}
+    ${encounterStats(fights.map(({fight})=>fight),options,seat)}
+    ${section('Actions',actionTotals(combatStats,options),'actions')}
     ${section('Support and defense',supportTable(fights.map(({fight})=>fight),options,seat))}
     ${section('Ability card usage',runCardUsage(run,fights.map(({fight})=>fight),options,seat),'cards')}
     ${section('Tokens',tokenStats(combatStats,options,true),'tokens')}
-    ${section('Virtues performed',virtueTotals(virtues,run.detail.drafts,options))}
+    ${section('Virtues',virtueTotals(run.detail,options,seat))}
     ${section('Relics',uses.length?statsGallery(uses.map(row=>{
         const art=artFor(row.type,row.id);
         return {name:art.name,assets:[art],values:[['Plays or activations',number(row.plays)],['HP dealt',number(row.damage)],
@@ -920,8 +969,7 @@ function hitHighlights(fights,options) {
 function actionStats(fights,options) {
   const counts=countAcross(fights,'actions');
   const damage=fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
-  return `${hitHighlights(fights,options)}
-    ${recapMetrics([
+  return `${recapMetrics([
       ['Damage dealt',damage],['Overkill damage',totalOverkill(fights)],...splitDamage(fights,damage),['Damage per round',perRound(damage,total(fights,'rounds')),2],
       ['Cards played',fights.reduce((sum,fight)=>sum+total(fight.cards,'played'),0)],
       ['Relic activations',fights.reduce((sum,fight)=>sum+total(fight.relics,'activated'),0)],
@@ -954,6 +1002,7 @@ export function runDetail(run, options, seat=null) {
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
   const changeArt=ref=>ref?show(cardRef(ref),'stats-card'):'';
   return `
+    ${section('Game time',phaseTimingTable([run]))}
     ${section('Run summary',`${runSummaryCharts(fights,totalDealt,kills,rounds)}
     ${recapMetrics([['Total rounds played',rounds]])}
     ${fights.some(fight=>fight.damageDealt===undefined)?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}
@@ -997,13 +1046,13 @@ export function runDetail(run, options, seat=null) {
         </tbody></table></div>
       </div></article>`;
     }).join('')}</div>`:'<p>No fights taken.</p>','combats')}
-    ${topDamageSources(fights,options)}
-    ${section('Phase time',phaseTimingTable([run]))}
+    ${section('Offensive Highlights',hitHighlights(fights,options)+topDamageSources(fights,options))}
+    ${section('Defensive Highlights',defensiveHighlights(fights,options))}
     ${encounterStats(fights,options)}
     ${section('What exhausted the heroes',`<div class="recap-chips">${defeats.map(row=>chip(sourceArt(row),hero(row.seat)+' · '+row.kills+' KO'+(row.kills===1?'':'s'))).join('')||'<p>No recorded exhaustions.</p>'}</div>`)}
     ${section('Actions',actionStats(fights,options),'actions')}
     ${section('Tokens',tokenStats(fights,options),'tokens')}
-    ${section('Virtues performed',virtueTotals(virtues,drafts,options))}
+    ${section('Virtues',virtueTotals(run.detail,options))}
     ${section('Support and defense',supportTable(fights,options))}
     ${section('Ability card usage',runCardUsage(run,fights,options),'cards')}
     ${section('Choices by act',actChoices(run,options))}
@@ -1113,7 +1162,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
       'stats-run',{value:run.mode+':'+run.id,css:'stats-run-row'});
   }).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
   else if (tab==='tokens'||tab==='actions') body=section(statsTabs[tab],tab==='tokens'?tokenStats(fights,options):
-    actionStats(fights,options)+supportTable(fights,options));
+    hitHighlights(fights,options)+actionStats(fights,options)+supportTable(fights,options));
   else if (tab==='phases') body=section('Time by act and phase',phaseTimingTable(matching,true));
   else {
     const data=aggregates(matching);

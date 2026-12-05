@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v417';
+import { createEffects } from './effect-runtime.js?v=v418';
 import { createEnemyRules } from './enemy-rules.js?v=v413';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse } from './run-stats.js?v=v417';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse } from './run-stats.js?v=v418';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -1405,7 +1405,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
         if (target.hp>0) {
           const previous=target.hp;
           target.hp=Math.min(heroHP,target.hp+actor.mana);
-          recordHealing(state,index,target.hp-previous,index,actor.mana);
+          recordHealing(state,index,target.hp-previous,index,actor.mana,{type:'cards',id:armor.id,seat:index});
           const recovered=target.hp-previous;
           if (recovered>0) {
             combatMotion(state,'hp',targetAnchor,null,[{previous,hp:target.hp,label:`+${recovered} HP`,hit:false}]);

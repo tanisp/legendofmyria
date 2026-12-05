@@ -22,7 +22,7 @@ const cardRef = value => object(value) && ['card','energy','heroic'].includes(va
 const deck = value => object(value) && fields(value,['cards','energy','heroic'],ids);
 const use = value => object(value) && identifier(value.id) &&
   fields(value,['seat','played','replayed','activated','energy','drawn','leftInHand','damage','kills','dealt','triggered','lost'],number) &&
-  fields(value,['dotDamage','hpSaved'],amount=>number(amount)&&amount>=0);
+  fields(value,['dotDamage','hpSaved','healed'],amount=>number(amount)&&amount>=0);
 const source = value => use(value) && identifier(value.type) &&
   fields(value,['tokensApplied','heroDebuffsApplied','cursesGiven'],amount=>Number.isInteger(amount)&&amount>=0);
 const hit = value => object(value) && number(value.amount) && source(value.source) && identifier(value.target) &&
@@ -41,7 +41,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks',
       'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints'],counts) &&
     fields(hero,['actionTotals','tokenImpactByType','heroTokenImpact'],namedTotals) && optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
-  list(value.cards,use) && list(value.relics,use) && list(value.sources,source) &&
+  list(value.cards,use) && list(value.relics,use) && optional(value.heroicUses,rows=>list(rows,use)) && list(value.sources,source) &&
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&opponent(row)) &&
   optional(value.enemyInstances,rows=>object(rows)&&Object.entries(rows).every(([id,row])=>identifier(id)&&enemyInstance(row))) &&
   fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType','tokenPeaks','appliedTokenPeaks',
@@ -55,6 +55,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     fields(node,['encounter','location'],identifier)));
 const pick = value => object(value) && identifier(value.id) && optional(value.seat,number);
 const detail = value => object(value) && optional(value.build,identifier) &&
+  optional(value.mapVirtuesSeen,ids) &&
   optional(value.phaseTimes,entries=>list(entries,entry=>object(entry)&&['rewards','formation','map','combat'].includes(entry.phase)&&
     ['draft','virtues','formation','map','combat'].includes(entry.step)&&Number.isInteger(entry.act)&&entry.act>=1&&entry.act<=4&&
     number(entry.durationMs)&&entry.durationMs>=0)) && optional(value.phaseTimesPartial,flag=>typeof flag==='boolean') &&

@@ -241,7 +241,7 @@ test('token recaps keep shape order within each type and show only applicable ef
     tokenImpactByType:{keen:{attackdealt:3,attacktaken:6},poison:{dotdealt:4}}});
   fight.party[0].wardBlocks={curse:1,blind:2};
   const markup=runDetail(recap,{escape:String,preview:()=>''});
-  const tokenMarkup=markup.split('id="recap-tokens"')[1].split('<h2>Virtues performed</h2>')[0];
+  const tokenMarkup=markup.split('id="recap-tokens"')[1].split('<h2>Virtues</h2>')[0];
   const order=[...tokenMarkup.matchAll(/<h[345]>([^<]+)<\/h[345]>/g)].map(match=>match[1]);
   assert.deepEqual(order,['Positive tokens','Strength','Block','Keen','Ward','Move',
     'Negative tokens','Weak','Poison','Mark','Special tokens','Focus','Mana']);
@@ -454,8 +454,25 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
     act('resolve-reward',{task:0,option},1500);
   }
   act('continue',{},2000); act('confirm-formation',{},2500); act('reveal-map',{},3000);
+  const revealed=summarizeRun(run,'offline','abandoned');
+  assert.deepEqual(revealed.detail.mapVirtuesSeen,['Discover','Improve']);
+  const recapOptions={button:label=>label,escape:String,preview:art=>art.name};
+  const virtueStats=(summary,name,seat=null)=>runDetail(summary,recapOptions,seat)
+    .split('<h2>Virtues</h2>')[1].split('</section>')[0].split(`<h3>${name}</h3>`)[1].split('</article>')[0];
+  const expectVirtue=(summary,name,seen,picked,seat=null)=>assert.match(virtueStats(summary,name,seat),
+    new RegExp(`Times seen</dt><dd>${seen}</dd>.*Times picked</dt><dd>${picked}</dd>`));
+  const forVirtue=name=>draft.pairs.flat().filter(pair=>pair.virtue===name);
+  const seen=name=>forVirtue(name).length+1;
+  const picked=name=>forVirtue(name).filter(pair=>pair.seat===0).length;
+  expectVirtue(revealed,'Discover',seen('Discover'),picked('Discover'));
+  expectVirtue(revealed,'Improve',seen('Improve'),picked('Improve'));
   const node=availableNodes(run)[0];
   act('travel',{id:node.id},4000);
+  const traveling=summarizeRun(run,'offline','abandoned');
+  expectVirtue(traveling,'Discover',seen('Discover'),picked('Discover')+1,0);
+  delete traveling.detail.mapVirtuesSeen;
+  expectVirtue(traveling,'Discover',seen('Discover'),picked('Discover')+1);
+  expectVirtue(traveling,'Improve',seen('Improve'),picked('Improve'));
   const play={id:'strike',key:run.nextKey++};
   run.combat.heroes[0].hand.push(play);
   assert.equal(playability(run,0,play),'');
@@ -500,7 +517,8 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   assert.match(recap,/Biggest single hit/);
   assert.match(recap,/Damage dealt/);
   assert.match(recap,/Tokens applied/);
-  assert.match(recap,/Virtues performed/);
+  assert.match(recap,/<h2>Virtues<\/h2>/);
+  assert.ok(recap.indexOf('<h2>Game time</h2>')>=0&&recap.indexOf('<h2>Game time</h2>')<recap.indexOf('<h2>Run summary</h2>'));
   assert.equal((recap.match(/<details\b[^>]*>/g)??[]).join(''),'<details class="recap-hero-charts">');
 });
 
@@ -570,6 +588,10 @@ test('cards receive the HP prevented by their own Weak, Block and Tough tokens',
   assert.equal(validOfflineRecap(recap),true);
   for (const seat of [null,0]) {
     const view=runDetail(recap,{escape:String,preview:art=>art.name},seat);
+    const highlights=view.split('<h2>Defensive Highlights</h2>')[1].split('</section>')[0];
+    assert.match(highlights,/Top damage-mitigating card.*Damage mitigated<\/dt><dd>4<\/dd>/s);
+    assert.match(highlights,/Top damage-mitigating token.*<h4>Weak<\/h4>.*Damage mitigated<\/dt><dd>4<\/dd>/s);
+    assert.match(highlights,/Top healing card<\/h3><p class="stats-note">No recorded source/);
     assert.match(view,/Poison and Bleed HP/);
     assert.match(view,/HP saved/);
     const defend=view.match(/<h3>Defend<\/h3>\s*<dl[^>]*>(.*?)<\/dl>/s)?.[1];
@@ -603,6 +625,11 @@ test('attack bonuses split from attack damage, and healing reports uses and actu
   assert.deepEqual(hero.actionTotals.Heal,{count:3,value:3});
   assert.equal(hero.healingGiven,3);
   assert.equal(hero.overhealing,0);
+  const recap=summarizeRun(run,'offline','abandoned');
+  assert.equal(validOfflineRecap(recap),true);
+  assert.equal(recap.detail.fights[0].cards.find(card=>card.id==='mend').healed,3);
+  const markup=runDetail(recap,{escape:String,preview:art=>art.name});
+  assert.match(markup,/Top healing card<\/h3>.*<h3>Mend<\/h3>.*HP healed<\/dt><dd>3<\/dd>/s);
 });
 
 test('a multi-target hit records its total, target count, token bonus and Location damage',()=>{
@@ -673,8 +700,11 @@ test('Biggest Hit ranks by full damage and reports overkill for both the target 
   const options={button:label=>label,escape:String,preview:art=>art.name};
   for (const seat of [null,0]) {
     const markup=runDetail(recap,options,seat);
-    assert.match(markup,/Biggest single hit · 6 damage \(4 overkill\)/);
-    assert.match(markup,/2 enemies and 1 location hit · 12 total damage \(4 overkill\)/);
+    const highlights=markup.split('<h2>Offensive Highlights</h2>')[1].split('</section>')[0];
+    assert.match(highlights,/Biggest single hit · 6 damage \(4 overkill\)/);
+    assert.match(highlights,/2 enemies and 1 location hit · 12 total damage \(4 overkill\)/);
+    assert.match(highlights,/<h3>Top damage sources<\/h3>/);
+    assert.doesNotMatch(markup.split('id="recap-actions"')[1].split('</section>')[0],/Biggest single hit/);
   }
   const legacy=structuredClone(recap);
   delete legacy.detail.fights[0].biggestHit.overkillDamage;

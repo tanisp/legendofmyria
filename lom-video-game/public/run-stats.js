@@ -149,7 +149,19 @@ export function recordUse(state,type,id,seat,field,amount=1) {
   row[field]=(row[field]??0)+amount;
 }
 
-export function recordHealing(state,seat,amount,performer=seat,attempted=amount) {
+function recordCardDefense(state,source,field,amount) {
+  if (!source||amount<=0) return;
+  let type=source.type;
+  if (type==='hero') {
+    const current=fight(state);
+    if (!current) return;
+    current.heroicUses??=[];
+    type='heroicUses';
+  }
+  if (['cards','relics','heroicUses'].includes(type)) recordUse(state,type,source.id,source.seat,field,amount);
+}
+
+export function recordHealing(state,seat,amount,performer=seat,attempted=amount,source) {
   const current=fight(state);
   const hero=current?.party[seat], healer=current?.party[performer];
   if (hero) hero.healed+=amount;
@@ -157,6 +169,7 @@ export function recordHealing(state,seat,amount,performer=seat,attempted=amount)
     healer.healingGiven+=amount;
     healer.overhealing+=Math.max(0,attempted-amount);
   }
+  recordCardDefense(state,source,'healed',amount);
   recordActionValue(state,'Heal',amount,performer);
 }
 
@@ -315,7 +328,7 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
     for (const source of sources) {
       if (!remaining) break;
       const saved=token==='tough'?Math.min(1,remaining):remaining;
-      if (['cards','relics'].includes(source?.type)) recordUse(state,source.type,source.id,source.seat,'hpSaved',saved);
+      recordCardDefense(state,source,'hpSaved',saved);
       remaining-=saved;
     }
   }

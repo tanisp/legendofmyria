@@ -1,4 +1,4 @@
-import { cards, encounterName, heroes, relics } from './content.js?v=v362';
+import { cards, encounterName, encounters, heroes, relics } from './content.js?v=v362';
 import { replayForSeat } from './run-replay.js?v=v362';
 import { runId } from './seed.js';
 import { summarizePhaseTiming } from './run-stats.js?v=v20';
@@ -87,6 +87,11 @@ export function historyDetail(run,seat) {
   const detail=structuredClone(run.stats.detail);
   Object.assign(detail,summarizePhaseTiming(run));
   delete detail.phaseTiming;
+  if (run.revealedNodes) {
+    const revealed=new Set(run.revealedNodes);
+    detail.mapVirtuesSeen=run.route.flat().filter(node=>revealed.has(node.id))
+      .map(node=>encounters[node.encounter]?.bonus).filter(Boolean);
+  }
   if (seat!==null) {
     const hideDeck=(deck,index)=>{
       if (index===seat||!deck.cards) return;

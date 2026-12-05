@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v418', tags:['stats','ux'], notes:[
+    'Virtue recaps count confirmed picks and revealed map bonuses, including paths passed over.',
+    'Game time appears above the Run summary, and the biggest hits and top damage sources share Offensive Highlights.',
+    'Defensive Highlights show the leading card and token for damage mitigation and the card that restored the most HP.'
+  ]},
   {version:'Beta v417', tags:['stats','ux'], notes:[
     'Token recaps show hero-generated tokens and list usage by the token’s rules.',
     'Virtue recaps show how many times each Virtue appeared in Rewards.'
