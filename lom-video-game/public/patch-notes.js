@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v413', tags:['stats','ux'], notes:[
+    'Enemies show damage mitigated and damage mitigated per round from healing and defensive tokens.'
+  ]},
   {version:'Beta v412', tags:['stats','ux'], notes:[
     'Token stats group Positive, Negative, and Special tokens by shape. Each token has 100px art and shows the stats that apply to it.'
   ]},

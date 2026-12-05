@@ -1,6 +1,6 @@
 import { enemies } from './content.js?v=v23.9';
 import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v23.19';
-import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v409';
+import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v413';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const corruptedHeroes = ['Z06','Z08','Z09','Z14'];
@@ -11,6 +11,10 @@ const hits = {
   Z18:'curse', Z06:'blind', Z08:'vulnerable', Z09:'curse', Z14:'weak'
 };
 export const enemyAttackToken = kind => hits[kind];
+const mitigationTokens=new Set(['block','tough','stealth']);
+const healingOrDefenseEffects=new Set(['BG01+','BG02','BG02+','BG04','BG04+','BG07','BG07+','MA09','UW03+','UW04+','Z01']);
+export const enemyCanMitigate=kind=>['blind','weak'].includes(enemyAttackToken(kind))||healingOrDefenseEffects.has(kind)||
+  kind.startsWith('UW07')||enemies[kind]?.innate.some(token=>mitigationTokens.has(token));
 const curseEffects=new Set(['MA03','MA03+','MA07','UW03+','UW04+','UW06','CR03']);
 export const enemyGivesCurses=kind=>enemyAttackToken(kind)==='curse'||curseEffects.has(kind);
 const curseLocations=new Set(['UWL2','UWL3','CRL1','ZL01']);
@@ -26,11 +30,12 @@ export function createEnemyRules(api) {
   const matches = (state, kind) => active(state.combat).filter(enemy => enemy.kind === kind);
   const curseFrom=(state,foe,zone,count)=>curse(state,zone,count,{type:'enemy',id:foe.kind});
   const curseFromLocation=(state,zone,count)=>curse(state,zone,count,{type:'location',id:state.node.location});
-  const healFoe = (state,enemy,amount) => {
+  const healFoe = (state,enemy,amount,healer=enemy) => {
     if (enemy.hp === null) return;
     const previous = enemy.hp;
     enemy.hp = Math.min(enemy.max,previous+amount);
     if (enemy.hp>previous) {
+      recordEnemy(state,healer.kind,'damageMitigated',enemy.hp-previous);
       combatMotion(state,'hp','target:'+enemy.id,null,[{previous,hp:enemy.hp,label:`+${enemy.hp-previous} HP`,hit:false}]);
       visual(state, `${enemies[enemy.kind].name} recovered ${enemy.hp-previous} HP · ${hpChange(previous,enemy.hp)}`, [enemyArt(enemy.kind)]);
     }
@@ -150,7 +155,7 @@ export function createEnemyRules(api) {
     }
     if (kind==='BG06'&&!state.combat.enemyTurn) {
       for (const hobgoblin of foes.filter(enemy=>enemy.kind==='BG07'||enemy.kind==='BG07+')) {
-        for (const enemy of foes) addToken(state,enemy,'tough',1);
+        for (const enemy of foes) addToken(state,enemy,'tough',1,false,{type:'enemy',id:hobgoblin.kind});
         visual(state, `${enemies[hobgoblin.kind].name} granted Tough to all enemies`, [enemyArt(hobgoblin.kind),tokenArt('tough')]);
       }
     }
@@ -170,11 +175,11 @@ export function createEnemyRules(api) {
   }
   function afterDealingDamage(state, actor) {
     if (actor.kind==='CR04') loseHP(state,actor,actor.hp);
-    if (actor.kind==='UW03+') matches(state,'UW04+').forEach(foe=>healFoe(state,foe,10));
+    if (actor.kind==='UW03+') matches(state,'UW04+').forEach(foe=>healFoe(state,foe,10,actor));
     if (actor.kind==='CR04') matches(state,'CR07+').forEach(foe=>addToken(state,foe,'ward',1));
   }
   function onHeroBleed(state) {
-    for (const ignored of matches(state,'MA09')) for(const foe of active(state.combat)) healFoe(state,foe,2);
+    for (const healer of matches(state,'MA09')) for(const foe of active(state.combat)) healFoe(state,foe,2,healer);
   }
   function onMove(state, foe, previous) {
     if (!applies(state,'CRL1')) return;
@@ -237,7 +242,7 @@ export function createEnemyRules(api) {
       case 'Z01':
         focus();
         addToken(state,foe,'keen',2);
-        active(battle).filter(enemy=>enemy.kind.startsWith('Z18')).forEach(enemy=>addToken(state,enemy,'tough',1));
+        active(battle).filter(enemy=>enemy.kind.startsWith('Z18')).forEach(enemy=>addToken(state,enemy,'tough',1,false,{type:'enemy',id:foe.kind}));
         break;
       case 'Z18':
         focus();

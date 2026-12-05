@@ -4,7 +4,7 @@ import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { filterRuns, heroPerformance, runDetail, statsView } from '../public/stats-view.js';
-import { phaseTimeRows, recordToken } from '../public/run-stats.js';
+import { phaseTimeRows, recordEnemy, recordToken, recordTokenImpact } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
 
 test('the second encounter keeps its plus label in run history and both recap views',()=>{
@@ -140,6 +140,41 @@ test('enemy recap shows dashes for untracked effects and zeroes for tracked figh
   fight.enemyEffectsTracking=false;
   fight.enemies={UW04:{seen:1,defeated:0}};
   assert.match(runDetail(recap,options),/<h4>Cessario Spirit Warden<\/h4>\s*<dl[^>]*>.*<dt>Curses given<\/dt><dd>—<\/dd>/);
+});
+
+test('enemy mitigation credits actual healing and each token once, with rates for tracked rounds',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'cessariospiritwarden',location:'UWL1'},{allowDebug:true});
+  const warden=run.combat.enemies.find(enemy=>enemy.kind==='UW04');
+  const spirit=run.combat.enemies.find(enemy=>enemy.kind==='UW03');
+  run.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+  Object.assign(warden,{kind:'UW04+',hp:warden.max-3});
+  Object.assign(spirit,{kind:'UW03+',hp:null,intentions:[0]});
+  recordEnemy(run,warden.kind,'flipped');
+  recordEnemy(run,spirit.kind,'flipped');
+  run=dispatch(run,{type:'end',hero:0});
+  const skip=run.combat.prompt.choices.findIndex(choice=>choice[0]==='Skip');
+  run=dispatch(run,{type:'choose-effect',hero:0,option:skip});
+  const fight=run.stats.detail.fights[0];
+  assert.equal(fight.enemies['UW03+'].damageMitigated,3);
+  assert.equal(fight.enemies['UW04+'].damageMitigated,undefined);
+  const currentWarden=run.combat.enemies.find(enemy=>enemy.id===warden.id);
+  recordTokenImpact(run,currentWarden,'tough',2,true,undefined,'attack',[{type:'enemy',id:spirit.kind},null]);
+  assert.equal(fight.enemies['UW03+'].damageMitigated,4);
+  assert.equal(fight.enemies['UW04+'].damageMitigated,1);
+  const recap=summarizeRun(run,'offline','defeat');
+  assert.equal(validOfflineRecap(recap),true);
+  const [tracked]=recap.detail.fights;
+  const old=structuredClone(tracked);
+  delete old.enemyMitigationTracking;
+  for (const face of Object.values(old.enemies)) delete face.damageMitigated;
+  recap.detail.fights=[old];
+  const options={escape:String,preview:()=>''};
+  const stats=name=>runDetail(recap,options).split(`<h4>${name}</h4>`)[1].split('</article>')[0];
+  assert.match(stats('Cessario Spirit Warden'),/<dt>Damage mitigated<\/dt><dd>—<\/dd>.*<dt>Damage mitigated per round<\/dt><dd>—<\/dd>/);
+  recap.detail.fights.push(tracked);
+  assert.match(stats('Unleashed Spirit'),/<dt>Damage mitigated<\/dt><dd>4<\/dd>.*<dt>Damage mitigated per round<\/dt><dd>2<\/dd>/);
+  assert.match(stats('Cessario Spirit Warden'),/<dt>Damage mitigated<\/dt><dd>1<\/dd>.*<dt>Damage mitigated per round<\/dt><dd>0.5<\/dd>/);
 });
 
 test('location recaps stack repeat visits and distinguish location damage and Curse coverage',()=>{

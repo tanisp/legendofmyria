@@ -1,8 +1,8 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v411';
-import { enemyAttackToken, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v409';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v413';
+import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
 import { isRunDevice, runDevices } from './run-history.js?v=v362';
 import { actionSymbols } from './player-reference.js?v=v362';
 
@@ -45,6 +45,7 @@ const enemyGroup = id => enemies[id]?.name==='Corrupted Hero'?corruptedHero:boss
 const enemyTypes=Object.keys(enemies);
 const tokenEnemyGroups=new Set(enemyTypes.filter(id=>enemyRecapTokens.has(enemyAttackToken(id))).map(enemyGroup));
 const curseEnemyGroups=new Set(enemyTypes.filter(enemyGivesCurses).map(enemyGroup));
+const mitigationEnemyGroups=new Set(enemyTypes.filter(enemyCanMitigate).map(enemyGroup));
 
 function opponentStats(fights,seat=null) {
   const enemiesSeen=new Map(), places=new Map();
@@ -66,6 +67,10 @@ function opponentStats(fights,seat=null) {
       row.seen+=paired&&faces.some(face=>face.flipped===undefined)
         ?Math.max(...faces.map(face=>face.seen))
         :faces.reduce((sum,face)=>sum+face.seen-(paired?(face.flipped??0):0),0);
+      if (fight.enemyMitigationTracking||faces.some(face=>face.damageMitigated!==undefined)) {
+        row.damageMitigated=(row.damageMitigated??0)+total(faces,'damageMitigated');
+        row.mitigationRounds=(row.mitigationRounds??0)+(fight.rounds??0);
+      }
       if (seat===null) row.defeated+=total(faces,'defeated');
       else if (fight.locationStats) {
         row.defeatsTracked=true;
@@ -280,8 +285,12 @@ const fightColumns = [
   average('avgOnline','Avg online elapsed','onlineDuration','onlineTimed',time)
 ];
 const recorded = (key,label) => ({key,label,get:row=>row.defeatsTracked?row[key]:null,format:number});
+const enemyMitigationApplies=row=>mitigationEnemyGroups.has(row.id)||row.damageMitigated>0;
 const enemyColumns=[field('defeated','Defeated'),field('damage','Damage'),
-  average('avgDamage','Damage per round','damage','rounds',value=>formatNumber(value,2)),field('kills','Exhaustions')];
+  average('avgDamage','Damage per round','damage','rounds',value=>formatNumber(value,2)),
+  {key:'damageMitigated',label:'Damage mitigated',get:row=>row.damageMitigated,format:number,visible:enemyMitigationApplies},
+  {...average('mitigationPerRound','Damage mitigated per round','damageMitigated','mitigationRounds',value=>formatNumber(value,2)),
+    visible:enemyMitigationApplies},field('kills','Exhaustions')];
 function opponentEffectColumns(key,label,applies) {
   const visible=row=>applies(row.id)||row[key]>0;
   return [

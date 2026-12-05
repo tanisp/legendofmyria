@@ -29,7 +29,8 @@ const hit = value => object(value) && number(value.amount) && source(value.sourc
   fields(value,['totalDamage','enemiesHit','locationsHit'],number) &&
   optional(value.overkillDamage,amount=>number(amount)&&amount>=0&&amount<=value.amount) &&
   optional(value.totalOverkillDamage,amount=>number(amount)&&amount>=0&&amount<=(value.totalDamage??value.amount));
-const opponent = value => object(value) && fields(value,['seen','defeated','flipped','damageTaken'],number) && optional(value.defeatedBy,counts);
+const opponent = value => object(value) && fields(value,['seen','defeated','flipped','damageTaken'],number) &&
+  optional(value.damageMitigated,amount=>number(amount)&&amount>=0) && optional(value.defeatedBy,counts);
 const enemyInstance = value => object(value) && identifier(value.kind) && number(value.hpLost) && value.hpLost>=0 &&
   counts(value.bySeat) && Object.values(value.bySeat).every(amount=>amount>=0&&amount<=value.hpLost);
 const fight = value => object(value) && identifier(value.encounter) && identifier(value.location) &&
@@ -44,7 +45,8 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
   optional(value.enemyInstances,rows=>object(rows)&&Object.entries(rows).every(([id,row])=>identifier(id)&&enemyInstance(row))) &&
   fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType','tokenPeaks','appliedTokenPeaks'],counts) &&
   fields(value,['tokenDamage','tokenImpactByType','actionTotals'],namedTotals) && optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
-  ['cardFlow','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking'].every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
+  ['cardFlow','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking','enemyMitigationTracking']
+    .every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
   optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)&&
     optional(place.damageToEnemies,amount=>number(amount)&&amount>=0)) &&
   (value.alternatives===undefined||list(value.alternatives,node=>object(node)&&

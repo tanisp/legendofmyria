@@ -104,7 +104,8 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    cardFlow:true, supportTracking:true, areaHitTracking:true, cardImpactTracking:true, enemyEffectsTracking:true, locationEffectsTracking:true,
+    cardFlow:true, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
+    enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
@@ -125,12 +126,12 @@ export function closeFightStats(state,result) {
   current.party.forEach((hero,seat)=>{hero.endHp=state.party[seat].hp;});
 }
 
-export function recordEnemy(state,id,field) {
+export function recordEnemy(state,id,field,amount=1) {
   const current=fight(state);
   if (!current) return;
   const enemy=current.enemies[id]??={seen:0,defeated:0,flipped:0};
-  enemy[field]=(enemy[field]??0)+1;
-  if (field==='flipped') enemy.seen++;
+  enemy[field]=(enemy[field]??0)+amount;
+  if (field==='flipped') enemy.seen+=amount;
 }
 
 export function recordEnemyInstance(state,enemy) {
@@ -253,6 +254,16 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
   const key=prevented?(hero?'preventedForHeroes':'preventedForEnemies'):(hero?'taken':'dealt');
   const row=(current.tokenDamage??={})[token]??={};
   row[key]=(row[key]??0)+value;
+  if (prevented&&target.kind) {
+    let remaining=value;
+    for (const source of sources) {
+      if (!remaining) break;
+      const saved=token==='tough'?Math.min(1,remaining):remaining;
+      recordEnemy(state,source?.type==='enemy'?source.id:target.kind,'damageMitigated',saved);
+      remaining-=saved;
+    }
+    if (remaining>0) recordEnemy(state,target.kind,'damageMitigated',remaining);
+  }
   if (prevented&&hero&&current.supportTracking) addCount(current.party[recipient],'prevented',token,value);
   if (prevented&&hero) {
     let remaining=value;
