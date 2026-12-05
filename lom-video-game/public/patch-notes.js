@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v385', tags:['bugfix','visual'], notes:[
+    'The Performing Virtues panels keep their proper size and placement during the reward transition.',
+    'Push uses the direction and Done controls on the enemy. The controls grow with enlarged enemy cards.'
+  ]},
   {version:'Beta v384', tags:['ux','visual'], notes:[
     'Victory and Defeat show Legend of Myria above the title and omit the encounter count.',
     'Returning from Defeat plays the title and menu reveal at normal speed.',

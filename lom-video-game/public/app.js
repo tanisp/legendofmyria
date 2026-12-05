@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v384';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v385';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -2457,7 +2457,7 @@ function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false
     const hasIntentionWell=foe.power!==null||enemy.intentions.length>0;
     const intentions=state.combat?actorIntentions(enemy):[];
     const emptyWells=hasIntentionWell?'<span class="tray-empty-well" aria-hidden="true"></span>'.repeat(Math.max(0,slots-intentions.length)):'';
-    return `<div data-card-target="${enemy.id}" data-push-slot="${enemy.slot}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${foe.large?'enemy-large':''} ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
+    return `<div data-card-target="${enemy.id}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" class="board-piece enemy-piece enemy-uses-tray ${foe.large?'enemy-large':''} ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
       <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
         aria-label="${escape((effect?'Choose ':targetable?'Target ':'')+foe.name)}">
         <img class="enemy-tray-art" src="${gamePath(enemyTrayURL(foe.face))}" alt="">
@@ -5079,9 +5079,8 @@ function updateTargetArrow(drag,event) {
 
 function clearCardForecast(drag,{keepTriggers=false}={}) {
   const entries=drag.cardForecast??[];
-  for (const {badge,anchor,pushPreview} of entries) {
+  for (const {badge,anchor} of entries) {
     badge.remove();
-    pushPreview?.remove();
     anchor.classList.remove('board-forecast-target');
     anchor.style.removeProperty('--forecast-color');
   }
@@ -5288,31 +5287,6 @@ function showStackForecast(row) {
   },{target:forecast.target,stack:true,initial:forecast.started,color:row.style.getPropertyValue('--stack-color')});
 }
 
-function showPushDestinations(anchor,moves,color) {
-  const mat=anchor.closest('.tabletop-mat');
-  if (!mat || !moves.length) return null;
-  const isLocation=anchor.dataset.cardTarget==='location';
-  const span=anchor.classList.contains('enemy-large')?2:1;
-  const slot=position=>isLocation?locationSlot(position/2):enemySlot(position,span);
-  const center=({left,width})=>left+width/2;
-  const overlay=document.createElement('div');
-  overlay.className='push-forecast';
-  overlay.setAttribute('aria-hidden','true');
-  if (color) overlay.style.setProperty('--forecast-color',color);
-  for (const {from,to,possible} of moves) {
-    if (Number(anchor.dataset.pushSlot)!==from) continue;
-    const source=slot(from), destination=slot(to);
-    const start=center(source), end=center(destination);
-    const arrow={left:Math.min(start,end),width:Math.abs(start-end),
-      top:source.top+source.height*(end<start?.42:.58),height:0};
-    overlay.insertAdjacentHTML('beforeend',`<span class="push-destination ${possible?'possible':''}" style="${point(destination)}"></span>
-      <span class="push-direction ${end<start?'toward-short':''} ${possible?'possible':''}" style="${point(arrow)}"></span>`);
-  }
-  if (!overlay.childElementCount) return null;
-  mat.append(overlay);
-  return overlay;
-}
-
 function forecastToken({id,amount,minAmount,chance,additional},gain=false) {
   const delta=value=>`${value>0?'+':''}${value}`;
   const name=escape(gain?id[0].toUpperCase()+id.slice(1):id);
@@ -5349,8 +5323,6 @@ function paintCardForecast(view,forecast,{target,stack=false,initial=false,color
       damage!==undefined?`${damageRange(change)} damage${chance<1?` (${hitPercent(chance)})`:''}${attribution('damage')}`:'',
       healing?`+${healing} HP${attribution('healing')}`:'',
       energy?`Gain ${energy} Energy${attribution('energy')}`:'',
-      push?`Push up to ${push}${attribution('push')}`:'',
-      ...pushMoves.map(({to,possible})=>`${possible?'Push option':'Push'} to ${ranges[Math.floor(to/2)]}${id==='target:location'?'':` slot ${to%2+1}`}`),
       gainOptions?`Gain ${gainOptions.map(token=>forecastToken(token,true)).join(' or ')}`:'',
       ...tokens.map(token=>{
         const gain=id.startsWith('hero:')&&token.amount>0&&(token.minAmount??0)>=0;
@@ -5360,7 +5332,8 @@ function paintCardForecast(view,forecast,{target,stack=false,initial=false,color
         (forecast.maxX?'Defeat depends on Energy':'May defeat'):`Defeated (${hitPercent(defeatChance)})`):'',
       transformed?`Flips to ${escape(transformed)}${transformChance<1?` (${hitPercent(transformChance)})`:''}`:''
     ].filter(Boolean);
-    const detail = index===0 && followUp;
+    if ((push||pushMoves.length)&&!effects.length) continue;
+    const detail=index===0&&followUp&&!/^(Push |Choose a push direction\b)/.test(followUp)&&followUp;
     const badge = document.createElement('div');
     badge.className = 'card-forecast';
     badge.dataset.forecastFor = id;
@@ -5376,7 +5349,7 @@ function paintCardForecast(view,forecast,{target,stack=false,initial=false,color
     root.append(badge);
     if (stack||id.startsWith('target:')&&effects.length) anchor.classList.add('board-forecast-target');
     if (color) anchor.style.setProperty('--forecast-color',color);
-    view.cardForecast.push({badge,anchor,pushPreview:showPushDestinations(anchor,pushMoves,color)});
+    view.cardForecast.push({badge,anchor});
   }
   placeCardForecasts(view.cardForecast);
   return view.cardForecast.length>0;
@@ -5879,6 +5852,17 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const x=retainedBox?.left??Math.max(inset+sides.left,Math.min(left+(width-sizeX)/2,innerWidth-inset-sizeX-sides.right));
   const y=retainedBox?.top??Math.max(inset+warningSpace,Math.min(top+(height-sizeY)/2,innerHeight-inset-sizeY));
   Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
+  const push=enemy?.querySelector(':scope > .push-controls');
+  if (push) {
+    const overlay=push.cloneNode(true);
+    Object.assign(overlay.style,{width:width+'px',height:height+'px',scale:`${sizeX/width} ${sizeY/height}`});
+    for (const control of overlay.querySelectorAll('button')) {
+      control.dataset.hoverPush=control.dataset.val;
+      control.removeAttribute('data-act');
+      control.tabIndex=-1;
+    }
+    artwork.append(overlay);
+  }
   const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
   const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
   liftedCards.set(face,{card,placeholder,style,pose,enemy,rewardPair,clickControl,upgrade,sourceControl:control});
@@ -5957,7 +5941,11 @@ function restoreCardHover(previous) {
 
 function hoveredClickTarget(target) {
   const art=target.closest('.hover-card-art[data-hover-hit]');
-  return art&&cardHoverPreview?.contains(art)?liftedCards.get(cardHoverPreview)?.clickControl:null;
+  if (!art||!cardHoverPreview?.contains(art)) return null;
+  const lifted=liftedCards.get(cardHoverPreview);
+  const push=target.closest('[data-hover-push]')?.dataset.hoverPush;
+  return push===undefined?lifted?.clickControl:
+    lifted?.enemy?.querySelector(`:scope > .push-controls [data-val="${CSS.escape(push)}"]`);
 }
 
 function beginCardHover(next,event) {
