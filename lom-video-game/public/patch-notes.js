@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v402', tags:['stats','ux'], notes:[
+    'Removed the combat shortcut row from Fight Route.'
+  ]},
   {version:'Beta v401', tags:['stats','ux'], notes:[
     'Fight Route shows one combat per row with its full map hex and removes the individual enemy HP loss galleries.',
     'The Defense chart total is labeled Damage mitigated.'

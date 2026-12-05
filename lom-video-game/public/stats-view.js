@@ -825,7 +825,7 @@ export function runDetail(run, options, seat=null) {
         ${heroSummaryCharts(heroPerformance(run,seat))}
       </details>`;
     }).join('')):''}
-    ${section('Fight route',fights.length?combatJumps(fights,options)+`<div class="recap-fight-list">${fights.map((fight,index)=>{
+    ${section('Fight route',fights.length?`<div class="recap-fight-list">${fights.map((fight,index)=>{
       const depth=fight.depth??index;
       const name=encounterName(fight.encounter,depth);
       const location=locationName(fight.location);

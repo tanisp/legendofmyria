@@ -24,7 +24,8 @@ test('the second encounter keeps its plus label in run history and both recap vi
     assert.match(view,/>Combat 1 · Hobgoblin<\/(?:h3|span)>/);
     assert.match(view,/>Combat 2 · The Twins\+<\/(?:h3|span)>/);
     assert.match(view,/id="recap-combat-1"/);
-    assert.match(view,/<nav class="recap-combat-jumps"[^>]*>Combat 1Combat 2\+<\/nav>/);
+    if (seat===null) assert.doesNotMatch(view,/<nav class="recap-combat-jumps"/);
+    else assert.match(view,/<nav class="recap-combat-jumps"[^>]*>Combat 1Combat 2\+<\/nav>/);
   }
 });
 
