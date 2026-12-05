@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v406', tags:['stats','ux'], notes:[
+    'Enemy stack counts stand in for the Encountered stat row, and the galleries use a fixed order.',
+    'On mobile, enemy stats sit below the card.'
+  ]},
   {version:'Beta v405', tags:['stats','ux'], notes:[
     'Enemy entries stack repeated cards and show Defeated first, followed by encounter, damage, and exhaustion stats.',
     'Enemy damage, tokens applied to heroes, and Curses given are reported by enemy type with per-round rates.'

@@ -257,7 +257,7 @@ const fightColumns = [
   average('avgOnline','Avg online elapsed','onlineDuration','onlineTimed',time)
 ];
 const recorded = (key,label) => ({key,label,get:row=>row.defeatsTracked?row[key]:null,format:number});
-const enemyColumns=[field('defeated','Defeated'),field('seen','Encountered'),field('damage','Damage'),
+const enemyColumns=[field('defeated','Defeated'),field('damage','Damage'),
   average('avgDamage','Damage per round','damage','rounds',value=>formatNumber(value,2)),field('kills','Exhaustions')];
 const enemyEffectColumns=[
   ['tokensApplied','Tokens applied'],['cursesGiven','Curses given']
@@ -296,25 +296,26 @@ const tables = {
 function table(type,entries,options,columns=tables[type]) {
   const {button=label=>label,escape,preview,sort,sortKind,ascending}=options;
   const rows=[...entries.values()].map(row=>({...row,art:row.art??artFor(type,row.id)}));
-  const visibleColumns=columns.filter(column=>!column.visible||rows.some(column.visible));
-  const order=visibleColumns.find(column=>type===sortKind&&column.key===sort)??visibleColumns[0];
+  const customSort=type!=='enemies'&&type===sortKind;
+  const order=columns.find(column=>customSort&&column.key===sort)??columns[0];
   rows.sort((a,b)=>{
     const left=order.get(a),right=order.get(b);
     if (left===null||right===null) return Number(left===null)-Number(right===null);
-    return (type===sortKind&&ascending?left-right:right-left)||
+    return (customSort&&ascending?left-right:right-left)||
       (a.name??a.art.name).localeCompare(b.name??b.art.name);
   });
   if (!rows.length) return '<p class="stats-empty">No matching records yet.</p>';
   if (['cards','relics','locations','enemies','virtues'].includes(type)) {
-    const sort=button?`<div class="stats-gallery-sort"><label>Sort by <select data-stats-gallery-sort="${type}">
-      ${visibleColumns.map(column=>`<option value="${column.key}"${column===order?' selected':''}>${column.label}</option>`).join('')}</select></label>
+    const sort=button&&type!=='enemies'?`<div class="stats-gallery-sort"><label>Sort by <select data-stats-gallery-sort="${type}">
+      ${columns.map(column=>`<option value="${column.key}"${column===order?' selected':''}>${column.label}</option>`).join('')}</select></label>
       ${button(sortKind===type&&ascending?'Low to high':'High to low','stats-sort',{
         value:type+':'+order.key,css:'quiet',pressed:sortKind===type&&ascending, label:'Reverse sort direction'
       })}</div>`:'';
     const items=rows.map(row=>({id:row.id,name:row.name??row.art.name,assets:[row.art],count:type==='enemies'?row.seen:1,
-      values:visibleColumns.filter(column=>!column.visible||column.visible(row)).map(column=>[column.label,column.format(column.get(row),row)])
+      values:columns.filter(column=>!column.visible||column.visible(row))
+        .map(column=>[column.label,column.format(column.get(row),row)])
     }));
-    if (type==='enemies') return sort+[['large','Large enemies'],['small','Small enemies']].map(([size,label])=>{
+    if (type==='enemies') return [['large','Large enemies'],['small','Small enemies']].map(([size,label])=>{
       const group=items.filter(({id})=>Boolean(enemies[id]?.large)===(size==='large'));
       return group.length?`<section class="stats-enemy-group" data-size="${size}">
         <h3>${label}</h3>${statsGallery(group,options,'enemy')}

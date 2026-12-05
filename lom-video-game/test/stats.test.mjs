@@ -91,11 +91,12 @@ test('enemy recap counts applied tokens and curses by type and uses tracked comb
   recap.detail.fights.push(old);
   const options={escape:String,preview:(art,css,count)=>`<img src="${art.image}" class="${css}" data-count="${count}">`};
   const markup=runDetail(recap,options);
+  assert.doesNotMatch(markup,/data-stats-gallery-sort="enemies"/);
   const color=markup.split('<h4>Color From Outer Space</h4>')[1].split('</article>')[0];
   assert.match(color,/<dl[^>]+><div><dt>Defeated<\/dt><dd>1<\/dd>/);
   assert.match(color,/<dt>Damage<\/dt><dd>10<\/dd>.*<dt>Damage per round<\/dt><dd>2.5<\/dd>/);
   assert.match(color,/<dt>Tokens applied<\/dt><dd>1<\/dd>.*<dt>Tokens applied per round<\/dt><dd>0.5<\/dd>/);
-  assert.doesNotMatch(color,/HP lost|Curses given/);
+  assert.doesNotMatch(color,/Encountered|HP lost|Curses given/);
   assert.match(markup,/class="stats-asset stats-asset-enemy" data-count="3"/);
   assert.match(markup,/<dt>Curses given<\/dt><dd>1<\/dd>.*<dt>Curses given per round<\/dt><dd>0.5<\/dd>/);
 });
