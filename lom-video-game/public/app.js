@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v377';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v378';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -1481,6 +1481,9 @@ function rewardsBoard(draft) {
   const board=mobileRewards.matches?'mobile':'desktop';
   const pairs=draft.picks[0].length===4?'two pairs from each row':'one pair from each row';
   const returning=[...rewardReturns.values()].at(-1);
+  const previousHint=root.querySelector('main.rewards:not(.reward-draft-outgoing) .reward-draft-instruction');
+  const hintDismissed=previousHint?.hasAttribute('data-hint-dismissed');
+  const hintAge=previousHint?.getAnimations()[0]?.currentTime??0;
   const pieces=draft.rows.flatMap((row,r)=>row.map((pair,c)=>{
     const owner=draft.picks.findIndex(picks=>picks.some((pick,index)=>index%2===r&&pick===c));
     const definition=describeCard(pair.card);
@@ -1500,9 +1503,10 @@ function rewardsBoard(draft) {
   })).join('');
   return `<div class="reward-draft" data-reward-board="${board}" role="region" aria-label="Rewards board with six top and six bottom pairs">
     <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-${board}.webp${board==='desktop'?'?v=v376':''})">${pieces}</div>
-      ${board==='desktop'?`<div class="reward-side-drop reward-side-drop-left" aria-hidden="true" hidden></div>
-        <div class="reward-side-drop reward-side-drop-right" aria-hidden="true" hidden></div>`:''}
-      <p class="reward-draft-instruction">Drag ${pairs} to the middle.</p>
+      ${board==='desktop'?`<div class="reward-side-target reward-side-target-left" aria-hidden="true" hidden></div>
+        <div class="reward-side-target reward-side-target-right" aria-hidden="true" hidden></div>`:''}
+      <p class="reward-draft-instruction" ${hintDismissed?'data-hint-dismissed':''}
+        style="--reward-hint-offset:${-hintAge}ms">Drag ${pairs} to the middle.</p>
       <button type="button" class="reward-drop${returning?' reward-drop-confirmed':''}" data-act="drop-reward"
         ${returning?'disabled':'hidden'}>${returning?.label??''}</button></div>
   </div>`;
@@ -4706,7 +4710,9 @@ function showRewardDrop(control) {
   const [row,col]=control.dataset.val.split(',').map(Number);
   const zone=root.querySelector('.reward-drop');
   const deselect=state.reward.picks[activeHero].some((pick,index)=>index%2===row&&pick===col);
-  zone.textContent=deselect?'Drag here to deselect':root.querySelector('.reward-draft-instruction').textContent;
+  const hint=root.querySelector('.reward-draft-instruction');
+  hint.setAttribute('data-hint-dismissed','');
+  zone.textContent=deselect?'Drag here to deselect':hint.textContent;
   zone.setAttribute('aria-label',deselect?'Deselect this reward pair':'Select this reward pair');
   zone.hidden=false;
   zone.disabled=false;
@@ -4924,7 +4930,7 @@ function endBoardDrag() {
   delete drag.zone.dataset.effectDrop;
   for (const tile of drag.destinations) {
     tile.classList.remove('board-drop-legal','board-drop-hover');
-    if (tile.matches('.reward-side-drop')) tile.hidden=true;
+    if (tile.matches('.reward-side-target')) tile.hidden=true;
   }
   if (root.hasPointerCapture(drag.pointer)) root.releasePointerCapture(drag.pointer);
 }
@@ -7449,8 +7455,7 @@ root.addEventListener('pointermove',event=>{
     if (reward) {
       drag.reward=reward;
       drag.destinations=[reward.zone];
-      for (const side of reward.zone.parentElement.querySelectorAll('.reward-side-drop')) {
-        side.textContent=reward.deselect?'Drop to deselect':'Drop to select';
+      for (const side of reward.zone.parentElement.querySelectorAll('.reward-side-target')) {
         side.hidden=false;
         drag.destinations.push(side);
       }

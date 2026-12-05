@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v378', tags:['ux'], notes:[
+    'The Rewards drop hint fades after opening and returns while dragging, with regular-weight text.',
+    'Desktop side drops work without visible boxes.',
+    'The hero tabs, pair count, and Perform Virtues button float beside the desktop Rewards board, giving it more room.'
+  ]},
   {version:'Beta v377', tags:['ux'], notes:[
     'The desktop Rewards drop box is taller, lines up with the card rows, and centers its text.'
   ]},
