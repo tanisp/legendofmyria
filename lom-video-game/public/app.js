@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v350';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v351';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -211,6 +211,7 @@ const rewardReturns=new Map();
 let backdropPress = null;
 let suppressDragClick = false;
 let selectedTask = null;
+const rewardTypeHighlights=new Map();
 let panel = null;
 let patchNotesFromSettings = false;
 let cardInspection=null;
@@ -3335,15 +3336,19 @@ async function exportStats() {
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 
-function abilityTypeCounts(deck) {
+function abilityTypeCounts(deck,highlighted=undefined) {
   const counts=new Map();
   for (const entry of deck) {
     const type=describeCard(typeof entry==='string'?{id:entry}:entry).type;
     counts.set(type,(counts.get(type)??0)+1);
   }
   const types=[...new Set([...Object.keys(abilityTypeHelp),...counts.keys()])];
-  const items=types.filter(type=>counts.has(type))
-    .map(type=>`<span class="${type.toLowerCase()}-count">${counts.get(type)} ${type}</span>`);
+  const items=types.filter(type=>counts.has(type)).map(type=>{
+    const css=`${type.toLowerCase()}-count`;
+    const text=`${counts.get(type)} ${type}`;
+    return highlighted===undefined?`<span class="${css}">${text}</span>`:
+      button(text,'highlight-reward-type',{value:type,css:`reward-type-count ${css}`,pressed:highlighted===type,controls:'rewards-ability-cards'});
+  });
   return items.length?`<span class="in-play-breakdown">${items.join('')}</span>`:'';
 }
 
@@ -3360,23 +3365,25 @@ function deckEnergyFaces(loadout,liveEnergy) {
 }
 
 function deckSections(loadout,prefix,liveEnergy,task,choices) {
+  const highlighted=prefix==='rewards'?rewardTypeHighlights.get(displayedHero())??null:undefined;
   const abilityFaces = loadout.deck.map(entry=>{
-    if (typeof entry==='string') return [abilityArt(entry)];
-    const upgrade=describeCard(entry).next;
-    return [entryArt(entry),`c-${entry.key}`,abilityArt(upgrade),abilityArt(cards[upgrade]?.next)];
+    const {next,type}=describeCard(typeof entry==='string'?{id:entry}:entry);
+    if (typeof entry==='string') return [abilityArt(entry),undefined,undefined,undefined,type];
+    return [entryArt(entry),`c-${entry.key}`,abilityArt(next),abilityArt(cards[next]?.next),type];
   });
   const energyFaces=deckEnergyFaces(loadout,liveEnergy);
   return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span>
-          ${prefix==='rewards'&&id==='ability'?abilityTypeCounts(loadout.deck):''}</h4>
-        <div class="run-deck-cards">${faces.map(([item,key,upgrade,following])=>{
+          ${prefix==='rewards'&&id==='ability'?abilityTypeCounts(loadout.deck,highlighted):''}</h4>
+        <div class="run-deck-cards"${prefix==='rewards'&&id==='ability'?' id="rewards-ability-cards"':''}>${faces.map(([item,key,upgrade,following,type])=>{
           const rewardCard=prefix==='rewards'?key:undefined;
-          if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name,rewardCard});
+          const typeHighlight=highlighted&&highlighted===type?'reward-type-match':'';
+          if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name,rewardCard,css:typeHighlight});
           const result=task==='Improve'&&upgrade?'Upgrade to '+(key.startsWith('e-')?item.name+'+':upgrade.name):
             task==='Refine'?'Remove permanently':'Replace with the top Main Deck card';
           return `<div class="virtue-option"${task==='Improve'&&following?` data-next-upgrade="${escape(gamePath(following.image))}"`:''}>${artButton(item,'resolve',{
-            value:key,css:'virtue-choice',label:`${task} ${item.name}. ${result}.`,rewardCard
+            value:key,css:`virtue-choice ${typeHighlight}`,label:`${task} ${item.name}. ${result}.`,rewardCard
           })}${task==='Improve'&&upgrade
             ?artImage(upgrade,'virtue-upgrade-face')
             :`<span class="virtue-comparison" aria-hidden="true">${escape(result)}</span>`}</div>`;
@@ -3803,6 +3810,7 @@ function animateStripLayout(previous,fadeChanges,sharedClip=false) {
 
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
+  if (screen!=='run'||state?.phase!=='rewards'||!state.reward?.locked) rewardTypeHighlights.clear();
   spentReflow?.();
   const previousHover=cardHoverPreview&&{
     identity:cardHoverPreview.dataset.hoverIdentity,
@@ -4025,7 +4033,7 @@ function render(options = {}) {
   if (dockBody) dockBody.scrollTop=logDockScroll;
   root.toggleAttribute('data-spectating',spectating());
   if (spectating()) {
-    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom), main select, main input')) control.disabled=true;
+    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.reward-type-count), main select, main input')) control.disabled=true;
   }
   const popupLayer = root.querySelector('[data-event-popup]');
   const clock=root.querySelector('.run-clock');
@@ -7228,6 +7236,12 @@ root.addEventListener('click', event => {
       reward.zone.hidden=true;
       return sendRewardDrop(reward);
     }
+    if (act==='highlight-reward-type') {
+      const hero=displayedHero();
+      if (rewardTypeHighlights.get(hero)===val) rewardTypeHighlights.delete(hero);
+      else rewardTypeHighlights.set(hero,val);
+      return render();
+    }
     if (act === 'task') {
       const index=Number(val);
       if (selectedTask===index) {
@@ -7533,7 +7547,7 @@ document.addEventListener('keydown',event=>{
       return;
     }
   }
-  const previewControl=event.target.closest('#party-preview button, [data-act="party-preview"], [data-preview-pile]');
+  const previewControl=event.target.closest('#party-preview button, [data-act="party-preview"], [data-preview-pile], .reward-type-count');
   if (previewControl&&['enter',' '].includes(key)) {
     event.preventDefault();
     if (!event.repeat) previewControl.click();

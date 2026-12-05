@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v351', tags:['ux'], notes:[
+    'Click an ability type count during Virtues to highlight the matching cards.'
+  ]},
   {version:'Beta v350', tags:['ux'], notes:[
     'Hero tab deck previews show the count of each ability card type.'
   ]},

@@ -2177,6 +2177,12 @@ html.no-motion .shared-cursor { transition:none; }
 #party-preview.sized-card-gallery .party-preview-cards > div { width:auto; min-width:0; }
 .sized-card-gallery :is(.pile-copy,.party-preview-cards > div):only-child { width:min(100%,var(--gallery-card)); justify-self:center; }
 .in-play-breakdown { display:inline-flex; flex-wrap:wrap; gap:.3rem .55rem; margin-inline-start:.4rem; }
+.btn.reward-type-count {
+  min-height:1.75rem; padding:.1rem .25rem; font:inherit; background:transparent;
+  border:1px solid transparent; border-radius:4px;
+}
+.btn.reward-type-count:is(:hover,[aria-pressed=true]) { border-color:currentColor; background:#ffffff12; }
+.reward-deck-list .btn.reward-type-match { box-shadow:0 0 0 2px #ffe5a1, 0 0 9px #ffe5a180; }
 .aggressive-count { color:#ff8a8c; }
 .tactical-count { color:#8dccff; }
 .enhancement-count { color:#ffe477; }
