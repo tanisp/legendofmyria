@@ -165,6 +165,7 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
 .main-menu .menu-action[aria-expanded="true"]::after { transform:translateY(-25%) rotate(225deg); }
 .main-menu .menu-continue { flex-direction:column; gap:.2rem; }
 .menu-continue-copy { display:grid; gap:.2rem; }
+.menu-continue-hero { display:inline-block; white-space:nowrap; }
 .main-menu .menu-continue.primary small { color:inherit; }
 .main-menu .menu-continue.has-hero-art {
   isolation:isolate; overflow:hidden; align-items:stretch; min-height:94px; padding:.6rem 0;

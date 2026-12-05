@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v369';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v370';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -730,15 +730,19 @@ function menuJoinOptions() {
       ${button(menuCodeCopied?'Copied':'Copy','online-copy-code',{label:'Copy your room code'})}</div>`:''}`;
 }
 
-function menuContinue(label,action,heroIds,act,detail,primary) {
-  const portraits=heroIds.filter(id=>heroes[id]);
-  const names=portraits.map(id=>heroes[id].name).join(', ');
+function menuContinue(label,action,party,act,detail,primary) {
+  const portraits=party.filter(({id})=>heroes[id]);
   const offline=action==='resume';
-  const count=offline?`${heroIds.length} ${heroIds.length===1?'Hero':'Heroes'}`:'';
-  const portrait=portraits.length?`<span class="menu-continue-art" aria-hidden="true">${portraits.map(heroPortrait).join('')}</span>`:'';
+  const count=offline?`${party.length} ${party.length===1?'Hero':'Heroes'}`:'';
+  const names=portraits.map(({id})=>heroes[id].name).join(', ');
+  const lineup=offline?portraits.map(({id,modifiers},index)=>{
+    const difficulty=difficultySummary(modifiers);
+    return `<span class="menu-continue-hero">${escape(heroes[id].name)} · <span title="${escape(difficulty.full)}">${difficulty.short}</span>${index<portraits.length-1?',':''}</span>`;
+  }).join(' '):'';
+  const portrait=portraits.length?`<span class="menu-continue-art" aria-hidden="true">${portraits.map(({id})=>heroPortrait(id)).join('')}</span>`:'';
   const summary=[offline?count:names,act&&`Act ${act}`].filter(Boolean).join(' · ');
   return button(`${portrait}<span class="menu-continue-copy"><strong>${label}</strong>
-    ${summary?`<small>${escape(summary)}</small>`:''}${offline&&names?`<small>${escape(names)}</small>`:''}
+    ${summary?`<small>${escape(summary)}</small>`:''}${lineup?`<small>${lineup}</small>`:''}
     ${detail?`<small>${escape(detail)}</small>`:''}</span>`,action,{
     css:`menu-action menu-continue${portrait?' has-hero-art':''}${portraits.length>1?' has-party-art':''}${primary?' primary':''}`
   });
@@ -753,7 +757,7 @@ function menu() {
   const hasOnlineRun=onlineSaves.some(room=>room.act);
   const start=menuExpander('start','Start Adventure',menuStartOptions,!resume&&!hasOnlineRun);
   const join=offlineDownload?'':menuExpander('join','Join Adventure',menuJoinOptions);
-  const continueOnline=onlineSaves.length?menuContinue('Continue Online','online-resume',[onlineSave?.hero],onlineAct,'',hasOnlineRun&&!resume):'';
+  const continueOnline=onlineSaves.length?menuContinue('Continue Online','online-resume',[{id:onlineSave?.hero}],onlineAct,'',hasOnlineRun&&!resume):'';
   return `<main class="title-screen main-menu${menuSection?' menu-open':''}">
     <div class="title-toolbar" ${menuSection?'inert aria-hidden="true"':''}>
       ${versionButton(true)}
@@ -767,7 +771,7 @@ function menu() {
         <p class="title-subtitle">The Video Game</p>
         <div class="title-actions">
           ${menuSection?(menuSection==='start'?start:join):`
-          ${resume?menuContinue(offlineDownload?'Continue':'Continue Offline','resume',state.party.map(hero=>hero.id),runAct(state),
+          ${resume?menuContinue(offlineDownload?'Continue':'Continue Offline','resume',state.party,runAct(state),
             state.phase==='combat'?['Combat',place].filter(Boolean).join(' · '):screenName(state.phase),true):''}
           ${hasOnlineRun?continueOnline:''}
           ${start}

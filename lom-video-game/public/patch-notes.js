@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v370', tags:['ux'], notes:[
+    'Continue Offline shows each hero’s difficulty beside their name.'
+  ]},
   {version:'Beta v369', tags:['ux'], notes:[
     'Campfire hero tabs use the standard hero-tab deck submenu.'
   ]},
