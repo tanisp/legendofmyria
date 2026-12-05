@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v388';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v389';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -136,9 +136,11 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
+const battlefieldScales = [1,1.5,2];
 let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
   slowMode:false, motion:true, combatPilesRight:false, inPlayBeforeEnergy:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
+if (!battlefieldScales.includes(settings.mobileBattlefieldZoom)) settings.mobileBattlefieldZoom=battlefieldScales[0];
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
 // F was the default for playing the focused card before the combat view toggle was added.
@@ -159,8 +161,8 @@ const hideSpentActive=()=>settings.hideSpent&&!settings.maxHandSize;
 const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
 let logDockPinned=false, logDockOpen=false, logDockScroll=0;
 const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
-const battlefieldScales = [1,1.5,2];
-let battlefieldZoomIndex = 0;
+let desktopBattlefieldZoom = battlefieldScales[0];
+const battlefieldZoom = () => mobileRewards.matches?settings.mobileBattlefieldZoom:desktopBattlefieldZoom;
 let rebindingKey = null;
 let screen = 'menu';
 let setup = [];
@@ -3007,7 +3009,7 @@ function battlefield() {
           })}</div>`;
         }).join('')}
       </div>`,!focusedPlay.length):'';
-  const zoom=battlefieldScales[battlefieldZoomIndex];
+  const zoom=battlefieldZoom();
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} ${presentedCombatTurn(battle).enemyTurn?'data-opponent-turn':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect,hallwaySpend)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
@@ -7076,8 +7078,11 @@ root.addEventListener('click', event => {
     if (act==='battlefield-zoom') {
       const table=root.querySelector('#combat-tabletop');
       const center=(table.scrollLeft+table.clientWidth/2)/table.scrollWidth;
-      battlefieldZoomIndex=(battlefieldZoomIndex+1)%battlefieldScales.length;
-      const zoom=battlefieldScales[battlefieldZoomIndex];
+      const zoom=battlefieldScales[(battlefieldScales.indexOf(battlefieldZoom())+1)%battlefieldScales.length];
+      if (mobileRewards.matches) {
+        settings.mobileBattlefieldZoom=zoom;
+        persistSettings();
+      } else desktopBattlefieldZoom=zoom;
       const field=table.closest('.battlefield');
       field.classList.toggle('battlefield-zoomed',zoom>1);
       field.style.setProperty('--battlefield-zoom',zoom);

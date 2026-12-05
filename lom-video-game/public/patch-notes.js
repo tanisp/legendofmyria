@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v389', tags:['ux'], notes:[
+    'Mobile remembers your battlefield zoom when you reload or continue a run.'
+  ]},
   {version:'Beta v388', tags:['ux','visual','bugfix'], notes:[
     'Mobile Add shows three cards per row. Add and Improve preview the card before confirmation.',
     'The mobile map opens slightly closer, and combat visuals follow the zoomed battlefield while panning.',
