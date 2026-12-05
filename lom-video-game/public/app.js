@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v368';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v369';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v368';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v369';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -3435,7 +3435,7 @@ function deckSections(loadout,prefix,liveEnergy,task,choices) {
   return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span>
-          ${['rewards','campfire'].includes(prefix)&&id==='ability'?abilityTypeCounts(loadout.deck,selectedType):''}</h4>
+          ${prefix==='rewards'&&id==='ability'?abilityTypeCounts(loadout.deck,selectedType):''}</h4>
         <div class="run-deck-cards"${prefix==='rewards'&&id==='ability'?' id="rewards-ability-cards"':''}>${faces.map(([item,key,upgrade,following,type])=>{
           const rewardCard=prefix==='rewards'?key:undefined;
           const typeStyle=id==='ability'&&selectedType&&selectedType!==type?'reward-type-muted':'';
@@ -3875,12 +3875,16 @@ function startCampfireUse(healing,options) {
   if (modal) modal.inert=true;
   const scene=playCampfireRest(root,gamePath('/assets/campfire'),healing,0,{
     ...options,
-    deckMarkup:options.onRest?index=>{
-      const hero=state.party[index];
-      const loadout=(inRoom()?online.room.teammateViews?.[index]:null)??hero;
-      return `<h2>${escape(heroes[hero.id].name)}</h2>${deckSections(loadout,'campfire')}`;
-    }:undefined,
-    inspectCard:card=>showCardPreview(card,card.querySelector('img').getAttribute('src'))
+    renderDeck:options.onRest?(preview,tab)=>renderPartyPreview(preview,Number(tab.dataset.campfireHero),'',tab.dataset.partyInfo):undefined,
+    positionDeck:positionPartyPreview,
+    bindDeckHover:bindCardHover,
+    clearDeckHover:clearCardHover,
+    inspectCard:target=>{
+      const card=hoveredClickTarget(target)??target.closest('#campfire-deck-preview .art-button');
+      if (!card?.closest('#campfire-deck-preview')) return false;
+      showCardPreview(card,card.querySelector('img').getAttribute('src'));
+      return true;
+    }
   });
   scene.phase=state.phase;
   activeCampfireUse=scene;
@@ -5845,7 +5849,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const comparisonLimit=(innerWidth-2*inset-comparisons*gap)/(1+comparisons*.8);
   const desiredWidth=Math.min(widthLimit,baseWidth*growth,comparisonLimit);
   face.style.width=desiredWidth+'px';
-  root.append(face);
+  (control?.closest('.motion-campfire-rest')??root).append(face);
   face.showPopover();
   if (boardAnchor) syncBattlefieldHoverMotion();
   const warningSpace=cardDetailSpace(details);
@@ -5950,7 +5954,7 @@ function beginCardHover(next,event) {
   const grow=()=>{
     if (hoverCard!==next.anchor||activeDrag||cardSpotlightOpen()) return;
     const pointedAt=document.elementFromPoint(...hoverPointer);
-    const current=root.contains(pointedAt)&&hoverCardAt(pointedAt);
+    const current=(root.contains(pointedAt)||pointedAt?.closest('#campfire-deck-preview'))&&hoverCardAt(pointedAt);
     if (!current||current.anchor!==hoverCard) return;
     const tray=current.control?.closest('.enemy-uses-tray')?.querySelector('.enemy-tray-art');
     const art=tray??current.card;
@@ -5962,25 +5966,6 @@ function beginCardHover(next,event) {
 }
 const canBeginCardHover=event=>event.pointerType!=='touch'&&!activeDrag&&!targetingHover()&&
   !inCardHoverArea(event.target)&&!cardSpotlightOpen();
-root.addEventListener('pointerover',event=>{
-  if (!canBeginCardHover(event)) return;
-  const next=hoverCardAt(event.target);
-  if (!next?.options.board) beginCardHover(next,event);
-});
-root.addEventListener('pointermove',event=>{
-  if (hoverCard&&event.pointerType!=='touch') hoverPointer=[event.clientX,event.clientY];
-  if (!canBeginCardHover(event)) return;
-  const next=hoverCardAt(event.target);
-  if (!next?.options.board) return;
-  if (previousMousePoint) {
-    const [x,y]=previousMousePoint;
-    if (x===event.clientX&&y===event.clientY) return;
-    const previousTarget=document.elementFromPoint(x,y);
-    if (previousTarget&&hoverCardAt(previousTarget)?.anchor===next.anchor) return;
-  }
-  hoverResumePoint=null;
-  beginCardHover(next,event);
-});
 let previousMousePoint;
 for (const type of ['pointermove','pointerdown']) document.addEventListener(type,event=>{
   if (event.pointerType==='mouse') {
@@ -5988,35 +5973,57 @@ for (const type of ['pointermove','pointerdown']) document.addEventListener(type
     mousePoint=[event.clientX,event.clientY];
   }
 },true);
-root.addEventListener('pointerout',event=>{
-  if (!targetingHover()&&inCardHoverArea(event.target)&&!inCardHoverArea(event.relatedTarget)) shrinkCardHover();
-});
-root.addEventListener('pointerdown',event=>{
-  if (targetingHover()) return;
-  if (event.pointerType==='touch'||!inCardHoverArea(event.target)) clearCardHover();
-  else hoverPointer=[event.clientX,event.clientY];
-},true);
-root.addEventListener('wheel',event=>{
-  if (event.ctrlKey||!event.cancelable||!cardHoverPreview?.contains(event.target)||event.deltaX&&maxHandScrollTarget(event.target)) return;
-  const lifted=liftedCards.get(cardHoverPreview);
-  const source=lifted?.placeholder??lifted?.sourceControl;
-  for (let section=source?.parentElement;section;section=section.parentElement) {
-    const {overflowX,overflowY}=getComputedStyle(section);
-    const scrollX=/^(auto|scroll)$/.test(overflowX)&&section.scrollWidth>section.clientWidth;
-    const scrollY=/^(auto|scroll)$/.test(overflowY)&&section.scrollHeight>section.clientHeight;
-    if (!scrollX&&!scrollY) continue;
-    const sideways=scrollX&&!scrollY&&!event.deltaX;
-    const unit=event.deltaMode===1?16:event.deltaMode===2?(sideways?section.clientWidth:section.clientHeight):1;
-    const left=scrollX?(sideways?event.deltaY:event.deltaX)*unit:0;
-    const top=scrollY?event.deltaY*unit:0;
-    const canScroll=(delta,position,max)=>delta<0&&position>0||delta>0&&position<max-1;
-    if (!canScroll(left,section.scrollLeft,section.scrollWidth-section.clientWidth)&&
-        !canScroll(top,section.scrollTop,section.scrollHeight-section.clientHeight)) continue;
-    event.preventDefault();
-    section.scrollBy({left,top,behavior:'instant'});
-    return;
-  }
-},{capture:true,passive:false});
+function bindCardHover(surface) {
+  surface.addEventListener('pointerover',event=>{
+    if (!canBeginCardHover(event)) return;
+    const next=hoverCardAt(event.target);
+    if (!next?.options.board) beginCardHover(next,event);
+  });
+  surface.addEventListener('pointermove',event=>{
+    if (hoverCard&&event.pointerType!=='touch') hoverPointer=[event.clientX,event.clientY];
+    if (!canBeginCardHover(event)) return;
+    const next=hoverCardAt(event.target);
+    if (!next?.options.board) return;
+    if (previousMousePoint) {
+      const [x,y]=previousMousePoint;
+      if (x===event.clientX&&y===event.clientY) return;
+      const previousTarget=document.elementFromPoint(x,y);
+      if (previousTarget&&hoverCardAt(previousTarget)?.anchor===next.anchor) return;
+    }
+    hoverResumePoint=null;
+    beginCardHover(next,event);
+  });
+  surface.addEventListener('pointerout',event=>{
+    if (!targetingHover()&&inCardHoverArea(event.target)&&!inCardHoverArea(event.relatedTarget)) shrinkCardHover();
+  });
+  surface.addEventListener('pointerdown',event=>{
+    if (targetingHover()) return;
+    if (event.pointerType==='touch'||!inCardHoverArea(event.target)) clearCardHover();
+    else hoverPointer=[event.clientX,event.clientY];
+  },true);
+  surface.addEventListener('wheel',event=>{
+    if (event.ctrlKey||!event.cancelable||!cardHoverPreview?.contains(event.target)||event.deltaX&&maxHandScrollTarget(event.target)) return;
+    const lifted=liftedCards.get(cardHoverPreview);
+    const source=lifted?.placeholder??lifted?.sourceControl;
+    for (let section=source?.parentElement;section;section=section.parentElement) {
+      const {overflowX,overflowY}=getComputedStyle(section);
+      const scrollX=/^(auto|scroll)$/.test(overflowX)&&section.scrollWidth>section.clientWidth;
+      const scrollY=/^(auto|scroll)$/.test(overflowY)&&section.scrollHeight>section.clientHeight;
+      if (!scrollX&&!scrollY) continue;
+      const sideways=scrollX&&!scrollY&&!event.deltaX;
+      const unit=event.deltaMode===1?16:event.deltaMode===2?(sideways?section.clientWidth:section.clientHeight):1;
+      const left=scrollX?(sideways?event.deltaY:event.deltaX)*unit:0;
+      const top=scrollY?event.deltaY*unit:0;
+      const canScroll=(delta,position,max)=>delta<0&&position>0||delta>0&&position<max-1;
+      if (!canScroll(left,section.scrollLeft,section.scrollWidth-section.clientWidth)&&
+          !canScroll(top,section.scrollTop,section.scrollHeight-section.clientHeight)) continue;
+      event.preventDefault();
+      section.scrollBy({left,top,behavior:'instant'});
+      return;
+    }
+  },{capture:true,passive:false});
+}
+bindCardHover(root);
 root.addEventListener('wheel',event=>{
   if (screen!=='run'||state.phase!=='rewards'||!state.reward.locked||panel||root.inert||
       event.ctrlKey||event.defaultPrevented||!event.deltaY||event.target.closest('.reward-deck-list')) return;
@@ -6178,7 +6185,7 @@ function spotlightCards(control) {
   const zone=control.closest(spotlightZones);
   if (!zone||!control.matches(spotlightFaces)) return [control];
   const deck=zone.matches('.run-deck-cards');
-  const area=zone.closest('.combat-cards,#party-preview')||
+  const area=zone.closest('.combat-cards,#party-preview,#campfire-deck-preview')||
     (deck&&zone.closest('.starter-deck,.run-deck,.reward-decks'))||zone;
   const selector=control.matches('.hero-mat')?'.hero-mat[data-act="active"]':
     control.matches('.board-reward')?'.board-reward':spotlightFaces;
@@ -6460,15 +6467,15 @@ function partyPreviewAnchor(preview) {
     :root.querySelector(`.party-member${hero}`);
 }
 
-function positionPartyPreview(preview) {
-  const member=partyPreviewAnchor(preview);
+function positionPartyPreview(preview,member=partyPreviewAnchor(preview),space) {
   if (!member) return;
   const anchor=member.getBoundingClientRect();
-  const belowSpace=innerHeight-anchor.bottom-8;
-  const aboveSpace=anchor.top-8;
-  const above=belowSpace<preview.scrollHeight&&aboveSpace>belowSpace;
+  const belowTop=space?.top??anchor.bottom;
+  const belowSpace=(space?.bottom??innerHeight-8)-belowTop;
+  const aboveSpace=space?0:anchor.top-8;
+  const above=!space&&belowSpace<preview.scrollHeight&&aboveSpace>belowSpace;
   preview.style.maxHeight=Math.max(0,above?aboveSpace:belowSpace)+'px';
-  preview.style.top=(above?anchor.top-preview.offsetHeight:anchor.bottom)+'px';
+  preview.style.top=(above?anchor.top-preview.offsetHeight:belowTop)+'px';
   preview.style.left=Math.max(8,Math.min(anchor.left,innerWidth-preview.offsetWidth-8))+'px';
 }
 
@@ -6480,7 +6487,6 @@ function openPartyPreview(member,pinned=false,focus=false,{browsing=false}={}) {
   if (!member || member.disabled || !preview || panel || activeDrag || cardSpotlightOpen()&&!browsing) return;
   const index=Number(member.dataset.partyHero);
   const pile=member.dataset.previewPile??'';
-  const inPlayOnly=pile==='played';
   if (preview.matches(':popover-open')) {
     const sameView=preview.dataset.hero===String(index)&&preview.dataset.pile===pile;
     if (!pinned && (sameView || preview.dataset.pinned==='true')) return;
@@ -6488,6 +6494,19 @@ function openPartyPreview(member,pinned=false,focus=false,{browsing=false}={}) {
     closePartyPreview(same && focus);
     if (same) return;
   }
+  preview.dataset.pinned=pinned;
+  renderPartyPreview(preview,index,pile,member.dataset.partyInfo);
+  preview.showPopover();
+  positionPartyPreview(preview);
+  const trigger=pile?member:member.querySelector('.party-counts')??member.querySelector('.party-pill');
+  trigger.setAttribute('aria-controls','party-preview');
+  trigger.setAttribute('aria-expanded','true');
+  if (focus) (preview.querySelector('.party-preview-cards button')??trigger)
+    .focus({preventScroll:true});
+}
+
+function renderPartyPreview(preview,index,pile,partyInfo) {
+  const inPlayOnly=pile==='played';
   const actor=state.phase==='combat'?state.combat.heroes[index]:null;
   const inPlay=actor?.played??[];
   const ongoing=new Set(actor?abilitiesInPlay(actor):[]);
@@ -6502,12 +6521,11 @@ function openPartyPreview(member,pinned=false,focus=false,{browsing=false}={}) {
     inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))),'No cards in play.');
   preview.dataset.pile=pile;
   preview.dataset.hero=index;
-  preview.dataset.pinned=pinned;
   preview.classList.toggle('party-preview-decks',!actor);
   preview.classList.add('sized-card-gallery');
   preview.innerHTML=`<div class="party-preview-head">
-    <div><h2 id="party-preview-title">${inPlayOnly?'In-Play':combatPiles[pile]?.label??heroes[hero.id].name}</h2>
-      ${pile?'':`<p class="sub">${escape(member.dataset.partyInfo)}</p>`}</div>
+    <div><h2 id="${preview.id}-title">${inPlayOnly?'In-Play':combatPiles[pile]?.label??heroes[hero.id].name}</h2>
+      ${pile?'':`<p class="sub">${escape(partyInfo)}</p>`}</div>
   </div>
   ${inPlayOnly?playedCards():pile?section('',sortedPileArt(discardTransfers.get(`${pile}:${index}`)?.entries??pileEntries(actor,pile)).map(item=>card(item)),'This pile is empty.')
     :actor?section('Hand',visibleCombatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
@@ -6517,13 +6535,6 @@ function openPartyPreview(member,pinned=false,focus=false,{browsing=false}={}) {
     :partyDeckPreview(hero,inRoom()?online.room.teammateViews?.[index]:null,section,card)}`;
   const widestRow=Math.max(0,...[...preview.querySelectorAll('.party-preview-cards')].map(row=>row.childElementCount));
   preview.style.setProperty('--gallery-columns',galleryColumns(widestRow));
-  preview.showPopover();
-  positionPartyPreview(preview);
-  const trigger=pile?member:member.querySelector('.party-counts')??member.querySelector('.party-pill');
-  trigger.setAttribute('aria-controls','party-preview');
-  trigger.setAttribute('aria-expanded','true');
-  if (focus) (preview.querySelector('.party-preview-cards button')??trigger)
-    .focus({preventScroll:true});
 }
 
 function partyDeckPreview(hero,teammate,section,card) {

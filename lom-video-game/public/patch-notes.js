@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v369', tags:['ux'], notes:[
+    'Campfire hero tabs use the standard hero-tab deck submenu.'
+  ]},
   {version:'Beta v368', tags:['ux','visual'], notes:[
     'Campfire hero tabs show larger portraits and open both hero decks on hover or tap.'
   ]},
