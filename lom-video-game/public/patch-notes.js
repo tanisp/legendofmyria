@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v386', tags:['ux'], notes:[
+    'A push popup names the enemy and offers Done while a push choice is pending.'
+  ]},
   {version:'Beta v385', tags:['bugfix','visual'], notes:[
     'The Performing Virtues panels keep their proper size and placement during the reward transition.',
     'Push uses the direction and Done controls on the enemy. The controls grow with enlarged enemy cards.'

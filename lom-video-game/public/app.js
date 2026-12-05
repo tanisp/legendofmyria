@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v385';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v386';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -2762,10 +2762,10 @@ function choiceSourceMarkup(battle) {
   return source ? `<span class="choice-source">${escape(source)}</span>` : '';
 }
 
-function battlefieldChoice(question,source,canCancel) {
+function battlefieldChoice(question,source,canCancel,action='') {
   return `<section class="combat-choice" role="dialog" aria-labelledby="combat-choice-question">
     <h3 id="combat-choice-question">${source}${escape(question)}</h3>
-    ${canCancel?button('Cancel','cancel',{css:'quiet'}):''}
+    ${action}${canCancel?button('Cancel','cancel',{css:'quiet'}):''}
   </section>`;
 }
 
@@ -2956,10 +2956,14 @@ function battlefield() {
   const boardDestinations=boardOptions.ranks.size+boardOptions.slots.size;
   const choosingBoardDestination=boardDestinations>0&&boardDestinations===battle.prompt?.choices.length;
   const choosingAttackTarget=Boolean(definition&&targets.length&&targets[0]!==null&&!cardPlayBlocked);
+  const pendingPush=boardOptions.pushes.values().next().value;
+  const pushBattle=presenting?state.combat:battle;
   const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
+    pendingPush?battlefieldChoice(choiceQuestion(pushBattle.prompt.label),choiceSourceMarkup(pushBattle),false,
+      pendingPush.done<0?'':button('Done','effect',{value:pendingPush.done,disabled:pendingPush.busy,css:'primary'})):
     choosingAttackTarget?battlefieldChoice(cardTargetPrompt(state,activeHero,active),'',true):
     (choosingBoardDestination||choosingEnergyLoss)?battlefieldChoice(choiceQuestion(battle.prompt.label),choiceSourceMarkup(battle),canCancelCard()):
-    battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
+    battle.prompt&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
   const energyStrip=showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
         ${energy.map(({entry:source,index,spent},position) => {
           const relic = relics[source.id];
@@ -2993,7 +2997,7 @@ function battlefield() {
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} ${presentedCombatTurn(battle).enemyTurn?'data-opponent-turn':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect,hallwaySpend)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
-    ${choice?`<div class="target-prompt combat-choice-popup"${!xEntry&&(choosingAttackTarget||choosingBoardDestination||choosingEnergyLoss)?' data-battlefield-choice':''}${!xEntry&&choosingAttackTarget?' data-attack-targeting':''}>${choice}</div>`:''}
+    ${choice?`<div class="target-prompt combat-choice-popup"${!xEntry&&(pendingPush||choosingAttackTarget||choosingBoardDestination||choosingEnergyLoss)?' data-battlefield-choice':''}${!xEntry&&pendingPush?' data-push-choice':''}${!xEntry&&choosingAttackTarget?' data-attack-targeting':''}>${choice}</div>`:''}
     <section class="hand-area">
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
@@ -5885,7 +5889,9 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   } else revealDetails();
 }
 function hoverCardAt(target) {
-  if (root.querySelector('.combat-choice-popup:not([data-attack-targeting])')&&!target.closest('.combat-choice-popup,.hand-choice,.energy-loss-choice')) return;
+  const popup=root.querySelector('.combat-choice-popup:not([data-attack-targeting])');
+  const pushTarget=popup?.hasAttribute('data-push-choice')&&target.closest('.enemy-piece:has(> .push-controls)');
+  if (popup&&!pushTarget&&!target.closest('.combat-choice-popup,.hand-choice,.energy-loss-choice')) return;
   if (target.closest('.virtue-complete,.reward-type-muted,.reward-deck-choosing .art-button:not(.virtue-choice),.pair-returning,[data-map-scroll],.map-hover-preview,.hallway-spend')) return;
   const desktop=desktopCards.matches;
   if (!desktop&&target.closest('.action-stack')) return;
