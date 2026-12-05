@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v351';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v352';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -211,7 +211,7 @@ const rewardReturns=new Map();
 let backdropPress = null;
 let suppressDragClick = false;
 let selectedTask = null;
-const rewardTypeHighlights=new Map();
+const rewardTypeFilters=new Map();
 let panel = null;
 let patchNotesFromSettings = false;
 let cardInspection=null;
@@ -3336,7 +3336,7 @@ async function exportStats() {
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 
-function abilityTypeCounts(deck,highlighted=undefined) {
+function abilityTypeCounts(deck,selectedType=undefined) {
   const counts=new Map();
   for (const entry of deck) {
     const type=describeCard(typeof entry==='string'?{id:entry}:entry).type;
@@ -3346,8 +3346,8 @@ function abilityTypeCounts(deck,highlighted=undefined) {
   const items=types.filter(type=>counts.has(type)).map(type=>{
     const css=`${type.toLowerCase()}-count`;
     const text=`${counts.get(type)} ${type}`;
-    return highlighted===undefined?`<span class="${css}">${text}</span>`:
-      button(text,'highlight-reward-type',{value:type,css:`reward-type-count ${css}`,pressed:highlighted===type,controls:'rewards-ability-cards'});
+    return selectedType===undefined?`<span class="${css}">${text}</span>`:
+      button(text,'filter-reward-type',{value:type,css:`reward-type-count ${css}`,pressed:selectedType===type,controls:'rewards-ability-cards'});
   });
   return items.length?`<span class="in-play-breakdown">${items.join('')}</span>`:'';
 }
@@ -3365,7 +3365,7 @@ function deckEnergyFaces(loadout,liveEnergy) {
 }
 
 function deckSections(loadout,prefix,liveEnergy,task,choices) {
-  const highlighted=prefix==='rewards'?rewardTypeHighlights.get(displayedHero())??null:undefined;
+  const selectedType=prefix==='rewards'?rewardTypeFilters.get(displayedHero())??null:undefined;
   const abilityFaces = loadout.deck.map(entry=>{
     const {next,type}=describeCard(typeof entry==='string'?{id:entry}:entry);
     if (typeof entry==='string') return [abilityArt(entry),undefined,undefined,undefined,type];
@@ -3375,15 +3375,15 @@ function deckSections(loadout,prefix,liveEnergy,task,choices) {
   return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span>
-          ${prefix==='rewards'&&id==='ability'?abilityTypeCounts(loadout.deck,highlighted):''}</h4>
+          ${prefix==='rewards'&&id==='ability'?abilityTypeCounts(loadout.deck,selectedType):''}</h4>
         <div class="run-deck-cards"${prefix==='rewards'&&id==='ability'?' id="rewards-ability-cards"':''}>${faces.map(([item,key,upgrade,following,type])=>{
           const rewardCard=prefix==='rewards'?key:undefined;
-          const typeHighlight=highlighted&&highlighted===type?'reward-type-match':'';
-          if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name,rewardCard,css:typeHighlight});
+          const typeStyle=id==='ability'&&selectedType&&selectedType!==type?'reward-type-muted':'';
+          if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name,rewardCard,css:typeStyle});
           const result=task==='Improve'&&upgrade?'Upgrade to '+(key.startsWith('e-')?item.name+'+':upgrade.name):
             task==='Refine'?'Remove permanently':'Replace with the top Main Deck card';
           return `<div class="virtue-option"${task==='Improve'&&following?` data-next-upgrade="${escape(gamePath(following.image))}"`:''}>${artButton(item,'resolve',{
-            value:key,css:`virtue-choice ${typeHighlight}`,label:`${task} ${item.name}. ${result}.`,rewardCard
+            value:key,css:`virtue-choice ${typeStyle}`,label:`${task} ${item.name}. ${result}.`,rewardCard
           })}${task==='Improve'&&upgrade
             ?artImage(upgrade,'virtue-upgrade-face')
             :`<span class="virtue-comparison" aria-hidden="true">${escape(result)}</span>`}</div>`;
@@ -3810,7 +3810,7 @@ function animateStripLayout(previous,fadeChanges,sharedClip=false) {
 
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
-  if (screen!=='run'||state?.phase!=='rewards'||!state.reward?.locked) rewardTypeHighlights.clear();
+  if (screen!=='run'||state?.phase!=='rewards'||!state.reward?.locked) rewardTypeFilters.clear();
   spentReflow?.();
   const previousHover=cardHoverPreview&&{
     identity:cardHoverPreview.dataset.hoverIdentity,
@@ -5697,7 +5697,11 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
       card.style.filter=getComputedStyle(card).filter;
       face.setAttribute('data-reward-highlight','');
     }
-    if (card.closest('.reward-deck-choosing')) card.style.opacity=getComputedStyle(card).opacity;
+    if (card.closest('.reward-deck-choosing,.reward-type-muted')) {
+      const {opacity,filter}=getComputedStyle(card);
+      card.style.opacity=opacity;
+      card.style.filter=filter;
+    }
     card.replaceWith(placeholder);
     if (hoverCard===card) hoverCard=placeholder;
     artwork.append(card);
@@ -7236,10 +7240,10 @@ root.addEventListener('click', event => {
       reward.zone.hidden=true;
       return sendRewardDrop(reward);
     }
-    if (act==='highlight-reward-type') {
+    if (act==='filter-reward-type') {
       const hero=displayedHero();
-      if (rewardTypeHighlights.get(hero)===val) rewardTypeHighlights.delete(hero);
-      else rewardTypeHighlights.set(hero,val);
+      if (rewardTypeFilters.get(hero)===val) rewardTypeFilters.delete(hero);
+      else rewardTypeFilters.set(hero,val);
       return render();
     }
     if (act === 'task') {

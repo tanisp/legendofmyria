@@ -1741,7 +1741,8 @@ html.no-motion .shared-cursor { transition:none; }
   background:linear-gradient(90deg,transparent,#fcf4df 20% 80%,transparent);
   box-shadow:0 0 8px #ffe4a5;
 }
-.reward-deck-choosing .art-button:not(.virtue-choice) img { opacity:.56; filter:grayscale(1); }
+.reward-deck-choosing .art-button:not(.virtue-choice) img,
+.reward-deck-list .reward-type-muted > img { opacity:.56; filter:grayscale(1); }
 .btn.virtue-choice img { outline:3px solid var(--accent); outline-offset:-3px; }
 .btn.virtue-choice:is(:hover,:focus-visible) img { outline:3px solid var(--accent-light); outline-offset:-3px; }
 .reward-add-cards { display:grid; flex:0 0 min(54%,335px,24vw); min-height:0; width:min(100%,1370px); align-self:center; gap:.9rem;
@@ -2182,7 +2183,6 @@ html.no-motion .shared-cursor { transition:none; }
   border:1px solid transparent; border-radius:4px;
 }
 .btn.reward-type-count:is(:hover,[aria-pressed=true]) { border-color:currentColor; background:#ffffff12; }
-.reward-deck-list .btn.reward-type-match { box-shadow:0 0 0 2px #ffe5a1, 0 0 9px #ffe5a180; }
 .aggressive-count { color:#ff8a8c; }
 .tactical-count { color:#8dccff; }
 .enhancement-count { color:#ffe477; }
