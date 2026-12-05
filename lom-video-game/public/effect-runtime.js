@@ -479,7 +479,7 @@ export function createEffects(api) {
       case 'pay': {
         const funding=fundedBy(a);
         if (pay(a)) {
-          recordAbilityEffect(state,source,a==='mark'?'tokensConsumed':'tokensSpent',1);
+          recordAbilityEffect(state,source,a==='mark'?'tokensConsumedByType':'tokensSpentByType',1,a);
           if (b) more(b,funding);
           if(a==='focus'||a==='mana') visual(state,`${heroes[hero.id].name} spent 1 ${a} · ${actor[a]+1} → ${actor[a]}`,[tokenArt(a)],'action','hero:'+context.hero);
           const light=(a==='power'||a==='mark')&&actor.played.find(entry=>entry.id==='LB02');

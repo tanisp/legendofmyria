@@ -721,6 +721,9 @@ test('a multi-target hit records its total, target count, token bonus and Locati
   assert.deepEqual(fight.party[0].biggestAreaHit,fight.biggestHit);
   assert.deepEqual(fight.damageByType,{attack:9,true:0,token:9,attackToken:9,dotToken:0,ability:0});
   assert.equal(fight.party[0].tokenImpactByType.power.attackdealt,9);
+  const maelstrom=fight.cards.find(card=>card.id==='TC17');
+  assert.deepEqual(maelstrom.tokensSpentByType,{power:1});
+  assert.equal(maelstrom.tokensConsumedByType,undefined);
   assert.deepEqual(fight.locationStats,{damageTaken:6,defeated:0,bySeat:{0:{damageTaken:6,defeated:0}}});
   assert.deepEqual(fight.enemyInstances,{
     [first.id]:{kind:first.kind,hpLost:6,bySeat:{0:6}},
@@ -731,6 +734,7 @@ test('a multi-target hit records its total, target count, token bonus and Locati
     assert.match(markup,/2 enemies and 1 location hit · 18 total damage/);
     assert.match(markup,/Damage per round/);
     assert.match(markup,/<dt>Attack token damage dealt<\/dt><dd>9<\/dd>/);
+    assert.match(markup,/<dt>Token interactions<\/dt><dd>1<\/dd>/);
     assert.match(markup,/<h2>Locations<\/h2>/);
     assert.doesNotMatch(markup,/<h[24]>Enemy HP lost/);
   }
@@ -886,4 +890,35 @@ test('Ability Cards distinguish effects that draw and discard cards from RED and
   assert.match(markup,/<h3>Dash<\/h3>[\s\S]*?<dt>Tokens created<\/dt><dd>2<\/dd>/);
   assert.match(markup,/<dt>Cards drawn \(excluding RED\)<\/dt><dd>1<\/dd>/);
   assert.match(markup,/<dt>Energy refreshed or played \(excluding RED\)<\/dt><dd>1<\/dd>/);
+});
+
+
+test('Ability Cards record consumed Mark by type and combine it with legacy totals',()=>{
+  let run=dispatch(createRun([{id:'pathfinder',mentor:'adept',rank:1}],17),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'ZL01'},{allowDebug:true});
+  const target=run.combat.enemies[0];
+  target.tokens.mark=1;
+  const actor=run.combat.heroes[0];
+  actor.floating=5;
+  const key=run.nextKey++;
+  actor.hand.push({id:'PF19',key});
+  run=dispatch(run,{type:'play',hero:0,key,target:target.id});
+
+  const recap=summarizeRun(run,'offline','abandoned');
+  const card=recap.detail.fights[0].cards.find(row=>row.id==='PF19');
+  assert.deepEqual(card.tokensConsumedByType,{mark:1});
+  assert.equal(card.tokensSpentByType,undefined);
+  card.tokensConsumed=2;
+  card.tokensSpent=1;
+  card.tokensSpentByType={focus:2,mana:1};
+  card.breakpointsMet=3;
+  assert.equal(validOfflineRecap(recap),true);
+  const markup=runDetail(recap,{button:label=>label,escape:String,preview:art=>art.name});
+  const gallery=markup.split('stats-gallery-card-usage')[1].split('</section>')[0];
+  const heavyBolt=gallery.split('<h3>Heavy Bolt</h3>')[1].split('</article>')[0];
+  assert.match(heavyBolt,/<dt>Token interactions<\/dt><dd>10<\/dd>/);
+  assert.doesNotMatch(heavyBolt,/<dt>(Breakpoints met|Tokens spent|Tokens consumed|Mark|Focus|Mana)<\/dt>/);
+
+  card.tokensConsumedByType.mark=-1;
+  assert.equal(validOfflineRecap(recap),false);
 });

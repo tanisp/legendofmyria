@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v430', tags:['stats'], notes:[
+    'Ability Cards combines breakpoints met, tokens spent, and tokens consumed in one Token interactions total. Spent and consumed tokens are still recorded by type.'
+  ]},
   {version:'Beta v429', tags:['stats','ux'], notes:[
     'Ability Cards shows a Tokens created total and records which tokens each card created.'
   ]},
