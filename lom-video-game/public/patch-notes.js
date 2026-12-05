@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v358', tags:['ux'], notes:[
+    'Hero tabs use HRC, LEG, and COR when multiple difficulty modifiers are active.'
+  ]},
   {version:'Beta v357', tags:['stats'], notes:[
     'Run recaps track HP lost by each enemy in every combat, including summons and boss flips.'
   ]},

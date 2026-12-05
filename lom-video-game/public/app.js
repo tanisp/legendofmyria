@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v357';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v358';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -804,6 +804,7 @@ const difficultyRules = [
   ['Legendary','Start with 2 Basic Energy and play 1 Energy card on the first turn of each combat. While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one, then draw five cards.'],
   ['Corrupted','Add one Corruption to your starting ability deck. After a fight in which you exhausted, clear Curses from that fight, then gain a Curse for the next combat.']
 ];
+const difficultyAbbreviations={Heroic:'HRC',Legendary:'LEG',Corrupted:'COR'};
 function lobbyRoster(room) {
   return `<div class="lobby-roster">
     <strong aria-label="${room.players.length} players joined">${room.players.length} / 6</strong>
@@ -1302,7 +1303,7 @@ function partyPills(current=activeHero,locked=false) {
     const modifiers=difficultyRules.slice(1).map(([name])=>name)
       .filter(name=>hero.modifiers?.includes(name.toLowerCase()));
     const difficulty=modifiers.join(' · ')||difficultyRules[0][0];
-    const difficultyLabel=modifiers.length>1?modifiers.map(name=>name[0]).join(' · '):difficulty;
+    const difficultyLabel=modifiers.length>1?modifiers.map(name=>difficultyAbbreviations[name]).join(' · '):difficulty;
     const choosing=combatPresentationPending()?null:state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
     const status=state.phase==='combat'?
