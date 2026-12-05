@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v364', tags:['visual'], notes:[
+    'The heroes rest against a new campfire backdrop.'
+  ]},
   {version:'Beta v363', tags:['bugfix','ux'], notes:[
     'Recap shortcuts stay with the header while the artwork loads.'
   ]},
