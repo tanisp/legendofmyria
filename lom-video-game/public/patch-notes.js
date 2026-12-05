@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v382', tags:['ux'], notes:[
+    'Hero Select shows difficulty abbreviations beside hero names and leaves Normal unlabeled.',
+    'Random Heroes fills every seat in offline party setup.'
+  ]},
   {version:'Beta v381', tags:['ux','bugfix'], notes:[
     'Offline parties switch to the next unfinished hero after choosing reward pairs or resolving Virtues.',
     'The hero you are viewing has a gold border around their tab.',
