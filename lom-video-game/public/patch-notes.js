@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v366', tags:['visual','ux'], notes:[
+    'The Campfire moves to the center as the map fades to black, then returns after Rest or Not Yet.',
+    'Campfire stays labeled while the icon moves.'
+  ]},
   {version:'Beta v365', tags:['ux','bugfix'], notes:[
     'Card spotlight navigation crosses deck sections and adjacent combat card zones.',
     'Desktop card spotlights show rules and keywords with hover help turned off.',

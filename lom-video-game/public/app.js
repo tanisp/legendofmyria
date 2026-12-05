@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v354';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v366';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v365';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v366';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -1803,7 +1803,7 @@ function presentEvents(previous, reset=false) {
     &&(!state.combat||(state.combat.motionSerial??0)>=priorSerial);
   const serial=sameBoard?priorSerial:0;
   const unseen=motion?.filter(event=>event.id>serial)??[];
-  if (previous&&!previous.campfire&&state.campfire&&['map','rewards','formation'].includes(state.phase)) {
+  if (!activeCampfireUse?.interactive&&previous&&!previous.campfire&&state.campfire&&['map','rewards','formation'].includes(state.phase)) {
     pendingCampfireUse=state.party.map((hero,index)=>({before:previous.party[index].hp,after:hero.hp}));
   }
   if (settings.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -2186,8 +2186,8 @@ function mapTable(preview = false) {
         ${nodes}
         <img class="board-piece map-card" style="${point(mapCard)}" src="${gamePath(`/assets/map-card/${state.mapLetter}`)}" alt="Layout Map ${state.mapLetter}" tabindex="0" data-map-preview="card">
         <button type="button" data-act="map-campfire" data-map-preview="campfire" class="board-piece map-campfire ${state.campfire?'used':''}" style="${point(mapCampfire(currentHex))}"
-          aria-label="${state.campfire?'Party Heal, already used':'Party Heal'}" aria-disabled="${!canRest}">
-          <img src="${gamePath('/assets/campfire')}" alt=""></button>
+          aria-label="${state.campfire?'Campfire, already used':'Campfire'}" aria-disabled="${!canRest}">
+          <img src="${gamePath('/assets/campfire')}" alt=""><span class="campfire-label" aria-hidden="true">Campfire</span></button>
       </div></div>`;
 }
 
@@ -2355,7 +2355,7 @@ function openMapPreview(control,{travel=false,hover=false}={}) {
     art.firstElementChild.removeAttribute('tabindex');
     art.firstElementChild.removeAttribute('style');
     if (control.dataset.mapPreview==='campfire'&&settings.previewHelp) {
-      const help=hoverHelpMarkup({below:[{title:'Party Heal',rule:campfireHelp,art:[{symbol:'$',color:'#72cc70'}]}]});
+      const help=hoverHelpMarkup({below:[{title:'Campfire',rule:campfireHelp,art:[{symbol:'$',color:'#72cc70'}]}]});
       preview.insertAdjacentHTML('beforeend',help);
     }
     if (control.classList.contains('used')) preview.classList.add('used');
@@ -2392,7 +2392,7 @@ function openMapPreview(control,{travel=false,hover=false}={}) {
 
 for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEventListener(type,event=>{
   const control=event.target.closest('[data-map-preview]');
-  if (!control||cardSpotlightOpen()||event.pointerType==='touch'||control.contains(event.relatedTarget)) return;
+  if (!control||activeCampfireUse||cardSpotlightOpen()||event.pointerType==='touch'||control.contains(event.relatedTarget)) return;
   if (mobileRewards.matches&&control.dataset.mapPreview==='hex') return;
   if (type==='pointerover'||type==='focusin') openMapPreview(control,{hover:true});
   else if (mapPreviewControl===control) closeMapPreview({animate:true});
@@ -3857,8 +3857,29 @@ function animateStripLayout(previous,fadeChanges,sharedClip=false) {
   Promise.allSettled(animations).then(finish);
 }
 
+function startCampfireUse(healing,options) {
+  closeMapPreview();
+  root.inert=true;
+  const modal=root.querySelector('dialog[open]');
+  if (modal) modal.inert=true;
+  const scene=playCampfireRest(root,gamePath('/assets/campfire'),healing,0,options);
+  scene.phase=state.phase;
+  activeCampfireUse=scene;
+  const finish=()=>{
+    if (activeCampfireUse!==scene) return;
+    root.inert=Boolean(activePhaseIntro||phaseBlackout||menuNavigation||resultTransition||activeRewardMotion);
+    const dialog=root.querySelector('dialog[open]');
+    if (dialog) dialog.inert=false;
+    root.querySelector('.map-campfire')?.focus({preventScroll:true});
+    activeCampfireUse=null;
+    advanceCompletedRewards();
+  };
+  scene.finished.then(finish,finish);
+}
+
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
+  if (activeCampfireUse&&(screen!=='run'||state.phase!==activeCampfireUse.phase)) activeCampfireUse.cancel();
   if (screen!=='run'||state?.phase!=='rewards'||!state.reward?.locked) rewardTypeFilters.clear();
   spentReflow?.();
   const previousHover=cardHoverPreview&&{
@@ -4351,21 +4372,15 @@ function render(options = {}) {
   if (pendingCampfireUse) {
     const healing=pendingCampfireUse;
     pendingCampfireUse=null;
-    closeMapPreview();
+    startCampfireUse(healing,{reduced:!motion});
+  } else if (activeCampfireUse&&screen==='run'&&activeCampfireUse.phase===state.phase) {
     root.inert=true;
-    const scene=playCampfireRest(root,gamePath('/assets/campfire'),healing,0,{reduced:!motion});
-    activeCampfireUse=scene;
-    if (modal) modal.inert=true;
-    scene.finished.then(()=>{
-      if (activeCampfireUse!==scene) return;
-      activeCampfireUse=null;
-      root.inert=Boolean(activePhaseIntro||menuNavigation||resultTransition);
-      const dialog=root.querySelector('dialog[open]');
-      if (dialog) dialog.inert=false;
-      root.querySelector('.map-campfire')?.focus({preventScroll:true});
-      advanceCompletedRewards();
-    });
-  } else if (activeCampfireUse&&modal) modal.inert=true;
+    if (modal) {
+      modal.inert=true;
+      activeCampfireUse.raiseAboveMap();
+    }
+    activeCampfireUse.refreshAnchor();
+  }
   if (pendingMapReveal&&!activePhaseIntro) {
     playMapReveal(root.querySelector('main .map-mat'),pendingMapReveal.creating);
     pendingMapReveal=null;
@@ -7157,8 +7172,16 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act==='map-campfire') {
-      if (control.getAttribute('aria-disabled')==='true') return;
-      return apply({type:'campfire'});
+      if (activeCampfireUse||control.getAttribute('aria-disabled')==='true') return;
+      return startCampfireUse(state.party.map(({hp})=>({before:hp,after:hp})),{
+        origin:control,reduced:!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches,
+        onRest:async()=>{
+          const party=state.party;
+          await apply({type:'campfire'});
+          if (!state?.campfire) throw Error(error||'The party could not rest. Try again.');
+          return party.map(({hp},index)=>({before:hp,after:state.party[index].hp}));
+        }
+      });
     }
     if (act==='debug') {
       if (!canDevelop()) return;

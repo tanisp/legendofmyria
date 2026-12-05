@@ -551,9 +551,7 @@ export function stopCombatMotion() {
   outro=null;
   resultVeil?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   resultVeil?.remove();
-  campfireRest?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
-  campfireRest?.remove();
-  campfireRest=null;
+  if (!campfireRest?.interactive) campfireRest?.cancel();
   resultVeil=null;
   layer?.remove();
   layer=null;
@@ -2417,27 +2415,42 @@ export function playRewardDeal(board,path,delay=0) {
   return playCombatMotion(events,captureCombatAnchors(events),positions,path,delay,undefined,undefined,undefined,undefined,{rewardDeal:true});
 }
 
-export function playCampfireRest(root,image,healing,delay=0,{reduced=false}={}) {
-  const veil=document.createElement('div');
+export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRest,origin}={}) {
+  const interactive=Boolean(onRest);
+  const flightTime=420, revealTime=220, restTime=1500;
+  const veil=document.createElement(interactive?'dialog':'div');
   veil.className='motion-campfire-rest';
-  veil.setAttribute('role','status');
-  const title=document.createElement('strong');
-  title.textContent='Campfire';
-  const subtitle=document.createElement('p');
-  subtitle.textContent='The heroes rest and restore their HP.';
-  const flame=document.createElement('img');
-  flame.className='campfire-rest-token';
+  veil.tabIndex=-1;
+  veil.setAttribute('role',interactive?'dialog':'status');
+  veil.setAttribute('aria-labelledby','campfire-scene-title');
+  if (interactive) veil.setAttribute('aria-modal','true');
+  veil.innerHTML=`<div class="campfire-blackout"></div>
+    <div class="campfire-setting">
+      <div class="campfire-hero-tabs party-pills"></div>
+      <div class="campfire-action-area">
+        <p class="campfire-status" role="status"></p>
+        <div class="campfire-options" hidden>
+          <button type="button" class="btn primary">Rest</button>
+          <button type="button" class="btn">Not Yet</button>
+        </div>
+      </div>
+    </div>
+    <div class="campfire-emblem"><img class="campfire-rest-token" alt="">
+      <strong id="campfire-scene-title" class="campfire-label">Campfire</strong></div>`;
+  const blackout=veil.querySelector('.campfire-blackout');
+  const setting=veil.querySelector('.campfire-setting');
+  const emblem=veil.querySelector('.campfire-emblem');
+  const flame=veil.querySelector('.campfire-rest-token');
   flame.src=image;
-  flame.alt='';
-  const tabs=document.createElement('div');
-  tabs.className='campfire-hero-tabs party-pills';
-  const reveal=[];
-  for (const [index,{before,after}] of healing.entries()) {
+  const tabs=veil.querySelector('.campfire-hero-tabs');
+  const options=veil.querySelector('.campfire-options');
+  const [rest,notYet]=options.querySelectorAll('button');
+  const status=veil.querySelector('.campfire-status');
+  const heroes=healing.map(({before},index)=>{
     const tab=root.querySelector(`.top-party .party-member[data-party-hero="${index}"] .party-pill`)?.cloneNode(true);
-    if (!tab) continue;
-    const name=tab.querySelector('strong');
-    const health=tab.querySelector('small');
-    if (!name||!health) continue;
+    const name=tab?.querySelector('strong');
+    const health=tab?.querySelector('small');
+    if (!name||!health) return null;
     const frame=document.createElement('div');
     frame.className='campfire-hero-tab';
     frame.style.setProperty('--campfire-hero-color',getComputedStyle(name).color);
@@ -2447,58 +2460,127 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false}={}) 
     health.textContent=before<=0?'Exhausted':`${before} / 10 HP`;
     frame.append(pill);
     tabs.append(frame);
-    if (after<=before) continue;
-    const badge=document.createElement('b');
-    badge.className='campfire-heal-pop';
-    badge.textContent=`+${after-before} HP`;
-    frame.append(badge);
-    reveal.push({badge,health,after});
+    return {frame,health};
+  });
+  let anchor=origin;
+  let canceled=false;
+  let choose;
+  function refreshAnchor() {
+    const current=root.querySelector('.map-campfire');
+    if (anchor!==current) anchor?.classList.remove('map-campfire-in-flight');
+    anchor=current;
+    anchor?.classList.add('map-campfire-in-flight');
   }
-  veil.append(tabs,title,subtitle,flame);
-  document.body.append(veil);
-  promoteSpotlight(veil,delay);
-  campfireRest=veil;
-  const anchor=root.querySelector('.map-campfire img');
-  const destination=anchor?.getBoundingClientRect();
-  const token=flame.getBoundingClientRect();
-  const onScreen=destination?.width>0&&destination.right>0&&destination.left<innerWidth&&destination.bottom>0&&destination.top<innerHeight;
-  const travel=onScreen
-    ?`translate(${destination.left+destination.width/2-token.left-token.width/2}px,${destination.top+destination.height/2-token.top-token.height/2}px) scale(${destination.width/token.width})`
-    :'scale(.65)';
-  if (onScreen) anchor.closest('button').classList.add('map-campfire-in-flight');
-  const duration=5000;
-  const scene=animateMotion(veil,reduced?[{opacity:1},{opacity:1}]:
-    [{opacity:0},{opacity:1,offset:.06},{opacity:1,offset:.91},{opacity:0}],
-    {duration,delay,fill:'both',easing:'ease-in-out'});
-  if (!reduced) {
-    animateMotion(flame,[{transform:travel,opacity:onScreen?1:0},
-      {transform:'none',opacity:1}],{duration:570,delay,fill:'backwards',easing:'ease-out'});
-    animateMotion(flame,[{transform:'perspective(700px) rotateY(0deg)',filter:'drop-shadow(0 0 18px #ff964b)'},
-      {transform:'perspective(700px) rotateY(180deg)',filter:'grayscale(.5) brightness(.74) drop-shadow(0 0 12px #ff4e50)'}],
-      {duration:620,delay:delay+1100,fill:'forwards',easing:'ease-in-out'});
-    animateMotion(flame,[{transform:'rotateY(180deg)',opacity:1},
-      {transform:travel+' rotateY(180deg)',opacity:0}],{duration:470,delay:delay+4530,fill:'forwards',easing:'ease-in'});
-  } else flame.classList.add('used');
-  for (const {badge,health,after} of reveal) {
-    const showAfter=reduced?0:1750;
-    if (reduced) health.textContent=`${after} / 10 HP`;
-    const pop=animateMotion(badge,reduced?[{opacity:1},{opacity:1}]:
-      [{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0',offset:.18},
-      {opacity:1,translate:'0 -4px',offset:.72},{opacity:0,translate:'0 -18px'}],
-      {duration:reduced?duration:1550,delay:delay+showAfter,fill:'both',easing:'ease-out'});
-    if (!reduced) {
-      const healthUpdate=setTimeout(()=>{
-        if (veil.isConnected) health.textContent=`${after} / 10 HP`;
-      },motionTime(delay+showAfter+150));
-      pop.finished.then(()=>clearTimeout(healthUpdate),()=>clearTimeout(healthUpdate));
-    }
+  function campfirePose() {
+    const mark=anchor?.querySelector('img')?.getBoundingClientRect();
+    const center=emblem.getBoundingClientRect();
+    const visible=mark?.width>0&&mark.right>0&&mark.left<innerWidth&&mark.bottom>0&&mark.top<innerHeight;
+    if (!visible||!center.width) return {transform:'scale(.65)',opacity:0};
+    const x=mark.left+mark.width/2-center.left-center.width/2;
+    const y=mark.top+mark.height/2-center.top-center.height/2;
+    return {transform:`translate(${x}px,${y}px) scale(${mark.width/center.width})`,opacity:1};
   }
-  const cleanup=()=>{
+  function cleanup() {
+    anchor?.classList.remove('map-campfire-in-flight');
     veil.remove();
-    anchor?.closest('button')?.classList.remove('map-campfire-in-flight');
-    if (campfireRest===veil) campfireRest=null;
-  };
-  return {duration,finished:scene.finished.then(cleanup,cleanup)};
+    if (campfireRest===scene) campfireRest=null;
+  }
+  function cancel() {
+    canceled=true;
+    choose?.(false);
+    veil.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
+    cleanup();
+  }
+  async function fade(element,from,to,duration) {
+    if (!reduced) await animateMotion(element,[{opacity:from},{opacity:to}],{duration,easing:'ease-in-out',fill:'backwards'}).finished;
+    element.style.opacity=to;
+  }
+  async function pick() {
+    options.hidden=false;
+    rest.focus({preventScroll:true});
+    const picked=await new Promise(resolve=>{ choose=resolve; });
+    choose=null;
+    options.hidden=true;
+    if (!canceled) veil.focus({preventScroll:true});
+    return picked;
+  }
+  rest.addEventListener('click',()=>choose?.(true));
+  notYet.addEventListener('click',()=>choose?.(false));
+  veil.addEventListener('cancel',event=>event.preventDefault());
+  veil.addEventListener('keydown',event=>{
+    if (event.key==='Escape'&&choose) {
+      event.preventDefault();
+      choose(false);
+    }
+    if (event.key==='Tab') {
+      event.preventDefault();
+      if (choose) (document.activeElement===rest?notYet:rest).focus({preventScroll:true});
+    }
+  });
+  async function showHealing(changes) {
+    status.textContent='The heroes rest and restore their HP.';
+    flame.classList.add('used');
+    const effects=changes.flatMap(({before,after},index)=>{
+      const tab=heroes[index];
+      if (!tab||after<=before) return [];
+      tab.health.textContent=`${after} / 10 HP`;
+      const badge=document.createElement('b');
+      badge.className='campfire-heal-pop';
+      badge.textContent=`+${after-before} HP`;
+      tab.frame.append(badge);
+      return [animateMotion(badge,reduced?[{opacity:1},{opacity:1}]:
+        [{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0',offset:.18},
+          {opacity:1,translate:'0 -4px',offset:.72},{opacity:0,translate:'0 -18px'}],
+        {duration:restTime,fill:'both',easing:'ease-out'}).finished];
+    });
+    if (!effects.length) effects.push(animateMotion(status,[{opacity:1},{opacity:1}],
+      {duration:restTime}).finished);
+    if (!reduced) effects.push(animateMotion(flame,[
+      {transform:'perspective(700px) rotateY(0deg)',filter:'drop-shadow(0 0 18px #ff964b)'},
+      {transform:'perspective(700px) rotateY(180deg)'}],{duration:420,easing:'ease-in-out'}).finished);
+    await Promise.all(effects);
+  }
+  async function visit() {
+    if (canceled) return;
+    document.body.append(veil);
+    if (delay) await animateMotion(veil,[{opacity:0},{opacity:0}],{duration:delay,fill:'backwards'}).finished;
+    if (interactive) veil.showModal();
+    else promoteSpotlight(veil);
+    veil.focus({preventScroll:true});
+    refreshAnchor();
+    const centered={transform:'none',opacity:1};
+    await Promise.all([fade(blackout,0,1,flightTime),
+      !reduced&&animateMotion(emblem,[campfirePose(),centered],{duration:flightTime,easing:'ease-out'}).finished]);
+    await fade(setting,0,1,revealTime);
+    if (interactive) {
+      while (await pick()) {
+        try {
+          const changes=await onRest();
+          if (canceled) return;
+          await showHealing(changes);
+          break;
+        } catch (problem) {
+          if (canceled) return;
+          status.textContent=problem.message;
+        }
+      }
+    } else await showHealing(healing);
+    if (canceled) return;
+    await fade(setting,1,0,revealTime);
+    refreshAnchor();
+    await Promise.all([fade(blackout,1,0,flightTime),
+      !reduced&&animateMotion(emblem,[centered,campfirePose()],{duration:flightTime,easing:'ease-in',fill:'forwards'}).finished]);
+  }
+  function raiseAboveMap() {
+    if (!interactive||!veil.open) return;
+    veil.close();
+    veil.showModal();
+    (choose?rest:veil).focus({preventScroll:true});
+  }
+  const scene={interactive,refreshAnchor,raiseAboveMap,cancel,duration:2*(flightTime+revealTime)+restTime,
+    finished:Promise.resolve().then(visit).catch(problem=>{if (!canceled) throw problem;}).finally(cleanup)};
+  campfireRest=scene;
+  return scene;
 }
 
 export function playCombatIntro(root,delay=0) {

@@ -2743,21 +2743,47 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 [data-phase-transition="rewards"] .reward-draft :is(.pair-ability,.pair-virtue) { visibility:hidden; }
 .motion-campfire-rest {
-  position:fixed; inset:0; z-index:59; display:flex; flex-direction:column; align-items:center;
-  width:auto; height:auto; margin:0; border:0; justify-content:center; gap:.75rem; padding:1rem;
-  box-sizing:border-box; text-align:center; color:#fff7ec; pointer-events:auto;
+  --campfire-size:clamp(64px,min(16vw,25dvh),175px);
+  --campfire-label-size:clamp(1.5rem,min(5vw,6dvh),2.5rem);
+  position:fixed; inset:0; z-index:59; width:auto; height:auto; max-width:none; max-height:none;
+  margin:0; border:0; border-radius:0; padding:0; background:transparent; overflow:hidden;
+  text-align:center; color:#fff7ec; pointer-events:auto;
+}
+.motion-campfire-rest:focus { outline:none; }
+.motion-campfire-rest::backdrop { background:transparent; }
+.campfire-blackout,.campfire-setting { position:absolute; inset:0; opacity:0; }
+.campfire-blackout { background:#000; }
+.campfire-setting {
   background:linear-gradient(#071f21a3,#071f214d 55%,#071f210d 78%),
     #0a3031 url("./art/campfire-screen.jpg") center / cover no-repeat;
 }
-.motion-campfire-rest .campfire-rest-token {
-  width:clamp(88px,16vw,175px); max-height:28dvh; object-fit:contain; filter:drop-shadow(0 0 18px #ff964b);
+.campfire-emblem {
+  position:absolute; top:50%; left:50%; translate:-50% -50%;
+  width:var(--campfire-size); aspect-ratio:1; pointer-events:none;
 }
-.campfire-rest-token.used { transform:rotateY(180deg); filter:grayscale(.5) drop-shadow(0 0 12px #ff4e50); }
-.motion-campfire-rest > strong { color:#ffe1af; font:800 clamp(1.55rem,5vw,3rem)/1.1 var(--serif); }
-.motion-campfire-rest > p { margin:0; }
-.motion-campfire-rest > :is(strong,p) { text-shadow:0 1px 3px #081e20,0 2px 12px #081e20; }
+.campfire-rest-token {
+  display:block; width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 0 18px #ff964b);
+}
+.campfire-rest-token.used { transform:rotateY(180deg); filter:grayscale(.5) brightness(.74) drop-shadow(0 0 12px #ff4e50); }
+.campfire-label {
+  position:absolute; top:100%; left:50%; translate:-50% 0; margin-top:.2rem; pointer-events:none;
+  color:#ffe1af; font:800 var(--campfire-label-size,.75rem)/1.1 var(--serif);
+  text-shadow:0 1px 3px #000,0 2px 12px #000;
+}
+.map-campfire .campfire-label { font-size:clamp(.65rem,1.2vw,.86rem); }
+.campfire-action-area {
+  position:absolute; inset:calc(50% + var(--campfire-size)/2 + var(--campfire-label-size)*1.1 + .85rem) .75rem auto;
+  display:grid; justify-items:center; gap:.45rem;
+}
+.campfire-status {
+  color:#fff7ec; margin:0; padding:.2rem .5rem; background:#0f171be8; border-radius:5px;
+}
+.campfire-status:empty { visibility:hidden; position:absolute; }
+.campfire-options:not([hidden]) { display:flex; justify-content:center; gap:.5rem; }
+.campfire-options .btn { min-height:44px; min-width:5.5rem; }
 @media (orientation:portrait) {
-  .motion-campfire-rest {
+  .motion-campfire-rest { --campfire-size:clamp(88px,23vw,135px); }
+  .campfire-setting {
     background-size:100% 100%, 130% auto;
     background-position:center,center 64%;
   }
