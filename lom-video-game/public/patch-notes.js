@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v392', tags:['ux','visual'], notes:[
+    'Victory and Defeat start slightly larger at the center and shrink as they rise.'
+  ]},
   {version:'Beta v391', tags:['ux','visual'], notes:[
     'The Victory or Defeat title stays centered through the background fade, then rises as the details appear.'
   ]},

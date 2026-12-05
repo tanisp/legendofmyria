@@ -2815,7 +2815,7 @@ async function revealCombatResult(root,scene,artReady) {
   black.className='motion-result-black';
   scene.replaceChildren(black,title);
   root.setAttribute('data-result-intro','');
-  const centered=`translate(${(innerWidth-box.width)/2-box.left}px,${(innerHeight-box.height)/2-box.top}px)`;
+  const centered=`translate(${(innerWidth-box.width)/2-box.left}px,${(innerHeight-box.height)/2-box.top}px) scale(1.12)`;
   const animations=[];
   const animate=(element,frames,timing)=>{
     const animation=animateMotion(element,frames,{fill:'both',...timing});
@@ -2824,7 +2824,7 @@ async function revealCombatResult(root,scene,artReady) {
   };
   try {
     await Promise.all([
-      animate(title,[{transform:centered+' scale(.94)',opacity:0},
+      animate(title,[{transform:centered,opacity:0},
         {transform:centered,opacity:1},{transform:centered,opacity:1}],{duration:700,easing:'ease-out'}),
       Promise.race([artReady,new Promise(resolve=>setTimeout(resolve,1250))])
     ]);
