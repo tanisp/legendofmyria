@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v365', tags:['ux','bugfix'], notes:[
+    'Card spotlight navigation crosses deck sections and adjacent combat card zones.',
+    'Desktop card spotlights show rules and keywords with hover help turned off.',
+    'Offline sandbox runs resume when the tab is reloaded.'
+  ]},
   {version:'Beta v364', tags:['visual'], notes:[
     'The heroes rest against a new campfire backdrop.'
   ]},

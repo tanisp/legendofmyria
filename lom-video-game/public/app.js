@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v364';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v365';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -30,8 +30,8 @@ cardSpotlight.popover='manual';
 cardSpotlight.setAttribute('role','dialog');
 cardSpotlight.setAttribute('aria-label','Inspect card');
 cardSpotlight.innerHTML=`<img alt="" draggable="false"><span class="discounted-cost" hidden aria-hidden="true"></span>
-  <button type="button" class="btn spotlight-arrow" data-spotlight-step="-1" aria-label="Previous card in row" hidden>‹</button>
-  <button type="button" class="btn spotlight-arrow" data-spotlight-step="1" aria-label="Next card in row" hidden>›</button>`;
+  <button type="button" class="btn spotlight-arrow" data-spotlight-step="-1" aria-label="Previous card" hidden>‹</button>
+  <button type="button" class="btn spotlight-arrow" data-spotlight-step="1" aria-label="Next card" hidden>›</button>`;
 document.body.append(cardSpotlight);
 const cardSpotlightOpen=()=>cardSpotlight.matches(':popover-open');
 const {developerTools,offlineDownload=false}=access;
@@ -51,9 +51,10 @@ let undoHistory=[];
 let phaseHistory=[];
 let offlineOwner=read(offlineOwnerKey);
 const offlineSaveKey = owner => owner ? `${saveKey}:${owner}` : saveKey;
-function readOfflineSave(owner=offlineOwner) {
-  const saved=read(offlineSaveKey(owner));
-  if (saved?.version!==saveVersion) return null;
+const sandboxSaveKey = owner => `myria-sandbox:${offlineSaveKey(owner)}`;
+function readOfflineSave(owner=offlineOwner,sandbox=false) {
+  const saved=sandbox?read(sandboxSaveKey(owner),'sessionStorage'):read(offlineSaveKey(owner));
+  if (saved?.version!==saveVersion||Boolean(saved.sandbox)!==sandbox) return null;
   const {undoHistory:history,phaseHistory:phases,...run}=saved;
   restoreBattleState(run);
   const validHistory=entries=>Array.isArray(entries)?entries.slice(-undoLimit).filter(snapshot=>
@@ -69,11 +70,12 @@ function restoreOfflineSave(saved=readOfflineSave()) {
   return saved?.run??null;
 }
 function writeOfflineSave(owner,run,history,phases) {
-  const key=offlineSaveKey(owner);
+  const key=run.sandbox?sandboxSaveKey(owner):offlineSaveKey(owner);
+  const storage=run.sandbox?sessionStorage:localStorage;
   // Save the run and the matching undo stack together. Keep the most recent steps if storage is tight.
   for (let actions=history.length, checkpoints=phases.length; actions||checkpoints;) {
     try {
-      localStorage.setItem(key,JSON.stringify({...run,undoHistory:actions?history.slice(-actions):[],
+      storage.setItem(key,JSON.stringify({...run,undoHistory:actions?history.slice(-actions):[],
         phaseHistory:checkpoints?phases.slice(-checkpoints):[]}));
       return;
     } catch (error) {
@@ -83,9 +85,13 @@ function writeOfflineSave(owner,run,history,phases) {
       else actions=0;
     }
   }
-  localStorage.setItem(key,JSON.stringify(run));
+  storage.setItem(key,JSON.stringify(run));
 }
-let state = restoreOfflineSave();
+function clearSandboxSave() {
+  try { sessionStorage.removeItem(sandboxSaveKey(offlineOwner)); } catch {}
+}
+const savedSandbox=read(viewKey,'sessionStorage')?.sandbox===true?readOfflineSave(offlineOwner,true):null;
+let state = restoreOfflineSave(savedSandbox??readOfflineSave());
 const onlineQuery = new URLSearchParams(location.search);
 
 let accountMode='login';
@@ -3589,7 +3595,7 @@ function dialog() {
             <output>${settings.hoverGrowth}%</output>
           </span>
         </label>
-        ${checkbox('previewHelp','Preview help boxes','Shows rules and keyword explanations beside spotlighted cards.')}
+        ${checkbox('previewHelp','Preview help boxes','Shows rules and keyword explanations in hover previews.')}
         ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons. Turn off to open them on click.',true)}
         ${checkbox('cardEffectPreviews','Hover Card Effect Previews','Shows a card’s expected effects when you hover over it.',true)}
         ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces at their normal size on hover.',true)}
@@ -4453,7 +4459,7 @@ function advanceCompletedRewards() {
 function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
-      screen:state?.sandbox?'menu':screen==='replay'?'stats':screen,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
+      screen:screen==='replay'?'stats':screen,sandbox:screen==='run'&&state.sandbox===true,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
       syncSetupDifficulty,deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,sequentialBuildFilter:true,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
@@ -4498,7 +4504,7 @@ function restoreView() {
     syncSetupDifficulty=view.syncSetupDifficulty!==false;
     if (canSyncSetupDifficulty()&&syncSetupDifficulty) setSharedSetupModifiers(sharedSetupModifiers());
   }
-  if (view.screen==='run' && state) screen = 'run';
+  if (view.screen==='run'&&state&&Boolean(view.sandbox)===Boolean(state.sandbox)) screen = 'run';
   if (view.screen==='online') {
     screen = 'online';
     if (!onlineQuery.has('online')) {
@@ -4537,10 +4543,9 @@ function persist() {
     try { sessionStorage.setItem(onlineClockKey(online.room),String(state.elapsedMs)); } catch {}
     return;
   }
-  if (state.sandbox) return;
   try {
     writeOfflineSave(offlineOwner,state,undoHistory,phaseHistory);
-    if (terminalRun(state)) recordOfflineRun(state);
+    if (!state.sandbox&&terminalRun(state)) recordOfflineRun(state);
     saveIssue = false;
   }
   catch { saveIssue = true; }
@@ -5365,7 +5370,7 @@ function positionCardPreview() {
   if (!cardInspection) return;
   const ratio=cardInspection.aspect||(image.naturalHeight?image.naturalWidth/image.naturalHeight:5/7);
   const mobile=mobileRewards.matches;
-  const sideSpace=cardInspection.row.length>1?104:20;
+  const sideSpace=preview.hasAttribute('data-spotlight-navigation')?104:20;
   const fit=mobile?Math.min(innerWidth*2/(3*ratio),innerHeight-20):
     Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-sideSpace)/ratio);
   preview.style.width=fit*ratio+'px';
@@ -6104,7 +6109,7 @@ function markSpotlightTier(path) {
 
 function showSpotlightHelp(help) {
   cardSpotlight.querySelectorAll('.hover-card-help,.spotlight-help-overflow').forEach(group=>group.remove());
-  if (mobileRewards.matches||!settings.previewHelp) return;
+  if (mobileRewards.matches) return;
   if (help) cardSpotlight.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
   cardSpotlight.style.setProperty('--hover-help-color',help?.color??'#405b78');
   cardSpotlight.toggleAttribute('data-reaver-theme',help?.color===heroColors.reaver);
@@ -6128,27 +6133,43 @@ function showSpotlightTier(button) {
   positionCardPreview();
 }
 
-const spotlightRows='.hand,.resource-cards,.party-preview-cards,.deck-grid,.run-deck-cards,'+
+const spotlightZones='.hand,.resource-cards,.party-preview-cards,.deck-grid,.run-deck-cards,'+
   '.setup-upgrade-cards,.choice-cards,.reward-draft-mat,.tabletop-mat,.reward-add-cards,.log-section-preview';
-const spotlightFaces='.art-button[data-act="card"],[data-act="card-face"],.hero-mat[data-act="active"],.board-reward';
+const spotlightFaces='.art-button[data-act="card"],[data-act="card-face"],.virtue-choice,.hero-mat[data-act="active"],.board-reward';
 
-function spotlightRow(control) {
-  const group=control.closest(spotlightRows);
-  if (!group||!control.matches(spotlightFaces)) return [control];
-  const current=control.getBoundingClientRect();
-  return [...group.querySelectorAll(spotlightFaces)].filter(card=>!card.disabled&&!card.closest('[hidden],[inert]')&&
-    card.closest(spotlightRows)===group&&card.querySelector('img')).map(card=>({card,box:card.getBoundingClientRect()}))
-    .filter(({box})=>box.width>0&&box.height>0&&
-      Math.min(current.bottom,box.bottom)-Math.max(current.top,box.top)>=Math.min(current.height,box.height)*.5)
-    .sort((a,b)=>a.box.left-b.box.left).map(({card})=>card);
+function spotlightCards(control) {
+  const zone=control.closest(spotlightZones);
+  if (!zone||!control.matches(spotlightFaces)) return [control];
+  const deck=zone.matches('.run-deck-cards');
+  const area=zone.closest('.combat-cards,#party-preview')||
+    (deck&&zone.closest('.starter-deck,.run-deck,.reward-decks'))||zone;
+  const selector=control.matches('.hero-mat')?'.hero-mat[data-act="active"]':
+    control.matches('.board-reward')?'.board-reward':spotlightFaces;
+  return [...area.querySelectorAll(selector)].filter(card=>area.contains(card.closest(deck?'.run-deck-cards':spotlightZones))&&
+    !card.disabled&&!card.closest('[hidden],[inert]')&&card.querySelector('img')&&card.getClientRects().length);
+}
+
+function adjacentSpotlightPile(control,direction) {
+  const preview=control.closest('#party-preview:popover-open');
+  const pile=direction>0&&preview?.dataset.pile==='draw'?'energyDeck':
+    direction<0&&preview?.dataset.pile==='energyDeck'?'draw':null;
+  return pile&&root.querySelector(`[data-preview-pile="${pile}"][data-party-hero="${preview.dataset.hero}"]:not(:disabled)`);
 }
 
 function browseSpotlight(direction) {
   const scene=cardInspection;
   if (!scene||scene.closing) return;
-  const index=scene.row.indexOf(scene.control);
+  const cards=spotlightCards(scene.control);
+  const index=cards.indexOf(scene.control);
   if (index<0) return;
-  const control=scene.row[index+direction];
+  let control=cards[index+direction];
+  if (!control) {
+    const pile=adjacentSpotlightPile(scene.control,direction);
+    if (!pile) return;
+    openPartyPreview(pile,true,false,{browsing:true});
+    const faces=root.querySelectorAll('#party-preview:popover-open .party-preview-cards .art-button');
+    control=direction>0?faces[0]:faces[faces.length-1];
+  }
   if (!control?.isConnected) return;
   const face=control.querySelector('.enemy-card-art,.pair-ability')??control.querySelector('img');
   if (!face) return;
@@ -6174,7 +6195,6 @@ function showCardPreview(control,path,{browsing=false}={}) {
   const previous=browsing?cardInspection:null;
   previous?.animation?.cancel();
   previous?.subject?.classList.remove('spotlight-source-hidden');
-  const row=previous?.row??spotlightRow(control);
   const host=control.closest('dialog[open]')??document.body;
   if (preview.parentElement!==host) host.append(preview);
   const image=preview.querySelector(':scope > img');
@@ -6191,13 +6211,15 @@ function showCardPreview(control,path,{browsing=false}={}) {
   const angle=Number.parseFloat(source?getComputedStyle(source).rotate:0)||0;
   const home={box,angle};
   const slot=source?.closest('[data-motion-slot]')?.dataset.motionSlot;
-  const scene={enemy,aspect,subject,source,home,slot,motion,path:source?.getAttribute('src'),row,control};
+  const scene={enemy,aspect,subject,source,home,slot,motion,path:source?.getAttribute('src'),control};
   cardInspection=scene;
-  const index=row.indexOf(control);
-  preview.toggleAttribute('data-spotlight-row',index>=0&&row.length>1);
+  const cards=spotlightCards(control);
+  const index=cards.indexOf(control);
   for (const arrow of preview.querySelectorAll('[data-spotlight-step]')) {
-    arrow.hidden=index<0||!row[index+Number(arrow.dataset.spotlightStep)];
+    const direction=Number(arrow.dataset.spotlightStep);
+    arrow.hidden=index<0||!(cards[index+direction]||adjacentSpotlightPile(control,direction));
   }
+  preview.toggleAttribute('data-spotlight-navigation',Boolean(preview.querySelector('.spotlight-arrow:not([hidden])')));
   preview.toggleAttribute('data-spotlight-motion',motion);
   preview.removeAttribute('data-spotlight-closing');
   delete preview.dataset.inspectionReady;
@@ -6413,12 +6435,12 @@ function positionPartyPreview(preview) {
   preview.style.left=Math.max(8,Math.min(anchor.left,innerWidth-preview.offsetWidth-8))+'px';
 }
 
-function openPartyPreview(member,pinned=false,focus=false) {
+function openPartyPreview(member,pinned=false,focus=false,{browsing=false}={}) {
   if (!pinned&&(member?.hasAttribute('data-preview-empty')||
       !settings.hoverPiles&&member?.hasAttribute('data-preview-pile'))) return;
   clearTimeout(partyPreviewTimer);
   const preview=root.querySelector('#party-preview');
-  if (!member || member.disabled || !preview || panel || activeDrag || cardSpotlightOpen()) return;
+  if (!member || member.disabled || !preview || panel || activeDrag || cardSpotlightOpen()&&!browsing) return;
   const index=Number(member.dataset.partyHero);
   const pile=member.dataset.previewPile??'';
   const inPlayOnly=pile==='played';
@@ -6494,7 +6516,7 @@ let swallowSpotlightClick=false;
 document.addEventListener('pointerdown',()=>{swallowSpotlightClick=false;},true);
 cardSpotlight.addEventListener('pointerdown',event=>{
   if (event.pointerType!=='touch'||!event.isPrimary||!mobileRewards.matches||
-      !cardSpotlight.hasAttribute('data-spotlight-row')||event.target!==cardSpotlight.firstElementChild) return;
+      !cardSpotlight.hasAttribute('data-spotlight-navigation')||event.target!==cardSpotlight.firstElementChild) return;
   spotlightSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
 });
 cardSpotlight.addEventListener('pointercancel',()=>{spotlightSwipe=null;});
@@ -6804,8 +6826,10 @@ function abandonRun() {
   if (!canAbandonRun()||panel!=='abandon-run') return;
   if (inRoom()) return changeRoom('close',{abandon:true});
   pauseRunClock();
-  if (state.sandbox) state=restoreOfflineSave();
-  else {
+  if (state.sandbox) {
+    clearSandboxSave();
+    state=restoreOfflineSave();
+  } else {
     const abandoned={...state,finishedAt:Date.now()};
     localStorage.removeItem(offlineSaveKey(offlineOwner));
     recordOfflineRun(abandoned,'abandoned');
@@ -6926,6 +6950,7 @@ root.addEventListener('click', event => {
       if (online.room) leaveRoomView();
       if (state?.sandbox) {
         pauseRunClock();
+        clearSandboxSave();
         state=restoreOfflineSave();
       }
       sandboxChoicePending=false;
@@ -7542,7 +7567,7 @@ document.addEventListener('keydown',event=>{
   const clock=event.target.closest('.run-clock[open]');
   if (clock&&event.key==='Escape') { event.preventDefault(); clock.open=false; return; }
   if (cardSpotlightOpen()) {
-    if (!mobileRewards.matches&&cardSpotlight.hasAttribute('data-spotlight-row')&&
+    if (!mobileRewards.matches&&cardSpotlight.hasAttribute('data-spotlight-navigation')&&
         ['ArrowLeft','ArrowRight'].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey) {
       event.preventDefault();
       if (!event.repeat) browseSpotlight(event.key==='ArrowLeft'?-1:1);
@@ -8022,6 +8047,7 @@ function setOfflineAccount(user) {
   if (owner===offlineOwner) return;
   const viewingOfflineRun=screen==='run'&&!inRoom();
   if (viewingOfflineRun) { pauseRunClock(); persist(); }
+  if (state?.sandbox) clearSandboxSave();
   const legacy=readOfflineSave(null);
   const adopt=owner&&!offlineOwner&&!read(legacySaveOwnerKey)&&!readOfflineSave(owner)&&legacy;
   offlineOwner=owner;

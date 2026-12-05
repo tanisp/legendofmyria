@@ -543,7 +543,7 @@ dialog::backdrop { background:#080a10b3; }
 .spotlight-arrow[hidden] { display:none; }
 @media (pointer:coarse) {
   .spotlight-arrow.btn { display:none; }
-  #card-preview[data-spotlight-row] > img { pointer-events:auto; touch-action:pan-y; }
+  #card-preview[data-spotlight-navigation] > img { pointer-events:auto; touch-action:pan-y; }
 }
 #card-preview, #card-preview img, .art-button, .board-piece {
   -webkit-user-select:none; user-select:none;
