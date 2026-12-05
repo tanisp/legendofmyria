@@ -20,10 +20,10 @@ export const intentionPile = mat(516,418,79,57);
 // Coordinates measured from the desktop and mobile Rewards artwork.
 const rewardBoards = {
   desktop:{
-    size:[3434,2944],
+    size:[3500,3000],
     rows:[
-      {left:[161,687,1212,1737,2263,2800],width:473,upper:[102,473],lower:[750,646]},
-      {left:[148,678,1208,1737,2267,2809],width:476,upper:[1550,648],lower:[2365,477]}
+      {left:[163,699,1235,1771,2306,2853],width:482,upper:[103,482],lower:[674,657]},
+      {left:[150,690,1230,1770,2310,2862],width:486,upper:[1660,662],lower:[2409,486]}
     ]
   },
   mobile:{

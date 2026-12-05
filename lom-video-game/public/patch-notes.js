@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v376', tags:['visual'], notes:[
+    'The desktop Rewards board uses the new artwork, with cards and Virtues aligned to its slots.'
+  ]},
   {version:'Beta v375', tags:['ux'], notes:[
     'Selected reward pairs stay on the board. Drag a pair off either desktop edge to select or deselect it.'
   ]},

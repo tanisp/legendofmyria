@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v375';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v376';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -16,7 +16,7 @@ import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v362';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
-import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v371';
+import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.47';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v357';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
@@ -1499,7 +1499,7 @@ function rewardsBoard(draft) {
     </button>`;
   })).join('');
   return `<div class="reward-draft" data-reward-board="${board}" role="region" aria-label="Rewards board with six top and six bottom pairs">
-    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-${board}.webp)">${pieces}</div>
+    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-${board}.webp${board==='desktop'?'?v=v376':''})">${pieces}</div>
       ${board==='desktop'?`<div class="reward-side-drop reward-side-drop-left" aria-hidden="true" hidden></div>
         <div class="reward-side-drop reward-side-drop-right" aria-hidden="true" hidden></div>`:''}
       <p class="reward-draft-instruction">Drag ${pairs} to the middle.</p>
