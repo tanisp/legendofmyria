@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v344';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v345';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -130,7 +130,7 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
-let settings = { scale:100, previewHelp:true, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
+let settings = { scale:100, previewHelp:true, hoverPiles:true, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
   slowMode:false, motion:true, combatPilesRight:false, inPlayBeforeEnergy:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
@@ -3533,6 +3533,7 @@ function dialog() {
           </span>
         </label>
         ${checkbox('previewHelp','Preview help boxes','Shows rules and keyword explanations beside spotlighted cards.')}
+        ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons. Turn off to open them on click.',true)}
         ${checkbox('cardEffectPreviews','Hover Card Effect Previews','Shows a card’s expected effects when you hover over it.',true)}
         ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces at their normal size on hover.',true)}
         ${checkbox('slowPreviewSpent','Slow Hover Growth for Spent Cards',`Adds ${spentHoverDelay/1000} seconds to the hover delay for sideways cards.`,true)}
@@ -6351,7 +6352,8 @@ function positionPartyPreview(preview) {
 }
 
 function openPartyPreview(member,pinned=false,focus=false) {
-  if (!pinned&&member?.hasAttribute('data-preview-empty')) return;
+  if (!pinned&&(member?.hasAttribute('data-preview-empty')||
+      !settings.hoverPiles&&member?.hasAttribute('data-preview-pile'))) return;
   clearTimeout(partyPreviewTimer);
   const preview=root.querySelector('#party-preview');
   if (!member || member.disabled || !preview || panel || activeDrag || cardSpotlightOpen()) return;

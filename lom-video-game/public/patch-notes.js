@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v345', tags:['ux'], notes:[
+    'Turn off Hover Piles in Settings to open combat piles on click or keyboard activation.'
+  ]},
   {version:'Beta v344', tags:['bugfix','visual','rules'], notes:[
     'Battlefield movement keeps trays, Intention cards, and highlights together through deaths, pushes, swaps, and summons.',
     'Rummage shows all drawn cards in hand before discarding the Aggressive cards.',
