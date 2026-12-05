@@ -60,6 +60,7 @@ test('run summary charts separate damage and account for defense tracking covera
   assert.match(summary,/<strong>13<\/strong><span>Recorded HP saved or restored/);
   assert.match(summary,/Damage mitigated per round<\/dt><dd>6<\/dd>/);
   assert.match(summary,/Damage taken per round<\/dt><dd>2<\/dd>/);
+  assert.match(summary,/Total rounds played<\/dt><dd>3<\/dd>/);
   assert.match(summary,/1 of 2 fights have damage prevention recorded/);
 });
 

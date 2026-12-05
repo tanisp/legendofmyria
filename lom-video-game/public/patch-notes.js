@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v399', tags:['ux'], notes:[
+    'Run Summary shows the total rounds played beneath the offense and defense charts.'
+  ]},
   {version:'Beta v398', tags:['ux'], notes:[
     'Run Summary combines damage avoided, damage blocked, and healing into Damage mitigated per round.'
   ]},

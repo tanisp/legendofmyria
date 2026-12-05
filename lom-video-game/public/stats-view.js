@@ -829,13 +829,8 @@ export function runDetail(run, options, seat=null) {
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
   const changeArt=ref=>ref?show(cardRef(ref),'stats-card'):'';
   return `
-    ${section('Run summary',`${runSummaryCharts(fights,totalDealt,kills,rounds)}${recapMetrics([
-      ['Fights won',fights.filter(fight=>fight.result==='won').length],
-      ['Fights lost',fights.filter(fight=>fight.result==='lost').length],
-      ['Hero exhaustions',total(defeats,'kills')],
-      ['Ability cards added',picked.length+added.length+deckChanges.length],
-      ['Cards removed',removed.length]
-    ])}
+    ${section('Run summary',`${runSummaryCharts(fights,totalDealt,kills,rounds)}
+    ${recapMetrics([['Total rounds played',rounds]])}
     ${fights.some(fight=>fight.damageDealt===undefined)?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}
     ${knownOverkill}`)}
     ${section('Fight route',fights.length?combatJumps(fights,options)+`<div class="recap-fights recap-fight-list">${fights.map((fight,index)=>`<article class="recap-fight" data-result="${escape(fight.result)}">
