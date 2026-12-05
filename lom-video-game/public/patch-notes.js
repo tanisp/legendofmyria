@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v397', tags:['ux','visual'], notes:[
+    'Run Summary shows offense and defense charts alongside total and per-round combat stats.'
+  ]},
   {version:'Beta v396', tags:['visual'], notes:[
     'The Stats & History background fades in when opened from the main menu.'
   ]},

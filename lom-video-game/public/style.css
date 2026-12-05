@@ -2212,6 +2212,38 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-header header { display:grid; gap:.2rem; }
 .recap-header header span,.recap-chip small,.recap-hp small,.recap-changes small { color:var(--muted); }
 .recap-metrics { margin:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
+.recap-summary-charts {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr)); gap:.65rem;
+}
+.recap-summary-chart {
+  display:grid; align-content:start; gap:.55rem; min-width:0; padding:.65rem;
+  border:1px solid var(--line); border-radius:7px; background:var(--surface-dark);
+}
+.recap-summary-chart-body {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:.65rem;
+}
+.recap-summary-chart .recap-metrics { grid-template-columns:minmax(0,1fr); }
+.recap-pie { display:grid; gap:.55rem; min-width:0; }
+.recap-pie-ring {
+  display:grid; grid-template:1fr / minmax(0,1fr); place-items:center;
+  width:min(100%,9.5rem); aspect-ratio:1; margin-inline:auto;
+  border-radius:50%; background:var(--pie-fill,var(--line));
+}
+.recap-pie-total {
+  display:grid; place-content:center; gap:.08rem; width:73%; aspect-ratio:1;
+  padding:.3rem; border-radius:50%; text-align:center; background:var(--surface-dark);
+}
+.recap-pie-total strong { font-size:clamp(1.02rem,2.2vw,1.65rem); font-variant-numeric:tabular-nums; }
+.recap-pie-total span { color:var(--muted); font-size:.73rem; line-height:1.16; }
+.recap-pie-legend { display:grid; gap:.28rem; margin:0; font-size:.875rem; }
+.recap-pie-legend > div { display:flex; align-items:baseline; justify-content:space-between; gap:.3rem; }
+.recap-pie-legend dt { display:flex; align-items:baseline; gap:.36rem; }
+.recap-pie-legend i { width:.6em; height:.6em; flex:none; border-radius:50%; background:var(--slice-color); }
+.recap-pie-legend dd { margin:0; font-variant-numeric:tabular-nums; text-align:end; }
+@media (max-width:440px) {
+  .recap-summary-chart-body { grid-template-columns:minmax(0,1fr); }
+  .recap-summary-chart .recap-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 .recap-fights { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:.65rem; }
 .recap-fight-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr)); }
 .recap-combat-jumps { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; }

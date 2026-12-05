@@ -37,6 +37,34 @@ test('abandoned runs enter the stats sample only when included explicitly', () =
   assert.match(render([]),/No matching runs/);
 });
 
+test('run summary charts separate damage and account for defense tracking coverage',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','defeat');
+  const [fight]=recap.detail.fights;
+  Object.assign(fight,{rounds:2,damageDealt:30,overkillDamage:4,
+    damageByType:{attack:12,true:8,token:10,attackToken:6,dotToken:4}});
+  Object.assign(fight.party[0],{damage:5,healed:2,prevented:{blind:1,stealth:3,weak:2,block:3,tough:1}});
+  const older=structuredClone(fight);
+  Object.assign(older,{rounds:1,damageDealt:6,damageByType:{attack:3,true:1,token:2}});
+  Object.assign(older.party[0],{damage:1,healed:1});
+  delete older.party[0].prevented;
+  recap.detail.fights.push(older);
+  const markup=runDetail(recap,{escape:String,preview:()=>'',button:label=>label});
+  const summary=markup.split('<h2>Fight route</h2>')[0];
+  assert.match(summary,/<strong>36<\/strong><span>Damage dealt/);
+  assert.match(summary,/Attack damage<\/dt><dd>15<\/dd>/);
+  assert.match(summary,/Attack token damage<\/dt><dd>6<\/dd>/);
+  assert.match(summary,/DoT token damage<\/dt><dd>4<\/dd>/);
+  assert.match(summary,/Unsplit token damage<\/dt><dd>2<\/dd>/);
+  assert.match(summary,/<strong>13<\/strong><span>Recorded HP saved or restored/);
+  assert.match(summary,/Damage avoided per round<\/dt><dd>2<\/dd>/);
+  assert.match(summary,/Damage blocked per round<\/dt><dd>3<\/dd>/);
+  assert.match(summary,/HP healed per round<\/dt><dd>1<\/dd>/);
+  assert.match(summary,/Damage taken per round<\/dt><dd>2<\/dd>/);
+  assert.match(summary,/1 of 2 fights have damage prevention recorded/);
+});
+
 test('run history retains device metadata and filters or sorts old and new recaps', () => {
   const state=createRun([{id:'adept',mentor:'shifter',rank:0}],123);
   const legacy={...summarizeRun(state,'offline','victory'),finishedAt:4};

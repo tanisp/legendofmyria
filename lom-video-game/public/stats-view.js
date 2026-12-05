@@ -510,6 +510,75 @@ const damageDealt = fight => fight.damageDealt??total(fight.cards,'damage')+tota
 const totalOverkill = rows => rows.some(row=>row.overkillDamage!==undefined)?total(rows,'overkillDamage'):null;
 const perRound = (value,rounds) => rounds>0&&value!=null?value/rounds:null;
 
+const offenseColors={
+  'Attack damage':'#ee8078', 'True damage':'#f2c56d', 'Attack token damage':'#76b8ef',
+  'DoT token damage':'#79ce9c', 'Unsplit token damage':'#c89be8', 'Unclassified damage':'#a4adbf'
+};
+
+function recapPie(label,value,entries) {
+  const sum=entries.reduce((total,[,amount])=>total+Math.max(0,amount??0),0);
+  let angle=0;
+  const stops=entries.flatMap(([,amount,color])=>{
+    if (!(amount>0)) return [];
+    const start=angle;
+    angle+=amount/sum*100;
+    return `${color} ${start}% ${angle}%`;
+  });
+  return `<div class="recap-pie">
+    <div class="recap-pie-ring"${stops.length?` style="--pie-fill:conic-gradient(${stops.join(',')})"`:''}>
+      <div class="recap-pie-total"><strong>${number(value)}</strong><span>${label}</span></div>
+    </div>
+    <dl class="recap-pie-legend">${entries.map(([name,amount,color])=>
+      `<div><dt><i style="--slice-color:${color}" aria-hidden="true"></i>${name}</dt><dd>${number(amount)}</dd></div>`).join('')}</dl>
+  </div>`;
+}
+
+function defenseTotals(fights) {
+  let avoided=0,blocked=0,rounds=0,trackedFights=0;
+  for (const fight of fights) {
+    const members=fight.party.map(member=>member.prevented);
+    const older=Object.entries(fight.tokenDamage??{});
+    const tracked=members.length>0&&members.every(Boolean);
+    if (!tracked&&!older.some(([,row])=>row.preventedForHeroes!==undefined)) continue;
+    const prevented=token=>tracked?total(members,token):fight.tokenDamage[token]?.preventedForHeroes??0;
+    avoided+=prevented('blind')+prevented('stealth');
+    blocked+=prevented('weak')+prevented('block')+prevented('tough');
+    rounds+=fight.rounds??0;
+    trackedFights++;
+  }
+  return {avoided:trackedFights?avoided:null,blocked:trackedFights?blocked:null,rounds,trackedFights};
+}
+
+function runSummaryCharts(fights,damage,kills,rounds) {
+  const split=splitDamage(fights,damage);
+  const breakdown=split.length?split:damage>0?[['Unclassified damage',damage]]:
+    ['attack','true','attackToken','dotToken'].map(id=>[damageTypes[id],null]);
+  const {avoided,blocked,rounds:defenseRounds,trackedFights}=defenseTotals(fights);
+  const taken=fights.reduce((sum,fight)=>sum+total(fight.party,'damage'),0);
+  const healed=fights.reduce((sum,fight)=>sum+total(fight.party,'healed'),0);
+  const offense=recapPie('Damage dealt',damage,breakdown.map(([label,value])=>[label,value,offenseColors[label]]));
+  const defense=recapPie('Recorded HP saved or restored',(avoided??0)+(blocked??0)+healed,[
+    ['Damage avoided',avoided,'#76b8ef'],['Damage blocked',blocked,'#f2c56d'],['HP healed',healed,'#79ce9c']
+  ]);
+  return `<div class="recap-summary-charts">
+    <section class="recap-summary-chart"><h3>Offense</h3><div class="recap-summary-chart-body">
+      ${offense}${recapMetrics([
+        ['Overkill damage',totalOverkill(fights)],['Damage per round',perRound(damage,rounds),2],['Enemies defeated',kills]
+      ])}
+    </div></section>
+    <section class="recap-summary-chart"><h3>Defense</h3><div class="recap-summary-chart-body">
+      ${defense}${recapMetrics([
+        ['Damage avoided per round',perRound(avoided,defenseRounds),2],
+        ['Damage blocked per round',perRound(blocked,defenseRounds),2],
+        ['HP healed per round',perRound(healed,rounds),2],
+        ['Damage taken',taken],['Damage taken per round',perRound(taken,rounds),2]
+      ])}
+    </div>
+      ${trackedFights<fights.length?`<p class="stats-note">${trackedFights} of ${fights.length} fights have damage prevention recorded. Prevention averages use those fights.</p>`:''}
+    </section>
+  </div>`;
+}
+
 function virtueTotals(uses,options) {
   const counts=new Map();
   for (const use of uses) if (use.before||use.after) counts.set(use.name,(counts.get(use.name)??0)+1);
@@ -756,18 +825,14 @@ export function runDetail(run, options, seat=null) {
   const defeats=fights.flatMap(fight=>fight.sources.filter(source=>source.kills));
   const maxDamage=Math.max(1,...fights.flatMap(fight=>[total(fight.party,'damage'),damageDealt(fight)]));
   const totalDealt=fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
-  const totalTaken=fights.reduce((sum,fight)=>sum+total(fight.party,'damage'),0);
   const rounds=total(fights,'rounds');
   const knownOverkill=coverage(fights,row=>row.overkillDamage!==undefined,'overkill damage');
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
   const changeArt=ref=>ref?show(cardRef(ref),'stats-card'):'';
   return `
-    ${section('Run summary',`${recapMetrics([
-      ['Damage dealt',totalDealt],['Overkill damage',totalOverkill(fights)],...splitDamage(fights,totalDealt),['Damage per round',perRound(totalDealt,rounds),2],
-      ['Damage taken',totalTaken],['Damage taken per round',perRound(totalTaken,rounds),2],
+    ${section('Run summary',`${runSummaryCharts(fights,totalDealt,kills,rounds)}${recapMetrics([
       ['Fights won',fights.filter(fight=>fight.result==='won').length],
       ['Fights lost',fights.filter(fight=>fight.result==='lost').length],
-      ['Enemies defeated',kills],
       ['Hero exhaustions',total(defeats,'kills')],
       ['Ability cards added',picked.length+added.length+deckChanges.length],
       ['Cards removed',removed.length]
