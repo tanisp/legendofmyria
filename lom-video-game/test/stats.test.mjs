@@ -581,7 +581,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   assert.match(recap,/Damage dealt/);
   assert.match(recap,/Tokens applied/);
   assert.match(recap,/<h2>Virtues<\/h2>/);
-  assert.ok(recap.indexOf('<h2>Game time</h2>')>=0&&recap.indexOf('<h2>Game time</h2>')<recap.indexOf('<h2>Run summary</h2>'));
+  assert.ok(recap.indexOf('<h2>Game time</h2>')>=0&&recap.indexOf('<h2>Game time</h2>')<recap.indexOf('<h2>Run Aspects</h2>'));
   assert.doesNotMatch(recap,/recap-hero-charts/);
 });
 
@@ -655,10 +655,8 @@ test('cards receive the HP prevented by their own Weak, Block and Tough tokens',
     assert.match(highlights,/Top damage-mitigating card.*Damage mitigated<\/dt><dd>4<\/dd>/s);
     assert.match(highlights,/Top damage-mitigating token.*<h4>Weak<\/h4>.*Damage mitigated<\/dt><dd>4<\/dd>/s);
     assert.match(highlights,/Top healing card<\/h3><p class="stats-note">No recorded source/);
-    assert.match(view,/Poison and Bleed HP/);
-    assert.match(view,/HP saved/);
     const defend=view.match(/<h3>Defend<\/h3>\s*<dl[^>]*>(.*?)<\/dl>/s)?.[1];
-    assert.match(defend,/<dt>HP saved<\/dt><dd>1<\/dd>/);
+    assert.match(defend,/<dt>Damage blocked<\/dt><dd>1<\/dd>/);
   }
   const overall=statsView({runs:[recap],tab:'cards',filter:{sample:'all',abandoned:'include'},
     button:label=>label,escape:String,preview:art=>art.name});
@@ -800,6 +798,10 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
   actor.hand.push({id:'defend',key});
   action('play',{hero:0,key,target:combatTargets(run,0,describeCard({id:'defend'}),'defend')[0]});
   assert.equal(used(0,'defend').played,1);
+  assert.deepEqual(used(0,'defend').playsByRank,{front:1});
+  assert.equal(used(0,'defend').tokensGenerated,1);
+  assert.equal(current().energyOutsideRed,0);
+  assert.ok(current().cards.every(row=>row.drawnOutsideRed===undefined));
   run.combat.enemies.forEach(foe=>{foe.intentions=[];});
   action('end');
   while (run.combat.prompt) {
@@ -814,14 +816,67 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
   const options={button:label=>label,escape:String,preview:art=>art.name};
   for (const seat of [null,0,1]) {
     const markup=runDetail(summary,options,seat);
-    assert.match(markup,/Ability card usage/);
+    assert.match(markup,/Ability Cards/);
     const titles=[...markup.matchAll(/<h2(?: [^>]*)?>([^<]+)<\/h2>/g)].map(([,title])=>title);
-    const cardsIndex=titles.indexOf('Ability card usage');
-    assert.deepEqual(titles.slice(cardsIndex,cardsIndex+6),['Ability card usage','Tokens','Actions','Virtues','Enemies','Locations']);
+    const cardsIndex=titles.indexOf('Ability Cards');
+    assert.deepEqual(titles.slice(cardsIndex,cardsIndex+6),['Ability Cards','Tokens','Actions','Virtues','Enemies','Locations']);
     assert.ok(!titles.includes('What exhausted the heroes'));
-    assert.match(markup,/In hand at cleanup/);
-    assert.match(markup,/1 of 1 fights have draws and cards left in hand recorded/);
+    assert.match(markup,/<dt>Unplayed<\/dt><dd>[1-9]/);
+    assert.match(markup,/<dt>Cards drawn<\/dt><dd>0<\/dd>/);
+    const gallery=markup.split('stats-gallery-card-usage')[1].split('</section>')[0];
+    assert.doesNotMatch(gallery,/<dd>0<\/dd>/);
+    assert.equal(markup.includes('<h3>Control</h3>'),seat===null);
   }
-  delete summary.detail.fights[0].cardFlow;
-  assert.match(runDetail(summary,options),/0 of 1 fights have draws and cards left in hand recorded/);
+  delete summary.detail.fights[0].abilityUsageTracking;
+  delete summary.detail.fights[0].energyOutsideRed;
+  assert.match(runDetail(summary,options),/<dt>Cards drawn \(excluding RED\)<\/dt><dd>—<\/dd>/);
+  assert.match(runDetail(summary,options),/<dt>Energy refreshed or played \(excluding RED\)<\/dt><dd>—<\/dd>/);
+});
+
+
+test('Ability Cards distinguish effects that draw and discard cards from RED and automatic plays',()=>{
+  let run=dispatch(createRun([{id:'tidecaller',mentor:'adept',rank:1}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const action=(type,values={})=>{run=dispatch(run,{type,...values});};
+  const current=()=>run.stats.detail.fights[0];
+  const used=id=>current().cards.find(row=>row.id===id);
+  const actor=()=>run.combat.heroes[0];
+  const insert=(id,zone='hand')=>{
+    const key=run.nextKey++;
+    actor()[zone].push({id,key});
+    return key;
+  };
+  const choose=predicate=>{
+    const prompt=run.combat.prompt;
+    const option=prompt?.choices.findIndex(predicate);
+    assert.ok(option>=0,JSON.stringify(prompt?.choices));
+    action('choose-effect',{option});
+  };
+
+  actor().hand=[];
+  const play=insert('TC07');
+  const tide=insert('TC06'), discard=insert('strike');
+  insert('dash','draw');
+  actor().floating=10;
+  actor().energy[0].ready=false;
+  action('play',{hero:0,key:play,target:null});
+  const optionsByKey=run.combat.prompt.choices.map(([,step])=>step[2]);
+  action('choose-effect',{options:[optionsByKey.indexOf(tide),optionsByKey.indexOf(discard)]});
+  choose(([,step])=>step[0]==='ready');
+
+  assert.equal(used('TC07').energyRefreshed,1);
+  assert.equal(used('TC07').cardsDiscarded,1);
+  assert.equal(used('TC06').played,1);
+  assert.equal(used('TC06').removedUnplayed,undefined);
+  assert.equal(used('TC06').cardsDrawn,1);
+  assert.equal(used('strike').removedUnplayed,1);
+  assert.equal(used('dash').drawnOutsideRed,1);
+  assert.equal(current().energyOutsideRed,1);
+
+  const options={button:label=>label,escape:String,preview:art=>art.name};
+  const recap=summarizeRun(run,'offline','abandoned');
+  assert.equal(validOfflineRecap(recap),true);
+  const markup=runDetail(recap,options);
+  assert.match(markup,/<dt>Cards drawn \(excluding RED\)<\/dt><dd>1<\/dd>/);
+  assert.match(markup,/<dt>Energy refreshed or played \(excluding RED\)<\/dt><dd>1<\/dd>/);
 });

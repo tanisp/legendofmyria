@@ -3585,6 +3585,9 @@ test('a planned Push previews both sides of an enemy swap and retains token chan
   const move=choose(towardLong);
   const skip=choose(plan.combat.prompt.choices.findIndex(([label])=>label==='Skip'));
   assert.equal(plan.combat.prompt,null);
+  const fight=plan.stats.detail.fights.at(-1);
+  assert.equal(fight.enemiesPushed,1);
+  assert.equal(fight.cards.find(card=>card.id==='TC08').pushRanks,1);
   const {changes}=forecastCard(state,command,[move,skip],undefined,true);
   const pushed=changes.find(change=>change.id==='target:'+front.id);
   const swapped=changes.find(change=>change.id==='target:'+back.id);
@@ -3609,6 +3612,9 @@ test('Push can move a Location alongside a lone enemy, and rank effects follow i
   assert.ok(combatTargets(state,0,cards.strike,'strike').includes('location'));
   assert.deepEqual(state.combat.prompt.choices.map(choice=>choice[0]),['Toward Long','Skip']);
   state=dispatch(state,{type:'choose-effect',option:1});
+  const fight=state.stats.detail.fights.at(-1);
+  assert.equal(fight.enemiesPushed,0);
+  assert.equal(fight.cards.find(card=>card.id==='TC08').pushRanks,1);
   state.combat.enemies[0].intentions=[];
   const keen=state.combat.enemies[0].tokens.keen??0;
   state=resolveChoices(dispatch(state,{type:'end'}));

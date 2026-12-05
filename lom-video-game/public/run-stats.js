@@ -104,7 +104,7 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    cardFlow:true, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
+    cardFlow:true, abilityUsageTracking:true, energyOutsideRed:0, enemiesPushed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
     enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
@@ -141,12 +141,40 @@ export function recordEnemyInstance(state,enemy) {
   if (instances) instances[enemy.id]={kind:enemy.kind,hpLost:0,bySeat:{}};
 }
 
-export function recordUse(state,type,id,seat,field,amount=1) {
+function useRow(state,type,id,seat) {
   const rows=fight(state)?.[type];
   if (!rows || !id) return;
   const row=rows.find(entry=>entry.id===id&&entry.seat===seat)??{id,seat};
   if (!rows.includes(row)) rows.push(row);
+  return row;
+}
+
+export function recordUse(state,type,id,seat,field,amount=1) {
+  const row=useRow(state,type,id,seat);
+  if (!row) return;
   row[field]=(row[field]??0)+amount;
+}
+
+export function recordControl(state,field,amount=1) {
+  const current=fight(state);
+  if (current&&amount>0) current[field]=(current[field]??0)+amount;
+}
+
+export function recordAbilityEffect(state,source,field,amount,category) {
+  if (source?.type!=='cards'||!(amount>0)) return;
+  const row=useRow(state,'cards',source.id,source.seat);
+  if (!row) return;
+  if (category) addCount(row,field,category,amount);
+  else row[field]=(row[field]??0)+amount;
+}
+
+export function recordAbilityPlay(state,seat,id,energy=0) {
+  recordUse(state,'cards',id,seat,'played');
+  recordUse(state,'cards',id,seat,'energy',energy);
+  const row=useRow(state,'cards',id,seat);
+  const rank=['front','middle','back'][state.party[seat]?.rank];
+  if (rank) addCount(row,'playsByRank',rank,1);
+  recordActionValue(state,'Play Ability',1,seat);
 }
 
 function recordCardDefense(state,source,field,amount) {
@@ -238,6 +266,7 @@ export function recordToken(state,actor,id,amount,applied,source) {
         scope.heroTokenPeaks[id]=Math.max(scope.heroTokenPeaks[id]??0,heroStack);
       }
       recordActionValue(state,'Gain Token',amount,recipient);
+      recordAbilityEffect(state,source,'tokensGenerated',amount);
     }
   } else if (applied&&heroGenerated(source,true)) {
     addCount(current,'tokensApplied',id,amount);
@@ -245,6 +274,7 @@ export function recordToken(state,actor,id,amount,applied,source) {
     peak(current,'appliedTokenPeaks');
     peak(current.party[source?.seat],'appliedTokenPeaks');
     recordActionValue(state,'Apply Token',amount,source?.seat);
+    recordAbilityEffect(state,source,'tokensGenerated',amount);
   }
 }
 
@@ -351,6 +381,7 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
       if (!remaining) break;
       const saved=token==='tough'?Math.min(1,remaining):remaining;
       recordCardDefense(state,source,'hpSaved',saved);
+      recordAbilityEffect(state,source,'mitigationByType',saved,['blind','stealth'].includes(token)?'avoided':'blocked');
       recordIndirectTokenImpact(state,source?.tokenCredits,'prevented',saved,[token]);
       remaining-=saved;
     }
@@ -479,6 +510,9 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
   }
   if (seat===-1&&['cards','relics'].includes(source?.type)) {
     recordUse(state,source.type,source.id,source.seat,'damage',amount);
+    const subtype=abilityBonus?'ability':token?'dotToken':attack?'attack':'true';
+    recordAbilityEffect(state,source,'damageByType',amount-tokenBonus,subtype);
+    recordAbilityEffect(state,source,'damageByType',tokenBonus,'attackToken');
     if (token&&!abilityBonus) recordUse(state,source.type,source.id,source.seat,'dotDamage',amount);
     if (defeated&&target.kind) recordUse(state,source.type,source.id,source.seat,'kills');
   }

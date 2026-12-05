@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v362';
+import { formatGameVersion } from './patch-notes.js?v=v428';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v423';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v428';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
 import { isRunDevice, runDevices } from './run-history.js?v=v423';
 import { actionSymbols } from './player-reference.js?v=v362';
@@ -403,9 +403,10 @@ function table(type,entries,options,columns=tables[type]) {
 function statsGallery(items,{escape,preview},size) {
   const opponent=size==='enemy'||size==='location';
   const heading=size==='enemy'||size==='token'?'h4':'h3';
+  const artSize=size==='card-usage'?'card':size;
   return `<div class="stats-gallery stats-gallery-${size}${opponent?' stats-gallery-opponents':''}">${items.map(({name,assets=[],symbol,values,count=1})=>
     `<article class="stats-gallery-item">
-      ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${size}`,count)??'').join('')}</div>`:''}
+      ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${artSize}`,count)??'').join('')}</div>`:''}
       ${symbol?`<span class="stats-asset stats-asset-symbol stats-action-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`:''}
       <${heading}>${escape(name)}</${heading}>
       <dl class="stats-gallery-values">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
@@ -515,40 +516,55 @@ function addCardImpact(row,use,fight) {
   }
 }
 
-function runCardUsage(run,fights,options,seat=null) {
-  const rows=new Map();
-  const add=id=>{
-    if (!rows.has(id)) rows.set(id,{id});
-    return rows.get(id);
-  };
-  run.party.forEach((hero,index)=>{
-    if (seat===null||index===seat) (hero.deckIds??[]).forEach(add);
-  });
-  const includesSeat=index=>seat===null||index===seat;
-  for (const draft of run.detail.drafts) if (draft.status==='claimed') {
-    for (const pick of [...draft.pairs.flat(),...draft.adds]) if (pick.seat!==null&&includesSeat(pick.seat)) add(pick.id);
+const abilityUsageFields=[
+  ['cardsDrawn','Cards drawn'],['pushRanks','Push ranks'],['tokensGenerated','Tokens generated'],
+  ['activated','Times activated'],['energyRefreshed','Energy refreshed'],['cardsLost','Cards lost'],
+  ['cardsDiscarded','Cards discarded'],['breakpointsMet','Breakpoints met'],['tokensSpent','Tokens spent'],
+  ['tokensConsumed','Tokens consumed']
+];
+
+function drawsOutsideRed(fights,uses) {
+  return fights.some(fight=>fight.abilityUsageTracking)||uses.some(use=>use.drawnOutsideRed>0)
+    ?total(uses,'drawnOutsideRed'):null;
+}
+
+function runCardUsage(fights,options,seat=null) {
+  const uses=fights.flatMap(fight=>fight.cards.filter(use=>seat===null||use.seat===seat));
+  const rankTracked=fights.some(fight=>fight.abilityUsageTracking)||uses.some(use=>use.playsByRank);
+  const totals=recapMetrics([
+    ['Cards played',total(uses,'played')],['Energy spent on cards',total(uses,'energy')],
+    ['Cards drawn',drawsOutsideRed(fights,uses)],
+    ...['Front','Middle','Back'].map(rank=>[
+      'Cards played from '+rank,rankTracked?total(uses.map(use=>use.playsByRank??{}),rank.toLowerCase()):null
+    ])
+  ]);
+  const groups=new Map();
+  for (const use of uses) {
+    if (!groups.has(use.id)) groups.set(use.id,[]);
+    groups.get(use.id).push(use);
   }
-  for (const use of run.detail.virtues) if (includesSeat(use.seat)) {
-    for (const ref of [use.before,use.after]) if (ref?.type==='card') add(ref.id);
+  const items=[];
+  for (const [id,rows] of groups) {
+    const art=artFor('cards',id);
+    const types=rows.map(row=>row.damageByType??{dotToken:row.dotDamage??0});
+    const breakdown=Object.entries(damageTypes).map(([key,label])=>[label,total(types,key)]);
+    const dealt=total(rows,'damage');
+    const unclassified=dealt-breakdown.reduce((sum,[,value])=>sum+value,0);
+    const saved=total(rows,'hpSaved'), healed=total(rows,'healed');
+    const mitigation=rows.map(use=>use.mitigationByType??{});
+    const blocked=total(mitigation,'blocked'),avoided=total(mitigation,'avoided');
+    const values=[
+      ['Drawn',total(rows,'drawn')],['Played',total(rows,'played')],
+      ['Unplayed',total(rows,'leftInHand')+total(rows,'removedUnplayed')],
+      ['Damage dealt',dealt],...breakdown,['Unclassified damage',unclassified],
+      ['Damage mitigated',saved+healed],['Damage blocked',blocked],['Damage avoided',avoided],
+      ['HP healed',healed],['Unclassified damage prevented',saved-blocked-avoided],
+      ...abilityUsageFields.map(([key,label])=>[label,total(rows,key)])
+    ].filter(([,value])=>value>0).map(([label,value])=>[label,number(value)]);
+    if (values.length) items.push({name:art.name,assets:[art],values,played:total(rows,'played')});
   }
-  for (const change of run.detail.deckChanges??[]) if (includesSeat(change.seat)) add(change.id);
-  for (const fight of fights) {
-    fight.party.forEach((hero,index)=>{
-      if (seat===null||index===seat) (hero.cards??[]).forEach(add);
-    });
-    addCardFlow(rows,fight,seat);
-    for (const use of fight.cards) if (seat===null||use.seat===seat) {
-      const row=add(use.id);
-      row.played=(row.played??0)+(use.played??0);
-      row.damage=(row.damage??0)+(use.damage??0);
-      addCardImpact(row,use,fight);
-    }
-  }
-  const played={...cardFlowColumns[1],get:row=>row.played??(row.flowFights?0:null)};
-  const columns=[cardFlowColumns[0],played,...cardFlowColumns.slice(2),field('damage','Recorded HP dealt'),...cardImpactColumns];
-  return coverage(fights,'cardFlow','draws and cards left in hand')+cardImpactCoverage(fights)+
-    '<p class="stats-note">A card counts as left in hand when cleanup discards it from hand. Plays include cards put into hand by other effects.</p>'+
-    table('cards',rows,options,columns);
+  items.sort((a,b)=>b.played-a.played||a.name.localeCompare(b.name));
+  return totals+(items.length?statsGallery(items,options,'card-usage'):'<p>No Ability Cards recorded.</p>');
 }
 
 const coverage=(rows,key,label)=>{
@@ -661,7 +677,19 @@ function defenseTotals(fights) {
   return {avoided:trackedFights?avoided:null,blocked:trackedFights?blocked:null,healed,rounds,trackedFights};
 }
 
-function runSummaryCharts(fights,damage,kills,rounds) {
+function runControl(fights) {
+  const pushes=fights.filter(fight=>Number.isFinite(fight.enemiesPushed));
+  const move=fights.flatMap(fight=>fight.tokensSpent?[fight.tokensSpent]:[]);
+  const energy=fights.filter(fight=>Number.isFinite(fight.energyOutsideRed));
+  return `<section class="recap-summary-chart recap-control"><h3>Control</h3>${recapMetrics([
+    ['Cards drawn (excluding RED)',drawsOutsideRed(fights,fights.flatMap(fight=>fight.cards))],
+    ['Enemies pushed',pushes.length?total(pushes,'enemiesPushed'):null],
+    ['Move spent',move.length?total(move,'move'):null],
+    ['Energy refreshed or played (excluding RED)',energy.length?total(energy,'energyOutsideRed'):null]
+  ])}</section>`;
+}
+
+function runSummaryCharts(fights,damage,kills,rounds,includeControl=false) {
   const split=splitDamage(fights,damage);
   const breakdown=split.length?split:damage>0?[['Unclassified damage',damage]]:
     ['attack','true','attackToken','dotToken'].map(id=>[damageTypes[id],null]);
@@ -687,6 +715,7 @@ function runSummaryCharts(fights,damage,kills,rounds) {
     </div>
       ${trackedFights<fights.length?`<p class="stats-note">${trackedFights} of ${fights.length} fights have damage prevention recorded. Mitigation per round uses those fights.</p>`:''}
     </section>
+    ${includeControl?runControl(fights):''}
   </div>`;
 }
 
@@ -785,7 +814,7 @@ function heroRunDetail(run,seat,options) {
       biggestAreaHit:member.biggestAreaHit
     })),options)+topDamageSources(fights.map(({fight})=>fight),options,seat))}
     ${section('Defensive Highlights',defensiveHighlights(fights.map(({fight})=>fight),options,seat))}
-    ${section('Ability card usage',runCardUsage(run,fights.map(({fight})=>fight),options,seat),'cards')}
+    ${section('Ability Cards',runCardUsage(fights.map(({fight})=>fight),options,seat),'cards')}
     ${section('Tokens',tokenStats(combatStats,options,true),'tokens')}
     ${section('Actions',actionTotals(combatStats,options),'actions')}
     ${section('Virtues',virtueTotals(run.detail,options,seat))}
@@ -1050,14 +1079,14 @@ export function runDetail(run, options, seat=null) {
     '<p>Exhaustion source unavailable.</p>'):'';
   return `
     ${section('Game time',phaseTimingTable([run]))}
-    ${section('Run summary',`${runSummaryCharts(fights,totalDealt,kills,rounds)}
+    ${section('Run Aspects',`${runSummaryCharts(fights,totalDealt,kills,rounds,true)}
     ${recapMetrics([['Total rounds played',rounds]])}
     ${fights.some(fight=>fight.damageDealt===undefined)?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}`)}
     ${section('Combats',fights.length?`<div class="recap-fight-list">${fights.map((fight,index)=>
       combatRecap(run,fight,index,index+1,options)).join('')}</div>`:'<p>No fights taken.</p>','combats')}
     ${section('Offensive Highlights',hitHighlights(fights,options)+topDamageSources(fights,options))}
     ${section('Defensive Highlights',defensiveHighlights(fights,options))}
-    ${section('Ability card usage',runCardUsage(run,fights,options),'cards')}
+    ${section('Ability Cards',runCardUsage(fights,options),'cards')}
     ${section('Tokens',tokenStats(fights,options),'tokens')}
     ${section('Actions',actionStats(fights,options),'actions')}
     ${section('Virtues',virtueTotals(run.detail,options))}

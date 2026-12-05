@@ -2050,6 +2050,7 @@ html.no-motion .shared-cursor { transition:none; }
   display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--stats-tile-width)),1fr)); gap:.65rem;
 }
 .stats-gallery-card { --stats-tile-width:15rem; }
+.stats-gallery-card-usage { --stats-tile-width:27rem; }
 .stats-enemy-group { display:grid; gap:.45rem; min-width:0; }
 .stats-enemy-group[data-size="large"] { --opponent-card-width:calc(var(--stats-enemy-height) * 1425 / 938); --stats-tile-width:38rem; }
 .stats-enemy-group[data-size="small"] { --opponent-card-width:calc(var(--stats-enemy-height) * 5 / 7); --stats-tile-width:24rem; }
@@ -2093,9 +2094,19 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-gallery-token h4 { grid-area:name; margin:0; font-size:1rem; }
 .stats-gallery-token .stats-gallery-values { grid-area:values; }
 .stats-asset-token { --stats-art-height:100px; --stats-art-width:100px; }
-:is(.stats-gallery-opponents,.stats-gallery-token) .stats-gallery-values { grid-template-columns:minmax(0,1fr); }
-:is(.stats-gallery-opponents,.stats-gallery-token) .stats-gallery-values > div { display:flex; justify-content:space-between; gap:.4rem; }
-:is(.stats-gallery-opponents,.stats-gallery-token) .stats-gallery-values dd { margin:0; text-align:right; }
+:is(.stats-gallery-opponents,.stats-gallery-token,.stats-gallery-card-usage) .stats-gallery-values { grid-template-columns:minmax(0,1fr); }
+:is(.stats-gallery-opponents,.stats-gallery-token,.stats-gallery-card-usage) .stats-gallery-values > div { display:flex; justify-content:space-between; gap:.4rem; }
+:is(.stats-gallery-opponents,.stats-gallery-token,.stats-gallery-card-usage) .stats-gallery-values dd { margin:0; text-align:right; }
+.stats-gallery-card-usage .stats-gallery-item:has(.stats-gallery-art) {
+  grid-template-columns:minmax(0,min(38%,calc(var(--stats-card-height) * 5 / 7))) minmax(0,1fr);
+  grid-template-rows:auto 1fr; grid-template-areas:'art name' 'art values'; align-items:start; column-gap:.75rem;
+}
+.stats-gallery-card-usage .stats-gallery-art { grid-area:art; min-width:0; }
+.stats-gallery-card-usage .stats-gallery-item:has(.stats-gallery-art) h3 { grid-area:name; }
+.stats-gallery-card-usage .stats-gallery-item:has(.stats-gallery-art) .stats-gallery-values { grid-area:values; }
+.stats-gallery-card-usage h3 { margin:0; }
+.stats-screen .stats-gallery-card-usage .stats-asset-card.art-button { width:100%; height:auto; aspect-ratio:5 / 7; }
+.stats-screen .stats-gallery-card-usage .stats-asset-card.art-button img { width:100%; height:auto; }
 .stats-asset-card { --stats-art-height:var(--stats-card-height); --stats-art-width:calc(var(--stats-card-height) * 5 / 7); }
 .stats-asset-symbol { --stats-art-height:var(--stats-symbol-height); --stats-art-width:var(--stats-symbol-height); }
 .stats-screen .stats-asset.art-button {
@@ -2259,6 +2270,8 @@ html.no-motion .shared-cursor { transition:none; }
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:.65rem;
 }
 .recap-summary-chart .recap-metrics { grid-template-columns:minmax(0,1fr); }
+.recap-control { grid-column:1 / -1; }
+.recap-control .recap-metrics { grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); }
 .recap-pie { display:grid; gap:.55rem; min-width:0; }
 .recap-pie-ring {
   display:grid; grid-template:1fr / minmax(0,1fr); place-items:center;

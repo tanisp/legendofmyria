@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v428', tags:['stats','ux'], notes:[
+    'Ability Cards shows card art, run totals, and nonzero usage and effect stats beside each card.',
+    'Run Aspects adds Control for draws outside RED, pushes, Move spent, and Energy refreshed or played outside RED.'
+  ]},
   {version:'Beta v427', tags:['stats','ux'], notes:[
     'Healing given, received, and unused appear beside the Heal action.',
     'Removed the extra notes from Defensive Highlights, Offensive Highlights, Game time, and Tokens.',

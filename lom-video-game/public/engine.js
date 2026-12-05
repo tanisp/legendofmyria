@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v423';
+import { createEffects } from './effect-runtime.js?v=v428';
 import { createEnemyRules } from './enemy-rules.js?v=v413';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact } from './run-stats.js?v=v423';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl } from './run-stats.js?v=v428';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -892,7 +892,7 @@ function curse(state,zone='discard',count=1,source) {
     }
   });
 }
-function draw(state,index,count,showBadge=true) {
+function draw(state,index,count,showBadge=true,redPhase) {
   const actor=state.combat.heroes[index], keys=[], drawn=[];
   if (count>0 && (actor.draw?.length || actor.discard?.length || actor.infiniteDraw || !actor.draw)) {
     stopForecast(state,`Draw up to ${count} ${count===1?'card':'cards'}`);
@@ -918,6 +918,7 @@ function draw(state,index,count,showBadge=true) {
     if (entry) {
       actor.hand.push(entry);
       recordCardFlow(state,index,entry.id,'drawn');
+      if (!redPhase) recordCardFlow(state,index,entry.id,'drawnOutsideRed');
       keys.push(entry.key);
       const art=abilityArt(entry.id);
       drawn.push(art);
@@ -931,7 +932,7 @@ function draw(state,index,count,showBadge=true) {
   }
   return keys;
 }
-function playEnergy(state,index,count) {
+function playEnergy(state,index,count,redPhase) {
   const actor=state.combat.heroes[index];
   if (count>0 && (actor.energyDeck?.length || !actor.energyDeck)) stopForecast(state,'Play Energy from the Energy Deck');
   const dealt=actor.energyDeck.splice(0,count);
@@ -947,6 +948,7 @@ function playEnergy(state,index,count) {
   }
   if (dealt.length) {
     recordActionValue(state,'Play Energy',dealt.length,index);
+    if (!redPhase) recordControl(state,'energyOutsideRed',dealt.length);
     visual(state, `${heroes[state.party[index].id].name} drew Energy`, dealt.map(id=>energyArt(id)),'action','hero:'+index);
   }
 }
@@ -1692,6 +1694,7 @@ function refreshEnergy(state,index,source,redPhase) {
   if (!source || source.ready) return;
   source.ready=true;
   recordActionValue(state,'Refresh Energy',1,index);
+  if (!redPhase) recordControl(state,'energyOutsideRed');
   delete source.pendingPayment;
   const relic=relics[source.id];
   const announce=()=>visual(state,`${relic?.name??source.name} refreshed`,[energyArt(source.id,source.upgraded)]);
@@ -1880,9 +1883,7 @@ function commitPlay(state,context) {
   if (context.stagedPlay) combatMotion(state,'play-focus',null,`hero:${index}`,[{key:entry.key}]);
   else combatMotion(state,'play-stage',`hand:${index}:${entry.key}`,`hero:${index}`,[art]);
   context.stagedPlay=true;
-  recordUse(state,'cards',entry.id,index,'played');
-  recordActionValue(state,'Play Ability',1,index);
-  recordUse(state,'cards',entry.id,index,'energy',cost);
+  recordAbilityPlay(state,index,entry.id,cost);
   const message=`${heroes[state.party[index].id].name} played ${definition.name} · ${cost} Energy`;
   note(state,message+'.');
   visual(state,message,[abilityArt(entry.id)]);
