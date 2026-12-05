@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v400', tags:['stats','ux'], notes:[
+    'Run Recap shows personal offense and defense charts when you select a hero or expand their charts below the party summary.'
+  ]},
   {version:'Beta v399', tags:['ux'], notes:[
     'Run Summary shows the total rounds played beneath the offense and defense charts.'
   ]},

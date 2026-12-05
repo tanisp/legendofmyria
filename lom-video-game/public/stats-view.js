@@ -633,7 +633,8 @@ export function heroPerformance(run,seat) {
 
 function heroRunDetail(run,seat,options) {
   const {escape}=options;
-  const {fights,damage,dps,rounds}=heroPerformance(run,seat);
+  const performance=heroPerformance(run,seat);
+  const {fights,dps}=performance;
   const combatStats=fights.map(({fight,member})=>({...member,rounds:fight.rounds}));
   const damageColumns=Object.entries(damageTypes).filter(([id])=>id!=='token'||combatStats.some(row=>damageTypeValue(row,id)>0));
   const hero=run.party[seat];
@@ -656,10 +657,8 @@ function heroRunDetail(run,seat,options) {
   const biggest=biggestHit(fights.map(({fight,member})=>member.biggestHit??
     (fight.biggestHit?.source.seat===seat?fight.biggestHit:null)));
   return `
-    ${section(escape(hero.name)+' · Personal stats',`${recapMetrics([
-      ['Damage dealt',damage],['Overkill damage',totalOverkill(combatStats)],...splitDamage(combatStats,damage),['Damage per round',perRound(damage,rounds),2],['DPS',dps,2],
-      ['Damage taken',total(combatStats,'damage')],['Damage taken per round',perRound(total(combatStats,'damage'),rounds),2],
-      ['Healing received',total(fights.map(row=>row.member),'healed')],['Enemies defeated',total(fights,'kills')],
+    ${section(escape(hero.name)+' · Personal stats',`${heroSummaryCharts(performance)}${recapMetrics([
+      ['DPS',dps,2],
       ['Exhaustions',fights.reduce((sum,{fight})=>sum+total(fight.sources.filter(source=>source.seat===seat),'kills'),0)],
       ['Cards played',total(fights.flatMap(row=>row.cards),'played')],['Biggest hit',biggest?.amount]
     ])}
@@ -698,6 +697,13 @@ function heroRunDetail(run,seat,options) {
       ['Cards removed',virtues.filter(use=>use.before&&!use.after).length],
       ['Cards upgraded or replaced',virtues.filter(use=>use.before&&use.after).length]
     ]),'decks')}`;
+}
+
+function heroSummaryCharts({fights,damage,rounds}) {
+  const heroFights=fights.map(({fight,member})=>({
+    party:[member],rounds:fight.rounds,damageByType:member.damageByType,overkillDamage:member.overkillDamage
+  }));
+  return runSummaryCharts(heroFights,damage,total(fights,'kills'),rounds);
 }
 
 function tokenStats(fights,options,personal=false) {
@@ -833,6 +839,13 @@ export function runDetail(run, options, seat=null) {
     ${recapMetrics([['Total rounds played',rounds]])}
     ${fights.some(fight=>fight.damageDealt===undefined)?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}
     ${knownOverkill}`)}
+    ${run.party.length?section('Hero charts',run.party.map((member,seat)=>{
+      const portrait=artFor('heroes',member.id);
+      return `<details class="recap-hero-charts">
+        <summary><span class="recap-hero-chart-name">${artImage&&portrait.image?artImage(portrait,'recap-hero-portrait',true):''}${escape(member.name)}</span></summary>
+        ${heroSummaryCharts(heroPerformance(run,seat))}
+      </details>`;
+    }).join('')):''}
     ${section('Fight route',fights.length?combatJumps(fights,options)+`<div class="recap-fights recap-fight-list">${fights.map((fight,index)=>`<article class="recap-fight" data-result="${escape(fight.result)}">
       <header>${show(artFor('fights',fight.encounter),'recap-hex')}<div><h3 ${jumpTarget('combat-'+index)}>Combat ${index+1} · ${escape(encounterName(fight.encounter,fight.depth??index))}</h3>
         <p>${escape(locationName(fight.location))}</p><p><b>${escape({won:'Won',lost:'Lost',ongoing:'Unfinished'}[fight.result]??fight.result)}</b>
