@@ -792,9 +792,9 @@ function tokenStats(fights,options,personal=false) {
       return sum+((personal?fight.tokenDamage[id]:fight.tokenDamage[id]?.[key])??0);
     },0):null;
   };
-  const mitigated=(id,side)=>{
+  const mitigated=id=>{
     const measured=fights.filter(fight=>personal?fight.prevented:fight.tokenDamage);
-    return measured.length?measured.reduce((sum,fight)=>sum+((personal?fight.prevented[id]:fight.tokenDamage[id]?.[side])??0),0):null;
+    return measured.length?measured.reduce((sum,fight)=>sum+((personal?fight.prevented[id]:fight.tokenDamage[id]?.preventedForHeroes)??0),0):null;
   };
   const peak=(id,get)=>{
     const counts=fights.map(get).filter(Boolean);
@@ -810,7 +810,7 @@ function tokenStats(fights,options,personal=false) {
       add(label,value);
       values.push([label+' per round',formatNumber(perRound(value,rounds),2)]);
     };
-    if (!negative||gained.value>0) addCount(negative?'Applied to heroes':'Gained',gained);
+    if (!negative||gained.value>0) addCount('Gained',gained);
     if (negative||applied.value>0) addCount('Applied to enemies',applied);
     if (id==='mark') addCount('Consumed',measure(fight=>usageCount(id,'marksConsumed',fight)));
     else addCount('Used',measure(fight=>usageCount(id,'tokensUsed',fight)));
@@ -826,8 +826,7 @@ function tokenStats(fights,options,personal=false) {
     }
     if (avoidanceTokens.has(id)||blockingTokens.has(id)) {
       const label=avoidanceTokens.has(id)?'Damage avoided':'Damage blocked';
-      add(personal?label:label+' for heroes',mitigated(id,'preventedForHeroes'));
-      if (!personal&&avoidanceTokens.has(id)) add(label+' for enemies',mitigated(id,'preventedForEnemies'));
+      add(label,mitigated(id));
     }
     if (id==='ward') {
       const members=personal?fights:fights.flatMap(fight=>fight.party);
@@ -848,11 +847,8 @@ function tokenStats(fights,options,personal=false) {
   const sumCounts=(values,include=()=>true)=>values&&Object.entries(values).reduce((sum,[id,count])=>sum+(include(id)?count:0),0);
   const totals=[
     ['Gained',measure(fight=>sumCounts(heroGains(fight),id=>!negativeTokens.includes(id)))],
-    ['Applied to heroes',measure(fight=>sumCounts(fight.heroTokenGains,id=>negativeTokens.includes(id)))],
     ['Applied to enemies',measure(fight=>sumCounts(fight.tokensApplied))],
-    ['Used',measure(fight=>sumCounts(fight.tokensUsed??fight.tokensConsumed,id=>fight.tokensUsed||!['mark','move'].includes(id)))],
-    ['Spent',measure(fight=>sumCounts(fight.tokensSpent))],
-    ['Consumed',measure(fight=>usageCount('mark','marksConsumed',fight))]
+    ['Used',measure(fight=>sumCounts(fight.tokensUsed??fight.tokensConsumed,id=>fight.tokensUsed||!['mark','move'].includes(id)))]
   ];
   return `${recapMetrics(totals.flatMap(([label,{value,rounds}])=>[[label,value],[label+' per round',perRound(value,rounds),2]]))}
     <p class="stats-note">${tracked.length} of ${fights.length} fights have token counts. Peaks are the largest stack on one character.</p>

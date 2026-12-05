@@ -2093,9 +2093,9 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-gallery-token h4 { grid-area:name; margin:0; font-size:1rem; }
 .stats-gallery-token .stats-gallery-values { grid-area:values; }
 .stats-asset-token { --stats-art-height:100px; --stats-art-width:100px; }
-.stats-gallery-opponents .stats-gallery-values { grid-template-columns:minmax(0,1fr); }
-.stats-gallery-opponents .stats-gallery-values > div { display:flex; justify-content:space-between; gap:.4rem; }
-.stats-gallery-opponents .stats-gallery-values dd { margin:0; }
+:is(.stats-gallery-opponents,.stats-gallery-token) .stats-gallery-values { grid-template-columns:minmax(0,1fr); }
+:is(.stats-gallery-opponents,.stats-gallery-token) .stats-gallery-values > div { display:flex; justify-content:space-between; gap:.4rem; }
+:is(.stats-gallery-opponents,.stats-gallery-token) .stats-gallery-values dd { margin:0; text-align:right; }
 .stats-asset-card { --stats-art-height:var(--stats-card-height); --stats-art-width:calc(var(--stats-card-height) * 5 / 7); }
 .stats-asset-symbol { --stats-art-height:var(--stats-symbol-height); --stats-art-width:var(--stats-symbol-height); }
 .stats-screen .stats-asset.art-button {

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v416', tags:['stats','ux'], notes:[
+    'Token stats align labels with their values and simplify the summary and damage mitigation labels.'
+  ]},
   {version:'Beta v415', tags:['stats','ux'], notes:[
     'Damage-over-time excess is included in the single Overkill damage total.'
   ]},

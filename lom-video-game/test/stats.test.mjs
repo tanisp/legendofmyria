@@ -248,8 +248,10 @@ test('token recaps keep shape order within each type and show only applicable ef
   assert.doesNotMatch(stats('Keen'),/Spent|DoT token damage|Applied to enemies/);
   assert.match(stats('Poison'),/<dt>DoT token damage dealt<\/dt><dd>4<\/dd>.*<dt>DoT token damage dealt per round<\/dt><dd>1<\/dd>/);
   assert.doesNotMatch(stats('Poison'),/Attack token damage|Gained|Spent/);
-  assert.match(stats('Weak'),/<dt>Damage blocked for heroes<\/dt><dd>2<\/dd>/);
-  assert.match(stats('Weak'),/<dt>Applied to heroes<\/dt><dd>2<\/dd>/);
+  assert.match(stats('Weak'),/<dt>Damage blocked<\/dt><dd>2<\/dd>/);
+  assert.match(stats('Weak'),/<dt>Gained<\/dt><dd>2<\/dd>/);
+  assert.doesNotMatch(tokenMarkup,/Applied to heroes|Damage (?:avoided|blocked) for (?:heroes|enemies)/);
+  assert.doesNotMatch(tokenMarkup.split('<h3>Positive tokens</h3>')[0],/<dt>(?:Spent|Consumed)(?: per round)?<\/dt>/);
   assert.match(stats('Ward'),/<dt>Effects blocked<\/dt><dd>3<\/dd>/);
   assert.match(stats('Focus'),/<dt>Used<\/dt><dd>1<\/dd>.*<dt>Used per round<\/dt><dd>0.25<\/dd>/);
   assert.match(stats('Focus'),/<dt>Peak held<\/dt><dd>0<\/dd><\/div><\/dl>/);
