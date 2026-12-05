@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v414';
+import { createEffects } from './effect-runtime.js?v=v417';
 import { createEnemyRules } from './enemy-rules.js?v=v413';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse } from './run-stats.js?v=v415';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse } from './run-stats.js?v=v417';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -494,7 +494,8 @@ function statusOrigins(actor,name,count) {
   const origins=count?(actor[name+'Origins']??[]).slice(-count):[];
   return [...Array(count-origins.length).fill(null),...origins];
 }
-const trackedTokenOrigins=new Set(['poison','bleed','weak','blind','vulnerable','stealth','block','tough']);
+const trackedTokenOrigins=new Set(['poison','bleed','weak','blind','vulnerable','stealth','block','tough',
+  'strength','ward','move','power','mark']);
 function trimTokenOrigins(actor,name,count) {
   const key=name+'Origins';
   if (!actor[key]) return;
@@ -521,9 +522,10 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
   if(wardBlocksToken(name)&&actor.tokens.ward) {
     const cancelled=Math.min(amount,actor.tokens.ward);
     recordWardBlock(state,actor,name,cancelled);
-    recordConsumed(state,actor,'ward',false,undefined,'used',cancelled);
+    recordConsumed(state,actor,'ward',false,undefined,'used',cancelled,statusOrigins(actor,'ward',cancelled));
     logCardToken(state,actor,'ward',actor.tokens.ward,actor.tokens.ward-cancelled,'spent');
     if (deferred) deferred.ward=actor.tokens.ward;
+    trimTokenOrigins(actor,'ward',actor.tokens.ward-cancelled);
     actor.tokens.ward-=cancelled;amount-=cancelled;
     if (!deferred) showTokenChange(state,actor,'spend','ward',actor.tokens.ward+cancelled,actor.tokens.ward);
   }
@@ -551,10 +553,10 @@ function take(state,actor,token,consumed=false,performer,deferred,usage) {
   if(!actor?.tokens[token])return false;
   if (token==='stealth'&&actor.kind==='MA03+'&&state.combat.enemies.some(shadow=>
     shadow.kind==='MA08'&&live(shadow)&&(shadow.slot+1===actor.slot||actor.slot+2===shadow.slot))) return false;
-  const origin=actor.kind?actor[token+'Origins']?.at(-1):null;
+  const origin=actor[token+'Origins']?.at(-1);
   trimTokenOrigins(actor,token,actor.tokens[token]-1);
   actor.tokens[token]--;
-  recordConsumed(state,actor,token,consumed,performer,usage);
+  recordConsumed(state,actor,token,consumed,performer,usage,1,[origin]);
   if (actor.kind&&!consumed&&Number.isInteger(origin?.seat)) recordTokenUse(state,origin.seat,token);
   if (deferred) deferred[token]??=actor.tokens[token]+1;
   else showTokenChange(state,actor,'spend',token,actor.tokens[token]+1,actor.tokens[token]);
@@ -2025,7 +2027,7 @@ function runCombatAction(state, command, payment) {
     }else if(command.type==='move'){
       const slot=command.slot??command.rank;
       require(canMoveHero(state,index,slot),'Gain a Move and choose an adjacent slot.');
-      take(state,actor,'move');
+      take(state,actor,'move',false,undefined,undefined,'spent');
       moveHero(state,index,slot);
     }else if(command.type==='activate'){
       const source=actor.energy[command.index];

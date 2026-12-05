@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v417', tags:['stats','ux'], notes:[
+    'Token recaps show hero-generated tokens and list usage by the token’s rules.',
+    'Virtue recaps show how many times each Virtue appeared in Rewards.'
+  ]},
   {version:'Beta v416', tags:['stats','ux'], notes:[
     'Token stats align labels with their values and simplify the summary and damage mitigation labels.'
   ]},

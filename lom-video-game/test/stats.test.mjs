@@ -233,10 +233,12 @@ test('token recaps keep shape order within each type and show only applicable ef
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','defeat');
   const [fight]=recap.detail.fights;
+  delete fight.heroTokenUses;
+  delete fight.heroTokenImpact;
   Object.assign(fight,{rounds:4,heroTokenGains:{strength:2,block:1,keen:3,ward:1,move:1,weak:2,focus:2,mana:4},
-    tokensApplied:{weak:1,poison:2,mark:3},tokensUsed:{focus:1},marksConsumed:{mark:2},tokenBreakpoints:{mana:3},
+    tokenGains:{blind:2},tokensApplied:{weak:1,poison:2,mark:3},tokensUsed:{blind:2,focus:1},marksConsumed:{mark:2},tokenBreakpoints:{mana:3},
     tokenDamage:{keen:{dealt:3},poison:{dealt:4},weak:{preventedForHeroes:2},block:{preventedForHeroes:6}},
-    tokenImpactByType:{keen:{attackdealt:3},poison:{dotdealt:4}}});
+    tokenImpactByType:{keen:{attackdealt:3,attacktaken:6},poison:{dotdealt:4}}});
   fight.party[0].wardBlocks={curse:1,blind:2};
   const markup=runDetail(recap,{escape:String,preview:()=>''});
   const tokenMarkup=markup.split('id="recap-tokens"')[1].split('<h2>Virtues performed</h2>')[0];
@@ -245,20 +247,23 @@ test('token recaps keep shape order within each type and show only applicable ef
     'Negative tokens','Weak','Poison','Mark','Special tokens','Focus','Mana']);
   const stats=name=>tokenMarkup.split(`<h4>${name}</h4>`)[1].split('</article>')[0];
   assert.match(stats('Keen'),/<dt>Attack token damage dealt<\/dt><dd>3<\/dd>/);
-  assert.doesNotMatch(stats('Keen'),/Spent|DoT token damage|Applied to enemies/);
+  assert.doesNotMatch(stats('Keen'),/Used|Spent|damage taken|DoT token damage|Applied to enemies/);
   assert.match(stats('Poison'),/<dt>DoT token damage dealt<\/dt><dd>4<\/dd>.*<dt>DoT token damage dealt per round<\/dt><dd>1<\/dd>/);
   assert.doesNotMatch(stats('Poison'),/Attack token damage|Gained|Spent/);
   assert.match(stats('Weak'),/<dt>Damage blocked<\/dt><dd>2<\/dd>/);
   assert.match(stats('Weak'),/<dt>Gained<\/dt><dd>2<\/dd>/);
   assert.doesNotMatch(tokenMarkup,/Applied to heroes|Damage (?:avoided|blocked) for (?:heroes|enemies)/);
-  assert.doesNotMatch(tokenMarkup.split('<h3>Positive tokens</h3>')[0],/<dt>(?:Spent|Consumed)(?: per round)?<\/dt>/);
+  assert.doesNotMatch(tokenMarkup.split('<h3>Positive tokens</h3>')[0],/<dt>(?:Used|Spent|Consumed)(?: per round)?<\/dt>/);
+  assert.doesNotMatch(tokenMarkup,/<h4>Blind<\/h4>/);
   assert.match(stats('Ward'),/<dt>Effects blocked<\/dt><dd>3<\/dd>/);
-  assert.match(stats('Focus'),/<dt>Used<\/dt><dd>1<\/dd>.*<dt>Used per round<\/dt><dd>0.25<\/dd>/);
+  assert.match(stats('Focus'),/<dt>Spent<\/dt><dd>1<\/dd>.*<dt>Spent per round<\/dt><dd>0.25<\/dd>/);
   assert.match(stats('Focus'),/<dt>Peak held<\/dt><dd>0<\/dd><\/div><\/dl>/);
   assert.match(stats('Mana'),/<dt>Breakpoints met<\/dt><dd>3<\/dd>.*<dt>Breakpoints met per round<\/dt><dd>0.75<\/dd>/);
   assert.match(stats('Mark'),/<dt>Consumed<\/dt><dd>2<\/dd>.*<dt>Consumed per round<\/dt><dd>0.5<\/dd>/);
   assert.doesNotMatch(stats('Block'),/Damage blocked for enemies/);
   assert.doesNotMatch(stats('Focus'),/damage|Applied/i);
+  const addSeen=recap.detail.drafts.flatMap(draft=>draft.pairs.flat()).filter(pair=>pair.virtue==='Add').length;
+  assert.match(markup,new RegExp('<h3>Add</h3>\\s*<dl[^>]+><div><dt>Times seen</dt><dd>'+addSeen+'</dd>'));
 });
 
 test('token gains exclude enemy sources and Focus and Mana count actual card breakpoints',()=>{
@@ -273,6 +278,8 @@ test('token gains exclude enemy sources and Focus and Mana count actual card bre
   const [actor]=run.combat.heroes;
   recordToken(run,actor,'blind',2,false,{type:'enemy',id:'CR01'});
   recordToken(run,actor,'blind',1,false,{type:'cards',id:'CW06',seat:0});
+  recordConsumed(run,actor,'blind',false,undefined,'used',1,[{type:'enemy',id:'CR01'}]);
+  recordConsumed(run,actor,'blind',false,undefined,'used',1,[{type:'cards',id:'CW06',seat:0}]);
   recordConsumed(run,actor,'move',false,undefined,'spent');
   recordConsumed(run,actor,'power',false,undefined,'spent');
   const [fight]=run.stats.detail.fights;
@@ -283,6 +290,9 @@ test('token gains exclude enemy sources and Focus and Mana count actual card bre
   assert.equal(fight.tokensSpent.move,1);
   assert.equal(fight.tokensSpent.power,undefined);
   assert.equal(fight.tokensUsed.power,1);
+  assert.equal(fight.tokensUsed.blind,2);
+  assert.deepEqual(fight.heroTokenUses,{blind:1,move:1,power:1});
+  assert.deepEqual(fight.party[0].heroTokenUses,fight.heroTokenUses);
 });
 
 test('Lethal Venom credits only its bonus as Ability damage and includes excess DoT in overkill',()=>{

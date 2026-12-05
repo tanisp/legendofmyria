@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v415';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v417';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
 import { isRunDevice, runDevices } from './run-history.js?v=v362';
 import { actionSymbols } from './player-reference.js?v=v362';
@@ -643,11 +643,18 @@ function runSummaryCharts(fights,damage,kills,rounds) {
   </div>`;
 }
 
-function virtueTotals(uses,options) {
-  const counts=new Map();
-  for (const use of uses) if (use.before||use.after) counts.set(use.name,(counts.get(use.name)??0)+1);
+function virtueTotals(uses,drafts,options) {
+  const performed=new Map(), seen=new Map();
+  const increment=(counts,name)=>counts.set(name,(counts.get(name)??0)+1);
+  for (const use of uses) if (use.before||use.after) increment(performed,use.name);
+  for (const draft of drafts) {
+    for (const row of draft.pairs) for (const pair of row) increment(seen,pair.virtue);
+    if (draft.bonus&&draft.status==='claimed') increment(seen,draft.bonus);
+  }
   return statsGallery(Object.keys(virtueFace).map(name=>({
-    name,assets:[artFor('virtues',name)],values:[['Times performed',number(counts.get(name)??0)]]
+    name,assets:[artFor('virtues',name)],values:[
+      ['Times seen',number(seen.get(name)??0)],['Times performed',number(performed.get(name)??0)]
+    ]
   })),options,'symbol');
 }
 
@@ -728,7 +735,7 @@ function heroRunDetail(run,seat,options) {
     ${section('Support and defense',supportTable(fights.map(({fight})=>fight),options,seat))}
     ${section('Ability card usage',runCardUsage(run,fights.map(({fight})=>fight),options,seat),'cards')}
     ${section('Tokens',tokenStats(combatStats,options,true),'tokens')}
-    ${section('Virtues performed',virtueTotals(virtues,options))}
+    ${section('Virtues performed',virtueTotals(virtues,run.detail.drafts,options))}
     ${section('Relics',uses.length?statsGallery(uses.map(row=>{
         const art=artFor(row.type,row.id);
         return {name:art.name,assets:[art],values:[['Plays or activations',number(row.plays)],['HP dealt',number(row.damage)],
@@ -751,6 +758,8 @@ function heroSummaryCharts({fights,damage,rounds}) {
 const tokenShapes={Circular:['strength','stealth','block','weak','blind','vulnerable'],
   Diamond:['keen','tough','ward','poison','bleed'],Hex:['move','power','mark','focus','mana']};
 const specialTokens=new Set(['focus','mana']);
+const usedTokens=new Set([...tokenShapes.Circular,'ward']);
+const spentTokens=new Set(['move','power',...specialTokens]);
 const attackBonusTokens=new Set(['strength','keen','vulnerable']);
 const dotTokens=new Set(['poison','bleed']);
 const avoidanceTokens=new Set(['blind','stealth']);
@@ -761,11 +770,6 @@ function tokenStats(fights,options,personal=false) {
   const tracked=fights.filter(fight=>fight.tokensApplied!==undefined);
   const heroGains=fight=>fight.heroTokenGains??(fight.tokenGains&&Object.fromEntries(
     Object.entries(fight.tokenGains).filter(([id])=>!negativeTokens.includes(id))));
-  const keys=['tokensApplied','tokensUsed','tokensSpent','marksConsumed','tokensConsumed','tokenBreakpoints','tokenDamage','tokenImpactByType','prevented'];
-  const ids=[...new Set(fights.flatMap(fight=>[...Object.keys(heroGains(fight)??{}),
-    ...keys.flatMap(field=>Object.keys(fight[field]??{}))]))];
-  if (!ids.includes('ward')&&fights.some(fight=>(personal?[fight]:fight.party).some(member=>
-    Object.values(member.wardBlocks??{}).some(count=>count>0)))) ids.push('ward');
   const measure=get=>{
     let value=null,rounds=0;
     for (const fight of fights) {
@@ -778,24 +782,40 @@ function tokenStats(fights,options,personal=false) {
   };
   const read=(counts,id)=>counts===undefined?undefined:counts[id]??0;
   const gainCount=(id,fight)=>negativeTokens.includes(id)?read(fight.heroTokenGains,id):read(heroGains(fight),id);
-  const usageCount=(id,field,fight)=>{
-    if (fight[field]!==undefined) return read(fight[field],id);
-    if (id==='move'||field==='tokensSpent') return undefined;
-    return read(fight.tokensConsumed,id);
+  const usageCount=(id,fight)=>{
+    if (fight.heroTokenUses!==undefined) return read(fight.heroTokenUses,id);
+    const gained=gainCount(id,fight);
+    if (negativeTokens.includes(id)&&gained===undefined&&fight.tokenGains===undefined) return undefined;
+    if ((fight.tokenGains?.[id]??0)>(gained??0)) return undefined;
+    if (id==='mark') return read(fight.marksConsumed??fight.tokensConsumed,id);
+    if (id==='move') return read(fight.tokensSpent,id);
+    if (spentTokens.has(id)) return read(fight.tokensUsed??fight.tokensConsumed,id);
+    return read(fight.tokensUsed??fight.tokensConsumed,id);
   };
-  const impactFights=key=>fights.filter(fight=>fight.tokenImpactByType||(!personal||key==='dealt')&&fight.tokenDamage);
-  const impact=(id,key,origin)=>{
-    const measured=impactFights(key);
-    return measured.length?measured.reduce((sum,fight)=>{
-      if (fight.tokenImpactByType) return sum+(fight.tokenImpactByType[id]?.[origin+key]??0);
-      if ((origin==='dot')!==dotTokens.has(id)) return sum;
-      return sum+((personal?fight.tokenDamage[id]:fight.tokenDamage[id]?.[key])??0);
-    },0):null;
+  const impact=(id,fight,origin)=>{
+    if (fight.heroTokenImpact!==undefined) return fight.heroTokenImpact[id]?.[origin+'dealt']??0;
+    if (fight.tokenImpactByType) return fight.tokenImpactByType[id]?.[origin+'dealt']??0;
+    if (!fight.tokenDamage) return undefined;
+    if ((origin==='dot')!==dotTokens.has(id)) return 0;
+    return (personal?fight.tokenDamage[id]:fight.tokenDamage[id]?.dealt)??0;
   };
-  const mitigated=id=>{
-    const measured=fights.filter(fight=>personal?fight.prevented:fight.tokenDamage);
-    return measured.length?measured.reduce((sum,fight)=>sum+((personal?fight.prevented[id]:fight.tokenDamage[id]?.preventedForHeroes)??0),0):null;
+  const mitigated=(id,fight)=>{
+    if (fight.heroTokenImpact!==undefined) return fight.heroTokenImpact[id]?.prevented??0;
+    return personal?read(fight.prevented,id):fight.tokenDamage&& (fight.tokenDamage[id]?.preventedForHeroes??0);
   };
+  const wardBlocks=fight=>{
+    if (fight.heroTokenUses!==undefined) return read(fight.heroTokenUses,'ward');
+    const measured=(personal?[fight]:fight.party).filter(member=>member.wardBlocks);
+    return measured.length?measured.flatMap(member=>Object.values(member.wardBlocks)).reduce((sum,count)=>sum+count,0):undefined;
+  };
+  const ids=[...new Set(fights.flatMap(fight=>[
+    ...Object.keys(heroGains(fight)??{}),...Object.keys(fight.tokensApplied??{}),
+    ...Object.keys(fight.heroTokenUses??fight.tokensUsed??fight.tokensConsumed??{}),...Object.keys(fight.tokenBreakpoints??{}),
+    ...Object.keys(fight.heroTokenImpact??fight.tokenImpactByType??fight.tokenDamage??{})
+  ].filter(id=>gainCount(id,fight)>0||read(fight.tokensApplied,id)>0||usageCount(id,fight)>0||
+    read(fight.tokenBreakpoints,id)>0||impact(id,fight,'attack')>0||impact(id,fight,'dot')>0||
+    ((fight.heroTokenImpact!==undefined||!negativeTokens.includes(id))&&mitigated(id,fight)>0))))];
+  if (!ids.includes('ward')&&fights.some(fight=>wardBlocks(fight)>0)) ids.push('ward');
   const peak=(id,get)=>{
     const counts=fights.map(get).filter(Boolean);
     return counts.length?Math.max(...counts.map(count=>count[id]??0)):null;
@@ -812,27 +832,19 @@ function tokenStats(fights,options,personal=false) {
     };
     if (!negative||gained.value>0) addCount('Gained',gained);
     if (negative||applied.value>0) addCount('Applied to enemies',applied);
-    if (id==='mark') addCount('Consumed',measure(fight=>usageCount(id,'marksConsumed',fight)));
-    else addCount('Used',measure(fight=>usageCount(id,'tokensUsed',fight)));
-    const spent=measure(fight=>usageCount(id,'tokensSpent',fight));
-    if (id==='move'||spent.value>0) addCount('Spent',spent);
+    const usage=measure(fight=>usageCount(id,fight));
+    if (id==='mark') addCount('Consumed',usage);
+    if (usedTokens.has(id)) addCount('Used',usage);
+    if (spentTokens.has(id)) addCount('Spent',usage);
     if (specialTokens.has(id)) addCount('Breakpoints met',measure(fight=>read(fight.tokenBreakpoints,id)));
-    const attackDealt=impact(id,'dealt','attack'), attackTaken=impact(id,'taken','attack');
+    const attackDealt=measure(fight=>impact(id,fight,'attack')).value;
     if (attackBonusTokens.has(id)||attackDealt>0) add('Attack token damage dealt',attackDealt);
-    if (attackBonusTokens.has(id)||attackTaken>0) add('Attack token damage taken',attackTaken);
-    if (dotTokens.has(id)) {
-      addCount('DoT token damage dealt',{value:impact(id,'dealt','dot'),rounds:total(impactFights('dealt'),'rounds')});
-      add('DoT token damage taken',impact(id,'taken','dot'));
-    }
+    if (dotTokens.has(id)) addCount('DoT token damage dealt',measure(fight=>impact(id,fight,'dot')));
     if (avoidanceTokens.has(id)||blockingTokens.has(id)) {
       const label=avoidanceTokens.has(id)?'Damage avoided':'Damage blocked';
-      add(label,mitigated(id));
+      add(label,measure(fight=>mitigated(id,fight)).value);
     }
-    if (id==='ward') {
-      const members=personal?fights:fights.flatMap(fight=>fight.party);
-      const measured=members.filter(member=>member.wardBlocks);
-      add('Effects blocked',measured.length?measured.flatMap(member=>Object.values(member.wardBlocks)).reduce((sum,count)=>sum+count,0):null);
-    }
+    if (id==='ward') add('Effects blocked',measure(wardBlocks).value);
     if (negative||applied.value>0) add('Peak on an enemy',peak(id,fight=>fight.appliedTokenPeaks));
     if (!negative||gained.value>0) add('Peak held',peak(id,fight=>fight.heroTokenPeaks??(!negative?fight.tokenPeaks:null)));
     const name=id[0].toUpperCase()+id.slice(1);
@@ -846,12 +858,11 @@ function tokenStats(fights,options,personal=false) {
   }).join('');
   const sumCounts=(values,include=()=>true)=>values&&Object.entries(values).reduce((sum,[id,count])=>sum+(include(id)?count:0),0);
   const totals=[
-    ['Gained',measure(fight=>sumCounts(heroGains(fight),id=>!negativeTokens.includes(id)))],
-    ['Applied to enemies',measure(fight=>sumCounts(fight.tokensApplied))],
-    ['Used',measure(fight=>sumCounts(fight.tokensUsed??fight.tokensConsumed,id=>fight.tokensUsed||!['mark','move'].includes(id)))]
+    ['Gained',measure(fight=>sumCounts(heroGains(fight)))],
+    ['Applied to enemies',measure(fight=>sumCounts(fight.tokensApplied))]
   ];
   return `${recapMetrics(totals.flatMap(([label,{value,rounds}])=>[[label,value],[label+' per round',perRound(value,rounds),2]]))}
-    <p class="stats-note">${tracked.length} of ${fights.length} fights have token counts. Peaks are the largest stack on one character.</p>
+    <p class="stats-note">${tracked.length} of ${fights.length} fights have token counts. Peaks are the largest stack on one character.${fights.some(fight=>fight.heroTokenUses===undefined)?' Some older fights lack token source details.':''}</p>
     ${groups||'<p class="stats-empty">No token changes recorded.</p>'}`;
 }
 
@@ -992,7 +1003,7 @@ export function runDetail(run, options, seat=null) {
     ${section('What exhausted the heroes',`<div class="recap-chips">${defeats.map(row=>chip(sourceArt(row),hero(row.seat)+' · '+row.kills+' KO'+(row.kills===1?'':'s'))).join('')||'<p>No recorded exhaustions.</p>'}</div>`)}
     ${section('Actions',actionStats(fights,options),'actions')}
     ${section('Tokens',tokenStats(fights,options),'tokens')}
-    ${section('Virtues performed',virtueTotals(virtues,options))}
+    ${section('Virtues performed',virtueTotals(virtues,drafts,options))}
     ${section('Support and defense',supportTable(fights,options))}
     ${section('Ability card usage',runCardUsage(run,fights,options),'cards')}
     ${section('Choices by act',actChoices(run,options))}

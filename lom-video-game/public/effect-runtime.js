@@ -1,7 +1,7 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v23.82';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
-import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints } from './run-stats.js?v=v414';
+import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints } from './run-stats.js?v=v417';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -372,7 +372,7 @@ export function createEffects(api) {
         actor[resource]--;
         combatMotion(state,'spend','hero:'+context.hero,null,
           [{...tokenArt(resource),before:{[resource]:actor[resource]+1},after:{[resource]:actor[resource]}}]);
-        recordConsumed(state,actor,resource);
+        recordConsumed(state,actor,resource,false,undefined,'spent');
         return true;
       }
       return take(state,actor,resource,false,undefined,undefined,'spent');
