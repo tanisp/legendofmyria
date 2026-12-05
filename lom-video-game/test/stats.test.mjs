@@ -19,11 +19,25 @@ test('the second encounter keeps its plus label in run history and both recap vi
   assert.deepEqual(recap.route,['Hobgoblin','The Twins+']);
   assert.equal(recap.lastEncounter,'The Twins+');
   assert.ok(run.log.includes('Entered The Twins+.'));
+  const [first,second]=recap.detail.fights;
+  Object.assign(first,{damageDealt:12,damageByType:{attack:12}});
+  Object.assign(first.party[0],{startHp:10,endHp:6,damageDealt:12,damageByType:{attack:12}});
+  Object.assign(second,{damageDealt:19,damageByType:{true:19}});
+  Object.assign(second.party[0],{startHp:6,endHp:0,damageDealt:19,damageByType:{true:19}});
   for (const seat of [null,0]) {
     const view=runDetail(recap,{escape:String,preview:()=>'',button:label=>label},seat);
-    assert.match(view,/>Combat 1 · Hobgoblin<\/(?:h3|span)>/);
-    assert.match(view,/>Combat 2 · The Twins\+<\/(?:h3|span)>/);
-    assert.match(view,/id="recap-combat-1"/);
+    const combats=[...view.matchAll(/<article id="recap-combat-\d+"[\s\S]*?<\/article>/g)].map(match=>match[0]);
+    assert.equal(combats.length,2);
+    assert.match(combats[0],/>Combat 1 · Hobgoblin<\/h3>/);
+    assert.match(combats[1],/>Combat 2\+ · The Twins\+<\/h3>/);
+    assert.match(combats[0],/<small>HP 10 → 6<\/small>/);
+    assert.match(combats[1],/<small>HP 6 → 0<\/small>/);
+    assert.match(combats[0],/Attack damage<\/dt><dd>12<\/dd>/);
+    assert.match(combats[1],/True damage<\/dt><dd>19<\/dd>/);
+    for (const combat of combats) {
+      assert.match(combat,/<h3>Offense<\/h3>[\s\S]*<h3>Defense<\/h3>/);
+      assert.doesNotMatch(combat,/<(?:table|meter)\b|Healing given|Healing received/);
+    }
     if (seat===null) assert.doesNotMatch(view,/<nav class="recap-combat-jumps"/);
     else assert.match(view,/<nav class="recap-combat-jumps"[^>]*>Combat 1Combat 2\+<\/nav>/);
   }

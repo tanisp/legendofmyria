@@ -2317,16 +2317,9 @@ html.no-motion .shared-cursor { transition:none; }
   .recap-fight:has(.recap-hex) { grid-template-columns:minmax(0,1fr); }
   .recap-hex.btn { justify-self:center; }
 }
-.recap-bars { display:grid; gap:.28rem; font-size:.875rem; }
-.recap-bars > div { display:grid; grid-template-columns:3.25rem minmax(0,1fr) 2.5rem; align-items:center; gap:.4rem; }
-.recap-bars meter { width:100%; height:.66rem; appearance:none; }
-.recap-bars meter::-webkit-meter-bar { background:#383b42; border:0; }
-.recap-bars meter::-webkit-meter-optimum-value { background:#72b58c; }
-.recap-bars > div:nth-child(2) meter::-webkit-meter-optimum-value { background:#d98680; }
-.recap-bars meter::-moz-meter-bar { background:#72b58c; }
-.recap-bars > div:nth-child(2) meter::-moz-meter-bar { background:#d98680; }
-.recap-hp { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); padding:0; margin:0; list-style:none; gap:.3rem; }
-.recap-hp li { border-top:1px solid var(--line); padding-top:.3rem; font-size:.75rem; }
+.recap-hp { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); padding:0; margin:0; list-style:none; gap:.4rem; }
+.recap-hp li { display:flex; align-items:center; gap:.5rem; padding:.35rem .45rem; border:1px solid var(--line); border-radius:7px; }
+.recap-hp .recap-hero-portrait { flex:none; }
 .recap-hp small,.recap-chip small,.recap-changes small { display:block; font-size:.875rem; }
 .recap-chips,.recap-changes { display:flex; flex-wrap:wrap; gap:.42rem; }
 .recap-chip,.recap-changes > div { padding:.35rem; border:1px solid var(--line); border-radius:5px; }

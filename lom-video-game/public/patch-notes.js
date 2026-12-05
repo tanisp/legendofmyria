@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v421', tags:['stats','ux'], notes:[
+    'Each combat recap shows Offense and Defense charts and the heroes’ starting and ending HP.'
+  ]},
   {version:'Beta v420', tags:['stats','ux'], notes:[
     'Removed the overkill tracking note from Run Recap.'
   ]},
