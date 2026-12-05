@@ -1822,7 +1822,6 @@ html.no-motion .shared-cursor { transition:none; }
 .online-players img { width:2.55rem; height:2.55rem; border-radius:4px; object-fit:cover; }
 .online-players span { display:block; opacity:.82; }
 .top-party .party-pill[aria-disabled=true] { cursor:default; }
-.party-pill .party-mentor { color:color-mix(in srgb,var(--mentor-color) 72%,white); font-weight:700; }
 
 
 .lobby-roster {

@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v355';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v356';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -1299,8 +1299,10 @@ function partyPills(current=activeHero,locked=false) {
     const player=room?.players[index];
     const account=player?.accountName??player?.user??online.user?.name??
       (state.party.length===1?'Local player':`Local player ${index+1}`);
-    const mentor=state.party.length<=2 ? (player?.mentor??hero.heroic?.[1]?.id) : null;
-    const mentorName=mentor&&heroes[mentor]?.name;
+    const modifiers=difficultyRules.slice(1).map(([name])=>name)
+      .filter(name=>hero.modifiers?.includes(name.toLowerCase()));
+    const difficulty=modifiers.join(' · ')||difficultyRules[0][0];
+    const difficultyLabel=modifiers.length>1?modifiers.map(name=>name[0]).join(' · '):difficulty;
     const choosing=combatPresentationPending()?null:state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
     const status=state.phase==='combat'?
@@ -1313,9 +1315,9 @@ function partyPills(current=activeHero,locked=false) {
       ?(room&&!exhausted?'<span class="party-status-reserve" aria-hidden="true"> · Playing</span>':'')
       :status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small><span data-party-health>${health}</span>${statusMarkup}</small>
-      ${mentorName?`<small class="party-mentor" style="--mentor-color:${heroColors[mentor]}">${escape(mentorName)}</small>`:''}</span>`,
+      <small class="party-difficulty" title="${escape(difficulty)}">${escape(difficultyLabel)}</small></span>`,
     'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked,
-      label:`${name} · ${health}${status} · ${account}${mentorName?' · '+mentorName+' Heroic Energy':''}`,keyshortcuts:battle?undefined:'I'});
+      label:`${name} · ${health}${status} · ${account} · ${difficulty}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
     return `<div class="party-member${ready?' party-ready':''}${exhausted?' party-exhausted':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-hero-id="${hero.id}" data-party-info="${escape(account)}"
