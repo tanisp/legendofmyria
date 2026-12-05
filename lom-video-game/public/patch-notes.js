@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v407', tags:['stats','rules'], notes:[
+    'Enemy token stats count Weak, Blind, and Vulnerable applied to heroes. Curses keep their own count.'
+  ]},
   {version:'Beta v406', tags:['stats','ux'], notes:[
     'Enemy stack counts stand in for the Encountered stat row, and the galleries use a fixed order.',
     'On mobile, enemy stats sit below the card.'

@@ -24,7 +24,7 @@ const use = value => object(value) && identifier(value.id) &&
   fields(value,['seat','played','replayed','activated','energy','drawn','leftInHand','damage','kills','dealt','triggered','lost'],number) &&
   fields(value,['dotDamage','hpSaved'],amount=>number(amount)&&amount>=0);
 const source = value => use(value) && identifier(value.type) &&
-  fields(value,['tokensApplied','cursesGiven'],amount=>Number.isInteger(amount)&&amount>=0);
+  fields(value,['tokensApplied','heroDebuffsApplied','cursesGiven'],amount=>Number.isInteger(amount)&&amount>=0);
 const hit = value => object(value) && number(value.amount) && source(value.source) && identifier(value.target) &&
   fields(value,['totalDamage','enemiesHit','locationsHit'],number) &&
   optional(value.overkillDamage,amount=>number(amount)&&amount>=0&&amount<=value.amount) &&

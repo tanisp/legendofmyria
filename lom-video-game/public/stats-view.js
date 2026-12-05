@@ -1,7 +1,8 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v362';
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v357';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v407';
+import { enemyAttackToken } from './enemy-rules.js?v=v405';
 import { isRunDevice, runDevices } from './run-history.js?v=v362';
 import { actionSymbols } from './player-reference.js?v=v362';
 
@@ -80,17 +81,19 @@ function opponentStats(fights,seat=null) {
       place.defeated+=result?.defeated??0;
     }
     for (const source of fight.sources??[]) {
+      let tokensApplied=0;
       if (source.type==='enemy') {
         const group=enemyGroup(source.id);
         encountered.add(group);
-        if (source.tokensApplied||source.cursesGiven) effects.add(group);
+        tokensApplied=source.heroDebuffsApplied??(enemyRecapTokens.has(enemyAttackToken(source.id))?(source.tokensApplied??0):0);
+        if (tokensApplied||source.cursesGiven) effects.add(group);
       }
       if (seat!==null&&source.seat!==seat) continue;
       const row=source.type==='enemy'?enemy(enemyGroup(source.id)):source.type==='location'?places.get(source.id):null;
       if (!row) continue;
       if (source.type==='enemy') {
         row.damage+=source.damage;
-        row.tokensApplied+=source.tokensApplied??0;
+        row.tokensApplied+=tokensApplied;
         row.cursesGiven+=source.cursesGiven??0;
       }
       else row.directDamage+=source.damage;

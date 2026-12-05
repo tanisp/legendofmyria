@@ -4,7 +4,7 @@ import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { filterRuns, heroPerformance, runDetail, statsView } from '../public/stats-view.js';
-import { phaseTimeRows } from '../public/run-stats.js';
+import { phaseTimeRows, recordToken } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
 
 test('the second encounter keeps its plus label in run history and both recap views',()=>{
@@ -83,7 +83,7 @@ test('enemy recap counts applied tokens and curses by type and uses tracked comb
   assert.equal(validOfflineRecap(recap),true);
   const [fight]=recap.detail.fights;
   assert.deepEqual(fight.sources,[
-    {type:'enemy',id:'CR01',seat:0,damage:4,kills:0,tokensApplied:1},
+    {type:'enemy',id:'CR01',seat:0,damage:4,kills:0,heroDebuffsApplied:1},
     {type:'enemy',id:'CR03',seat:0,damage:0,kills:0,cursesGiven:1}
   ]);
   const old={...fight,rounds:2,enemyEffectsTracking:undefined,enemies:{CR01:{seen:1,defeated:1}},
@@ -99,6 +99,23 @@ test('enemy recap counts applied tokens and curses by type and uses tracked comb
   assert.doesNotMatch(color,/Encountered|HP lost|Curses given/);
   assert.match(markup,/class="stats-asset stats-asset-enemy" data-count="3"/);
   assert.match(markup,/<dt>Curses given<\/dt><dd>1<\/dd>.*<dt>Curses given per round<\/dt><dd>0.5<\/dd>/);
+  fight.sources[0]={type:'enemy',id:'CR01',seat:0,damage:4,kills:0,tokensApplied:1};
+  fight.sources.push({type:'enemy',id:'MA09',seat:0,damage:0,kills:0,tokensApplied:5});
+  const legacy=runDetail(recap,options).split('<h2>Enemies</h2>')[1].split('<h2>Locations</h2>')[0];
+  assert.equal((legacy.match(/<dt>Tokens applied<\/dt>/g)??[]).length,1);
+  assert.match(legacy,/<dt>Tokens applied<\/dt><dd>1<\/dd>/);
+});
+
+test('enemy recap tokens count only Weak, Blind and Vulnerable applied to heroes',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'fallenstar',location:'CRL1'},{allowDebug:true});
+  const [hero]=run.combat.heroes;
+  const [enemy]=run.combat.enemies;
+  const source={type:'enemy',id:enemy.kind};
+  for (const token of ['weak','blind','vulnerable','bleed','keen']) recordToken(run,hero,token,1,true,source);
+  recordToken(run,enemy,'weak',1,true,source);
+  recordToken(run,enemy,'keen',1,false,source);
+  assert.deepEqual(run.stats.detail.fights[0].sources,[{...source,seat:0,damage:0,kills:0,heroDebuffsApplied:3}]);
 });
 
 test('run summary charts separate damage and account for defense tracking coverage',()=>{

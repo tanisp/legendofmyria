@@ -20,6 +20,7 @@ export function adventureActNumber({phase,depth}) {
 }
 const phaseStep = run => run.phase==='rewards'?(run.reward?.locked?'virtues':'draft'):run.phase;
 export const phaseTimeLabels = {rewards:'Rewards',map:'Map',combat:'Combat'};
+export const enemyRecapTokens = new Set(['weak','blind','vulnerable']);
 
 export function phaseTimeRows(entries) {
   const acts=new Map();
@@ -200,7 +201,7 @@ export function recordToken(state,actor,id,amount,applied,source) {
     if (row?.[field]) row[field][id]=Math.max(row[field][id]??0,stack);
   };
   if (recipient>=0) {
-    recordEnemyEffect(state,source,recipient,'tokensApplied',amount);
+    if (enemyRecapTokens.has(id)) recordEnemyEffect(state,source,recipient,'heroDebuffsApplied',amount);
     addCount(current,'tokenGains',id,amount);
     addCount(current.party[recipient],'tokenGains',id,amount);
     peak(current,'tokenPeaks');
