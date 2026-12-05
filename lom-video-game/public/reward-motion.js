@@ -87,7 +87,7 @@ export function captureRewardView(root,selector) {
   outgoing.inert=true;
   outgoing.setAttribute('aria-hidden','true');
   Object.assign(outgoing.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
-  for (const name of ['.virtue-rack','.reward-deck-list']) {
+  for (const name of ['.virtue-rack','.reward-deck-list','.reward-draft-layout','.reward-draft']) {
     const source=view.querySelector(name);
     if (source) outgoing.querySelector(name).dataset.restoreScroll=source.scrollTop;
   }

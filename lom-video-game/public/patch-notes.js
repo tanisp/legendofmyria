@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v372', tags:['ux','visual'], notes:[
+    'The desktop Rewards board and the selected cards beside it are larger.'
+  ]},
   {version:'Beta v371', tags:['ux','visual'], notes:[
     'Rewards use dedicated desktop and mobile boards.',
     'Selected desktop reward cards line up with the matching rows on the board.'
