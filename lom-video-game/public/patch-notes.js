@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v393', tags:['ux'], notes:[
+    'Run Recap section links sit in the top bar.'
+  ]},
   {version:'Beta v392', tags:['ux','visual'], notes:[
     'Victory and Defeat start slightly larger at the center and shrink as they rise.'
   ]},

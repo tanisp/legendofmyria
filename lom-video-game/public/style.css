@@ -2209,15 +2209,15 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-fights { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:.65rem; }
 .recap-fight-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr)); }
 .recap-jumps,.recap-combat-jumps { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; }
+.top .top-inner:has(> .recap-jumps) { display:flex; }
+.top-inner:has(> .recap-jumps) > .top-controls { flex:none; }
 .recap-jumps {
-  width:min(1480px,100%); margin-inline:auto; padding:.3rem clamp(.7rem,2vw,1.6rem);
-  border-top:1px solid var(--line); background:var(--panel);
+  flex:1 1 auto; min-width:0; flex-wrap:nowrap; padding:3px 4px;
+  overflow-x:auto; scrollbar-width:thin; overscroll-behavior-inline:contain;
+  border-inline-start:1px solid var(--line);
 }
 .recap-jumps .btn,.recap-combat-jumps .btn { min-height:38px; padding:.25rem .48rem; font-size:.875rem; }
-@media (max-width:600px) {
-  .recap-jumps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
-  .recap-jumps .btn { padding-inline:.2rem; }
-}
+.recap-jumps .btn { flex:none; white-space:nowrap; }
 .recap-combat-jumps .btn { display:grid; justify-items:center; gap:.2rem; }
 .recap-combat-jump-art { width:74px; height:46px; object-fit:contain; }
 .recap-hero-portrait { width:42px; height:42px; object-fit:cover; border-radius:4px; }
