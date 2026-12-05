@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v377', tags:['ux'], notes:[
+    'The desktop Rewards drop box is taller, lines up with the card rows, and centers its text.'
+  ]},
   {version:'Beta v376', tags:['visual'], notes:[
     'The desktop Rewards board uses the new artwork, with cards and Virtues aligned to its slots.'
   ]},

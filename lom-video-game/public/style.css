@@ -2029,6 +2029,17 @@ html.no-motion .shared-cursor { transition:none; }
   border:1px dashed #94c7bcaa; border-radius:6px; background:#102525bb;
   color:#e4f0ee; font-size:clamp(.69rem,1.4vw,.96rem); box-shadow:0 2px 8px #0005;
 }
+:where([data-reward-board="desktop"]) :is(.reward-draft-instruction,.reward-drop) {
+  /* Align the center band with the outside edges of the card slots. */
+  inset:var(--reward-center) 4.3% auto; block-size:8.6%;
+  width:auto; max-width:none; margin:0;
+  display:grid; place-items:center; text-align:center;
+  font-size:clamp(.72rem,1.85cqw,1.125rem); font-weight:650;
+}
+[data-reward-board="desktop"] .reward-draft-instruction {
+  border:1px solid #94c7bc66; border-radius:6px;
+}
+[data-reward-board="desktop"] .reward-draft-instruction:has(+ .reward-drop:not([hidden])) { visibility:hidden; }
 .reward-drop[hidden] { display:none; }
 .reward-drop:is(.board-drop-hover,.reward-drop-confirmed) {
   opacity:1; background:#24433de8; border-color:#a7d6c9; border-style:solid;
