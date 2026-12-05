@@ -11,6 +11,8 @@ const hits = {
   Z18:'curse', Z06:'blind', Z08:'vulnerable', Z09:'curse', Z14:'weak'
 };
 export const enemyAttackToken = kind => hits[kind];
+const curseEffects=new Set(['MA03','MA03+','MA07','UW03+','UW04+','UW06','CR03']);
+export const enemyGivesCurses=kind=>enemyAttackToken(kind)==='curse'||curseEffects.has(kind);
 
 export function createEnemyRules(api) {
   const { active, addToken, take, log, shuffle, loseHP, curse, resolveDeaths } = api;

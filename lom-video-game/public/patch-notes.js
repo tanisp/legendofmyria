@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v408', tags:['stats','ux'], notes:[
+    'Enemy recaps show applicable token and Curse stats with a dash when the run did not track them.'
+  ]},
   {version:'Beta v407', tags:['stats','rules'], notes:[
     'Enemy token stats count Weak, Blind, and Vulnerable applied to heroes. Curses keep their own count.'
   ]},

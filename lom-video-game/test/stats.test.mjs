@@ -118,6 +118,30 @@ test('enemy recap tokens count only Weak, Blind and Vulnerable applied to heroes
   assert.deepEqual(run.stats.detail.fights[0].sources,[{...source,seat:0,damage:0,kills:0,heroDebuffsApplied:3}]);
 });
 
+test('enemy recap shows dashes for untracked effects and zeroes for tracked fights',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'fallenstar',location:'CRL1'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','defeat');
+  const [fight]=recap.detail.fights;
+  const options={escape:String,preview:()=>''};
+  for (const [tracked,value] of [[false,'—'],[true,'0']]) {
+    fight.enemyEffectsTracking=tracked;
+    const gallery=runDetail(recap,options).split('<h2>Enemies</h2>')[1].split('<h2>Locations</h2>')[0];
+    const stats=name=>gallery.split(`<h4>${name}</h4>`)[1].split('</article>')[0];
+    const assertEffect=(name,label)=>{
+      const markup=stats(name);
+      assert.ok(markup.includes(`<dt>${label}</dt><dd>${value}</dd>`));
+      assert.ok(markup.includes(`<dt>${label} per round</dt><dd>${value}</dd>`));
+    };
+    assertEffect('Color From Outer Space','Tokens applied');
+    assertEffect('Frozen Meteor','Curses given');
+    assert.doesNotMatch(stats('Fallen Star'),/Tokens applied|Curses given/);
+  }
+  fight.enemyEffectsTracking=false;
+  fight.enemies={UW04:{seen:1,defeated:0}};
+  assert.match(runDetail(recap,options),/<h4>Cessario Spirit Warden<\/h4>\s*<dl[^>]*>.*<dt>Curses given<\/dt><dd>—<\/dd>/);
+});
+
 test('run summary charts separate damage and account for defense tracking coverage',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});

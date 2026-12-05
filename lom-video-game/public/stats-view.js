@@ -2,7 +2,7 @@ import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations,
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v407';
-import { enemyAttackToken } from './enemy-rules.js?v=v405';
+import { enemyAttackToken, enemyGivesCurses } from './enemy-rules.js?v=v408';
 import { isRunDevice, runDevices } from './run-history.js?v=v362';
 import { actionSymbols } from './player-reference.js?v=v362';
 
@@ -42,6 +42,9 @@ const bossFaces = new Map(Object.values(encounters).filter(encounter=>encounter.
     .map(id=>[enemies[id].alternate,id])));
 const corruptedHero = Object.keys(enemies).find(id=>enemies[id].name==='Corrupted Hero');
 const enemyGroup = id => enemies[id]?.name==='Corrupted Hero'?corruptedHero:bossFaces.get(id)??id;
+const enemyTypes=Object.keys(enemies);
+const tokenEnemyGroups=new Set(enemyTypes.filter(id=>enemyRecapTokens.has(enemyAttackToken(id))).map(enemyGroup));
+const curseEnemyGroups=new Set(enemyTypes.filter(enemyGivesCurses).map(enemyGroup));
 
 function opponentStats(fights,seat=null) {
   const enemiesSeen=new Map(), places=new Map();
@@ -102,7 +105,10 @@ function opponentStats(fights,seat=null) {
     for (const group of encountered) {
       const row=enemy(group);
       row.rounds+=fight.rounds??0;
-      if (fight.enemyEffectsTracking||effects.has(group)) row.effectRounds+=fight.rounds??0;
+      if (fight.enemyEffectsTracking||effects.has(group)) {
+        row.effectsTracked=true;
+        row.effectRounds+=fight.rounds??0;
+      }
     }
   }
   return {enemies:enemiesSeen,locations:places};
@@ -263,11 +269,14 @@ const recorded = (key,label) => ({key,label,get:row=>row.defeatsTracked?row[key]
 const enemyColumns=[field('defeated','Defeated'),field('damage','Damage'),
   average('avgDamage','Damage per round','damage','rounds',value=>formatNumber(value,2)),field('kills','Exhaustions')];
 const enemyEffectColumns=[
-  ['tokensApplied','Tokens applied'],['cursesGiven','Curses given']
-].flatMap(([key,label])=>[
-  {...field(key,label),visible:row=>row[key]>0},
-  {...average(key+'PerRound',label+' per round',key,'effectRounds',value=>formatNumber(value,2)),visible:row=>row[key]>0}
-]);
+  ['tokensApplied','Tokens applied',tokenEnemyGroups],['cursesGiven','Curses given',curseEnemyGroups]
+].flatMap(([key,label,groups])=>{
+  const visible=row=>groups.has(row.id)||row[key]>0;
+  return [
+    {key,label,get:row=>row.effectsTracked?row[key]:null,format:number,visible},
+    {...average(key+'PerRound',label+' per round',key,'effectRounds',value=>formatNumber(value,2)),visible}
+  ];
+});
 const locationColumns=[field('seen','Encountered'),recorded('defeated','Destroyed'),recorded('damageTaken','HP dealt to location'),
   field('directDamage','HP lost to location'),average('avgDamage','HP lost per location','directDamage','seen'),field('kills','Exhaustions')];
 const cardFlowColumns=[
