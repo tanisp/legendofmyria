@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v395', tags:['ux'], notes:[
+    'Stats & History opens without the top bar. Back remains at the upper left.'
+  ]},
   {version:'Beta v394', tags:['ux'], notes:[
     'Victory, Defeat, and Run Recap open without the top bar. Back sits at the upper left of Run Recap.'
   ]},

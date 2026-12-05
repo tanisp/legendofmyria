@@ -1975,16 +1975,13 @@ html.no-motion .shared-cursor { transition:none; }
 #app:has(> .stats-screen) {
   position:relative; isolation:isolate; background:#101114;
 }
-#app:has(> .stats-screen) > .top {
-  position:sticky; top:0;
-}
 #app:has(> .stats-screen)::before {
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background:linear-gradient(#0b0d12c7,#0b0d12c7),var(--recap-art,url("./art/run-recap-arc.jpg")) center / cover no-repeat;
 }
 #app:has(> .stats-screen[data-result-outcome="victory"]) { --recap-art:url("./art/victory-screen.webp"); }
 #app:has(> .stats-screen[data-result-outcome="defeat"]) { --recap-art:url("./art/defeat-screen.webp"); }
-.recap-back { justify-self:start; min-height:44px; white-space:nowrap; }
+.stats-back { justify-self:start; min-height:44px; white-space:nowrap; }
 .stats-screen {
   --stats-card-height:300px; --stats-enemy-height:500px; --stats-symbol-height:200px;
   width:min(1480px,100%); margin-inline:auto; padding:clamp(.7rem,2vw,1.6rem);

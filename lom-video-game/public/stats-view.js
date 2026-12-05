@@ -867,7 +867,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
   if (selected) return `<main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
     ${button('← Back',resultOutcome?'result-recap-back':'stats-all',{
-      css:'quiet recap-back',label:resultOutcome?'Back to '+resultOutcome:'Back to run history'
+      css:'quiet stats-back',label:resultOutcome?'Back to '+resultOutcome:'Back to run history'
     })}
     <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run recap</h1><div class="stats-heading-actions">
       ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
@@ -925,7 +925,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
       (type==='cards'||type==='relics'?cardImpactCoverage(fights):'')+table(type,data[type],options))).join('');
   }
   return `<main class="stats-screen">
-    <div>${button('← Back','menu',{css:'quiet',label:'Back to main menu'})}</div>
+    ${button('← Back','menu',{css:'quiet stats-back',label:'Back to main menu'})}
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
       ${button('Open replay file','replay-import',{css:'quiet'})}
       ${button('Export Filtered JSON','stats-export',{css:'quiet',disabled:!matching.length})}</div>
