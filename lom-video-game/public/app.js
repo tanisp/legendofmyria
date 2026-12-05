@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v23.113';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v344';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v343';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v344';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v23.80';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v23.108';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v344';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -1798,9 +1798,13 @@ function presentEvents(previous, reset=false) {
       pendingCampfireRest=after.campfireHealing.map((amount,index)=>({before:state.party[index].hp-amount,after:state.party[index].hp}));
     }
     if (before&&after&&!pendingBattleIntro) {
-      const changed=state.party.flatMap((hero,index)=>heroSlot(state.party,hero)===heroSlot(previous.party,previous.party[index])?[]:[`hero:${index}`]);
+      const shifted=new Set(unseen.flatMap(event=>
+        event.art[0]?.moves?.map(move=>move.anchor)??(['summon-shift','death-advance','push-move'].includes(event.mode)?event.art[0].anchors:[])));
+      const changed=state.party.flatMap((hero,index)=>{
+        const anchor=`hero:${index}`;
+        return shifted.has(anchor)||heroSlot(state.party,hero)===heroSlot(previous.party,previous.party[index])?[]:[anchor];
+      });
       const oldSlots=new Map(before.enemies.map(foe=>[foe.id,foe.slot]));
-      const shifted=new Set(unseen.filter(event=>['summon-shift','death-advance'].includes(event.mode)).flatMap(event=>event.art[0].anchors));
       const advancing=after.enemies.filter(foe=>foe.hp!==0&&oldSlots.has(foe.id)&&oldSlots.get(foe.id)!==foe.slot&&!shifted.has('target:'+foe.id))
         .map(foe=>'target:'+foe.id);
       let deathIndex=unseen.findIndex(event=>event.mode==='death'&&event.from.startsWith('target:enemy-'));
@@ -1812,7 +1816,7 @@ function presentEvents(previous, reset=false) {
         }
         unseen.splice(deathIndex+1,0,{mode:'death-advance',from:null,to:null,art:[{anchors:advancing}]});
       } else changed.push(...advancing);
-      if (after.location.hp!==0&&before.location.slot!==after.location.slot) changed.push('target:location');
+      if (!shifted.has('target:location')&&after.location.hp!==0&&before.location.slot!==after.location.slot) changed.push('target:location');
       unseen.push(...changed.map(anchor=>({mode:'relocate',from:anchor,to:anchor,art:[]})));
     }
     if (before&&state.phase==='rewards') pendingPhaseIntro={...actPhaseIntro(state),instantBlack:true};
@@ -2856,6 +2860,18 @@ function battlefield() {
   const cursesDamage=Boolean(darkPhantasm(battle));
   const teammate=readOnly?online.room.teammateViews?.[handIndex]:null;
   const actor = {...battle.heroes[handIndex],hand:visibleCombatHand(handIndex,handOptions)};
+  const transientDraws=new Map();
+  if (!readOnly) {
+    const hand=`hand:${handIndex}`;
+    const pendingDraws=new Set();
+    for (const {mode,from,to,art} of pendingCombatMotion?.events??[]) {
+      if (mode==='deal'&&to?.startsWith(hand+':')) pendingDraws.add(to);
+      if (mode==='hand-to-pile'&&from===hand) {
+        for (const {id,key} of art) if (pendingDraws.has(`${hand}:${key}`)) transientDraws.set(key,{id,key});
+      }
+    }
+  }
+  const handCards=[...actor.hand,...transientDraws.values()];
   const xEntry=!readOnly&&pendingXPlay?.hero===handIndex
     ?actor.hand.find(entry=>entry.key===pendingXPlay.key):null;
   const showEnergy=!focusPlay||actor.energy.length>0;
@@ -2871,7 +2887,7 @@ function battlefield() {
   const focusedPlay=focusPlay?inPlay.filter(primaryPlay):inPlay;
   if (focusPlay) inPlay.sort((a,b)=>Number(Boolean(primaryPlay(b)))-Number(Boolean(primaryPlay(a))));
   const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
-  const handSize=combatStripSize(actor.hand.length);
+  const handSize=combatStripSize(handCards.length);
   const energySize=resourceStripSize(energy);
   const playSize=resourceStripSize(focusedPlay.length?focusedPlay:inPlay);
   const strips=[handSize,...(!focusPlay?[energySize]:[]),...(focusedPlay.length?[playSize]:[])];
@@ -2979,10 +2995,11 @@ function battlefield() {
           </div>
         </div>
       </div>
-      <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${hideSpent&&!focusPlay?'data-pack-spent':''} ${settings.inPlayBeforeEnergy?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
-        <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${actor.hand.map(entry => {
+      <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${hideSpent&&!focusPlay?'data-pack-spent':''} ${settings.inPlayBeforeEnergy?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
+        <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${handCards.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
           const item = entryArt(entry);
+          if (transientDraws.has(entry.key)) return `<div class="card-stack motion-arriving" ${handSlot} data-transient-hand inert>${artButton(item,'card-face')}</div>`;
           const definition = describeCard(entry);
           const cost = cardCost(state,handIndex,definition,entry.id);
           const spellFluxTarget = definition.type==='Enhancement' && actor.discounts?.Enhancement;
@@ -4111,10 +4128,12 @@ function render(options = {}) {
         onHandDraw:(slot,at)=>{ if (slot.startsWith(handPrefix)) handDraw=Math.min(handDraw,at); },
         onDiscardTransfer:(pile,delta,delay,card)=>stageDiscardTransfer(pile,delta,delay,card,previousDiscards?.[pile.split(':')[1]]),
         onIntentionArrival:refreshThreatBadges,onTrapTrigger:refreshTrapMarkers,flipPiece,
+        onTransientHandDone:()=>{ if (root.querySelector('[data-transient-hand]')) render(); },
         bossEncounter:encounters[state.node.encounter].boss,hoverGrowth:settings.hoverGrowth});
   } else {
     syncIntentionPresentation();
     syncSummonPresentation();
+    syncBoardMovement();
     syncFlipPresentation();
   }
   const inCombat=screen==='run'&&state.phase==='combat';

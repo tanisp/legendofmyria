@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v344', tags:['bugfix','visual','rules'], notes:[
+    'Battlefield movement keeps trays, Intention cards, and highlights together through deaths, pushes, swaps, and summons.',
+    'Rummage shows all drawn cards in hand before discarding the Aggressive cards.',
+    'Baleful Spirit and other enemies with repeatable tactical summons can keep summoning whenever their rules and open battlefield slots allow it.'
+  ]},
   {version:'Beta v343', tags:['ux','visual'], notes:[
     'Combat targeting and trap rank prompts use compact choice popups. Select targets and ranks directly on the battlefield.'
   ]},

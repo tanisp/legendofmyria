@@ -34,7 +34,7 @@ export function createEnemyRules(api) {
     recordEnemy(state,kind,'seen');
     const definition = enemies[kind];
     const actor = {id:'enemy-'+state.nextKey++,kind,slot,max:hp,hp,tokens:{},intentions:[],dead:false};
-    if (summoned) combatMotion(state,'summon',null,'target:'+actor.id,[enemyArt(kind)]);
+    if (summoned) combatMotion(state,'summon',null,'target:'+actor.id,[{...enemyArt(kind),slot,actor:structuredClone(actor)}]);
     for (const token of definition.innate) addToken(state,actor,token,1);
     return actor;
   }
@@ -93,8 +93,9 @@ export function createEnemyRules(api) {
       }
       if (slot+width>6) break;
       if (!repeatable) battle.summons.splice(supply,1);
-      const anchors=alive.filter((foe,index)=>foe.slot!==previousSlots[index]).map(foe=>'target:'+foe.id);
-      if (anchors.length) combatMotion(state,'summon-shift',null,null,[{anchors}]);
+      const moves=alive.flatMap((foe,index)=>foe.slot===previousSlots[index]?[]:
+        [{anchor:'target:'+foe.id,old:previousSlots[index],slot:foe.slot}]);
+      if (moves.length) combatMotion(state,'summon-shift',null,null,[{anchors:moves.map(move=>move.anchor),moves}]);
       placeSummonedEnemy(state,kind,slot,hp);
       log(state,`Summoned ${enemies[kind].name}.`);
       visual(state, `Summoned ${enemies[kind].name}`, [enemyArt(kind)],'summon');
@@ -176,11 +177,12 @@ export function createEnemyRules(api) {
 
   function tactical(state, foe, focus) {
     const battle = state.combat;
+    const summonFromTactical=(kind,options)=>summon(state,kind,{repeatable:true,source:foe,...options});
     switch(foe.kind) {
       case 'BG01': {
         focus();
         addToken(state,foe,'keen',2);
-        if(summon(state,'BG06',{count:foe.tokens.keen,source:foe}) < foe.tokens.keen) flip(state,foe);
+        if(summonFromTactical('BG06',{count:foe.tokens.keen}) < foe.tokens.keen) flip(state,foe);
         break;
       }
       case 'BG02': case 'BG02+': case 'BG04': case 'BG04+':
@@ -195,11 +197,11 @@ export function createEnemyRules(api) {
       case 'MA07':
         focus();
         curse(state,'discard',1+active(battle).filter(enemy=>enemy.id!==foe.id&&vampires.has(enemy.kind)).length);
-        if (take(state,foe,'power')) summon(state,'MA09',{source:foe});
+        if (take(state,foe,'power')) summonFromTactical('MA09');
         break;
       case 'UW01': case 'UW01+':
         focus();
-        if (summon(state,'UW05',{count:foe.kind==='UW01+'?2:1,source:foe})) loseHP(state,foe,5);
+        if (summonFromTactical('UW05',{count:foe.kind==='UW01+'?2:1})) loseHP(state,foe,5);
         break;
       case 'UW04': {
         focus();
@@ -210,7 +212,7 @@ export function createEnemyRules(api) {
       }
       case 'UW04+': focus(); healFoe(state,foe,10);curse(state,'discard',3);break;
       case 'UW06': focus(); curse(state);break;
-      case 'CR02': focus(); summon(state,'CR01',{source:foe});flip(state,foe);break;
+      case 'CR02': focus(); summonFromTactical('CR01');flip(state,foe);break;
       case 'CR02+': {
         focus();
         const target = matches(state,'CR01').sort((a,b)=>a.hp-b.hp)[0];
@@ -222,7 +224,7 @@ export function createEnemyRules(api) {
       case 'CR05': case 'CR05+': focus(); addToken(state,foe,'strength',1);break;
       case 'CR07': case 'CR07+':
         focus();
-        summon(state,'CR04',{count:Math.floor((foe.max-foe.hp)/10),source:foe});
+        summonFromTactical('CR04',{count:Math.floor((foe.max-foe.hp)/10)});
         loseHP(state,foe,5);
         break;
       case 'Z01':
@@ -235,8 +237,8 @@ export function createEnemyRules(api) {
         addToken(state,foe,'keen',2);
         if (foe.tokens.keen>=8) { foe.tokens={};flip(state,foe); }
         else if (take(state,foe,'power')) {
-          summon(state,'Z01',{location:'short'});
-          summon(state,'Z01',{location:'long'});
+          summonFromTactical('Z01',{location:'short'});
+          summonFromTactical('Z01',{location:'long'});
         }
         break;
       case 'Z18+':

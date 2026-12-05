@@ -1338,6 +1338,70 @@ test('updated Baleful Spirit faces pay 5 HP once when at least one Mist Walker i
   assert.equal(enemies.UW05.power,4);
 });
 
+test('status deaths and a later summon record the Spirit moving through each slot', () => {
+  const run=encounterFixture('balefulspirit','UWL1');
+  const spirit=run.combat.enemies.find(foe=>foe.kind==='UW01');
+  for (const foe of run.combat.enemies) {
+    foe.intentions=[];
+    if (foe!==spirit) Object.assign(foe,{hp:1,tokens:{poison:1}});
+  }
+  const result=resolveChoices(dispatch(run,{type:'end'}));
+  const motion=result.combat.motionEvents.filter(event=>event.id>run.combat.motionSerial);
+  const anchor='target:'+spirit.id;
+  const moves=motion.flatMap(event=>(event.art[0]?.moves??[]).filter(move=>move.anchor===anchor).map(move=>[event.mode,move.old,move.slot]));
+  assert.deepEqual(moves,[['death-advance',2,1],['death-advance',1,0],['summon-shift',0,1]]);
+  const summoned=motion.find(event=>event.mode==='summon');
+  assert.equal(summoned.art[0].slot,0);
+  assert.ok(motion.find(event=>event.mode==='summon-shift').id<summoned.id);
+});
+
+test('repeatable enemy tacticals summon into available slots with an empty reserve', () => {
+  for (const [encounter,kind,spawn,count] of [
+    ['balefulspirit','UW01','UW05',1],
+    ['balefulspirit','UW01+','UW05',2],
+    ['androminusthewarlord','BG01','BG06',2],
+    ['mazaraklordofthemanor','MA07','MA09',1],
+    ['fallenstar','CR02','CR01',1],
+    ['movingglacier','CR07','CR04',2],
+    ['movingglacier','CR07+','CR04',2],
+    ['theheartofcorruption','Z18','Z01',2]
+  ]) {
+    let run=encounterFixture(encounter,'BGL2');
+    const source=run.combat.enemies.find(foe=>foe.kind===kind.replace('+',''));
+    const keys=new Set();
+    run.combat.summons=[];
+    for (let round=0;round<4;round++) {
+      run.combat.enemies.forEach(foe=>{
+        if (foe.id===source.id) Object.assign(foe,{kind,hp:100,max:120,intentions:[],tokens:{power:1}});
+        else Object.assign(foe,{dead:true,hp:0,intentions:[]});
+      });
+      run=resolveChoices(dispatch(run,{type:'end'}));
+      const summoned=run.combat.enemies.filter(foe=>!foe.dead&&foe.kind===spawn);
+      assert.equal(summoned.length,count,kind);
+      assert.deepEqual(run.combat.summons,[]);
+      for (const foe of summoned) {
+        assert.ok(!keys.has(foe.id),kind);
+        keys.add(foe.id);
+      }
+    }
+  }
+});
+
+test('Rummage deals all three cards before discarding the Aggressive cards drawn', () => {
+  const run=encounterFixture('balefulspirit','UWL1');
+  const actor=run.combat.heroes[0];
+  const entries=['strike','defend','strike'].map(id=>({id,key:run.nextKey++}));
+  actor.draw=entries.slice().reverse();
+  const result=play(run,'PF07');
+  const motion=result.combat.motionEvents.filter(event=>event.id>run.combat.motionSerial);
+  const deals=motion.filter(event=>event.mode==='deal');
+  const discard=motion.find(event=>event.mode==='hand-to-pile');
+  assert.deepEqual(deals.map(event=>event.to),entries.map(entry=>'hand:0:'+entry.key));
+  assert.ok(discard.id>deals.at(-1).id);
+  assert.deepEqual(discard.art.map(card=>card.key),[entries[0].key,entries[2].key]);
+  assert.ok(result.combat.heroes[0].hand.some(entry=>entry.key===entries[1].key));
+});
+
 test('both Hobgoblin faces grant Tough to all surviving enemies for each Grunt death', () => {
   for (const kind of ['BG07','BG07+']) {
     let state = encounterFixture('hobgoblin','BGL2');

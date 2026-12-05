@@ -570,9 +570,11 @@ export function createEffects(api) {
         const discarded=actor.hand.filter(e=>context.drawn?.includes(e.key)&&available(e,a));
         for(const entry of discarded) {
           actor.discard.push(...actor.hand.splice(actor.hand.indexOf(entry),1));
-          moveHand('discard',[entry]);
         }
-        if(discarded.length) measure('Discard',discarded.length);
+        if(discarded.length) {
+          moveHand('discard',discarded);
+          measure('Discard',discarded.length);
+        }
         break;
       }
       case 'optional-discard':

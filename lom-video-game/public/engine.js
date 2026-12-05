@@ -3,8 +3,8 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v23.108';
-import { createEnemyRules } from './enemy-rules.js?v=v23.68';
+import { createEffects } from './effect-runtime.js?v=v344';
+import { createEnemyRules } from './enemy-rules.js?v=v344';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck } from './run-stats.js?v=v23.80';
@@ -568,7 +568,12 @@ function moveHero(state,index,slot) {
   hero.rank=slots[slot];
   if (state.party.length>3) hero.slot=slot;
   if (state.phase!=='combat') return;
-  if (previous!==slot) recordActionValue(state,'Move',Math.abs(previous-slot),index);
+  if (previous!==slot) {
+    const moves=[{anchor:`hero:${index}`,old:previous,slot}];
+    if (other) moves.push({anchor:`hero:${state.party.indexOf(other)}`,old:slot,slot:previous});
+    combatMotion(state,'hero-move',null,null,[{anchors:moves.map(move=>move.anchor),moves}]);
+    recordActionValue(state,'Move',Math.abs(previous-slot),index);
+  }
   const rank=hero.rank;
   note(state,`${heroes[hero.id].name} moved to ${ranks[rank]}.`);
   visual(state, `${heroes[hero.id].name} ${other ? 'swapped into' : 'moved to'} ${ranks[rank]}`, [actorArt(state,hero),tokenArt('move')]);
@@ -583,9 +588,9 @@ function compact(state,afterDeath=false) {
     if (old!==slot) moved.push({foe,old});
     slot+=enemies[foe.kind].large?2:1;
   }
-  if (afterDeath&&moved.length) {
+  if (moved.length) {
     const moves=moved.map(({foe,old})=>({anchor:'target:'+foe.id,old,slot:foe.slot}));
-    combatMotion(state,'death-advance',null,null,[{anchors:moves.map(move=>move.anchor),moves}]);
+    combatMotion(state,afterDeath?'death-advance':'enemy-advance',null,null,[{anchors:moves.map(move=>move.anchor),moves}]);
   }
   for (const {foe,old} of moved) enemyRules.onMove(state,foe,old);
 }
@@ -616,7 +621,9 @@ function pushEnemy(state,id,direction) {
   const pushed=forecasts.get(state)?.pushed;
   target.slot=slot;
   pushed?.add(target);
-  combatMotion(state,'push-move',null,null,[{anchors:plan.map(([actor])=>'target:'+actor.id)}]);
+  const moves=[{anchor:'target:'+target.id,old,slot}];
+  if (other) moves.push({anchor:'target:'+other.id,old:former,slot:otherSlot});
+  combatMotion(state,'push-move',null,null,[{anchors:moves.map(move=>move.anchor),moves}]);
   if (id==='location') {
     const name=locations[state.node.location].name;
     note(state,`${name} moved to ${ranges[slot/2]}.`);
@@ -754,7 +761,7 @@ function resolveDeaths(state) {
     if(!dead)break;
     dead.dead=true;
     defeated=true;
-    combatMotion(state,'death','target:'+dead.id,null,[enemyArt(dead.kind)]);
+    combatMotion(state,'death','target:'+dead.id,null,[{...enemyArt(dead.kind),actor:structuredClone(dead)}]);
     recordEnemy(state,dead.kind,'defeated');
     note(state,`${enemies[dead.kind].name} was defeated.`);
     visual(state, `${enemies[dead.kind].name} defeated`, [enemyArt(dead.kind)]);
