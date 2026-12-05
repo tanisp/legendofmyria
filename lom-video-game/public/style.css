@@ -1391,14 +1391,21 @@ body:has(.combat-viewport) { overflow:hidden; }
   content:''; position:absolute; inset:0; z-index:5; pointer-events:none;
   border:2px solid var(--accent); border-radius:4px; box-shadow:0 0 8px var(--accent);
 }
-.board-piece.trap-rank-target {
+.board-piece.trap-rank-target, .board-piece .flight-slot-target {
   z-index:6; display:grid; place-items:end center; padding:.3rem;
   color:#fff; background:#1812202e; border-radius:6px;
 }
-.trap-rank-target:is(:hover,:focus-visible) { background:#eac37438; }
-.trap-rank-target > span {
+:is(.trap-rank-target,.board-piece .flight-slot-target):is(:hover,:focus-visible) { background:#eac37438; }
+:is(.trap-rank-target,.flight-slot-target) > span {
   padding:.16rem .42rem; border-radius:4px; background:#21172ee8;
   font-size:clamp(.65rem,1.5cqw,.95rem); font-weight:750;
+}
+.flight-slot-target { position:absolute; inset:0; }
+.split-hero-slot .flight-slot-target > span { padding:.12rem .16rem; font-size:clamp(.52rem,1.12cqw,.85rem); }
+@media (max-width:600px) {
+  .split-hero-slot .flight-slot-target > span { font-size:.48rem; padding-inline:.08rem; }
+  .split-hero-slot .flight-slot-target > [data-compact-label] { font-size:0; }
+  .flight-slot-target > [data-compact-label]::before { content:attr(data-compact-label); font-size:.48rem; }
 }
 .board-drop-legal::after { border-style:dashed; }
 .board-forecast-target::after { border:2px solid var(--forecast-color,var(--accent-light)); box-shadow:0 0 10px var(--forecast-color,var(--accent)); }

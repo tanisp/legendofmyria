@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v349', tags:['ux'], notes:[
+    'Flight selects a hero slot directly on the battlefield, including either slot in a split rank.'
+  ]},
   {version:'Beta v348', tags:['bugfix','visual'], notes:[
     'Relics used to pay for a card appear under Energy activations without the Trigger Preview glow.'
   ]},

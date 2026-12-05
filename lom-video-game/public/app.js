@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v348';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v349';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -1387,7 +1387,7 @@ function refreshThreatBadges() {
   }
 }
 
-function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
+function heroPieces(battle=null,boardOptions=null,resolvingEffect=null) {
   const hiddenIntentions=battle?unrevealedIntentions():null;
   const threats = battle ? incomingDamage(state,{details:true,hiddenIntentions}) : null;
   const viewer=battle?displayedHero():null;
@@ -1403,7 +1403,8 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
     const exhausted=battle&&hero?.hp<=0;
     const viewed=battle&&index===viewer;
     const activeTray=hero&&gamePath(`/assets/hero-mat/${hero.id}`);
-    const effect = heroOptions.get(index);
+    const effect = boardOptions?.heroes.get(index);
+    const destination=boardOptions?.slots?.get(slot);
     const incoming=threats?.[slot];
     const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,hiddenIntentions,move:{hero:viewer,slot}})[slot]:null;
     const canMove=battle&&canMoveHero(inRoom()?combatPlanningState():state,activeHero,slot);
@@ -1422,6 +1423,8 @@ function heroPieces(battle=null,heroOptions=new Map(),resolvingEffect=null) {
       ${resolvingEffect?.performer===index?sharedEffectPopup(resolvingEffect):''}
       ${incoming?threatBadge(incoming,preview,slot,name,hero?.hp>0?heroes[hero.id].name:null,viewerName):''}
       ${canMove?button(hero?'Swap':'Move','move',{value:slot,css:'board-move',label:`${hero?'Swap into':'Move to'} ${name}`}):''}
+      ${destination?`<button type="button" class="piece-targetable flight-slot-target" data-act="effect" data-val="${destination.index}"
+        aria-label="${hero?`Swap with ${escape(heroes[hero.id].name)} in`:'Fly to'} ${name}"><span${side===0?' data-compact-label="Fwd"':''}>${name.split(' · ').at(-1)}</span></button>`:''}
     </div>`;
   }).join('');
 }
@@ -2497,7 +2500,7 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect,hallwaySpend) {
   }).join('');
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
-    heroPieces(battle,boardOptions.heroes,resolvingEffect)+foes+sceneLocation+pile+trappedRanks(battle)+trapTargets);
+    heroPieces(battle,boardOptions,resolvingEffect)+foes+sceneLocation+pile+trappedRanks(battle)+trapTargets);
 }
 
 const visiblePileCards=entries=>heldCurseCards.size?entries.filter(entry=>entry.id!=='curse'||!heldCurseCards.has(entry.key)):entries;
@@ -2616,7 +2619,8 @@ function handEffectOptions(battle) {
   return options;
 }
 function boardEffectOptions(battle) {
-  const result = {heroes:new Map(),enemies:new Map(),ranks:new Map(),pushes:new Map()};
+  const result = {heroes:new Map(),enemies:new Map(),ranks:new Map(),slots:new Map(),pushes:new Map()};
+  const slots=heroSlots(state.party.length);
   const placed = new Set(battle.enemies.filter(enemy=>enemy.hp!==0).map(enemy=>enemy.id));
   if (battle.location.hp!==0) placed.add('location');
   const addTarget = (map,key,index) => map.set(key,map.has(key)?null:{index});
@@ -2633,6 +2637,7 @@ function boardEffectOptions(battle) {
     if (op==='replay-at') enemy=b;
     if (op==='set'&&a==='ally') hero=b;
     if (op==='move-to') {
+      if (!rest.length&&Number.isInteger(a)&&slots[a]!==undefined) addTarget(result.slots,a,index);
       const ally = rest.find(([step,field,value])=>step==='set'&&field==='ally'&&state.party[value]&&heroSlot(state.party,state.party[value])===a);
       if (ally) hero=ally[2];
     }
@@ -2665,12 +2670,13 @@ function optionalCostDetails([[op,resource,count],...effects]) {
 
 function choiceQuestion(label) {
   // Keep the original engine labels stable for saved choices and replays.
+  if (label==='Choose a rank') return 'Choose a slot';
   return label==='Gain a tracker'||label==='Choose Focus or Mana'?'Choose a Special Token to gain':label;
 }
 
 function choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt) {
   const direct = new Set([...handOptions.values(),...boardOptions.heroes.values(),...boardOptions.enemies.values(),
-    ...boardOptions.ranks.values()].map(option=>option.index));
+    ...boardOptions.ranks.values(),...boardOptions.slots.values()].map(option=>option.index));
   const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
   const {choices,label:question}=battle.prompt;
   const pileReturn=choices.some(([,step])=>step?.[0]==='take-from'&&step[1]!=='hand');
@@ -2905,11 +2911,12 @@ function battlefield() {
   const {floating,available}=shownEnergy(handIndex,actor);
   const energyLabel=energyMeterLabel(floating,available);
   const energyMeter = `<img class="energy-gem" src="./art/reference/Combat_Energy_Gem.png" alt=""><span class="energy-value">${floating}/${available}</span>`;
-  const choosingTrapRank=boardOptions.ranks.size>0&&boardOptions.ranks.size===battle.prompt?.choices.length;
+  const boardDestinations=boardOptions.ranks.size+boardOptions.slots.size;
+  const choosingBoardDestination=boardDestinations>0&&boardDestinations===battle.prompt?.choices.length;
   const choosingAttackTarget=Boolean(definition&&targets.length&&targets[0]!==null&&!cardPlayBlocked);
   const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
     choosingAttackTarget?battlefieldChoice(cardTargetPrompt(state,activeHero,active),'',true):
-    choosingTrapRank?battlefieldChoice(battle.prompt.label,choiceSourceMarkup(battle),canCancelCard()):
+    choosingBoardDestination?battlefieldChoice(choiceQuestion(battle.prompt.label),choiceSourceMarkup(battle),canCancelCard()):
     battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
   const energyStrip=showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
         ${energy.map(({entry:source,index,spent},position) => {
@@ -2943,7 +2950,7 @@ function battlefield() {
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} ${presentedCombatTurn(battle).enemyTurn?'data-opponent-turn':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect,hallwaySpend)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
-    ${choice?`<div class="target-prompt combat-choice-popup"${!xEntry&&(choosingAttackTarget||choosingTrapRank)?' data-battlefield-choice':''}${!xEntry&&choosingAttackTarget?' data-attack-targeting':''}>${choice}</div>`:''}
+    ${choice?`<div class="target-prompt combat-choice-popup"${!xEntry&&(choosingAttackTarget||choosingBoardDestination)?' data-battlefield-choice':''}${!xEntry&&choosingAttackTarget?' data-attack-targeting':''}>${choice}</div>`:''}
     <section class="hand-area">
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
