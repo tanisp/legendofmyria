@@ -7,7 +7,7 @@ import { createEffects } from './effect-runtime.js?v=v414';
 import { createEnemyRules } from './enemy-rules.js?v=v413';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse } from './run-stats.js?v=v414';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse } from './run-stats.js?v=v415';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -718,7 +718,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0,
       let hp=real;
       for (const part of damagePortions(source,amount)) {
         const dealt=Math.min(hp,part.amount);
-        recordOverkill(state,part.target,part.amount-dealt,part.token);
+        recordOverkill(state,part.target,part.amount-dealt);
         hp-=dealt;
       }
     } else recordOverkill(state,source,amount-real);

@@ -108,11 +108,11 @@ export function openFightStats(state,alternatives=[]) {
     enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
-      damageByType:freshDamage(),dotOverkillDamage:0,tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
+      damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
       heroTokenGains:{},heroTokenPeaks:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
     cards:[], relics:[], enemies:{}, enemyInstances:{}, sources:[], damageDealt:0, overkillDamage:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
-    dotOverkillDamage:0,tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
+    tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
     heroTokenGains:{},heroTokenPeaks:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
     locationStats:{damageTaken:0,defeated:0,bySeat:{},...(location==='CRL3'?{damageToEnemies:0}:{})},
     biggestHit:null, actions:{}, actionTotals:{}
@@ -343,17 +343,13 @@ export function recordDeckChange(state,seat,id,source) {
   if (detail) (detail.deckChanges??=[]).push({seat,id,source,encounter:state.node.encounter,depth:state.node.depth});
 }
 
-export function recordOverkill(state,source,amount,token) {
+export function recordOverkill(state,source,amount) {
   if (!(amount>0)||!['cards','relics','status','hero'].includes(source?.type)) return;
   const current=fight(state);
   if (!current) return;
   current.overkillDamage=(current.overkillDamage??0)+amount;
   const hero=current.party[source.seat];
   if (hero) hero.overkillDamage=(hero.overkillDamage??0)+amount;
-  if (token) {
-    current.dotOverkillDamage=(current.dotOverkillDamage??0)+amount;
-    if (hero) hero.dotOverkillDamage=(hero.dotOverkillDamage??0)+amount;
-  }
 }
 
 export function recordDamage(state,target,amount,source,defeated=false,{attack=false,token,tokenBonus=0,abilityBonus=false}={}) {

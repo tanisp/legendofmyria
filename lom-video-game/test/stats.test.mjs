@@ -283,7 +283,7 @@ test('token gains exclude enemy sources and Focus and Mana count actual card bre
   assert.equal(fight.tokensUsed.power,1);
 });
 
-test('Lethal Venom credits only its bonus as Ability damage and tracks excess DoT separately',()=>{
+test('Lethal Venom credits only its bonus as Ability damage and includes excess DoT in overkill',()=>{
   let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
   run.combat.heroes[0].played=[{id:'SH03',key:run.nextKey++}];
@@ -302,13 +302,17 @@ test('Lethal Venom credits only its bonus as Ability damage and tracks excess Do
   assert.equal(fight.damageByType.ability,1);
   assert.equal(fight.tokenDamage.poison.dealt,2);
   assert.equal(fight.cards.find(card=>card.id==='SH03').damage,1);
-  assert.equal(fight.dotOverkillDamage,5);
   assert.equal(fight.overkillDamage,5);
-  assert.equal(fight.party[0].dotOverkillDamage,5);
+  assert.equal(fight.party[0].overkillDamage,5);
+  // Recaps made before the combined display may still contain the old breakdown field.
+  fight.dotOverkillDamage=5;
+  fight.party[0].dotOverkillDamage=5;
+  assert.equal(validOfflineRecap(recap),true);
   for (const seat of [null,0]) {
     const markup=runDetail(recap,{escape:String,preview:()=>''},seat);
     assert.match(markup,/Ability damage<\/dt><dd>1<\/dd>/);
-    assert.match(markup,/DoT overkill<\/dt><dd>5<\/dd>/);
+    assert.match(markup,/Overkill damage<\/dt><dd>5<\/dd>/);
+    assert.doesNotMatch(markup,/DoT overkill/);
   }
 });
 

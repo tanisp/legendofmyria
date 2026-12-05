@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v414';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v415';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
 import { isRunDevice, runDevices } from './run-history.js?v=v362';
 import { actionSymbols } from './player-reference.js?v=v362';
@@ -629,8 +629,7 @@ function runSummaryCharts(fights,damage,kills,rounds) {
   return `<div class="recap-summary-charts">
     <section class="recap-summary-chart"><h3>Offense</h3><div class="recap-summary-chart-body">
       ${offense}${recapMetrics([
-        ['Overkill damage',totalOverkill(fights)],['DoT overkill',fights.some(fight=>fight.dotOverkillDamage!==undefined)?total(fights,'dotOverkillDamage'):null],
-        ['Damage per round',perRound(damage,rounds),2],['Enemies defeated',kills]
+        ['Overkill damage',totalOverkill(fights)],['Damage per round',perRound(damage,rounds),2],['Enemies defeated',kills]
       ])}
     </div></section>
     <section class="recap-summary-chart"><h3>Defense</h3><div class="recap-summary-chart-body">
@@ -744,8 +743,7 @@ function heroRunDetail(run,seat,options) {
 
 function heroSummaryCharts({fights,damage,rounds}) {
   const heroFights=fights.map(({fight,member})=>({
-    party:[member],rounds:fight.rounds,damageByType:member.damageByType,overkillDamage:member.overkillDamage,
-    dotOverkillDamage:member.dotOverkillDamage
+    party:[member],rounds:fight.rounds,damageByType:member.damageByType,overkillDamage:member.overkillDamage
   }));
   return runSummaryCharts(heroFights,damage,total(fights,'kills'),rounds);
 }

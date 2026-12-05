@@ -35,9 +35,9 @@ const enemyInstance = value => object(value) && identifier(value.kind) && number
   counts(value.bySeat) && Object.values(value.bySeat).every(amount=>amount>=0&&amount<=value.hpLost);
 const fight = value => object(value) && identifier(value.encounter) && identifier(value.location) &&
   ['won','lost','ongoing'].includes(value.result) && number(value.rounds) &&
-  fields(value,['depth','durationMs','damageDealt','dotOverkillDamage'],number) &&
+  fields(value,['depth','durationMs','damageDealt'],number) &&
   list(value.party,hero=>deck(hero) && number(hero.startHp) && number(hero.damage) && number(hero.healed) &&
-    fields(hero,['endHp','damageDealt','kills','healingGiven','overhealing','dotOverkillDamage'],number) &&
+    fields(hero,['endHp','damageDealt','kills','healingGiven','overhealing'],number) &&
     fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks',
       'heroTokenGains','heroTokenPeaks','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints'],counts) &&
     fields(hero,['actionTotals','tokenImpactByType'],namedTotals) && optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
