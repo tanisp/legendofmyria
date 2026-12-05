@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v343', tags:['ux','visual'], notes:[
+    'Combat targeting and trap rank prompts use compact choice popups. Select targets and ranks directly on the battlefield.'
+  ]},
   {version:'Beta v342', tags:['ux'], notes:[
     'Patch numbers now count up from Beta v1. Run history shows the corresponding version for earlier runs.'
   ]},

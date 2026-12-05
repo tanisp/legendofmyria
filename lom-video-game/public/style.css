@@ -492,9 +492,6 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 .trackers { display: flex; flex-wrap: wrap; gap: .65rem; color: #e2c5a5; font-size: .78rem; }
 .energy-list { display: flex; flex-wrap: wrap; gap: .28rem; margin: .45rem 0; }
 .energy-list .btn { font-size: .71rem; padding: .23rem .45rem; min-height: 28px; }
-.target-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; border:1px solid var(--control-edge); background:var(--panel); border-radius: 6px; padding: .3rem .4rem; margin-bottom: .4rem; font-size: .81rem; }
-.target-bar > span { flex: 1; }
-.target-bar .btn { min-height: 29px; padding: .24rem .43rem; }
 .hand { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: .45rem; }
 
 dialog { color:var(--ink); width:min(600px,calc(100% - 1.2rem)); max-height:85svh; border:1px solid var(--control-edge); border-radius:10px; background:var(--panel); padding:1.1rem; }
@@ -1150,7 +1147,6 @@ body:has(.combat-viewport) { overflow:hidden; }
 }
 .tracker-token b { z-index:2; padding:0 .12em; min-width:1.1em; text-align:center; color:#fff; background:#12151bcc; text-shadow:0 1px 2px #000; border-radius:50%; font-size:clamp(.65rem,1.3vw,1rem); line-height:1.1; }
 .hand-head .btn { min-height:32px; padding:.24rem .55rem; flex:none; }
-.battlefield .target-bar { margin:0; flex:none; padding:.15rem .4rem; }
 .combat-cards-frame { display:flex; flex:1; min-height:0; min-width:0; }
 .combat-cards { position:relative; flex:1; min-height:0; min-width:0; display:flex; gap:.45rem; }
 .battlefield .hand-scroll, .choice-cards, .resource-cards {
@@ -3190,6 +3186,8 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 .combat-choice-popup > .combat-choice:active { cursor:grabbing; }
 .combat-choice-popup h3 { padding:.2rem .45rem; }
+.combat-choice-popup[data-battlefield-choice] > .combat-choice { flex-direction:row; align-items:center; }
+.combat-choice-popup[data-battlefield-choice] h3 { font-size:clamp(.9rem,1.5vw,1.2rem); }
 .combat-choice-popup .choice-cards {
   container-type:normal; display:flex; min-height:0; overflow:auto; justify-content:safe center;
   overscroll-behavior:contain; pointer-events:auto; align-items:stretch;

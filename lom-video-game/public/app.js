@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v342';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v343';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -2713,6 +2713,13 @@ function choiceSourceMarkup(battle) {
   return source ? `<span class="choice-source">${escape(source)}</span>` : '';
 }
 
+function battlefieldChoice(question,source,canCancel) {
+  return `<section class="combat-choice" role="dialog" aria-labelledby="combat-choice-question">
+    <h3 id="combat-choice-question">${source}${escape(question)}</h3>
+    ${canCancel?button('Cancel','cancel',{css:'quiet'}):''}
+  </section>`;
+}
+
 function xPaymentMarkup(play,actor,entry) {
   const max=maximumX(actor);
   const summary=play.forecast?.changes.flatMap(change=>{
@@ -2774,8 +2781,13 @@ let visibleChoiceKey=null;
 const choicePopupPositions=new Map();
 const defaultChoiceOffset={x:0,y:0};
 
-function positionCombatChoice(menu,offset=choicePopupPositions.get(visibleChoiceKey)??defaultChoiceOffset) {
+function positionCombatChoice(menu,offset=choicePopupPositions.get(visibleChoiceKey)) {
   const frame=menu.parentElement.getBoundingClientRect();
+  if (!offset&&menu.parentElement.hasAttribute('data-battlefield-choice')) {
+    const board=root.querySelector('.combat-board-cell').getBoundingClientRect();
+    offset={x:0,y:board.bottom+6+menu.offsetHeight/2-(frame.top+frame.height/2)};
+  }
+  offset??=defaultChoiceOffset;
   const xLimit=Math.max(0,(frame.width-menu.offsetWidth)/2-8);
   const yLimit=Math.max(0,(frame.height-menu.offsetHeight)/2-8);
   const x=Math.max(-xLimit,Math.min(xLimit,offset.x));
@@ -2790,12 +2802,14 @@ function syncCombatChoicePosition() {
   const scope=combat?combatIdentity():null;
   const promptKey=prompt?JSON.stringify([scope,'effect',localEndChoice?null:combat.planId,prompt.context,prompt.source,prompt.label]):null;
   const paymentKey=combat&&pendingXPlay?JSON.stringify([scope,'payment',pendingXPlay.hero,pendingXPlay.key]):null;
+  const attackKey=combat&&selectedCard!==null?JSON.stringify([scope,'target',activeHero,selectedCard]):null;
   // Playback can temporarily hide a choice while the underlying prompt remains pending.
   for (const key of choicePopupPositions.keys()) {
-    if (key!==promptKey&&key!==paymentKey) choicePopupPositions.delete(key);
+    if (key!==promptKey&&key!==paymentKey&&key!==attackKey) choicePopupPositions.delete(key);
   }
   const menu=root.querySelector('.combat-choice-popup > .combat-choice');
-  visibleChoiceKey=menu?(menu.matches('[data-x-payment]')?paymentKey:promptKey):null;
+  visibleChoiceKey=menu?(menu.parentElement.hasAttribute('data-attack-targeting')?attackKey:
+    menu.matches('[data-x-payment]')?paymentKey:promptKey):null;
   if (menu) positionCombatChoice(menu);
 }
 
@@ -2876,8 +2890,11 @@ function battlefield() {
   const energyLabel=energyMeterLabel(floating,available);
   const energyMeter = `<img class="energy-gem" src="./art/reference/Combat_Energy_Gem.png" alt=""><span class="energy-value">${floating}/${available}</span>`;
   const choosingTrapRank=boardOptions.ranks.size>0&&boardOptions.ranks.size===battle.prompt?.choices.length;
+  const choosingAttackTarget=Boolean(definition&&targets.length&&targets[0]!==null&&!cardPlayBlocked);
   const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
-    battle.prompt&&!boardOptions.pushes.size&&!choosingTrapRank&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
+    choosingAttackTarget?battlefieldChoice(cardTargetPrompt(state,activeHero,active),'',true):
+    choosingTrapRank?battlefieldChoice(battle.prompt.label,choiceSourceMarkup(battle),canCancelCard()):
+    battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
   const energyStrip=showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
         ${energy.map(({entry:source,index,spent},position) => {
           const relic = relics[source.id];
@@ -2910,7 +2927,7 @@ function battlefield() {
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} ${presentedCombatTurn(battle).enemyTurn?'data-opponent-turn':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect,hallwaySpend)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
-    ${choice?`<div class="target-prompt combat-choice-popup">${choice}</div>`:''}
+    ${choice?`<div class="target-prompt combat-choice-popup"${!xEntry&&(choosingAttackTarget||choosingTrapRank)?' data-battlefield-choice':''}${!xEntry&&choosingAttackTarget?' data-attack-targeting':''}>${choice}</div>`:''}
     <section class="hand-area">
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
@@ -2962,10 +2979,6 @@ function battlefield() {
           </div>
         </div>
       </div>
-      ${definition && targets[0]!==null && !cardPlayBlocked ? `<div class="target-bar"><span>${escape(cardTargetPrompt(state,activeHero,active))}</span>
-        ${button('Cancel','cancel')}</div>` : ''}
-      ${choosingTrapRank?`<div class="target-bar"><span role="status">${choiceSourceMarkup(battle)}${escape(battle.prompt.label)}</span>
-        ${canCancelCard()?button('Cancel','cancel'):''}</div>`:''}
       <div class="combat-cards-frame"><div class="combat-cards ${actor.hand.length<=2?'small-hand':''}" ${focusPlay?'data-focus-play':''} ${hideSpent&&!focusPlay?'data-pack-spent':''} ${settings.inPlayBeforeEnergy?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
         <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${actor.hand.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
@@ -5620,7 +5633,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const identity=hoverIdentity(hoverCard);
   const clickControl=control?.matches('.resource-card')?control.querySelector('.resource-inspect'):
     control?.closest('[data-act]')??card.closest('[data-act]');
-  if (clickControl?.matches('.hand-card[aria-pressed=true]')&&root.querySelector('main .target-bar')) {
+  if (clickControl?.matches('.hand-card[aria-pressed=true]')&&root.querySelector('[data-attack-targeting]')) {
     face.dataset.targetingSelection='';
   }
   const slot=card.closest('[data-motion-slot]')?.dataset.motionSlot;
@@ -5742,7 +5755,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   } else revealDetails();
 }
 function hoverCardAt(target) {
-  if (root.querySelector('.combat-choice-popup')&&!target.closest('.combat-choice-popup,.hand-choice')) return;
+  if (root.querySelector('.combat-choice-popup:not([data-attack-targeting])')&&!target.closest('.combat-choice-popup,.hand-choice')) return;
   if (target.closest('.virtue-complete,.reward-deck-choosing .art-button:not(.virtue-choice),.pair-returning,[data-map-scroll],.map-hover-preview,.hallway-spend')) return;
   const desktop=desktopCards.matches;
   if (!desktop&&target.closest('.action-stack')) return;
@@ -5785,7 +5798,7 @@ function restoreCardHover(previous) {
   const original=slot?root.querySelector(`[data-motion-slot="${CSS.escape(slot)}"] img`):
     virtueSlot?root.querySelector(`.virtue-rack [data-act="task"][data-reward-card="${CSS.escape(virtueSlot)}"] img`):
     boardAnchor?root.querySelector(`[data-event-anchor="${CSS.escape(boardAnchor)}"] :is(.enemy-face,.hero-mat,.board-location > button) img`):null;
-  const targeting=original?.closest('.hand-card[aria-pressed=true]')&&root.querySelector('main .target-bar');
+  const targeting=original?.closest('.hand-card[aria-pressed=true]')&&root.querySelector('[data-attack-targeting]');
   const retained=original&&(within||targeting);
   const target=retained?original:document.elementFromPoint(x,y);
   if (!target||!root.contains(target)) return;
@@ -6253,7 +6266,7 @@ function dismissCardPreview({immediate=false}={}) {
 }
 
 function clearResolvedCombatChoices() {
-  const choices='.target-prompt,.target-bar,.push-controls,.shared-effect-popup';
+  const choices='.target-prompt,.push-controls,.shared-effect-popup';
   for (const choice of root.querySelectorAll(choices)) choice.style.visibility='hidden';
   for (const piece of root.querySelectorAll('.piece-targetable')) piece.classList.remove('piece-targetable');
 }
