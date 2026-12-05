@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v427', tags:['stats','ux'], notes:[
+    'Healing given, received, and unused appear beside the Heal action.',
+    'Removed the extra notes from Defensive Highlights, Offensive Highlights, Game time, and Tokens.',
+    'Enemies, Locations, and exhaustions appear below Virtues.'
+  ]},
   {version:'Beta v426', tags:['stats','ux'], notes:[
     'Ability card usage appears above Enemies and Locations, and Actions follows Tokens.',
     'The exhaustion section appears below Enemies when a hero was exhausted.'

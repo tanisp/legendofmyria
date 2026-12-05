@@ -40,7 +40,7 @@ test('the second encounter keeps its plus label in run history and both recap vi
     }
     if (seat===null) {
       assert.doesNotMatch(view,/<nav class="recap-combat-jumps"/);
-      assert.match(view,/<h2>Enemies<\/h2>[\s\S]*<h2>What exhausted the heroes<\/h2>[\s\S]*<h2>Locations<\/h2>/);
+      assert.match(view,/<h2>Virtues<\/h2>[\s\S]*<h2>Enemies<\/h2>[\s\S]*<h2>What exhausted the heroes<\/h2>[\s\S]*<h2>Locations<\/h2>/);
     }
     else assert.match(view,/<nav class="recap-combat-jumps"[^>]*>Combat 1Combat 2\+<\/nav>/);
   }
@@ -680,20 +680,26 @@ test('attack bonuses split from attack damage, and healing reports uses and actu
     run=dispatch(run,{type:'play',hero:0,key,target},{elapsedMs:1000});
   };
   play('strike',target);
-  for (let count=0;count<3;count++) play('mend');
+  for (let count=0;count<5;count++) play('mend');
   const hero=run.stats.detail.fights[0].party[0];
   assert.deepEqual(hero.damageByType,{attack:1,true:0,token:1,attackToken:1,dotToken:0,ability:0});
   assert.deepEqual(hero.tokenDamage,{vulnerable:1});
   assert.deepEqual(hero.actionTotals.Attack,{count:1,value:2});
-  assert.deepEqual(hero.actionTotals.Heal,{count:3,value:3});
-  assert.equal(hero.healingGiven,3);
-  assert.equal(hero.overhealing,0);
+  assert.deepEqual(hero.actionTotals.Heal,{count:5,value:4});
+  assert.equal(hero.healingGiven,4);
+  assert.equal(hero.overhealing,1);
   const recap=summarizeRun(run,'offline','abandoned');
   assert.equal(validOfflineRecap(recap),true);
-  assert.equal(recap.detail.fights[0].cards.find(card=>card.id==='mend').healed,3);
-  const markup=runDetail(recap,{escape:String,preview:art=>art.name});
-  assert.match(markup,/Ability damage<\/dt><dd>0<\/dd>/);
-  assert.match(markup,/Top healing card<\/h3>.*<h3>Mend<\/h3>.*HP healed<\/dt><dd>3<\/dd>/s);
+  assert.equal(recap.detail.fights[0].cards.find(card=>card.id==='mend').healed,4);
+  for (const seat of [null,0]) {
+    const markup=runDetail(recap,{escape:String,preview:art=>art.name},seat);
+    assert.match(markup,/Ability damage<\/dt><dd>0<\/dd>/);
+    assert.match(markup,/Top healing card<\/h3>.*<h3>Mend<\/h3>.*HP healed<\/dt><dd>4<\/dd>/s);
+    const actions=markup.split('id="recap-actions"')[1].split('</section>')[0];
+    const heal=actions.split('<h3>Heal</h3>')[1]?.split('</article>')[0];
+    assert.match(heal,/<dt>Healing given<\/dt><dd>4<\/dd>.*<dt>Healing received<\/dt><dd>4<\/dd>.*<dt>Unused healing<\/dt><dd>1<\/dd>/s);
+    assert.doesNotMatch(markup,/Hit checks<\/dt>|HP prevented by block|healing given, defense and critical checks|These figures overlap|independent multi-target highlights recorded|Offline time tracks|fights have token counts/);
+  }
 });
 
 test('a multi-target hit records its total, target count, token bonus and Location damage',()=>{
@@ -811,7 +817,7 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
     assert.match(markup,/Ability card usage/);
     const titles=[...markup.matchAll(/<h2(?: [^>]*)?>([^<]+)<\/h2>/g)].map(([,title])=>title);
     const cardsIndex=titles.indexOf('Ability card usage');
-    assert.deepEqual(titles.slice(cardsIndex,cardsIndex+5),['Ability card usage','Enemies','Locations','Tokens','Actions']);
+    assert.deepEqual(titles.slice(cardsIndex,cardsIndex+6),['Ability card usage','Tokens','Actions','Virtues','Enemies','Locations']);
     assert.ok(!titles.includes('What exhausted the heroes'));
     assert.match(markup,/In hand at cleanup/);
     assert.match(markup,/1 of 1 fights have draws and cards left in hand recorded/);
