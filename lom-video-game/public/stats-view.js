@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v418';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v419';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
 import { isRunDevice, runDevices } from './run-history.js?v=v418';
 import { actionSymbols } from './player-reference.js?v=v362';
@@ -653,6 +653,7 @@ function runSummaryCharts(fights,damage,kills,rounds) {
   const split=splitDamage(fights,damage);
   const breakdown=split.length?split:damage>0?[['Unclassified damage',damage]]:
     ['attack','true','attackToken','dotToken'].map(id=>[damageTypes[id],null]);
+  if (!breakdown.some(([label])=>label===damageTypes.ability)) breakdown.push([damageTypes.ability,null]);
   const {avoided,blocked,healed:trackedHealing,rounds:defenseRounds,trackedFights}=defenseTotals(fights);
   const taken=fights.reduce((sum,fight)=>sum+total(fight.party,'damage'),0);
   const healed=fights.reduce((sum,fight)=>sum+total(fight.party,'healed'),0);
@@ -663,7 +664,7 @@ function runSummaryCharts(fights,damage,kills,rounds) {
   return `<div class="recap-summary-charts">
     <section class="recap-summary-chart"><h3>Offense</h3><div class="recap-summary-chart-body">
       ${offense}${recapMetrics([
-        ['Overkill damage',totalOverkill(fights)],['Damage per round',perRound(damage,rounds),2],['Enemies defeated',kills]
+        ['Damage per round',perRound(damage,rounds),2],['Enemies defeated',kills],['Overkill damage',totalOverkill(fights)]
       ])}
     </div></section>
     <section class="recap-summary-chart"><h3>Defense</h3><div class="recap-summary-chart-body">

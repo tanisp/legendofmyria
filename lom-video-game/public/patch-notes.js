@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v419', tags:['stats','ux'], notes:[
+    'Offense always lists Ability damage and puts Overkill damage below Enemies defeated.'
+  ]},
   {version:'Beta v418', tags:['stats','ux'], notes:[
     'Virtue recaps count confirmed picks and revealed map bonuses, including paths passed over.',
     'Game time appears above the Run summary, and the biggest hits and top damage sources share Offensive Highlights.',

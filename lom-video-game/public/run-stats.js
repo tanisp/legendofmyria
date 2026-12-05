@@ -56,7 +56,7 @@ export function summarizePhaseTiming(run,elapsedMs=run.elapsedMs) {
     phaseTimesPartial:Boolean(timing.partial)};
 }
 
-const freshDamage = () => ({attack:0,true:0,token:0,attackToken:0,dotToken:0});
+const freshDamage = () => ({attack:0,true:0,token:0,attackToken:0,dotToken:0,ability:0});
 
 export function openDraftStats(state) {
   if (!data(state)) return;

@@ -347,6 +347,7 @@ test('run summary charts separate damage and account for defense tracking covera
   assert.match(summary,/Attack damage<\/dt><dd>15<\/dd>/);
   assert.match(summary,/Attack token damage<\/dt><dd>6<\/dd>/);
   assert.match(summary,/DoT token damage<\/dt><dd>4<\/dd>/);
+  assert.match(summary,/Ability damage<\/dt><dd>—<\/dd>/);
   assert.match(summary,/Unsplit token damage<\/dt><dd>2<\/dd>/);
   assert.match(summary,/<strong>13<\/strong><span>Damage mitigated/);
   assert.match(summary,/Damage mitigated per round<\/dt><dd>6<\/dd>/);
@@ -376,8 +377,7 @@ test('hero recap charts match their disclosures and use only that hero’s stats
     assert.ok(personal.includes(charts));
     assert.match(charts,new RegExp(`<strong>${offense}</strong><span>Damage dealt`));
     assert.match(charts,new RegExp(`<strong>${defense}</strong><span>Damage mitigated`));
-    assert.match(charts,new RegExp(`Overkill damage</dt><dd>${overkill}</dd>`));
-    assert.match(charts,new RegExp(`Enemies defeated</dt><dd>${kills}</dd>`));
+    assert.match(charts,new RegExp(`Enemies defeated</dt><dd>${kills}</dd></div><div><dt>Overkill damage</dt><dd>${overkill}</dd>`));
   }
   assert.match(disclosures[1][1],/Damage blocked<\/dt><dd>—<\/dd>/);
 });
@@ -543,7 +543,7 @@ test('personal damage includes independently credited Poison and Bleed and older
   assert.equal(tracked.damageDealt,5);
   assert.deepEqual(tracked.party.map(hero=>hero.damageDealt),[2,3]);
   assert.deepEqual(tracked.party.map(hero=>hero.damageByType),[
-    {attack:0,true:0,token:2,attackToken:0,dotToken:2},{attack:1,true:0,token:2,attackToken:0,dotToken:2}
+    {attack:0,true:0,token:2,attackToken:0,dotToken:2,ability:0},{attack:1,true:0,token:2,attackToken:0,dotToken:2,ability:0}
   ]);
   assert.deepEqual(tracked.party.map(hero=>hero.tokenDamage),[{poison:2},{bleed:2}]);
   assert.deepEqual(tracked.party.map(hero=>hero.tokenImpactByType),[{poison:{dotdealt:2}},{bleed:{dotdealt:2}}]);
@@ -619,7 +619,7 @@ test('attack bonuses split from attack damage, and healing reports uses and actu
   play('strike',target);
   for (let count=0;count<3;count++) play('mend');
   const hero=run.stats.detail.fights[0].party[0];
-  assert.deepEqual(hero.damageByType,{attack:1,true:0,token:1,attackToken:1,dotToken:0});
+  assert.deepEqual(hero.damageByType,{attack:1,true:0,token:1,attackToken:1,dotToken:0,ability:0});
   assert.deepEqual(hero.tokenDamage,{vulnerable:1});
   assert.deepEqual(hero.actionTotals.Attack,{count:1,value:2});
   assert.deepEqual(hero.actionTotals.Heal,{count:3,value:3});
@@ -629,6 +629,7 @@ test('attack bonuses split from attack damage, and healing reports uses and actu
   assert.equal(validOfflineRecap(recap),true);
   assert.equal(recap.detail.fights[0].cards.find(card=>card.id==='mend').healed,3);
   const markup=runDetail(recap,{escape:String,preview:art=>art.name});
+  assert.match(markup,/Ability damage<\/dt><dd>0<\/dd>/);
   assert.match(markup,/Top healing card<\/h3>.*<h3>Mend<\/h3>.*HP healed<\/dt><dd>3<\/dd>/s);
 });
 
@@ -651,7 +652,7 @@ test('a multi-target hit records its total, target count, token bonus and Locati
   assert.deepEqual(fight.party[0].biggestHit,fight.biggestHit);
   assert.deepEqual(fight.biggestAreaHit,fight.biggestHit);
   assert.deepEqual(fight.party[0].biggestAreaHit,fight.biggestHit);
-  assert.deepEqual(fight.damageByType,{attack:9,true:0,token:9,attackToken:9,dotToken:0});
+  assert.deepEqual(fight.damageByType,{attack:9,true:0,token:9,attackToken:9,dotToken:0,ability:0});
   assert.equal(fight.party[0].tokenImpactByType.power.attackdealt,9);
   assert.deepEqual(fight.locationStats,{damageTaken:6,defeated:0,bySeat:{0:{damageTaken:6,defeated:0}}});
   assert.deepEqual(fight.enemyInstances,{
