@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v347';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v348';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -5200,7 +5200,7 @@ function paintCardForecast(view,forecast,{target,stack=false,initial=false,color
   const anchors = new Map([...view.zone.querySelectorAll('[data-event-anchor]')].map(piece=>[piece.dataset.eventAnchor,piece]));
   const primary = anchors.get(target);
   const {followUp,source,activations=[],triggers=[]}=forecast;
-  syncForecastTriggers(view,[...triggers,...activations]);
+  syncForecastTriggers(view,triggers);
   const changes=[...forecast.changes];
   if (!primary&&!changes.some(change=>anchors.has(change.id))&&(triggers.length||activations.length)&&view.card) {
     const hero=view.card.hero;

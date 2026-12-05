@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v348', tags:['bugfix','visual'], notes:[
+    'Relics used to pay for a card appear under Energy activations without the Trigger Preview glow.'
+  ]},
   {version:'Beta v347', tags:['bugfix','ux'], notes:[
     'Erode converts a lone defense to Weak automatically and previews its damage, including the range when either defense can be converted.'
   ]},
