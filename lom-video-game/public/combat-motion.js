@@ -1896,6 +1896,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const front=flipPiece?.(art[0].actor,true)??start?.anchor?.cloneNode(true);
       const back=flipPiece?.(art[1].actor)??end?.anchor?.cloneNode(true);
       if (!front||!back) continue;
+      const bossLanding=bossEncounter&&front.classList.contains('enemy-large');
       const arrival=85, middle=arrival+170, flipped=middle+170, release=flipped+610, duration=release+280;
       const {left,top,width,height}=box;
       const scale=Math.min(Math.max(1.5,260/height),innerWidth*.80/width,innerHeight*.58/height);
@@ -1922,7 +1923,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {transform:pose(90),opacity:0,offset:middle/duration},{transform:pose(90),opacity:0}],{duration,delay,fill:'both'});
       const backMotion=animateMotion(back,[{transform:pose(-90),opacity:0},
         {transform:pose(-90),opacity:0,offset:middle/duration},{transform:pose(-90),opacity:1,offset:middle/duration},
-        {transform:pose(0),opacity:1,offset:flipped/duration},{transform:pose(0),opacity:1,offset:release/duration},
+        {transform:pose(0),opacity:1,offset:flipped/duration},
+        {transform:pose(0),opacity:1,offset:release/duration,easing:bossLanding?'cubic-bezier(.55,0,.88,.5)':'linear'},
         {transform:'none',opacity:1}],{duration,delay,fill:'both'});
       stagedFlips.set(from,backMotion);
       const finish=()=>{
@@ -1935,10 +1937,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const landed=delay+duration;
       flipEnds.set(from,landed);
       delay=landed;
-      if (bossEncounter&&front.classList.contains('enemy-large')&&board) {
-        const duration=240;
-        shake(board,{amount:1,duration,delay},4);
-        delay+=duration;
+      if (bossLanding&&board) {
+        const impact={amount:1,duration:320,delay};
+        shake(board,impact,8);
+        for (const actor of board.querySelectorAll('.enemy-piece, .board-hero:has(.hero-mat)')) {
+          const anchor=actor.dataset.eventAnchor;
+          if (anchor!==from&&(!summons.has(anchor)||(summonEnds.get(anchor)??Infinity)<=delay)) {
+            shake(actor,{...impact,delay:delay+25,duration:impact.duration-25},5);
+          }
+        }
+        delay+=impact.duration;
       }
       endsAt=Math.max(endsAt,delay);
     } else if (mode==='blind-miss') {

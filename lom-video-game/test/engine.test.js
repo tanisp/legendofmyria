@@ -1646,7 +1646,9 @@ test('seeded Intention deals include the Location, leave no extra copies and res
 test('the Heart summons all four Corrupted Heroes in seeded random order immediately on flipping', () => {
   let state=encounterFixture('theheartofcorruption','ZL01');
   const heart=state.combat.enemies[0];
-  heart.tokens.keen=6;heart.intentions=[];
+  state.party[0].hp=30;
+  heart.tokens.keen=6;
+  heart.intentions=[state.party[0].rank,state.party[0].rank];
   const before=structuredClone(state);
   state=resolveChoices(dispatch(state,{type:'end'}));
   assert.equal(state.combat.enemies[0].kind,'Z18+');
@@ -1657,6 +1659,10 @@ test('the Heart summons all four Corrupted Heroes in seeded random order immedia
   assert.deepEqual([...lineup(state)].sort(),['Z06','Z08','Z09','Z14']);
   const motions=state.combat.motionEvents;
   const flipped=motions.find(event=>event.mode==='enemy-flip');
+  const strikes=motions.filter(event=>event.mode==='attack'&&event.from.startsWith(`intention:${heart.id}:`));
+  assert.deepEqual(strikes.map(event=>event.art[0].anchors),[['hero:0'],['hero:0']]);
+  assert.ok(strikes.every(event=>event.id<flipped.id));
+  assert.equal(state.party[0].hp,14);
   const shifted=motions.find(event=>event.mode==='summon-shift');
   assert.ok(flipped.id<shifted.id&&shifted.id<motions.find(event=>event.mode==='summon').id);
   assert.deepEqual(shifted.art[0].anchors,[`target:${heart.id}`]);

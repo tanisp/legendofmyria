@@ -2646,6 +2646,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .motion-summon-overlay { position:absolute; inset:0; background:none; border:0; }
 .motion-summon-piece { position:absolute; opacity:0; }
 .motion-flipping { visibility:hidden; }
+.combat-spotlight-scene:has(.motion-flip-overlay):not(:popover-open) { z-index:-1; }
 .motion-flip-overlay { position:absolute; inset:0; border:0; background:none; }
 .motion-flip-overlay .enemy-piece { backface-visibility:hidden; }
 .motion-enemy-effect {

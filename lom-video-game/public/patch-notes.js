@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v354', tags:['bugfix','visual'], notes:[
+    'A queued enemy flip leaves intention cards visible until their attacks.',
+    'Bosses accelerate into their landing and shake the battlefield and other characters.'
+  ]},
   {version:'Beta v353', tags:['ux'], notes:[
     'Grayed-out cards stay in place when hovered during Virtues.',
     'Scrolling dismisses enlarged card hover previews.'
