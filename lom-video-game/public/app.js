@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v360';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v361';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -806,6 +806,15 @@ const difficultyRules = [
   ['Corrupted','Add one Corruption to your starting ability deck. After a fight in which you exhausted, clear Curses from that fight, then gain a Curse for the next combat.']
 ];
 const difficultyAbbreviations={Heroic:'HC',Legendary:'LG',Corrupted:'CR'};
+function difficultySummary(modifiers) {
+  const names=difficultyRules.slice(1).map(([name])=>name)
+    .filter(name=>modifiers?.includes(name.toLowerCase()));
+  const normal=difficultyRules[0][0];
+  return {
+    full:names.join(' · ')||normal,
+    short:names.map(name=>difficultyAbbreviations[name]).join(' · ')||normal
+  };
+}
 function lobbyRoster(room) {
   return `<div class="lobby-roster">
     <strong aria-label="${room.players.length} players joined">${room.players.length} / 6</strong>
@@ -835,14 +844,16 @@ function starterDeck(loadout,heroic) {
   ].map(([id,name,cards,art])=>{
     const piles=new Map();
     for (const card of cards) piles.set(card,(piles.get(card)??0)+1);
-    return {id,name,cards,piles,art};
+    const slots=piles.size+(cards.length-piles.size)*cardStackStep;
+    return {id,name,cards,piles,art,slots,gaps:piles.size-1};
   });
-  const slots=Math.max(...sections.map(({cards,piles})=>piles.size+(cards.length-piles.size)*cardStackStep));
-  const gaps=Math.max(...sections.map(({piles})=>piles.size-1));
-  return sections.map(({id,name,cards,piles,art})=>`<section class="run-deck-group" aria-labelledby="starter-${id}">
+  return sections.map(({id,name,cards,piles,art,slots,gaps},index)=>{
+    const other=sections[1-index];
+    return `<section class="run-deck-group" aria-labelledby="starter-${id}">
     <h4 id="starter-${id}">${name} <span class="sub">${cards.length} cards</span></h4>
     <div class="run-deck-cards" data-combat-scroll="starter-${id}"
-      style="--starter-card-count:${loadout.deck.length};--starter-slots:${slots};--starter-gaps:${gaps};--starter-mobile-columns:${id==='ability'?Math.ceil(piles.size/2):3}">
+      style="--starter-card-count:${cards.length};--starter-slots:${slots};--starter-gaps:${gaps};
+        --starter-other-slots:${other.slots};--starter-other-gaps:${other.gaps};--starter-mobile-columns:${id==='ability'?Math.ceil(piles.size/2):Math.min(3,piles.size)}">
       ${[...piles].map(([card,count])=>{
         const item=art(card);
         if (count===1) return artButton(item);
@@ -851,7 +862,8 @@ function starterDeck(loadout,heroic) {
           <div class="starter-stack-expanded">${Array.from({length:count},()=>artButton(item)).join('')}</div>
         </div>`;
       }).join('')}
-    </div></section>`).join('');
+    </div></section>`;
+  }).join('');
 }
 
 function setupUpgrades(entry) {
@@ -995,6 +1007,10 @@ const sharedSetupModifiers=()=>setup[setupSeat]?.modifiers??setup.find(Boolean)?
 function setSharedSetupModifiers(modifiers) {
   for (const hero of setup) if (hero) hero.modifiers=[...modifiers];
 }
+function setSetupModifiers(index,modifiers) {
+  if (canSyncSetupDifficulty()&&syncSetupDifficulty) setSharedSetupModifiers(modifiers);
+  else setup[index].modifiers=modifiers;
+}
 
 function setupScreen() {
   const entry = setup[setupSeat];
@@ -1008,10 +1024,14 @@ function setupScreen() {
   const canBegin=lobby?.seat===0&&lobby.players.every(player=>player.confirmed);
   const incomplete = setup.findIndex(choice=>!choice || playerCount<=2&&!choice.mentor);
   return `<main class="shell setup ${lobby?'lobby-setup':''}">
-    ${playerCount>1&&!lobby?`<div class="local-seats" role="group" aria-label="Players">${setup.map((choice,index)=>button(
-        escape(choice?heroes[choice.id].name:`Player ${index+1}`),'setup-seat',{
-          value:index,pressed:index===setupSeat,label:`Player ${index+1}${choice?' · '+heroes[choice.id].name:''}`
-        })).join('')}</div>`:''}
+    ${playerCount>1&&!lobby?`<div class="local-seats" role="group" aria-label="Players">${setup.map((choice,index)=>{
+      const player=`Player ${index+1}`;
+      const name=choice?heroes[choice.id].name:player;
+      const difficulty=choice&&difficultySummary(choice.modifiers);
+      return button(escape(name)+(difficulty?`<small class="setup-seat-difficulty">${escape(difficulty.short)}</small>`:''),
+        'setup-seat',{value:index,pressed:index===setupSeat,
+          label:difficulty?`${player} · ${name} · ${difficulty.full}`:player,nativeTitle:difficulty?.full});
+    }).join('')}</div>`:''}
     ${lobby?lobbyRoster(lobby):''}
     <div class="hero-line" aria-label="Eight heroes">${Object.entries(heroes).map(([id,profile])=>
       button(`${heroPortrait(id)}<strong>${profile.name}</strong>`,
@@ -1025,23 +1045,24 @@ function setupScreen() {
           <h2>${hero.name}</h2>
         </section>
         <div class="hero-settings">
-          <div class="difficulty-option ${entry.modifiers.length?'':'selected'}">
-            <strong>Normal</strong><p>${normalRules}</p>
-          </div>
+          <button type="button" class="difficulty-option ${entry.modifiers.length?'':'selected'}" data-act="setup-normal"
+            aria-pressed="${!entry.modifiers.length}" aria-label="Normal" aria-describedby="difficulty-normal" ${confirmed?'disabled':''}>
+            <strong>Normal</strong><span class="difficulty-description" id="difficulty-normal">${normalRules}</span>
+          </button>
           <fieldset class="difficulty-modifiers" aria-describedby="difficulty-modifiers-help">
             <legend>Difficulty Modifiers</legend>
             <p id="difficulty-modifiers-help" class="sub">Choose any number of modifiers. ${sharedDifficulty&&syncSetupDifficulty?'Changes apply to every hero.':'Changes apply to this hero.'}</p>
             ${difficultyModifiers.map(([name,text])=>{
               const modifier=name.toLowerCase();
               const selected=entry.modifiers.includes(modifier);
-              return `<div class="difficulty-option ${selected?'selected':''}">
-                <label>
+              return `<label class="difficulty-option ${selected?'selected':''}">
+                <span class="difficulty-choice">
                   <input type="checkbox" data-field="modifier" data-index="${setupSeat}" value="${modifier}"
-                    aria-describedby="difficulty-${modifier}" ${selected?'checked':''} ${confirmed?'disabled':''}>
+                    aria-label="${name}" aria-describedby="difficulty-${modifier}" ${selected?'checked':''} ${confirmed?'disabled':''}>
                   <strong>${name}</strong>
-                </label>
-                <p id="difficulty-${modifier}">${text}</p>
-              </div>`;
+                </span>
+                <span class="difficulty-description" id="difficulty-${modifier}">${text}</span>
+              </label>`;
             }).join('')}
           </fieldset>
         </div>
@@ -1311,10 +1332,7 @@ function partyPills(current=activeHero,locked=false) {
     const player=room?.players[index];
     const account=player?.accountName??player?.user??online.user?.name??
       (state.party.length===1?'Local player':`Local player ${index+1}`);
-    const modifiers=difficultyRules.slice(1).map(([name])=>name)
-      .filter(name=>hero.modifiers?.includes(name.toLowerCase()));
-    const difficulty=modifiers.join(' · ')||difficultyRules[0][0];
-    const difficultyLabel=modifiers.map(name=>difficultyAbbreviations[name]).join(' · ')||difficulty;
+    const difficulty=difficultySummary(hero.modifiers);
     const choosing=combatPresentationPending()?null:state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
     const status=state.phase==='combat'?
@@ -1327,9 +1345,9 @@ function partyPills(current=activeHero,locked=false) {
       ?(room&&!exhausted?'<span class="party-status-reserve" aria-hidden="true"> · Playing</span>':'')
       :status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small><span data-party-health>${health}</span>${statusMarkup}</small>
-      <small class="party-difficulty" title="${escape(difficulty)}">${escape(difficultyLabel)}</small></span>`,
+      <small class="party-difficulty" title="${escape(difficulty.full)}">${escape(difficulty.short)}</small></span>`,
     'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked,
-      label:`${name} · ${health}${status} · ${account} · ${difficulty}`,keyshortcuts:battle?undefined:'I'});
+      label:`${name} · ${health}${status} · ${account} · ${difficulty.full}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
     return `<div class="party-member${ready?' party-ready':''}${exhausted?' party-exhausted':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-hero-id="${hero.id}" data-party-info="${escape(account)}"
@@ -7062,6 +7080,12 @@ root.addEventListener('click', event => {
       setupSeat=Number(val);
       return render({focusHeading:true});
     }
+    if (act==='setup-normal') {
+      setSetupModifiers(setupSeat,[]);
+      render();
+      root.querySelector('[data-act="setup-normal"]')?.focus({preventScroll:true});
+      return;
+    }
     if (act==='choose-players') {
       screen = menuSection==='start'?'menu':'players';
       return render({focusHeading:true});
@@ -7876,8 +7900,7 @@ root.addEventListener('change', event => {
     if(field==='modifier') {
       const previous=setup[index].modifiers.filter(modifier=>modifier!==control.value);
       const modifiers=control.checked?[...previous,control.value]:previous;
-      if (canSyncSetupDifficulty()&&syncSetupDifficulty) setSharedSetupModifiers(modifiers);
-      else setup[index].modifiers=modifiers;
+      setSetupModifiers(index,modifiers);
     } else setup[index][field] = field === 'rank' ? Number(control.value) : control.value;
     render();
     if (field==='modifier') root.querySelector(`[data-field="modifier"][value="${control.value}"]`)?.focus({preventScroll:true});

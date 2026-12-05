@@ -1505,6 +1505,8 @@ body:has(.adventure-viewport) { overflow:hidden; }
 .setup > * { flex:none; }
 .local-seats { display:flex; gap:.25rem; flex-wrap:wrap; }
 .local-seats .btn { white-space:nowrap; }
+.local-seats .btn:has(.setup-seat-difficulty) { display:grid; gap:.08rem; line-height:1.15; text-align:left; }
+.setup-seat-difficulty { font-size:.72em; color:var(--muted); }
 .local-seats .btn[aria-pressed=true] { color:var(--gold-light); }
 .hero-line { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:clamp(.10rem,.6vw,.5rem); }
 .hero-line .hero-tile { display:grid; grid-template:auto auto / minmax(0,1fr); align-content:start; position:relative; overflow:hidden; gap:0; min-height:0; padding:0; }
@@ -1616,13 +1618,15 @@ html.no-motion .shared-cursor { transition:none; }
   .starter-deck { min-height:0; overflow:auto; scrollbar-width:thin; }
   .hero-profile { flex:none; }
   .hero-profile img { aspect-ratio:auto; object-fit:contain; }
-  .starter-deck { container-type:inline-size; }
-  .setup-deck-column:has(.mentor-picker) .starter-deck {
+  .starter-deck {
     container-type:size;
-    --starter-face-height-limit:calc((100cqh - 8.25rem) * 5 / 14);
   }
   .starter-deck .run-deck-cards {
-    --starter-face-width:clamp(58px,min(calc((100cqw - var(--starter-gaps) * .25rem - 4px) / var(--starter-slots)),var(--starter-face-height-limit,12.7dvh)),155px);
+    --starter-height-share:calc((100cqh - 8.5rem) * 5 / 14);
+    --starter-other-fit:max(58px,calc((100cqw - var(--starter-other-gaps) * .25rem - 4px) / var(--starter-other-slots)));
+    /* A row can use the other row's remaining height when its cards run out of width. */
+    --starter-face-height-limit:max(var(--starter-height-share),calc(2 * var(--starter-height-share) - var(--starter-other-fit)));
+    --starter-face-width:max(58px,min(calc((100cqw - var(--starter-gaps) * .25rem - 4px) / var(--starter-slots)),var(--starter-face-height-limit)));
   }
   .starter-deck .run-deck-cards .art-button { flex:0 0 var(--starter-face-width); }
   .starter-card-stack { display:block; flex:0 0 calc(var(--starter-face-width) * (1 + var(--starter-offset))); }
@@ -1791,15 +1795,17 @@ html.no-motion .shared-cursor { transition:none; }
 .difficulty-modifiers > .sub { margin:0 0 .15rem; font-size:.75rem; line-height:1.3; }
 .difficulty-option {
   display:grid; gap:.15rem; padding:.28rem .4rem; border:1px solid var(--line); border-radius:5px;
-  background:var(--surface-dark); font-size:.76rem; line-height:1.25;
+  background:var(--surface-dark); font-size:.76rem; line-height:1.25; text-align:left;
 }
 .difficulty-option.selected {
   background:color-mix(in srgb,var(--accent) 19%,var(--surface-dark)); border-color:var(--accent);
 }
-.difficulty-option label { display:flex; align-items:center; gap:.35rem; cursor:pointer; }
+.difficulty-option:not(:disabled,:has(input:disabled)) { cursor:pointer; }
+.difficulty-option:not(:disabled,:has(input:disabled)):hover { border-color:var(--accent); }
+.difficulty-choice { display:flex; align-items:center; gap:.35rem; }
 .difficulty-option input { margin:0; width:.95rem; height:.95rem; accent-color:var(--accent); }
 .difficulty-option:has(input:focus-visible) { outline:2px solid var(--accent-light); outline-offset:1px; }
-.difficulty-option p { margin:0; color:var(--muted); }
+.difficulty-description { color:var(--muted); }
 .adventure-viewport > .result .title-copy { padding-block:1rem; }
 @media (max-height:520px) {
   .title-screen .title-copy { padding-block:.5rem; }

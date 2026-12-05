@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v361', tags:['ux','visual'], notes:[
+    'Setup hero tabs show difficulty, and the whole difficulty option can be selected.',
+    'Starter Deck cards grow to use available space.'
+  ]},
   {version:'Beta v360', tags:['ux'], notes:[
     'Offline parties sync difficulty modifiers by default. Turn off Sync hero difficulty during setup to choose modifiers per hero.'
   ]},
