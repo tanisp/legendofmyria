@@ -165,12 +165,53 @@ test('personal damage includes independently credited Poison and Bleed and older
   assert.deepEqual(tracked.party.map(hero=>hero.tokenDamage),[{poison:2},{bleed:2}]);
   assert.deepEqual(tracked.party.map(hero=>hero.tokenImpactByType),[{poison:{dotdealt:2}},{bleed:{dotdealt:2}}]);
   assert.equal(tracked.party[0].appliedTokenPeaks.poison,2);
+  assert.equal(tracked.cards.find(card=>card.id==='CW13').damage,2);
+  assert.equal(tracked.cards.find(card=>card.id==='CW13').dotDamage,2);
+  assert.equal(tracked.cards.find(card=>card.id==='TCa2').damage,3);
+  assert.equal(tracked.cards.find(card=>card.id==='TCa2').dotDamage,2);
   assert.equal(heroPerformance(recap,1).dps,.5);
   assert.match(runDetail(recap,{escape:String,preview:art=>art.name},1),/Tidecaller · Personal stats/);
   assert.doesNotMatch(runDetail(recap,{escape:String,preview:art=>art.name},1),/Plague Wind/);
+  // Older records only stored the attack portion on the card itself.
   delete tracked.party[1].damageDealt;
+  delete tracked.cardImpactTracking;
+  tracked.cards.find(card=>card.id==='TCa2').damage=1;
+  delete tracked.cards.find(card=>card.id==='TCa2').dotDamage;
   assert.equal(heroPerformance(recap,1).damage,1);
   assert.match(runDetail(recap,{escape:String,preview:art=>art.name},1),/Older fights/);
+});
+
+test('cards receive the HP prevented by their own Weak, Block and Tough tokens',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],17),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'theheartofcorruption',location:'ZL01'},{allowDebug:true});
+  const [heart]=run.combat.enemies;
+  heart.tokens={keen:5};
+  heart.intentions=[run.party[0].rank];
+  const hero=run.combat.heroes[0];
+  hero.tokens={};
+  hero.infiniteEnergy=true;
+  hero.hand=['TC02','RV06','defend'].map(id=>({id,key:run.nextKey++}));
+  for (const entry of hero.hand.slice()) {
+    const target=entry.id==='TC02'?heart.id:combatTargets(run,0,describeCard(entry),entry.id)[0];
+    run=dispatch(run,{type:'play',hero:0,key:entry.key,target});
+  }
+  run=dispatch(run,{type:'end'});
+  const recap=summarizeRun(run,'offline','abandoned');
+  const fight=recap.detail.fights[0];
+  assert.equal(fight.party[0].damage,0);
+  assert.deepEqual(fight.party[0].prevented,{weak:4,block:2,tough:1});
+  assert.deepEqual(Object.fromEntries(fight.cards.filter(card=>card.hpSaved).map(card=>[card.id,card.hpSaved])),
+    {TC02:4,RV06:2,defend:1});
+  assert.equal(validOfflineRecap(recap),true);
+  for (const seat of [null,0]) {
+    const view=runDetail(recap,{escape:String,preview:art=>art.name},seat);
+    assert.match(view,/Poison and Bleed HP/);
+    assert.match(view,/HP saved/);
+    assert.match(view,/Defend<\/span><\/th>\s*(<td>[^<]*<\/td>){6}<td>1<\/td>/);
+  }
+  const overall=statsView({runs:[recap],tab:'cards',filter:{sample:'all',abandoned:'include'},
+    button:label=>label,escape:String,preview:art=>art.name});
+  assert.match(overall,/1 of 1 fights have per-card token damage and HP saved recorded/);
 });
 
 test('attack bonuses split from attack damage, and healing reports uses and actual HP restored',()=>{

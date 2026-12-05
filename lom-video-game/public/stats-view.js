@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v23.47';
 import { formatGameVersion } from './patch-notes.js?v=v342';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v23.7';
+import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v355';
 import { isRunDevice, runDevices } from './run-history.js?v=v23.78';
 
 export const statsTabs = {runs:'Runs',phases:'Phase Time',cards:'Cards',fights:'Fights',enemies:'Enemies',locations:'Locations',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
@@ -200,11 +200,13 @@ function aggregates(runs) {
       for (const use of fight.cards) {
         const entry=row('cards',use.id);
         for (const field of ['played','replayed','activated','energy','damage','kills']) add(entry,field,use[field]??0);
+        addCardImpact(entry,use,fight);
         ownedCards.add(use.id);
       }
       for (const use of fight.relics) {
         const entry=row('relics',use.id);
         for (const field of ['dealt','triggered','activated','lost','damage','kills']) add(entry,field,use[field]??0);
+        addCardImpact(entry,use,fight);
         if (use.triggered||use.activated||use.lost) usedRelics.add(use.id);
         ownedRelics.add(use.id);
       }
@@ -249,15 +251,20 @@ const cardFlowColumns=[
   {key:'leftInHand',label:'In hand at cleanup',get:row=>row.flowFights?row.leftInHand:null,format:number},
   {key:'flowFights',label:'Fights tracked',get:row=>row.flowFights??0,format:number}
 ];
+const cardImpactColumns=[['dotDamage','Poison and Bleed HP'],['hpSaved','HP saved']].map(([key,label])=>({
+  key,label,get:row=>row[key]??(row.cardImpactTracked?0:null),format:number
+}));
 const tables = {
   cards:[field('offered','Offered'),field('picked','Picked'),field('passed','Passed'),rate('pickRate','Pick rate','picked','offered'),
-    ...cardFlowColumns,field('replayed','Replayed'),field('activated','Activated'),field('damage','HP dealt'),field('kills','Kills'),field('runs','Runs owned'),wins('Win rate owned')],
+    ...cardFlowColumns,field('replayed','Replayed'),field('activated','Activated'),field('damage','HP dealt'),...cardImpactColumns,
+    field('kills','Kills'),field('runs','Runs owned'),wins('Win rate owned')],
   paths:[field('offered','Available'),field('picked','Chosen'),rate('pickRate','Choice rate','picked','offered')],
   fights:fightColumns,locations:[...locationColumns,...fightColumns.slice(1)],matchups:fightColumns,
   enemies:enemyColumns,
   virtues:[field('offered','Offered'),field('picked','Picked'),field('passed','Passed'),rate('pickRate','Pick rate','picked','offered'),
     field('bonus','Region resolves'),field('resolved','Resolved'),field('used','Applied'),field('runs','Runs applied'),wins('Win rate applied')],
-  relics:[field('dealt','Dealt'),field('triggered','On-deal effects'),field('activated','Activated'),field('lost','Lost for effect'),field('damage','HP dealt'),field('kills','Kills'),
+  relics:[field('dealt','Dealt'),field('triggered','On-deal effects'),field('activated','Activated'),field('lost','Lost for effect'),
+    field('damage','HP dealt'),...cardImpactColumns,field('kills','Kills'),
     field('runs','Runs owned'),wins('Win rate owned'),field('usedRuns','Runs used'),rate('usedWinRate','Win rate used','usedWins','usedDecided')],
   heroes:[field('runs','Runs'),field('wins','Wins'),wins('Run win rate')],
   difficulty:[field('runs','Runs'),field('wins','Wins'),wins('Run win rate')],
@@ -347,7 +354,15 @@ function addCardFlow(rows,fight,seat=null) {
     row.flowFights=(row.flowFights??0)+1;
     row.drawn=(row.drawn??0)+total(entries,'drawn');
     row.leftInHand=(row.leftInHand??0)+total(entries,'leftInHand');
+    if (fight.cardImpactTracking) row.cardImpactTracked=true;
     rows.set(id,row);
+  }
+}
+
+function addCardImpact(row,use,fight) {
+  if (fight.cardImpactTracking) row.cardImpactTracked=true;
+  for (const {key} of cardImpactColumns) {
+    if (use[key]!==undefined) row[key]=(row[key]??0)+use[key];
   }
 }
 
@@ -377,11 +392,12 @@ function runCardUsage(run,fights,options,seat=null) {
       const row=add(use.id);
       row.played=(row.played??0)+(use.played??0);
       row.damage=(row.damage??0)+(use.damage??0);
+      addCardImpact(row,use,fight);
     }
   }
   const played={...cardFlowColumns[1],get:row=>row.played??(row.flowFights?0:null)};
-  const columns=[cardFlowColumns[0],played,...cardFlowColumns.slice(2),field('damage','Recorded HP dealt')];
-  return coverage(fights,'cardFlow','draws and cards left in hand')+
+  const columns=[cardFlowColumns[0],played,...cardFlowColumns.slice(2),field('damage','Recorded HP dealt'),...cardImpactColumns];
+  return coverage(fights,'cardFlow','draws and cards left in hand')+cardImpactCoverage(fights)+
     '<p class="stats-note">A card counts as left in hand when cleanup discards it from hand. Plays include cards put into hand by other effects.</p>'+
     table('cards',rows,options,columns);
 }
@@ -390,6 +406,8 @@ const coverage=(rows,key,label)=>{
   const count=rows.filter(row=>typeof key==='function'?key(row):Boolean(row[key])).length;
   return `<p class="stats-note">${count} of ${rows.length} fights have ${label} recorded.</p>`;
 };
+const cardImpactCoverage=fights=>coverage(fights,'cardImpactTracking','per-card token damage and HP saved')+
+  '<p class="stats-note">HP dealt includes Poison and Bleed. HP saved counts incoming attack damage prevented by the card’s tokens.</p>';
 
 function topDamageSources(fights,escape,seat=null) {
   const sources=new Map();
@@ -487,10 +505,11 @@ function heroRunDetail(run,seat,options) {
       const entry=usage.get(key)??{type,id:used.id,plays:0,damage:0};
       entry.plays+=(type==='cards'?used.played:used.activated)??0;
       entry.damage+=used.damage??0;
+      addCardImpact(entry,used,row.fight);
       usage.set(key,entry);
     }
   }
-  const uses=[...usage.values()].filter(entry=>entry.plays||entry.damage).sort((a,b)=>b.damage-a.damage||b.plays-a.plays);
+  const uses=[...usage.values()].filter(entry=>entry.plays||entry.damage||entry.hpSaved).sort((a,b)=>b.damage-a.damage||b.plays-a.plays);
   const biggest=biggestHit(fights.map(({fight,member})=>member.biggestHit??
     (fight.biggestHit?.source.seat===seat?fight.biggestHit:null)));
   return `
@@ -525,11 +544,11 @@ function heroRunDetail(run,seat,options) {
     ${section('Tokens',tokenStats(combatStats,options,true))}
     ${section('Virtues performed',virtueTotals(virtues))}
     ${section('Relics',uses.length?`<div class="stats-table-wrap"><table class="stats-table">
-      <thead><tr><th scope="col">Card</th><th scope="col">Plays or activations</th><th scope="col">Damage recorded</th></tr></thead>
-      <tbody>${uses.map(({type,id,plays,damage})=>{
-        const art=artFor(type,id);
+      <thead><tr><th scope="col">Card</th><th scope="col">Plays or activations</th><th scope="col">HP dealt</th>${cardImpactColumns.map(column=>`<th scope="col">${column.label}</th>`).join('')}</tr></thead>
+      <tbody>${uses.map(row=>{
+        const art=artFor(row.type,row.id);
         return `<tr><th scope="row"><span class="stats-entity">${art.image?preview(art,'stats-thumb'):''}${escape(art.name)}</span></th>
-          <td>${number(plays)}</td><td>${number(damage)}</td></tr>`;
+          <td>${number(row.plays)}</td><td>${number(row.damage)}</td>${cardImpactColumns.map(column=>`<td>${column.format(column.get(row))}</td>`).join('')}</tr>`;
       }).join('')}</tbody>
     </table></div>`:'<p>No Relics activated.</p>')}
     ${section('Deck changes',recapMetrics([
@@ -812,7 +831,8 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
     const data=aggregates(matching);
     const types=tab==='fights'?['fights','locations','matchups','paths','campfires']:tab==='heroes'?['heroes','difficulty']:[tab];
     body=types.map(type=>section(({fights:'Encounters',locations:'Locations',matchups:'Encounter and Location',paths:'Paths available and chosen',heroes:'Heroes',
-      difficulty:'Difficulty combinations',campfires:'Campfire timing'})[type]??statsTabs[type],table(type,data[type],options))).join('');
+      difficulty:'Difficulty combinations',campfires:'Campfire timing'})[type]??statsTabs[type],
+      (type==='cards'||type==='relics'?cardImpactCoverage(fights):'')+table(type,data[type],options))).join('');
   }
   return `<main class="stats-screen">
     <div>${button('← Back','menu',{css:'quiet',label:'Back to main menu'})}</div>

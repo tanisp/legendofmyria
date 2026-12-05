@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v355', tags:['stats'], notes:[
+    'Card stats credit Poison and Bleed damage and show how much incoming attack damage each card prevented.'
+  ]},
   {version:'Beta v354', tags:['bugfix','visual'], notes:[
     'A queued enemy flip leaves intention cards visible until their attacks.',
     'Bosses accelerate into their landing and shake the battlefield and other characters.'

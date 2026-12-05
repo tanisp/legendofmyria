@@ -1,7 +1,7 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v23.82';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
-import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v23.80';
+import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v355';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -339,7 +339,7 @@ export function createEffects(api) {
       ?chooseTarget(label,choices,source):prompt(label,choices,source);
     const gain=(who,token,amount)=>{
       const recipient = battle.heroes[who];
-      addToken(state,recipient,token,amount);
+      addToken(state,recipient,token,amount,false,source);
       const unseen=token==='stealth'&&amount&&recipient.played.find(entry=>entry.id==='SH02');
       if (unseen) {
         pulseCard(state,who,unseen);
@@ -802,7 +802,7 @@ export function createEffects(api) {
           const predator=result.damage&&actor.played.find(entry=>entry.id==='TC03');
           if(predator) {
             pulseCard(state,context.hero,predator);
-            applyToken(foe,'bleed',1);
+            addToken(state,foe,'bleed',1,true,{type:'cards',id:predator.id,seat:context.hero});
           }
           if(specification.focusPerDamage&&!specification.focusOnce&&result.damage) gain(context.hero,'focus',Math.floor(result.damage/specification.focusPerDamage));
           const pushCount=(specification.push??0)+(specification.paid?(specification.bonusPush??0):0);

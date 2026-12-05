@@ -103,7 +103,7 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    cardFlow:true, supportTracking:true, areaHitTracking:true,
+    cardFlow:true, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
@@ -222,7 +222,7 @@ export function recordActionValue(state,name,value,seat,count=1) {
   }
 }
 
-export function recordTokenImpact(state,target,token,value,prevented=false,performer,origin='attack') {
+export function recordTokenImpact(state,target,token,value,prevented=false,performer,origin='attack',sources=[]) {
   const current=fight(state);
   if (!current||!(value>0)) return;
   const recipient=state.party.indexOf(target);
@@ -231,6 +231,15 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
   const row=(current.tokenDamage??={})[token]??={};
   row[key]=(row[key]??0)+value;
   if (prevented&&hero&&current.supportTracking) addCount(current.party[recipient],'prevented',token,value);
+  if (prevented&&hero) {
+    let remaining=value;
+    for (const source of sources) {
+      if (!remaining) break;
+      const saved=token==='tough'?Math.min(1,remaining):remaining;
+      if (['cards','relics'].includes(source?.type)) recordUse(state,source.type,source.id,source.seat,'hpSaved',saved);
+      remaining-=saved;
+    }
+  }
   const heroStats=current.party[performer];
   if (key==='dealt') addCount(heroStats,'tokenDamage',token,value);
   if (!prevented) {
@@ -328,6 +337,7 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
   }
   if (seat===-1&&['cards','relics'].includes(source?.type)) {
     recordUse(state,source.type,source.id,source.seat,'damage',amount);
+    if (token) recordUse(state,source.type,source.id,source.seat,'dotDamage',amount);
     if (defeated&&target.kind) recordUse(state,source.type,source.id,source.seat,'kills');
   }
 }

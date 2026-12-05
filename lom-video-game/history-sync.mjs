@@ -21,7 +21,8 @@ const namedTotals = value => object(value) && Object.entries(value).every(([key,
 const cardRef = value => object(value) && ['card','energy','heroic'].includes(value.type) && identifier(value.id);
 const deck = value => object(value) && fields(value,['cards','energy','heroic'],ids);
 const use = value => object(value) && identifier(value.id) &&
-  fields(value,['seat','played','replayed','activated','energy','drawn','leftInHand','damage','kills','dealt','triggered','lost'],number);
+  fields(value,['seat','played','replayed','activated','energy','drawn','leftInHand','damage','kills','dealt','triggered','lost'],number) &&
+  fields(value,['dotDamage','hpSaved'],amount=>number(amount)&&amount>=0);
 const source = value => use(value) && identifier(value.type);
 const hit = value => object(value) && number(value.amount) && source(value.source) && identifier(value.target) &&
   fields(value,['totalDamage','enemiesHit','locationsHit'],number) &&
@@ -39,7 +40,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&opponent(row)) &&
   fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType','tokenPeaks','appliedTokenPeaks'],counts) &&
   fields(value,['tokenDamage','tokenImpactByType','actionTotals'],namedTotals) && optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
-  ['cardFlow','supportTracking','areaHitTracking'].every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
+  ['cardFlow','supportTracking','areaHitTracking','cardImpactTracking'].every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
   optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)) &&
   (value.alternatives===undefined||list(value.alternatives,node=>object(node)&&
     fields(node,['encounter','location'],identifier)));
