@@ -1195,8 +1195,9 @@ test('rounds resolve, rank changes use Move, and saves replay identically', () =
 
 test('campfire restores the whole party and can be used once', () => {
   const state = draft(createRun(duo, 242));
+  assert.throws(() => dispatch(state, { type: 'campfire' }), /all heroes are at full HP/i);
+  assert.equal(state.campfire,false);
   state.party[0].hp = 3;
-  state.party[1].hp = 8;
   const rested = dispatch(state, { type: 'campfire' });
   assert.deepEqual(rested.party.map(hero => hero.hp), [10, 10]);
   assert.throws(() => dispatch(rested, { type: 'campfire' }), /unavailable/);
@@ -1225,7 +1226,10 @@ test('the Zenith uses a saved campfire before combat and applies each hero’s d
   assert.equal(withoutRest.stats.detail.campfires.length,1);
 
   state.party.forEach(hero=>{hero.hp=10;});
-  assert.equal(travel(state).campfire,true);
+  const fullParty=travel(state);
+  assert.equal(fullParty.campfire,false);
+  assert.equal(fullParty.combat.campfireHealing,undefined);
+  assert.equal(fullParty.stats.detail.campfires.length,0);
 });
 
 test('actual Twins have two slots each, printed HP and the Planning Tent Tactical effect', () => {

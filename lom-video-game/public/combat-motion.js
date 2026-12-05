@@ -2415,7 +2415,7 @@ export function playRewardDeal(board,path,delay=0) {
   return playCombatMotion(events,captureCombatAnchors(events),positions,path,delay,undefined,undefined,undefined,undefined,{rewardDeal:true});
 }
 
-export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRest,origin}={}) {
+export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRest,origin,restAvailable}={}) {
   const interactive=Boolean(onRest);
   const flightTime=420, revealTime=220, restTime=1500;
   const veil=document.createElement(interactive?'dialog':'div');
@@ -2428,11 +2428,11 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
     <div class="campfire-setting">
       <div class="campfire-hero-tabs party-pills"></div>
       <div class="campfire-action-area">
-        <p class="campfire-status" role="status"></p>
         <div class="campfire-options" hidden>
           <button type="button" class="btn primary">Rest</button>
           <button type="button" class="btn">Not Yet</button>
         </div>
+        <p class="campfire-status" role="status"></p>
       </div>
     </div>
     <div class="campfire-emblem"><img class="campfire-rest-token" alt="">
@@ -2496,8 +2496,10 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
     element.style.opacity=to;
   }
   async function pick() {
+    rest.disabled=!restAvailable();
+    if (rest.disabled) status.textContent='All heroes are at full HP.';
     options.hidden=false;
-    rest.focus({preventScroll:true});
+    (rest.disabled?notYet:rest).focus({preventScroll:true});
     const picked=await new Promise(resolve=>{ choose=resolve; });
     choose=null;
     options.hidden=true;
@@ -2514,7 +2516,7 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
     }
     if (event.key==='Tab') {
       event.preventDefault();
-      if (choose) (document.activeElement===rest?notYet:rest).focus({preventScroll:true});
+      if (choose) (rest.disabled||document.activeElement===rest?notYet:rest).focus({preventScroll:true});
     }
   });
   async function showHealing(changes) {
@@ -2553,7 +2555,7 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
       !reduced&&animateMotion(emblem,[campfirePose(),centered],{duration:flightTime,easing:'ease-out'}).finished]);
     await fade(setting,0,1,revealTime);
     if (interactive) {
-      while (await pick()) {
+      while (!canceled&&await pick()) {
         try {
           const changes=await onRest();
           if (canceled) return;
@@ -2575,7 +2577,7 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
     if (!interactive||!veil.open) return;
     veil.close();
     veil.showModal();
-    (choose?rest:veil).focus({preventScroll:true});
+    (choose?(rest.disabled?notYet:rest):veil).focus({preventScroll:true});
   }
   const scene={interactive,refreshAnchor,raiseAboveMap,cancel,duration:2*(flightTime+revealTime)+restTime,
     finished:Promise.resolve().then(visit).catch(problem=>{if (!canceled) throw problem;}).finally(cleanup)};

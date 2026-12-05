@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v366';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v367';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v366';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v367';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v357';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, saveVersion } from './engine.js?v=v362';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v367';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -2305,6 +2305,7 @@ function openMapPreview(control,{travel=false,hover=false}={}) {
   const anchor=control.getBoundingClientRect();
   const inset=8,gap=10,buttonWidth=76;
   const isHex=control.dataset.mapPreview==='hex';
+  const isCampfire=control.dataset.mapPreview==='campfire';
   const screenWidth=document.documentElement.clientWidth,screenHeight=document.documentElement.clientHeight;
   const reserve=travel?gap+buttonWidth:0;
   const scaleLimit=Math.min((screenWidth-2*inset-reserve)/anchor.width,(screenHeight*.48)/anchor.height);
@@ -2316,7 +2317,7 @@ function openMapPreview(control,{travel=false,hover=false}={}) {
   const minLeft=inset+(confirmation==='left'?reserve:0);
   const maxLeft=screenWidth-inset-width-(confirmation==='right'?reserve:0);
   const left=Math.max(minLeft,Math.min(center-width/2,maxLeft));
-  const top=Math.max(inset,Math.min(middle-height/2,screenHeight-inset-height));
+  let top=Math.max(inset,Math.min(middle-height/2,screenHeight-inset-height));
   const preview=document.createElement('div');
   preview.className='map-hover-preview map-hover-'+control.dataset.mapPreview;
   preview.popover='manual';
@@ -2354,7 +2355,11 @@ function openMapPreview(control,{travel=false,hover=false}={}) {
     art.firstElementChild.removeAttribute('data-map-preview');
     art.firstElementChild.removeAttribute('tabindex');
     art.firstElementChild.removeAttribute('style');
-    if (control.dataset.mapPreview==='campfire'&&settings.previewHelp) {
+    if (isCampfire) {
+      art.append(control.querySelector('.campfire-label').cloneNode(true));
+      Object.assign(art.style,{width:anchor.width+'px',height:anchor.height+'px',transform:`scale(${scale})`});
+    }
+    if (isCampfire&&settings.previewHelp) {
       const help=hoverHelpMarkup({below:[{title:'Campfire',rule:campfireHelp,art:[{symbol:'$',color:'#72cc70'}]}]});
       preview.insertAdjacentHTML('beforeend',help);
     }
@@ -2376,13 +2381,19 @@ function openMapPreview(control,{travel=false,hover=false}={}) {
   mapPreviewControl=control;
   preview.showPopover();
   fitLineup?.();
+  const label=art.querySelector('.campfire-label');
+  const labelSpace=label?Math.max(0,label.getBoundingClientRect().bottom-top-height):0;
+  if (labelSpace) {
+    top=Math.max(inset,Math.min(top,screenHeight-inset-height-labelSpace));
+    preview.style.top=top+'px';
+  }
   if (help) {
     const box=help.offsetHeight;
-    help.style.top=(top+height+gap+box<=innerHeight-inset?height+gap:-box-gap)+'px';
+    help.style.top=(top+height+labelSpace+gap+box<=innerHeight-inset?height+labelSpace+gap:-box-gap)+'px';
   }
   if (settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const x=center-left-width/2,y=anchor.top+anchor.height/2-top-height/2;
-    animateMotion(art,[{transform:`translate(${x}px,${y}px) scale(${1/scale})`},{transform:'none'}],
+    animateMotion(art,[{transform:`translate(${x}px,${y}px) scale(${isCampfire?1:1/scale})`},{transform:isCampfire?art.style.transform:'none'}],
       {duration:160,easing:'ease-out'});
     for (const detail of preview.querySelectorAll('.map-hover-lineup,.map-hover-virtue,.hover-card-help')) {
       animateMotion(detail,[{opacity:0},{opacity:1}],{duration:150,delay:150,fill:'backwards'});
@@ -7175,6 +7186,7 @@ root.addEventListener('click', event => {
       if (activeCampfireUse||control.getAttribute('aria-disabled')==='true') return;
       return startCampfireUse(state.party.map(({hp})=>({before:hp,after:hp})),{
         origin:control,reduced:!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches,
+        restAvailable:()=>campfireNeedsHealing(state),
         onRest:async()=>{
           const party=state.party;
           await apply({type:'campfire'});

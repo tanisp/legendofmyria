@@ -421,6 +421,8 @@ function jumpToEncounter(state,id,location) {
   enterCombat(state,node);
 }
 
+export const campfireNeedsHealing = state => state.party.some(hero=>hero.hp<heroHP);
+
 function restAtCampfire(state,beforeZenith=false) {
   state.campfire=true;
   const before=state.party.map(hero=>hero.hp);
@@ -435,7 +437,7 @@ function restAtCampfire(state,beforeZenith=false) {
 
 function enterCombat(state,node,alternatives) {
   const encounter=encounters[node.encounter], location=locations[node.location];
-  const campfireHealing=encounter.final&&!state.campfire?restAtCampfire(state,true):null;
+  const campfireHealing=encounter.final&&!state.campfire&&campfireNeedsHealing(state)?restAtCampfire(state,true):null;
   delete state.lastCombatMotion;
   if (state.combat) closeFightStats(state,'interrupted');
   state.depth=node.depth;state.node=node;state.phase='combat';
@@ -2354,6 +2356,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     });
   } else if (command.type === 'campfire') {
     require(['rewards', 'map', 'formation'].includes(phase) && !state.campfire, 'The campfire is unavailable.');
+    require(campfireNeedsHealing(state), 'All heroes are at full HP.');
     restAtCampfire(state);
   } else if (phase === 'rewards') {
     const reward = state.reward;
