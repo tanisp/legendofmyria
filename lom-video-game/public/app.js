@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v23.43';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v367';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v368';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v367';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v368';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -3435,7 +3435,7 @@ function deckSections(loadout,prefix,liveEnergy,task,choices) {
   return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span>
-          ${prefix==='rewards'&&id==='ability'?abilityTypeCounts(loadout.deck,selectedType):''}</h4>
+          ${['rewards','campfire'].includes(prefix)&&id==='ability'?abilityTypeCounts(loadout.deck,selectedType):''}</h4>
         <div class="run-deck-cards"${prefix==='rewards'&&id==='ability'?' id="rewards-ability-cards"':''}>${faces.map(([item,key,upgrade,following,type])=>{
           const rewardCard=prefix==='rewards'?key:undefined;
           const typeStyle=id==='ability'&&selectedType&&selectedType!==type?'reward-type-muted':'';
@@ -3873,7 +3873,15 @@ function startCampfireUse(healing,options) {
   root.inert=true;
   const modal=root.querySelector('dialog[open]');
   if (modal) modal.inert=true;
-  const scene=playCampfireRest(root,gamePath('/assets/campfire'),healing,0,options);
+  const scene=playCampfireRest(root,gamePath('/assets/campfire'),healing,0,{
+    ...options,
+    deckMarkup:options.onRest?index=>{
+      const hero=state.party[index];
+      const loadout=(inRoom()?online.room.teammateViews?.[index]:null)??hero;
+      return `<h2>${escape(heroes[hero.id].name)}</h2>${deckSections(loadout,'campfire')}`;
+    }:undefined,
+    inspectCard:card=>showCardPreview(card,card.querySelector('img').getAttribute('src'))
+  });
   scene.phase=state.phase;
   activeCampfireUse=scene;
   const finish=()=>{
@@ -3890,7 +3898,10 @@ function startCampfireUse(healing,options) {
 
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
-  if (activeCampfireUse&&(screen!=='run'||state.phase!==activeCampfireUse.phase)) activeCampfireUse.cancel();
+  if (activeCampfireUse&&(screen!=='run'||state.phase!==activeCampfireUse.phase)) {
+    if (cardSpotlight.closest('.motion-campfire-rest')) dismissCardPreview({immediate:true});
+    activeCampfireUse.cancel();
+  }
   if (screen!=='run'||state?.phase!=='rewards'||!state.reward?.locked) rewardTypeFilters.clear();
   spentReflow?.();
   const previousHover=cardHoverPreview&&{
@@ -7593,7 +7604,8 @@ root.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('keydown',event=>{
-  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || phaseBlackout || activeRewardMotion || activeCampfireUse || menuNavigation || openingMenu) return;
+  if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || phaseBlackout || activeRewardMotion ||
+      activeCampfireUse&&!cardSpotlightOpen() || menuNavigation || openingMenu) return;
   if (event.key==='Escape'&&mobileRewards.matches&&mapPreview) {
     closeMapPreview();
     event.preventDefault();

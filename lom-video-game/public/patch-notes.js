@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v368', tags:['ux','visual'], notes:[
+    'Campfire hero tabs show larger portraits and open both hero decks on hover or tap.'
+  ]},
   {version:'Beta v367', tags:['visual','ux'], notes:[
     'The Campfire is saved for when at least one hero needs healing.',
     'The framed Campfire label grows with the icon.'

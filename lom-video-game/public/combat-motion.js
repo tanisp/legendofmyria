@@ -2415,7 +2415,7 @@ export function playRewardDeal(board,path,delay=0) {
   return playCombatMotion(events,captureCombatAnchors(events),positions,path,delay,undefined,undefined,undefined,undefined,{rewardDeal:true});
 }
 
-export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRest,origin,restAvailable}={}) {
+export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRest,origin,restAvailable,deckMarkup,inspectCard}={}) {
   const interactive=Boolean(onRest);
   const flightTime=420, revealTime=220, restTime=1500;
   const veil=document.createElement(interactive?'dialog':'div');
@@ -2426,7 +2426,8 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
   if (interactive) veil.setAttribute('aria-modal','true');
   veil.innerHTML=`<div class="campfire-blackout"></div>
     <div class="campfire-setting">
-      <div class="campfire-hero-tabs party-pills"></div>
+      <div class="campfire-hero-tabs"></div>
+      <section id="campfire-deck-preview" class="run-deck submenu-surface" aria-label="Hero decks" hidden></section>
       <div class="campfire-action-area">
         <div class="campfire-options" hidden>
           <button type="button" class="btn primary">Rest</button>
@@ -2443,19 +2444,29 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
   const flame=veil.querySelector('.campfire-rest-token');
   flame.src=image;
   const tabs=veil.querySelector('.campfire-hero-tabs');
+  const deck=veil.querySelector('#campfire-deck-preview');
   const options=veil.querySelector('.campfire-options');
   const [rest,notYet]=options.querySelectorAll('button');
   const status=veil.querySelector('.campfire-status');
+  tabs.style.setProperty('--party-count',healing.length);
+  tabs.style.setProperty('--party-compact-count',Math.min(3,healing.length));
   const heroes=healing.map(({before},index)=>{
-    const tab=root.querySelector(`.top-party .party-member[data-party-hero="${index}"] .party-pill`)?.cloneNode(true);
+    const member=root.querySelector(`.top-party .party-member[data-party-hero="${index}"]`);
+    const tab=member?.querySelector('.party-pill')?.cloneNode(true);
     const name=tab?.querySelector('strong');
     const health=tab?.querySelector('small');
     if (!name||!health) return null;
     const frame=document.createElement('div');
     frame.className='campfire-hero-tab';
-    frame.style.setProperty('--campfire-hero-color',getComputedStyle(name).color);
-    const pill=document.createElement('div');
-    pill.className='party-pill';
+    frame.style.setProperty('--campfire-hero-color',heroColors[member.dataset.heroId]);
+    const pill=document.createElement(deckMarkup?'button':'div');
+    pill.className=deckMarkup?'btn party-pill':'party-pill';
+    if (deckMarkup) {
+      pill.type='button';
+      pill.dataset.campfireHero=index;
+      pill.setAttribute('aria-controls',deck.id);
+      pill.setAttribute('aria-expanded','false');
+    }
     pill.append(...tab.childNodes);
     health.textContent=before<=0?'Exhausted':`${before} / 10 HP`;
     frame.append(pill);
@@ -2465,6 +2476,69 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
   let anchor=origin;
   let canceled=false;
   let choose;
+  let deckTab,deckPinned,deckTimer;
+  const listeners=new AbortController();
+  function closeDeck(restoreFocus=false) {
+    clearTimeout(deckTimer);
+    if (restoreFocus) deckTab?.focus({preventScroll:true});
+    deckTab?.setAttribute('aria-expanded','false');
+    deckTab=null;
+    deckPinned=false;
+    deck.hidden=true;
+  }
+  function positionDeck() {
+    if (!deckTab) return;
+    const anchor=deckTab.getBoundingClientRect();
+    const top=tabs.getBoundingClientRect().bottom;
+    const left=anchor.left+(anchor.width-deck.offsetWidth)/2;
+    deck.style.left=Math.max(8,Math.min(left,innerWidth-deck.offsetWidth-8))+'px';
+    deck.style.top=top+'px';
+    deck.style.maxHeight=Math.max(0,options.getBoundingClientRect().top-top-8)+'px';
+  }
+  function openDeck(tab,pin=false) {
+    if (!tab||!choose||deckPinned&&!pin) return;
+    clearTimeout(deckTimer);
+    if (tab===deckTab) {
+      if (pin&&deckPinned) closeDeck();
+      else if (pin) deckPinned=true;
+      return;
+    }
+    closeDeck();
+    deckTab=tab;
+    deckPinned=pin;
+    deck.innerHTML=deckMarkup(Number(tab.dataset.campfireHero));
+    deck.hidden=false;
+    deck.scrollTop=0;
+    tab.setAttribute('aria-expanded','true');
+    positionDeck();
+  }
+  if (deckMarkup) {
+    tabs.addEventListener('pointerover',event=>{
+      if (event.pointerType!=='touch') openDeck(event.target.closest('[data-campfire-hero]'));
+    });
+    tabs.addEventListener('focusin',event=>openDeck(event.target.closest('[data-campfire-hero]')));
+    for (const region of [tabs,deck]) {
+      region.addEventListener('pointerenter',()=>clearTimeout(deckTimer));
+      region.addEventListener('pointerleave',()=>{
+        if (!deckPinned) deckTimer=setTimeout(closeDeck,160);
+      });
+    }
+    veil.addEventListener('click',event=>{
+      const tab=event.target.closest('[data-campfire-hero]');
+      if (tab) {
+        openDeck(tab,true);
+        if (event.detail===0&&!deck.hidden) deck.querySelector('button')?.focus({preventScroll:true});
+      } else if (deck.contains(event.target)) {
+        const card=event.target.closest('.art-button');
+        if (card) {
+          clearTimeout(deckTimer);
+          deckPinned=true;
+          inspectCard(card);
+        }
+      } else closeDeck();
+    });
+    window.addEventListener('resize',positionDeck,{signal:listeners.signal});
+  }
   function refreshAnchor() {
     const current=root.querySelector('.map-campfire');
     if (anchor!==current) anchor?.classList.remove('map-campfire-in-flight');
@@ -2481,6 +2555,8 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
     return {transform:`translate(${x}px,${y}px) scale(${mark.width/center.width})`,opacity:1};
   }
   function cleanup() {
+    closeDeck();
+    listeners.abort();
     anchor?.classList.remove('map-campfire-in-flight');
     veil.remove();
     if (campfireRest===scene) campfireRest=null;
@@ -2502,6 +2578,7 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
     (rest.disabled?notYet:rest).focus({preventScroll:true});
     const picked=await new Promise(resolve=>{ choose=resolve; });
     choose=null;
+    closeDeck();
     options.hidden=true;
     if (!canceled) veil.focus({preventScroll:true});
     return picked;
@@ -2510,14 +2587,13 @@ export function playCampfireRest(root,image,healing,delay=0,{reduced=false,onRes
   notYet.addEventListener('click',()=>choose?.(false));
   veil.addEventListener('cancel',event=>event.preventDefault());
   veil.addEventListener('keydown',event=>{
+    if (veil.querySelector('#card-preview:popover-open')) return;
     if (event.key==='Escape'&&choose) {
       event.preventDefault();
-      choose(false);
+      if (deckTab) closeDeck(true);
+      else choose(false);
     }
-    if (event.key==='Tab') {
-      event.preventDefault();
-      if (choose) (rest.disabled||document.activeElement===rest?notYet:rest).focus({preventScroll:true});
-    }
+    if (event.key==='Tab'&&!choose) event.preventDefault();
   });
   async function showHealing(changes) {
     status.textContent='The heroes rest and restore their HP.';
