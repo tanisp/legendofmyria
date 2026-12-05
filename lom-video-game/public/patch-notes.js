@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v350', tags:['ux'], notes:[
+    'Hero tab deck previews show the count of each ability card type.'
+  ]},
   {version:'Beta v349', tags:['ux'], notes:[
     'Flight selects a hero slot directly on the battlefield, including either slot in a split rank.'
   ]},
