@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v404', tags:['stats','ux'], notes:[
+    'Enemy galleries group large enemies first and put stats beside individually fitted card frames on wider screens.'
+  ]},
   {version:'Beta v403', tags:['stats','ux'], notes:[
     'Phase time shows a total for each act and all acts combined.',
     'Enemy galleries use 300-pixel art and show the front face of bosses that flip.'

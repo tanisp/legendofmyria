@@ -304,9 +304,16 @@ function table(type,entries,options,columns=tables[type]) {
       ${button(sortKind===type&&ascending?'Low to high':'High to low','stats-sort',{
         value:type+':'+order.key,css:'quiet',pressed:sortKind===type&&ascending, label:'Reverse sort direction'
       })}</div>`:'';
-    return sort+statsGallery(rows.map(row=>({name:row.name??row.art.name,assets:[row.art],
+    const items=rows.map(row=>({id:row.id,name:row.name??row.art.name,assets:[row.art],
       values:columns.map(column=>[column.label,column.format(column.get(row),row)])
-    })),options,type==='enemies'?'enemy':type==='virtues'?'symbol':'card');
+    }));
+    if (type==='enemies') return sort+[['large','Large enemies'],['small','Small enemies']].map(([size,label])=>{
+      const group=items.filter(({id})=>Boolean(enemies[id]?.large)===(size==='large'));
+      return group.length?`<section class="stats-enemy-group" data-size="${size}">
+        <h3>${label}</h3>${statsGallery(group,options,'enemy')}
+      </section>`:'';
+    }).join('');
+    return sort+statsGallery(items,options,type==='virtues'?'symbol':'card');
   }
   return `<div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Name</th>
     ${columns.map(column=>`<th scope="col"${column===order?` aria-sort="${type===sortKind&&ascending?'ascending':'descending'}"`:''}>
@@ -320,11 +327,12 @@ function table(type,entries,options,columns=tables[type]) {
 }
 
 function statsGallery(items,{escape,preview},size) {
+  const heading=size==='enemy'?'h4':'h3';
   return `<div class="stats-gallery stats-gallery-${size}">${items.map(({name,assets=[],symbol,values})=>
     `<article class="stats-gallery-item">
       ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${size}`)??'').join('')}</div>`:''}
       ${symbol?`<span class="stats-asset stats-asset-symbol stats-action-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`:''}
-      <h3>${escape(name)}</h3>
+      <${heading}>${escape(name)}</${heading}>
       <dl class="stats-gallery-values">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
     </article>`).join('')}</div>`;
 }

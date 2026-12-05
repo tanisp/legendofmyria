@@ -2050,14 +2050,30 @@ html.no-motion .shared-cursor { transition:none; }
   display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--stats-tile-width)),1fr)); gap:.65rem;
 }
 .stats-gallery-card { --stats-tile-width:15rem; }
-.stats-gallery-enemy { --stats-tile-width:30rem; }
+.stats-enemy-group { display:grid; gap:.45rem; min-width:0; }
+.stats-enemy-group[data-size="large"] { --enemy-card-width:calc(var(--stats-enemy-height) * 1425 / 938); }
+.stats-enemy-group[data-size="small"] { --enemy-card-width:calc(var(--stats-enemy-height) * 5 / 7); }
+.stats-gallery-enemy { grid-template-columns:minmax(0,1fr); }
 .stats-gallery-symbol { --stats-tile-width:14rem; }
 .stats-gallery-item {
   display:grid; align-content:start; gap:.45rem; padding:.65rem; min-width:0;
   border:1px solid var(--control-edge); border-radius:7px; background:var(--surface-dark);
 }
-.stats-gallery-item h3 { font-size:1.12rem; }
+.stats-gallery-item :is(h3,h4) { font-size:1.12rem; }
+.stats-gallery-enemy h4 { margin:0; }
 .stats-gallery-art { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
+.stats-gallery-enemy .stats-gallery-item:has(.stats-gallery-art) {
+  grid-template-columns:minmax(0,min(46%,var(--enemy-card-width))) minmax(0,1fr);
+  grid-template-rows:auto 1fr; grid-template-areas:'art name' 'art values'; align-items:start; column-gap:1rem;
+}
+.stats-gallery-enemy .stats-gallery-art { grid-area:art; min-width:0; }
+.stats-gallery-enemy .stats-gallery-item:has(.stats-gallery-art) h4 { grid-area:name; }
+.stats-gallery-enemy .stats-gallery-item:has(.stats-gallery-art) .stats-gallery-values { grid-area:values; }
+@media (max-width:640px) {
+  .stats-gallery-enemy .stats-gallery-item:has(.stats-gallery-art) {
+    grid-template-columns:minmax(0,1fr); grid-template-rows:auto; grid-template-areas:'art' 'name' 'values';
+  }
+}
 .stats-gallery-values { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap:.4rem; margin:0; }
 .stats-gallery-values > div { border-top:1px solid var(--line); padding-top:.3rem; }
 .stats-gallery-values dt { font-size:.875rem; color:var(--muted); }
@@ -2068,8 +2084,8 @@ html.no-motion .shared-cursor { transition:none; }
   width:min(100%,var(--stats-art-width)); height:min(var(--stats-art-height),calc(100vw - 4rem)); min-height:0; padding:0;
 }
 .stats-screen .stats-asset.art-button img { height:100%; width:auto; max-width:100%; object-fit:contain; }
-.stats-screen .stats-asset-enemy.art-button { width:100%; height:auto; }
-.stats-screen .stats-asset-enemy.art-button img { width:100%; height:auto; max-height:var(--stats-enemy-height); }
+.stats-screen .stats-asset-enemy.art-button { width:auto; max-width:100%; height:auto; }
+.stats-screen .stats-asset-enemy.art-button img { width:auto; height:auto; max-height:var(--stats-enemy-height); }
 .stats-screen .stats-card.art-button img { height:min(var(--stats-card-height),calc(100vw - 4rem)); width:auto; max-width:100%; object-fit:contain; }
 .stats-action-glyph {
   display:grid; place-items:center; width:min(100%,var(--stats-symbol-height)); height:var(--stats-symbol-height);

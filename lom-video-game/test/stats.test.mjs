@@ -56,16 +56,19 @@ test('phase time totals use all recorded phases without counting missing acts in
   assert.match(aggregate,/<strong>0m 14s<\/strong><br><small>0m 07s avg/);
 });
 
-test('the enemy gallery shows the boss front even when only its flipped face was recorded',()=>{
+test('the enemy gallery groups large enemies first and shows only the boss front',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'androminusthewarlord'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','defeat');
-  recap.detail.fights[0].enemies={'BG01+':{seen:1,defeated:1}};
+  recap.detail.fights[0].enemies={BG06:{seen:2,defeated:1},'BG01+':{seen:1,defeated:1}};
   recap.detail.fights[0].enemyInstances={};
   const markup=runDetail(recap,{escape:String,preview:(art,css)=>`<img class="${css}" src="${art.image}">`});
-  const images=[...markup.matchAll(/class="stats-asset stats-asset-enemy" src="([^"]+)"/g)];
-  assert.equal(images.length,1);
-  assert.equal(images[0][1],'/assets/face/259');
+  const [large,small]=markup.slice(markup.indexOf('data-size="large"')).split('data-size="small"');
+  assert.match(large,/<h3>Large enemies<\/h3>/);
+  assert.match(small,/<h3>Small enemies<\/h3>/);
+  const art=group=>[...group.matchAll(/class="stats-asset stats-asset-enemy" src="([^"]+)"/g)].map(match=>match[1]);
+  assert.deepEqual(art(large),['/assets/face/259']);
+  assert.deepEqual(art(small),['/assets/face/290']);
 });
 
 test('run summary charts separate damage and account for defense tracking coverage',()=>{
