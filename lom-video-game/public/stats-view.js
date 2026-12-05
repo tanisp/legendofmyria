@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v23.47';
-import { formatGameVersion } from './patch-notes.js?v=v342';
+import { formatGameVersion } from './patch-notes.js?v=v357';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v355';
+import { phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v357';
 import { isRunDevice, runDevices } from './run-history.js?v=v23.78';
 
 export const statsTabs = {runs:'Runs',phases:'Phase Time',cards:'Cards',fights:'Fights',enemies:'Enemies',locations:'Locations',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
@@ -67,6 +67,17 @@ function opponentStats(fights,seat=null) {
         row.defeatsTracked=true;
         row.defeated+=faces.reduce((sum,face)=>sum+(face.defeatedBy?.[seat]??0),0);
       }
+    }
+    const hpLostByEnemy=new Map();
+    for (const instance of Object.values(fight.enemyInstances??{})) {
+      const group=enemyGroup(instance.kind);
+      const hpLost=seat===null?instance.hpLost:instance.bySeat[seat]??0;
+      hpLostByEnemy.set(group,(hpLostByEnemy.get(group)??0)+hpLost);
+    }
+    for (const [group,hpLost] of hpLostByEnemy) {
+      const row=enemy(group);
+      row.enemyHpLost=(row.enemyHpLost??0)+hpLost;
+      row.enemyHpFights=(row.enemyHpFights??0)+1;
     }
     const place=places.get(fight.location)??{id:fight.location,seen:0,directDamage:0,kills:0,damageTaken:0,defeated:0};
     places.set(fight.location,place);
@@ -241,6 +252,10 @@ const fightColumns = [
   average('avgOnline','Avg online elapsed','onlineDuration','onlineTimed',time)
 ];
 const recorded = (key,label) => ({key,label,get:row=>row.defeatsTracked?row[key]:null,format:number});
+const enemyHpColumns=(label,averageLabel)=>[
+  {key:'enemyHpLost',label,get:row=>row.enemyHpLost??null,format:number},
+  average('avgEnemyHpLost',averageLabel,'enemyHpLost','enemyHpFights')
+];
 const enemyColumns=[field('seen','Encountered'),field('defeated','Defeated'),field('damage','HP lost to enemy'),
   average('avgDamage','HP lost per enemy','damage','seen'),field('kills','Exhaustions')];
 const locationColumns=[field('seen','Encountered'),recorded('defeated','Destroyed'),recorded('damageTaken','HP dealt to location'),
@@ -260,7 +275,7 @@ const tables = {
     field('kills','Kills'),field('runs','Runs owned'),wins('Win rate owned')],
   paths:[field('offered','Available'),field('picked','Chosen'),rate('pickRate','Choice rate','picked','offered')],
   fights:fightColumns,locations:[...locationColumns,...fightColumns.slice(1)],matchups:fightColumns,
-  enemies:enemyColumns,
+  enemies:[...enemyColumns,...enemyHpColumns('Enemy HP lost','Avg enemy HP lost per combat')],
   virtues:[field('offered','Offered'),field('picked','Picked'),field('passed','Passed'),rate('pickRate','Pick rate','picked','offered'),
     field('bonus','Region resolves'),field('resolved','Resolved'),field('used','Applied'),field('runs','Runs applied'),wins('Win rate applied')],
   relics:[field('dealt','Dealt'),field('triggered','On-deal effects'),field('activated','Activated'),field('lost','Lost for effect'),
@@ -466,9 +481,31 @@ function virtueTotals(uses) {
 
 function encounterStats(fights,options,seat=null) {
   const opponents=opponentStats(fights,seat);
-  const columns=seat===null?enemyColumns:[enemyColumns[0],recorded('defeated','Defeated by hero'),...enemyColumns.slice(2)];
+  const columns=seat===null?tables.enemies:
+    [enemyColumns[0],recorded('defeated','Defeated by hero'),...enemyColumns.slice(2),
+      ...enemyHpColumns('HP dealt to enemy','Avg HP dealt to enemy per combat')];
   return `${section('Enemies',table('enemies',opponents.enemies,options,columns))}
     ${section('Locations',table('locations',opponents.locations,options,locationColumns))}`;
+}
+
+function enemyHpTable(fight,{escape,preview},seat=null) {
+  const instances=Object.values(fight.enemyInstances??{});
+  if (!instances.length) return '<p class="stats-note">Enemy HP loss is unavailable for this combat.</p>';
+  const names=instances.map(instance=>artFor('enemies',instance.kind));
+  const counts=new Map();
+  const seen=new Map();
+  for (const {name} of names) counts.set(name,(counts.get(name)??0)+1);
+  return `<div class="stats-table-wrap"><table class="stats-table">
+    <thead><tr><th scope="col">Enemy</th><th scope="col">HP lost</th>${seat===null?'':'<th scope="col">HP you dealt</th>'}</tr></thead>
+    <tbody>${instances.map((instance,index)=>{
+      const art=names[index];
+      const ordinal=(seen.get(art.name)??0)+1;
+      seen.set(art.name,ordinal);
+      const name=art.name+(counts.get(art.name)>1?` #${ordinal}`:'');
+      return `<tr><th scope="row"><span class="stats-entity">${art.image?preview(art,'stats-thumb'):''}${escape(name)}</span></th>
+        <td>${number(instance.hpLost)}</td>${seat===null?'':`<td>${number(instance.bySeat[seat]??0)}</td>`}</tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
 }
 
 export function heroPerformance(run,seat) {
@@ -533,6 +570,8 @@ function heroRunDetail(run,seat,options) {
         <td>${number(member.damage)}</td><td>${number(member.healingGiven)}</td><td>${number(member.healed)}</td><td>${number(member.kills)}</td>
         <td>${number(total(fight.sources.filter(source=>source.seat===seat),'kills'))}</td></tr>`).join('')}</tbody>
     </table></div>`:'<p>No recorded fights.</p>')}
+    ${fights.length?section('Enemy HP lost by combat',fights.map(({fight})=>
+      `<h3>${escape(encounterName(fight.encounter))}</h3>${enemyHpTable(fight,options,seat)}`).join('')):''}
     ${topDamageSources(fights.map(({fight})=>fight),escape,seat)}
     ${encounterStats(fights.map(({fight})=>fight),options,seat)}
     ${section('Actions',hitHighlights(fights.map(({fight,member})=>({
@@ -711,6 +750,7 @@ export function runDetail(run, options, seat=null) {
           <td>${number(fight.supportTracking?total(fight.party,'healingGiven'):null)}</td><td>${number(total(fight.party,'healed'))}</td>
           <td>${number(total(Object.values(fight.enemies),'defeated'))}</td><td>${number(total(fight.sources,'kills'))}</td></tr>
         </tbody></table></div>
+        <h4>Enemy HP lost</h4>${enemyHpTable(fight,options)}
       </article>`).join('')}</div>`:'<p>No fights taken.</p>')}
     ${topDamageSources(fights,escape)}
     ${section('Phase time',phaseTimingTable([run]))}

@@ -108,7 +108,7 @@ export function openFightStats(state,alternatives=[]) {
       healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
-    cards:[], relics:[], enemies:{}, sources:[], damageDealt:0, overkillDamage:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
+    cards:[], relics:[], enemies:{}, enemyInstances:{}, sources:[], damageDealt:0, overkillDamage:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
     tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
     locationStats:{damageTaken:0,defeated:0,bySeat:{}}, biggestHit:null, actions:{}, actionTotals:{}
   });
@@ -129,6 +129,11 @@ export function recordEnemy(state,id,field) {
   const enemy=current.enemies[id]??={seen:0,defeated:0,flipped:0};
   enemy[field]=(enemy[field]??0)+1;
   if (field==='flipped') enemy.seen++;
+}
+
+export function recordEnemyInstance(state,enemy) {
+  const instances=fight(state)?.enemyInstances;
+  if (instances) instances[enemy.id]={kind:enemy.kind,hpLost:0,bySeat:{}};
 }
 
 export function recordUse(state,type,id,seat,field,amount=1) {
@@ -296,6 +301,11 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
   if (!current||!amount) return;
   if (token) recordTokenImpact(state,target,token,amount,false,source?.seat,'dot');
   const seat=state.party.indexOf(target);
+  const enemy=current.enemyInstances?.[target.id];
+  if (enemy) {
+    enemy.hpLost+=amount;
+    if (Number.isInteger(source?.seat)) enemy.bySeat[source.seat]=(enemy.bySeat[source.seat]??0)+amount;
+  }
   if (seat!==-1) {
     current.party[seat].damage+=amount;
     const {type,id}=source??{type:'other',id:'Unattributed'};

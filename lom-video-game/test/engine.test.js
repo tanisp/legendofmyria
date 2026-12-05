@@ -1653,6 +1653,10 @@ test('the Heart summons all four Corrupted Heroes in seeded random order immedia
   state=resolveChoices(dispatch(state,{type:'end'}));
   assert.equal(state.combat.enemies[0].kind,'Z18+');
   assert.equal(state.combat.enemies[0].hp,99);
+  const instances=state.stats.detail.fights.at(-1).enemyInstances;
+  assert.deepEqual(instances[heart.id],{kind:'Z18',hpLost:0,bySeat:{}});
+  assert.equal(Object.keys(instances).length,5);
+  assert.ok(state.combat.enemies.slice(1).every(foe=>instances[foe.id]?.hpLost===0));
   const flip = state.visualEvents.find(event=>event.kind==='transform' && event.label.includes('flipped'));
   assert.deepEqual(flip.art.map(card=>card.image),[enemies.Z18.face,enemies['Z18+'].face].map(faceURL));
   const lineup=run=>run.combat.enemies.filter(foe=>foe.kind!=='Z18+').sort((a,b)=>a.slot-b.slot).map(foe=>foe.kind);

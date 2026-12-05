@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v357', tags:['stats'], notes:[
+    'Run recaps track HP lost by each enemy in every combat, including summons and boss flips.'
+  ]},
   {version:'Beta v356', tags:['ux'], notes:[
     'Hero tabs show difficulty, using initials when multiple modifiers are active.'
   ]},

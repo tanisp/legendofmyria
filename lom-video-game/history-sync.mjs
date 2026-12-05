@@ -29,6 +29,8 @@ const hit = value => object(value) && number(value.amount) && source(value.sourc
   optional(value.overkillDamage,amount=>number(amount)&&amount>=0&&amount<=value.amount) &&
   optional(value.totalOverkillDamage,amount=>number(amount)&&amount>=0&&amount<=(value.totalDamage??value.amount));
 const opponent = value => object(value) && fields(value,['seen','defeated','flipped','damageTaken'],number) && optional(value.defeatedBy,counts);
+const enemyInstance = value => object(value) && identifier(value.kind) && number(value.hpLost) && value.hpLost>=0 &&
+  counts(value.bySeat) && Object.values(value.bySeat).every(amount=>amount>=0&&amount<=value.hpLost);
 const fight = value => object(value) && identifier(value.encounter) && identifier(value.location) &&
   ['won','lost','ongoing'].includes(value.result) && number(value.rounds) &&
   fields(value,['depth','durationMs','damageDealt'],number) &&
@@ -38,6 +40,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     fields(hero,['actionTotals','tokenImpactByType'],namedTotals) && optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
   list(value.cards,use) && list(value.relics,use) && list(value.sources,source) &&
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&opponent(row)) &&
+  optional(value.enemyInstances,rows=>object(rows)&&Object.entries(rows).every(([id,row])=>identifier(id)&&enemyInstance(row))) &&
   fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType','tokenPeaks','appliedTokenPeaks'],counts) &&
   fields(value,['tokenDamage','tokenImpactByType','actionTotals'],namedTotals) && optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
   ['cardFlow','supportTracking','areaHitTracking','cardImpactTracking'].every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&

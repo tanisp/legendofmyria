@@ -261,13 +261,23 @@ test('a multi-target hit records its total, target count, token bonus and Locati
   assert.deepEqual(fight.damageByType,{attack:9,true:0,token:9,attackToken:9,dotToken:0});
   assert.equal(fight.party[0].tokenImpactByType.power.attackdealt,9);
   assert.deepEqual(fight.locationStats,{damageTaken:6,defeated:0,bySeat:{0:{damageTaken:6,defeated:0}}});
+  assert.deepEqual(fight.enemyInstances,{
+    [first.id]:{kind:first.kind,hpLost:6,bySeat:{0:6}},
+    [second.id]:{kind:second.kind,hpLost:6,bySeat:{0:6}}
+  });
   for (const seat of [null,0]) {
     const markup=runDetail(recap,{button:label=>label,escape:String,preview:art=>art.name},seat);
     assert.match(markup,/2 enemies and 1 location hit · 18 total damage/);
     assert.match(markup,/Damage per round/);
     assert.match(markup,/Peak after applying/);
     assert.match(markup,/<h2>Locations<\/h2>/);
+    assert.match(markup,/Enemy HP lost/);
+    assert.match(markup,/Even Angrier Twin\+?<\/span><\/th>\s*<td>6<\/td>/);
+    if (seat!==null) assert.match(markup,/HP you dealt/);
   }
+  delete fight.enemyInstances;
+  assert.equal(validOfflineRecap(recap),true);
+  assert.match(runDetail(recap,{escape:String,preview:art=>art.name}),/Enemy HP loss is unavailable for this combat/);
 });
 
 test('Biggest Hit ranks by full damage and reports overkill for both the target and the volley',()=>{

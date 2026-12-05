@@ -1,6 +1,6 @@
 import { enemies } from './content.js?v=v23.9';
 import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v23.19';
-import { recordEnemy } from './run-stats.js?v=v23.7';
+import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v357';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const corruptedHeroes = ['Z06','Z08','Z09','Z14'];
@@ -34,6 +34,7 @@ export function createEnemyRules(api) {
     recordEnemy(state,kind,'seen');
     const definition = enemies[kind];
     const actor = {id:'enemy-'+state.nextKey++,kind,slot,max:hp,hp,tokens:{},intentions:[],dead:false};
+    recordEnemyInstance(state,actor);
     if (summoned) combatMotion(state,'summon',null,'target:'+actor.id,[{...enemyArt(kind),slot,actor:structuredClone(actor)}]);
     for (const token of definition.innate) addToken(state,actor,token,1);
     return actor;
