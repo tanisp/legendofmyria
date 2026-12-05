@@ -4,7 +4,7 @@ import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { filterRuns, heroPerformance, runDetail, statsView } from '../public/stats-view.js';
-import { phaseTimeRows, recordEnemy, recordToken, recordTokenImpact } from '../public/run-stats.js';
+import { phaseTimeRows, recordConsumed, recordEnemy, recordToken, recordTokenImpact } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
 
 test('the second encounter keeps its plus label in run history and both recap views',()=>{
@@ -228,31 +228,88 @@ test('Vilkatrax records damage to heroes and enemies separately with their own c
   }
 });
 
-test('token recaps group printed shapes and show only applicable effect stats',()=>{
+test('token recaps keep shape order within each type and show only applicable effect stats',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','defeat');
   const [fight]=recap.detail.fights;
-  Object.assign(fight,{rounds:4,tokenGains:{strength:2,block:1,keen:3,ward:1,move:1,weak:2,focus:2,mana:4},
-    tokensApplied:{weak:1,poison:2,mark:3},tokensConsumed:{focus:1},
+  Object.assign(fight,{rounds:4,heroTokenGains:{strength:2,block:1,keen:3,ward:1,move:1,weak:2,focus:2,mana:4},
+    tokensApplied:{weak:1,poison:2,mark:3},tokensUsed:{focus:1},marksConsumed:{mark:2},tokenBreakpoints:{mana:3},
     tokenDamage:{keen:{dealt:3},poison:{dealt:4},weak:{preventedForHeroes:2},block:{preventedForHeroes:6}},
     tokenImpactByType:{keen:{attackdealt:3},poison:{dotdealt:4}}});
   fight.party[0].wardBlocks={curse:1,blind:2};
   const markup=runDetail(recap,{escape:String,preview:()=>''});
   const tokenMarkup=markup.split('id="recap-tokens"')[1].split('<h2>Virtues performed</h2>')[0];
   const order=[...tokenMarkup.matchAll(/<h[345]>([^<]+)<\/h[345]>/g)].map(match=>match[1]);
-  assert.deepEqual(order,['Positive tokens','Circular','Strength','Block','Diamond','Keen','Ward','Hex','Move',
-    'Negative tokens','Circular','Weak','Diamond','Poison','Hex','Mark','Special tokens','Hex','Focus','Mana']);
-  const stats=name=>tokenMarkup.split(`<h5>${name}</h5>`)[1].split('</article>')[0];
+  assert.deepEqual(order,['Positive tokens','Strength','Block','Keen','Ward','Move',
+    'Negative tokens','Weak','Poison','Mark','Special tokens','Focus','Mana']);
+  const stats=name=>tokenMarkup.split(`<h4>${name}</h4>`)[1].split('</article>')[0];
   assert.match(stats('Keen'),/<dt>Attack token damage dealt<\/dt><dd>3<\/dd>/);
   assert.doesNotMatch(stats('Keen'),/Spent|DoT token damage|Applied to enemies/);
-  assert.match(stats('Poison'),/<dt>DoT token damage dealt<\/dt><dd>4<\/dd>/);
+  assert.match(stats('Poison'),/<dt>DoT token damage dealt<\/dt><dd>4<\/dd>.*<dt>DoT token damage dealt per round<\/dt><dd>1<\/dd>/);
   assert.doesNotMatch(stats('Poison'),/Attack token damage|Gained|Spent/);
   assert.match(stats('Weak'),/<dt>Damage blocked for heroes<\/dt><dd>2<\/dd>/);
   assert.match(stats('Weak'),/<dt>Applied to heroes<\/dt><dd>2<\/dd>/);
   assert.match(stats('Ward'),/<dt>Effects blocked<\/dt><dd>3<\/dd>/);
-  assert.match(stats('Focus'),/<dt>Spent<\/dt><dd>1<\/dd>/);
+  assert.match(stats('Focus'),/<dt>Used<\/dt><dd>1<\/dd>.*<dt>Used per round<\/dt><dd>0.25<\/dd>/);
+  assert.match(stats('Focus'),/<dt>Peak held<\/dt><dd>0<\/dd><\/div><\/dl>/);
+  assert.match(stats('Mana'),/<dt>Breakpoints met<\/dt><dd>3<\/dd>.*<dt>Breakpoints met per round<\/dt><dd>0.75<\/dd>/);
+  assert.match(stats('Mark'),/<dt>Consumed<\/dt><dd>2<\/dd>.*<dt>Consumed per round<\/dt><dd>0.5<\/dd>/);
+  assert.doesNotMatch(stats('Block'),/Damage blocked for enemies/);
   assert.doesNotMatch(stats('Focus'),/damage|Applied/i);
+});
+
+test('token gains exclude enemy sources and Focus and Mana count actual card breakpoints',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
+  for (const id of ['SS12','RV10']) {
+    const actor=run.combat.heroes[0],key=run.nextKey++,card=describeCard({id});
+    Object.assign(actor,{mana:6,focus:5,infiniteEnergy:true,hand:[{id,key}]});
+    run.party[0].rank=card.positions[0];
+    run=dispatch(run,{type:'play',hero:0,key,target:combatTargets(run,0,card,id)[0]});
+  }
+  const [actor]=run.combat.heroes;
+  recordToken(run,actor,'blind',2,false,{type:'enemy',id:'CR01'});
+  recordToken(run,actor,'blind',1,false,{type:'cards',id:'CW06',seat:0});
+  recordConsumed(run,actor,'move',false,undefined,'spent');
+  recordConsumed(run,actor,'power',false,undefined,'spent');
+  const [fight]=run.stats.detail.fights;
+  assert.deepEqual(fight.tokenBreakpoints,{mana:3,focus:2});
+  assert.deepEqual(fight.party[0].tokenBreakpoints,fight.tokenBreakpoints);
+  assert.equal(fight.tokenGains.blind,3);
+  assert.equal(fight.heroTokenGains.blind,1);
+  assert.equal(fight.tokensSpent.move,1);
+  assert.equal(fight.tokensSpent.power,undefined);
+  assert.equal(fight.tokensUsed.power,1);
+});
+
+test('Lethal Venom credits only its bonus as Ability damage and tracks excess DoT separately',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  run.combat.heroes[0].played=[{id:'SH03',key:run.nextKey++}];
+  const [first,second]=run.combat.enemies;
+  const source={type:'cards',id:'SH01',seat:0};
+  Object.assign(first,{hp:10,tokens:{poison:1},poisonOrigins:[source],intentions:[]});
+  Object.assign(second,{hp:1,tokens:{poison:3},poisonOrigins:[source,source,source],intentions:[]});
+  run=dispatch(run,{type:'end',hero:0});
+  const skip=run.combat.prompt.choices.findIndex(choice=>choice[0]==='Skip');
+  run=dispatch(run,{type:'choose-effect',hero:0,option:skip});
+  const recap=summarizeRun(run,'offline','defeat');
+  assert.equal(validOfflineRecap(recap),true);
+  const [fight]=recap.detail.fights;
+  assert.equal(fight.damageDealt,3);
+  assert.equal(fight.damageByType.dotToken,2);
+  assert.equal(fight.damageByType.ability,1);
+  assert.equal(fight.tokenDamage.poison.dealt,2);
+  assert.equal(fight.cards.find(card=>card.id==='SH03').damage,1);
+  assert.equal(fight.dotOverkillDamage,5);
+  assert.equal(fight.overkillDamage,5);
+  assert.equal(fight.party[0].dotOverkillDamage,5);
+  for (const seat of [null,0]) {
+    const markup=runDetail(recap,{escape:String,preview:()=>''},seat);
+    assert.match(markup,/Ability damage<\/dt><dd>1<\/dd>/);
+    assert.match(markup,/DoT overkill<\/dt><dd>5<\/dd>/);
+  }
 });
 
 test('run summary charts separate damage and account for defense tracking coverage',()=>{

@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v387';
+import { createEffects } from './effect-runtime.js?v=v414';
 import { createEnemyRules } from './enemy-rules.js?v=v413';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect } from './run-stats.js?v=v413';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse } from './run-stats.js?v=v414';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -494,7 +494,7 @@ function statusOrigins(actor,name,count) {
   const origins=count?(actor[name+'Origins']??[]).slice(-count):[];
   return [...Array(count-origins.length).fill(null),...origins];
 }
-const trackedTokenOrigins=new Set(['poison','bleed','weak','blind','stealth','block','tough']);
+const trackedTokenOrigins=new Set(['poison','bleed','weak','blind','vulnerable','stealth','block','tough']);
 function trimTokenOrigins(actor,name,count) {
   const key=name+'Origins';
   if (!actor[key]) return;
@@ -521,6 +521,7 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
   if(wardBlocksToken(name)&&actor.tokens.ward) {
     const cancelled=Math.min(amount,actor.tokens.ward);
     recordWardBlock(state,actor,name,cancelled);
+    recordConsumed(state,actor,'ward',false,undefined,'used',cancelled);
     logCardToken(state,actor,'ward',actor.tokens.ward,actor.tokens.ward-cancelled,'spent');
     if (deferred) deferred.ward=actor.tokens.ward;
     actor.tokens.ward-=cancelled;amount-=cancelled;
@@ -546,13 +547,15 @@ function addToken(state,actor,name,amount,applied=false,source,deferred) {
     logCardToken(state,actor,name,before,actor.tokens[name],'gained');
   }
 }
-function take(state,actor,token,consumed=false,performer,deferred) {
+function take(state,actor,token,consumed=false,performer,deferred,usage) {
   if(!actor?.tokens[token])return false;
   if (token==='stealth'&&actor.kind==='MA03+'&&state.combat.enemies.some(shadow=>
     shadow.kind==='MA08'&&live(shadow)&&(shadow.slot+1===actor.slot||actor.slot+2===shadow.slot))) return false;
+  const origin=actor.kind?actor[token+'Origins']?.at(-1):null;
   trimTokenOrigins(actor,token,actor.tokens[token]-1);
   actor.tokens[token]--;
-  recordConsumed(state,actor,token,consumed,performer);
+  recordConsumed(state,actor,token,consumed,performer,usage);
+  if (actor.kind&&!consumed&&Number.isInteger(origin?.seat)) recordTokenUse(state,origin.seat,token);
   if (deferred) deferred[token]??=actor.tokens[token]+1;
   else showTokenChange(state,actor,'spend',token,actor.tokens[token]+1,actor.tokens[token]);
   logCardToken(state,actor,token,actor.tokens[token]+1,actor.tokens[token],consumed?'consumed':'spent');
@@ -715,7 +718,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0,
       let hp=real;
       for (const part of damagePortions(source,amount)) {
         const dealt=Math.min(hp,part.amount);
-        recordOverkill(state,part.target,part.amount-dealt);
+        recordOverkill(state,part.target,part.amount-dealt,part.token);
         hp-=dealt;
       }
     } else recordOverkill(state,source,amount-real);
@@ -730,7 +733,8 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0,
     for (const [index,part] of portions.entries()) {
       const name=part.token==='poison'?'Poison':'Bleed';
       totals.set(name,(totals.get(name)??0)+part.amount);
-      recordDamage(state,target,part.amount,part.target,defeated&&index===portions.length-1,{token:part.token});
+      recordDamage(state,target,part.amount,part.target,defeated&&index===portions.length-1,
+        {token:part.token,abilityBonus:part.abilityBonus});
     }
     causes.push(...Array.from(totals,([name,loss])=>`${name} ${loss}`));
   } else {
@@ -947,9 +951,10 @@ function startEffects(state,target,actor,isHero=false) {
   const group=`status:${state.combat.round}:${anchor}`;
   if (bleed) {
     const origins=statusOrigins(actor,'bleed',bleed);
-    damage(state,target,2*bleed,false,origins.map(source=>({
+    const dealt=damage(state,target,2*bleed,false,origins.map(source=>({
       token:'bleed',amount:2,target:source??{type:'status',id:'Bleed'}
     })),undefined,0,group);
+    if (dealt>0) for (const source of origins) recordTokenUse(state,source?.seat,'bleed');
     if (isHero) {
       if (target.hp<=0&&finishDefeatIfNeeded(state)) return;
       enemyRules.onHeroBleed(state);
@@ -970,18 +975,20 @@ function startEffects(state,target,actor,isHero=false) {
     }
   }
   if (!poison||(target.hp!==null&&target.hp<=0)) return;
-  const portions=statusOrigins(actor,'poison',poison).map(source=>({
+  const origins=statusOrigins(actor,'poison',poison);
+  const portions=origins.map(source=>({
     token:'poison',amount:1,target:source??{type:'status',id:'Poison'}
   }));
   if (!isHero&&active(state.combat).length) {
     for (const [index,hero] of state.combat.heroes.entries()) {
       for (const source of hero.played.filter(card=>card.id==='SH03'||card.id==='SH08')) {
         pulseCard(state,index,source);
-        portions.push({token:'poison',amount:poison,target:{type:'cards',id:source.id,seat:index}});
+        portions.push({token:'poison',amount:poison,abilityBonus:true,target:{type:'cards',id:source.id,seat:index}});
       }
     }
   }
-  damage(state,target,portions.reduce((sum,part)=>sum+part.amount,0),false,portions,undefined,0,group);
+  const dealt=damage(state,target,portions.reduce((sum,part)=>sum+part.amount,0),false,portions,undefined,0,group);
+  if (dealt>0) for (const source of origins) recordTokenUse(state,source?.seat,'poison');
   if (isHero&&target.hp<=0) finishDefeatIfNeeded(state);
 }
 export const buildIntentionDeck = heroCount => ranks.flatMap((_,rank)=>copies([rank],heroCount<=2?2:3));
@@ -1262,6 +1269,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     if (!attacker.kind&&attacker.id!=='location') recordActionValue(state,'Attack',0,flags.statsSource?.seat);
     return [];
   }
+  if (attacker.tokens.keen) recordTokenUse(state,state.combat.heroes.indexOf(attacker),'keen',attacker.tokens.keen);
   const needsCheck=!flags.guaranteed&&(blind||targets.some(({actor})=>actor.tokens.stealth));
   const forecast=forecasts.get(state);
   const forecastIcon=forecast&&needsCheck?forecast.icons[forecast.checkIndex++]:undefined;
@@ -2038,7 +2046,7 @@ function runCombatAction(state, command, payment) {
       recordActionValue(state,'Downgrade Heroic Energy',1,index);
       visual(state, `${source.name} downgraded`, [energyArt(source.id,true),energyArt(source.id)], 'transform');
     }else if(command.type==='hallway'){
-      require(state.node.location==='MAL2'&&state.combat.location.hp>0&&take(state,actor,'move'),'Spend a Move to damage the Hallway.');
+      require(state.node.location==='MAL2'&&state.combat.location.hp>0&&take(state,actor,'move',false,undefined,undefined,'spent'),'Spend a Move to damage the Hallway.');
       damage(state,state.combat.location,3,false,{type:'hero',id:'Move',seat:index});
     }else require(false,'That action is unavailable during Combat.');
   }

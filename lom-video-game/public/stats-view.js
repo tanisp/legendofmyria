@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v413';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v414';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
 import { isRunDevice, runDevices } from './run-history.js?v=v362';
 import { actionSymbols } from './player-reference.js?v=v362';
@@ -382,7 +382,7 @@ function table(type,entries,options,columns=tables[type]) {
 
 function statsGallery(items,{escape,preview},size) {
   const opponent=size==='enemy'||size==='location';
-  const heading=size==='enemy'?'h4':size==='token'?'h5':'h3';
+  const heading=size==='enemy'||size==='token'?'h4':'h3';
   return `<div class="stats-gallery stats-gallery-${size}${opponent?' stats-gallery-opponents':''}">${items.map(({name,assets=[],symbol,values,count=1})=>
     `<article class="stats-gallery-item">
       ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${size}`,count)??'').join('')}</div>`:''}
@@ -445,7 +445,7 @@ function phaseTimingTable(runs,aggregate=false) {
     }))}</tbody></table></div>`;
 }
 
-const damageTypes={attack:'Attack damage',true:'True damage',attackToken:'Attack token damage',dotToken:'DoT token damage',token:'Unsplit token damage'};
+const damageTypes={attack:'Attack damage',true:'True damage',attackToken:'Attack token damage',dotToken:'DoT token damage',ability:'Ability damage',token:'Unsplit token damage'};
 function damageTypeValue(row,id) {
   const damage=row.damageByType;
   if (id!=='token') return damage?.[id];
@@ -577,7 +577,7 @@ const perRound = (value,rounds) => rounds>0&&value!=null?value/rounds:null;
 
 const offenseColors={
   'Attack damage':'#ee8078', 'True damage':'#f2c56d', 'Attack token damage':'#76b8ef',
-  'DoT token damage':'#79ce9c', 'Unsplit token damage':'#c89be8', 'Unclassified damage':'#a4adbf'
+  'DoT token damage':'#79ce9c', 'Ability damage':'#f7a873', 'Unsplit token damage':'#c89be8', 'Unclassified damage':'#a4adbf'
 };
 
 function recapPie(label,value,entries) {
@@ -629,7 +629,8 @@ function runSummaryCharts(fights,damage,kills,rounds) {
   return `<div class="recap-summary-charts">
     <section class="recap-summary-chart"><h3>Offense</h3><div class="recap-summary-chart-body">
       ${offense}${recapMetrics([
-        ['Overkill damage',totalOverkill(fights)],['Damage per round',perRound(damage,rounds),2],['Enemies defeated',kills]
+        ['Overkill damage',totalOverkill(fights)],['DoT overkill',fights.some(fight=>fight.dotOverkillDamage!==undefined)?total(fights,'dotOverkillDamage'):null],
+        ['Damage per round',perRound(damage,rounds),2],['Enemies defeated',kills]
       ])}
     </div></section>
     <section class="recap-summary-chart"><h3>Defense</h3><div class="recap-summary-chart-body">
@@ -743,7 +744,8 @@ function heroRunDetail(run,seat,options) {
 
 function heroSummaryCharts({fights,damage,rounds}) {
   const heroFights=fights.map(({fight,member})=>({
-    party:[member],rounds:fight.rounds,damageByType:member.damageByType,overkillDamage:member.overkillDamage
+    party:[member],rounds:fight.rounds,damageByType:member.damageByType,overkillDamage:member.overkillDamage,
+    dotOverkillDamage:member.dotOverkillDamage
   }));
   return runSummaryCharts(heroFights,damage,total(fights,'kills'),rounds);
 }
@@ -751,7 +753,6 @@ function heroSummaryCharts({fights,damage,rounds}) {
 const tokenShapes={Circular:['strength','stealth','block','weak','blind','vulnerable'],
   Diamond:['keen','tough','ward','poison','bleed'],Hex:['move','power','mark','focus','mana']};
 const specialTokens=new Set(['focus','mana']);
-const naturallySpentTokens=new Set([...tokenShapes.Circular,...tokenShapes.Hex,'ward']);
 const attackBonusTokens=new Set(['strength','keen','vulnerable']);
 const dotTokens=new Set(['poison','bleed']);
 const avoidanceTokens=new Set(['blind','stealth']);
@@ -759,15 +760,34 @@ const blockingTokens=new Set(['block','weak','tough']);
 const tokenType=id=>specialTokens.has(id)?'Special':negativeTokens.includes(id)?'Negative':'Positive';
 
 function tokenStats(fights,options,personal=false) {
-  const fields=['tokenGains','tokensApplied','tokensConsumed'];
-  const columns=fields.map(field=>countAcross(fights,field));
-  const ids=[...new Set([...columns.flatMap(counts=>[...counts.keys()]),
-    ...fights.flatMap(fight=>['tokenDamage','tokenImpactByType','prevented'].flatMap(field=>Object.keys(fight[field]??{})))])];
-  const tracked=fights.filter(fight=>fight.tokenGains!==undefined);
-  const rounds=total(tracked,'rounds');
-  const combined=(column,include=()=>true)=>tracked.length?[...column].reduce((sum,[id,count])=>sum+(include(id)?count:0),0):null;
+  const tracked=fights.filter(fight=>fight.tokensApplied!==undefined);
+  const heroGains=fight=>fight.heroTokenGains??(fight.tokenGains&&Object.fromEntries(
+    Object.entries(fight.tokenGains).filter(([id])=>!negativeTokens.includes(id))));
+  const keys=['tokensApplied','tokensUsed','tokensSpent','marksConsumed','tokensConsumed','tokenBreakpoints','tokenDamage','tokenImpactByType','prevented'];
+  const ids=[...new Set(fights.flatMap(fight=>[...Object.keys(heroGains(fight)??{}),
+    ...keys.flatMap(field=>Object.keys(fight[field]??{}))]))];
+  if (!ids.includes('ward')&&fights.some(fight=>(personal?[fight]:fight.party).some(member=>
+    Object.values(member.wardBlocks??{}).some(count=>count>0)))) ids.push('ward');
+  const measure=get=>{
+    let value=null,rounds=0;
+    for (const fight of fights) {
+      const sample=get(fight);
+      if (sample===undefined) continue;
+      value=(value??0)+sample;
+      rounds+=fight.rounds??0;
+    }
+    return {value,rounds};
+  };
+  const read=(counts,id)=>counts===undefined?undefined:counts[id]??0;
+  const gainCount=(id,fight)=>negativeTokens.includes(id)?read(fight.heroTokenGains,id):read(heroGains(fight),id);
+  const usageCount=(id,field,fight)=>{
+    if (fight[field]!==undefined) return read(fight[field],id);
+    if (id==='move'||field==='tokensSpent') return undefined;
+    return read(fight.tokensConsumed,id);
+  };
+  const impactFights=key=>fights.filter(fight=>fight.tokenImpactByType||(!personal||key==='dealt')&&fight.tokenDamage);
   const impact=(id,key,origin)=>{
-    const measured=fights.filter(fight=>fight.tokenImpactByType||(!personal||key==='dealt')&&fight.tokenDamage);
+    const measured=impactFights(key);
     return measured.length?measured.reduce((sum,fight)=>{
       if (fight.tokenImpactByType) return sum+(fight.tokenImpactByType[id]?.[origin+key]??0);
       if ((origin==='dot')!==dotTokens.has(id)) return sum;
@@ -778,60 +798,65 @@ function tokenStats(fights,options,personal=false) {
     const measured=fights.filter(fight=>personal?fight.prevented:fight.tokenDamage);
     return measured.length?measured.reduce((sum,fight)=>sum+((personal?fight.prevented[id]:fight.tokenDamage[id]?.[side])??0),0):null;
   };
-  const peak=(id,field)=>fights.some(fight=>fight[field])?Math.max(...fights.map(fight=>fight[field]?.[id]??0)):null;
+  const peak=(id,get)=>{
+    const counts=fights.map(get).filter(Boolean);
+    return counts.length?Math.max(...counts.map(count=>count[id]??0)):null;
+  };
   const items=new Map(ids.map(id=>{
-    const [gained,applied,spent]=columns.map(counts=>tracked.length?(counts.get(id)??0):null);
+    const gained=measure(fight=>gainCount(id,fight));
+    const applied=measure(fight=>read(fight.tokensApplied,id));
     const negative=negativeTokens.includes(id);
     const values=[];
     const add=(label,value)=>values.push([label,number(value)]);
-    const addCount=(label,value)=>{
+    const addCount=(label,{value,rounds})=>{
       add(label,value);
       values.push([label+' per round',formatNumber(perRound(value,rounds),2)]);
     };
-    if (!negative||gained>0) {
-      addCount(negative?'Applied to heroes':'Gained',gained);
-      add(negative?'Peak on a hero':'Peak held',peak(id,'tokenPeaks'));
-    }
-    if (negative||applied>0) {
-      addCount('Applied to enemies',applied);
-      add('Peak on an enemy',peak(id,'appliedTokenPeaks'));
-    }
-    if (naturallySpentTokens.has(id)||spent>0) add('Spent',spent);
+    if (!negative||gained.value>0) addCount(negative?'Applied to heroes':'Gained',gained);
+    if (negative||applied.value>0) addCount('Applied to enemies',applied);
+    if (id==='mark') addCount('Consumed',measure(fight=>usageCount(id,'marksConsumed',fight)));
+    else addCount('Used',measure(fight=>usageCount(id,'tokensUsed',fight)));
+    const spent=measure(fight=>usageCount(id,'tokensSpent',fight));
+    if (id==='move'||spent.value>0) addCount('Spent',spent);
+    if (specialTokens.has(id)) addCount('Breakpoints met',measure(fight=>read(fight.tokenBreakpoints,id)));
     const attackDealt=impact(id,'dealt','attack'), attackTaken=impact(id,'taken','attack');
     if (attackBonusTokens.has(id)||attackDealt>0) add('Attack token damage dealt',attackDealt);
     if (attackBonusTokens.has(id)||attackTaken>0) add('Attack token damage taken',attackTaken);
     if (dotTokens.has(id)) {
-      add('DoT token damage dealt',impact(id,'dealt','dot'));
+      addCount('DoT token damage dealt',{value:impact(id,'dealt','dot'),rounds:total(impactFights('dealt'),'rounds')});
       add('DoT token damage taken',impact(id,'taken','dot'));
     }
     if (avoidanceTokens.has(id)||blockingTokens.has(id)) {
       const label=avoidanceTokens.has(id)?'Damage avoided':'Damage blocked';
       add(personal?label:label+' for heroes',mitigated(id,'preventedForHeroes'));
-      if (!personal) add(label+' for enemies',mitigated(id,'preventedForEnemies'));
+      if (!personal&&avoidanceTokens.has(id)) add(label+' for enemies',mitigated(id,'preventedForEnemies'));
     }
     if (id==='ward') {
       const members=personal?fights:fights.flatMap(fight=>fight.party);
       const measured=members.filter(member=>member.wardBlocks);
       add('Effects blocked',measured.length?measured.flatMap(member=>Object.values(member.wardBlocks)).reduce((sum,count)=>sum+count,0):null);
     }
+    if (negative||applied.value>0) add('Peak on an enemy',peak(id,fight=>fight.appliedTokenPeaks));
+    if (!negative||gained.value>0) add('Peak held',peak(id,fight=>fight.heroTokenPeaks??(!negative?fight.tokenPeaks:null)));
     const name=id[0].toUpperCase()+id.slice(1);
     return [id,{name,assets:[{name,image:'/assets/token/'+id}],values}];
   }));
-  const known=new Set(Object.values(tokenShapes).flat());
-  const shapes=[...Object.entries(tokenShapes),['Other',ids.filter(id=>!known.has(id))]];
+  const ordered=Object.values(tokenShapes).flat();
+  ordered.push(...ids.filter(id=>!ordered.includes(id)));
   const groups=['Positive','Negative','Special'].map(type=>{
-    const sections=shapes.map(([shape,sortedIds])=>{
-      const tokens=sortedIds.filter(id=>items.has(id)&&tokenType(id)===type).map(id=>items.get(id));
-      return tokens.length?`<section class="stats-token-shape"><h4>${shape}</h4>${statsGallery(tokens,options,'token')}</section>`:'';
-    }).join('');
-    return sections?`<section class="stats-token-group"><h3>${type} tokens</h3>${sections}</section>`:'';
+    const itemsOfType=ordered.filter(id=>items.has(id)&&tokenType(id)===type).map(id=>items.get(id));
+    return itemsOfType.length?`<section class="stats-token-group"><h3>${type} tokens</h3>${statsGallery(itemsOfType,options,'token')}</section>`:'';
   }).join('');
-  const gained=combined(columns[0],id=>!negativeTokens.includes(id));
-  const appliedToHeroes=combined(columns[0],id=>negativeTokens.includes(id));
-  const appliedToEnemies=combined(columns[1]);
-  return `${recapMetrics([['Total gained',gained],['Gained per round',perRound(gained,rounds),2],
-    ['Total applied to heroes',appliedToHeroes],['Applied to heroes per round',perRound(appliedToHeroes,rounds),2],
-    ['Total applied to enemies',appliedToEnemies],['Applied to enemies per round',perRound(appliedToEnemies,rounds),2],['Total spent',combined(columns[2])]])}
+  const sumCounts=(values,include=()=>true)=>values&&Object.entries(values).reduce((sum,[id,count])=>sum+(include(id)?count:0),0);
+  const totals=[
+    ['Gained',measure(fight=>sumCounts(heroGains(fight),id=>!negativeTokens.includes(id)))],
+    ['Applied to heroes',measure(fight=>sumCounts(fight.heroTokenGains,id=>negativeTokens.includes(id)))],
+    ['Applied to enemies',measure(fight=>sumCounts(fight.tokensApplied))],
+    ['Used',measure(fight=>sumCounts(fight.tokensUsed??fight.tokensConsumed,id=>fight.tokensUsed||!['mark','move'].includes(id)))],
+    ['Spent',measure(fight=>sumCounts(fight.tokensSpent))],
+    ['Consumed',measure(fight=>usageCount('mark','marksConsumed',fight))]
+  ];
+  return `${recapMetrics(totals.flatMap(([label,{value,rounds}])=>[[label,value],[label+' per round',perRound(value,rounds),2]]))}
     <p class="stats-note">${tracked.length} of ${fights.length} fights have token counts. Peaks are the largest stack on one character.</p>
     ${groups||'<p class="stats-empty">No token changes recorded.</p>'}`;
 }

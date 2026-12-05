@@ -108,10 +108,12 @@ export function openFightStats(state,alternatives=[]) {
     enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
-      damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
+      damageByType:freshDamage(),dotOverkillDamage:0,tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
+      heroTokenGains:{},heroTokenPeaks:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
     cards:[], relics:[], enemies:{}, enemyInstances:{}, sources:[], damageDealt:0, overkillDamage:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
-    tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
+    dotOverkillDamage:0,tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
+    heroTokenGains:{},heroTokenPeaks:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
     locationStats:{damageTaken:0,defeated:0,bySeat:{},...(location==='CRL3'?{damageToEnemies:0}:{})},
     biggestHit:null, actions:{}, actionTotals:{}
   });
@@ -208,7 +210,15 @@ export function recordToken(state,actor,id,amount,applied,source) {
     addCount(current.party[recipient],'tokenGains',id,amount);
     peak(current,'tokenPeaks');
     peak(current.party[recipient],'tokenPeaks');
-    if (!['enemy','location'].includes(source?.type)) recordActionValue(state,'Gain Token',amount,recipient);
+    if (!['enemy','location'].includes(source?.type)) {
+      for (const scope of [current,current.party[recipient]]) {
+        if (!scope) continue;
+        addCount(scope,'heroTokenGains',id,amount);
+        scope.heroTokenPeaks??={};
+        peak(scope,'heroTokenPeaks');
+      }
+      recordActionValue(state,'Gain Token',amount,recipient);
+    }
   } else if (applied) {
     addCount(current,'tokensApplied',id,amount);
     addCount(current.party[source?.seat],'tokensApplied',id,amount);
@@ -218,13 +228,29 @@ export function recordToken(state,actor,id,amount,applied,source) {
   }
 }
 
-export function recordConsumed(state,actor,id,consumed=false,performer) {
+export function recordConsumed(state,actor,id,consumed=false,performer,usage='used',amount=1) {
   const current=fight(state);
   const seat=performer??state.combat?.heroes.indexOf(actor);
   if (!current?.tokensConsumed||!(consumed||seat>=0)) return;
-  addCount(current,'tokensConsumed',id,1);
-  addCount(current.party[seat],'tokensConsumed',id,1);
-  recordActionValue(state,'Consume Token',1,seat);
+  addCount(current,'tokensConsumed',id,amount);
+  addCount(current.party[seat],'tokensConsumed',id,amount);
+  recordTokenUse(state,seat,id,amount,usage);
+  recordActionValue(state,'Consume Token',amount,seat);
+}
+
+export function recordTokenUse(state,seat,id,amount=1,usage='used') {
+  const current=fight(state);
+  if (!current?.party[seat]||amount<=0) return;
+  const field=id==='mark'?'marksConsumed':usage==='spent'&&!['power','focus','mana'].includes(id)?'tokensSpent':'tokensUsed';
+  addCount(current,field,id,amount);
+  addCount(current.party[seat],field,id,amount);
+}
+
+export function recordTokenBreakpoints(state,seat,token,amount) {
+  const current=fight(state);
+  if (!current||amount<=0) return;
+  addCount(current,'tokenBreakpoints',token,amount);
+  addCount(current.party[seat],'tokenBreakpoints',token,amount);
 }
 
 export function recordAction(state,name,amount=1) {
@@ -265,6 +291,7 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
     if (remaining>0) recordEnemy(state,target.kind,'damageMitigated',remaining);
   }
   if (prevented&&hero&&current.supportTracking) addCount(current.party[recipient],'prevented',token,value);
+  if (prevented&&hero&&token==='tough') recordTokenUse(state,recipient,'tough',Math.ceil(value));
   if (prevented&&hero) {
     let remaining=value;
     for (const source of sources) {
@@ -316,19 +343,23 @@ export function recordDeckChange(state,seat,id,source) {
   if (detail) (detail.deckChanges??=[]).push({seat,id,source,encounter:state.node.encounter,depth:state.node.depth});
 }
 
-export function recordOverkill(state,source,amount) {
+export function recordOverkill(state,source,amount,token) {
   if (!(amount>0)||!['cards','relics','status','hero'].includes(source?.type)) return;
   const current=fight(state);
   if (!current) return;
   current.overkillDamage=(current.overkillDamage??0)+amount;
   const hero=current.party[source.seat];
   if (hero) hero.overkillDamage=(hero.overkillDamage??0)+amount;
+  if (token) {
+    current.dotOverkillDamage=(current.dotOverkillDamage??0)+amount;
+    if (hero) hero.dotOverkillDamage=(hero.dotOverkillDamage??0)+amount;
+  }
 }
 
-export function recordDamage(state,target,amount,source,defeated=false,{attack=false,token,tokenBonus=0}={}) {
+export function recordDamage(state,target,amount,source,defeated=false,{attack=false,token,tokenBonus=0,abilityBonus=false}={}) {
   const current=fight(state);
   if (!current||!amount) return;
-  if (token) recordTokenImpact(state,target,token,amount,false,source?.seat,'dot');
+  if (token&&!abilityBonus) recordTokenImpact(state,target,token,amount,false,source?.seat,'dot');
   const seat=state.party.indexOf(target);
   const enemy=current.enemyInstances?.[target.id];
   if (enemy) {
@@ -349,12 +380,12 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
     current.damageDealt+=amount;
     const hero=current.party[source.seat];
     for (const scope of [current,hero]) if (scope?.damageByType) {
-      const kind=token?'token':attack?'attack':'true';
-      scope.damageByType[kind]+=amount-tokenBonus;
+      const kind=abilityBonus?'ability':token?'token':attack?'attack':'true';
+      scope.damageByType[kind]=(scope.damageByType[kind]??0)+amount-tokenBonus;
       scope.damageByType.token+=tokenBonus;
       if (scope.damageByType.attackToken!==undefined) {
         scope.damageByType.attackToken+=tokenBonus;
-        scope.damageByType.dotToken+=token?amount:0;
+        scope.damageByType.dotToken+=token&&!abilityBonus?amount:0;
       }
     }
     if (hero?.damageDealt!==undefined) {
@@ -378,7 +409,7 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
   }
   if (seat===-1&&['cards','relics'].includes(source?.type)) {
     recordUse(state,source.type,source.id,source.seat,'damage',amount);
-    if (token) recordUse(state,source.type,source.id,source.seat,'dotDamage',amount);
+    if (token&&!abilityBonus) recordUse(state,source.type,source.id,source.seat,'dotDamage',amount);
     if (defeated&&target.kind) recordUse(state,source.type,source.id,source.seat,'kills');
   }
 }

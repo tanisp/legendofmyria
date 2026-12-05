@@ -1,7 +1,7 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v23.82';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
-import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue } from './run-stats.js?v=v355';
+import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints } from './run-stats.js?v=v414';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -67,20 +67,32 @@ export function createEffects(api) {
   const cardName = entry => cards[entry.id]?.name ?? entry.id;
   const available = (entry, type) => type==='any' || cards[entry.id]?.type===type;
   const tokenCount = (actor, name) => name==='focus'||name==='mana'?actor[name]:actor.tokens[name]??0;
-  function evaluate(state, context, expr, actor=actorFor(state,context), excludedTokens) {
+  function evaluate(state, context, expr, actor=actorFor(state,context), excludedTokens, breakpoint) {
     if (typeof expr==='number' || typeof expr==='boolean') return expr;
     if (expr==='X') return context.x ?? 0;
     const target=enemyFor(state,context);
-    const evalHere = value=>evaluate(state,context,value,actor,excludedTokens);
+    const evalHere = value=>evaluate(state,context,value,actor,excludedTokens,breakpoint);
     const ownToken = name=>excludedTokens?.has(name)?0:tokenCount(actor,name);
     const enemyToken = name=>excludedTokens?.has(name)?0:target?.tokens[name]??0;
     switch (expr?.[0]) {
       case 'sum': return expr.slice(1).reduce((sum,item)=>sum+evalHere(item),0);
       case 'times': return evalHere(expr[1])*evalHere(expr[2]);
-      case 'gte': return evalHere(expr[1])>=evalHere(expr[2]);
+      case 'gte': {
+        const met=evalHere(expr[1])>=evalHere(expr[2]);
+        if (met&&expr[1]?.[0]==='stat') breakpoint?.(expr,expr[1][1],1);
+        return met;
+      }
       case 'if': return evalHere(evalHere(expr[1])?expr[2]:expr[3]);
-      case 'per': return Math.floor(ownToken(expr[1])/expr[2])*expr[3];
-      case 'half-up': return Math.ceil(ownToken(expr[1])/2);
+      case 'per': {
+        const groups=Math.floor(ownToken(expr[1])/expr[2]);
+        breakpoint?.(expr,expr[1],groups);
+        return groups*expr[3];
+      }
+      case 'half-up': {
+        const groups=Math.ceil(ownToken(expr[1])/2);
+        breakpoint?.(expr,expr[1],groups);
+        return groups;
+      }
       case 'stat': return ownToken(expr[1]);
       case 'flag': return Boolean(actor[expr[1]]);
       case 'enemy-has': return Number(Boolean(enemyToken(expr[1])));
@@ -329,7 +341,14 @@ export function createEffects(api) {
     const handAction=zone=>zone==='loss'?'Lose Ability':zone==='top'?'Topdeck':'Discard';
     const moveHand=(zone,entries)=>combatMotion(state,'hand-to-pile',
       'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),context.hero,entries.length);
-    const val=expr=>Math.max(0,Math.floor(evaluate(state,context,expr)||0));
+    const checkedBreakpoints=new Set();
+    const resolvedValue=expr=>evaluate(state,context,expr,actor,undefined,(expression,token,count)=>{
+      if ((token==='mana'||token==='focus')&&count>0&&!checkedBreakpoints.has(expression)) {
+        checkedBreakpoints.add(expression);
+        recordTokenBreakpoints(state,context.hero,token,count);
+      }
+    });
+    const val=expr=>Math.max(0,Math.floor(resolvedValue(expr)||0));
     const prompt=(label,choices,source)=>option(state,id,label,choices,source,pumpStart);
     const chooseTarget=(label,choices,source)=>{
       if(choices.length===1) more(choices[0].slice(1));
@@ -356,7 +375,7 @@ export function createEffects(api) {
         recordConsumed(state,actor,resource);
         return true;
       }
-      return take(state,actor,resource);
+      return take(state,actor,resource,false,undefined,undefined,'spent');
     };
     const canSpend=resource=>resource==='mark'?target?.tokens.mark:tokenCount(actor,resource);
     const namedTarget=foe=>foe.kind?enemies[foe.kind].name:locations[state.node.location].name;
@@ -399,7 +418,7 @@ export function createEffects(api) {
         if (b.length===1) prompt(a,b,c);
         else chooseTarget(a,b.filter(([, ...steps])=>!steps.length||steps.some(step=>canResolve(step))),c);
         break;
-      case 'when': if(evaluate(state,context,a)) more(b);break;
+      case 'when': if(resolvedValue(a)) more(b);break;
       case 'repeat': more(Array.from({length:Math.min(20,val(a))},()=>b).flat());break;
       case 'spend':
         if(canSpend(a)) more([['pay',a],...b]);
@@ -694,7 +713,7 @@ export function createEffects(api) {
         }
         break;
       }
-      case 'crystal-curse': more([['crystal-pick',2+Math.floor(actor.mana/5),[]]]);break;
+      case 'crystal-curse': more([['crystal-pick',2+val(['per','mana',5,1]),[]]]);break;
       case 'crystal-pick':
         if(a>0) prompt('Choose a different negative token',['blind','weak','vulnerable','bleed','poison'].filter(token=>!b.includes(token)).map(token=>[
           token,['apply',token,1],['crystal-pick',a-1,[...b,token]]]));
@@ -780,7 +799,7 @@ export function createEffects(api) {
         const power=val(a)+spentBonus;
         const missing=new Set(attackValueTokens(a));
         const evaluatePower=()=>Math.max(0,Math.floor(evaluate(state,context,a,actor,missing)||0));
-        let previous=missing.size?evaluatePower():val(a);
+        let previous=missing.size?evaluatePower():power-spentBonus;
         const tokenBonuses=[];
         for (const token of missing) {
           missing.delete(token);
@@ -802,7 +821,7 @@ export function createEffects(api) {
             if(typeof specification.apply[1]==='string'&&specification.apply[1]!=='X') specification.apply.forEach(token=>applyToken(foe,token,1));
             else applyToken(foe,specification.apply[0],specification.apply[1]===undefined?1:val(specification.apply[1]));
           }
-          if(specification.conditionalApply&&evaluate(state,context,specification.conditionalApply[1])) applyToken(foe,specification.conditionalApply[0],1);
+          if(specification.conditionalApply&&resolvedValue(specification.conditionalApply[1])) applyToken(foe,specification.conditionalApply[0],1);
           if(specification.bleedDamage&&result.damage) applyToken(foe,'bleed',1);
           const predator=result.damage&&actor.played.find(entry=>entry.id==='TC03');
           if(predator) {

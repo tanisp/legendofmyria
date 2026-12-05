@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v414', tags:['stats','ux'], notes:[
+    'Token stats show hero gains and applications, separate used, spent and consumed totals, and track Focus and Mana breakpoints.',
+    'Offense shows Ability damage from token-boosting abilities separately from base damage over time, and reports DoT overkill.'
+  ]},
   {version:'Beta v413', tags:['stats','ux'], notes:[
     'Enemies show damage mitigated and damage mitigated per round from healing and defensive tokens.'
   ]},
