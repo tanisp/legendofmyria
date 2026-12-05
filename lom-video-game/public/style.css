@@ -1984,7 +1984,7 @@ html.no-motion .shared-cursor { transition:none; }
 }
 #app:has(> .stats-screen[data-result-outcome="victory"]) { --recap-art:url("./art/victory-screen.webp"); }
 #app:has(> .stats-screen[data-result-outcome="defeat"]) { --recap-art:url("./art/defeat-screen.webp"); }
-.top .result-recap-back { min-height:32px; padding:.2rem .4rem; white-space:nowrap; }
+.recap-back { justify-self:start; min-height:44px; white-space:nowrap; }
 .stats-screen {
   --stats-card-height:300px; --stats-enemy-height:500px; --stats-symbol-height:200px;
   width:min(1480px,100%); margin-inline:auto; padding:clamp(.7rem,2vw,1.6rem);
@@ -2208,19 +2208,11 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-metrics { margin:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
 .recap-fights { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:.65rem; }
 .recap-fight-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr)); }
-.recap-jumps,.recap-combat-jumps { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; }
-.top .top-inner:has(> .recap-jumps) { display:flex; }
-.top-inner:has(> .recap-jumps) > .top-controls { flex:none; }
-.recap-jumps {
-  flex:1 1 auto; min-width:0; flex-wrap:nowrap; padding:3px 4px;
-  overflow-x:auto; scrollbar-width:thin; overscroll-behavior-inline:contain;
-  border-inline-start:1px solid var(--line);
-}
-.recap-jumps .btn,.recap-combat-jumps .btn { min-height:38px; padding:.25rem .48rem; font-size:.875rem; }
-.recap-jumps .btn { flex:none; white-space:nowrap; }
-.recap-combat-jumps .btn { display:grid; justify-items:center; gap:.2rem; }
+.recap-combat-jumps { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; }
+.recap-combat-jumps .btn { display:grid; justify-items:center; gap:.2rem; min-height:38px; padding:.25rem .48rem; font-size:.875rem; }
 .recap-combat-jump-art { width:74px; height:46px; object-fit:contain; }
 .recap-hero-portrait { width:42px; height:42px; object-fit:cover; border-radius:4px; }
+.recap-jump-target { scroll-margin-top:10px; }
 .recap-jump-target:focus-visible { outline:2px solid var(--accent-light); outline-offset:3px; }
 .recap-fight,.recap-deck {
   display:grid; align-content:start; gap:.5rem; min-width:0; padding:.65rem;

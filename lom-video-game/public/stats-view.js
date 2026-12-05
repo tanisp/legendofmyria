@@ -334,13 +334,6 @@ function statsGallery(items,{escape,preview},size,strip=false) {
 const jumpTarget = id=>`id="recap-${id}" class="recap-jump-target" tabindex="-1"`;
 const section = (title,body,id) => `<section class="stats-section"><h2${id?' '+jumpTarget(id):''}>${title}</h2>${body}</section>`;
 
-function recapNavigation(button,personal) {
-  const links=[['Overview','overview'],['Combats','combats'],['Cards','cards'],['Actions','actions'],
-    ['Tokens','tokens'],[personal?'Deck changes':'Decks','decks']];
-  return `<nav class="recap-jumps" aria-label="Jump to recap section">${links.map(([label,value])=>
-    button(label,'recap-jump',{value,css:'quiet'})).join('')}</nav>`;
-}
-
 function combatJumps(fights,{button,artImage},combatNumber=(_,index)=>index+1) {
   if (!button||fights.length<2) return '';
   return `<nav class="recap-combat-jumps" aria-label="Jump to combat">${fights.map((fight,index)=>{
@@ -873,13 +866,15 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
   const {button,escape,artImage,runDeviceMark}=options;
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
   if (selected) return `<main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
-    ${resultOutcome?'':`<div>${button('← Back','stats-all',{css:'quiet',label:'Back to run history'})}</div>`}
+    ${button('← Back',resultOutcome?'result-recap-back':'stats-all',{
+      css:'quiet recap-back',label:resultOutcome?'Back to '+resultOutcome:'Back to run history'
+    })}
     <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run recap</h1><div class="stats-heading-actions">
       ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
       ${canErase?button('Erase Run','erase-run',{css:'quiet'}):''}
     </div></div>
     ${accountName?`<p class="stats-note">${escape(accountName)}’s run history</p>`:''}
-    ${selected.detail&&button?recapNavigation(button,options.recapSeat!=null):''}${recap(selected,options.recapSeat)}
+    ${recap(selected,options.recapSeat)}
     ${runDetail(selected,options,options.recapSeat)}</main>`;
   const matching=filterRuns(runs,filter);
   const measured=matching.filter(run=>run.detail);

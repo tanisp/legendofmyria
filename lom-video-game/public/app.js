@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v393';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v394';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v384';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v394';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -1313,7 +1313,6 @@ function top() {
   const readOnly=spectating();
   return `<header class="top ${screen==='run'?'top-run':choosingHero?'top-setup':''}"><div class="top-inner">
     <div class="top-brand">
-      ${screen==='stats'&&resultRecapOrigin?button('← Back','result-recap-back',{css:'quiet result-recap-back',label:'Back to '+resultRecapOrigin.run.phase}):''}
       ${button('<span class="brand-gem" aria-hidden="true">◆</span><span class="brand-name">Legend of Myria</span>', 'menu', {css:'brand',label:'Legend of Myria · Main Menu',tooltip:'Main Menu'})}
       ${screen==='run'||screen==='stats'||choosingHero?versionButton(false,'Patch Notes'):''}
     </div>
@@ -3250,9 +3249,8 @@ function historyRuns() {
 
 const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selectedRun);
 
-function statsScreen() {
-  const runs=historyRuns();
-  return statsView({runs,filter:statsFilter,tab:historyTab,selected:runs.find(run=>run.mode+':'+run.id===selectedRun),
+function statsScreen(runs,selected) {
+  return statsView({runs,filter:statsFilter,tab:historyTab,selected,
     recap,recapSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
     ...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,
     canErase:online.user?.developer===true&&!offlineDownload,
@@ -3263,7 +3261,6 @@ function statsScreen() {
 function jumpToRecapSection(id) {
   const target=root.querySelector('#recap-'+CSS.escape(id));
   if (!target) return;
-  target.style.scrollMarginTop=root.querySelector('.top').offsetHeight+10+'px';
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'start',behavior:'instant'});
 }
@@ -4135,7 +4132,10 @@ function render(options = {}) {
   }
   root.classList.toggle('title-backdrop',screen==='menu');
   syncMenuBackdrop();
-  const body = screen === 'menu' ? menu() : screen==='stats'?statsScreen():screen==='replay'?
+  const statsRuns=screen==='stats'?historyRuns():null;
+  const selectedRecap=statsRuns?.find(run=>run.mode+':'+run.id===selectedRun);
+  const showTop=screen!=='menu'&&!selectedRecap&&!(screen==='run'&&terminalRun(state));
+  const body = screen === 'menu' ? menu() : screen==='stats'?statsScreen(statsRuns,selectedRecap):screen==='replay'?
     replayView(runReplay.run,runReplay.replay,replayStep,{button,escape,portrait:heroPortrait,preview:(art,css)=>artButton(art,'card-face',{css,lazy:true})}):
     screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
     : state.phase === 'rewards' ? rewardScreen() : state.phase === 'map' ? routeScreen() : state.phase === 'formation' ? formationScreen()
@@ -4146,7 +4146,7 @@ function render(options = {}) {
       selectedCard!==null?`target:${selectedCard}`:null);
   if (renderedCombatChoice&&renderedCombatChoice!==selection) hoverResumePoint=mousePoint;
   renderedCombatChoice=selection;
-  root.innerHTML = `${screen !== 'menu' ? top() : ''}
+  root.innerHTML = `${showTop?top():''}
     ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog()}
@@ -4155,8 +4155,6 @@ function render(options = {}) {
   root.querySelectorAll('.reward-draft-layout,.reward-draft').forEach((board,index)=>{
     board.scrollTop=draftScroll[index]??0;
   });
-  const recapNavigation=root.querySelector('.recap-jumps');
-  if (recapNavigation) root.querySelector('.top .top-controls').before(recapNavigation);
   if (previousRewardBoard) animateRewardPicks(previousRewardBoard);
   const mainMenu=root.querySelector('.main-menu');
   if (mainMenu) mainMenu.scrollTop=menuScroll;

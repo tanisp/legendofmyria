@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v394', tags:['ux'], notes:[
+    'Victory, Defeat, and Run Recap open without the top bar. Back sits at the upper left of Run Recap.'
+  ]},
   {version:'Beta v393', tags:['ux'], notes:[
     'Run Recap section links sit in the top bar.'
   ]},
