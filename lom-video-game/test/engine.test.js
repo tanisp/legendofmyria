@@ -397,6 +397,36 @@ test('Crystal Curse offers only its five printed tokens through the Mana bonus p
     Object.fromEntries(tokens.slice(0,4).map(token=>[token,1])));
 });
 
+test('Erode converts a sole defense before the hit and forecasts the damage of either choice', () => {
+  const state=encounterFixture('thetwins','BGL2',[{id:'tidecaller',mentor:'crow',rank:2}]);
+  const actor=state.combat.heroes[0];
+  actor.infiniteEnergy=true;
+  const target=state.combat.enemies[0];
+  const key=state.nextKey++;
+  actor.hand=[{id:'TC18',key}];
+  const command={type:'play',hero:0,key,target:target.id};
+  for (const tokens of [{},{block:1},{tough:1}]) {
+    target.tokens={...tokens};
+    const preview=forecastCard(state,command).changes.find(change=>change.target);
+    assert.deepEqual([preview.minDamage,preview.damage,preview.chance],[2,2,1]);
+    const result=dispatch(state,command);
+    assert.equal(result.combat.prompt,null);
+    const foe=result.combat.enemies[0];
+    assert.equal(foe.hp,target.hp-2);
+    assert.equal(foe.tokens.weak??0,Object.keys(tokens).length);
+    assert.equal((foe.tokens.block??0)+(foe.tokens.tough??0),0);
+    assert.deepEqual(target.tokens,tokens);
+  }
+  target.tokens={block:1,tough:1};
+  actor.tokens.keen=2;
+  const {minDamage,damage,chance}=forecastCard(state,command).changes.find(change=>change.target);
+  assert.deepEqual([minDamage,damage,chance],[2,3,1]);
+  const pending=dispatch(state,command);
+  assert.deepEqual(pending.combat.prompt.choices.map(([label])=>label),['block','tough']);
+  assert.equal(dispatch(pending,{type:'choose-effect',option:0}).combat.enemies[0].hp,target.hp-3);
+  assert.equal(dispatch(pending,{type:'choose-effect',option:1}).combat.enemies[0].hp,target.hp-2);
+});
+
 test('Dragon Blast forecasts the hero’s token choice and the enemy’s damage separately', () => {
   const state=encounterFixture('thetwins','BGL2',[{id:'adept',mentor:'shifter'}]);
   const actor=state.combat.heroes[0];

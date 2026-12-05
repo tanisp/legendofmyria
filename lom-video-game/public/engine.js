@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v23.82';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v344';
+import { createEffects } from './effect-runtime.js?v=v347';
 import { createEnemyRules } from './enemy-rules.js?v=v344';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -2093,7 +2093,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   // Ordinary pools are small. Debug pools can be huge, and repeated effects cap at 20.
   const costs=maxX>20?[...Array.from({length:21},(_,cost)=>cost),maxX]:
     Array.from({length:maxX+1},(_,cost)=>cost);
-  function simulate(icons,weight,x,gainOption) {
+  function simulate(icons,weight,x,choiceIndex) {
     const simulated=structuredClone(withoutReplay(state));
     const forecast={icons,planChoices,checkIndex:0,damage:new Map(),overkill:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),
       possiblePushes:new Map(),activations:[],triggers:new Map(),sources:new Map(),
@@ -2117,24 +2117,24 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
       const prompt=battle.prompt;
       const context=prompt&&battle.contexts[prompt.context];
       const seat=context?.ally??context?.hero;
-      const gains=prompt?.choices.map(([,step,...rest])=>
-        !rest.length&&step?.[0]==='gain'&&Number.isFinite(step[2])&&step[2]>0&&!step[3]?step:null);
-      if (!planChoices&&!maxX&&seat!=null&&gains?.length>1&&gains.every(Boolean)&&(gainOption!==undefined||!icons.length)) {
+      const variants=prompt?.choices.map(([,step,...rest])=>!rest.length&&(
+        step?.[0]==='convert-defense'||step?.[0]==='gain'&&Number.isFinite(step[2])&&step[2]>0&&!step[3])?step:null);
+      if (!planChoices&&!maxX&&seat!=null&&variants?.length>1&&variants.every(Boolean)&&(choiceIndex!==undefined||!icons.length)) {
         const actor=battle.heroes[seat];
-        if (gainOption===undefined) {
-          gainChoices.set(seat,gains.map(([,id,amount])=>({id,amount})));
-          gains.forEach((_,option)=>simulate(icons,weight,x,option));
+        if (choiceIndex===undefined) {
+          if (variants.every(([op])=>op==='gain')) gainChoices.set(seat,variants.map(([,id,amount])=>({id,amount})));
+          variants.forEach((_,option)=>simulate(icons,weight,x,option));
           return;
         }
-        const [,id]=gains[gainOption];
-        chosenGain={seat,id,count:actor[id]??actor.tokens[id]??0};
-        effects.choose(simulated,gainOption);
+        const [op,id]=variants[choiceIndex];
+        if (op==='gain') chosenGain={seat,id,count:actor[id]??actor.tokens[id]??0};
+        effects.choose(simulated,choiceIndex);
       }
     } catch (error) {
       if (error!==forecastBoundary) throw error;
     }
     if (forecast.nextCheck) {
-      for (const [icon,chance] of forecast.nextCheck) simulate([...icons,icon],weight*chance,x,gainOption);
+      for (const [icon,chance] of forecast.nextCheck) simulate([...icons,icon],weight*chance,x,choiceIndex);
       return;
     }
     const steps=pendingPushSteps(simulated.combat?.prompt);
@@ -2163,20 +2163,20 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         }
       }
     }
-    outcomes.push({simulated,forecast,weight,x,optionalGains,gainOption,chosenGain});
+    outcomes.push({simulated,forecast,weight,x,optionalGains,choiceIndex,chosenGain});
   }
   for (const x of costs) simulate([],1,x);
 
   const changes=[];
   function compare(id,name,before,oldHP,target,read,seat) {
     const gainOptions=gainChoices.get(seat);
-    const results=outcomes.map(({simulated,forecast,weight,x,optionalGains,gainOption,chosenGain})=>{
+    const results=outcomes.map(({simulated,forecast,weight,x,optionalGains,choiceIndex,chosenGain})=>{
       const {actor,damageTarget}=read(simulated);
       const lostHP=forecast.damage.get(damageTarget);
       const damage=lostHP===undefined?undefined:lostHP+(forecast.overkill.get(damageTarget)??0);
       const transformed=actor.kind!==before.kind?foeName(simulated,actor):undefined;
       return {
-        actor,damage,weight,x,gainOption,chosenGain:chosenGain?.seat===seat?chosenGain:null,
+        actor,damage,weight,x,choiceIndex,chosenGain:chosenGain?.seat===seat?chosenGain:null,
         awaitsChoice:Boolean(simulated.combat?.prompt),
         transformed,optional:optionalGains.get(actor),hit:forecast.hits.get(damageTarget),
         healing:transformed?0:Math.max(0,damageTarget.hp-oldHP+(lostHP??0)),
@@ -2186,8 +2186,8 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         possiblePushes:forecast.possiblePushes.get(actor)??[]
       };
     });
-    const groups=costs.flatMap(x=>[...new Set(results.filter(result=>result.x===x).map(result=>result.gainOption))]
-      .map(option=>results.filter(result=>result.x===x&&result.gainOption===option)));
+    const groups=costs.flatMap(x=>[...new Set(results.filter(result=>result.x===x).map(result=>result.choiceIndex))]
+      .map(option=>results.filter(result=>result.x===x&&result.choiceIndex===option)));
     const odds=(group,predicate)=>Number(group.reduce((sum,result)=>sum+(predicate(result)?result.weight:0),0).toFixed(10));
     const oddsByCost=predicate=>groups.map(group=>odds(group,predicate));
     const oneChance=values=>values.every(value=>value===values[0])?values[0]:undefined;

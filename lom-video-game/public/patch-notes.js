@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v347', tags:['bugfix','ux'], notes:[
+    'Erode converts a lone defense to Weak automatically and previews its damage, including the range when either defense can be converted.'
+  ]},
   {version:'Beta v346', tags:['ux'], notes:[
     'Hover Piles and Preview help boxes are off by default. Preview help boxes can be enabled for desktop card spotlights.'
   ]},

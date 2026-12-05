@@ -675,7 +675,7 @@ export function createEffects(api) {
         break;
       case 'lose-hp': damage(state,hero,a,false,source);checkDeaths();break;
       case 'erode':
-        if(target) prompt('Choose a defense to turn into Weak',['block','tough'].flatMap(token=>target.tokens[token]?[
+        if(target) chooseTarget('Choose a defense to turn into Weak',['block','tough'].flatMap(token=>target.tokens[token]?[
           [token,['convert-defense',token]]]:[]));
         break;
       case 'convert-defense': if(take(state,target,a)) applyToken(target,'weak',1);break;
