@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v382';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v383';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -541,20 +541,26 @@ function syncMenuBackdrop() {
   },60000);
 }
 
-async function playMenuOpening() {
+async function playMenuOpening({victory=false}={}) {
   if (screen!=='menu'||!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const openingKey='myria-menu-opening-seen';
   try {
-    if (sessionStorage.getItem(openingKey)) return;
+    if (!victory&&sessionStorage.getItem(openingKey)) return;
     sessionStorage.setItem(openingKey,'1');
   } catch {}
   const logo=root.querySelector('.title-logo');
   const subtitle=root.querySelector('.title-subtitle');
   const backdrop=menuBackdrop;
   const controls=root.querySelectorAll('.title-toolbar,.title-actions');
-  const credit=document.createElement('p');
+  const credit=document.createElement('div');
   credit.className='menu-opening-credit';
-  credit.textContent='Created by Tanis Perez';
+  credit.innerHTML='<p>Created by Tanis Perez</p>';
+  const thanks=victory?document.createElement('p'):null;
+  if (thanks) {
+    thanks.className='menu-opening-thanks';
+    thanks.textContent='Thanks for playing!';
+    credit.append(thanks);
+  }
   openingMenu=true;
   root.inert=true;
   root.setAttribute('data-menu-opening','');
@@ -569,13 +575,18 @@ async function playMenuOpening() {
     const width=Math.min(bounds.width,bounds.height*ratio);
     const scale=Math.min(innerWidth*1.04,innerHeight*ratio*.72)/width;
     const centered={translate:`${innerWidth/2-bounds.left-bounds.width/2}px ${innerHeight/2-bounds.top-bounds.height/2}px`,scale};
-    const creditDuration=1500, fadeDuration=750, gap=250, buttonFade=185;
+    const pace=victory?2:1;
+    const creditFade=500*pace, thanksHold=victory?1000:0;
+    const creditDuration=3*creditFade+thanksHold;
+    const fadeDuration=750*pace, gap=250*pace, buttonFade=185*pace;
     const titleStart=creditDuration+fadeDuration+gap;
     const titleDuration=fadeDuration+gap;
     const subtitleStart=titleStart+titleDuration;
     const opaque=[{opacity:0},{opacity:1}];
-    animateMotion(credit,[{opacity:0},{opacity:1,offset:1/3},{opacity:1,offset:2/3},{opacity:0}],
-      {duration:creditDuration,fill:'both'});
+    animateMotion(credit,[{opacity:0},{opacity:1,offset:creditFade/creditDuration},
+      {opacity:1,offset:1-creditFade/creditDuration},{opacity:0}],{duration:creditDuration,fill:'both'});
+    if (thanks) animateMotion(thanks,[{opacity:1},{opacity:1}],
+      {duration:thanksHold,delay:creditFade+1000,fill:'forwards'});
     animateMotion(backdrop,opaque,{duration:fadeDuration,delay:creditDuration,fill:'both',easing:'ease-out'});
     animateMotion(logo,[
       {...centered,opacity:0},
@@ -591,7 +602,7 @@ async function playMenuOpening() {
     credit.remove();
     root.removeAttribute('data-menu-opening');
     root.inert=false;
-    render();
+    render({focusHeading:victory});
   }
 }
 
@@ -606,8 +617,8 @@ function finishMenuNavigation(navigation) {
   advanceCompletedRewards();
 }
 
-function beginMenuNavigation() {
-  const navigation={leaving:true,returning:screen==='menu'};
+function beginMenuNavigation(victoryOpening=false) {
+  const navigation={leaving:true,returning:screen==='menu',victoryOpening};
   menuNavigation=navigation;
   root.inert=true;
   const resume=screen==='run'&&pendingPhaseIntro?.resuming;
@@ -619,7 +630,7 @@ function beginMenuNavigation() {
     document.body.append(veil);
     navigation.veil=veil;
     animations.push(animateMotion(veil,[{opacity:0},{opacity:1}],
-      {duration:resume?1000:440,fill:'both',easing:'ease-in-out'}));
+      {duration:resume?1000:victoryOpening?880:440,fill:'both',easing:'ease-in-out'}));
   }
   if (!navigation.returning) {
     const slide=animateMotion(root.querySelector('.main-menu'),[{translate:'0 0'},{translate:'0 -105dvh'}],
@@ -637,6 +648,11 @@ function beginMenuNavigation() {
 function paintMenuArrival(revealAt=0) {
   const navigation=menuNavigation;
   if (!navigation||navigation.leaving) return;
+  if (navigation.victoryOpening) {
+    finishMenuNavigation(navigation);
+    void playMenuOpening({victory:true});
+    return;
+  }
   const now=document.timeline.currentTime;
   root.setAttribute('data-menu-arrival','');
   if (navigation.startAt===undefined) {
@@ -3065,15 +3081,26 @@ const defeatMessage=run=>`${run.defeatReason??(run.party.every(hero=>hero.hp<=0)
   'All heroes exhausted':'A hero has lost their last Energy')}.`;
 
 function resultScreen() {
-  const victory = state.phase === 'victory';
-  return `<main class="title-screen result"><div class="title-inner"><div class="title-copy">
-    <p class="eyebrow"><span class="diamond"></span> ${state.sandbox?'Sandbox':'Adventure'} complete</p>
-    <h1 tabindex="-1">${victory ? 'Victory!' : 'Defeat'}</h1>
-    <p class="title-prose">${victory ? 'The Heart of Corruption has fallen.' : `Your journey ended at ${escape(encounterName(state.node))}.`}</p>
-    <p>${state.history.length} encounters cleared · ${elapsedRunTime()}</p>
-    ${victory?'':`<p>${escape(defeatMessage(state))}</p>`}
-    <div class="title-actions">${state.sandbox?'':button('Run Recap','run-recap')}${button('Main Menu ' + more, 'menu', {css:'primary',proceed:true})}</div>
-  </div></div></main>`;
+  const victory=state.phase==='victory';
+  const title=victory?'Victory!':'Defeat';
+  const encounter=encounterName(state.node);
+  const summary=victory?'The Heart of Corruption has fallen.':encounter?`Your journey ended at ${encounter}.`:'Your journey has ended.';
+  const count=state.history.length;
+  return `<main class="result" data-outcome="${state.phase}">
+    <div class="result-inner">
+      <div class="result-title">
+        <p class="eyebrow">${state.sandbox?'Sandbox':'Adventure'} complete</p>
+        <h1 tabindex="-1">${title}</h1>
+      </div>
+      <div class="result-details">
+        <p class="result-summary">${escape(summary)}</p>
+        ${victory?'':`<p class="result-reason">${escape(defeatMessage(state))}</p>`}
+        <ul class="result-party" aria-label="Heroes">${state.party.map(hero=>`<li>${escape(heroes[hero.id].name)}</li>`).join('')}</ul>
+        <p class="result-stats">${count} ${count===1?'encounter':'encounters'} cleared · ${elapsedRunTime()}</p>
+        <div class="title-actions">${state.sandbox?'':button('Run Recap','run-recap')}${button('Main Menu','menu',{css:'primary',proceed:true})}</div>
+      </div>
+    </div>
+  </main>`;
 }
 
 const terminalRun = run => ['victory','defeat'].includes(run?.phase);
@@ -3910,7 +3937,7 @@ function render(options = {}) {
   if (menuNavigation?.leaving) return;
   if (menuNavigation&&(!motion||menuNavigation.screen!==screen)) finishMenuNavigation(menuNavigation);
   if (!menuNavigation&&motion&&renderedScreen&&(renderedScreen==='menu')!==(screen==='menu')) {
-    beginMenuNavigation();
+    beginMenuNavigation(options.victoryOpening);
     return;
   }
   if (activePhaseIntro&&(!motion||screen!=='run'||state.phase!==activePhaseIntro.phase||
@@ -6984,6 +7011,7 @@ root.addEventListener('click', event => {
     if (act==='party-preview') return openPartyPreview(control.closest('[data-party-hero]'),true,event.detail===0);
     if (act.startsWith('online-')) return onlineClick(act,val);
     if (act === 'menu') {
+      const victoryOpening=screen==='run'&&state?.phase==='victory'||screen==='stats'&&currentRunRecap?.outcome==='victory';
       localEndChoice=null;
       if (online.room) leaveRoomView();
       if (state?.sandbox) {
@@ -7004,7 +7032,7 @@ root.addEventListener('click', event => {
         history.replaceState(null,'',url);
       }
       clearPopup(); pingMode=false; activePing=null; screen='menu'; panel=null; menuSection=null; replaceAdventurePending=false;
-      return render({focusHeading:true});
+      return render({focusHeading:true,victoryOpening});
     }
     if (act==='menu-expand') {
       const previous=control.getBoundingClientRect();

@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v383', tags:['visual','ux'], notes:[
+    'Victory and Defeat use new artwork with centered results and hero names.',
+    'Returning to the main menu after a win replays a slower opening with a thank-you message.'
+  ]},
   {version:'Beta v382', tags:['ux'], notes:[
     'Hero Select shows difficulty abbreviations beside hero names and leaves Normal unlabeled.',
     'Random Heroes fills every seat in offline party setup.'
