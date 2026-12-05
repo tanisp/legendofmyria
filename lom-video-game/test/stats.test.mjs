@@ -324,7 +324,7 @@ test('Lethal Venom credits only its bonus as Ability damage and includes excess 
     const markup=runDetail(recap,{escape:String,preview:()=>''},seat);
     assert.match(markup,/Ability damage<\/dt><dd>1<\/dd>/);
     assert.match(markup,/Overkill damage<\/dt><dd>5<\/dd>/);
-    assert.doesNotMatch(markup,/DoT overkill/);
+    assert.doesNotMatch(markup,/DoT overkill|have overkill damage recorded/);
   }
 });
 

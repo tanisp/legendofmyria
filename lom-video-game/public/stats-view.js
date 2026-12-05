@@ -762,7 +762,6 @@ function heroRunDetail(run,seat,options) {
       ['Exhaustions',fights.reduce((sum,{fight})=>sum+total(fight.sources.filter(source=>source.seat===seat),'kills'),0)],
       ['Cards played',total(fights.flatMap(row=>row.cards),'played')],['Biggest hit',biggest?.amount]
     ])}
-    ${coverage(combatStats,row=>row.overkillDamage!==undefined,'overkill damage')}
     <p class="stats-note">DPS uses damage in fights with recorded combat time.</p>
     ${fights.some(row=>!row.tracked)?'<p class="stats-note">Older fights show recorded Ability and Relic damage. Other sources may be missing.</p>':''}`)}
     ${section('Damage by fight',combatJumps(fights.map(row=>row.fight),options,fight=>run.detail.fights.indexOf(fight)+1)+(fights.length?`<div class="stats-table-wrap"><table class="stats-table">
@@ -978,7 +977,7 @@ function actionStats(fights,options) {
       ...[['Tokens gained','tokenGains'],['Tokens applied','tokensApplied'],['Tokens consumed','tokensConsumed']].map(([name,field])=>[
         name,fights.some(fight=>fight[field])?[...countAcross(fights,field).values()].reduce((sum,count)=>sum+count,0):null
       ])
-    ])}${coverage(fights,row=>row.overkillDamage!==undefined,'overkill damage')}${actionTotals(fights,options)}`;
+    ])}${actionTotals(fights,options)}`;
 }
 
 export function runDetail(run, options, seat=null) {
@@ -999,15 +998,13 @@ export function runDetail(run, options, seat=null) {
   const maxDamage=Math.max(1,...fights.flatMap(fight=>[total(fight.party,'damage'),damageDealt(fight)]));
   const totalDealt=fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
   const rounds=total(fights,'rounds');
-  const knownOverkill=coverage(fights,row=>row.overkillDamage!==undefined,'overkill damage');
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
   const changeArt=ref=>ref?show(cardRef(ref),'stats-card'):'';
   return `
     ${section('Game time',phaseTimingTable([run]))}
     ${section('Run summary',`${runSummaryCharts(fights,totalDealt,kills,rounds)}
     ${recapMetrics([['Total rounds played',rounds]])}
-    ${fights.some(fight=>fight.damageDealt===undefined)?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}
-    ${knownOverkill}`)}
+    ${fights.some(fight=>fight.damageDealt===undefined)?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}`)}
     ${run.party.length?section('Hero charts',run.party.map((member,seat)=>{
       const portrait=artFor('heroes',member.id);
       return `<details class="recap-hero-charts">

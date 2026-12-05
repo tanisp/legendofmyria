@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v420', tags:['stats','ux'], notes:[
+    'Removed the overkill tracking note from Run Recap.'
+  ]},
   {version:'Beta v419', tags:['stats','ux'], notes:[
     'Offense always lists Ability damage and puts Overkill damage below Enemies defeated.'
   ]},
