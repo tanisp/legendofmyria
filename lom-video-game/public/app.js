@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v404';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v405';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v404';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v405';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v357';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v388';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v405';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -861,10 +861,10 @@ function lobbyRoster(room) {
 const setupHeroics = entry => [entry.id,...(playerCount<=2&&entry.mentor?[entry.mentor]:[])];
 
 const cardStackStep=1/5;
-function cardStackPreview(item,count,lazy=false) {
+function cardStackPreview(item,count,lazy=false,{css='',visible=count}={}) {
   return `<div class="starter-stack-preview">
-    ${Array.from({length:count-1},(_,index)=>`<span class="starter-stack-copy" style="--copy-offset:${(count-1-index)*cardStackStep}">${artImage(item,'',lazy)}</span>`).join('')}
-    ${artButton(item,'card-face',{lazy,label:`${item.name} · ${count} copies`})}
+    ${Array.from({length:visible-1},(_,index)=>`<span class="starter-stack-copy" style="--copy-offset:${(visible-1-index)*cardStackStep}">${artImage(item,'',lazy)}</span>`).join('')}
+    ${artButton(item,'card-face',{css,lazy,label:`${item.name} · ${count} copies`})}
     <span class="starter-stack-count" aria-hidden="true">×${count}</span>
   </div>`;
 }
@@ -3255,7 +3255,8 @@ function statsScreen(runs,selected) {
     ...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
-    preview:(art,css)=>artButton(art,'card-face',{label:art.name,css,lazy:true})});
+    preview:(art,css,count=1)=>count>1?cardStackPreview(art,count,true,{css,visible:Math.min(count,3)}):
+      artButton(art,'card-face',{label:art.name,css,lazy:true})});
 }
 
 function jumpToRecapSection(id) {

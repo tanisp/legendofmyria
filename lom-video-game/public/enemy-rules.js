@@ -1,6 +1,6 @@
 import { enemies } from './content.js?v=v23.9';
 import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v23.19';
-import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v357';
+import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v405';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const corruptedHeroes = ['Z06','Z08','Z09','Z14'];
@@ -20,6 +20,7 @@ export function createEnemyRules(api) {
   const locationRank = state => state.combat.location.slot/2;
   const inRange = (state, rank) => active(state.combat).filter(enemy => hasSlot(enemy, rank));
   const matches = (state, kind) => active(state.combat).filter(enemy => enemy.kind === kind);
+  const curseFrom=(state,foe,zone,count)=>curse(state,zone,count,{type:'enemy',id:foe.kind});
   const healFoe = (state,enemy,amount) => {
     if (enemy.hp === null) return;
     const previous = enemy.hp;
@@ -125,7 +126,7 @@ export function createEnemyRules(api) {
     visual(state, `${previous.name} flipped to ${enemies[next].name}`, art,'transform','target:'+foe.id);
     if (applies(state,'UWL2')) curse(state,'discard');
     if (next === 'MA07+') summon(state,'MA02',{count:3,repeatable:true,source:foe});
-    if (next === 'UW03+') curse(state);
+    if (next === 'UW03+') curseFrom(state,foe);
     if (next === 'Z18+') summonCorruptedHeroes(state,foe);
   }
 
@@ -193,11 +194,11 @@ export function createEnemyRules(api) {
         }
         break;
       case 'BG06': focus(); addToken(state,foe,'keen',1);break;
-      case 'MA03': case 'MA03+': focus(); curse(state,'top');break;
+      case 'MA03': case 'MA03+': focus(); curseFrom(state,foe,'top');break;
       case 'MA05+': if (foe.tokens.block) focus(); addToken(state,foe,'keen',foe.tokens.block??0);break;
       case 'MA07':
         focus();
-        curse(state,'discard',1+active(battle).filter(enemy=>enemy.id!==foe.id&&vampires.has(enemy.kind)).length);
+        curseFrom(state,foe,'discard',1+active(battle).filter(enemy=>enemy.id!==foe.id&&vampires.has(enemy.kind)).length);
         if (take(state,foe,'power')) summonFromTactical('MA09');
         break;
       case 'UW01': case 'UW01+':
@@ -211,8 +212,8 @@ export function createEnemyRules(api) {
         if (!matches(state,'UW03').length) flip(state,foe);
         break;
       }
-      case 'UW04+': focus(); healFoe(state,foe,10);curse(state,'discard',3);break;
-      case 'UW06': focus(); curse(state);break;
+      case 'UW04+': focus(); healFoe(state,foe,10);curseFrom(state,foe,'discard',3);break;
+      case 'UW06': focus(); curseFrom(state,foe);break;
       case 'CR02': focus(); summonFromTactical('CR01');flip(state,foe);break;
       case 'CR02+': {
         focus();
@@ -221,7 +222,7 @@ export function createEnemyRules(api) {
         flip(state,foe,'CR02');
         break;
       }
-      case 'CR03': focus(); curse(state,'shuffle');break;
+      case 'CR03': focus(); curseFrom(state,foe,'shuffle');break;
       case 'CR05': case 'CR05+': focus(); addToken(state,foe,'strength',1);break;
       case 'CR07': case 'CR07+':
         focus();

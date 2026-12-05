@@ -103,7 +103,7 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    cardFlow:true, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
+    cardFlow:true, supportTracking:true, areaHitTracking:true, cardImpactTracking:true, enemyEffectsTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
@@ -176,6 +176,21 @@ function addCount(row,field,id,amount) {
   counts[id]=(counts[id]??0)+amount;
 }
 
+function fightSource(current,{type,id},seat) {
+  const existing=current.sources.find(row=>row.type===type&&row.id===id&&row.seat===seat);
+  if (existing) return existing;
+  const row={type,id,seat,damage:0,kills:0};
+  current.sources.push(row);
+  return row;
+}
+
+export function recordEnemyEffect(state,source,seat,field,amount) {
+  const current=fight(state);
+  if (!current||source?.type!=='enemy'||amount<=0) return;
+  const row=fightSource(current,source,seat);
+  row[field]=(row[field]??0)+amount;
+}
+
 export function recordToken(state,actor,id,amount,applied,source) {
   const current=fight(state);
   if (!current||!state.combat||amount<=0) return;
@@ -185,6 +200,7 @@ export function recordToken(state,actor,id,amount,applied,source) {
     if (row?.[field]) row[field][id]=Math.max(row[field][id]??0,stack);
   };
   if (recipient>=0) {
+    recordEnemyEffect(state,source,recipient,'tokensApplied',amount);
     addCount(current,'tokenGains',id,amount);
     addCount(current.party[recipient],'tokenGains',id,amount);
     peak(current,'tokenPeaks');
@@ -308,9 +324,7 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
   }
   if (seat!==-1) {
     current.party[seat].damage+=amount;
-    const {type,id}=source??{type:'other',id:'Unattributed'};
-    const row=current.sources.find(row=>row.type===type&&row.id===id&&row.seat===seat)??{type,id,seat,damage:0,kills:0};
-    if (!current.sources.includes(row)) current.sources.push(row);
+    const row=fightSource(current,source??{type:'other',id:'Unattributed'},seat);
     row.damage+=amount;
     if (defeated) row.kills++;
   }

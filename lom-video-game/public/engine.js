@@ -4,10 +4,10 @@ import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
 import { createEffects } from './effect-runtime.js?v=v387';
-import { createEnemyRules } from './enemy-rules.js?v=v357';
+import { createEnemyRules } from './enemy-rules.js?v=v405';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck } from './run-stats.js?v=v357';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordEnemyEffect } from './run-stats.js?v=v405';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -840,7 +840,7 @@ export function curseCardsRemaining(state) {
   return Math.max(0,curseDeckSize-inPlay);
 }
 
-function curseHero(state,index,zone='discard',count=1,deferred) {
+function curseHero(state,index,zone='discard',count=1,deferred,source) {
   const actor=state.combat.heroes[index];
   let remaining = curseCardsRemaining(state);
   const before=remaining;
@@ -862,14 +862,17 @@ function curseHero(state,index,zone='discard',count=1,deferred) {
     }
     visual(state, `${heroes[state.party[index].id].name} gained a Curse`, [abilityArt('curse')]);
   }
-  if (remaining<before) recordActionValue(state,'Receive Curse',before-remaining,index);
+  if (remaining<before) {
+    recordActionValue(state,'Receive Curse',before-remaining,index);
+    recordEnemyEffect(state,source,index,'cursesGiven',before-remaining);
+  }
 }
-function curse(state,zone='discard',count=1) {
+function curse(state,zone='discard',count=1,source) {
   const battle=state.combat;
   const phase='party-curse:'+(battle.motionSerial??0);
   state.party.forEach((_,seat)=>{
     const serial=battle.motionSerial??0;
-    curseHero(state,seat,zone,count);
+    curseHero(state,seat,zone,count,undefined,source);
     for (const event of battle.motionEvents??[]) {
       if (event.id>serial) event.partyMotion={phase,seat};
     }
@@ -1374,7 +1377,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     if(index!==undefined){
       if (beforeHP>0&&afterHP<=0&&finishDefeatIfNeeded(state)) return result;
       const statusTokens={};
-      if(flags.status==='curse')curseHero(state,index,'discard',1,statusTokens);
+      if(flags.status==='curse')curseHero(state,index,'discard',1,statusTokens,statsSource);
       else if(flags.status) {
         const previous = actor.tokens[flags.status] ?? 0;
         addToken(state,actor,flags.status,1,false,statsSource,statusTokens);

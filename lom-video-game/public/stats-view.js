@@ -45,7 +45,7 @@ const enemyGroup = id => enemies[id]?.name==='Corrupted Hero'?corruptedHero:boss
 function opponentStats(fights,seat=null) {
   const enemiesSeen=new Map(), places=new Map();
   const enemy=id=>{
-    if (!enemiesSeen.has(id)) enemiesSeen.set(id,{id,seen:0,defeated:0,fights:0,damage:0,kills:0});
+    if (!enemiesSeen.has(id)) enemiesSeen.set(id,{id,seen:0,defeated:0,rounds:0,damage:0,kills:0,tokensApplied:0,cursesGiven:0,effectRounds:0});
     return enemiesSeen.get(id);
   };
   for (const fight of fights) {
@@ -57,7 +57,6 @@ function opponentStats(fights,seat=null) {
     }
     for (const [group,faces] of groups) {
       const row=enemy(group);
-      row.fights++;
       // Older recaps counted both faces when a boss flipped. Each such encounter has one instance of its boss.
       const paired=Object.hasOwn(enemies[group]??{},'alternate')&&bossFaces.get(enemies[group].alternate)===group;
       row.seen+=paired&&faces.some(face=>face.flipped===undefined)
@@ -69,17 +68,8 @@ function opponentStats(fights,seat=null) {
         row.defeated+=faces.reduce((sum,face)=>sum+(face.defeatedBy?.[seat]??0),0);
       }
     }
-    const hpLostByEnemy=new Map();
-    for (const instance of Object.values(fight.enemyInstances??{})) {
-      const group=enemyGroup(instance.kind);
-      const hpLost=seat===null?instance.hpLost:instance.bySeat[seat]??0;
-      hpLostByEnemy.set(group,(hpLostByEnemy.get(group)??0)+hpLost);
-    }
-    for (const [group,hpLost] of hpLostByEnemy) {
-      const row=enemy(group);
-      row.enemyHpLost=(row.enemyHpLost??0)+hpLost;
-      row.enemyHpFights=(row.enemyHpFights??0)+1;
-    }
+    const encountered=new Set(groups.keys());
+    const effects=new Set();
     const place=places.get(fight.location)??{id:fight.location,seen:0,directDamage:0,kills:0,damageTaken:0,defeated:0};
     places.set(fight.location,place);
     place.seen++;
@@ -90,12 +80,26 @@ function opponentStats(fights,seat=null) {
       place.defeated+=result?.defeated??0;
     }
     for (const source of fight.sources??[]) {
+      if (source.type==='enemy') {
+        const group=enemyGroup(source.id);
+        encountered.add(group);
+        if (source.tokensApplied||source.cursesGiven) effects.add(group);
+      }
       if (seat!==null&&source.seat!==seat) continue;
       const row=source.type==='enemy'?enemy(enemyGroup(source.id)):source.type==='location'?places.get(source.id):null;
       if (!row) continue;
-      if (source.type==='enemy') row.damage+=source.damage;
+      if (source.type==='enemy') {
+        row.damage+=source.damage;
+        row.tokensApplied+=source.tokensApplied??0;
+        row.cursesGiven+=source.cursesGiven??0;
+      }
       else row.directDamage+=source.damage;
       row.kills+=source.kills;
+    }
+    for (const group of encountered) {
+      const row=enemy(group);
+      row.rounds+=fight.rounds??0;
+      if (fight.enemyEffectsTracking||effects.has(group)) row.effectRounds+=fight.rounds??0;
     }
   }
   return {enemies:enemiesSeen,locations:places};
@@ -253,12 +257,14 @@ const fightColumns = [
   average('avgOnline','Avg online elapsed','onlineDuration','onlineTimed',time)
 ];
 const recorded = (key,label) => ({key,label,get:row=>row.defeatsTracked?row[key]:null,format:number});
-const enemyHpColumns=(label,averageLabel)=>[
-  {key:'enemyHpLost',label,get:row=>row.enemyHpLost??null,format:number},
-  average('avgEnemyHpLost',averageLabel,'enemyHpLost','enemyHpFights')
-];
-const enemyColumns=[field('seen','Encountered'),field('defeated','Defeated'),field('damage','HP lost to enemy'),
-  average('avgDamage','HP lost per enemy','damage','seen'),field('kills','Exhaustions')];
+const enemyColumns=[field('defeated','Defeated'),field('seen','Encountered'),field('damage','Damage'),
+  average('avgDamage','Damage per round','damage','rounds',value=>formatNumber(value,2)),field('kills','Exhaustions')];
+const enemyEffectColumns=[
+  ['tokensApplied','Tokens applied'],['cursesGiven','Curses given']
+].flatMap(([key,label])=>[
+  {...field(key,label),visible:row=>row[key]>0},
+  {...average(key+'PerRound',label+' per round',key,'effectRounds',value=>formatNumber(value,2)),visible:row=>row[key]>0}
+]);
 const locationColumns=[field('seen','Encountered'),recorded('defeated','Destroyed'),recorded('damageTaken','HP dealt to location'),
   field('directDamage','HP lost to location'),average('avgDamage','HP lost per location','directDamage','seen'),field('kills','Exhaustions')];
 const cardFlowColumns=[
@@ -276,7 +282,7 @@ const tables = {
     field('kills','Kills'),field('runs','Runs owned'),wins('Win rate owned')],
   paths:[field('offered','Available'),field('picked','Chosen'),rate('pickRate','Choice rate','picked','offered')],
   fights:fightColumns,locations:[...locationColumns,...fightColumns.slice(1)],matchups:fightColumns,
-  enemies:[...enemyColumns,...enemyHpColumns('Enemy HP lost','Avg enemy HP lost per combat')],
+  enemies:[...enemyColumns,...enemyEffectColumns],
   virtues:[field('offered','Offered'),field('picked','Picked'),field('passed','Passed'),rate('pickRate','Pick rate','picked','offered'),
     field('bonus','Region resolves'),field('resolved','Resolved'),field('used','Applied'),field('runs','Runs applied'),wins('Win rate applied')],
   relics:[field('dealt','Dealt'),field('triggered','On-deal effects'),field('activated','Activated'),field('lost','Lost for effect'),
@@ -289,8 +295,9 @@ const tables = {
 
 function table(type,entries,options,columns=tables[type]) {
   const {button=label=>label,escape,preview,sort,sortKind,ascending}=options;
-  const order=columns.find(column=>type===sortKind&&column.key===sort)??columns[0];
   const rows=[...entries.values()].map(row=>({...row,art:row.art??artFor(type,row.id)}));
+  const visibleColumns=columns.filter(column=>!column.visible||rows.some(column.visible));
+  const order=visibleColumns.find(column=>type===sortKind&&column.key===sort)??visibleColumns[0];
   rows.sort((a,b)=>{
     const left=order.get(a),right=order.get(b);
     if (left===null||right===null) return Number(left===null)-Number(right===null);
@@ -300,12 +307,12 @@ function table(type,entries,options,columns=tables[type]) {
   if (!rows.length) return '<p class="stats-empty">No matching records yet.</p>';
   if (['cards','relics','locations','enemies','virtues'].includes(type)) {
     const sort=button?`<div class="stats-gallery-sort"><label>Sort by <select data-stats-gallery-sort="${type}">
-      ${columns.map(column=>`<option value="${column.key}"${column===order?' selected':''}>${column.label}</option>`).join('')}</select></label>
+      ${visibleColumns.map(column=>`<option value="${column.key}"${column===order?' selected':''}>${column.label}</option>`).join('')}</select></label>
       ${button(sortKind===type&&ascending?'Low to high':'High to low','stats-sort',{
         value:type+':'+order.key,css:'quiet',pressed:sortKind===type&&ascending, label:'Reverse sort direction'
       })}</div>`:'';
-    const items=rows.map(row=>({id:row.id,name:row.name??row.art.name,assets:[row.art],
-      values:columns.map(column=>[column.label,column.format(column.get(row),row)])
+    const items=rows.map(row=>({id:row.id,name:row.name??row.art.name,assets:[row.art],count:type==='enemies'?row.seen:1,
+      values:visibleColumns.filter(column=>!column.visible||column.visible(row)).map(column=>[column.label,column.format(column.get(row),row)])
     }));
     if (type==='enemies') return sort+[['large','Large enemies'],['small','Small enemies']].map(([size,label])=>{
       const group=items.filter(({id})=>Boolean(enemies[id]?.large)===(size==='large'));
@@ -328,9 +335,9 @@ function table(type,entries,options,columns=tables[type]) {
 
 function statsGallery(items,{escape,preview},size) {
   const heading=size==='enemy'?'h4':'h3';
-  return `<div class="stats-gallery stats-gallery-${size}">${items.map(({name,assets=[],symbol,values})=>
+  return `<div class="stats-gallery stats-gallery-${size}">${items.map(({name,assets=[],symbol,values,count=1})=>
     `<article class="stats-gallery-item">
-      ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${size}`)??'').join('')}</div>`:''}
+      ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${size}`,count)??'').join('')}</div>`:''}
       ${symbol?`<span class="stats-asset stats-asset-symbol stats-action-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`:''}
       <${heading}>${escape(name)}</${heading}>
       <dl class="stats-gallery-values">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
@@ -598,9 +605,7 @@ function virtueTotals(uses,options) {
 
 function encounterStats(fights,options,seat=null) {
   const opponents=opponentStats(fights,seat);
-  const columns=seat===null?tables.enemies:
-    [enemyColumns[0],recorded('defeated','Defeated by hero'),...enemyColumns.slice(2),
-      ...enemyHpColumns('HP dealt to enemy','Avg HP dealt to enemy per combat')];
+  const columns=seat===null?tables.enemies:[recorded('defeated','Defeated'),...tables.enemies.slice(1)];
   return `${section('Enemies',table('enemies',opponents.enemies,options,columns))}
     ${section('Locations',table('locations',opponents.locations,options,locationColumns))}`;
 }

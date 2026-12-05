@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v405', tags:['stats','ux'], notes:[
+    'Enemy entries stack repeated cards and show Defeated first, followed by encounter, damage, and exhaustion stats.',
+    'Enemy damage, tokens applied to heroes, and Curses given are reported by enemy type with per-round rates.'
+  ]},
   {version:'Beta v404', tags:['stats','ux'], notes:[
     'Enemy galleries group large enemies first and put stats beside individually fitted card frames on wider screens.'
   ]},

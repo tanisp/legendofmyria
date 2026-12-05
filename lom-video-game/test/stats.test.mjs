@@ -71,6 +71,35 @@ test('the enemy gallery groups large enemies first and shows only the boss front
   assert.deepEqual(art(small),['/assets/face/290']);
 });
 
+test('enemy recap counts applied tokens and curses by type and uses tracked combat rounds',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'fallenstar',location:'CRL1'},{allowDebug:true});
+  run.combat.enemies.forEach(enemy=>{enemy.intentions=enemy.kind==='CR01'?[0]:[];});
+  run.combat.heroes[0].tokens.ward=1;
+  run=dispatch(run,{type:'end',hero:0});
+  const skip=run.combat.prompt.choices.findIndex(choice=>choice[0]==='Skip');
+  run=dispatch(run,{type:'choose-effect',hero:0,option:skip});
+  const recap=summarizeRun(run,'offline','defeat');
+  assert.equal(validOfflineRecap(recap),true);
+  const [fight]=recap.detail.fights;
+  assert.deepEqual(fight.sources,[
+    {type:'enemy',id:'CR01',seat:0,damage:4,kills:0,tokensApplied:1},
+    {type:'enemy',id:'CR03',seat:0,damage:0,kills:0,cursesGiven:1}
+  ]);
+  const old={...fight,rounds:2,enemyEffectsTracking:undefined,enemies:{CR01:{seen:1,defeated:1}},
+    sources:[{type:'enemy',id:'CR01',seat:0,damage:6,kills:0}]};
+  recap.detail.fights.push(old);
+  const options={escape:String,preview:(art,css,count)=>`<img src="${art.image}" class="${css}" data-count="${count}">`};
+  const markup=runDetail(recap,options);
+  const color=markup.split('<h4>Color From Outer Space</h4>')[1].split('</article>')[0];
+  assert.match(color,/<dl[^>]+><div><dt>Defeated<\/dt><dd>1<\/dd>/);
+  assert.match(color,/<dt>Damage<\/dt><dd>10<\/dd>.*<dt>Damage per round<\/dt><dd>2.5<\/dd>/);
+  assert.match(color,/<dt>Tokens applied<\/dt><dd>1<\/dd>.*<dt>Tokens applied per round<\/dt><dd>0.5<\/dd>/);
+  assert.doesNotMatch(color,/HP lost|Curses given/);
+  assert.match(markup,/class="stats-asset stats-asset-enemy" data-count="3"/);
+  assert.match(markup,/<dt>Curses given<\/dt><dd>1<\/dd>.*<dt>Curses given per round<\/dt><dd>0.5<\/dd>/);
+});
+
 test('run summary charts separate damage and account for defense tracking coverage',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
