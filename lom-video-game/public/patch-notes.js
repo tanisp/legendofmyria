@@ -15,6 +15,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v384', tags:['ux','visual'], notes:[
+    'Victory and Defeat show Legend of Myria above the title and omit the encounter count.',
+    'Returning from Defeat plays the title and menu reveal at normal speed.',
+    'Choose Energy to lose directly in the Energy zone, with the red loss X on hover and removal.',
+    'Party-wide Curse effects animate together.',
+    'A recap opened from Victory or Defeat keeps the matching artwork and returns to the result screen.'
+  ]},
   {version:'Beta v383', tags:['visual','ux'], notes:[
     'Victory and Defeat use new artwork with centered results and hero names.',
     'Returning to the main menu after a win replays a slower opening with a thank-you message.'

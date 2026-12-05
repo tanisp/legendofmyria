@@ -865,7 +865,15 @@ function curseHero(state,index,zone='discard',count=1,deferred) {
   if (remaining<before) recordActionValue(state,'Receive Curse',before-remaining,index);
 }
 function curse(state,zone='discard',count=1) {
-  state.party.forEach((_,index)=>curseHero(state,index,zone,count));
+  const battle=state.combat;
+  const phase='party-curse:'+(battle.motionSerial??0);
+  state.party.forEach((_,seat)=>{
+    const serial=battle.motionSerial??0;
+    curseHero(state,seat,zone,count);
+    for (const event of battle.motionEvents??[]) {
+      if (event.id>serial) event.partyMotion={phase,seat};
+    }
+  });
 }
 function draw(state,index,count,showBadge=true) {
   const actor=state.combat.heroes[index], keys=[], drawn=[];

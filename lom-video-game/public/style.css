@@ -1986,8 +1986,11 @@ html.no-motion .shared-cursor { transition:none; }
 }
 #app:has(> .stats-screen)::before {
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-  background:linear-gradient(#0b0d12c7,#0b0d12c7),url("./art/run-recap-arc.jpg") center / cover no-repeat;
+  background:linear-gradient(#0b0d12c7,#0b0d12c7),var(--recap-art,url("./art/run-recap-arc.jpg")) center / cover no-repeat;
 }
+#app:has(> .stats-screen[data-result-outcome="victory"]) { --recap-art:url("./art/victory-screen.webp"); }
+#app:has(> .stats-screen[data-result-outcome="defeat"]) { --recap-art:url("./art/defeat-screen.webp"); }
+.top .result-recap-back { min-height:32px; padding:.2rem .4rem; white-space:nowrap; }
 .stats-screen {
   --stats-card-height:300px; --stats-enemy-height:500px; --stats-symbol-height:200px;
   width:min(1480px,100%); margin-inline:auto; padding:clamp(.7rem,2vw,1.6rem);
@@ -3372,7 +3375,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 .hand-choice { position:relative; }
 .hover-hand-mark,.hand-choice-mark { inset:0; translate:none; overflow:hidden; }
-.hover-hand-mark,.hand-choice:is(:hover,:focus-visible):not(:has(.hover-card-slot)) > .hand-choice-mark { opacity:.85; }
+.hover-hand-mark,:is(.hand-choice,.energy-loss-choice):is(:hover,:focus-visible):not(:has(.hover-card-slot)) > .hand-choice-mark { opacity:.85; }
 .hover-card-art[data-hover-hit] { pointer-events:auto; }
 .hover-card-face[data-targeting-drag] .hover-card-art { pointer-events:none; }
 .hover-card-art[data-hover-draggable],.hover-resource-actions [data-hover-activate] { cursor:grab; }

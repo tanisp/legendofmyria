@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v375';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v369';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v384';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v383';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v384';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v362';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v384';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v357';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v367';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v384';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -196,6 +196,7 @@ let eraseRunPending=false;
 let eraseRunError='';
 const erasedBrowserHistory=new Map();
 let currentRunRecap=null;
+let resultRecapOrigin=null;
 let runReplay=null;
 let replayStep=0;
 let statsOrder={sortKind:'',sort:'',ascending:false};
@@ -541,30 +542,33 @@ function syncMenuBackdrop() {
   },60000);
 }
 
-async function playMenuOpening({victory=false}={}) {
+async function playMenuOpening(ending=null) {
   if (screen!=='menu'||!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const openingKey='myria-menu-opening-seen';
   try {
-    if (!victory&&sessionStorage.getItem(openingKey)) return;
+    if (!ending&&sessionStorage.getItem(openingKey)) return;
     sessionStorage.setItem(openingKey,'1');
   } catch {}
   const logo=root.querySelector('.title-logo');
   const subtitle=root.querySelector('.title-subtitle');
   const backdrop=menuBackdrop;
   const controls=root.querySelectorAll('.title-toolbar,.title-actions');
-  const credit=document.createElement('div');
-  credit.className='menu-opening-credit';
-  credit.innerHTML='<p>Created by Tanis Perez</p>';
+  const victory=ending==='victory';
+  const credit=ending==='defeat'?null:document.createElement('div');
   const thanks=victory?document.createElement('p'):null;
-  if (thanks) {
-    thanks.className='menu-opening-thanks';
-    thanks.textContent='Thanks for playing!';
-    credit.append(thanks);
+  if (credit) {
+    credit.className='menu-opening-credit';
+    credit.innerHTML='<p>Created by Tanis Perez</p>';
+    if (thanks) {
+      thanks.className='menu-opening-thanks';
+      thanks.textContent='Thanks for playing!';
+      credit.append(thanks);
+    }
+    root.querySelector('.main-menu').append(credit);
   }
   openingMenu=true;
   root.inert=true;
   root.setAttribute('data-menu-opening','');
-  root.querySelector('.main-menu').append(credit);
   try {
     const logoImage=logo.querySelector('img');
     const images=[logoImage,backdrop.querySelector('img')];
@@ -577,13 +581,13 @@ async function playMenuOpening({victory=false}={}) {
     const centered={translate:`${innerWidth/2-bounds.left-bounds.width/2}px ${innerHeight/2-bounds.top-bounds.height/2}px`,scale};
     const pace=victory?2:1;
     const creditFade=500*pace, thanksHold=victory?1000:0;
-    const creditDuration=3*creditFade+thanksHold;
+    const creditDuration=credit?3*creditFade+thanksHold:0;
     const fadeDuration=750*pace, gap=250*pace, buttonFade=185*pace;
     const titleStart=creditDuration+fadeDuration+gap;
     const titleDuration=fadeDuration+gap;
     const subtitleStart=titleStart+titleDuration;
     const opaque=[{opacity:0},{opacity:1}];
-    animateMotion(credit,[{opacity:0},{opacity:1,offset:creditFade/creditDuration},
+    if (credit) animateMotion(credit,[{opacity:0},{opacity:1,offset:creditFade/creditDuration},
       {opacity:1,offset:1-creditFade/creditDuration},{opacity:0}],{duration:creditDuration,fill:'both'});
     if (thanks) animateMotion(thanks,[{opacity:1},{opacity:1}],
       {duration:thanksHold,delay:creditFade+1000,fill:'forwards'});
@@ -599,10 +603,10 @@ async function playMenuOpening({victory=false}={}) {
     await Promise.allSettled(reveal.map(animation=>animation.finished));
   } finally {
     openingMenu=false;
-    credit.remove();
+    credit?.remove();
     root.removeAttribute('data-menu-opening');
     root.inert=false;
-    render({focusHeading:victory});
+    render({focusHeading:Boolean(ending)});
   }
 }
 
@@ -617,8 +621,8 @@ function finishMenuNavigation(navigation) {
   advanceCompletedRewards();
 }
 
-function beginMenuNavigation(victoryOpening=false) {
-  const navigation={leaving:true,returning:screen==='menu',victoryOpening};
+function beginMenuNavigation(ending=null) {
+  const navigation={leaving:true,returning:screen==='menu',ending};
   menuNavigation=navigation;
   root.inert=true;
   const resume=screen==='run'&&pendingPhaseIntro?.resuming;
@@ -630,7 +634,7 @@ function beginMenuNavigation(victoryOpening=false) {
     document.body.append(veil);
     navigation.veil=veil;
     animations.push(animateMotion(veil,[{opacity:0},{opacity:1}],
-      {duration:resume?1000:victoryOpening?880:440,fill:'both',easing:'ease-in-out'}));
+      {duration:resume?1000:ending==='victory'?880:440,fill:'both',easing:'ease-in-out'}));
   }
   if (!navigation.returning) {
     const slide=animateMotion(root.querySelector('.main-menu'),[{translate:'0 0'},{translate:'0 -105dvh'}],
@@ -648,9 +652,9 @@ function beginMenuNavigation(victoryOpening=false) {
 function paintMenuArrival(revealAt=0) {
   const navigation=menuNavigation;
   if (!navigation||navigation.leaving) return;
-  if (navigation.victoryOpening) {
+  if (navigation.ending) {
     finishMenuNavigation(navigation);
-    void playMenuOpening({victory:true});
+    void playMenuOpening(navigation.ending);
     return;
   }
   const now=document.timeline.currentTime;
@@ -1307,6 +1311,7 @@ function top() {
   const readOnly=spectating();
   return `<header class="top ${screen==='run'?'top-run':choosingHero?'top-setup':''}"><div class="top-inner">
     <div class="top-brand">
+      ${screen==='stats'&&resultRecapOrigin?button('← Back','result-recap-back',{css:'quiet result-recap-back',label:'Back to '+resultRecapOrigin.run.phase}):''}
       ${button('<span class="brand-gem" aria-hidden="true">◆</span><span class="brand-name">Legend of Myria</span>', 'menu', {css:'brand',label:'Legend of Myria · Main Menu',tooltip:'Main Menu'})}
       ${screen==='run'||screen==='stats'||choosingHero?versionButton(false,'Patch Notes'):''}
     </div>
@@ -1567,7 +1572,7 @@ function artButton(item, action = 'card-face', options = {}) {
     css:`art-button ${options.discountedCost === undefined?'':'discounted-card'} ${options.css ?? ''}`
   });
 }
-function resourceFace(item,identity,{spent,activating,activation,bottomAction,condition,triggerReady,heroicFace}) {
+function resourceFace(item,identity,{spent,activating,activation,bottomAction,condition,triggerReady,heroicFace,lossChoice}) {
   const actionLabel=bottomAction?.action==='downgrade'
     ? '<span class="downgrade-label">Downgrade</span><span class="downgrade-symbol" aria-hidden="true">↓</span>'
     : bottomAction?.label;
@@ -1575,9 +1580,9 @@ function resourceFace(item,identity,{spent,activating,activation,bottomAction,co
   return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${activating?'activating':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction&&!bottomAction.disabled?'spent-action-ready':''} ${condition?'condition-ready':''} ${triggerReady?'trigger-ready':''}" data-resource-card="${identity}"
     ${heroicFace?`data-heroic-face="${heroicFace}"`:''}
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
-    ${button(artImage(item,glow),'card-face',{
-      value:item.image,css:'art-button resource-inspect',
-      label:item.name+(triggerReady?' · Effect pending':bottomAction?.action==='downgrade'?' · Can downgrade':spent?' · Spent':condition?' · Condition met':''),
+    ${button(artImage(item,glow)+(lossChoice?handChoiceMark('lost','hand-choice-mark'):''),lossChoice?'effect':'card-face',{
+      value:lossChoice?.index??item.image,css:'art-button resource-inspect'+(lossChoice?' energy-loss-choice':''),
+      label:lossChoice?'Lose '+item.name:item.name+(triggerReady?' · Effect pending':bottomAction?.action==='downgrade'?' · Can downgrade':spent?' · Spent':condition?' · Condition met':''),
       keyshortcuts:activation?'A':undefined
     })}
     ${activation||bottomAction?button('Activate','activate-resource',{
@@ -1606,9 +1611,9 @@ function combatStripStyle({width,gaps,pixels,resources}) {
   return `--strip-weight:${width};--strip-basis:calc(${pixels}px + ${gaps*.35+Number(resources)*.5}rem)`;
 }
 
-function resourceStripSize(cards) {
+function resourceStripSize(cards,packSpent=hideSpentActive()) {
   const spent=cards.filter(card=>card.spent).length;
-  return hideSpentActive()&&cards.length
+  return packSpent&&cards.length
     ?combatStripSize(Math.max(1,cards.length-spent),0,true)
     :combatStripSize(cards.length,spent,true);
 }
@@ -2879,14 +2884,17 @@ root.addEventListener('lostpointercapture',event=>{
 function battlefield() {
   const readOnly=spectating();
   const maxHand=settings.maxHandSize;
-  const focusPlay=focusPlayActive();
-  const hideSpent=hideSpentActive();
   const scroll=name=>maxHand?'':`data-combat-scroll="${name}"`;
   const presenting=combatPresentationPending();
   const battle = readOnly||presenting?{...state.combat,prompt:null}:localEndChoice?
     {...state.combat,prompt:localEndChoice.prompt,contexts:{ready:localEndChoice.context},planId:'local-ready'}:state.combat;
   syncHandSelection(presenting?localEndChoice?.prompt??state.combat.prompt:battle.prompt);
   const handOptions = handEffectOptions(battle);
+  const energyLoss=battle.prompt?.choices.every(([,step])=>step?.[0]==='remove-energy')
+    ?new Map(battle.prompt.choices.map(([,step],index)=>[step[1],{index}])):new Map();
+  const choosingEnergyLoss=energyLoss.size>0;
+  const focusPlay=focusPlayActive()&&!choosingEnergyLoss;
+  const hideSpent=hideSpentActive()&&!choosingEnergyLoss;
   const boardOptions = boardEffectOptions(battle);
   if (presenting&&!readOnly) {
     const {pushes}=boardEffectOptions(state.combat);
@@ -2928,7 +2936,7 @@ function battlefield() {
   if (focusPlay) inPlay.sort((a,b)=>Number(Boolean(primaryPlay(b)))-Number(Boolean(primaryPlay(a))));
   const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
   const handSize=combatStripSize(handCards.length);
-  const energySize=resourceStripSize(energy);
+  const energySize=resourceStripSize(energy,hideSpent);
   const playSize=resourceStripSize(focusedPlay.length?focusedPlay:inPlay);
   const strips=[handSize,...(!focusPlay?[energySize]:[]),...(focusedPlay.length?[playSize]:[])];
   const cardCount=Math.max(1,strips.reduce((sum,strip)=>sum+strip.width,0));
@@ -2950,7 +2958,7 @@ function battlefield() {
   const choosingAttackTarget=Boolean(definition&&targets.length&&targets[0]!==null&&!cardPlayBlocked);
   const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
     choosingAttackTarget?battlefieldChoice(cardTargetPrompt(state,activeHero,active),'',true):
-    choosingBoardDestination?battlefieldChoice(choiceQuestion(battle.prompt.label),choiceSourceMarkup(battle),canCancelCard()):
+    (choosingBoardDestination||choosingEnergyLoss)?battlefieldChoice(choiceQuestion(battle.prompt.label),choiceSourceMarkup(battle),canCancelCard()):
     battle.prompt&&!boardOptions.pushes.size&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,readyHandPrompt):'';
   const energyStrip=showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
         ${energy.map(({entry:source,index,spent},position) => {
@@ -2964,7 +2972,8 @@ function battlefield() {
               : null;
           return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
             spent,activation:ready?{type:'activate',index}:null,bottomAction,
-            condition:canDowngradeHeroicEnergy(source)||energyConditionReady(state,handIndex,source),
+            lossChoice:energyLoss.get(index),
+            condition:!choosingEnergyLoss&&(canDowngradeHeroicEnergy(source)||energyConditionReady(state,handIndex,source)),
             heroicFace:source.type==='heroic'?(source.upgraded?'upgraded':'base'):null
           })}</div>`;
         }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`,focusPlay):'';
@@ -2984,7 +2993,7 @@ function battlefield() {
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} ${presentedCombatTurn(battle).enemyTurn?'data-opponent-turn':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect,hallwaySpend)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
-    ${choice?`<div class="target-prompt combat-choice-popup"${!xEntry&&(choosingAttackTarget||choosingBoardDestination)?' data-battlefield-choice':''}${!xEntry&&choosingAttackTarget?' data-attack-targeting':''}>${choice}</div>`:''}
+    ${choice?`<div class="target-prompt combat-choice-popup"${!xEntry&&(choosingAttackTarget||choosingBoardDestination||choosingEnergyLoss)?' data-battlefield-choice':''}${!xEntry&&choosingAttackTarget?' data-attack-targeting':''}>${choice}</div>`:''}
     <section class="hand-area">
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
@@ -3085,18 +3094,17 @@ function resultScreen() {
   const title=victory?'Victory!':'Defeat';
   const encounter=encounterName(state.node);
   const summary=victory?'The Heart of Corruption has fallen.':encounter?`Your journey ended at ${encounter}.`:'Your journey has ended.';
-  const count=state.history.length;
   return `<main class="result" data-outcome="${state.phase}">
     <div class="result-inner">
       <div class="result-title">
-        <p class="eyebrow">${state.sandbox?'Sandbox':'Adventure'} complete</p>
+        <p class="eyebrow">Legend of Myria</p>
         <h1 tabindex="-1">${title}</h1>
       </div>
       <div class="result-details">
         <p class="result-summary">${escape(summary)}</p>
         ${victory?'':`<p class="result-reason">${escape(defeatMessage(state))}</p>`}
         <ul class="result-party" aria-label="Heroes">${state.party.map(hero=>`<li>${escape(heroes[hero.id].name)}</li>`).join('')}</ul>
-        <p class="result-stats">${count} ${count===1?'encounter':'encounters'} cleared · ${elapsedRunTime()}</p>
+        <p class="result-stats">${elapsedRunTime()}</p>
         <div class="title-actions">${state.sandbox?'':button('Run Recap','run-recap')}${button('Main Menu','menu',{css:'primary',proceed:true})}</div>
       </div>
     </div>
@@ -3225,7 +3233,8 @@ const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selec
 function statsScreen() {
   const runs=historyRuns();
   return statsView({runs,filter:statsFilter,tab:historyTab,selected:runs.find(run=>run.mode+':'+run.id===selectedRun),
-    recap,recapSeat,loading:historyLoading,error:historyError,...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,
+    recap,recapSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
+    ...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css)=>artButton(art,'card-face',{label:art.name,css,lazy:true})});
@@ -3247,10 +3256,18 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   const onlineRun=inRoom();
   const completed=terminalRun(state)?state:null;
   if (fromResult&&completed) {
+    resultRecapOrigin={run:completed,room:online.room,activeHero,spectatedHero};
     currentRunRecap=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?activeHero:null,
       {device:onlineRun?online.room.device:completed.device});
     selectedRun=currentRunRecap.mode+':'+currentRunRecap.id;
-  } else if (!keepSelection) {
+    if (onlineRun) leaveRoomView();
+    else void recordOfflineRun(completed);
+    screen='stats';
+    panel=null;
+    return render({focusHeading:true});
+  }
+  resultRecapOrigin=null;
+  if (!keepSelection) {
     currentRunRecap=null;
     selectedRun=null;
     historyTab='runs';
@@ -3937,7 +3954,7 @@ function render(options = {}) {
   if (menuNavigation?.leaving) return;
   if (menuNavigation&&(!motion||menuNavigation.screen!==screen)) finishMenuNavigation(menuNavigation);
   if (!menuNavigation&&motion&&renderedScreen&&(renderedScreen==='menu')!==(screen==='menu')) {
-    beginMenuNavigation(options.victoryOpening);
+    beginMenuNavigation(options.ending);
     return;
   }
   if (activePhaseIntro&&(!motion||screen!=='run'||state.phase!==activePhaseIntro.phase||
@@ -4673,7 +4690,7 @@ function playPreparedCard(card,target,keyboard=false) {
   const pending=apply(command);
   if (keyboard) {
     const next = root.querySelector('.combat-board-cell .piece-targetable[data-act="effect"], .combat-board-cell .piece-targetable [data-act="effect"]')
-      ?? root.querySelector('.push-controls button, .choice-cards button, .hand-choice, .hand-card') ?? root.querySelector('[data-act="end"]:not(:disabled)');
+      ?? root.querySelector('.push-controls button, .choice-cards button, .hand-choice, .energy-loss-choice, .hand-card') ?? root.querySelector('[data-act="end"]:not(:disabled)');
     next?.focus({preventScroll:true});
   }
   return pending;
@@ -5805,6 +5822,8 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   if (clickControl?.matches('.hand-choice')) {
     const {mark}=handChoiceAction(clickControl);
     artwork.insertAdjacentHTML('beforeend',handChoiceMark(mark,'hover-hand-mark'));
+  } else if (clickControl?.matches('.energy-loss-choice')) {
+    artwork.insertAdjacentHTML('beforeend',handChoiceMark('lost','hover-hand-mark'));
   }
   const intentionDamage=board&&control?.matches('.intention-card')&&control.querySelector('small');
   if (intentionDamage) artwork.append(intentionDamage.cloneNode(true));
@@ -5882,7 +5901,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   } else revealDetails();
 }
 function hoverCardAt(target) {
-  if (root.querySelector('.combat-choice-popup:not([data-attack-targeting])')&&!target.closest('.combat-choice-popup,.hand-choice')) return;
+  if (root.querySelector('.combat-choice-popup:not([data-attack-targeting])')&&!target.closest('.combat-choice-popup,.hand-choice,.energy-loss-choice')) return;
   if (target.closest('.virtue-complete,.reward-type-muted,.reward-deck-choosing .art-button:not(.virtue-choice),.pair-returning,[data-map-scroll],.map-hover-preview,.hallway-spend')) return;
   const desktop=desktopCards.matches;
   if (!desktop&&target.closest('.action-stack')) return;
@@ -7011,7 +7030,9 @@ root.addEventListener('click', event => {
     if (act==='party-preview') return openPartyPreview(control.closest('[data-party-hero]'),true,event.detail===0);
     if (act.startsWith('online-')) return onlineClick(act,val);
     if (act === 'menu') {
-      const victoryOpening=screen==='run'&&state?.phase==='victory'||screen==='stats'&&currentRunRecap?.outcome==='victory';
+      const outcome=screen==='run'?state?.phase:screen==='stats'?currentRunRecap?.outcome:null;
+      const ending=['victory','defeat'].includes(outcome)?outcome:null;
+      resultRecapOrigin=null;
       localEndChoice=null;
       if (online.room) leaveRoomView();
       if (state?.sandbox) {
@@ -7032,7 +7053,7 @@ root.addEventListener('click', event => {
         history.replaceState(null,'',url);
       }
       clearPopup(); pingMode=false; activePing=null; screen='menu'; panel=null; menuSection=null; replaceAdventurePending=false;
-      return render({focusHeading:true,victoryOpening});
+      return render({focusHeading:true,ending});
     }
     if (act==='menu-expand') {
       const previous=control.getBoundingClientRect();
@@ -7082,6 +7103,23 @@ root.addEventListener('click', event => {
     }
     if (act==='stats-history') return openStatsHistory();
     if (act==='run-recap') return openStatsHistory({fromResult:true});
+    if (act==='result-recap-back'&&resultRecapOrigin) {
+      const origin=resultRecapOrigin;
+      resultRecapOrigin=null;
+      state=origin.run;
+      activeHero=origin.activeHero;
+      spectatedHero=origin.spectatedHero;
+      if (origin.room) {
+        online.room=origin.room;
+        const url=new URL(location.href);
+        url.searchParams.set('room',origin.room.id);
+        history.replaceState(null,'',url);
+        scheduleRoomPoll();
+      }
+      screen='run';
+      panel=null;
+      return render({focusHeading:true});
+    }
     if (act==='stats-run') {
       historyListPosition={scroll:window.scrollY,top:control.getBoundingClientRect().top};
       selectedRun=val;
@@ -7136,6 +7174,7 @@ root.addEventListener('click', event => {
     }
     if (act==='replay-back'||act==='replay-forward') return moveReplay(replayStep+(act==='replay-back'?-1:1));
     if (act==='reuse-seed') {
+      resultRecapOrigin=null;
       if (online.room) leaveRoomView();
       setup=[]; playerCount=1; setupSeat=0;
       syncSetupDifficulty=true;
@@ -7459,7 +7498,7 @@ root.addEventListener('click', event => {
     if (act==='activate-energy') return apply({type:act,hero:activeHero});
     if (['lose-relic','downgrade'].includes(act)) return apply({type:act,hero:activeHero,index:Number(val)});
     if (act === 'hallway') return apply({type:act,hero:activeHero});
-    if (act === 'effect') return control.classList.contains('hand-choice')?
+    if (act === 'effect') return control.matches('.hand-choice,.energy-loss-choice')?
       selectHandOption(Number(val),control):apply({type:'choose-effect',option:Number(val)});
     if (act === 'end') { selectedCard = null; return apply({type:'end'}); }
     if (act==='choose-x-payment'&&pendingXPlay) return commitXPayment(control.dataset.val==='zero'?0:maximumX(state.combat.heroes[pendingXPlay.hero]));

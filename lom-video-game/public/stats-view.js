@@ -869,11 +869,11 @@ function filterSelect(label,key,values,filter,escape) {
     </select></label>`;
 }
 
-export function statsView({runs,filter,tab,selected,recap,loading,error,historyAccount,historyAccounts,canErase,...options}) {
+export function statsView({runs,filter,tab,selected,recap,loading,error,historyAccount,historyAccounts,canErase,resultOutcome,...options}) {
   const {button,escape,artImage,runDeviceMark}=options;
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
-  if (selected) return `<main class="stats-screen">
-    <div>${button('← Back','stats-all',{css:'quiet',label:'Back to run history'})}</div>
+  if (selected) return `<main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
+    ${resultOutcome?'':`<div>${button('← Back','stats-all',{css:'quiet',label:'Back to run history'})}</div>`}
     <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run recap</h1><div class="stats-heading-actions">
       ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
       ${canErase?button('Erase Run','erase-run',{css:'quiet'}):''}

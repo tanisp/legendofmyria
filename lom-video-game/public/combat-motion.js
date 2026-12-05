@@ -2355,13 +2355,23 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           frame(b,'scale(.8)',0,1)],365,delay,'strike',start?.box.width);
         delay+=365;
       }
+    } else if (mode==='move'&&from?.startsWith('energy:')&&to?.startsWith('loss:')&&art[0]) {
+      const marked=190, flight=390, duration=marked+flight, arrival=delay+duration;
+      const resource=start?.resourceCard;
+      const pose=`rotate(${start?.preservePose?0:resource?.angle??0}deg)`;
+      if (combatEnding&&start?.element) {
+        animateBoard(start.element,[{visibility:'hidden'},{visibility:'hidden'}],{duration:1,delay,fill:'forwards'});
+      }
+      animate(art[0],[frame(a,pose,1,0),frame(a,pose,1,marked/duration),frame(b,'rotate(0deg) scale(.25)',0,1)],
+        duration,delay,'cleanup-card',resource?.width??start?.box.width,null,resource?.height??start?.box.height);
+      markHandCard('lost',a,start,delay,marked+30);
+      highlightPile(to,arrival,arrival+pileGlowTail);
+      showCardAction(event,delay);
+      delay=arrival;
     } else {
       const icons=mode==='gain'||mode==='spend';
       const items=art.length?art:[back];
       const reshuffle=mode==='stack'&&from?.startsWith('discard:')&&to?.startsWith('draw:');
-      if (mode==='move'&&combatEnding&&from?.startsWith('energy:')&&to?.startsWith('loss:')&&start?.element) {
-        animateBoard(start.element,[{visibility:'hidden'},{visibility:'hidden'}],{duration:1,delay,fill:'forwards'});
-      }
       if (!icons) {
         const arrival=delay+(items.length-1)*65+430;
         highlightPile(from,delay,arrival);
