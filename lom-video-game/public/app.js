@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v370';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v371';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -16,7 +16,7 @@ import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?
 import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v362';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
-import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=1.60';
+import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v371';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.47';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v357';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
@@ -1478,6 +1478,7 @@ function tabletop(label, id, mat, pieces) {
 }
 
 function rewardsBoard(draft) {
+  const board=mobileRewards.matches?'mobile':'desktop';
   const pairs=draft.picks[0].length===4?'two pairs from each row':'one pair from each row';
   const returning=[...rewardReturns.values()].at(-1);
   const pieces=draft.rows.flatMap((row,r)=>row.map((pair,c)=>{
@@ -1488,7 +1489,7 @@ function rewardsBoard(draft) {
     const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', selected by '+ownerName:''}`;
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
     const local=owner>=0&&owner===activeHero;
-    return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''} ${local?'pair-local':''} ${rewardReturns.has(`${r},${c}`)?'pair-returning':''}" style="${point(rewardPair(r,c))}${ownership}"
+    return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''} ${local?'pair-local':''} ${rewardReturns.has(`${r},${c}`)?'pair-returning':''}" style="${point(rewardPair(r,c,board))}${ownership}"
       type="button" data-act="reward-pair" data-val="${r},${c}" ${ownerId?`data-reward-owner="${ownerId}"`:''} ${spectating()?'':'data-drag-reward'}
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
       aria-label="${escape(label)}" aria-keyshortcuts="I Space" aria-pressed="${owner===displayedHero()}">
@@ -1497,9 +1498,10 @@ function rewardsBoard(draft) {
       ${ownerName?`<span class="pair-owner" aria-hidden="true">${escape(ownerName)}</span>`:''}
     </button>`;
   })).join('');
-  return `<div class="reward-draft" role="region" aria-label="Rewards board with six top and six bottom pairs">
-    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards.jpg)">${pieces}</div>
-      <p class="reward-draft-instruction">Drag ${pairs} here.</p>
+  return `<div class="reward-draft" data-reward-board="${board}" role="region" aria-label="Rewards board with six top and six bottom pairs">
+    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-${board}.webp)">${pieces}</div>
+      ${board==='desktop'?rewardPairPreviews(draft,0)+rewardPairPreviews(draft,1):''}
+      <p class="reward-draft-instruction">Drag ${pairs} to the middle.</p>
       <button type="button" class="reward-drop${returning?' reward-drop-confirmed':''}" data-act="drop-reward"
         ${returning?'disabled':'hidden'}>${returning?.label??''}</button></div>
   </div>`;
@@ -1516,7 +1518,9 @@ function rewardPairPreviews(draft, row) {
   const columns = draft.picks[seat].filter((pick,index)=>index%2===row&&pick!==null);
   if (!columns.length) return '';
   const side = row===0?'top':'bottom';
-  return `<section class="reward-pair-preview reward-pair-${side}" aria-label="Selected ${side} pairs">
+  const {left,width,...sideBounds} = rewardPair(row,0,'desktop');
+  return `<section class="reward-pair-preview reward-pair-${side}" aria-label="Selected ${side} pairs"
+    style="${point(sideBounds)};width:calc(${width*columns.length}% + ${(columns.length-1)*.4}rem)">
     ${columns.map(col=>{
       const {card,virtue} = draft.rows[row][col];
       const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
@@ -2064,9 +2068,7 @@ function rewardScreen() {
   const partyBonus=draft.bonus?`<span class="reward-party-bonus" data-reward-card="region-bonus">${artImage(virtueArt(draft.bonus))}
     <span>Party Region Bonus <strong>${escape(draft.bonus)}</strong></span></span>`:'';
   if (!draft.locked) return `<main class="shell rewards">
-    <div class="reward-draft-layout">
-      ${rewardPairPreviews(draft,0)}${rewardsBoard(draft)}${rewardPairPreviews(draft,1)}
-    </div>
+    <div class="reward-draft-layout">${rewardsBoard(draft)}</div>
     <div class="phase-footer">
       <div class="reward-progress">${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
       ${advanceButton}

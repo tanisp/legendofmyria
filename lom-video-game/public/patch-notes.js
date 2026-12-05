@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v371', tags:['ux','visual'], notes:[
+    'Rewards use dedicated desktop and mobile boards.',
+    'Selected desktop reward cards line up with the matching rows on the board.'
+  ]},
   {version:'Beta v370', tags:['ux'], notes:[
     'Continue Offline shows each hero’s difficulty beside their name.'
   ]},

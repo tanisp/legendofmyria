@@ -17,9 +17,33 @@ export const enemyRank = rank => mat(enemyEdges[2*rank]+7,42,86,47);
 export const locationSlot = rank => mat([899,1157,1415][rank],394,172,100);
 export const intentionPile = mat(516,418,79,57);
 
-export function rewardPair(row,col) {
-  if (row!==0 && row!==1) throw Error('Invalid reward row');
-  return mat([961,1009,1057,1105,1154,1202][col],row===0?129:294,43,row===0?119:118);
+// Coordinates measured from the desktop and mobile Rewards artwork.
+const rewardBoards = {
+  desktop:{
+    size:[3434,2944],
+    rows:[
+      {left:[161,687,1212,1737,2263,2800],width:473,upper:[102,473],lower:[750,646]},
+      {left:[148,678,1208,1737,2267,2809],width:476,upper:[1550,648],lower:[2365,477]}
+    ]
+  },
+  mobile:{
+    size:[2944,3434],
+    rows:[
+      {left:[119,576,1033,1490,1948,2415],width:411,upper:[125,411],lower:[688,560]},
+      {left:[118,575,1032,1489,1947,2415],width:411,upper:[2200,561],lower:[2904,412]}
+    ]
+  }
+};
+
+export function rewardPair(row,col,board) {
+  const {size,rows}=rewardBoards[board];
+  const {left,width,upper:[top,upperHeight],lower:[lowerTop,lowerHeight]}=rows[row];
+  const height=lowerTop+lowerHeight-top;
+  return {
+    ...bounds(left[col],top,width,height,...size),
+    '--reward-upper-height':upperHeight/height*100,
+    '--reward-lower-height':lowerHeight/height*100
+  };
 }
 export function addSlot(index) {
   return mat(index%2===0?1335:1387,[162,226,290][Math.floor(index/2)],43,59);
