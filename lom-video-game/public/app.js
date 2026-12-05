@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v23.1';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v372';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v375';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v369';
 import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v374';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v375';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -1500,9 +1500,8 @@ function rewardsBoard(draft) {
   })).join('');
   return `<div class="reward-draft" data-reward-board="${board}" role="region" aria-label="Rewards board with six top and six bottom pairs">
     <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-${board}.webp)">${pieces}</div>
-      ${board==='desktop'?rewardPairPreviews(draft,0)+rewardPairPreviews(draft,1):''}
-      ${board==='desktop'?`<div class="reward-side-drop reward-side-drop-left" aria-hidden="true" hidden>Drop to select</div>
-        <div class="reward-side-drop reward-side-drop-right" aria-hidden="true" hidden>Drop to select</div>`:''}
+      ${board==='desktop'?`<div class="reward-side-drop reward-side-drop-left" aria-hidden="true" hidden></div>
+        <div class="reward-side-drop reward-side-drop-right" aria-hidden="true" hidden></div>`:''}
       <p class="reward-draft-instruction">Drag ${pairs} to the middle.</p>
       <button type="button" class="reward-drop${returning?' reward-drop-confirmed':''}" data-act="drop-reward"
         ${returning?'disabled':'hidden'}>${returning?.label??''}</button></div>
@@ -1511,50 +1510,6 @@ function rewardsBoard(draft) {
 
 function virtueArt(name) {
   return {name,image:`/assets/virtue/${virtueFace[name]}`};
-}
-
-function rewardPairPreviews(draft, row) {
-  const seat=displayedHero();
-  const hero=state.party[seat].id;
-  const color=heroColors[hero];
-  const columns = draft.picks[seat].filter((pick,index)=>index%2===row&&pick!==null);
-  if (!columns.length) return '';
-  const side = row===0?'top':'bottom';
-  const {top,width,height,'--reward-upper-height':upper,'--reward-lower-height':lower} = rewardPair(row,0,'desktop');
-  return `<section class="reward-pair-preview reward-pair-${side}" aria-label="Selected ${side} pairs"
-    style="${point({top,height})};--selected-card-width:${width}cqw;--selected-count:${columns.length}">
-    ${columns.map(col=>{
-      const {card,virtue} = draft.rows[row][col];
-      const faces = row===0?[virtueArt(virtue),entryArt(card)]:[entryArt(card),virtueArt(virtue)];
-      return `<div class="reward-preview-pair ${seat===activeHero?'pair-local':''}" data-reward-side-pair="${seat}:${row},${col}"
-        data-reward-owner="${hero}" style="--owner-color:${color};${point({'--reward-upper-height':upper,'--reward-lower-height':lower})}">${faces.map(face=>artButton(face,'reward-pair',{
-        value:`${row},${col}`,label:`Deselect reward pair · ${face.name}`
-      })).join('')}</div>`;
-    }).join('')}
-  </section>`;
-}
-
-function animateRewardSidePairs(previous) {
-  const layout=root.querySelector('.reward-draft-layout');
-  if (!layout) return;
-  for (const next of layout.querySelectorAll('[data-reward-side-pair]')) {
-    const key=next.dataset.rewardSidePair;
-    const old=previous.get(key);
-    if (old) {
-      old.node.classList.toggle('pair-local',next.classList.contains('pair-local'));
-      next.replaceWith(old.node);
-      previous.delete(key);
-    } else animateMotion(next,[{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'});
-  }
-  for (const {node,box,opacity} of previous.values()) {
-    if (!box.width||!box.height) continue;
-    node.classList.add('reward-pair-exiting');
-    node.inert=true;
-    Object.assign(node.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
-    document.body.append(node);
-    const fade=animateMotion(node,[{opacity},{opacity:0}],{duration:150,easing:'ease-in',fill:'both'});
-    fade.finished.then(()=>node.remove(),()=>node.remove());
-  }
 }
 
 function animateRewardPicks(previous) {
@@ -4020,11 +3975,8 @@ function render(options = {}) {
     persist();
   }
   const scrolled = window.scrollY;
-  const sidePairs=motion&&screen==='run'&&state.phase==='rewards'&&!state.reward?.locked
-    ?new Map([...root.querySelectorAll('[data-reward-side-pair]')].map(node=>[node.dataset.rewardSidePair,{
-      node,box:node.getBoundingClientRect(),opacity:Number(getComputedStyle(node).opacity)
-    }])):null;
-  const previousRewardBoard=sidePairs&&root.querySelector('[data-reward-draft]');
+  const previousRewardBoard=motion&&screen==='run'&&state.phase==='rewards'&&!state.reward?.locked
+    ?root.querySelector('[data-reward-draft]'):null;
   const previousMenu=root.querySelector('.main-menu');
   const menuScroll=previousMenu?.classList.contains('menu-open')===Boolean(menuSection)?previousMenu?.scrollTop??0:0;
   const setupScroll = root.querySelector('main.setup')?.scrollTop ?? 0;
@@ -4135,7 +4087,6 @@ function render(options = {}) {
   });
   const recapNavigation=root.querySelector('.recap-jumps');
   if (recapNavigation) root.querySelector('.top').append(recapNavigation);
-  if (sidePairs) animateRewardSidePairs(sidePairs);
   if (previousRewardBoard) animateRewardPicks(previousRewardBoard);
   const mainMenu=root.querySelector('.main-menu');
   if (mainMenu) mainMenu.scrollTop=menuScroll;
@@ -7498,11 +7449,10 @@ root.addEventListener('pointermove',event=>{
     if (reward) {
       drag.reward=reward;
       drag.destinations=[reward.zone];
-      if (!reward.deselect) {
-        for (const side of reward.zone.parentElement.querySelectorAll('.reward-side-drop')) {
-          side.hidden=false;
-          drag.destinations.push(side);
-        }
+      for (const side of reward.zone.parentElement.querySelectorAll('.reward-side-drop')) {
+        side.textContent=reward.deselect?'Drop to deselect':'Drop to select';
+        side.hidden=false;
+        drag.destinations.push(side);
       }
     } else if (drag.virtueCard) {
       const target=drag.control.dataset.act==='resolve'&&drag.zone.querySelector('.virtue-rack button[aria-pressed="true"]');

@@ -229,9 +229,6 @@ export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
       for (const pair of outgoing.querySelectorAll('.board-reward')) {
         if (movingPairs.has(pair.dataset.val)) pair.classList.add('reward-motion-destination');
       }
-      for (const side of outgoing.querySelectorAll('.reward-pair-preview')) {
-        play(side,[{opacity:1},{opacity:0}],dimLead);
-      }
     }
     animations.push(...slideRewardViews(root,outgoing,root.querySelector('main.rewards'),delay+dimLead,handoff?approach:slideTime));
   }

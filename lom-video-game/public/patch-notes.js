@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v375', tags:['ux'], notes:[
+    'Selected reward pairs stay on the board. Drag a pair off either desktop edge to select or deselect it.'
+  ]},
   {version:'Beta v374', tags:['ux'], notes:[
     'Drag a reward pair off either side of the desktop board to select it.'
   ]},
