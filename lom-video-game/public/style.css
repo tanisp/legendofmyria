@@ -1979,6 +1979,15 @@ html.no-motion .shared-cursor { transition:none; }
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background:linear-gradient(#0b0d12c7,#0b0d12c7),var(--recap-art,url("./art/run-recap-arc.jpg")) center / cover no-repeat;
 }
+@media (prefers-reduced-motion:no-preference) {
+  #app[data-menu-arrival]:has(> .stats-screen)::before {
+    animation:stats-background-in calc(650ms * var(--motion-scale,1)) ease-out both;
+  }
+}
+@keyframes stats-background-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
 #app:has(> .stats-screen[data-result-outcome="victory"]) { --recap-art:url("./art/victory-screen.webp"); }
 #app:has(> .stats-screen[data-result-outcome="defeat"]) { --recap-art:url("./art/defeat-screen.webp"); }
 .stats-back { justify-self:start; min-height:44px; white-space:nowrap; }

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v396', tags:['visual'], notes:[
+    'The Stats & History background fades in when opened from the main menu.'
+  ]},
   {version:'Beta v395', tags:['ux'], notes:[
     'Stats & History opens without the top bar. Back remains at the upper left.'
   ]},
