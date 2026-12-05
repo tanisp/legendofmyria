@@ -170,6 +170,7 @@ export function recordHealing(state,seat,amount,performer=seat,attempted=amount,
     healer.overhealing+=Math.max(0,attempted-amount);
   }
   recordCardDefense(state,source,'healed',amount);
+  recordIndirectTokenImpact(state,source?.tokenCredits,'healed',amount);
   recordActionValue(state,'Heal',amount,performer);
 }
 
@@ -303,7 +304,28 @@ export function recordActionValue(state,name,value,seat,count=1) {
   }
 }
 
-export function recordTokenImpact(state,target,token,value,prevented=false,performer,origin='attack',sources=[]) {
+export function mergeTokenCredits(...groups) {
+  return [...new Map(groups.flat().filter(Boolean).map(credit=>[`${credit.id}:${credit.seat}`,credit])).values()];
+}
+
+export function recordIndirectTokenImpact(state,credits,field,amount,excluded=[]) {
+  const current=fight(state);
+  if (!current||!credits?.length||!(amount>0)) return;
+  const seen=new Set(excluded);
+  const add=(scope,id)=>{
+    const impact=(scope.indirectTokenImpact??={})[id]??={};
+    impact[field]=(impact[field]??0)+amount;
+  };
+  for (const {id,seat} of mergeTokenCredits(credits)) {
+    const member=current.party[seat];
+    if (!member||excluded.includes(id)) continue;
+    add(member,id);
+    if (!seen.has(id)) add(current,id);
+    seen.add(id);
+  }
+}
+
+export function recordTokenImpact(state,target,token,value,prevented=false,performer,origin='attack',sources=[],covered=[]) {
   const current=fight(state);
   if (!current||!(value>0)) return;
   const recipient=state.party.indexOf(target);
@@ -329,6 +351,7 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
       if (!remaining) break;
       const saved=token==='tough'?Math.min(1,remaining):remaining;
       recordCardDefense(state,source,'hpSaved',saved);
+      recordIndirectTokenImpact(state,source?.tokenCredits,'prevented',saved,[token]);
       remaining-=saved;
     }
   }
@@ -342,6 +365,8 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
   if (key==='dealt'&&heroStats) {
     heroImpact(current,origin+'dealt',value);
     heroImpact(heroStats,origin+'dealt',value);
+    recordIndirectTokenImpact(state,mergeTokenCredits(...sources.map(source=>source?.tokenCredits)),
+      'damage',value,[token,...covered]);
   }
   if (prevented&&hero) {
     const heroHolder=token!=='weak'&&token!=='blind';
@@ -405,6 +430,7 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
   if (!current||!amount) return;
   if (token&&!abilityBonus) recordTokenImpact(state,target,token,amount,false,source?.seat,'dot');
   const seat=state.party.indexOf(target);
+  if (seat===-1) recordIndirectTokenImpact(state,source?.tokenCredits,'damage',amount,token?[token]:[]);
   const enemy=current.enemyInstances?.[target.id];
   if (enemy) {
     enemy.hpLost+=amount;

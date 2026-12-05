@@ -132,20 +132,23 @@ test('enemy recap tokens count only Weak, Blind and Vulnerable applied to heroes
   assert.deepEqual(run.stats.detail.fights[0].sources,[{...source,seat:0,damage:0,kills:0,heroDebuffsApplied:3}]);
 });
 
-test('enemy recap shows dashes for untracked effects and zeroes for tracked fights',()=>{
+test('enemy recap shows dashes for untracked effects and hides recorded zeros',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'fallenstar',location:'CRL1'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','defeat');
   const [fight]=recap.detail.fights;
   const options={escape:String,preview:()=>''};
-  for (const [tracked,value] of [[false,'—'],[true,'0']]) {
+  for (const tracked of [false,true]) {
     fight.enemyEffectsTracking=tracked;
     const gallery=runDetail(recap,options).split('<h2>Enemies</h2>')[1].split('<h2>Locations</h2>')[0];
     const stats=name=>gallery.split(`<h4>${name}</h4>`)[1].split('</article>')[0];
     const assertEffect=(name,label)=>{
       const markup=stats(name);
-      assert.ok(markup.includes(`<dt>${label}</dt><dd>${value}</dd>`));
-      assert.ok(markup.includes(`<dt>${label} per round</dt><dd>${value}</dd>`));
+      if (tracked) assert.ok(!markup.includes(`<dt>${label}</dt>`));
+      else {
+        assert.ok(markup.includes(`<dt>${label}</dt><dd>—</dd>`));
+        assert.ok(markup.includes(`<dt>${label} per round</dt><dd>—</dd>`));
+      }
     };
     assertEffect('Color From Outer Space','Tokens applied');
     assertEffect('Frozen Meteor','Curses given');
@@ -211,7 +214,7 @@ test('location recaps stack repeat visits and distinguish location damage and Cu
   const markup=locationMarkup();
   assert.doesNotMatch(markup,/Encountered|data-stats-gallery-sort|HP dealt to location|<dt>Damage|<dt>Exhaustions/);
   assert.match(markup,/class="stats-asset stats-asset-location" data-count="2"/);
-  assert.match(markup,/<dl[^>]+><div><dt>Destroyed<\/dt><dd>0<\/dd>/);
+  assert.doesNotMatch(markup,/<dt>Destroyed<\/dt>/);
   assert.match(markup,/<dt>Curses given<\/dt><dd>1<\/dd>.*<dt>Curses given per round<\/dt><dd>0.5<\/dd>/);
   recap.detail.fights.push({...legacy,location:'UWL3',sources:[{type:'location',id:'UWL3',seat:0,damage:4,kills:0}]});
   const tendrils=locationMarkup().split('<h3>Ghostly Tendrils</h3>')[1].split('</article>')[0];
@@ -271,7 +274,8 @@ test('token recaps keep shape order within each type and show only applicable ef
   assert.doesNotMatch(tokenMarkup,/<h4>Blind<\/h4>/);
   assert.match(stats('Ward'),/<dt>Effects blocked<\/dt><dd>3<\/dd>/);
   assert.match(stats('Focus'),/<dt>Spent<\/dt><dd>1<\/dd>.*<dt>Spent per round<\/dt><dd>0.25<\/dd>/);
-  assert.match(stats('Focus'),/<dt>Peak held<\/dt><dd>0<\/dd><\/div><\/dl>/);
+  assert.doesNotMatch(stats('Focus'),/<dt>Peak held<\/dt>/);
+  assert.doesNotMatch(tokenMarkup,/<dd>0<\/dd>/);
   assert.match(stats('Mana'),/<dt>Breakpoints met<\/dt><dd>3<\/dd>.*<dt>Breakpoints met per round<\/dt><dd>0.75<\/dd>/);
   assert.match(stats('Mark'),/<dt>Consumed<\/dt><dd>2<\/dd>.*<dt>Consumed per round<\/dt><dd>0.5<\/dd>/);
   assert.doesNotMatch(stats('Block'),/Damage blocked for enemies/);
@@ -342,6 +346,36 @@ test('Lethal Venom credits only its bonus as Ability damage and includes excess 
   }
 });
 
+test('Power receives indirect credit for Block, Strength and Bleed while totals count each HP once',()=>{
+  let run=dispatch(createRun([{id:'lightbringer',mentor:'adept',rank:2},{id:'reaver',mentor:'crow',rank:1}],17),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'theheartofcorruption',location:'ZL01'},{allowDebug:true});
+  run.party[0].rank=2;
+  run.party[1].rank=1;
+  Object.assign(run.combat.heroes[0],{infiniteEnergy:true,tokens:{power:3}});
+  run.combat.heroes[1].tokens={};
+  Object.assign(run.combat.enemies[0],{tokens:{keen:5},intentions:[1]});
+  for (const id of ['LB13','LB16','TCa1']) {
+    const key=run.nextKey++;
+    run.combat.heroes[0].hand=[{id,key}];
+    run=dispatch(run,{type:'play',hero:0,key,target:combatTargets(run,0,describeCard({id}),id)[0]});
+  }
+  run=dispatch(structuredClone(run),{type:'end'});
+  const skip=run.combat.prompt.choices.findIndex(choice=>choice[0]==='Skip');
+  run=dispatch(run,{type:'choose-effect',option:skip});
+  const recap=summarizeRun(run,'offline','abandoned');
+  const [fight]=recap.detail.fights;
+  assert.equal(validOfflineRecap(recap),true);
+  assert.deepEqual(fight.indirectTokenImpact,{power:{damage:3,prevented:4}});
+  assert.deepEqual(fight.party[0].indirectTokenImpact,fight.indirectTokenImpact);
+  assert.deepEqual(fight.heroTokenImpact,{strength:{attackdealt:1},bleed:{dotdealt:2},block:{prevented:4}});
+  assert.equal(fight.damageDealt,9);
+  assert.deepEqual(fight.party[1].prevented,{block:4});
+  const markup=runDetail(recap,{escape:String,preview:()=>''});
+  assert.match(markup,/<strong>5<\/strong><span>Damage mitigated<\/span>/);
+  assert.match(markup,/<dt>Indirect damage dealt<\/dt><dd>3<\/dd>/);
+  assert.match(markup,/<dt>Indirect damage mitigated<\/dt><dd>4<\/dd>/);
+});
+
 test('run summary charts separate damage and account for defense tracking coverage',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
@@ -356,15 +390,16 @@ test('run summary charts separate damage and account for defense tracking covera
   delete older.party[0].prevented;
   recap.detail.fights.push(older);
   const markup=runDetail(recap,{escape:String,preview:()=>'',button:label=>label});
-  const summary=markup.split('<h2>Fight route</h2>')[0];
+  const summary=markup.split('>Combats</h2>')[0];
   const legends=[...summary.matchAll(/<dl class="recap-pie-legend">(.*?)<\/dl>/g)].slice(0,2)
     .map(([,legend])=>[...legend.matchAll(/--slice-color:([^"]+)" aria-hidden="true"><\/i>([^<]+)<\/dt>/g)]);
   assert.deepEqual(legends[0].map(([,color,label])=>label),
     ['Attack damage','True damage','Attack token damage','DoT token damage','Unsplit token damage','Ability damage']);
+  assert.deepEqual(legends[0].map(([,color])=>color),['#ee8078','#000000','#f2d65c','#f7a873','#c89be8','#76b8ef']);
   assert.deepEqual(legends[1].map(([,color,label])=>[label,color]),[
-    ['Damage blocked','#76b8ef'],['Damage avoided','#c89be8'],['HP healed','#79ce9c']
+    ['Damage blocked','#9ba3ad'],['Damage avoided','#c89be8'],['HP healed','#79ce9c']
   ]);
-  assert.match(summary,/conic-gradient\(#76b8ef 0% [^,]+,#c89be8 /);
+  assert.match(summary,/conic-gradient\(#9ba3ad 0% [^,]+,#c89be8 /);
   assert.match(summary,/<strong>36<\/strong><span>Damage dealt/);
   assert.match(summary,/Attack damage<\/dt><dd>15<\/dd>/);
   assert.match(summary,/Attack token damage<\/dt><dd>6<\/dd>/);
@@ -478,6 +513,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   act('continue',{},2000); act('confirm-formation',{},2500); act('reveal-map',{},3000);
   const revealed=summarizeRun(run,'offline','abandoned');
   assert.deepEqual(revealed.detail.mapVirtuesSeen,['Discover','Improve']);
+  assert.equal(revealed.detail.mapReveals.length,2);
   const recapOptions={button:label=>label,escape:String,preview:art=>art.name};
   const virtueStats=(summary,name,seat=null)=>runDetail(summary,recapOptions,seat)
     .split('<h2>Virtues</h2>')[1].split('</section>')[0].split(`<h3>${name}</h3>`)[1].split('</article>')[0];
@@ -491,6 +527,11 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   const node=availableNodes(run)[0];
   act('travel',{id:node.id},4000);
   const traveling=summarizeRun(run,'offline','abandoned');
+  const overall=statsView({...recapOptions,runs:[revealed,traveling],tab:'fights',
+    filter:{sample:'all',abandoned:'include'}});
+  assert.match(overall,/<h2>Picked against<\/h2>[\s\S]*Infused Ursine[\s\S]*Moving Glacier[\s\S]*<td>1<\/td>/i);
+  assert.match(overall,/<h2>Locations<\/h2>[\s\S]*<dt>Times seen<\/dt><dd>2<\/dd>/);
+  assert.doesNotMatch(runDetail(traveling,recapOptions),/<h2>Picked against<\/h2>/);
   expectVirtue(traveling,'Discover',seen('Discover'),picked('Discover')+1,0);
   delete traveling.detail.mapVirtuesSeen;
   expectVirtue(traveling,'Discover',seen('Discover'),picked('Discover')+1);

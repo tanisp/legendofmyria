@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v423', tags:['stats','ux'], notes:[
+    'Token stats credit indirect damage and mitigation without counting the same HP twice in the run totals.',
+    'Token, enemy, and location stats hide zero values.',
+    'Run Recap groups support stats with Defensive Highlights, updates chart colors, and renames Fight route to Combats.',
+    'Overall Stats & History shows which encounters and locations were seen, picked, or passed over in favor of another path.'
+  ]},
   {version:'Beta v422', tags:['stats','ux'], notes:[
     'Offense and Defense charts sort by value. Damage blocked is blue and damage avoided is purple.'
   ]},

@@ -89,7 +89,9 @@ export function historyDetail(run,seat) {
   delete detail.phaseTiming;
   if (run.revealedNodes) {
     const revealed=new Set(run.revealedNodes);
-    detail.mapVirtuesSeen=run.route.flat().filter(node=>revealed.has(node.id))
+    detail.mapReveals=run.route.flat().filter(node=>revealed.has(node.id))
+      .map(({id,encounter,location,depth})=>({id,encounter,location,depth}));
+    detail.mapVirtuesSeen=detail.mapReveals
       .map(node=>encounters[node.encounter]?.bonus).filter(Boolean);
   }
   if (seat!==null) {

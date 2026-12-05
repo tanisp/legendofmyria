@@ -40,13 +40,15 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     fields(hero,['endHp','damageDealt','kills','healingGiven','overhealing'],number) &&
     fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks',
       'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints'],counts) &&
-    fields(hero,['actionTotals','tokenImpactByType','heroTokenImpact'],namedTotals) && optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
+    fields(hero,['actionTotals','tokenImpactByType','heroTokenImpact','indirectTokenImpact'],namedTotals) &&
+    optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
   list(value.cards,use) && list(value.relics,use) && optional(value.heroicUses,rows=>list(rows,use)) && list(value.sources,source) &&
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&opponent(row)) &&
   optional(value.enemyInstances,rows=>object(rows)&&Object.entries(rows).every(([id,row])=>identifier(id)&&enemyInstance(row))) &&
   fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType','tokenPeaks','appliedTokenPeaks',
     'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints'],counts) &&
-  fields(value,['tokenDamage','tokenImpactByType','heroTokenImpact','actionTotals'],namedTotals) && optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
+  fields(value,['tokenDamage','tokenImpactByType','heroTokenImpact','indirectTokenImpact','actionTotals'],namedTotals) &&
+  optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
   ['cardFlow','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking','enemyMitigationTracking']
     .every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
   optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)&&
@@ -56,6 +58,8 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
 const pick = value => object(value) && identifier(value.id) && optional(value.seat,number);
 const detail = value => object(value) && optional(value.build,identifier) &&
   optional(value.mapVirtuesSeen,ids) &&
+  optional(value.mapReveals,nodes=>list(nodes,node=>object(node)&&identifier(node.id)&&
+    identifier(node.encounter)&&identifier(node.location)&&number(node.depth))) &&
   optional(value.phaseTimes,entries=>list(entries,entry=>object(entry)&&['rewards','formation','map','combat'].includes(entry.phase)&&
     ['draft','virtues','formation','map','combat'].includes(entry.step)&&Number.isInteger(entry.act)&&entry.act>=1&&entry.act<=4&&
     number(entry.durationMs)&&entry.durationMs>=0)) && optional(value.phaseTimesPartial,flag=>typeof flag==='boolean') &&

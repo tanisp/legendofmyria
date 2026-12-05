@@ -1,7 +1,8 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v23.82';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
-import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints } from './run-stats.js?v=v419';
+import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
+  recordIndirectTokenImpact } from './run-stats.js?v=v423';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -243,9 +244,9 @@ export function createEffects(api) {
     if (!steps?.length) return;
     state.combat.queue.push(...steps.map(step=>({context,step})));
   }
-  function prepend(state,context,steps) {
+  function prepend(state,context,steps,credits) {
     if (!steps?.length) return;
-    state.combat.queue.unshift(...steps.map(step=>({context,step})));
+    state.combat.queue.unshift(...steps.map(step=>({context,step,...(credits?.length?{credits}:{})})));
   }
   function start(state, raw, steps, before=false) {
     const battle=state.combat, id=String(state.nextKey++);
@@ -281,7 +282,7 @@ export function createEffects(api) {
       throw Error(count>1?`Choose ${count} different cards.`:'Choose an available option.');
     }
     state.combat.prompt=null;
-    prepend(state,prompt.context,chosen.flatMap(index=>prompt.choices[index].slice(1)));
+    prepend(state,prompt.context,chosen.flatMap(index=>prompt.choices[index].slice(1)),prompt.credits);
     pump(state);
   }
 
@@ -296,13 +297,13 @@ export function createEffects(api) {
     while (state.phase==='combat'&&!state.combat.prompt&&state.combat.queue.length) {
       if (--remaining===0) throw Error('This card interaction exceeded the resolution limit.');
       const battle=state.combat;
-      const {context,step}=battle.queue.shift();
+      const {context,step,credits}=battle.queue.shift();
       // Card placement and its payment are reversible until an effect changes play.
       const before=state.cardCheckpoint&&!['commit-play','trigger-card','stage-choice-card','focus-staged-card'].includes(step[0])?resolvedState(state,battle):null;
       const source=battle.contexts[context];
       const serial=battle.motionSerial??0;
       try {
-        withCardLog(state,context,source,()=>run(state,context,step,pumpStart));
+        withCardLog(state,context,source,()=>run(state,context,step,pumpStart,credits));
       } finally {
         api.recordForecastSources(state,battle,source,serial);
       }
@@ -330,13 +331,24 @@ export function createEffects(api) {
     }
   }
 
-  function run(state,id,[op,a,b,c,d],pumpStart) {
+  function run(state,id,[op,a,b,c,d],pumpStart,credits=[]) {
     const battle=state.combat, context=battle.contexts[id], actor=actorFor(state,context), hero=state.party[context.hero];
-    const source=context.relic?{type:'relics',id:context.relic,seat:context.hero}:
+    const cardSource=context.relic?{type:'relics',id:context.relic,seat:context.hero}:
       context.card?{type:'cards',id:context.card,seat:context.hero}:
       context.heroic?{type:'hero',id:context.heroic,seat:context.hero}:undefined;
-    const applyToken=(foe,token,amount)=>addToken(state,foe,token,amount,true,source);
-    const target=enemyFor(state,context), more=steps=>prepend(state,id,steps);
+    const sourceFor=(extra=[])=>{
+      const tokenCredits=extra.length?mergeTokenCredits(credits,extra):credits;
+      return tokenCredits.length?{...cardSource,tokenCredits}:cardSource;
+    };
+    const source=sourceFor();
+    const target=enemyFor(state,context), more=(steps,extra=[])=>prepend(state,id,steps,extra.length?mergeTokenCredits(credits,extra):credits);
+    const tokenOrigin=(token,holder)=>holder?.[token+'Origins']?.at(-1);
+    const fundedBy=(token,holder=token==='mark'?target:actor)=>mergeTokenCredits(
+      [{id:token,seat:context.hero}],tokenOrigin(token,holder)?.tokenCredits);
+    const conditionCredits=expr=>mergeTokenCredits(...attackValueTokens(expr)
+      .filter(token=>!evaluate(state,context,expr,actor,new Set([token])))
+      .map(token=>fundedBy(token)));
+    const applyToken=(foe,token,amount,extra=[],origins)=>addToken(state,foe,token,amount,true,sourceFor(extra),undefined,origins);
     const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count);
     const handAction=zone=>zone==='loss'?'Lose Ability':zone==='top'?'Topdeck':'Discard';
     const moveHand=(zone,entries)=>combatMotion(state,'hand-to-pile',
@@ -349,20 +361,44 @@ export function createEffects(api) {
       }
     });
     const val=expr=>Math.max(0,Math.floor(resolvedValue(expr)||0));
-    const prompt=(label,choices,source)=>option(state,id,label,choices,source,pumpStart);
+    const grant=(expr,apply)=>{
+      const amount=val(expr);
+      const missing=new Set(attackValueTokens(expr));
+      if (!amount||!missing.size) return apply(amount);
+      const count=()=>Math.max(0,Math.floor(evaluate(state,context,expr,actor,missing)||0));
+      const origins=Array(Math.min(amount,count())).fill(source??null);
+      for (const token of missing) {
+        missing.delete(token);
+        const extra=Math.max(0,Math.min(amount,count())-origins.length);
+        origins.push(...Array(extra).fill(sourceFor(fundedBy(token,negativeTokens.includes(token)?target:actor))??null));
+      }
+      return apply(amount,origins);
+    };
+    const creditScaledAmount=(origins,field,actual)=>{
+      if (!origins) return;
+      const covered=credits.map(credit=>credit.id);
+      for (const [index,origin] of origins.slice(0,Math.ceil(actual)).entries()) {
+        recordIndirectTokenImpact(state,origin?.tokenCredits,field,Math.min(1,actual-index),covered);
+      }
+    };
+    const prompt=(label,choices,source)=>{
+      option(state,id,label,choices,source,pumpStart);
+      if (choices.length&&credits.length) battle.prompt.credits=credits;
+    };
     const chooseTarget=(label,choices,source)=>{
       if(choices.length===1) more(choices[0].slice(1));
       else prompt(label,choices,source);
     };
     const chooseEnemy=(label,choices,source)=>active(battle).length===1
       ?chooseTarget(label,choices,source):prompt(label,choices,source);
-    const gain=(who,token,amount)=>{
+    const gain=(who,token,amount,origins)=>{
       const recipient = battle.heroes[who];
-      addToken(state,recipient,token,amount,false,source);
+      addToken(state,recipient,token,amount,false,source,undefined,origins);
       const unseen=token==='stealth'&&amount&&recipient.played.find(entry=>entry.id==='SH02');
       if (unseen) {
         pulseCard(state,who,unseen);
-        addToken(state,recipient,'keen',1);
+        addToken(state,recipient,'keen',1,false,{type:'cards',id:unseen.id,seat:who,
+          tokenCredits:mergeTokenCredits(credits,[{id:'stealth',seat:who}])});
       }
     };
     const pay=(resource)=>{
@@ -370,6 +406,7 @@ export function createEffects(api) {
       if(resource==='focus'||resource==='mana') {
         if (actor[resource]<=0) return false;
         actor[resource]--;
+        actor[resource+'Origins']?.pop();
         combatMotion(state,'spend','hero:'+context.hero,null,
           [{...tokenArt(resource),before:{[resource]:actor[resource]+1},after:{[resource]:actor[resource]}}]);
         recordConsumed(state,actor,resource,false,undefined,'spent');
@@ -382,7 +419,7 @@ export function createEffects(api) {
     const chooseNeighbor=(label,steps,resource)=>{
       if (resource&&!canSpend(resource)) return;
       prompt(label,enemyScope(state,context,'neighbors').map(foe=>[
-        namedTarget(foe),['set','target',foe.id],...(resource?[['pay',resource]]:[]),...steps,['set','target',context.target]
+        namedTarget(foe),['set','target',foe.id],...(resource?[['pay',resource,steps]]:steps),['set','target',context.target]
       ]));
     };
     const checkDeaths=()=>{resolveDeaths(state);return finishIfNeeded(state);};
@@ -418,28 +455,32 @@ export function createEffects(api) {
         if (b.length===1) prompt(a,b,c);
         else chooseTarget(a,b.filter(([, ...steps])=>!steps.length||steps.some(step=>canResolve(step))),c);
         break;
-      case 'when': if(resolvedValue(a)) more(b);break;
+      case 'when': if(resolvedValue(a)) more(b,conditionCredits(a));break;
+      case 'credited': more(b,a);break;
       case 'repeat': more(Array.from({length:Math.min(20,val(a))},()=>b).flat());break;
       case 'spend':
-        if(canSpend(a)) more([['pay',a],...b]);
+        if(canSpend(a)) more([['pay',a,b]]);
         break;
       case 'optional-spend':
-        if(canSpend(a)) prompt('Spend '+a+'?', [['Spend '+a,['pay',a],...b],['Skip']]);
+        if(canSpend(a)) prompt('Spend '+a+'?', [['Spend '+a,['pay',a,b]],['Skip']]);
         break;
-      case 'pay':
+      case 'pay': {
+        const funding=fundedBy(a);
         if (pay(a)) {
+          if (b) more(b,funding);
           if(a==='focus'||a==='mana') visual(state,`${heroes[hero.id].name} spent 1 ${a} · ${actor[a]+1} → ${actor[a]}`,[tokenArt(a)],'action','hero:'+context.hero);
           const light=(a==='power'||a==='mark')&&actor.played.find(entry=>entry.id==='LB02');
           if (light) {
             pulseCard(state,context.hero,light);
-            more([['heal',1]]);
+            more([['heal',1]],funding);
           }
         }
         break;
-      case 'gain': friendlyScope(state,context,c).forEach(i=>gain(i,a,val(b)));break;
+      }
+      case 'gain': friendlyScope(state,context,c).forEach(i=>grant(b,(amount,origins)=>gain(i,a,amount,origins)));break;
       case 'apply': {
         if(c==='neighbor-choice') chooseNeighbor('Choose an adjacent enemy to apply '+a.charAt(0).toUpperCase()+a.slice(1)+' to',[['apply',a,b]]);
-        else for(const foe of enemyScope(state,context,c)) applyToken(foe,a,val(b));
+        else for (const foe of enemyScope(state,context,c)) grant(b,(amount,origins)=>applyToken(foe,a,amount,[],origins));
         break;
       }
       case 'choose-neighbor': chooseNeighbor(a,b,c);break;
@@ -454,7 +495,7 @@ export function createEffects(api) {
         break;
       }
       case 'heal': {
-        const amount=val(a);
+        const [amount,origins]=grant(a,(amount,origins)=>[amount,origins]);
         if (!amount) break;
         const zeal=context.heroic==='lightbringer';
         if (zeal&&!context.stagedTrigger) pulseCard(state,context.hero,actor.energy.find(source=>source.type==='heroic'&&source.id==='lightbringer'),'energy');
@@ -463,6 +504,7 @@ export function createEffects(api) {
           recipient.hp=Math.min(heroHP,recipient.hp+amount);
           recordHealing(state,who,recipient.hp-previous,context.hero,amount,source);
           const recovered=recipient.hp-previous;
+          creditScaledAmount(origins,'healed',recovered);
           if (recovered>0) combatMotion(state,'hp','hero:'+who,null,
             [{previous,hp:recipient.hp,label:`+${recovered} HP`,hit:false}]);
           if (recovered>0||zeal) {
@@ -685,7 +727,15 @@ export function createEffects(api) {
         if(foe) more([['set','target',foe.id],['push',a]]);
         break;
       }
-      case 'damage': for(const foe of enemyScope(state,context,b)) damage(state,foe,val(a),false,source);checkDeaths();break;
+      case 'damage': {
+        for (const foe of enemyScope(state,context,b)) {
+          const [amount,origins]=grant(a,(amount,origins)=>[amount,origins]);
+          const dealt=damage(state,foe,amount,false,source);
+          creditScaledAmount(origins,'damage',dealt);
+        }
+        checkDeaths();
+        break;
+      }
       case 'execute':
         if(target?.hp!==null&&target?.hp<=val(a)) damage(state,target,target.hp,false,source);
         checkDeaths();break;
@@ -752,10 +802,11 @@ export function createEffects(api) {
         ]));
         break;
       }
-      case 'replay-at':
-        start(state,{hero:context.hero,card:a,target:b,x:c??context.x??0,replayedKey:d,replayDepth:(context.replayDepth??0)+1},
-          [...programs[a],['finish']]);
+      case 'replay-at': {
+        const replay=start(state,{hero:context.hero,card:a,target:b,x:c??context.x??0,replayedKey:d,replayDepth:(context.replayDepth??0)+1},[]);
+        prepend(state,replay,[...programs[a],['finish']],credits);
         break;
+      }
       case 'bonus-replay': prompt('Replay Adrenaline Rush and lose it?', [['Replay',['mark-loss',context.key],...programs.RV04.slice(0,3)],['Skip']]);break;
       case 'lose-self': {
         const index=actor.played.findIndex(item=>item.key===context.key);
@@ -778,7 +829,8 @@ export function createEffects(api) {
         if(!foes.length) break;
         const spendable=hitSpendResource(specification);
         if (spendable&&canSpend(spendable)&&!specification.decided) {
-          more([['pay',spendable],['hit',a,{...specification,decided:true,paid:true}]]);
+          const paidOrigin=tokenOrigin(spendable,spendable==='mark'?target:actor);
+          more([['pay',spendable],['hit',a,{...specification,decided:true,paid:true,paidOrigin}]]);
           break;
         }
         if (specification.markEach&&!specification.decided) {
@@ -788,13 +840,14 @@ export function createEffects(api) {
               ...marked.flatMap(foe=>[['set','target',foe.id],['pay','mark']]),
               ['set','target',context.target],
               ['hit',a,{...specification,decided:true,
-                targetBonuses:Object.fromEntries(marked.map(foe=>[foe.id,specification.markEach]))}]
+                targetBonuses:Object.fromEntries(marked.map(foe=>[foe.id,specification.markEach])),
+                targetBonusOrigins:Object.fromEntries(marked.map(foe=>[foe.id,tokenOrigin('mark',foe)]))}]
             ]);
             break;
           }
         }
         const attackerTokens={};
-        context.flags ??= {strength:take(state,actor,'strength',false,undefined,attackerTokens)};
+        context.flags ??= {strengthSource:tokenOrigin('strength',actor),strength:take(state,actor,'strength',false,undefined,attackerTokens)};
         const spentBonus=specification.paid?specification.spend?.[1]??0:0;
         const power=val(a)+spentBonus;
         const missing=new Set(attackValueTokens(a));
@@ -804,24 +857,29 @@ export function createEffects(api) {
         for (const token of missing) {
           missing.delete(token);
           const next=evaluatePower();
-          if (next>previous) tokenBonuses.push([token,next-previous]);
+          if (next>previous) tokenBonuses.push([token,next-previous,[tokenOrigin(token,negativeTokens.includes(token)?target:actor)]]);
           previous=next;
         }
-        if (spentBonus) tokenBonuses.push([specification.spend[0],spentBonus]);
+        if (spentBonus) tokenBonuses.push([specification.spend[0],spentBonus,[specification.paidOrigin]]);
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
           card:context.card,playKey:context.stagedTrigger?.key??context.key,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,
-          group:context.stagedTrigger?.key??id,targetBonuses:specification.targetBonuses,tokenBonuses,attackerTokens});
+          group:context.stagedTrigger?.key??id,targetBonuses:specification.targetBonuses,targetBonusOrigins:specification.targetBonusOrigins,
+          tokenBonuses,attackerTokens});
         const effects=[];
+        const funding=specification.paid&&spendable
+          ?mergeTokenCredits([{id:spendable,seat:context.hero}],specification.paidOrigin?.tokenCredits):[];
         for(const result of results) {
-          if(result.hit&&specification.paid&&specification.markDamage) effects.push(['adjacent-damage',specification.markDamage]);
+          if(result.hit&&specification.paid&&specification.markDamage) effects.push(['credited',funding,[['adjacent-damage',specification.markDamage]]]);
           if(!result.hit||result.target.hp===0)continue;
           const foe=result.target;
           if(specification.apply?.length) {
             // A second string is another token; an expression is a stack count.
             if(typeof specification.apply[1]==='string'&&specification.apply[1]!=='X') specification.apply.forEach(token=>applyToken(foe,token,1));
-            else applyToken(foe,specification.apply[0],specification.apply[1]===undefined?1:val(specification.apply[1]));
+            else grant(specification.apply[1]??1,(amount,origins)=>applyToken(foe,specification.apply[0],amount,[],origins));
           }
-          if(specification.conditionalApply&&resolvedValue(specification.conditionalApply[1])) applyToken(foe,specification.conditionalApply[0],1);
+          if(specification.conditionalApply&&resolvedValue(specification.conditionalApply[1])) {
+            applyToken(foe,specification.conditionalApply[0],1,conditionCredits(specification.conditionalApply[1]));
+          }
           if(specification.bleedDamage&&result.damage) applyToken(foe,'bleed',1);
           const predator=result.damage&&actor.played.find(entry=>entry.id==='TC03');
           if(predator) {
@@ -832,9 +890,9 @@ export function createEffects(api) {
           const pushCount=(specification.push??0)+(specification.paid?(specification.bonusPush??0):0);
           if(pushCount) effects.push(['set','target',foe.id],['push',pushCount],['set','target',context.target]);
           if(specification.paid) {
-            if(specification.powerApply||specification.markApply) applyToken(foe,specification.powerApply??specification.markApply,1);
-            if(specification.markSteps) effects.push(...specification.markSteps);
-            if(specification.markReplay) effects.push(['neighbor-replay',context.card]);
+            if(specification.powerApply||specification.markApply) applyToken(foe,specification.powerApply??specification.markApply,1,funding);
+            if(specification.markSteps) effects.push(['credited',funding,specification.markSteps]);
+            if(specification.markReplay) effects.push(['credited',funding,[['neighbor-replay',context.card]]]);
           }
         }
         if(specification.focusOnce&&results.some(result=>result.damage>0)) gain(context.hero,'focus',1);
