@@ -1992,7 +1992,7 @@ html.no-motion .shared-cursor { transition:none; }
 #app:has(> .stats-screen[data-result-outcome="defeat"]) { --recap-art:url("./art/defeat-screen.webp"); }
 .stats-back { justify-self:start; min-height:44px; white-space:nowrap; }
 .stats-screen {
-  --stats-card-height:300px; --stats-enemy-height:300px; --stats-symbol-height:200px;
+  --stats-card-height:300px; --stats-enemy-height:300px; --stats-location-height:200px; --stats-symbol-height:200px;
   width:min(1480px,100%); margin-inline:auto; padding:clamp(.7rem,2vw,1.6rem);
   display:grid; gap:.8rem; align-content:start; font-size:1rem;
 }
@@ -2053,7 +2053,7 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-enemy-group { display:grid; gap:.45rem; min-width:0; }
 .stats-enemy-group[data-size="large"] { --opponent-card-width:calc(var(--stats-enemy-height) * 1425 / 938); --stats-tile-width:38rem; }
 .stats-enemy-group[data-size="small"] { --opponent-card-width:calc(var(--stats-enemy-height) * 5 / 7); --stats-tile-width:24rem; }
-.stats-gallery-location { --opponent-card-width:calc(var(--stats-enemy-height) * 152 / 87.5); --stats-tile-width:39rem; }
+.stats-gallery-location { --opponent-card-width:calc(var(--stats-location-height) * 152 / 87.5); --stats-tile-width:32rem; }
 .stats-gallery-symbol { --stats-tile-width:14rem; }
 .stats-gallery-item {
   display:grid; align-content:start; gap:.45rem; padding:.65rem; min-width:0;
@@ -2094,6 +2094,7 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-screen .stats-asset.art-button img { height:100%; width:auto; max-width:100%; object-fit:contain; }
 .stats-screen :is(.stats-asset-enemy,.stats-asset-location).art-button { width:auto; max-width:100%; height:auto; }
 .stats-screen :is(.stats-asset-enemy,.stats-asset-location).art-button img { width:auto; height:auto; max-height:var(--stats-enemy-height); }
+.stats-screen .stats-asset-location.art-button img { max-height:var(--stats-location-height); }
 .stats-screen .stats-card.art-button img { height:min(var(--stats-card-height),calc(100vw - 4rem)); width:auto; max-width:100%; object-fit:contain; }
 .stats-action-glyph {
   display:grid; place-items:center; width:min(100%,var(--stats-symbol-height)); height:var(--stats-symbol-height);

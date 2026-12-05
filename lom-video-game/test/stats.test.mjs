@@ -154,17 +154,19 @@ test('location recaps stack repeat visits and distinguish location damage and Cu
   const [fight]=recap.detail.fights;
   assert.deepEqual(fight.sources,[{type:'location',id:'ZL01',seat:0,damage:0,kills:0,cursesGiven:1}]);
   const options={escape:String,button:label=>label,preview:(art,css,count)=>`<img class="${css}" data-count="${count}">`};
-  const legacy={...fight,rounds:2,locationEffectsTracking:undefined,sources:[{type:'location',id:'ZL01',seat:0,damage:4,kills:0}]};
+  const legacy={...fight,rounds:2,locationEffectsTracking:undefined,sources:[]};
   recap.detail.fights=[legacy];
   const locationMarkup=()=>runDetail(recap,options).split('<h2>Locations</h2>')[1].split('</section>')[0];
   assert.match(locationMarkup(),/<dt>Curses given<\/dt><dd>—<\/dd>.*<dt>Curses given per round<\/dt><dd>—<\/dd>/);
   recap.detail.fights.push(fight);
   const markup=locationMarkup();
-  assert.doesNotMatch(markup,/Encountered|data-stats-gallery-sort/);
+  assert.doesNotMatch(markup,/Encountered|data-stats-gallery-sort|HP dealt to location|<dt>Damage|<dt>Exhaustions/);
   assert.match(markup,/class="stats-asset stats-asset-location" data-count="2"/);
   assert.match(markup,/<dl[^>]+><div><dt>Destroyed<\/dt><dd>0<\/dd>/);
-  assert.match(markup,/<dt>Damage<\/dt><dd>4<\/dd>.*<dt>Damage per round<\/dt><dd>1<\/dd>/);
   assert.match(markup,/<dt>Curses given<\/dt><dd>1<\/dd>.*<dt>Curses given per round<\/dt><dd>0.5<\/dd>/);
+  recap.detail.fights.push({...legacy,location:'UWL3',sources:[{type:'location',id:'UWL3',seat:0,damage:4,kills:0}]});
+  const tendrils=locationMarkup().split('<h3>Ghostly Tendrils</h3>')[1].split('</article>')[0];
+  assert.match(tendrils,/<dt>Damage<\/dt><dd>4<\/dd>.*<dt>Damage per round<\/dt><dd>2<\/dd>/);
 });
 
 test('run summary charts separate damage and account for defense tracking coverage',()=>{

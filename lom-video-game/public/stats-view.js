@@ -75,7 +75,7 @@ function opponentStats(fights,seat=null) {
     const encountered=new Set(groups.keys());
     const effects=new Set();
     const place=places.get(fight.location)??{id:fight.location,seen:0,locationRounds:0,directDamage:0,kills:0,
-      damageTaken:0,defeated:0,cursesGiven:0,effectRounds:0};
+      defeated:0,cursesGiven:0,effectRounds:0};
     places.set(fight.location,place);
     place.seen++;
     place.locationRounds+=fight.rounds??0;
@@ -83,7 +83,6 @@ function opponentStats(fights,seat=null) {
     if (fight.locationStats) {
       const result=seat===null?fight.locationStats:fight.locationStats.bySeat?.[seat];
       place.defeatsTracked=true;
-      place.damageTaken+=result?.damageTaken??0;
       place.defeated+=result?.defeated??0;
     }
     for (const source of fight.sources??[]) {
@@ -288,9 +287,11 @@ function opponentEffectColumns(key,label,applies) {
 }
 const enemyEffectColumns=[...opponentEffectColumns('tokensApplied','Tokens applied',id=>tokenEnemyGroups.has(id)),
   ...opponentEffectColumns('cursesGiven','Curses given',id=>curseEnemyGroups.has(id))];
-const locationColumns=[{...recorded('defeated','Destroyed'),get:row=>row.defeatsTracked&&locations[row.id]?.hp!==null?row.defeated:null},field('directDamage','Damage'),
-  average('locationDamagePerRound','Damage per round','directDamage','locationRounds',value=>formatNumber(value,2)),
-  field('kills','Exhaustions'),{...recorded('damageTaken','HP dealt to location'),visible:row=>locations[row.id]?.hp!==null},
+const locationDealsDamage=row=>row.id==='UWL3'||row.id==='CRL3'||row.directDamage>0;
+const locationColumns=[{...recorded('defeated','Destroyed'),get:row=>row.defeatsTracked&&locations[row.id]?.hp!==null?row.defeated:null},
+  {...field('directDamage','Damage'),visible:locationDealsDamage},
+  {...average('locationDamagePerRound','Damage per round','directDamage','locationRounds',value=>formatNumber(value,2)),visible:locationDealsDamage},
+  {...field('kills','Exhaustions'),visible:locationDealsDamage},
   ...opponentEffectColumns('cursesGiven','Curses given',locationGivesCurses)];
 const cardFlowColumns=[
   {key:'drawn',label:'Drawn',get:row=>row.flowFights?row.drawn:null,format:number},
@@ -306,8 +307,7 @@ const tables = {
     ...cardFlowColumns,field('replayed','Replayed'),field('activated','Activated'),field('damage','HP dealt'),...cardImpactColumns,
     field('kills','Kills'),field('runs','Runs owned'),wins('Win rate owned')],
   paths:[field('offered','Available'),field('picked','Chosen'),rate('pickRate','Choice rate','picked','offered')],
-  fights:fightColumns,locations:[...locationColumns,...fightColumns.slice(1).map(column=>
-    column.key==='avgDamage'?{...column,label:'Avg party HP lost in combat'}:column)],matchups:fightColumns,
+  fights:fightColumns,locations:[...locationColumns,...fightColumns.slice(1).filter(column=>column.key!=='avgDamage')],matchups:fightColumns,
   enemies:[...enemyColumns,...enemyEffectColumns],
   virtues:[field('offered','Offered'),field('picked','Picked'),field('passed','Passed'),rate('pickRate','Pick rate','picked','offered'),
     field('bonus','Region resolves'),field('resolved','Resolved'),field('used','Applied'),field('runs','Runs applied'),wins('Win rate applied')],

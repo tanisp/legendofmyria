@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v410', tags:['stats','ux'], notes:[
+    'Location art uses a 200-pixel height, and location entries show damage stats only for locations that can deal damage.'
+  ]},
   {version:'Beta v409', tags:['stats','ux'], notes:[
     'Locations stack repeated copies and show Destroyed, Damage, and per-round stats beside the art on desktop and below it on mobile.',
     'Recaps track Curses given by Locations and show dashes where the count is unavailable.'
