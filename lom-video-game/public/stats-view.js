@@ -1045,7 +1045,7 @@ function actionStats(fights,options) {
 export function runDetail(run, options, seat=null) {
   if (!run.detail) return '<p class="stats-empty">Detailed tracking is unavailable for this run.</p>';
   if (seat!==null&&run.party[seat]) return heroRunDetail(run,seat,options);
-  const {escape,preview,artImage}=options;
+  const {escape,preview}=options;
   const {fights,virtues,drafts,campfires,deckChanges=[]}=run.detail;
   const show=(art,css='stats-thumb')=>art?.image?preview(art,css):'';
   const hero=seat=>run.party[seat]?.name??'Hero';
@@ -1066,13 +1066,6 @@ export function runDetail(run, options, seat=null) {
     ${section('Run summary',`${runSummaryCharts(fights,totalDealt,kills,rounds)}
     ${recapMetrics([['Total rounds played',rounds]])}
     ${fights.some(fight=>fight.damageDealt===undefined)?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}`)}
-    ${run.party.length?section('Hero charts',run.party.map((member,seat)=>{
-      const portrait=artFor('heroes',member.id);
-      return `<details class="recap-hero-charts">
-        <summary><span class="recap-hero-chart-name">${artImage&&portrait.image?artImage(portrait,'recap-hero-portrait',true):''}${escape(member.name)}</span></summary>
-        ${heroSummaryCharts(heroPerformance(run,seat))}
-      </details>`;
-    }).join('')):''}
     ${section('Combats',fights.length?`<div class="recap-fight-list">${fights.map((fight,index)=>
       combatRecap(run,fight,index,index+1,options)).join('')}</div>`:'<p>No fights taken.</p>','combats')}
     ${section('Offensive Highlights',hitHighlights(fights,options)+topDamageSources(fights,options))}

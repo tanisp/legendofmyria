@@ -413,7 +413,7 @@ test('run summary charts separate damage and account for defense tracking covera
   assert.match(summary,/1 of 2 fights have damage prevention recorded/);
 });
 
-test('hero recap charts match their disclosures and use only that hero’s stats',()=>{
+test('party recap has no hero chart dropdowns and personal recaps use only that hero’s stats',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'lightbringer',rank:0},{id:'adept',mentor:'crow',rank:1}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','defeat');
@@ -425,18 +425,15 @@ test('hero recap charts match their disclosures and use only that hero’s stats
   delete fight.party[1].prevented;
   const options={escape:String,preview:()=>'',button:label=>label};
   const party=runDetail(recap,options);
-  const disclosures=[...party.matchAll(/<details class="recap-hero-charts">([\s\S]*?)<\/details>/g)];
-  assert.equal(disclosures.length,2);
-  assert.match(party.split('<h2>Hero charts</h2>')[0],/<strong>100<\/strong><span>Damage dealt/);
+  assert.doesNotMatch(party,/<h2>Hero charts<\/h2>|recap-hero-charts/);
+  assert.match(party.split('>Combats</h2>')[0],/<strong>100<\/strong><span>Damage dealt/);
   for (const [seat,offense,defense,overkill,kills] of [[0,60,24,5,2],[1,40,2,3,1]]) {
-    const personal=runDetail(recap,options,seat).split('<h2>Damage by fight</h2>')[0];
-    const charts=disclosures[seat][1].split('</summary>')[1].trim();
-    assert.ok(personal.includes(charts));
+    const charts=runDetail(recap,options,seat).split('>Damage by fight</h2>')[0];
     assert.match(charts,new RegExp(`<strong>${offense}</strong><span>Damage dealt`));
     assert.match(charts,new RegExp(`<strong>${defense}</strong><span>Damage mitigated`));
     assert.match(charts,new RegExp(`Enemies defeated</dt><dd>${kills}</dd></div><div><dt>Overkill damage</dt><dd>${overkill}</dd>`));
   }
-  assert.match(disclosures[1][1],/Damage blocked<\/dt><dd>—<\/dd>/);
+  assert.match(runDetail(recap,options,1),/Damage blocked<\/dt><dd>—<\/dd>/);
 });
 
 test('run history retains device metadata and filters or sorts old and new recaps', () => {
@@ -582,7 +579,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   assert.match(recap,/Tokens applied/);
   assert.match(recap,/<h2>Virtues<\/h2>/);
   assert.ok(recap.indexOf('<h2>Game time</h2>')>=0&&recap.indexOf('<h2>Game time</h2>')<recap.indexOf('<h2>Run summary</h2>'));
-  assert.equal((recap.match(/<details\b[^>]*>/g)??[]).join(''),'<details class="recap-hero-charts">');
+  assert.doesNotMatch(recap,/recap-hero-charts/);
 });
 
 test('personal damage includes independently credited Poison and Bleed and older fights retain known damage',()=>{

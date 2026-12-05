@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v425', tags:['stats','ux'], notes:[
+    'Removed the Hero charts section from the party Run Recap.'
+  ]},
   {version:'Beta v424', tags:['stats','ux'], notes:[
     'Recap charts use grey for True damage, white for Ability damage, and blue for Damage blocked.'
   ]},
