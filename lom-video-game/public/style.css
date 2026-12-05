@@ -237,11 +237,16 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
   padding:clamp(2.95rem,6.7dvh,3.35rem) .6rem clamp(.6rem,2dvh,1.35rem);
 }
 .result-title .eyebrow { color:var(--result-accent); margin-block-end:.42rem; }
-.result h1 {
+.result h1,.motion-result-title {
   font-size:clamp(2.45rem,min(16vw,14dvh),9rem); font-weight:500; line-height:1;
   letter-spacing:.065em; text-transform:uppercase; color:var(--result-highlight);
   text-shadow:0 .12em .5em #170b22,0 2px 2px #210e2c;
 }
+.motion-result-title { position:absolute; text-align:center; }
+.motion-result-black { position:absolute; inset:0; background:#000; }
+[data-result-intro=""] .result h1 { visibility:hidden; }
+[data-result-intro] :is(.result .eyebrow,.result-details,.adventure-log-dock),
+[data-result-intro] > .top { opacity:0; }
 .result-details {
   display:grid; justify-items:center; gap:.4rem;
   text-shadow:0 1px 3px #100919,0 0 .45rem #100919;

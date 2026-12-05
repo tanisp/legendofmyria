@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v390', tags:['ux','visual'], notes:[
+    'Victory and Defeat open with a centered title, followed by the background and run details.'
+  ]},
   {version:'Beta v389', tags:['ux'], notes:[
     'Mobile remembers your battlefield zoom when you reload or continue a run.'
   ]},

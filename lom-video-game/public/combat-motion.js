@@ -2801,6 +2801,48 @@ export async function waitForCombatOutro(battlefield,holdAfterDeath=false) {
   await Promise.all([motion,hold]);
 }
 
+async function revealCombatResult(root,scene,artReady) {
+  const heading=root.querySelector('.result h1');
+  if (!heading) return;
+  const box=heading.getBoundingClientRect();
+  const title=heading.cloneNode(true);
+  title.removeAttribute('tabindex');
+  title.className='motion-result-title';
+  Object.assign(title.style,{
+    left:box.left+'px',top:box.top+'px',width:box.width+'px',color:getComputedStyle(heading).color
+  });
+  const black=document.createElement('div');
+  black.className='motion-result-black';
+  scene.replaceChildren(black,title);
+  root.setAttribute('data-result-intro','');
+  const centered=`translate(${(innerWidth-box.width)/2-box.left}px,${(innerHeight-box.height)/2-box.top}px)`;
+  const animations=[];
+  const animate=(element,frames,timing)=>{
+    const animation=animateMotion(element,frames,{fill:'both',...timing});
+    animations.push(animation);
+    return animation.finished;
+  };
+  try {
+    await Promise.all([
+      animate(title,[{transform:centered+' scale(.94)',opacity:0},
+        {transform:centered,opacity:1},{transform:centered,opacity:1}],{duration:700,easing:'ease-out'}),
+      Promise.race([artReady,new Promise(resolve=>setTimeout(resolve,1250))])
+    ]);
+    await Promise.all([
+      animate(black,[{opacity:1},{opacity:0}],{duration:750,easing:'ease-out'}),
+      animate(title,[{transform:centered},{transform:'none'}],
+        {duration:500,delay:250,easing:'cubic-bezier(.3,0,.22,1)'})
+    ]);
+    root.setAttribute('data-result-intro','details');
+    title.remove();
+    await Promise.all([...root.querySelectorAll(':scope > .top,.adventure-log-dock,.result .eyebrow,.result-details')]
+      .map(element=>animate(element,[{opacity:0},{opacity:1}],{duration:500,easing:'ease-out'})));
+  } finally {
+    root.removeAttribute('data-result-intro');
+    for (const animation of animations) animation.cancel();
+  }
+}
+
 export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
   const scene=document.createElement('div');
   scene.className='motion-victory-sweep';
@@ -2808,10 +2850,16 @@ export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
   document.body.append(scene);
   resultVeil=scene;
   try {
+    let artReady;
+    if (final) {
+      const art=new Image();
+      art.src=new URL(`./art/${defeat?'defeat':'victory'}-screen.webp`,import.meta.url).href;
+      artReady=art.decode().catch(()=>{});
+    }
     await waitForCombatOutro(root,deaths.length>0);
     if (!scene.isConnected) return;
     onOutro?.();
-    if (!defeat) {
+    if (!final&&!defeat) {
       const banner=document.createElement('strong');
       banner.className='motion-combat-won';
       banner.textContent='Combat Won!';
@@ -2846,7 +2894,7 @@ export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
     await animateMotion(cover,[{backgroundColor:'#15121b'},{backgroundColor:'#000'}],
       {duration:220,fill:'forwards'}).finished;
     reveal();
-    if (final) await animateMotion(scene,[{opacity:1},{opacity:0}],{duration:540,fill:'forwards'}).finished;
+    if (final) await revealCombatResult(root,scene,artReady);
   } finally {
     root.querySelector('.motion-victory-hidden')?.classList.remove('motion-victory-hidden');
     scene.remove();
