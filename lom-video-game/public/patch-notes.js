@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v380', tags:['ux'], notes:[
+    'Desktop Rewards uses the same left-aligned hero tabs as the Map, above the reward cards.'
+  ]},
   {version:'Beta v379', tags:['ux'], notes:[
     'Hero tabs float across the top of the desktop Rewards board.'
   ]},

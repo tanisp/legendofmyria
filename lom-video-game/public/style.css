@@ -1662,15 +1662,10 @@ html.no-motion .shared-cursor { transition:none; }
 @media (min-width:900px) and (pointer:fine) {
   .reward-draft-layout:has([data-reward-board="desktop"]):not(.run-dock-layout *) {
     grid-template-columns:minmax(0,1fr) minmax(0,4.7fr) minmax(0,1fr);
-    padding-block-start:2.1rem;
+    padding-block-start:2.5rem;
   }
   .reward-draft[data-reward-board="desktop"]:not(.run-dock-layout *) {
     --reward-board-max:1740px;
-  }
-}
-@media (pointer:fine) {
-  .adventure-viewport:has(> .rewards [data-reward-board="desktop"]) > .top .top-party {
-    inset-block-start:100%; inset-inline:0; margin-inline:auto;
   }
 }
 @media (min-width:1100px) and (pointer:fine) {
@@ -1680,7 +1675,6 @@ html.no-motion .shared-cursor { transition:none; }
   .adventure-viewport > .rewards:has([data-reward-board="desktop"]) { position:relative; }
   .adventure-viewport > .rewards .reward-draft-layout:has([data-reward-board="desktop"]) {
     grid-template-columns:var(--reward-gutter) minmax(0,1fr) var(--reward-gutter);
-    padding-block-start:0;
   }
   .adventure-viewport > .rewards .reward-draft-layout:has([data-reward-board="desktop"]) + .phase-footer {
     position:absolute; inset:auto clamp(.3rem,.8vw,.8rem) clamp(.3rem,.85vw,.85rem);
