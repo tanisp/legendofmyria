@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v355';
+import { createEffects } from './effect-runtime.js?v=v387';
 import { createEnemyRules } from './enemy-rules.js?v=v357';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1001,6 +1001,7 @@ function nextRound(state) {
   for (const [index] of state.party.entries()) {
     const actor=battle.heroes[index];
     actor.floating=0;actor.aggressive=0;actor.sustains=0;actor.brilliance=false;
+    actor.tacticalPlays=[];
     actor.healed=false;actor.discounts={};
     const before=Object.fromEntries(['tough','keen'].filter(token=>actor.tokens[token]>0).map(token=>[token,actor.tokens[token]]));
     if (Object.keys(before).length) combatMotion(state,'hero-token-update',null,null,[{hero:index,before}]);
@@ -1833,6 +1834,10 @@ function playCard(state,command,payment) {
 function commitPlay(state,context) {
   const {hero:index,entry,cost}=context;
   const actor=state.combat.heroes[index], definition=describeCard(entry);
+  if (definition.type==='Tactical') {
+    actor.tacticalPlays??=actor.played.filter(card=>cards[card.id]?.type==='Tactical').map(({id,key})=>({id,key}));
+    actor.tacticalPlays.push({id:entry.id,key:entry.key,...(definition.cost==='X'?{x:context.x}:{})});
+  }
   enterPlay(actor,entry);
   const art={...abilityArt(entry.id),id:entry.id,key:entry.key};
   if (context.stagedPlay) combatMotion(state,'play-focus',null,`hero:${index}`,[{key:entry.key}]);
@@ -1940,7 +1945,7 @@ function previewPush(state,target,count,source) {
   forecast.source??=source;
   return true;
 }
-const effects=createEffects({active,targetsInRange,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
+const effects=createEffects({active,targetsInRange,combatTargets,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
   finishIfNeeded,finishDefeatIfNeeded,pushEnemy,canPushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
   commitPlay,landPlayedCard,landPlayedCards,effectChoiceCard,arcaneBrilliance,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
   recordForecastSources,

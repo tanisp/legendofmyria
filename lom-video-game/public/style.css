@@ -1242,7 +1242,9 @@ body:has(.combat-viewport) { overflow:hidden; }
 .piles .pile-preview-trigger[data-preview-empty] { filter:grayscale(1); cursor:default; }
 .piles .pile-count-mobile { display:none; }
 .x-payment-options { display:flex; align-items:end; justify-content:center; flex-wrap:wrap; gap:.35rem; }
-.x-payment-options label { display:grid; gap:.15rem; font-size:.8em; }
+.x-payment-stepper { display:flex; align-items:center; gap:.25rem; }
+.x-payment-stepper .btn { min-width:2rem; padding:.3rem .45rem; }
+.x-payment-stepper output { min-width:8ch; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .piles :is(.pile-icon,svg,.energy-gem) { width:1em; height:1.2em; object-fit:contain; flex:none; }
 .piles .pile-glyph { font:1.23em/1 Myria Symbols,sans-serif; }
 .piles .pile-glyph.discard { color:#d3d8df; }
@@ -1396,7 +1398,6 @@ body:has(.combat-viewport) { overflow:hidden; }
 .enemy-uses-tray .board-intentions.extra-intentions .intention-card { flex:none; }
 .battlefield .hand-card { touch-action:pan-x; user-select:none; cursor:grab; }
 .battlefield .hand-card.unplayable { cursor:default; }
-.x-payment input { width:6ch; padding:.35rem; font:inherit; color:var(--ink); background:var(--surface-dark); border:1px solid var(--line); border-radius:4px; }
 .dragged-piece {
   position:fixed; z-index:8; translate:-50% -46%; pointer-events:none;
   max-width:25vw; height:auto; opacity:.92; filter:drop-shadow(0 8px 11px #000a);

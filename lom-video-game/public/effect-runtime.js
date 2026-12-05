@@ -60,7 +60,7 @@ const hitSpendResource = options => options.spend?.[0]??(options.powerApply?'pow
   options.markApply||options.markSteps||options.markDamage||options.markReplay?'mark':null);
 
 export function createEffects(api) {
-  const { active, targetsInRange, addToken, take, damage, hit, draw, playEnergy, refreshEnergy, resolveDeaths, heroHP,
+  const { active, targetsInRange, combatTargets, addToken, take, damage, hit, draw, playEnergy, refreshEnergy, resolveDeaths, heroHP,
     finishIfNeeded, pushEnemy, previewPush, moveHero, drawMain, cardInstance, enterPlay, enemyRules } = api;
   const actorFor = (state, context) => state.combat.heroes[context.hero];
   const enemyFor = (state, context) => [...state.combat.enemies,state.combat.location].find(target=>target.id===context.target);
@@ -717,20 +717,25 @@ export function createEffects(api) {
         }
         break;
       case 'replay': {
-        const entry=actor.played.findLast(entry=>entry.key!==context.key&&cards[entry.id].type==='Tactical');
-        if(entry) more([['replay-card',entry.id]]);
+        const key=context.key??context.replayedKey;
+        const entry=(actor.tacticalPlays??actor.played).findLast(entry=>entry.key!==key&&cards[entry.id]?.type==='Tactical');
+        if (entry) more([['replay-card',entry.id,entry.x??0,entry.key]]);
         break;
       }
       case 'replay-card': {
-        if((context.replayDepth??0)>=2) break;
+        if ((context.replayDepth??0)>=2) break;
         const definition=cards[a];
-        const replay=(target)=>start(state,{hero:context.hero,card:a,target,x:context.x??0,replayDepth:(context.replayDepth??0)+1},[...programs[a],['finish']]);
-        if(definition.range===null) replay(null);
-        else chooseEnemy('Choose a replay target',targetsInRange(state,definition.range).map(foe=>[namedTarget(foe),['replay-at',a,foe.id]]));
+        const x=b??context.x??0;
+        const targets=combatTargets(state,context.hero,definition,a);
+        if (targets[0]===null) more([['replay-at',a,null,x,c]]);
+        else prompt('Choose a replay target',targets.map(target=>[
+          namedTarget(enemyFor(state,{target})),['replay-at',a,target,x,c]
+        ]));
         break;
       }
       case 'replay-at':
-        start(state,{hero:context.hero,card:a,target:b,x:context.x??0,replayDepth:(context.replayDepth??0)+1},[...programs[a],['finish']]);
+        start(state,{hero:context.hero,card:a,target:b,x:c??context.x??0,replayedKey:d,replayDepth:(context.replayDepth??0)+1},
+          [...programs[a],['finish']]);
         break;
       case 'bonus-replay': prompt('Replay Adrenaline Rush and lose it?', [['Replay',['mark-loss',context.key],...programs.RV04.slice(0,3)],['Skip']]);break;
       case 'lose-self': {
@@ -852,17 +857,19 @@ export function createEffects(api) {
         combatMotion(state,'play-focus',null,`hero:${context.hero}`,[{key:context.stagedTrigger.key}]);
         break;
       case 'resolve-brilliance-copy': {
-        const steps=programs[context.card]??[];
-        if (target?.kind&&target.hp===0) {
-          const alternatives=targetsInRange(state,cards[context.card].range).filter(foe=>foe.kind);
-          if (alternatives.length) {
-            prompt('Choose an enemy',alternatives.map(foe=>[
-              namedTarget(foe),['set','target',foe.id],...steps
-            ]),`${cards.SS01.name} · ${cards[context.card].name}`);
-            break;
-          }
+        const {card,hero}=context;
+        const steps=programs[card]??[];
+        const original=enemyFor(state,context);
+        const targets=combatTargets(state,hero,cards[card],card)
+          .filter(target=>target!=='location'||!original?.kind||!original.dead);
+        if (targets.length&&targets[0]!==null) {
+          prompt('Choose an enemy',targets.map(target=>[
+            namedTarget(enemyFor(state,{target})),['set','target',target],...steps
+          ]),`${cards.SS01.name} · ${cards[card].name}`);
+        } else {
+          context.target=null;
+          more(steps);
         }
-        more(steps);
         break;
       }
       case 'trigger-card': {

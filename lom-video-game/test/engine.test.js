@@ -369,8 +369,7 @@ test('Mana Bolt gains Mana before checking for a hit, including when it misses',
   actor.played.push({id:'SS01',key:run.nextKey++});
   target.hp=3;
   const doubled=forecastCard(run,command).changes;
-  assert.deepEqual(doubled.find(change=>change.id==='hero:0').tokens,
-    [{id:'mana',amount:1},{id:'mana',amount:1,additional:true}]);
+  assert.deepEqual(doubled.find(change=>change.id==='hero:0').tokens,[{id:'mana',amount:1}]);
   run.main=[{id:'SS15',hit:'Hit'}];
   const pending=dispatch(run,command);
   assert.equal(pending.combat.heroes[0].mana,5);
@@ -3095,7 +3094,9 @@ test('Arcane Brilliance checks each attack against the Stealth that remains',()=
     run.main=[{id:'TC04',hit:'Crit'},{id:'RV05',hit:'Miss'}];
     run.mainDiscard=[];
     const serial=run.combat.motionSerial;
-    const resolved=play(run,'strike',{target:foe.id});
+    const pending=play(run,'strike',{target:foe.id});
+    const option=pending.combat.prompt.choices.findIndex(([,step])=>step[2]===foe.id);
+    const resolved=dispatch(pending,{type:'choose-effect',option});
     const events=resolved.combat.motionEvents.filter(event=>event.id>serial);
     const checks=events.filter(event=>event.mode==='check');
     const attacks=events.filter(event=>event.mode==='sword-attack');
@@ -3165,6 +3166,52 @@ test('Arcane Brilliance asks for a new enemy after the original target dies',()=
     assert.equal(resolved.combat.enemies[1].hp,29);
     assert.deepEqual(resolved.mainDiscard.map(card=>card.hit),['Crit']);
     assert.equal(resolved.combat.prompt,null);
+  }
+});
+
+test('Plague Wind repeats its paid X against a different target',()=>{
+  for (const double of [false,true]) {
+    const run=encounterFixture('thetwins','BGL2');
+    const actor=run.combat.heroes[0];
+    const [first,second]=run.combat.enemies;
+    Object.assign(first,{slot:0,tokens:{}});
+    Object.assign(second,{slot:1,tokens:{}});
+    actor.played=double?[{id:'SS01',key:run.nextKey++}]:[];
+    actor.floating=5;
+    const played=play(run,'CW13',{target:first.id,x:4});
+    assert.equal(played.combat.enemies[0].tokens.poison,5);
+    if (!double) {
+      const saved=JSON.parse(JSON.stringify(played));
+      saved.combat.heroes[0].played=saved.combat.heroes[0].played.filter(entry=>entry.id!=='CW13');
+      const pending=play(saved,'PF14');
+      const option=pending.combat.prompt.choices.findIndex(([,step])=>step[2]===second.id);
+      const replay=dispatch(pending,{type:'choose-effect',option});
+      assert.equal(replay.combat.heroes[0].floating,0);
+      assert.equal(replay.combat.enemies[1].tokens.poison,5);
+    } else {
+      const option=played.combat.prompt.choices.findIndex(([,step])=>step[2]===second.id);
+      const replay=dispatch(played,{type:'choose-effect',option});
+      assert.equal(replay.combat.heroes[0].floating,1);
+      assert.equal(replay.combat.enemies[1].tokens.poison,5);
+    }
+  }
+});
+
+test('Dash can choose a different token when replayed or played twice',()=>{
+  const choose=(state,token)=>dispatch(state,{type:'choose-effect',
+    option:state.combat.prompt.choices.findIndex(([,step])=>step[1]===token)});
+  for (const double of [false,true]) {
+    const run=encounterFixture('thetwins','BGL2');
+    const actor=run.combat.heroes[0];
+    actor.played=double?[{id:'SS01',key:run.nextKey++}]:[];
+    actor.tokens={};
+    actor.focus=actor.mana=0;
+    const first=choose(play(run,'dash'),'focus');
+    const second=double?first:play(first,'PF14');
+    const resolved=choose(second,'mana');
+    assert.equal(resolved.combat.prompt,null);
+    assert.equal(resolved.combat.heroes[0].focus,double?1:2);
+    assert.equal(resolved.combat.heroes[0].mana,1);
   }
 });
 

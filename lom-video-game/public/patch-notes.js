@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v387', tags:['ux','rules'], notes:[
+    'X-cost cards use arrows to adjust Energy, starting at floating Energy.',
+    'Replayed cards keep the original X and ask for fresh targets and choices.'
+  ]},
   {version:'Beta v386', tags:['ux'], notes:[
     'A push popup names the enemy and offers Done while a push choice is pending.'
   ]},

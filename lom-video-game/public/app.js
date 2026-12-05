@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v386';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v387';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v362';
 import { parseSeed } from './seed.js';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v357';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v384';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v387';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -2771,6 +2771,7 @@ function battlefieldChoice(question,source,canCancel,action='') {
 
 function xPaymentMarkup(play,actor,entry) {
   const max=maximumX(actor);
+  const amount=Math.min(max,play.amount);
   const summary=play.forecast?.changes.flatMap(change=>{
     const effects=[change.damage===undefined?'':`${damageRange(change)} damage`,
       ...change.tokens.filter(token=>token.amount>0).map(token=>forecastToken(token))].filter(Boolean);
@@ -2780,11 +2781,12 @@ function xPaymentMarkup(play,actor,entry) {
     <h3><span class="choice-source">${escape(describeCard(entry).name)}</span>Choose Energy to spend</h3>
     ${summary.length?`<div class="x-payment-forecast" aria-label="Effect range">${summary.join('')}</div>`:''}
     <div class="x-payment-options">
-      ${button('0 Energy','choose-x-payment',{value:'zero'})}
-      <label>Set amount <input name="x" type="number" min="0" max="${max}" step="1"
-        value="${play.amount===''?'':Math.min(max,play.amount)}" inputmode="numeric" required></label>
+      <div class="x-payment-stepper" role="group" aria-label="Energy to spend">
+        ${button('←','adjust-x-payment',{value:-1,label:'Spend one less Energy',disabled:amount===0})}
+        <output aria-live="polite">${amount} Energy</output>
+        ${button('→','adjust-x-payment',{value:1,label:'Spend one more Energy',disabled:amount===max})}
+      </div>
       <button class="btn primary" type="submit" data-proceed>Spend</button>
-      ${button(`Max (${max})`,'choose-x-payment',{value:'max'})}
       ${button('Cancel','cancel-x-payment',{css:'quiet'})}
     </div>
   </form>`;
@@ -4688,7 +4690,7 @@ function playPreparedCard(card,target,keyboard=false) {
     pendingXPlay={...command,amount:actor.floating,forecast};
     selectedCard=null;
     render();
-    if (keyboard) root.querySelector('[data-x-payment] button')?.focus({preventScroll:true});
+    if (keyboard) root.querySelector('[data-x-payment] [data-proceed]')?.focus({preventScroll:true});
     return;
   }
   const pending=apply(command);
@@ -7495,7 +7497,19 @@ root.addEventListener('click', event => {
     if (act === 'effect') return control.matches('.hand-choice,.energy-loss-choice')?
       selectHandOption(Number(val),control):apply({type:'choose-effect',option:Number(val)});
     if (act === 'end') { selectedCard = null; return apply({type:'end'}); }
-    if (act==='choose-x-payment'&&pendingXPlay) return commitXPayment(control.dataset.val==='zero'?0:maximumX(state.combat.heroes[pendingXPlay.hero]));
+    if (act==='adjust-x-payment'&&pendingXPlay) {
+      const max=maximumX(state.combat.heroes[pendingXPlay.hero]);
+      const amount=Math.max(0,Math.min(max,Math.min(max,pendingXPlay.amount)+Number(val)));
+      pendingXPlay.amount=amount;
+      control.form.querySelector('output').value=`${amount} Energy`;
+      const [less,more]=control.form.querySelectorAll('[data-act="adjust-x-payment"]');
+      less.disabled=amount===0;
+      more.disabled=amount===max;
+      if (control.disabled&&event.detail===0) {
+        control.form.querySelector('[data-proceed]').focus({preventScroll:true});
+      }
+      return;
+    }
     if (act==='cancel-x-payment') {
       pendingXPlay=null;
       return render();
@@ -7977,11 +7991,10 @@ document.addEventListener('keydown',event=>{
     root.querySelector('[data-act="target"]')?.focus();
   } catch (problem) { error = problem.message; render(); }
 });
-function commitXPayment(x) {
+function commitXPayment() {
   if (!pendingXPlay) return;
-  const {type,hero,key,target}=pendingXPlay;
-  const max=maximumX(state.combat.heroes[hero]);
-  if (!Number.isInteger(x)||x<0||x>max) return;
+  const {type,hero,key,target,amount}=pendingXPlay;
+  const x=Math.min(amount,maximumX(state.combat.heroes[hero]));
   pendingXPlay=null;
   const pending=apply({type,hero,key,target,x});
   if (pending) render();
@@ -7992,7 +8005,7 @@ root.addEventListener('submit', event => {
   if (xPayment) {
     event.preventDefault();
     try {
-      commitXPayment(xPayment.elements.x.valueAsNumber);
+      commitXPayment();
     } catch (problem) {
       error=problem.message;
       render();
@@ -8019,7 +8032,6 @@ root.addEventListener('input', event => {
     adventureSeed=field.value;
     rememberView();
   }
-  if (field.closest('[data-x-payment]')&&pendingXPlay) pendingXPlay.amount=field.value;
   if (!field.hasAttribute('data-debug-search')) return;
   debugView.filter = field.value;
   const query = field.value.trim().toLowerCase();
