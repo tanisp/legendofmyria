@@ -304,11 +304,9 @@ function table(type,entries,options,columns=tables[type]) {
       ${button(sortKind===type&&ascending?'Low to high':'High to low','stats-sort',{
         value:type+':'+order.key,css:'quiet',pressed:sortKind===type&&ascending, label:'Reverse sort direction'
       })}</div>`:'';
-    return sort+statsGallery(rows.map(row=>{
-      const assets=[row.art];
-      if (type==='enemies'&&bossFaces.get(enemies[row.id]?.alternate)===row.id) assets.push(enemyCardArt(enemies[row.id].alternate));
-      return {name:row.name??row.art.name,assets,values:columns.map(column=>[column.label,column.format(column.get(row),row)])};
-    }),options,type==='enemies'?'enemy':type==='virtues'?'symbol':'card');
+    return sort+statsGallery(rows.map(row=>({name:row.name??row.art.name,assets:[row.art],
+      values:columns.map(column=>[column.label,column.format(column.get(row),row)])
+    })),options,type==='enemies'?'enemy':type==='virtues'?'symbol':'card');
   }
   return `<div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Name</th>
     ${columns.map(column=>`<th scope="col"${column===order?` aria-sort="${type===sortKind&&ascending?'ascending':'descending'}"`:''}>
@@ -360,18 +358,22 @@ const actNames=['I','II','III','IV'];
 function phaseTimingTable(runs,aggregate=false) {
   const timings=runs.filter(run=>run.detail?.phaseTimes?.length);
   if (!timings.length) return '<p class="stats-empty">Phase timing is unavailable for these runs.</p>';
-  const steps=Object.entries(phaseTimeLabels);
-  const perRun=timings.map(run=>new Map(phaseTimeRows(run.detail.phaseTimes)));
+  const phases=Object.entries(phaseTimeLabels);
+  const steps=[...phases,['total','Total time']];
+  const perRun=timings.map(run=>new Map(phaseTimeRows(run.detail.phaseTimes).map(([act,values])=>[
+    act,{...values,total:phases.reduce((sum,[phase])=>sum+(values[phase]??0),0)}
+  ])));
   const acts=[...new Set(perRun.flatMap(acts=>[...acts.keys()]))].sort((a,b)=>a-b);
   const row=(label,values)=>`<tr><th scope="row">${label}</th>${steps.map(([step])=>{
     const samples=values(step).filter(Number.isFinite);
     const sum=samples.reduce((total,value)=>total+value,0);
-    return `<td>${samples.length?time(sum):'—'}${aggregate&&samples.length?`<br><small>${time(mean(samples))} avg</small>`:''}</td>`;
+    const value=samples.length?time(sum):'—';
+    return `<td>${step==='total'?`<strong>${value}</strong>`:value}${aggregate&&samples.length?`<br><small>${time(mean(samples))} avg</small>`:''}</td>`;
   }).join('')}</tr>`;
   return `${aggregate?`<p class="stats-note">${timings.length} of ${runs.length} filtered runs have phase timing. Averages use runs that reached each phase.</p>`:''}
     <p class="stats-note">Offline time tracks active play. Online time tracks elapsed time.</p>
     ${timings.some(run=>run.detail.phaseTimesPartial)?'<p class="stats-note">Some runs started recording phase time after the adventure began.</p>':''}
-    <div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Act</th>${steps.map(([,label])=>
+    <div class="stats-table-wrap"><table class="stats-table stats-phase-time"><thead><tr><th scope="col">Act</th>${steps.map(([,label])=>
       `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>
     ${acts.map(act=>row(actNames[act-1],step=>perRun.map(run=>run.get(act)?.[step]))).join('')}
     ${row('All acts',step=>perRun.map(run=>{

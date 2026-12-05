@@ -39,6 +39,35 @@ test('abandoned runs enter the stats sample only when included explicitly', () =
   assert.match(render([]),/No matching runs/);
 });
 
+test('phase time totals use all recorded phases without counting missing acts in averages',()=>{
+  const run=createRun([{id:'reaver',mentor:'adept',rank:0}],242);
+  const recap=summarizeRun(run,'offline','defeat');
+  recap.detail.phaseTimes=[{act:1,phase:'rewards',durationMs:1500},{act:1,phase:'formation',durationMs:500},
+    {act:1,phase:'combat',durationMs:4000},{act:2,phase:'map',durationMs:3000}];
+  const options={escape:String,preview:()=>'',button:label=>label};
+  const markup=runDetail(recap,options);
+  assert.match(markup,/<th scope="col">Total time<\/th>/);
+  assert.match(markup,/<th scope="row">I<\/th><td>0m 02s<\/td><td>—<\/td><td>0m 04s<\/td><td><strong>0m 06s<\/strong>/);
+  assert.match(markup,/<th scope="row">II<\/th>(?:(?!<\/tr>).)*<strong>0m 03s<\/strong>/);
+  assert.match(markup,/<th scope="row">All acts<\/th>(?:(?!<\/tr>).)*<strong>0m 09s<\/strong>/);
+  const second={...recap,detail:{...recap.detail,phaseTimes:[{act:1,phase:'combat',durationMs:5000}]}};
+  const aggregate=statsView({...options,runs:[recap,second],tab:'phases',filter:{sample:'all'},runDeviceMark:()=>''});
+  assert.match(aggregate,/<strong>0m 03s<\/strong><br><small>0m 03s avg/);
+  assert.match(aggregate,/<strong>0m 14s<\/strong><br><small>0m 07s avg/);
+});
+
+test('the enemy gallery shows the boss front even when only its flipped face was recorded',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'androminusthewarlord'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','defeat');
+  recap.detail.fights[0].enemies={'BG01+':{seen:1,defeated:1}};
+  recap.detail.fights[0].enemyInstances={};
+  const markup=runDetail(recap,{escape:String,preview:(art,css)=>`<img class="${css}" src="${art.image}">`});
+  const images=[...markup.matchAll(/class="stats-asset stats-asset-enemy" src="([^"]+)"/g)];
+  assert.equal(images.length,1);
+  assert.equal(images[0][1],'/assets/face/259');
+});
+
 test('run summary charts separate damage and account for defense tracking coverage',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});

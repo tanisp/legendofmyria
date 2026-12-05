@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v403', tags:['stats','ux'], notes:[
+    'Phase time shows a total for each act and all acts combined.',
+    'Enemy galleries use 300-pixel art and show the front face of bosses that flip.'
+  ]},
   {version:'Beta v402', tags:['stats','ux'], notes:[
     'Removed the combat shortcut row from Fight Route.'
   ]},
