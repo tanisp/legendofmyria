@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v346', tags:['ux'], notes:[
+    'Hover Piles and Preview help boxes are off by default. Preview help boxes can be enabled for desktop card spotlights.'
+  ]},
   {version:'Beta v345', tags:['ux'], notes:[
     'Turn off Hover Piles in Settings to open combat piles on click or keyboard activation.'
   ]},

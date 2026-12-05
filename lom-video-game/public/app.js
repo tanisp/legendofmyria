@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v345';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v346';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v23.78';
 import { parseSeed } from './seed.js';
@@ -130,7 +130,7 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
-let settings = { scale:100, previewHelp:true, hoverPiles:true, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
+let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
   slowMode:false, motion:true, combatPilesRight:false, inPlayBeforeEnergy:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
@@ -6042,7 +6042,7 @@ function markSpotlightTier(path) {
 
 function showSpotlightHelp(help) {
   cardSpotlight.querySelectorAll('.hover-card-help,.spotlight-help-overflow').forEach(group=>group.remove());
-  if (mobileRewards.matches) return;
+  if (mobileRewards.matches||!settings.previewHelp) return;
   if (help) cardSpotlight.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
   cardSpotlight.style.setProperty('--hover-help-color',help?.color??'#405b78');
   cardSpotlight.toggleAttribute('data-reaver-theme',help?.color===heroColors.reaver);
