@@ -7,7 +7,7 @@ import { createEffects } from './effect-runtime.js?v=v387';
 import { createEnemyRules } from './enemy-rules.js?v=v409';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect } from './run-stats.js?v=v409';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect } from './run-stats.js?v=v411';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 

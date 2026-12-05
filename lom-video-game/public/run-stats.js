@@ -111,7 +111,8 @@ export function openFightStats(state,alternatives=[]) {
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
     cards:[], relics:[], enemies:{}, enemyInstances:{}, sources:[], damageDealt:0, overkillDamage:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
     tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
-    locationStats:{damageTaken:0,defeated:0,bySeat:{}}, biggestHit:null, actions:{}, actionTotals:{}
+    locationStats:{damageTaken:0,defeated:0,bySeat:{},...(location==='CRL3'?{damageToEnemies:0}:{})},
+    biggestHit:null, actions:{}, actionTotals:{}
   });
 }
 
@@ -322,6 +323,10 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
   if (enemy) {
     enemy.hpLost+=amount;
     if (Number.isInteger(source?.seat)) enemy.bySeat[source.seat]=(enemy.bySeat[source.seat]??0)+amount;
+  }
+  if (target.kind&&source?.type==='location'&&source.id===current.location&&current.locationStats) {
+    const stats=current.locationStats;
+    stats.damageToEnemies=(stats.damageToEnemies??0)+amount;
   }
   if (seat!==-1) {
     current.party[seat].damage+=amount;

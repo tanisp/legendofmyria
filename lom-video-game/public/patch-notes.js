@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v411', tags:['stats','ux'], notes:[
+    'Cards in Stats & History and Run Recap stay in place on hover and open in spotlight when clicked.',
+    'Vilkatrax shows separate damage totals and per-round rates for heroes and enemies.'
+  ]},
   {version:'Beta v410', tags:['stats','ux'], notes:[
     'Location art uses a 200-pixel height, and location entries show damage stats only for locations that can deal damage.'
   ]},

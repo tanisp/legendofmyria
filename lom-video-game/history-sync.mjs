@@ -45,7 +45,8 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
   fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType','tokenPeaks','appliedTokenPeaks'],counts) &&
   fields(value,['tokenDamage','tokenImpactByType','actionTotals'],namedTotals) && optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
   ['cardFlow','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking'].every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
-  optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)) &&
+  optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)&&
+    optional(place.damageToEnemies,amount=>number(amount)&&amount>=0)) &&
   (value.alternatives===undefined||list(value.alternatives,node=>object(node)&&
     fields(node,['encounter','location'],identifier)));
 const pick = value => object(value) && identifier(value.id) && optional(value.seat,number);

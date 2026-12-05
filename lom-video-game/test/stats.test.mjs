@@ -169,6 +169,30 @@ test('location recaps stack repeat visits and distinguish location damage and Cu
   assert.match(tendrils,/<dt>Damage<\/dt><dd>4<\/dd>.*<dt>Damage per round<\/dt><dd>2<\/dd>/);
 });
 
+test('Vilkatrax records damage to heroes and enemies separately with their own coverage',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'CRL3'},{allowDebug:true});
+  run.combat.enemies.forEach(enemy=>{enemy.intentions=[]; enemy.tokens={};});
+  run=dispatch(run,{type:'end',hero:0});
+  const skip=run.combat.prompt.choices.findIndex(choice=>choice[0]==='Skip');
+  run=dispatch(run,{type:'choose-effect',hero:0,option:skip});
+  const recap=summarizeRun(run,'offline','defeat');
+  assert.equal(validOfflineRecap(recap),true);
+  const [fight]=recap.detail.fights;
+  assert.equal(fight.locationStats.damageToEnemies,2);
+  assert.deepEqual(fight.sources,[{type:'location',id:'CRL3',seat:0,damage:1,kills:0}]);
+  const legacy={...fight,rounds:2,locationStats:{...fight.locationStats,damageToEnemies:undefined}};
+  const options={escape:String,preview:()=>''};
+  recap.detail.fights=[legacy];
+  assert.match(runDetail(recap,options),/<dt>Damage to enemies<\/dt><dd>—<\/dd>.*<dt>Damage to enemies per round<\/dt><dd>—<\/dd>/);
+  recap.detail.fights.push(fight);
+  for (const seat of [null,0]) {
+    const markup=runDetail(recap,options,seat);
+    assert.match(markup,/<dt>Damage to heroes<\/dt><dd>2<\/dd>.*<dt>Damage to heroes per round<\/dt><dd>0.5<\/dd>/);
+    assert.match(markup,/<dt>Damage to enemies<\/dt><dd>2<\/dd>.*<dt>Damage to enemies per round<\/dt><dd>1<\/dd>/);
+  }
+});
+
 test('run summary charts separate damage and account for defense tracking coverage',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});

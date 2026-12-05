@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, relics, virtueFace } from './content.js?v=v362';
 import { formatGameVersion } from './patch-notes.js?v=v362';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v409';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v411';
 import { enemyAttackToken, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v409';
 import { isRunDevice, runDevices } from './run-history.js?v=v362';
 import { actionSymbols } from './player-reference.js?v=v362';
@@ -84,6 +84,10 @@ function opponentStats(fights,seat=null) {
       const result=seat===null?fight.locationStats:fight.locationStats.bySeat?.[seat];
       place.defeatsTracked=true;
       place.defeated+=result?.defeated??0;
+      if (fight.locationStats.damageToEnemies!==undefined) {
+        place.damageToEnemies=(place.damageToEnemies??0)+fight.locationStats.damageToEnemies;
+        place.enemyDamageRounds=(place.enemyDamageRounds??0)+(fight.rounds??0);
+      }
     }
     for (const source of fight.sources??[]) {
       let tokensApplied=0;
@@ -288,9 +292,15 @@ function opponentEffectColumns(key,label,applies) {
 const enemyEffectColumns=[...opponentEffectColumns('tokensApplied','Tokens applied',id=>tokenEnemyGroups.has(id)),
   ...opponentEffectColumns('cursesGiven','Curses given',id=>curseEnemyGroups.has(id))];
 const locationDealsDamage=row=>row.id==='UWL3'||row.id==='CRL3'||row.directDamage>0;
+const isVilkatrax=row=>row.id==='CRL3';
+const otherDamagingLocation=row=>!isVilkatrax(row)&&locationDealsDamage(row);
 const locationColumns=[{...recorded('defeated','Destroyed'),get:row=>row.defeatsTracked&&locations[row.id]?.hp!==null?row.defeated:null},
-  {...field('directDamage','Damage'),visible:locationDealsDamage},
-  {...average('locationDamagePerRound','Damage per round','directDamage','locationRounds',value=>formatNumber(value,2)),visible:locationDealsDamage},
+  {...field('directDamage','Damage'),visible:otherDamagingLocation},
+  {...average('locationDamagePerRound','Damage per round','directDamage','locationRounds',value=>formatNumber(value,2)),visible:otherDamagingLocation},
+  {...field('directDamage','Damage to heroes'),visible:isVilkatrax},
+  {...average('heroDamagePerRound','Damage to heroes per round','directDamage','locationRounds',value=>formatNumber(value,2)),visible:isVilkatrax},
+  {key:'damageToEnemies',label:'Damage to enemies',get:row=>row.damageToEnemies,format:number,visible:isVilkatrax},
+  {...average('enemyDamagePerRound','Damage to enemies per round','damageToEnemies','enemyDamageRounds',value=>formatNumber(value,2)),visible:isVilkatrax},
   {...field('kills','Exhaustions'),visible:locationDealsDamage},
   ...opponentEffectColumns('cursesGiven','Curses given',locationGivesCurses)];
 const cardFlowColumns=[
