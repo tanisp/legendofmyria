@@ -799,7 +799,7 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
   action('play',{hero:0,key,target:combatTargets(run,0,describeCard({id:'defend'}),'defend')[0]});
   assert.equal(used(0,'defend').played,1);
   assert.deepEqual(used(0,'defend').playsByRank,{front:1});
-  assert.equal(used(0,'defend').tokensGenerated,1);
+  assert.deepEqual(used(0,'defend').tokensCreated,{tough:1});
   assert.equal(current().energyOutsideRed,0);
   assert.ok(current().cards.every(row=>row.drawnOutsideRed===undefined));
   run.combat.enemies.forEach(foe=>{foe.intentions=[];});
@@ -869,14 +869,21 @@ test('Ability Cards distinguish effects that draw and discard cards from RED and
   assert.equal(used('TC06').played,1);
   assert.equal(used('TC06').removedUnplayed,undefined);
   assert.equal(used('TC06').cardsDrawn,1);
+  assert.deepEqual(used('TC06').tokensCreated,{power:1});
   assert.equal(used('strike').removedUnplayed,1);
   assert.equal(used('dash').drawnOutsideRed,1);
   assert.equal(current().energyOutsideRed,1);
+  const dash=actor().hand.find(card=>card.id==='dash');
+  action('play',{hero:0,key:dash.key,target:null});
+  choose(([label])=>label.toLowerCase().includes('focus'));
+  assert.deepEqual(used('dash').tokensCreated,{move:1,focus:1});
+  assert.equal(used('dash').pushRanks,undefined);
 
   const options={button:label=>label,escape:String,preview:art=>art.name};
   const recap=summarizeRun(run,'offline','abandoned');
   assert.equal(validOfflineRecap(recap),true);
   const markup=runDetail(recap,options);
+  assert.match(markup,/<h3>Dash<\/h3>[\s\S]*?<dt>Tokens created<\/dt><dd>2<\/dd>/);
   assert.match(markup,/<dt>Cards drawn \(excluding RED\)<\/dt><dd>1<\/dd>/);
   assert.match(markup,/<dt>Energy refreshed or played \(excluding RED\)<\/dt><dd>1<\/dd>/);
 });

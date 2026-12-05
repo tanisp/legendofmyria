@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v429', tags:['stats','ux'], notes:[
+    'Ability Cards shows a Tokens created total and records which tokens each card created.'
+  ]},
   {version:'Beta v428', tags:['stats','ux'], notes:[
     'Ability Cards shows card art, run totals, and nonzero usage and effect stats beside each card.',
     'Run Aspects adds Control for draws outside RED, pushes, Move spent, and Energy refreshed or played outside RED.'

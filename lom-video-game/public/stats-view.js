@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v428';
+import { formatGameVersion } from './patch-notes.js?v=v429';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v428';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v429';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
 import { isRunDevice, runDevices } from './run-history.js?v=v423';
 import { actionSymbols } from './player-reference.js?v=v362';
@@ -517,7 +517,6 @@ function addCardImpact(row,use,fight) {
 }
 
 const abilityUsageFields=[
-  ['cardsDrawn','Cards drawn'],['pushRanks','Push ranks'],['tokensGenerated','Tokens generated'],
   ['activated','Times activated'],['energyRefreshed','Energy refreshed'],['cardsLost','Cards lost'],
   ['cardsDiscarded','Cards discarded'],['breakpointsMet','Breakpoints met'],['tokensSpent','Tokens spent'],
   ['tokensConsumed','Tokens consumed']
@@ -553,13 +552,16 @@ function runCardUsage(fights,options,seat=null) {
     const saved=total(rows,'hpSaved'), healed=total(rows,'healed');
     const mitigation=rows.map(use=>use.mitigationByType??{});
     const blocked=total(mitigation,'blocked'),avoided=total(mitigation,'avoided');
+    const tokensCreated=rows.reduce((sum,row)=>sum+(row.tokensGenerated??0)+
+      Object.values(row.tokensCreated??{}).reduce((count,value)=>count+value,0),0);
     const values=[
       ['Drawn',total(rows,'drawn')],['Played',total(rows,'played')],
       ['Unplayed',total(rows,'leftInHand')+total(rows,'removedUnplayed')],
       ['Damage dealt',dealt],...breakdown,['Unclassified damage',unclassified],
       ['Damage mitigated',saved+healed],['Damage blocked',blocked],['Damage avoided',avoided],
       ['HP healed',healed],['Unclassified damage prevented',saved-blocked-avoided],
-      ...abilityUsageFields.map(([key,label])=>[label,total(rows,key)])
+      ['Cards drawn',total(rows,'cardsDrawn')],['Push ranks',total(rows,'pushRanks')],
+      ['Tokens created',tokensCreated],...abilityUsageFields.map(([key,label])=>[label,total(rows,key)])
     ].filter(([,value])=>value>0).map(([label,value])=>[label,number(value)]);
     if (values.length) items.push({name:art.name,assets:[art],values,played:total(rows,'played')});
   }

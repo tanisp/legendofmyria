@@ -2,7 +2,7 @@ import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ran
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
-  recordIndirectTokenImpact, recordAbilityEffect, recordAbilityPlay, recordCardFlow, recordControl } from './run-stats.js?v=v428';
+  recordIndirectTokenImpact, recordAbilityEffect, recordAbilityPlay, recordCardFlow, recordControl } from './run-stats.js?v=v429';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);

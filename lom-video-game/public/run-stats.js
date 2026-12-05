@@ -266,7 +266,7 @@ export function recordToken(state,actor,id,amount,applied,source) {
         scope.heroTokenPeaks[id]=Math.max(scope.heroTokenPeaks[id]??0,heroStack);
       }
       recordActionValue(state,'Gain Token',amount,recipient);
-      recordAbilityEffect(state,source,'tokensGenerated',amount);
+      recordAbilityEffect(state,source,'tokensCreated',amount,id);
     }
   } else if (applied&&heroGenerated(source,true)) {
     addCount(current,'tokensApplied',id,amount);
@@ -274,7 +274,7 @@ export function recordToken(state,actor,id,amount,applied,source) {
     peak(current,'appliedTokenPeaks');
     peak(current.party[source?.seat],'appliedTokenPeaks');
     recordActionValue(state,'Apply Token',amount,source?.seat);
-    recordAbilityEffect(state,source,'tokensGenerated',amount);
+    recordAbilityEffect(state,source,'tokensCreated',amount,id);
   }
 }
 
