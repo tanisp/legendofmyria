@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v412', tags:['stats','ux'], notes:[
+    'Token stats group Positive, Negative, and Special tokens by shape. Each token has 100px art and shows the stats that apply to it.'
+  ]},
   {version:'Beta v411', tags:['stats','ux'], notes:[
     'Cards in Stats & History and Run Recap stay in place on hover and open in spotlight when clicked.',
     'Vilkatrax shows separate damage totals and per-round rates for heroes and enemies.'

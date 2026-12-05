@@ -193,6 +193,33 @@ test('Vilkatrax records damage to heroes and enemies separately with their own c
   }
 });
 
+test('token recaps group printed shapes and show only applicable effect stats',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','defeat');
+  const [fight]=recap.detail.fights;
+  Object.assign(fight,{rounds:4,tokenGains:{strength:2,block:1,keen:3,ward:1,move:1,weak:2,focus:2,mana:4},
+    tokensApplied:{weak:1,poison:2,mark:3},tokensConsumed:{focus:1},
+    tokenDamage:{keen:{dealt:3},poison:{dealt:4},weak:{preventedForHeroes:2},block:{preventedForHeroes:6}},
+    tokenImpactByType:{keen:{attackdealt:3},poison:{dotdealt:4}}});
+  fight.party[0].wardBlocks={curse:1,blind:2};
+  const markup=runDetail(recap,{escape:String,preview:()=>''});
+  const tokenMarkup=markup.split('id="recap-tokens"')[1].split('<h2>Virtues performed</h2>')[0];
+  const order=[...tokenMarkup.matchAll(/<h[345]>([^<]+)<\/h[345]>/g)].map(match=>match[1]);
+  assert.deepEqual(order,['Positive tokens','Circular','Strength','Block','Diamond','Keen','Ward','Hex','Move',
+    'Negative tokens','Circular','Weak','Diamond','Poison','Hex','Mark','Special tokens','Hex','Focus','Mana']);
+  const stats=name=>tokenMarkup.split(`<h5>${name}</h5>`)[1].split('</article>')[0];
+  assert.match(stats('Keen'),/<dt>Attack token damage dealt<\/dt><dd>3<\/dd>/);
+  assert.doesNotMatch(stats('Keen'),/Spent|DoT token damage|Applied to enemies/);
+  assert.match(stats('Poison'),/<dt>DoT token damage dealt<\/dt><dd>4<\/dd>/);
+  assert.doesNotMatch(stats('Poison'),/Attack token damage|Gained|Spent/);
+  assert.match(stats('Weak'),/<dt>Damage blocked for heroes<\/dt><dd>2<\/dd>/);
+  assert.match(stats('Weak'),/<dt>Applied to heroes<\/dt><dd>2<\/dd>/);
+  assert.match(stats('Ward'),/<dt>Effects blocked<\/dt><dd>3<\/dd>/);
+  assert.match(stats('Focus'),/<dt>Spent<\/dt><dd>1<\/dd>/);
+  assert.doesNotMatch(stats('Focus'),/damage|Applied/i);
+});
+
 test('run summary charts separate damage and account for defense tracking coverage',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
@@ -500,7 +527,7 @@ test('a multi-target hit records its total, target count, token bonus and Locati
     const markup=runDetail(recap,{button:label=>label,escape:String,preview:art=>art.name},seat);
     assert.match(markup,/2 enemies and 1 location hit · 18 total damage/);
     assert.match(markup,/Damage per round/);
-    assert.match(markup,/Peak after applying/);
+    assert.match(markup,/<dt>Attack token damage dealt<\/dt><dd>9<\/dd>/);
     assert.match(markup,/<h2>Locations<\/h2>/);
     assert.doesNotMatch(markup,/<h[24]>Enemy HP lost/);
   }
