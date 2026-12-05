@@ -1663,14 +1663,11 @@ html.no-motion .shared-cursor { transition:none; }
 @media (min-width:900px) and (pointer:fine) {
   .reward-draft-layout:has([data-reward-board="desktop"]):not(.run-dock-layout *) {
     grid-template-columns:minmax(0,1fr) minmax(0,4.7fr) minmax(0,1fr);
-    padding-block:1.65rem .5rem; overflow:hidden auto; overscroll-behavior:contain;
-    scrollbar-width:thin; scrollbar-gutter:stable both-edges;
+    padding-block-start:2.1rem;
   }
-  .reward-draft[data-reward-board="desktop"]:not(.run-dock-layout *) .reward-draft-frame {
-    width:min(100cqw,calc(100cqh * var(--reward-ratio) * 1.17),1740px);
-    margin-block:auto;
+  .reward-draft[data-reward-board="desktop"]:not(.run-dock-layout *) {
+    --reward-board-max:1740px;
   }
-  .reward-draft[data-reward-board="desktop"]:not(.run-dock-layout *) { align-items:flex-start; }
 }
 .reward-draft {
   --reward-ratio:calc(7 / 6); --reward-center:50%; --reward-drop-height:5.1%;
@@ -1705,7 +1702,7 @@ html.no-motion .shared-cursor { transition:none; }
 .reward-pair-exiting,.reward-return-card { position:fixed; z-index:51; pointer-events:none; }
 .reward-return-card { object-fit:contain; border-radius:var(--card-radius); transform-origin:top left; }
 .reward-draft-frame { position:relative; flex:none; container-type:inline-size; aspect-ratio:var(--reward-ratio);
-  width:min(100cqw,calc(100cqh * var(--reward-ratio)),1497px); }
+  width:min(100cqw,calc(100cqh * var(--reward-ratio)),var(--reward-board-max,1497px)); }
 .reward-draft-mat { position:absolute; inset:0; height:100%; aspect-ratio:auto; }
 @media (pointer:coarse) and (orientation:landscape) {
   .reward-draft[data-reward-board="mobile"] { align-items:flex-start; overflow-y:auto; overscroll-behavior:contain; }
