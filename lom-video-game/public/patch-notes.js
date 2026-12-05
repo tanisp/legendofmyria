@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v359', tags:['ux'], notes:[
+    'Hero tabs abbreviate Heroic, Legendary, and Corrupted as HC, LG, and CR and spell out Normal.'
+  ]},
   {version:'Beta v358', tags:['ux'], notes:[
     'Hero tabs use HRC, LEG, and COR when multiple difficulty modifiers are active.'
   ]},
