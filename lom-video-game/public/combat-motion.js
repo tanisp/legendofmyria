@@ -119,7 +119,11 @@ export function captureCombatAnchors(events) {
       : null;
     const precise = document.querySelector(`[data-motion-slot="${CSS.escape(id)}"]`);
     const candidates = selector ? [...document.querySelectorAll(selector)] : [];
-    if (pile&&!candidates.includes(pile)) candidates.push(pile);
+    if (pile&&zone==='played'&&playDestinations.has(id)) {
+      const index=candidates.indexOf(pile);
+      if (index>=0) candidates.splice(index,1);
+      candidates.unshift(pile);
+    } else if (pile&&!candidates.includes(pile)) candidates.push(pile);
     if (precise) candidates.unshift(precise);
     if (actor && zone!=='target' && zone!=='intention') candidates.push(actor);
     for (const element of candidates) {

@@ -1,11 +1,11 @@
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v475';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v475';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v475';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v482';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v482';
 import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v481';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v482';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v481';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v482';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -2984,7 +2984,6 @@ function battlefield() {
   const choosingOnlyResources=choosingResources&&resourceChoiceCount===battle.prompt.choices.length;
   const focusPlay=focusPlayActive()&&!choosingResources;
   const hideSpent=hideSpentActive()&&!choosingResources;
-  const mobilePlay=mobileRewards.matches&&!focusPlay;
   const boardOptions = boardEffectOptions(battle);
   if (presenting&&!readOnly) {
     const {pushes}=boardEffectOptions(state.combat);
@@ -3014,7 +3013,7 @@ function battlefield() {
   const active = actor.hand.find(entry => entry.key === selectedCard);
   const definition = active ? describeCard(active) : null;
   const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
-  const inPlay = resourceOrder(mobilePlay||resourceOptions.played.size?actor.played:abilitiesInPlay(actor),abilitySpent)
+  const inPlay = resourceOrder(resourceOptions.played.size?actor.played:abilitiesInPlay(actor),abilitySpent)
     .map(({entry,spent})=>({entry,spent,activatable:supportsActivation(entry.id)&&entry.ready&&!spent,
       condition:!spent&&cardConditionReady(state,handIndex,entry,true),
       triggerReady:entry.id==='SS01'&&!entry.done&&!actor.brilliance}));
@@ -3022,15 +3021,11 @@ function battlefield() {
     desktopResourceActions.matches&&(card.condition||card.triggerReady);
   const focusedPlay=focusPlay?inPlay.filter(primaryPlay):inPlay;
   if (focusPlay) inPlay.sort((a,b)=>Number(Boolean(primaryPlay(b)))-Number(Boolean(primaryPlay(a))));
-  if (mobilePlay) {
-    const priority=({entry})=>['Tactical','Enhancement'].includes(cards[entry.id]?.type)?0:1;
-    inPlay.sort((a,b)=>priority(a)-priority(b));
-  }
   const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
   const handSize=combatStripSize(handCards.length);
   const energySize=resourceStripSize(energy,hideSpent);
   const playSize=resourceStripSize(focusedPlay.length?focusedPlay:inPlay,hideSpent);
-  const balanceResources=mobilePlay&&!maxHand&&!choosingResources&&energy.length>0&&inPlay.length>0;
+  const balanceResources=mobileRewards.matches&&!focusPlay&&!maxHand&&!choosingResources&&energy.length>0&&inPlay.length>0;
   const allEnergySpent=energy.every(card=>card.spent);
   const energyShare=inPlay.length<2 ? 0.6 : allEnergySpent ? (inPlay.length===2?0.4:1/3) : 0.5;
   const resourceWeight=energySize.width+playSize.width;

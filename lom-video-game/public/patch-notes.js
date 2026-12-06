@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v482', tags:['ux','bugfix'], notes:[
+    'Mobile combat puts Aggressive and Tactical cards in the In-Play pile and keeps the divider between Energy and ongoing In-Play cards.'
+  ]},
   {version:'Beta v481', tags:['stats','bugfix'], notes:[
     'Older recaps restore more attack token damage credit when saved card sources and attack totals identify who contributed.'
   ]},

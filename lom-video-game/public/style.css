@@ -2399,8 +2399,9 @@ html.no-motion .shared-cursor { transition:none; }
   .energy-area { grid-area:energy; }
   .play-area { grid-area:play; }
   .energy-area,.play-area,.energy-area:has(.combat-choice) { min-width:0; }
-  .energy-area { border-left:0; padding-left:0; }
-  .energy-area .combat-strip-separator { display:none; }
+  .combat-cards:not([data-max-hand],[data-fit-layout="single"]) > .combat-resources .combat-strip-separator { display:none; }
+  .combat-cards:not([data-max-hand],[data-fit-layout="single"]) >
+    .combat-resources:not([hidden]) ~ .combat-resources .combat-strip-separator { display:block; }
   .battlefield .combat-cards .resource-cards { display:flex; container-type:size; }
   .battlefield .combat-cards .resource-stack,.battlefield .combat-cards .card-stack {
     width:clamp(60px,66cqh,110px); min-width:0;
