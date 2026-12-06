@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v437';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v438';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v423';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v437';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v438';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -3270,7 +3270,7 @@ const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selec
 function statsScreen(runs,selected) {
   return statsView({runs,filter:statsFilter,tab:historyTab,selected,
     recap,recapSeat,recapDeckSeat,recapRewardsSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
-    ...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,
+    ...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,abilityTypeCounts,
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css,count=1)=>count>1?cardStackPreview(art,count,true,{css,visible:Math.min(count,3)}):
@@ -3522,7 +3522,7 @@ async function exportStats() {
 function abilityTypeCounts(deck,selectedType=undefined) {
   const counts=new Map();
   for (const entry of deck) {
-    const type=describeCard(typeof entry==='string'?{id:entry}:entry).type;
+    const type=describeCard(typeof entry==='string'?{id:entry}:entry)?.type??'Other';
     counts.set(type,(counts.get(type)??0)+1);
   }
   const types=[...new Set([...Object.keys(abilityTypeHelp),...counts.keys()])];

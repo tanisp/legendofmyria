@@ -1109,7 +1109,9 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.doesNotMatch(types,/<dd>0<\/dd>|<h4>Enhancement<\/h4>/);
   assert.match(view,/role="tablist" aria-label="Final decks by hero"/);
   assert.match(view,/role="tabpanel"\s+aria-labelledby="recap-deck-tab-1" hidden/);
-  assert.match(view,/<h5>Aggressive · [1-9]/);
+  const finalDeck=view.split('id="recap-deck-panel-0"')[1].split('id="recap-deck-panel-1"')[0];
+  assert.equal([...finalDeck.matchAll(/class="stats-art-deck"/g)].length,2);
+  assert.doesNotMatch(finalDeck,/<h5>/);
   const campfire=view.split('id="recap-campfire"')[1];
   assert.match(campfire,/src="\/assets\/campfire"/);
   assert.match(campfire,/<dt>HP restored<\/dt><dd>7<\/dd>/);
@@ -1137,6 +1139,13 @@ test('Rewards shows drafted pairs and each change by hero, and overall Virtue st
   assert.match(rewards,/<h4>Opening Rewards<\/h4>.*Drafted pairs.*Bubble.*Alter.*Strike\s*<span aria-label="changed to">→<\/span>/s);
   assert.match(rewards,/<h6>Add<\/h6>/);
   assert.equal([...rewards.matchAll(/aria-label="changed to"/g)].length,1);
+  recap.detail.drafts.push({depth:1,encounter:'movingglacier',bonus:'Improve',status:'claimed',pairs:[],adds:[]});
+  recap.detail.virtues.push({name:'Improve',seat:0,draft:2,origin:'region',
+    before:{type:'card',id:'ADa1'},after:{type:'card',id:'ADa2'}});
+  const bonusRewards=runDetail(recap,options).split('id="recap-rewards"')[1].split('id="recap-map-path"')[0];
+  assert.match(bonusRewards,/<h5>Act II Region Bonus<\/h5>.*<h6>Improve<\/h6>.*aria-label="changed to"/s);
+  assert.equal([...bonusRewards.matchAll(/<h6>Improve<\/h6>/g)].length,2);
+  assert.doesNotMatch(bonusRewards,/<h5>Act I Region Bonus/);
   const path=view.split('id="recap-map-path"')[1].split('</section>')[0];
   assert.match(path,/<h3>Act II<\/h3>.*data-taken="true".*data-taken="false"/s);
   assert.doesNotMatch(path,/Act IV/);

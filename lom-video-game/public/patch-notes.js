@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v438', tags:['stats','visual'], notes:[
+    'The Control chart shows Move spent in gray and Energy refreshed or played in yellow.',
+    'The Tactical Card Types tile uses the left end of the Tactical banner.',
+    'Final decks show cards in deck order with type counts. Rewards shows Region Bonuses by act.'
+  ]},
   {version:'Beta v437', tags:['stats','ux'], notes:[
     'Run Recap has a sticky section navigator and a redesigned run header.',
     'Run history uses gold for victories and purple for defeats. Control has its own chart in Run Aspects.'

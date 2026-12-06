@@ -2129,6 +2129,9 @@ html.no-motion .shared-cursor { transition:none; }
   width:min(100%,var(--stats-art-width)); height:min(var(--stats-art-height),calc(100vw - 4rem)); min-height:0; padding:0;
 }
 .stats-screen .stats-asset.art-button img { height:100%; width:auto; max-width:100%; object-fit:contain; }
+#recap-card-types + .stats-gallery .stats-asset img[src$="/Trait_Tactical.png"] {
+  width:100%; height:22px; object-fit:cover; object-position:left center; border-radius:0;
+}
 .stats-screen :is(.stats-asset-enemy,.stats-asset-location).art-button { width:auto; max-width:100%; height:auto; }
 .stats-screen :is(.stats-asset-enemy,.stats-asset-location).art-button img { width:auto; height:auto; max-height:var(--stats-enemy-height); }
 .stats-screen .stats-asset-location.art-button img { max-height:var(--stats-location-height); }
@@ -2400,8 +2403,6 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-final-deck { --stats-card-height:150px; }
 .recap-hero-tab-panel { display:grid; gap:.65rem; }
 .recap-hero-tab-panel[hidden] { display:none; }
-.recap-final-deck section { display:grid; gap:.35rem; }
-.recap-final-deck h5 { margin:0; font-size:.9rem; }
 .recap-hero-tabs [aria-selected="true"] { border-color:var(--accent); background:var(--surface-dark); }
 .recap-reward-phase { --stats-card-height:150px; }
 .recap-reward-phase h5,.recap-reward-item h6 { margin:0 0 .3rem; font-size:.9rem; }

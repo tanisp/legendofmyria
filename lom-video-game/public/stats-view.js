@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v437';
+import { formatGameVersion } from './patch-notes.js?v=v438';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -558,7 +558,8 @@ function recapCardTypes(run,fights,options,seat=null) {
     const values=nonzeroCardStats(fields.map(([label,key])=>[label,row[key]]));
     if (!values.length) return [];
     const source=abilityTypeHelp[type]?.[2];
-    const image=type==='Energy'?'/assets/back/energy':type==='Curse'?'/assets/curse':source?.image??source;
+    const image=type==='Tactical'?'/art/reference/Trait_Tactical.png':
+      type==='Energy'?'/assets/back/energy':type==='Curse'?'/assets/curse':source?.image??source;
     return [{name:type,assets:image?[{name:type,image}]:[],values}];
   });
   return items.length?statsGallery(items,options,'action'):'<p>No card type stats recorded.</p>';
@@ -892,8 +893,8 @@ function runControl(fights,seat=null) {
   const entries=[
     ['Cards drawn (excluding RED)',drawn,'#72c8df'],
     ['Enemies pushed',pushes.length?total(pushes,'amount'):null,'#f4a459'],
-    ['Move spent',moves.length?total(moves,'amount'):null,'#79ce9c'],
-    ['Energy refreshed or played (excluding RED)',energy.length?total(energy,'amount'):null,'#c89be8']
+    ['Move spent',moves.length?total(moves,'amount'):null,'#898989'],
+    ['Energy refreshed or played (excluding RED)',energy.length?total(energy,'amount'):null,'#f2d65c']
   ];
   const known=entries.map(([,amount])=>amount).filter(Number.isFinite);
   return `<section class="recap-summary-chart recap-control"><h3>Control</h3>
@@ -1353,21 +1354,19 @@ function recapHeroTabs(tabs,group,label,selection,{escape,artImage},render) {
 }
 
 function finalDecks(party,options,seat=null) {
-  const {escape,preview,recapDeckSeat}=options;
+  const {preview,recapDeckSeat,abilityTypeCounts}=options;
   const decks=party.flatMap((hero,index)=>hero.deckIds&&(seat===null||seat===index)?[{hero,seat:index}]:[]);
   if (!decks.length) return '<p>Final decks unavailable.</p>';
-  const group=(label,art)=>art.length?`<section><h5>${escape(label)} · ${art.length}</h5>
-    <div class="stats-art-deck">${art.map(item=>item.image?preview?.(item,'stats-asset stats-asset-card')??'':'').join('')}</div></section>`:'';
+  const cardsInOrder=art=>`<div class="stats-art-deck">${art.map(item=>
+    item.image?preview?.(item,'stats-asset stats-asset-card')??'':'').join('')}</div>`;
   return recapHeroTabs(decks,'deck','Final decks by hero',recapDeckSeat,options,hero=>{
-    const abilities=hero.deckIds.map(id=>({type:cards[id]?.type??'Other',art:artFor('cards',id)}));
+    const abilities=hero.deckIds;
     const energy=hero.energyIds??[],heroic=hero.heroicIds??[];
     return `<article class="recap-deck recap-final-deck">
-      <h4>Ability Deck · ${abilities.length}</h4>
-      ${[...recapAbilityTypes,'Other'].map(type=>group(type,abilities.filter(card=>card.type===type).map(card=>card.art))).join('')}
-      <h4>Energy Deck · ${energy.length+heroic.length}</h4>
-      ${group('Basic Energy',energy.filter(id=>id==='basic').map(id=>energyArt(id)))}
-      ${group('Heroic Energy',heroic.map(source=>energyArt(source.id,source.upgraded)))}
-      ${group('Relics',energy.filter(id=>id!=='basic').map(id=>energyArt(id)))}</article>`;
+      <h4>Ability Deck <span class="sub">${abilities.length} cards</span> ${abilityTypeCounts?.(abilities)??''}</h4>
+      ${cardsInOrder(abilities.map(id=>artFor('cards',id)))}
+      <h4>Energy Deck <span class="sub">${energy.length+heroic.length} cards</span></h4>
+      ${cardsInOrder([...energy.map(id=>energyArt(id)),...heroic.map(source=>energyArt(source.id,source.upgraded))])}</article>`;
   });
 }
 
@@ -1380,6 +1379,10 @@ function rewardsRecap(run,options,seat=null) {
   const card=(art,kind='card')=>art?.image?preview?.(art,'stats-asset stats-asset-'+kind)??'':'';
   const face=ref=>card(cardRef(ref));
   const virtueIcon=name=>card(artFor('virtues',name),'token');
+  const virtueEdit=use=>`<div class="recap-reward-item"><h6>${escape(use.name)}</h6>
+    <div class="recap-reward-edit"${use.before&&use.after?' data-comparison="true"':''}>${virtueIcon(use.name)}${face(use.before)}
+      ${use.before&&use.after?'<span aria-label="changed to">→</span>':''}${face(use.after)}
+    </div></div>`;
   return recapHeroTabs(tabs,'rewards','Rewards by hero',recapRewardsSeat,options,(_,index)=>{
     const rewards=phases.map(({draft,index:draftIndex})=>{
       const pairs=draft.pairs.flat().filter(pair=>pair.seat===index);
@@ -1391,17 +1394,20 @@ function rewardsRecap(run,options,seat=null) {
         else edits.push({name:'Add',after:{type:'card',id:pick.id}});
       }
       const heading=draft.depth<0||!draft.encounter?'Opening Rewards':`Rewards after ${encounterName(draft.encounter,draft.depth)}`;
+      const regionEdits=edits.filter(use=>use.origin==='region');
+      const pairEdits=edits.filter(use=>use.origin!=='region');
+      const bonus=draft.bonus===undefined?encounters[draft.encounter]?.bonus:draft.bonus;
+      const bonuses=regionEdits.length?regionEdits:bonus?[{name:bonus}]:[];
+      const act=actNames[draft.depth];
       const passed=draft.pairs.flat().filter(pair=>pair.seat===null).length;
       return `<article class="recap-deck recap-reward-phase"><h4>${escape(heading)}</h4>
         ${pairs.length?`<div><h5>Drafted pairs</h5><div class="recap-reward-items">${pairs.map(pair=>`
           <div class="recap-reward-item recap-reward-pair">${card(artFor('cards',pair.id))}${virtueIcon(pair.virtue)}</div>`).join('')}</div>
           ${passed?`<small>${passed} pairs passed by the party</small>`:''}</div>`:''}
-        ${edits.length?`<div><h5>Virtues resolved</h5><div class="recap-reward-items">${edits.map(use=>`
-          <div class="recap-reward-item"><h6>${escape(use.name)}</h6>
-            <div class="recap-reward-edit"${use.before&&use.after?' data-comparison="true"':''}>${virtueIcon(use.name)}${face(use.before)}
-              ${use.before&&use.after?'<span aria-label="changed to">→</span>':''}${face(use.after)}
-            </div></div>`).join('')}</div></div>`:''}
-        ${!pairs.length&&!edits.length?'<p>No drafted pairs or resolved Virtues.</p>':''}
+        ${pairEdits.length?`<div><h5>Virtues resolved</h5><div class="recap-reward-items">${pairEdits.map(virtueEdit).join('')}</div></div>`:''}
+        ${bonuses.length?`<div><h5>${act?'Act '+act+' ':''}Region Bonus</h5>
+          <div class="recap-reward-items">${bonuses.map(virtueEdit).join('')}</div></div>`:''}
+        ${!pairs.length&&!edits.length&&!bonuses.length?'<p>No drafted pairs or resolved Virtues.</p>':''}
       </article>`;
     }).join('');
     const additions=deckChanges.filter(change=>change.seat===index);
