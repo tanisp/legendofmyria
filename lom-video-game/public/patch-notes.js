@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v432', tags:['stats','ux'], notes:[
+    'The Energy recap shows totals and averages for Energy spent and unused Energy at cleanup.'
+  ]},
   {version:'Beta v431', tags:['stats','ux'], notes:[
     'Energy in Run Recap shows generation totals, per-round and per-combat averages, and individual card stats for Basic Energy, Heroic Energy, and Relics.'
   ]},

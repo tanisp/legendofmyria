@@ -42,6 +42,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
   fields(value,['depth','durationMs','damageDealt'],number) &&
   list(value.party,hero=>deck(hero) && number(hero.startHp) && number(hero.damage) && number(hero.healed) &&
     fields(hero,['endHp','damageDealt','kills','healingGiven','overhealing'],number) &&
+    fields(hero,['unusedEnergy','energyCleanupRounds'],amount=>Number.isInteger(amount)&&amount>=0) &&
     fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks',
       'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints'],counts) &&
     fields(hero,['actionTotals','tokenImpactByType','heroTokenImpact','indirectTokenImpact'],namedTotals) &&

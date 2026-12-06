@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v431';
+import { createEffects } from './effect-runtime.js?v=v432';
 import { createEnemyRules } from './enemy-rules.js?v=v413';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource } from './run-stats.js?v=v431';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy } from './run-stats.js?v=v432';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -1599,7 +1599,10 @@ function completeHeroTurn(state) {
       if (lost&&hero.hp<=0&&finishDefeatIfNeeded(state)) return;
     }
   }
-  for (const [index] of state.party.entries()) cleanupHeroCards(state,index);
+  for (const [index,actor] of state.combat.heroes.entries()) {
+    recordUnusedEnergy(state,index,supply(actor));
+    cleanupHeroCards(state,index);
+  }
   if(state.combat.exhaustedHits||!finishIfNeeded(state))enemyTurn(state);
 }
 export function planEndTurn(state,seat,selected={}) {
@@ -1869,7 +1872,8 @@ function playCard(state,command,payment) {
     }
     useCardDiscounts(actor,cardDiscounts(actor,definition));
   }
-  effects.start(state,{hero:index,card:entry.id,key,target,x:definition.cost==='X'?cost:x,entry,cost,stagedPlay:true,brillianceCopy},
+  const energySpent=payment?payment.floating+payment.sources.length:actor.infiniteEnergy?0:cost;
+  effects.start(state,{hero:index,card:entry.id,key,target,x:definition.cost==='X'?cost:x,entry,cost,energySpent,stagedPlay:true,brillianceCopy},
     [['commit-play'],...definition.effects,['after-play'],['finish']]);
 }
 function commitPlay(state,context) {
@@ -1884,7 +1888,7 @@ function commitPlay(state,context) {
   if (context.stagedPlay) combatMotion(state,'play-focus',null,`hero:${index}`,[{key:entry.key}]);
   else combatMotion(state,'play-stage',`hand:${index}:${entry.key}`,`hero:${index}`,[art]);
   context.stagedPlay=true;
-  recordAbilityPlay(state,index,entry.id,cost);
+  recordAbilityPlay(state,index,entry.id,context.energySpent??cost);
   const message=`${heroes[state.party[index].id].name} played ${definition.name} · ${cost} Energy`;
   note(state,message+'.');
   visual(state,message,[abilityArt(entry.id)]);

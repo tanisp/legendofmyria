@@ -107,7 +107,7 @@ export function openFightStats(state,alternatives=[]) {
     cardFlow:true, abilityUsageTracking:true, energyTracking:true, energyOutsideRed:0, enemiesPushed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
     enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
-      healingGiven:0,overhealing:0,prevented:{},wardBlocks:{},attackChecks:{},
+      healingGiven:0,overhealing:0,unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackChecks:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
       heroTokenGains:{},heroTokenPeaks:{},heroTokenUses:{},heroTokenImpact:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
@@ -158,6 +158,13 @@ export function recordUse(state,type,id,seat,field,amount=1) {
 export function recordControl(state,field,amount=1) {
   const current=fight(state);
   if (current&&amount>0) current[field]=(current[field]??0)+amount;
+}
+
+export function recordUnusedEnergy(state,seat,amount) {
+  const member=fight(state)?.party[seat];
+  if (!member) return;
+  member.unusedEnergy=(member.unusedEnergy??0)+amount;
+  member.energyCleanupRounds=(member.energyCleanupRounds??0)+1;
 }
 
 export function energyCardSource(card,seat) {

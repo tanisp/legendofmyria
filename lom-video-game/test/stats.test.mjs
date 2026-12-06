@@ -981,3 +981,47 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   assert.match(energySection(null),/<dt>Total Energy generated<\/dt><dd>—<\/dd>/);
   assert.match(energySection(null),/<dt>Times activated<\/dt><dd>1<\/dd>/);
 });
+
+test('unused Energy counts remaining floating and ready Energy once per hero at cleanup',()=>{
+  let run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0},{id:'pathfinder',mentor:'shifter',rank:1}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const action=(type,values={})=>{run=dispatch(run,{type,...values});};
+  const setup=(seat,floating,ready)=>{
+    const actor=run.combat.heroes[seat];
+    actor.floating=floating;
+    actor.energy.forEach((source,index)=>{source.ready=index<ready;});
+    run.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+  };
+  setup(0,2,2);
+  setup(1,1,1);
+  const key=run.nextKey++;
+  run.combat.heroes[0].hand.push({id:'defend',key});
+  action('play',{hero:0,key,target:null});
+  action('end');
+  assert.equal(run.combat.round,2);
+  assert.deepEqual(run.stats.detail.fights[0].party.map(hero=>[hero.unusedEnergy,hero.energyCleanupRounds]),[[3,1],[2,1]]);
+  setup(0,0,0);
+  setup(1,0,0);
+  action('end');
+  assert.equal(run.combat.round,3);
+  assert.deepEqual(run.stats.detail.fights[0].party.map(hero=>[hero.unusedEnergy,hero.energyCleanupRounds]),[[3,2],[2,2]]);
+
+  const recap=summarizeRun(run,'offline','abandoned');
+  assert.equal(validOfflineRecap(recap),true);
+  const options={button:label=>label,escape:String,preview:art=>art.name};
+  const energy=seat=>runDetail(recap,options,seat).split('id="recap-energy"')[1].split('</section>')[0];
+  const summary=energy(null);
+  assert.match(summary,/<dt>Energy spent<\/dt><dd>1<\/dd>/);
+  assert.match(summary,/<dt>Energy spent per round<\/dt><dd>0.33<\/dd>/);
+  assert.match(summary,/<dt>Energy spent per combat<\/dt><dd>1<\/dd>/);
+  assert.match(summary,/<dt>Unused Energy<\/dt><dd>5<\/dd>/);
+  assert.match(summary,/<dt>Unused Energy per round<\/dt><dd>2.5<\/dd>/);
+  assert.match(summary,/<dt>Unused Energy per combat<\/dt><dd>5<\/dd>/);
+  assert.match(energy(1),/<dt>Energy spent<\/dt><dd>0<\/dd>/);
+  assert.match(energy(1),/<dt>Unused Energy<\/dt><dd>2<\/dd>/);
+  for (const member of recap.detail.fights[0].party) {
+    delete member.unusedEnergy;
+    delete member.energyCleanupRounds;
+  }
+  assert.match(energy(null),/<dt>Unused Energy<\/dt><dd>—<\/dd>/);
+});

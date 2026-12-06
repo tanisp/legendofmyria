@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v431';
+import { formatGameVersion } from './patch-notes.js?v=v432';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
-import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v431';
+import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows } from './run-stats.js?v=v432';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
 import { isRunDevice, runDevices } from './run-history.js?v=v423';
 import { actionSymbols } from './player-reference.js?v=v362';
@@ -594,10 +594,28 @@ function runEnergyUsage(fights,options,seat=null) {
   const rateFromEnergy=total(covered.flatMap(energyRows),'energyGenerated');
   const rateGenerated=rateFromEnergy+total(covered.flatMap(fight=>forSeat(fight.cards)),'energyGenerated');
   const rounds=total(covered,'rounds');
+  const spending=fights.flatMap(fight=>{
+    const cards=forSeat(fight.cards);
+    return fight.abilityUsageTracking||cards.some(card=>Number.isFinite(card.energy))?
+      [{amount:total(cards,'energy'),rounds:fight.rounds}]:[];
+  });
+  const unused=fights.flatMap(fight=>{
+    const members=fight.party.filter((_,index)=>seat===null||seat===index);
+    const tracked=members.filter(member=>Number.isFinite(member.unusedEnergy));
+    if (!tracked.length) return [];
+    return [{amount:total(tracked,'unusedEnergy'),rounds:Math.max(...tracked.map(member=>member.energyCleanupRounds??0))}];
+  });
+  const spentTotal=spending.length?total(spending,'amount'):null;
+  const unusedTotal=unused.length?total(unused,'amount'):null;
   const totals=recapMetrics([
     ['Total Energy generated',tracked?fromEnergy+fromAbilities:null],
+    ['Energy spent',spentTotal],['Unused Energy',unusedTotal],
     ['Energy from Energy cards',tracked?fromEnergy:null],['Energy from Ability Cards',tracked?fromAbilities:null],
-    ['Energy per round',perRound(rateGenerated,rounds),2],['Energy per combat',perRound(rateGenerated,covered.length),2]
+    ['Energy per round',perRound(rateGenerated,rounds),2],['Energy per combat',perRound(rateGenerated,covered.length),2],
+    ['Energy spent per round',perRound(spentTotal,total(spending,'rounds')),2],
+    ['Energy spent per combat',perRound(spentTotal,spending.length),2],
+    ['Unused Energy per round',perRound(unusedTotal,total(unused,'rounds')),2],
+    ['Unused Energy per combat',perRound(unusedTotal,unused.length),2]
   ]);
   const groups=new Map(), coveredGroups=new Map();
   for (const use of uses) {
