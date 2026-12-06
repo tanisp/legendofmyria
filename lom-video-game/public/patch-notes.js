@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v492', tags:['ux','visual'], notes:[
+    'Heroes’ battlefield tokens are larger and spaced closer together on mobile.'
+  ]},
   {version:'Beta v491', tags:['rules','tools'], notes:[
     'Solo and duo use the full nine-card Intention deck. Debug can switch the current run to six.',
     'Debug places Previous Phase and Next Phase side by side and adds Lose Run and Win Run.',

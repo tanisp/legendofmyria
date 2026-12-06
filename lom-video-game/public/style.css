@@ -3583,7 +3583,10 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   :is(.battlefield .board-hero .hero-mat .mat-tokens,#card-preview.hero-tray-preview > .mat-tokens,.hover-card-art.hero-tray-preview > .mat-tokens) {
     --fit-cols:var(--token-narrow-columns);
     --fit-rows:var(--token-narrow-rows);
-    inset:50% 4% auto; width:auto; height:62%; translate:0 -50%; gap:1px;
+    inset:50% -6% auto; width:auto; height:76%; translate:0 -50%;
+    grid-template-columns:repeat(var(--fit-cols),max-content);
+    grid-template-rows:repeat(var(--fit-rows),max-content);
+    gap:.5px; place-content:center;
   }
   .combat-board-cell .enemy-uses-tray .mat-tokens:has(> .chip:nth-child(4)) { top:19%; height:49%; }
   .combat-board-cell .enemy-uses-tray.enemy-large .mat-tokens:has(> .chip:nth-child(7)) { inset-inline:8% 12%; }
@@ -3600,6 +3603,12 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   }
   :is(.combat-board-cell .mat-tokens,#card-preview > .mat-tokens,.hover-card-art > .mat-tokens) > .chip img {
     width:var(--icon-size); height:var(--icon-size); max-width:none; margin:0; object-fit:contain;
+  }
+  :is(.battlefield .board-hero .hero-mat .mat-tokens,#card-preview.hero-tray-preview > .mat-tokens,.hover-card-art.hero-tray-preview > .mat-tokens) > .chip {
+    --icon-size:min(28px,
+      calc((100cqw / var(--fit-cols) - 1px) / (1 + var(--token-digits) * .54)),
+      calc((100cqh + .5px) / var(--fit-rows) - .5px));
+    gap:.5px; border:0; font-size:min(16px,calc(var(--icon-size) * .76));
   }
   :is(.combat-board-cell,#card-preview,.hover-card-art) .mat-tokens .token-name { display:none; }
 
