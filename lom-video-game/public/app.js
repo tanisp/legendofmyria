@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v473';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v474';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v473';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v474';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -134,13 +134,15 @@ const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$
 const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY1234567890'].find(key=>!used.has(key));
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,
-  mobileRewardsZoom,desktopRewardsZoom,...preferences} = savedSettings;
+  mobileRewardsZoom,desktopRewardsZoom,slowMode,motion,inPlayBeforeEnergy,slowPreviewSpent,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
 const desktopRewardsScales = [1,1.25,1.5];
-let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
-  slowMode:false, motion:true, combatPilesRight:false, inPlayBeforeEnergy:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
+let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:false, disableBattlefieldHover:false,
+  instantHoverSpent:slowPreviewSpent===false, fastMode:slowMode===false, reduceAnimations:motion===false,
+  energyBeforeInPlay:inPlayBeforeEnergy===false, combatPilesRight:false, hideSpent:false, focusPlay:focusHand===true,
+  maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
 if (!boardZoomScales.includes(settings.mobileBattlefieldZoom)) settings.mobileBattlefieldZoom=boardZoomScales[0];
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
@@ -551,7 +553,7 @@ function syncMenuBackdrop() {
     try { await incoming.decode(); } catch { return; }
     if (!backdrop.isConnected) return;
     backdrop.append(incoming);
-    if (settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       await incoming.animate([{opacity:0},{opacity:1}],{duration:5000}).finished.catch(()=>{});
     }
     current.remove();
@@ -560,7 +562,7 @@ function syncMenuBackdrop() {
 }
 
 async function playMenuOpening(ending=null) {
-  if (screen!=='menu'||!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (screen!=='menu'||settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const openingKey='myria-menu-opening-seen';
   try {
     if (!ending&&sessionStorage.getItem(openingKey)) return;
@@ -1273,7 +1275,7 @@ function actPhaseIntro(run) {
   return {phase:'rewards',act,title:`Act ${act}`,subtitle:'Rewards'};
 }
 function prepareRunResume() {
-  if (!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const {phase,combat,reward,node}=state;
   const party=state.party.map(({id})=>({name:heroes[id].name,image:gamePath(`/assets/hero/${id}`),color:heroColors[id]}));
   for (const portrait of party) new Image().src=portrait.image;
@@ -1822,7 +1824,7 @@ function presentEvents(previous, reset=false) {
   if (!activeCampfireUse?.interactive&&previous&&!previous.campfire&&state.campfire&&['map','rewards','formation'].includes(state.phase)) {
     pendingCampfireUse=state.party.map((hero,index)=>({before:previous.party[index].hp,after:hero.hp}));
   }
-  if (settings.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!settings.reduceAnimations && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const before=previous?.combat, after=state.combat;
     if (state.phase==='rewards'&&!spectating()) {
       const seat=displayedHero();
@@ -1984,7 +1986,7 @@ async function goToRewardSection(section,{focus}={}) {
   const list=root.querySelector('.reward-deck-list');
   const heading=list?.querySelector(`#rewards-${section}`);
   if (!heading) return;
-  const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion=!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const closing=list.querySelector('.reward-add-panel[data-closing]')?.getAnimations();
   if (closing?.length) await Promise.allSettled(closing.map(animation=>animation.finished));
   if (!heading.isConnected) return;
@@ -2222,7 +2224,7 @@ function closeMapPreview({animate=false}={}) {
   mapPreview=mapPreviewControl=null;
   if (!preview) return;
   if (!animate||control?.dataset.mapPreview!=='hex'||!control.isConnected||
-      !settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) {
     preview.remove();
     return;
   }
@@ -2410,7 +2412,7 @@ function openMapPreview(control,{travel=false,hover=false}={}) {
     const box=help.offsetHeight;
     help.style.top=(top+height+labelSpace+gap+box<=innerHeight-inset?height+labelSpace+gap:-box-gap)+'px';
   }
-  if (settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const x=center-left-width/2,y=anchor.top+anchor.height/2-top-height/2;
     animateMotion(art,[{transform:`translate(${x}px,${y}px) scale(${isCampfire?1:1/scale})`},{transform:isCampfire?art.style.transform:'none'}],
       {duration:160,easing:'ease-out'});
@@ -3135,7 +3137,7 @@ function battlefield() {
           </div>
         </div>
       </div>
-      <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} ${focusPlay?'data-focus-play':''} ${hideSpent&&!focusPlay?'data-pack-spent':''} ${settings.inPlayBeforeEnergy?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
+      <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} ${focusPlay?'data-focus-play':''} ${hideSpent&&!focusPlay?'data-pack-spent':''} ${!settings.energyBeforeInPlay?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
         <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${handCards.map(entry => {
           const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
           const item = entryArt(entry);
@@ -3170,7 +3172,7 @@ function battlefield() {
           return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${cardLabel}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
             ${curseNotice||(why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:'')}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div></div>
-        ${settings.inPlayBeforeEnergy?playStrip+energyStrip:energyStrip+playStrip}
+        ${settings.energyBeforeInPlay?energyStrip+playStrip:playStrip+energyStrip}
       </div></div>
     </section>
   </main>`;
@@ -3796,11 +3798,11 @@ function dialog() {
     ];
     body = `<label class="setting">${settingCopy('scale','Text size','Scales the game’s interface text.')}
         <select ${settingAttributes('scale')}><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
-      ${checkbox('slowMode','Slow Mode','Makes gameplay animations take 50% longer.')}
-      ${checkbox('motion','Interface motion','Enables gameplay animations and screen transitions.')}
-      ${checkbox('inPlayBeforeEnergy','In-Play before Energy','Puts In-Play cards in the middle and Energy on the right.')}
+      ${checkbox('fastMode','Fast Mode','Makes gameplay animations and transitions run faster.')}
+      ${checkbox('energyBeforeInPlay','Energy before In-Play','Puts Energy in the middle and In-Play cards on the right.')}
       ${checkbox('combatPilesRight','Pile buttons beside End Turn','Moves combat pile buttons beside End Turn.')}
       ${checkbox('autoActivateEnergy','Auto-Activate Energy',"Activates all energy cards that don't have an activate effect.")}
+      ${checkbox('reduceAnimations','Reduce Animations','Skips most gameplay animations and screen transitions.')}
       <section class="settings-previews" aria-labelledby="preview-settings-heading">
         <h3 id="preview-settings-heading">Previews</h3>
         <label class="setting hover-setting">${settingCopy('hoverGrowth','Hover Growth','Sets how large cards grow when hovered.')}
@@ -3813,7 +3815,7 @@ function dialog() {
         ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons. Turn off to open them on click.',true)}
         ${checkbox('cardEffectPreviews','Hover Card Effect Previews','Shows a card’s expected effects when you hover over it.',true)}
         ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces at their normal size on hover.',true)}
-        ${checkbox('slowPreviewSpent','Slow Hover Growth for Spent Cards',`Adds ${spentHoverDelay/1000} seconds to the hover delay for sideways cards.`,true)}
+        ${checkbox('instantHoverSpent','Instant Hover Growth for Spent Cards',`Removes the ${spentHoverDelay/1000}-second hover delay for spent cards.`,true)}
       </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
@@ -4131,7 +4133,7 @@ function render(options = {}) {
     resultTransition=null;
     root.inert=false;
   }
-  const motion=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const motion=!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
   if (activeRewardMotion) {
     if (motion&&screen==='run') {
       activeRewardMotion.renderAgain=true;
@@ -4168,7 +4170,7 @@ function render(options = {}) {
     coverOutgoingPhase();
     return;
   }
-  if (screen!=='run'||!settings.motion) stopRunCombatMotion();
+  if (screen!=='run'||settings.reduceAnimations) stopRunCombatMotion();
   closePartyPreview();
   if (activeDrag) endBoardDrag();
   keyboardReward=null;
@@ -4228,7 +4230,7 @@ function render(options = {}) {
   logDockScroll = root.querySelector('.log-dock-body')?.scrollTop ?? logDockScroll;
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
   const stripScroll = [...root.querySelectorAll('[data-combat-scroll]')].map(strip=>[strip.dataset.combatScroll,strip.scrollLeft]);
-  const animateResources = screen==='run'&&state.phase==='combat'&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animateResources = screen==='run'&&state.phase==='combat'&&!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const previousSpentLayout=(options.animateSpentLayout||options.animateMaxHandLayout)&&animateResources&&!combatLayoutHold&&!redStripHold
     ?holdCombatStrips(true,!options.animateMaxHandLayout,options.animateMaxHandLayout):null;
   if (!animateResources&&redStripHold) {
@@ -4291,9 +4293,9 @@ function render(options = {}) {
   const lastVal = focused?.dataset.val;
   const lastResource = focused?.closest('[data-resource-card]')?.dataset.resourceCard;
   document.documentElement.style.fontSize = settings.scale + '%';
-  document.documentElement.classList.toggle('no-motion', !settings.motion);
-  document.documentElement.classList.toggle('slow-mode', settings.slowMode);
-  setSlowMotion(settings.slowMode);
+  document.documentElement.classList.toggle('no-motion', settings.reduceAnimations);
+  document.documentElement.classList.toggle('slow-mode', !settings.fastMode);
+  setSlowMotion(!settings.fastMode);
   const heroId=screen==='run'?state.party[displayedHero()]?.id:screen==='setup'?setup[setupSeat]?.id:null;
   const backdrop=heroId?`/assets/hero/${heroId}`:'/art/zenith.jpg';
   root.style.setProperty('--scene', `url(${gamePath(backdrop)})`);
@@ -4965,7 +4967,7 @@ function showRewardDrop(control) {
 const rewardReturnDuration=180;
 function returnRewardPair(drag) {
   const {reward}=drag;
-  const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion=!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const carried=drag.lifted?.map(entry=>entry.node)??[...drag.ghost.querySelectorAll('img')];
   const poses=motion?carried.map(image=>({image:image.cloneNode(false),box:image.getBoundingClientRect()})):[];
   const key=reward.control.dataset.val;
@@ -5120,7 +5122,7 @@ function moveDraggedCard(drag,event) {
 }
 
 function settleDraggedCards(drag,validDrop,finish) {
-  if (!drag.lifted?.length||!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  if (!drag.lifted?.length||settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   const frames=drag.lifted.map(({node,placeholder})=>{
     const from=node.getBoundingClientRect(), home=placeholder.getBoundingClientRect();
     if (!from.width||!from.height||!home.width||!home.height) return null;
@@ -5351,7 +5353,7 @@ function syncForecastTriggers(view,triggers) {
     document.body.append(node);
     const scale=settings.hoverGrowth/100;
     face.style.scale=scale;
-    if (settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const filter=getComputedStyle(face).filter;
       animateMotion(face,[{scale:1,filter:source.classList.contains('card-glow-ready')?filter:'none'},
         {scale,filter}],{duration:140,easing:'ease-out'});
@@ -5397,7 +5399,7 @@ function showTrapPreview(marker) {
       fallback.innerHTML=outside.map(trap=>artImage(trap)).join('');
       document.body.append(fallback);
       trapPreview.fallback=fallback;
-      if (settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         animateMotion(fallback,[{scale:100/settings.hoverGrowth,opacity:0},{scale:1,opacity:1}],
           {duration:140,easing:'ease-out'});
       }
@@ -5710,7 +5712,7 @@ function shrinkCardHover() {
   if (!face) return;
   const lifted=liftedCards.get(face);
   let sourcePose=lifted?.pose;
-  if (!sourcePose||!settings.motion||matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  if (!sourcePose||settings.reduceAnimations||matchMedia('(prefers-reduced-motion:reduce)').matches) {
     releaseHoverCard(face);
     return;
   }
@@ -5966,7 +5968,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const heroTray=board&&control?.matches('.hero-mat');
   const help=showHelp?helpForCard(control,card.getAttribute('src'),enemy):null;
   const inset=8,gap=10;
-  const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion=!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const face=document.createElement('div');
   face.className='hover-card-face'+(motion&&animate?' hover-card-motion':'');
   if (help?.color) face.style.setProperty('--hover-help-color',help.color);
@@ -6136,7 +6138,7 @@ function hoverCardAt(target) {
   const board=Boolean(control?.closest('[data-tabletop="battle"], [data-tabletop="formation"]'));
   if (board&&(settings.disableBattlefieldHover||control.matches('[data-card-target] :is([data-act="target"],[data-act="effect"])'))) return;
   if (control?.classList.contains('resource-flipping')) return;
-  const delay=settings.slowPreviewSpent&&control?.matches('.resource-card.spent:not(:has(.resource-choice))')?spentHoverDelay:0;
+  const delay=!settings.instantHoverSpent&&control?.matches('.resource-card.spent:not(:has(.resource-choice))')?spentHoverDelay:0;
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
   if (!card||desktop&&!board&&!card.matches(cardImages)) return;
@@ -6494,7 +6496,7 @@ function showCardPreview(control,path,{browsing=false}={}) {
   const box=source?.getBoundingClientRect();
   const aspect=enemy&&box?.height&&box.width?box.width/box.height:
     source?.naturalHeight?source.naturalWidth/source.naturalHeight:0;
-  const motion=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const motion=!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
   const subject=enemy??(control.matches('.hero-mat,.board-location > button')?control:source);
   const angle=Number.parseFloat(source?getComputedStyle(source).rotate:0)||0;
   const home={box,angle};
@@ -7037,7 +7039,7 @@ function apply(command) {
     const entry=state.combat.heroes[command.hero].hand.find(card=>card.key===command.key);
     if (!entry||queuedLocalPlays().some(play=>play.command.key===command.key)) return;
     const slot=`hand:${command.hero}:${command.key}`;
-    const queuedFrom=settings.motion&&!matchMedia('(prefers-reduced-motion:reduce)').matches
+    const queuedFrom=!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion:reduce)').matches
       ?(committedCardPose?.slot===slot?committedCardPose.box:
         root.querySelector(`[data-motion-slot="${slot}"] img`)?.getBoundingClientRect()):null;
     localQueuedPlays.push({command,item:{...entryArt(entry),id:entry.id},fight:combatIdentity(),queuedFrom});
@@ -7341,7 +7343,7 @@ root.addEventListener('click', event => {
     }
     if (act==='menu-expand') {
       const previous=control.getBoundingClientRect();
-      const motion=settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const motion=!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
       const opening=menuSection!==val, fadeDuration=220;
       document.querySelector('.menu-button-overlay')?.remove();
       if (motion&&opening) fadeMenuButtonsOut(control,fadeDuration);
@@ -7567,7 +7569,7 @@ root.addEventListener('click', event => {
     if (act==='map-campfire') {
       if (activeCampfireUse||control.getAttribute('aria-disabled')==='true') return;
       return startCampfireUse(state.party.map(({hp})=>({before:hp,after:hp})),{
-        origin:control,reduced:!settings.motion||matchMedia('(prefers-reduced-motion: reduce)').matches,
+        origin:control,reduced:settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches,
         restAvailable:()=>campfireNeedsHealing(state),
         onRest:async()=>{
           const party=state.party;
@@ -7940,7 +7942,7 @@ root.addEventListener('pointermove',event=>{
       if (!drag.arrow) drag.ghost.style.width=Math.min(sourceImage.getBoundingClientRect().width*(reward?2:1),140)+'px';
       root.append(drag.ghost);
     }
-    if (drag.hero===null&&!drag.targeted&&settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (drag.hero===null&&!drag.targeted&&!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       drag.glide={x:drag.x,y:drag.y};
     }
     root.setPointerCapture(event.pointerId);

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v474', tags:['ux','accessibility'], notes:[
+    'Settings checkboxes start unchecked, with updated labels and descriptions for animation speed, card order, and spent card hover.'
+  ]},
   {version:'Beta v473', tags:['visual','bugfix'], notes:[
     'Nerves of Steel appears on the played-card stack when you choose to play it instead of losing it.'
   ]},
