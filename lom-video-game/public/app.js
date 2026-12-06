@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v450';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v451';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, summarizeRun } from './run-history.js?v=v450';
 import { parseSeed } from './seed.js';
@@ -13,10 +13,10 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v450';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v451';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
-import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
+import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v434';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
@@ -136,11 +136,13 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
-const battlefieldScales = [1,1.5,2];
+const boardZoomScales = [1,1.5,2];
 let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
   slowMode:false, motion:true, combatPilesRight:false, inPlayBeforeEnergy:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
-if (!battlefieldScales.includes(settings.mobileBattlefieldZoom)) settings.mobileBattlefieldZoom=battlefieldScales[0];
+for (const key of ['mobileBattlefieldZoom','mobileRewardsZoom','desktopRewardsZoom']) {
+  if (!boardZoomScales.includes(settings[key])) settings[key]=boardZoomScales[0];
+}
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
 // F was the default for playing the focused card before the combat view toggle was added.
@@ -161,9 +163,9 @@ const hideSpentActive=()=>settings.hideSpent&&!settings.maxHandSize;
 const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
 let logDockPinned=false, logDockOpen=false, logDockScroll=0;
 const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
-let desktopBattlefieldZoom = battlefieldScales[0];
-let mobileRewardsZoom = battlefieldScales[0];
+let desktopBattlefieldZoom = boardZoomScales[0];
 const battlefieldZoom = () => mobileRewards.matches?settings.mobileBattlefieldZoom:desktopBattlefieldZoom;
+const rewardsZoomSetting = () => mobileRewards.matches?'mobileRewardsZoom':'desktopRewardsZoom';
 let rebindingKey = null;
 let screen = 'menu';
 let setup = [];
@@ -1520,7 +1522,7 @@ function rewardsBoard(draft) {
     const label=`${r===0?'Top':'Bottom'} pair ${c+1}, ${definition.name} and ${pair.virtue}${ownerName?', selected by '+ownerName:''}`;
     const ownership=owner>=0?`;--owner-color:${heroColors[state.party[owner].id]};--owner-name-length:${ownerName.length}`:'';
     const local=owner>=0&&owner===activeHero;
-    return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''} ${local?'pair-local':''} ${rewardReturns.has(`${r},${c}`)?'pair-returning':''}" style="${point(rewardPair(r,c,board))}${ownership}"
+    return `<button class="board-piece board-reward pair-${r} ${owner>=0?'pair-claimed':''} ${local?'pair-local':''} ${rewardReturns.has(`${r},${c}`)?'pair-returning':''}" style="${point(rewardPair(r,c))}${ownership}"
       type="button" data-act="reward-pair" data-val="${r},${c}" ${ownerId?`data-reward-owner="${ownerId}"`:''} ${spectating()?'':'data-drag-reward'}
       data-ping="reward:${r},${c}" data-ping-name="${escape(definition.name+' · '+pair.virtue)}"
       aria-label="${escape(label)}" aria-keyshortcuts="I Space" aria-pressed="${owner===displayedHero()}">
@@ -1529,15 +1531,15 @@ function rewardsBoard(draft) {
       ${ownerName?`<span class="pair-owner" aria-hidden="true">${escape(ownerName)}</span>`:''}
     </button>`;
   })).join('');
-  const zoom=board==='mobile'?mobileRewardsZoom:1;
+  const zoom=settings[rewardsZoomSetting()];
   return `<div class="reward-draft" data-reward-board="${board}" ${zoom>1?'data-reward-zoomed':''}
     style="--reward-zoom:${zoom}" id="rewards-tabletop" role="region" aria-label="Rewards board with six top and six bottom pairs">
-    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-${board}.webp${board==='desktop'?'?v=v376':''})">${pieces}</div>
+    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-desktop.webp?v=v376)">${pieces}</div>
       ${board==='desktop'?`<div class="reward-side-target reward-side-target-left" aria-hidden="true" hidden></div>
         <div class="reward-side-target reward-side-target-right" aria-hidden="true" hidden></div>`:''}
       <p class="reward-draft-instruction" ${hintDismissed?'data-hint-dismissed':''}
         data-drop-label="Drag ${pairs} to the middle." style="--reward-hint-offset:${-hintAge}ms">${zoom>1?
-        'Swipe to pan. Hold a pair to drag it.':`Drag ${pairs} to the middle.`}</p>
+        'Pan from the open board. Drag pairs to the middle.':`Drag ${pairs} to the middle.`}</p>
       <button type="button" class="reward-drop${returning?' reward-drop-confirmed':''}" data-act="drop-reward"
         ${returning?'disabled':'hidden'}>${returning?.label??''}</button></div>
   </div>`;
@@ -2051,6 +2053,7 @@ function rewardAddCards(draft) {
 
 function rewardScreen() {
   const draft=state.reward;
+  const zoom=settings[rewardsZoomSetting()];
   const advance=draft.locked?'continue':'claim';
   const canAdvance=completedRewardAction(state)===advance;
   const advanceButton=!spectating()&&(state.party.length===1||draft.manualAdvance)
@@ -2062,9 +2065,9 @@ function rewardScreen() {
   if (!draft.locked) return `<main class="shell rewards">
     <div class="reward-draft-layout">${rewardsBoard(draft)}</div>
     <div class="phase-footer">
-      <div class="reward-progress">${mobileRewards.matches?button(`${toolbarIcon('zoom')}<small aria-hidden="true">${mobileRewardsZoom}×</small>`,'rewards-zoom',{
-        css:'rewards-zoom',controls:'rewards-tabletop',label:`Rewards board zoom, ${mobileRewardsZoom} times. Activate to cycle.`
-      }):''}${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
+      <div class="reward-progress">${button(`${toolbarIcon('zoom')}<small aria-hidden="true">${zoom}×</small>`,'rewards-zoom',{
+        css:'rewards-zoom',controls:'rewards-tabletop',label:`Rewards board zoom, ${zoom} times. Activate to cycle.`
+      })}${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
       ${advanceButton}
     </div>
   </main>`;
@@ -5085,6 +5088,7 @@ function endBoardDrag() {
   activeDrag = null;
   if (!drag) return;
   if (drag.glide?.frame) cancelAnimationFrame(drag.glide.frame);
+  if (drag.rewardScrollFrame) cancelAnimationFrame(drag.rewardScrollFrame);
   if (!drag.ghost) {
     if (drag.sourceHover&&cardHoverPreview===drag.sourceHover&&!targetingHover()&&hoverPointer&&
         !inCardHoverArea(document.elementFromPoint(...hoverPointer))) shrinkCardHover();
@@ -5123,6 +5127,30 @@ function dropDestination(drag,event) {
   const hit = document.elementFromPoint(event.clientX,event.clientY);
   if (drag.untargeted) return hit?.closest('[data-card-play-zone]');
   return hit?.closest('.board-drop-legal');
+}
+
+function updateDropHighlight(drag,pointer) {
+  const target=dropDestination(drag,pointer);
+  if (target===drag.hover) return;
+  drag.hover?.classList.remove('board-drop-hover');
+  drag.hover=target;
+  target?.classList.add('board-drop-hover');
+}
+
+function scrollRewardDrag(drag) {
+  drag.rewardScrollFrame=0;
+  const board=drag.rewardViewport;
+  if (activeDrag!==drag||drag.settling||!board.isConnected) return;
+  const {left,right,top,bottom}=board.getBoundingClientRect();
+  const {clientX,clientY}=drag.rewardPointer;
+  if (clientX<left||clientX>right||clientY<top||clientY>bottom) return;
+  const edge=36;
+  const speed=(point,low,high)=>Math.max(0,point-high+edge)/3-Math.max(0,low+edge-point)/3;
+  const leftBefore=board.scrollLeft, topBefore=board.scrollTop;
+  board.scrollBy(speed(clientX,left,right),speed(clientY,top,bottom));
+  if (board.scrollLeft===leftBefore&&board.scrollTop===topBefore) return;
+  updateDropHighlight(drag,drag.rewardPointer);
+  drag.rewardScrollFrame=requestAnimationFrame(()=>scrollRewardDrag(drag));
 }
 
 function updateTargetArrow(drag,event) {
@@ -7192,7 +7220,7 @@ root.addEventListener('click', event => {
     if (act==='battlefield-zoom') {
       const table=root.querySelector('#combat-tabletop');
       const center=(table.scrollLeft+table.clientWidth/2)/table.scrollWidth;
-      const zoom=battlefieldScales[(battlefieldScales.indexOf(battlefieldZoom())+1)%battlefieldScales.length];
+      const zoom=boardZoomScales[(boardZoomScales.indexOf(battlefieldZoom())+1)%boardZoomScales.length];
       if (mobileRewards.matches) {
         settings.mobileBattlefieldZoom=zoom;
         persistSettings();
@@ -7212,19 +7240,22 @@ root.addEventListener('click', event => {
       const frame=table.querySelector('.reward-draft-frame');
       const centerX=(table.scrollLeft+table.clientWidth/2-frame.offsetLeft)/frame.offsetWidth;
       const centerY=(table.scrollTop+table.clientHeight/2-frame.offsetTop)/frame.offsetHeight;
-      mobileRewardsZoom=battlefieldScales[(battlefieldScales.indexOf(mobileRewardsZoom)+1)%battlefieldScales.length];
-      table.toggleAttribute('data-reward-zoomed',mobileRewardsZoom>1);
-      table.style.setProperty('--reward-zoom',mobileRewardsZoom);
+      const setting=rewardsZoomSetting();
+      const zoom=boardZoomScales[(boardZoomScales.indexOf(settings[setting])+1)%boardZoomScales.length];
+      settings[setting]=zoom;
+      persistSettings();
+      table.toggleAttribute('data-reward-zoomed',zoom>1);
+      table.style.setProperty('--reward-zoom',zoom);
       table.scrollTo(frame.offsetLeft+centerX*frame.offsetWidth-table.clientWidth/2,
         frame.offsetTop+centerY*frame.offsetHeight-table.clientHeight/2);
       const hint=table.querySelector('.reward-draft-instruction');
-      hint.textContent=mobileRewardsZoom>1?'Swipe to pan. Hold a pair to drag it.':hint.dataset.dropLabel;
+      hint.textContent=zoom>1?'Pan from the open board. Drag pairs to the middle.':hint.dataset.dropLabel;
       hint.removeAttribute('data-hint-dismissed');
       hint.style.setProperty('--reward-hint-offset','0ms');
       const hintMotion=hint.getAnimations()[0];
       if (hintMotion) hintMotion.currentTime=0;
-      control.querySelector('small').textContent=`${mobileRewardsZoom}×`;
-      control.setAttribute('aria-label',`Rewards board zoom, ${mobileRewardsZoom} times. Activate to cycle.`);
+      control.querySelector('small').textContent=`${zoom}×`;
+      control.setAttribute('aria-label',`Rewards board zoom, ${zoom} times. Activate to cycle.`);
       return;
     }
     if (control.hasAttribute('data-preview-pile')) return openPartyPreview(control,true,event.detail===0);
@@ -7754,8 +7785,15 @@ for (const eventName of ['selectstart','dragstart']) root.addEventListener(event
 root.addEventListener('pointerdown',event=>{
   suppressDragClick = false;
   backdropPress = outsideDialog(event,event.target) ? event.target : null;
-  if (activeDrag || keyboardReward || pingMode || panel || spectating() || cardSpotlightOpen() || event.button!==0 || !event.isPrimary ||
+  if (activeDrag || keyboardReward || pingMode || panel || cardSpotlightOpen() || event.button!==0 || !event.isPrimary ||
       event.target.closest('.bottom-zone')) return;
+  const rewardViewport=event.target.closest('.reward-draft[data-reward-zoomed]');
+  if (rewardViewport&&!event.target.closest('button')) {
+    activeDrag={rewardViewport,panOrigin:[rewardViewport.scrollLeft,rewardViewport.scrollTop],
+      pointer:event.pointerId,x:event.clientX,y:event.clientY};
+    return;
+  }
+  if (spectating()) return;
   const hoverAction=event.target.closest('[data-hover-activate]')&&liftedCards.get(cardHoverPreview)?.clickControl;
   const control=(hoveredClickTarget(event.target)??hoverAction??event.target).closest(`${draggableCards},[data-drag-hero]`);
   if (!control) return;
@@ -7772,24 +7810,21 @@ root.addEventListener('pointerdown',event=>{
   const targeted=Boolean(card&&!card.untargeted);
   const sourceHover=targeted&&liftedCards.get(cardHoverPreview)?.clickControl===control?cardHoverPreview:null;
   const cards=!targeted&&hero===null&&(event.pointerType==='mouse'||virtueCard)?captureDragCards(control):null;
-  const rewardViewport=pair&&event.pointerType==='touch'?control.closest('.reward-draft[data-reward-zoomed]'):null;
   activeDrag = {card,hero,activation,pair,handChoice,virtueCard,control,cards,targeted,sourceHover,
-    rewardViewport,pressedAt:event.timeStamp,pointer:event.pointerId,x:event.clientX,y:event.clientY};
+    rewardViewport:pair?rewardViewport:null,pointer:event.pointerId,x:event.clientX,y:event.clientY};
 });
 root.addEventListener('pointermove',event=>{
   const drag = activeDrag;
   if (!drag || drag.pointer!==event.pointerId||drag.settling) return;
-  if (!drag.ghost&&drag.rewardViewport) {
-    if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8&&!drag.pan) return;
-    if (!drag.pan&&event.timeStamp-drag.pressedAt<250) {
-      drag.pan={left:drag.rewardViewport.scrollLeft,top:drag.rewardViewport.scrollTop};
+  if (drag.panOrigin) {
+    if (!drag.panning) {
+      if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8) return;
+      drag.panning=true;
       root.setPointerCapture(event.pointerId);
     }
-    if (drag.pan) {
-      drag.rewardViewport.scrollTo(drag.pan.left+drag.x-event.clientX,drag.pan.top+drag.y-event.clientY);
-      event.preventDefault();
-      return;
-    }
+    drag.rewardViewport.scrollTo(drag.panOrigin[0]+drag.x-event.clientX,drag.panOrigin[1]+drag.y-event.clientY);
+    event.preventDefault();
+    return;
   }
   if (!drag.ghost) {
     if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8) return;
@@ -7850,9 +7885,11 @@ root.addEventListener('pointermove',event=>{
     for (const tile of drag.destinations) tile.classList.add('board-drop-legal');
   }
   const previous=drag.hover;
-  drag.hover?.classList.remove('board-drop-hover');
-  drag.hover = dropDestination(drag,event);
-  drag.hover?.classList.add('board-drop-hover');
+  updateDropHighlight(drag,event);
+  if (drag.rewardViewport) {
+    drag.rewardPointer={clientX:event.clientX,clientY:event.clientY};
+    if (!drag.rewardScrollFrame) scrollRewardDrag(drag);
+  }
   if (drag.liftedLayer||!drag.arrow) moveDraggedCard(drag,event);
   if (drag.arrow) {
     updateTargetArrow(drag,event);
@@ -7878,10 +7915,7 @@ root.addEventListener('pointermove',event=>{
 root.addEventListener('pointerup',event=>{
   const drag = activeDrag;
   if (!drag||drag.pointer!==event.pointerId||drag.settling) return;
-  if (!drag.ghost) {
-    if (drag.pan) suppressDragClick=true;
-    return endBoardDrag();
-  }
+  if (!drag.ghost) return endBoardDrag();
   if (drag.targeted&&event.pointerType==='mouse') hoverResumePoint=[event.clientX,event.clientY];
   const tile=dropDestination(drag,event);
   suppressDragClick=true;

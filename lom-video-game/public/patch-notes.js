@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v451', tags:['ux'], notes:[
+    'Mobile and desktop use the same Rewards board, with separate saved zoom settings. Drag pairs directly at any zoom and scroll by dragging near an edge.'
+  ]},
   {version:'Beta v450', tags:['visual','ux'], notes:[
     'Ghostly Tendrils animates damage and Curse transfers together when it hits multiple heroes.',
     'The mobile Rewards board can zoom to 1.5× or 2× and pan by touch.'
