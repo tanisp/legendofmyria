@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v467', tags:['stats'], notes:[
+    'Total Energy adds Energy spent to floating Energy and ready Energy cards remaining at round cleanup.'
+  ]},
   {version:'Beta v466', tags:['stats','visual'], notes:[
     'Run Recap Highlights use the same card and token sizes as the Ability Cards and Tokens sections.'
   ]},

@@ -1110,20 +1110,16 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   const energySection=seat=>runDetail(recap,options,seat).split('id="recap-energy"')[1].split('</section>')[0];
   for (const seat of [null,0]) {
     const section=energySection(seat);
-    assert.match(section,/<dt>Total Energy generated<\/dt><dd>4<\/dd>/);
-    assert.doesNotMatch(section,/Energy from Energy cards|Energy from Ability Cards|Put in play/);
-    assert.match(section,/<dt>Energy per round<\/dt><dd>2<\/dd>/);
-    assert.match(section,/<dt>Energy per combat<\/dt><dd>4<\/dd>/);
+    assert.doesNotMatch(section,/Total Energy generated|Energy from Energy cards|Energy from Ability Cards|Put in play/);
     assert.match(section,/<h3>Basic Energy<\/h3>/);
     assert.match(section,/<h3>Reaver Heroic Energy<\/h3>/);
+    assert.match(section,/<dt>Energy generated<\/dt><dd>1<\/dd>/);
     assert.match(section,/<dt>Cards drawn<\/dt><dd>1<\/dd>/);
   }
-  assert.match(energySection(1),/<dt>Total Energy generated<\/dt><dd>0<\/dd>/);
   assert.doesNotMatch(energySection(1),/Reaver Heroic Energy/);
   delete fight.energyTracking;
   delete fight.basicEnergyUses;
   for (const row of [...fight.relics,...fight.heroicUses]) delete row.energyGenerated;
-  assert.match(energySection(null),/<dt>Total Energy generated<\/dt><dd>—<\/dd>/);
   assert.match(energySection(null),/<dt>Times activated<\/dt><dd>1<\/dd>/);
 });
 
@@ -1156,6 +1152,9 @@ test('unused Energy counts remaining floating and ready Energy once per hero at 
   const options={button:label=>label,escape:String,preview:art=>art.name};
   const energy=seat=>runDetail(recap,options,seat).split('id="recap-energy"')[1].split('</section>')[0];
   const summary=energy(null);
+  assert.match(summary,/<dt>Total Energy<\/dt><dd>6<\/dd>/);
+  assert.match(summary,/<dt>Energy per round<\/dt><dd>2<\/dd>/);
+  assert.match(summary,/<dt>Energy per combat<\/dt><dd>6<\/dd>/);
   assert.match(summary,/<dt>Energy spent<\/dt><dd>1<\/dd>/);
   assert.match(summary,/<dt>Energy spent per round<\/dt><dd>0.33<\/dd>/);
   assert.match(summary,/<dt>Energy spent per combat<\/dt><dd>1<\/dd>/);
@@ -1164,6 +1163,10 @@ test('unused Energy counts remaining floating and ready Energy once per hero at 
   assert.match(summary,/<dt>Unused Energy per combat<\/dt><dd>5<\/dd>/);
   assert.match(energy(1),/<dt>Energy spent<\/dt><dd>0<\/dd>/);
   assert.match(energy(1),/<dt>Unused Energy<\/dt><dd>2<\/dd>/);
+  assert.match(energy(1),/<dt>Total Energy<\/dt><dd>2<\/dd>/);
+  delete recap.detail.fights[0].party[0].unusedEnergy;
+  assert.match(energy(null),/<dt>Total Energy<\/dt><dd>—<\/dd>/);
+  assert.match(energy(1),/<dt>Total Energy<\/dt><dd>2<\/dd>/);
   for (const member of recap.detail.fights[0].party) {
     delete member.unusedEnergy;
     delete member.energyCleanupRounds;
@@ -1369,7 +1372,9 @@ test('Run Aspects shows inline per-round averages for the party and each hero',(
   const recap=summarizeRun(run,'offline','abandoned');
   const fight=recap.detail.fights[0];
   fight.rounds=4;
-  fight.cards=[{id:'strike',seat:0,played:3,energyGenerated:1},{id:'mend',seat:1,played:2}];
+  fight.cards=[{id:'strike',seat:0,played:3,energy:3,energyGenerated:1},{id:'mend',seat:1,played:2,energy:2}];
+  fight.party[0].unusedEnergy=4;
+  fight.party[1].unusedEnergy=3;
   fight.actionTotals['Play Energy']={count:1,value:4};
   fight.party[0].actionTotals['Play Energy']={count:1,value:2};
   fight.heroTokenGains={block:4};
@@ -1381,10 +1386,10 @@ test('Run Aspects shows inline per-round averages for the party and each hero',(
   const summary=seat=>runDetail(recap,options,seat).split('>Combats</h2>')[0];
   assert.match(summary(null),/Total card plays<\/dt><dd>9 <span class="recap-rate">\(2.25 per round\)/);
   assert.match(summary(null),/Total tokens created by heroes<\/dt><dd>7 <span class="recap-rate">\(1.75 per round\)/);
-  assert.match(summary(null),/Total Energy generated<\/dt><dd>8 <span class="recap-rate">\(2 per round\)/);
+  assert.match(summary(null),/Total Energy<\/dt><dd>12 <span class="recap-rate">\(3 per round\)/);
   assert.match(summary(0),/Total card plays<\/dt><dd>5 <span class="recap-rate">\(1.25 per round\)/);
   assert.match(summary(0),/Total tokens created by heroes<\/dt><dd>3 <span class="recap-rate">\(0.75 per round\)/);
-  assert.match(summary(0),/Total Energy generated<\/dt><dd>5 <span class="recap-rate">\(1.25 per round\)/);
+  assert.match(summary(0),/Total Energy<\/dt><dd>7 <span class="recap-rate">\(1.75 per round\)/);
   fight.rounds=0;
   assert.doesNotMatch(summary(null),/class="recap-rate"/);
 });

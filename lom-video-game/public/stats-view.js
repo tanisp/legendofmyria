@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v466';
+import { formatGameVersion } from './patch-notes.js?v=v467';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v449';
@@ -722,35 +722,36 @@ function energyCardsPlayed(fight,seat) {
     total(rowsForSeat([...(fight.basicEnergyUses??[]),...fight.relics],seat),'dealt');
 }
 
-function energyGenerated(fights,seat) {
-  const energy=total(fights.flatMap(fight=>fightEnergyRows(fight,seat)),'energyGenerated')+
-    total(fights.flatMap(fight=>rowsForSeat(fight.cards,seat)),'energyGenerated');
-  return energy||fights.some(fight=>fight.energyTracking)?energy:null;
+function energyBudget(fights,seat) {
+  const spending=[],unused=[];
+  let complete=0;
+  for (const fight of fights) {
+    const cards=rowsForSeat(fight.cards,seat);
+    const tracksSpending=fight.abilityUsageTracking||cards.some(card=>Number.isFinite(card.energy));
+    if (tracksSpending) spending.push({amount:total(cards,'energy'),rounds:fight.rounds});
+    const members=fight.party.filter((_,index)=>seat===null||seat===index);
+    const tracked=members.filter(member=>Number.isFinite(member.unusedEnergy));
+    if (tracked.length) {
+      unused.push({amount:total(tracked,'unusedEnergy'),rounds:Math.max(...tracked.map(member=>member.energyCleanupRounds??0))});
+      if (tracksSpending&&tracked.length===members.length) complete++;
+    }
+  }
+  const spentTotal=spending.length?total(spending,'amount'):null;
+  const unusedTotal=unused.length?total(unused,'amount'):null;
+  const available=complete&&complete===fights.length?spentTotal+unusedTotal:null;
+  return {spending,unused,spentTotal,unusedTotal,available};
 }
 
 function runEnergyUsage(fights,options,seat=null) {
   const energyRows=fight=>fightEnergyRows(fight,seat);
   const uses=fights.flatMap(energyRows);
   const covered=fights.filter(fight=>fight.energyTracking);
-  const rateGenerated=energyGenerated(covered,seat);
   const rounds=total(covered,'rounds');
-  const spending=fights.flatMap(fight=>{
-    const cards=rowsForSeat(fight.cards,seat);
-    return fight.abilityUsageTracking||cards.some(card=>Number.isFinite(card.energy))?
-      [{amount:total(cards,'energy'),rounds:fight.rounds}]:[];
-  });
-  const unused=fights.flatMap(fight=>{
-    const members=fight.party.filter((_,index)=>seat===null||seat===index);
-    const tracked=members.filter(member=>Number.isFinite(member.unusedEnergy));
-    if (!tracked.length) return [];
-    return [{amount:total(tracked,'unusedEnergy'),rounds:Math.max(...tracked.map(member=>member.energyCleanupRounds??0))}];
-  });
-  const spentTotal=spending.length?total(spending,'amount'):null;
-  const unusedTotal=unused.length?total(unused,'amount'):null;
+  const {spending,unused,spentTotal,unusedTotal,available}=energyBudget(fights,seat);
   const totals=recapMetrics([
-    ['Total Energy generated',energyGenerated(fights,seat)],
+    ['Total Energy',available],
     ['Energy spent',spentTotal],['Unused Energy',unusedTotal],
-    ['Energy per round',perRound(rateGenerated,rounds),2],['Energy per combat',perRound(rateGenerated,covered.length),2],
+    ['Energy per round',perRound(available,total(fights,'rounds')),2],['Energy per combat',perRound(available,fights.length),2],
     ['Energy spent per round',perRound(spentTotal,total(spending,'rounds')),2],
     ['Energy spent per combat',perRound(spentTotal,spending.length),2],
     ['Unused Energy per round',perRound(unusedTotal,total(unused,'rounds')),2],
@@ -1371,13 +1372,12 @@ function recapRunTotals(fights,rounds,seat) {
   const created=tokens.length?tokens.reduce((sum,{scope})=>sum+
     Object.values(scope.heroTokenGains??{}).reduce((count,value)=>count+value,0)+
     Object.values(scope.tokensApplied??{}).reduce((count,value)=>count+value,0),0):null;
-  const trackedEnergy=fights.filter(fight=>fight.energyTracking);
+  const {available}=energyBudget(fights,seat);
   return recapMetrics([
     ['Total rounds played',rounds],
     ['Total card plays',plays,1,perRound(plays,rounds)],
     ['Total tokens created by heroes',created,1,perRound(created,total(tokens,'rounds'))],
-    ['Total Energy generated',energyGenerated(fights,seat),1,
-      perRound(energyGenerated(trackedEnergy,seat),total(trackedEnergy,'rounds'))]
+    ['Total Energy',available,1,perRound(available,rounds)]
   ]);
 }
 
