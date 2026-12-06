@@ -3553,6 +3553,78 @@ test('conditional token previews calculate exact Hit and Crit odds',()=>{
   assert.equal(token(null).chance,.16);
 });
 
+test('Attack token bonuses go to their generating cards while the combat records actual damage',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const target=state.combat.enemies[0];
+  target.hp=target.max=30;
+  target.tokens={vulnerable:1};
+  target.vulnerableOrigins=[{type:'cards',id:'PF19',seat:0}];
+  const actor=state.combat.heroes[0];
+  actor.focus=3;
+  actor.tokens.strength=1;
+  actor.strengthOrigins=[{type:'cards',id:'RV05',seat:0}];
+
+  const played=play(state,'RV03');
+  const warfiend=played.combat.heroes[0].played.find(card=>card.id==='RV03');
+  const activated=dispatch(played,{type:'enhancement',hero:0,key:warfiend.key});
+  assert.equal(activated.combat.heroes[0].tokens.keen,2);
+  const struck=play(activated,'strike',{target:target.id});
+  const fight=struck.stats.detail.fights.at(-1);
+  const use=id=>fight.cards.find(card=>card.id===id);
+  for (const [id,amount] of [['RV03',2],['RV05',3],['PF19',3]]) {
+    assert.equal(use(id).damage,amount);
+    assert.deepEqual(use(id).damageByType,{attackToken:amount});
+  }
+  assert.deepEqual(use('strike').damageByType,{attack:1});
+  assert.equal(use('strike').damage,1);
+  assert.equal(fight.damageByType.attackToken,8);
+  assert.equal(fight.damageDealt,9);
+  assert.equal(fight.biggestHit.amount,9);
+
+  const nextTurn=resolveChoices(dispatch(struck,{type:'end'}));
+  assert.equal(nextTurn.combat.heroes[0].tokens.keen,0);
+  assert.equal(nextTurn.combat.heroes[0].keenOrigins,undefined);
+});
+
+test('Blind and Stealth avoidance goes to the cards that created the tokens',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  const [first,second]=state.combat.enemies;
+  actor.tokens={stealth:1};
+  actor.stealthOrigins=[{type:'cards',id:'LB10',seat:0}];
+  first.intentions=[0];
+  first.tokens={blind:1};
+  first.blindOrigins=[{type:'cards',id:'LB17',seat:0}];
+  second.intentions=[];
+  state.main=[{id:'TC04',hit:'Miss'}];
+  const next=resolveChoices(dispatch(state,{type:'end'}));
+  const fight=next.stats.detail.fights.at(-1);
+  for (const id of ['LB10','LB17']) {
+    const card=fight.cards.find(card=>card.id===id);
+    assert.ok(card.hpSaved>0);
+    assert.equal(card.mitigationByType.avoided,card.hpSaved);
+  }
+});
+
+test('Spent Power and consumed Mark credit the token spent on the attack',()=>{
+  for (const [token,attack,generator,base] of [['power','CW15','AD15',2],['mark','LB11','LB12',1]]) {
+    const state=encounterFixture('thetwins','BGL2');
+    state.party[0].rank=cards[attack].positions[0];
+    const actor=state.combat.heroes[0];
+    const foe=state.combat.enemies[0];
+    foe.tokens={};
+    foe.hp=foe.max=30;
+    const holder=token==='mark'?foe:actor;
+    holder.tokens[token]=2;
+    holder[token+'Origins']=[{type:'cards',id:'dash',seat:0},{type:'cards',id:generator,seat:0}];
+    const next=play(state,attack,{target:foe.id});
+    const fight=next.stats.detail.fights.at(-1);
+    assert.deepEqual(fight.cards.find(card=>card.id===generator).damageByType,{attackToken:2});
+    assert.deepEqual(fight.cards.find(card=>card.id===attack).damageByType,{attack:base});
+    assert.equal(fight.damageDealt,base+2);
+  }
+});
+
 test('attack motion distinguishes Stealth dodges, full blocks, and damage through defenses',()=>{
   for (const [name,tokens,keen,blind] of [
     ['dodge',{stealth:1},0,false],['miss',{},0,true],['block',{block:1},0,false],

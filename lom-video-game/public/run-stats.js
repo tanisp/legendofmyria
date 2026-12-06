@@ -528,7 +528,9 @@ export function recordOverkill(state,source,amount) {
   if (hero) hero.overkillDamage=(hero.overkillDamage??0)+amount;
 }
 
-export function recordDamage(state,target,amount,source,defeated=false,{attack=false,token,tokenBonus=0,abilityBonus=false}={}) {
+export function recordDamage(state,target,amount,source,defeated=false,{
+  attack=false,token,tokenBonus=0,tokenDamageSources=[],abilityBonus=false
+}={}) {
   const current=fight(state);
   if (!current||!amount) return;
   if (token&&!abilityBonus) recordTokenImpact(state,target,token,amount,false,source?.seat,'dot');
@@ -581,10 +583,20 @@ export function recordDamage(state,target,amount,source,defeated=false,{attack=f
     }
   }
   if (seat===-1) {
-    recordCardEffect(state,source,'damage',amount);
+    // Move the token portion between card rows. Combat and hero totals still
+    // describe the actual hit, including any portion whose source is unknown.
+    let remainingBonus=tokenBonus;
+    for (const {source:origin,amount:bonus} of tokenDamageSources) {
+      if (!cardUseType(state,origin)) continue;
+      const attributed=Math.min(bonus,remainingBonus);
+      recordCardEffect(state,origin,'damage',attributed);
+      recordCardEffect(state,origin,'damageByType',attributed,'attackToken');
+      remainingBonus-=attributed;
+    }
+    recordCardEffect(state,source,'damage',amount-tokenBonus+remainingBonus);
     const subtype=abilityBonus?'ability':token?'dotToken':attack?'attack':'true';
     recordCardEffect(state,source,'damageByType',amount-tokenBonus,subtype);
-    recordCardEffect(state,source,'damageByType',tokenBonus,'attackToken');
+    recordCardEffect(state,source,'damageByType',remainingBonus,'attackToken');
     if (token&&!abilityBonus) recordCardEffect(state,source,'dotDamage',amount);
     if (defeated&&target.kind) recordCardEffect(state,source,'kills');
   }

@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v473';
-import { createEnemyRules } from './enemy-rules.js?v=v472';
+import { createEffects } from './effect-runtime.js?v=v478';
+import { createEnemyRules } from './enemy-rules.js?v=v478';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v472';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v478';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v449';
 
@@ -717,7 +717,7 @@ function damageMotion(state,anchor,change,impact,portions) {
     ...(detail.size?{damageParts:[...detail].map(([type,amount])=>({type,amount}))}:{})}]);
 }
 
-function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0,group) {
+function damage(state,target,amount,fromAttack=false,source,impact,attackTokens={},group) {
   const forecast=forecasts.get(state);
   const forecastDamage=forecast?.damage.get(target)??0;
   const previousHP=target.hp;
@@ -760,7 +760,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,tokenBonus=0,
     }
     causes.push(...Array.from(totals,([name,loss])=>`${name} ${loss}`));
   } else {
-    recordDamage(state,target,real,source,defeated,{attack:fromAttack,tokenBonus});
+    recordDamage(state,target,real,source,defeated,{attack:fromAttack,...attackTokens});
     if (!fromAttack&&seat<0&&Number.isInteger(source?.seat)) recordActionValue(state,'Deal True Damage',real,source.seat);
     if (source) causes.push(cards[source.id]?.name??relics[source.id]?.name??enemies[source.id]?.name??locations[source.id]?.name??source.id);
   }
@@ -978,7 +978,7 @@ function startEffects(state,target,actor,isHero=false) {
     const origins=statusOrigins(actor,'bleed',bleed);
     const dealt=damage(state,target,2*bleed,false,origins.map(source=>({
       token:'bleed',amount:2,target:source??{type:'status',id:'Bleed'}
-    })),undefined,0,group);
+    })),undefined,undefined,group);
     if (dealt>0) for (const source of origins) recordTokenUse(state,source?.seat,'bleed');
     if (isHero) {
       if (target.hp<=0&&finishDefeatIfNeeded(state)) return;
@@ -1013,7 +1013,7 @@ function startEffects(state,target,actor,isHero=false) {
       }
     }
   }
-  const dealt=damage(state,target,portions.reduce((sum,part)=>sum+part.amount,0),false,portions,undefined,0,group);
+  const dealt=damage(state,target,portions.reduce((sum,part)=>sum+part.amount,0),false,portions,undefined,undefined,group);
   if (dealt>0) for (const source of origins) recordTokenUse(state,source?.seat,'poison');
   if (isHero&&target.hp<=0) finishDefeatIfNeeded(state);
 }
@@ -1043,6 +1043,7 @@ function nextRound(state) {
     const before=Object.fromEntries(['tough','keen'].filter(token=>actor.tokens[token]>0).map(token=>[token,actor.tokens[token]]));
     if (Object.keys(before).length) combatMotion(state,'hero-token-update',null,null,[{hero:index,before}]);
     delete actor.toughOrigins;
+    delete actor.keenOrigins;
     actor.tokens.tough=0;actor.tokens.keen=0;
     for(const card of actor.played)if(!card.done)card.ready=true;
     const energyToRefresh=actor.energy.flatMap((source,offset)=>source.ready?[]:[offset]);
@@ -1157,9 +1158,10 @@ function damageOnHit(state,modified,strong,weak,defender,deferred) {
 }
 
 function attackTokenImpact(state,target,actor,base,keen,strong,weak,hit,blind,stealth,performer,bonuses,defenseSources,offenseSources,covered) {
-  if (target.hp===null||target.infiniteHealth||enemyRules.damageImmune(state,target)) return 0;
-  const cap=state.party.includes(target)?Infinity:target.hp;
-  if (cap<=0) return 0;
+  if (target.hp===null||target.infiniteHealth||enemyRules.damageImmune(state,target)) return;
+  const heroTarget=state.party.includes(target);
+  const cap=heroTarget?Infinity:target.hp;
+  if (cap<=0) return;
   const block=Boolean(actor.tokens.block), vulnerable=Boolean(actor.tokens.vulnerable), tough=actor.tokens.tough??0;
   const damageWith=(power,modifiers)=>Math.min(cap,attackDamageValue(power,modifiers));
   const actual=damageWith(base+keen,{strong,weak,block,vulnerable,tough});
@@ -1169,30 +1171,39 @@ function attackTokenImpact(state,target,actor,base,keen,strong,weak,hit,blind,st
     const avoided=actual/(Number(blind)+Number(stealth));
     if (blind) saved('blind',avoided,[defenseSources.blind]);
     if (stealth) saved('stealth',avoided,[defenseSources.stealth]);
-    return 0;
+    return;
   }
+  const tokenDamageSources=[];
+  const fromToken=(source,amount)=>{
+    if (!heroTarget&&source&&amount>0) tokenDamageSources.push({source,amount});
+  };
+  const boost=(token,amount,sources)=>{
+    recordTokenImpact(state,target,token,amount,false,performer,'attack',sources,covered);
+    fromToken(sources[0],amount);
+  };
   let power=base-bonuses.reduce((sum,[,value])=>sum+value,0);
   const unboosted=damageWith(power,{weak,block,tough});
   let previous=unboosted;
   for (const [token,value,sources=[]] of bonuses) {
     power+=value;
     const next=damageWith(power,{weak,block,tough});
-    recordTokenImpact(state,target,token,next-previous,false,performer,'attack',sources,covered);
+    boost(token,next-previous,sources);
     previous=next;
   }
   const withKeen=damageWith(base+keen,{weak,block,tough});
   const withStrength=damageWith(base+keen,{strong,weak,block,tough});
   if (keen) recordTokenImpact(state,target,'keen',withKeen-previous,false,performer);
-  if (!state.party.includes(target)&&Number.isInteger(performer)&&offenseSources.keen.some(source=>source?.tokenCredits)) {
+  if (!heroTarget&&Number.isInteger(performer)&&keen) {
     let partial=previous;
     for (const [index,source] of offenseSources.keen.entries()) {
       const next=damageWith(base+index+1,{weak,block,tough});
+      fromToken(source,next-partial);
       recordIndirectTokenImpact(state,source?.tokenCredits,'damage',next-partial,['keen',...covered]);
       partial=next;
     }
   }
-  if (strong) recordTokenImpact(state,target,'strength',withStrength-withKeen,false,performer,'attack',[offenseSources.strength],covered);
-  if (vulnerable) recordTokenImpact(state,target,'vulnerable',actual-withStrength,false,performer,'attack',[actor.vulnerableOrigins?.at(-1)],covered);
+  if (strong) boost('strength',withStrength-withKeen,[offenseSources.strength]);
+  if (vulnerable) boost('vulnerable',actual-withStrength,[actor.vulnerableOrigins?.at(-1)]);
   // Mitigation follows the game rule order and uses actual HP, including overkill limits.
   const withoutDefense=damageWith(base+keen,{strong,vulnerable,tough:0});
   const afterWeak=damageWith(base+keen,{strong,weak,vulnerable,tough:0});
@@ -1200,7 +1211,7 @@ function attackTokenImpact(state,target,actor,base,keen,strong,weak,hit,blind,st
   if (weak) saved('weak',withoutDefense-afterWeak,[defenseSources.weak]);
   if (block) saved('block',afterWeak-afterBlock,statusOrigins(actor,'block',actor.tokens.block).slice(-1));
   if (tough) saved('tough',afterBlock-actual,statusOrigins(actor,'tough',tough));
-  return Math.max(0,actual-unboosted);
+  return {tokenBonus:Math.max(0,actual-unboosted),tokenDamageSources};
 }
 
 function rememberDamage(outcomes,tokens,minDamage,damage) {
@@ -1399,7 +1410,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const bonuses=[...(flags.tokenBonuses??[])];
     if (markBonus) bonuses.push(['mark',markBonus,[flags.targetBonusOrigins?.[target.id]]]);
     if (blindBonus) bonuses.push(['blind',blindBonus,[actor.blindOrigins?.at(-1)]]);
-    const tokenBonus=forecast?0:attackTokenImpact(state,target,actor,attackBase,keen,strong,weak,hit,blind,stealth,statsSource?.seat,bonuses,
+    const attackTokens=forecast?undefined:attackTokenImpact(state,target,actor,attackBase,keen,strong,weak,hit,blind,stealth,statsSource?.seat,bonuses,
       {weak:weakSource,blind:blindSource,stealth:stealthSource},
       {strength:strengthSource,keen:statusOrigins(attacker,'keen',keen)},statsSource?.tokenCredits?.map(credit=>credit.id)??[]);
     if (forecast) forecast.hits.set(target,Boolean(forecast.hits.get(target)||hit));
@@ -1434,7 +1445,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const vulnerable=Boolean(actor.tokens.vulnerable);
     const adjusted=damageOnHit(state,modified,strong,weak,actor,defenderTokens);
     showConsumed(targetAnchor,defenderTokens,actor);
-    const lost=damage(state,target,adjusted,true,statsSource,impact,tokenBonus,flags.group);
+    const lost=damage(state,target,adjusted,true,statsSource,impact,attackTokens,flags.group);
     const afterHP=target.hp;
     const blocked=adjusted===0&&hasDefense&&attackDamageValue(modified,{strong,weak,vulnerable,tough:0})>0;
     if (lost===0&&(blocked||index!==undefined)) {
