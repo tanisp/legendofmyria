@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v458', tags:['bugfix','visual'], notes:[
+    'RED draw and reshuffle animations play at the start of the hero turn, with deck and discard counts updating as cards move.'
+  ]},
   {version:'Beta v457', tags:['ux'], notes:[
     'Party Decks shows the counts by card type beside the Ability Deck total.',
     'Desktop Rewards panning starts on the board and stops when the pointer leaves it.'

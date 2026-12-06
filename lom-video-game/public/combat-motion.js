@@ -590,7 +590,7 @@ export function stopCombatMotion() {
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onBoardTokens,
-  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onDiscardTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160}={}) {
+  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160}={}) {
   ensureCombatLayer();
   const now=performance.now();
   const timelineStart=document.timeline.currentTime;
@@ -1530,7 +1530,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     return true;
   };
   for (const [index,event] of batch.entries()) {
-    setPartyTiming(partyCues[index]);
+    const cue=partyCues[index];
+    if (cue?.phase==='draw'&&partyCues[index-1]?.phase!=='draw') delay=Math.max(delay,endsAt);
+    setPartyTiming(cue);
     const {mode,from,to,art,sequential}=event;
     if (mode!=='energy-gain'&&energyBatch) {
       delay=Math.max(delay,energyBatch.end);
@@ -1745,7 +1747,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         }
         highlightPile(to,startAt,delay+pileGlowTail);
         showCardAction(event,delay);
-        if (to?.startsWith('discard:')) onDiscardTransfer?.(to,1,delay,token);
+        if (to?.startsWith('discard:')) onPileTransfer?.(to,1,delay,token);
       }
       continue;
     }
@@ -2186,8 +2188,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           if (mark) markHandCard(mark,origin,position,at,marked+30);
         }
       });
-      if (to.startsWith('discard:')) {
-        for (let i=0;i<count;i++) onDiscardTransfer?.(to,1,delay+i*stagger+marked+duration,art[i]);
+      if (to.startsWith('discard:')||to.startsWith('draw:')) {
+        for (let i=0;i<count;i++) onPileTransfer?.(to,1,delay+i*stagger+marked+duration,art[i]);
       }
       for (const card of held) {
         const at=cleanupAt.get(card.dataset.heldSlot);
@@ -2205,6 +2207,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const duration=mode==='reward-deal'?240:300;
       const transient=destination?.hasAttribute('data-transient-hand');
       if (mode==='deal'&&to?.startsWith('hand:')) {
+        if (from?.startsWith('draw:')) onPileTransfer?.(from,-1,delay,{key:Number(to.split(':')[2])});
         handDealEnd.set(to.split(':').slice(0,2).join(':'),delay+duration);
         if (transient) transientDraws.set(to,delay+duration);
       }
@@ -2321,7 +2324,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         frame([a[0]+fan*34,a[1]-29],`scale(.7) rotate(${fan*24}deg)`,1,.45),
         frame(a,'scale(.35)',0,1)],340,delay+(fan+1)*38,'card');
       highlightPile(from,delay,delay+416);
-      delay+=145;
+      delay+=cue?.phase==='draw'?416:145;
     } else if (mode==='attack') {
       projectileImpact=null;
       if (!art[0]||!end&&!art[0].empty) continue;
@@ -2397,7 +2400,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const arrival=delay+(items.length-1)*65+430;
         highlightPile(from,delay,arrival);
         highlightPile(to,reshuffle||from==='main:discard'&&to==='main:draw'?delay:delay+430,arrival+pileGlowTail);
-        if (reshuffle&&event.cardCount) onDiscardTransfer?.(from,-event.cardCount,arrival);
+        if (reshuffle&&event.cardCount) {
+          onPileTransfer?.(to,event.cardCount,arrival,null,from);
+          onPileTransfer?.(from,-event.cardCount,arrival);
+        }
         showCardAction(event,arrival);
       }
       items.forEach((item,index)=>{

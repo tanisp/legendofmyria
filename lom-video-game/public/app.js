@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v450';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v450';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v450';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v458';
 import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v457';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v458';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v457';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v458';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -264,7 +264,7 @@ let combatLayoutHold=null;
 let spentReflow=null;
 const heldBoardTokens=new Map();
 const heldCurseCards=new Map();
-const discardTransfers=new Map();
+const pileTransfers=new Map();
 
 function displayedHero() {
   const battle=state?.combat;
@@ -358,23 +358,28 @@ function refreshCurseCounts(pile) {
   refreshCombatPile(pile);
 }
 
-function shownDiscardCount(pile,count) {
-  const pending=discardTransfers.get(pile);
+function shownPileCount(pile,count) {
+  const pending=pileTransfers.get(pile);
+  if (pending?.entries) return visiblePileCards(pending.entries).length;
   return pending?Math.max(0,count-pending.moves.reduce((sum,entry)=>sum+entry.delta,0)):count;
 }
 
-function stageDiscardTransfer(pile,delta,delay,card,startingEntries) {
-  const pending=discardTransfers.get(pile)??{moves:[],entries:startingEntries?.slice()};
+function stagePileTransfer(pile,delta,delay,card,startingEntries,sourcePile) {
+  const pending=pileTransfers.get(pile)??{moves:[],entries:startingEntries?.slice()};
   const entry={delta,timer:setTimeout(()=>{
-    if (discardTransfers.get(pile)!==pending) return;
+    if (pileTransfers.get(pile)!==pending) return;
     pending.moves.splice(pending.moves.indexOf(entry),1);
-    if (delta<0) pending.entries?.splice(0,-delta);
-    else if (card?.id) pending.entries?.push({id:card.id,key:card.key});
-    if (!pending.moves.length) discardTransfers.delete(pile);
+    if (pending.entries) {
+      if (sourcePile) pending.entries.push(...(pileTransfers.get(sourcePile)?.entries??[]));
+      else if (delta<0&&Number.isInteger(card?.key)) pending.entries=pending.entries.filter(entry=>entry.key!==card.key);
+      else if (delta<0) pending.entries.splice(0,-delta);
+      else if (card?.id) pending.entries.push({id:card.id,key:card.key});
+    }
+    if (!pending.moves.length) pileTransfers.delete(pile);
     refreshCombatPile(pile);
   },motionTime(delay))};
   pending.moves.push(entry);
-  discardTransfers.set(pile,pending);
+  pileTransfers.set(pile,pending);
   refreshCombatPile(pile);
 }
 
@@ -385,7 +390,7 @@ function refreshCombatPile(pile) {
   const entries=state.combat?.heroes[Number(seat)]?.[zone];
   const current=entries?visiblePileCards(entries).length:
     (online.room?.teammateViews?.[seat]?.piles?.[zone]??0)-[...heldCurseCards.values()].filter(held=>held.pile===pile).length;
-  const count=shownDiscardCount(pile,current);
+  const count=shownPileCount(pile,current);
   const label=combatPiles[zone]?.label;
   if (!label) return;
   trigger.toggleAttribute('data-preview-empty',count<=0);
@@ -419,7 +424,8 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
     entry.timer=afterPlayback(()=>{
       if (heldCurseCards.get(curse)!==entry) return;
       heldCurseCards.delete(curse);
-      discardTransfers.get(pile)?.entries?.push({id:'curse',key:curse});
+      const entries=pileTransfers.get(pile)?.entries;
+      if (entries&&!entries.some(card=>card.key===curse)) entries.push({id:'curse',key:curse});
       refreshCurseCounts(pile);
     });
     refreshCurseCounts(pile);
@@ -501,8 +507,8 @@ function stopRunCombatMotion() {
   for (const {timer} of heldCurseCards.values()) clearTimeout(timer);
   heldBoardTokens.clear();
   heldCurseCards.clear();
-  for (const {moves} of discardTransfers.values()) for (const {timer} of moves) clearTimeout(timer);
-  discardTransfers.clear();
+  for (const {moves} of pileTransfers.values()) for (const {timer} of moves) clearTimeout(timer);
+  pileTransfers.clear();
   stopCombatMotion();
 }
 
@@ -1879,8 +1885,9 @@ function presentEvents(previous, reset=false) {
           if (anchor.resourceCard) Object.assign(anchor.resourceCard,{width:box.width,height:box.height});
         }
       }
-      const previousDiscards=sameBoard?before.heroes.map(hero=>hero.discard):[];
-      pendingCombatMotion={events:unseen,before:anchors,previousTurn,previousDiscards};
+      const previousPiles=new Map(sameBoard?before.heroes.flatMap((hero,seat)=>
+        ['draw','discard'].map(zone=>[zone+':'+seat,hero[zone]])):[]);
+      pendingCombatMotion={events:unseen,before:anchors,previousTurn,previousPiles};
     }
   }
   if (pendingBattleResult) return;
@@ -3056,7 +3063,7 @@ function battlefield() {
             ${[...Object.entries(combatPiles),['played',{label:'In-Play'}]].map(([id,pile])=>{
               const played=id==='played';
               const current=played?actor.played.length:readOnly?teammate?.piles?.[id]??null:pileEntries(actor,id).length;
-              const size=shownDiscardCount(`${id}:${handIndex}`,current);
+              const size=shownPileCount(`${id}:${handIndex}`,current);
               const label=size>0?`${pile.label} · ${size}`:pile.label;
               return `<button type="button" class="btn pile-preview-trigger ${played?'in-play-preview-trigger':''}" data-act="${played?'in-play-preview':'view-pile'}"
               data-val="${id}:${handIndex}" data-party-hero="${handIndex}" data-preview-pile="${id}"
@@ -4376,7 +4383,7 @@ function render(options = {}) {
   const battleDelay=entryIntro?.duration??introDelay;
   const revealAt=phaseIntro?.resuming?entryIntro?.revealAt??0:0;
   if (pendingCombatMotion) {
-    const {events,before,previousDiscards}=pendingCombatMotion;
+    const {events,before,previousPiles}=pendingCombatMotion;
     pendingCombatMotion=null;
     if (previousHover?.boardAnchor) restoreCardHover(previousHover);
     const playbackDelay=phaseIntro?.resuming?Math.max(battleDelay,revealAt+(menuNavigation?720:0)):
@@ -4395,7 +4402,7 @@ function render(options = {}) {
         },
         onHandArrival:at=>{handArrival=Math.max(handArrival,at);},
         onHandDraw:(slot,at)=>{ if (slot.startsWith(handPrefix)) handDraw=Math.min(handDraw,at); },
-        onDiscardTransfer:(pile,delta,delay,card)=>stageDiscardTransfer(pile,delta,delay,card,previousDiscards?.[pile.split(':')[1]]),
+        onPileTransfer:(pile,delta,delay,card,sourcePile)=>stagePileTransfer(pile,delta,delay,card,previousPiles?.get(pile),sourcePile),
         onIntentionArrival:refreshThreatBadges,onTrapTrigger:refreshTrapMarkers,flipPiece,
         onTransientHandDone:()=>{ if (root.querySelector('[data-transient-hand]')) render(); },
         bossEncounter:encounters[state.node.encounter].boss,hoverGrowth:settings.hoverGrowth});
@@ -6750,7 +6757,7 @@ function renderPartyPreview(preview,index,pile,partyInfo) {
     <div><h2 id="${preview.id}-title">${inPlayOnly?'In-Play':combatPiles[pile]?.label??heroes[hero.id].name}</h2>
       ${pile?'':`<p class="sub">${escape(partyInfo)}</p>`}</div>
   </div>
-  ${inPlayOnly?playedCards():pile?section('',sortedPileArt(discardTransfers.get(`${pile}:${index}`)?.entries??pileEntries(actor,pile)).map(item=>card(item)),'This pile is empty.')
+  ${inPlayOnly?playedCards():pile?section('',sortedPileArt(visiblePileCards(pileTransfers.get(`${pile}:${index}`)?.entries??pileEntries(actor,pile))).map(item=>card(item)),'This pile is empty.')
     :actor?section('Hand',visibleCombatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
     +section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
       resourceOrder(actor.energy,source=>!source.ready,energyPriority).map(({entry:source,spent})=>card(energyArt(source.id,source.upgraded),spent)),'No Energy cards in play.')
