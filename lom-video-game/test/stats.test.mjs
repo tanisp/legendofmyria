@@ -69,6 +69,10 @@ test('Stats totals combat records across runs and averages only runs with combat
   Object.assign(first.detail.fights[0],{damageDealt:12,rounds:2,damageByType:{attack:12},result:'won'});
   Object.assign(second.detail.fights[0],{damageDealt:8,rounds:3,damageByType:{attack:8}});
   const options={runs:[first,second,legacy],button:label=>label,escape:String,preview:()=>'',runDeviceMark:()=>'',artImage:()=>''};
+  const byDefault=statsView(options);
+  assert.match(byDefault,/<dt>Runs<\/dt><dd>2<\/dd>/);
+  assert.match(byDefault,/Abandoned excluded/);
+  options.filter={sample:'all',abandoned:'include'};
   const overview=statsView(options);
   assert.match(overview,/<dt>Runs<\/dt><dd>3<\/dd>/);
   assert.match(overview,/<dt>Runs with detailed tracking<\/dt><dd>2<\/dd>/);
@@ -480,17 +484,23 @@ test('run history retains device metadata and filters or sorts old and new recap
   assert.equal(validOfflineRecap({...mobile,device:'other'}),false);
 });
 
-test('version filters resolve each stored build to its sequential patch', () => {
-  const runs=['1.163','v163','1.167','v167','Beta v16.7','v17','Beta v17','Beta v1','Beta v0',patchNotes[0].version]
-    .map(build=>({outcome:'victory',party:[],detail:{build}}));
-  const matching=build=>filterRuns(runs,{sample:'all',build});
-  assert.deepEqual(matching('Beta v164'),runs.slice(0,2));
-  assert.deepEqual(matching('Beta v168'),runs.slice(2,5));
-  assert.deepEqual(matching('Beta v18'),[runs[5]]);
-  assert.deepEqual(matching('Beta v171'),[runs[6]]);
-  assert.deepEqual(matching('Beta v5'),[runs[7]]);
-  assert.deepEqual(matching('Beta v1'),[runs[8]]);
-  assert.deepEqual(matching(patchNotes[0].version),runs.slice(-1));
+test('version filters include the selected build and newer, including recognized historical aliases', () => {
+  const runs=['1.163','v163','1.167','v167','Beta v16.7','v17','Beta v17','Beta v1','Beta v0','Beta v445','Beta v446','Beta v447']
+    .map((build,id)=>({id,outcome:'victory',mode:'offline',route:[],party:[],detail:{build,fights:[]}}));
+  const legacy={outcome:'victory',mode:'offline',route:[],party:[]};
+  const matching=build=>filterRuns([...runs,legacy],{sample:'all',build});
+  assert.deepEqual(matching('Beta v164'),[...runs.slice(0,5),runs[6],...runs.slice(9)]);
+  assert.deepEqual(matching('Beta v168'),[...runs.slice(2,5),runs[6],...runs.slice(9)]);
+  assert.deepEqual(matching('Beta v18'),[...runs.slice(0,7),...runs.slice(9)]);
+  assert.deepEqual(matching('Beta v171'),[runs[6],...runs.slice(9)]);
+  assert.deepEqual(matching('Beta v1'),runs);
+  assert.deepEqual(matching('Beta v445'),runs.slice(9));
+  assert.deepEqual(matching('Beta v446'),runs.slice(10));
+  assert.deepEqual(matching('legacy'),[legacy]);
+  const view=statsView({runs,tab:'history',filter:{sample:'all',build:'Beta v445'},escape:String,button:label=>label,runDeviceMark:()=>''});
+  assert.match(view,/<optgroup label="Current Tracking">.*Beta v447 and newer.*Beta v446 and newer<\/option><\/optgroup>/s);
+  assert.match(view,/<optgroup label="Earlier Versions"><option value="Beta v445" selected>Beta v445 and newer/);
+  assert.match(view,/<label class="stats-filter-chip stats-filter-active"><span aria-hidden="true">Beta v445 and newer<\/span><select data-stats-filter="build"/);
 });
 
 test('the archive preserves historical build aliases and numbers every patch from Beta v1', () => {
@@ -1211,11 +1221,12 @@ test('Rewards shows drafted pairs and each change by hero, and overall Virtue st
   const overall=statsView({runs:[recap],tab:'stats',filter:{sample:'all',abandoned:'include'},
     ...options,artImage:()=>''});
   const phases=overall.split('>Virtues by Phase</h2>')[1];
-  assert.match(phases,/<caption>Opening Rewards<\/caption>.*Alter<\/span><\/th><td>1<\/td><td>1<\/td>/s);
-  assert.match(phases,/<caption>Rewards after Combat 1<\/caption>.*Alter<\/span><\/th><td>1<\/td><td>0<\/td>/s);
-  const map=phases.split('<caption>Map before Combat 2</caption>')[1];
-  assert.match(map,/Discover<\/span><\/th><td>1<\/td><td>0<\/td>/);
-  assert.match(map,/Refine<\/span><\/th><td>1<\/td><td>1<\/td>/);
+  const phaseCells=label=>phases.split(`<th scope="row">${label}</th>`)[1].split('</tr>')[0];
+  assert.equal([...phases.matchAll(/<caption>Times seen \/ times picked<\/caption>/g)].length,1);
+  assert.match(phaseCells('Opening Rewards'),/<td data-virtue="Alter">1 \/ <strong>1<\/strong><\/td>/);
+  assert.match(phaseCells('Rewards after Combat 1'),/<td data-virtue="Alter">1 \/ <strong>0<\/strong><\/td>/);
+  assert.match(phaseCells('Map before Combat 2'),/<td data-virtue="Discover">1 \/ <strong>0<\/strong><\/td>/);
+  assert.match(phaseCells('Map before Combat 2'),/<td data-virtue="Refine">1 \/ <strong>1<\/strong><\/td>/);
   assert.doesNotMatch(view,/Virtues by phase/);
 });
 

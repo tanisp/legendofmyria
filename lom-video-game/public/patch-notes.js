@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v446', tags:['stats','ux'], notes:[
+    'Stats & History has full-width tabs, clickable filter previews, and a one-row layout for Highlights and for each Virtue phase.',
+    'Abandoned runs are excluded by default. Version filters include the selected build and newer runs, with a divider at Beta v446.',
+    'The main menu opens Stats from the left half of its Stats & History control and History from the right half.'
+  ]},
   {version:'Beta v445', tags:['ux','balance','rules'], notes:[
     'Settings displays Standard or Sandbox during a run. Random Hero and Random Heroes sit next to Begin Adventure.',
     'Legendary heroes start with three Basic Energy and still play one Energy card on the first turn of each combat.'

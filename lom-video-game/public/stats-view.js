@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v445';
+import { formatGameVersion } from './patch-notes.js?v=v446';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -15,8 +15,19 @@ const difficultyLabel = id => id==='normal'?'Standard':title(id);
 const total = (list,field) => list.reduce((sum,value)=>sum+(value[field]??0),0);
 const mean = values => values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
 const percent = (count,base) => base?count/base:null;
-const latestBuildFirst = (a,b) => Number(b.startsWith('Beta '))-Number(a.startsWith('Beta ')) ||
-  b.localeCompare(a,undefined,{numeric:true});
+const statsTrackingStart='Beta v446';
+const recordedBuild = build => formatGameVersion(build??'legacy');
+const buildNumber = build => {
+  const match=/^Beta v(\d+)$/.exec(build);
+  return match?Number(match[1]):null;
+};
+const latestBuildFirst = (a,b) => (buildNumber(b)??-1)-(buildNumber(a)??-1)||b.localeCompare(a,undefined,{numeric:true});
+const matchesBuild = (build,minimum) => {
+  if (!minimum) return true;
+  const version=recordedBuild(build);
+  const floor=buildNumber(minimum);
+  return floor===null?version===minimum:(buildNumber(version)??-1)>=floor;
+};
 const formatNumber = (value,digits) => value===null||value===undefined?'—':value.toLocaleString(undefined,{maximumFractionDigits:digits});
 const number = value => formatNumber(value,1);
 const time = ms => {
@@ -145,7 +156,7 @@ export function filterRuns(runs,filters) {
     (!filters.count||run.party.length===Number(filters.count))&&
     (!filters.hero||run.party.some(hero=>hero.id===filters.hero||hero.name===heroes[filters.hero]?.name))&&
     (!filters.difficulty||run.party.some(hero=>difficulty(hero)===filters.difficulty))&&
-    (!filters.build||formatGameVersion(run.detail?.build??'legacy')===filters.build));
+    matchesBuild(run.detail?.build,filters.build));
   return filters.runOrder==='device'?matching.sort((a,b)=>runDevice(a).localeCompare(runDevice(b))||
     b.finishedAt-a.finishedAt):matching;
 }
@@ -779,53 +790,54 @@ function highlightStandings(run,fights,seat) {
   return {heroRows,cardRows,tokenRows:[...tokenTotals.values()]};
 }
 
+function highlightAward({escape,preview,artImage},title,art,values,kind,featured=false) {
+  if (!art) return '';
+  const picture=art.image&&(kind==='hero'
+    ?artImage?.(art,featured?'recap-award-portrait':'recap-hero-portrait',true)
+    :preview?.(art,'stats-asset stats-asset-'+(kind==='token'?'token':'card')));
+  return `<article class="recap-award${featured?' recap-award-featured':''}"><h4>${title}</h4><div class="recap-award-body">
+    ${picture?`<div class="recap-award-art" data-kind="${kind}">${picture}</div>`:''}
+    <div class="recap-award-stats"><strong>${escape(art.name)}</strong>
+    <dl class="stats-gallery-values">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${typeof value==='string'?escape(value):number(value)}</dd></div>`).join('')}</dl></div>
+    </div></article>`;
+}
+
+function hitAward(options,title,hit,area=false) {
+  if (!hit) return '';
+  const {enemiesHit=0,locationsHit=0}=hit;
+  const values=[[area?'AOE damage':'Hit damage',area?(hit.totalDamage??hit.amount):hit.amount]];
+  const overkill=area?hit.totalOverkillDamage:hit.overkillDamage;
+  if (overkill!=null) values.push(['Overkill damage',overkill]);
+  values.push(['Target',enemies[hit.target]?.name??locationName(hit.target)]);
+  if (area||enemiesHit+locationsHit>1) {
+    values.push(['Enemies hit',enemiesHit],['Locations hit',locationsHit]);
+    if (!area) {
+      values.push(['Total attack damage',hit.totalDamage]);
+      if (hit.totalOverkillDamage!=null) values.push(['Total attack overkill',hit.totalOverkillDamage]);
+    }
+  }
+  const art=hit.source.type==='hero'&&heroes[hit.source.id]?energyArt(hit.source.id):artFor(hit.source.type,hit.source.id);
+  return highlightAward(options,title,art,values,'card');
+}
+
 function recapHighlights(run,fights,options,seat=null) {
-  const {escape,preview,artImage}=options;
   const {heroRows,cardRows,tokenRows}=highlightStandings(run,fights,seat);
   const {single,area}=selectHighlights(fights,seat);
   const metrics=(row,fields)=>fields.map(([label,key])=>[label,row[key]]);
-  const record=(title,art,values,kind,featured=false)=>{
-    if (!art) return '';
-    const picture=art.image&&(kind==='hero'
-      ?artImage?.(art,featured?'recap-award-portrait':'recap-hero-portrait',true)
-      :preview?.(art,'stats-asset stats-asset-'+(kind==='token'?'token':'card')));
-    return `<article class="recap-award${featured?' recap-award-featured':''}"><h4>${title}</h4><div class="recap-award-body">
-      ${picture?`<div class="recap-award-art" data-kind="${kind}">${picture}</div>`:''}
-      <div class="recap-award-stats"><strong>${escape(art.name)}</strong>
-      <dl class="stats-gallery-values">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${typeof value==='string'?escape(value):number(value)}</dd></div>`).join('')}</dl></div>
-      </div></article>`;
-  };
   const heroAward=(title,key,fields,featured=false)=>{
     const row=bestBy(heroRows,key);
     const art=row&&{...artFor('heroes',row.id),name:row.name};
-    return record(title,art,row?metrics(row,fields):[],'hero',featured);
+    return highlightAward(options,title,art,row?metrics(row,fields):[],'hero',featured);
   };
   const cardAward=(title,key,fields)=>{
     const row=bestBy(cardRows,key);
     const art=row&&(row.kind==='heroicUses'?energyArt(row.id):artFor(row.kind,row.id));
-    return record(title,art,row?metrics(row,fields):[],'card');
+    return highlightAward(options,title,art,row?metrics(row,fields):[],'card');
   };
   const tokenAward=(title,key,label)=>{
     const row=bestBy(tokenRows,key);
     const art=row&&{name:row.id[0].toUpperCase()+row.id.slice(1),image:'/assets/token/'+row.id};
-    return record(title,art,row?[[label,row[key]]]:[],'token');
-  };
-  const hitAward=(title,hit,area=false)=>{
-    if (!hit) return '';
-    const {enemiesHit=0,locationsHit=0}=hit;
-    const values=[[area?'AOE damage':'Hit damage',area?(hit.totalDamage??hit.amount):hit.amount]];
-    const overkill=area?hit.totalOverkillDamage:hit.overkillDamage;
-    if (overkill!=null) values.push(['Overkill damage',overkill]);
-    values.push(['Target',enemies[hit.target]?.name??locationName(hit.target)]);
-    if (area||enemiesHit+locationsHit>1) {
-      values.push(['Enemies hit',enemiesHit],['Locations hit',locationsHit]);
-      if (!area) {
-        values.push(['Total attack damage',hit.totalDamage]);
-        if (hit.totalOverkillDamage!=null) values.push(['Total attack overkill',hit.totalOverkillDamage]);
-      }
-    }
-    const art=hit.source.type==='hero'&&heroes[hit.source.id]?energyArt(hit.source.id):artFor(hit.source.type,hit.source.id);
-    return record(title,art,values,'card');
+    return highlightAward(options,title,art,row?[[label,row[key]]]:[],'token');
   };
   const group=(name,items)=>{
     const awards=items.join('');
@@ -838,7 +850,7 @@ function recapHighlights(run,fights,options,seat=null) {
   ].join('');
   return (leaders?`<div class="recap-highlight-grid recap-featured-awards">${leaders}</div>`:'')+
     group('Offensive Highlights',[
-      hitAward('Biggest Single-Hit',single),hitAward('Biggest AOE-Hit',area,true),
+      hitAward(options,'Biggest Single-Hit',single),hitAward(options,'Biggest AOE-Hit',area,true),
       cardAward('Top Damage Card','damage',[['Damage dealt','damage']]),
       tokenAward('Top Damage Token','damage','Damage dealt')
     ])+group('Defensive Highlights',[
@@ -1242,17 +1254,6 @@ function actionTotals(fights,options,seat=null) {
 
 const biggestHit = hits => hits.filter(Boolean).sort((a,b)=>b.amount-a.amount||(b.totalDamage??b.amount)-(a.totalDamage??a.amount))[0];
 
-function biggestHitMarkup(biggest,{escape,preview},area=false) {
-  const card=biggest&&artFor(biggest.source.type,biggest.source.id);
-  if (!biggest) return `<p class="stats-note">${area?'No multi-target damage highlight recorded.':'No single-hit highlight recorded.'}</p>`;
-  const enemyCount=biggest.enemiesHit??0, locationCount=biggest.locationsHit??0;
-  const targets=[enemyCount?`${enemyCount} ${enemyCount===1?'enemy':'enemies'}`:'',locationCount?'1 location':''].filter(Boolean).join(' and ');
-  const overkillLabel=amount=>Number.isFinite(amount)?` (${number(amount)} overkill)`:'';
-  return `<div class="recap-highlight">${card.image?preview(card,'stats-asset stats-asset-card'):''}
-    <div><h3>${area?'Biggest multi-target attack':'Biggest single hit'} · ${number(area?biggest.totalDamage:biggest.amount)} damage${overkillLabel(area?biggest.totalOverkillDamage:biggest.overkillDamage)}</h3><p>${escape(card.name)} → ${escape(enemies[biggest.target]?.name??locationName(biggest.target))}</p>
-    ${enemyCount+locationCount>1?`<p>${targets} hit${area?'':` · ${number(biggest.totalDamage)} total damage${overkillLabel(biggest.totalOverkillDamage)}`}</p>`:''}</div></div>`;
-}
-
 function selectHighlights(fights,seat=null) {
   const hitFor=(fight,key)=>seat===null?fight[key]:fight.party[seat]?.[key]??
     (fight[key]?.source.seat===seat?fight[key]:null);
@@ -1268,7 +1269,8 @@ function selectHighlights(fights,seat=null) {
 
 function hitHighlights(fights,options) {
   const {single,area}=selectHighlights(fights);
-  return biggestHitMarkup(single,options)+biggestHitMarkup(area,options,true);
+  const awards=hitAward(options,'Biggest Single Hit',single)+hitAward(options,'Biggest Multi-Target Attack',area,true);
+  return awards?`<div class="stats-highlights recap-highlight-grid">${awards}</div>`:'<p class="stats-empty">No recorded highlights.</p>';
 }
 
 function recapRunTotals(fights,rounds,seat) {
@@ -1478,21 +1480,52 @@ function virtuePhaseStats(runs,{escape,preview}) {
   if (!phases.size) return '<p>No phase details recorded.</p>';
   const nameFor=order=>order===0?'Opening Rewards':order%2?
     `Map before Combat ${(order+1)/2}`:`Rewards after Combat ${order/2}`;
-  return [...phases].sort(([a],[b])=>a-b).map(([order,rows])=>
-    `<div class="stats-table-wrap"><table class="stats-table stats-virtue-phases">
-      <caption>${nameFor(order)}</caption>
-      <thead><tr><th scope="col">Virtue</th><th scope="col">Seen</th><th scope="col">Picked</th></tr></thead>
-      <tbody>${[...rows.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(row=>
-        `<tr><th scope="row"><span class="stats-entity">${preview?.(artFor('virtues',row.name),'stats-thumb')??''}
-          ${escape(row.name)}</span></th><td>${number(row.seen)}</td><td>${number(row.picked)}</td></tr>`).join('')}</tbody>
-    </table></div>`).join('');
+  const virtues=Object.keys(virtueFace);
+  return `<div class="stats-table-wrap"><table class="stats-table stats-virtue-phases">
+    <caption>Times seen / times picked</caption>
+    <thead><tr><th scope="col">Phase</th>${virtues.map(name=>`<th scope="col"><span class="stats-virtue-heading">
+      ${preview?.(artFor('virtues',name),'stats-virtue-icon')??''}<span>${escape(name)}</span></span></th>`).join('')}</tr></thead>
+    <tbody>${[...phases].sort(([a],[b])=>a-b).map(([order,rows])=>
+      `<tr><th scope="row">${nameFor(order)}</th>${virtues.map(name=>{
+        const row=rows.get(name);
+        return row?`<td data-virtue="${escape(name)}">${number(row.seen)} / <strong>${number(row.picked)}</strong></td>`:'<td>—</td>';
+      }).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
 }
 
-function filterSelect(label,key,values,filter,escape) {
-  const selected=filter[key]??'';
-  return `<label>${label}<select data-stats-filter="${key}">
-    ${values.map(([value,name])=>`<option value="${escape(value)}" ${value===selected?'selected':''}>${escape(name)}</option>`).join('')}
-    </select></label>`;
+function versionFilterOptions(runs) {
+  const builds=new Set([statsTrackingStart,...runs.map(run=>recordedBuild(run.detail?.build))]);
+  return [['','Any version'],...[...builds].sort(latestBuildFirst).map(build=>{
+    const tracking=matchesBuild(build,statsTrackingStart)?'Current Tracking':'Earlier Versions';
+    const label=build==='legacy'?'Earlier recap':build+(buildNumber(build)===null?'':' and newer');
+    return [build,label,tracking];
+  })];
+}
+
+const filterValue=(filter,key)=>filter[key]??(key==='sample'?'standard':'');
+
+function filterSelect(label,key,values,filter,escape,preview=false) {
+  const selected=filterValue(filter,key);
+  const option=([value,name])=>`<option value="${escape(value)}"${value===selected?' selected':''}>${escape(name)}</option>`;
+  const groups=new Map();
+  const plain=[];
+  for (const entry of values) {
+    const group=entry[2];
+    if (!group) plain.push(entry);
+    else {
+      if (!groups.has(group)) groups.set(group,[]);
+      groups.get(group).push(entry);
+    }
+  }
+  const target=key==='account'?'data-history-account':`data-stats-filter="${key}"`;
+  const select=`<select ${target}${preview?` aria-label="${escape(label)}"`:''}>${plain.map(option).join('')}
+    ${[...groups].map(([group,entries])=>`<optgroup label="${escape(group)}">${entries.map(option).join('')}</optgroup>`).join('')}
+    </select>`;
+  if (!preview) return `<label>${escape(label)}${select}</label>`;
+  const value=values.find(([id])=>id===selected)?.[1]??values[0]?.[1];
+  const text=key==='abandoned'?(selected==='include'?'Abandoned included':'Abandoned excluded'):value;
+  const active=Boolean(selected)&&selected!=='all';
+  return `<label class="stats-filter-chip${active?' stats-filter-active':''}"><span aria-hidden="true">${escape(text)}</span>${select}</label>`;
 }
 
 function runHistoryList(runs,{button,escape,artImage,runDeviceMark}) {
@@ -1627,7 +1660,7 @@ function statsOverviewSections(runs,options) {
   ];
 }
 
-export function statsView({runs,filter={sample:'all',abandoned:'include'},tab='stats',selected,recap,loading,error,historyAccount,historyAccounts,canErase,resultOutcome,...options}) {
+export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap,loading,error,historyAccount,historyAccounts,canErase,resultOutcome,...options}) {
   const {button,escape}=options;
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
   if (selected) {
@@ -1646,16 +1679,19 @@ export function statsView({runs,filter={sample:'all',abandoned:'include'},tab='s
     ${renderRecapSections(sections)}</main>`;
   }
   const matching=filterRuns(runs,filter);
-  const groups=[['sample','Run sample',[['standard','Standard'],['assisted','Debug used'],['all','All runs']]],
+  const groups=[['sample','Run sample',[['standard','No debug actions'],['assisted','Debug used'],['all','All samples']]],
     ['abandoned','Abandoned runs',[['','Exclude'],['include','Include']]],
     ['mode','Mode',[['','Any mode'],['offline','Offline'],['online','Online']]],
     ['device','Device',[['','Any device'],...Object.entries(runDevices),['unknown','Unknown device']]],
     ...(tab==='history'?[['runOrder','Sort runs',[['','Newest first'],['device','Device']]]]:[]),
-    ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),String(i+1)])]],
+    ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),i===0?'1 hero':`${i+1} heroes`])]],
     ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
     ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,difficultyLabel(id)])]],
-    ['build','Game version',[['','Any version'],...[...new Set(runs.map(run=>formatGameVersion(run.detail?.build??'legacy')))].sort(latestBuildFirst)
-      .map(id=>[id,id==='legacy'?'Earlier recap':id])]]];
+    ['build','Game version',versionFilterOptions(runs)]];
+  if (historyAccounts) groups.unshift(['account','Run history account',[['','My history'],...historyAccounts.map(account=>[
+    account.id,account.name+(account.username&&account.username!==account.name?' (@'+account.username+')':'')
+  ])]]);
+  const filters={...filter,account:historyAccount};
   const surface={...options,button,escape};
   const sections=tab==='stats'?statsOverviewSections(matching,surface):null;
   const body=sections?recapNavigation(sections,button,'Stats sections')+renderRecapSections(sections):runHistoryList(matching,surface);
@@ -1668,11 +1704,15 @@ export function statsView({runs,filter={sample:'all',abandoned:'include'},tab='s
     <div class="stats-tabs" role="tablist" aria-label="Stats &amp; History">${Object.entries(statsTabs).map(([id,name])=>
       `<button type="button" id="stats-tab-${id}" class="btn" role="tab" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}"
         aria-controls="stats-panel-${id}" data-act="stats-tab" data-val="${id}">${name}</button>`).join('')}</div>
-    <details class="stats-detail-group stats-filter-group"${options.filtersOpen?' open':''}><summary>Filter runs</summary>
-    <div class="stats-filters" aria-label="Filter runs">${historyAccounts?`<label>Run history account
-      <select data-history-account><option value="">My history</option>${historyAccounts.map(account=>
-        `<option value="${escape(account.id)}" ${account.id===historyAccount?'selected':''}>${escape(account.name)}${account.username&&account.username!==account.name?' (@'+escape(account.username)+')':''}</option>`).join('')}</select>
-      </label>`:''}${groups.map(([key,label,values])=>filterSelect(label,key,values,filter,escape)).join('')}</div></details>
+    <div class="stats-detail-group stats-filter-group">
+      <div class="stats-filter-heading">
+        ${button('Filter runs','stats-filter-toggle',{css:'quiet',expanded:Boolean(options.filtersOpen),controls:'stats-filter-controls'})}
+        <div class="stats-filter-preview">${groups.map(([key,label,values])=>filterSelect(label,key,values,filters,escape,true)).join('')}</div>
+      </div>
+      <div class="stats-filters" id="stats-filter-controls" aria-label="Filter runs"${options.filtersOpen?'':' hidden'}>
+        ${groups.map(([key,label,values])=>filterSelect(label,key,values,filters,escape)).join('')}
+      </div>
+    </div>
     ${loading?'<p role="status">Loading run history…</p>':''}${error?`<p role="status">${escape(error)}</p>`:''}
     ${Object.keys(statsTabs).map(id=>`<div class="stats-view-panel" id="stats-panel-${id}" role="tabpanel"
       aria-labelledby="stats-tab-${id}"${tab===id?'':' hidden'}>${tab===id?body:''}</div>`).join('')}</main>`;

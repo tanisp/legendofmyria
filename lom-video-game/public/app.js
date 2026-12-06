@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v445';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v446';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v423';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v445';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v446';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -204,7 +204,7 @@ let resultRecapOrigin=null;
 let runReplay=null;
 let replayStep=0;
 let statsOrder={sortKind:'',sort:'',ascending:false};
-let statsFilter={sample:'all',abandoned:'include'};
+let statsFilter={sample:'all'};
 let setupSeat = 0;
 let deckHero = 0;
 let sharedDeck = 'main';
@@ -3272,7 +3272,7 @@ function statsScreen(runs,selected) {
   return statsView({runs,filter:statsFilter,tab:historyTab,selected,
     recap,recapSeat,recapDeckSeat,recapRewardsSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
     ...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,abilityTypeCounts,
-    filtersOpen:Boolean(root.querySelector('.stats-filter-group[open]')),
+    filtersOpen:Boolean(root.querySelector('#stats-filter-controls:not([hidden])')),
     cardDetailsOpen:Boolean(root.querySelector('.stats-card-detail[open]')),
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
@@ -3365,7 +3365,7 @@ function jumpToRecapSection(id) {
   scheduleRecapNavigation();
 }
 
-async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount=false}={}) {
+async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount='',startTab='stats'}={}) {
   const request=++historyRequest;
   if (!keepSelection||fromResult) {
     recapSeat=null;
@@ -3391,7 +3391,7 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   if (!keepSelection) {
     currentRunRecap=null;
     selectedRun=null;
-    if (!focusAccount) historyTab='stats';
+    if (!focusAccount) historyTab=startTab;
   }
   const pendingSave=!account&&!onlineRun&&completed?recordOfflineRun(completed):null;
   if (onlineRun) leaveRoomView();
@@ -3401,7 +3401,7 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   localRuns=[];
   remoteRuns=[];
   historyLoading=true;
-  const focusSelector=()=>root.querySelector('[data-history-account]')?.focus({preventScroll:true});
+  const focusSelector=()=>root.querySelector(`${focusAccount} [data-history-account]`)?.focus({preventScroll:true});
   render({focusHeading:!keepSelection&&!focusAccount});
   if (focusAccount) focusSelector();
   const getRemote=async()=>{
@@ -4638,7 +4638,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:screen==='replay'?'stats':screen,sandbox:screen==='run'&&state.sandbox===true,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      syncSetupDifficulty,deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,sequentialBuildFilter:true,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
+      syncSetupDifficulty,deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,sequentialBuildFilter:true,excludeAbandonedByDefault:true,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
 }
@@ -4662,6 +4662,7 @@ function restoreView() {
     const position=view.historyListPosition;
     historyListPosition=Number.isFinite(position?.scroll)&&Number.isFinite(position?.top)?position:null;
     statsFilter={...statsFilter,...view.statsFilter};
+    if (!view.excludeAbandonedByDefault) delete statsFilter.abandoned;
     if (!view.sequentialBuildFilter&&statsFilter.build) statsFilter.build=formatGameVersion(statsFilter.build);
     statsOrder=view.statsOrder??statsOrder;
     return;
@@ -7272,7 +7273,11 @@ root.addEventListener('click', event => {
       if (val==='online'&&online.user) return onlineClick('online-host');
       return render();
     }
-    if (act==='stats-history') return openStatsHistory();
+    if (act==='stats-history') {
+      const bounds=control.getBoundingClientRect();
+      const history=event.detail>0&&event.clientX>=bounds.left+bounds.width/2;
+      return openStatsHistory({startTab:history?'history':'stats'});
+    }
     if (act==='run-recap') return openStatsHistory({fromResult:true});
     if (act==='result-recap-back'&&resultRecapOrigin) {
       const origin=resultRecapOrigin;
@@ -7324,6 +7329,12 @@ root.addEventListener('click', event => {
       return;
     }
     if (act==='stats-tab') return selectStatsTab(val);
+    if (act==='stats-filter-toggle') {
+      const controls=root.querySelector('#stats-filter-controls');
+      controls.hidden=!controls.hidden;
+      control.setAttribute('aria-expanded',String(!controls.hidden));
+      return;
+    }
     if (act==='stats-sort') {
       const [sortKind,sort]=val.split(':');
       const column=control.closest('th');
@@ -8243,7 +8254,8 @@ root.addEventListener('change', event => {
       render();
     });
   } else if (control.hasAttribute('data-history-account')) {
-    openStatsHistory({account:control.value,keepSelection:false,focusAccount:true});
+    const focusAccount=control.closest('.stats-filter-preview')?'.stats-filter-preview':'#stats-filter-controls';
+    openStatsHistory({account:control.value,focusAccount});
   } else if (control.dataset.statsGallerySort) {
     const sortKind=control.dataset.statsGallerySort;
     statsOrder={sortKind,sort:control.value,ascending:false};
@@ -8251,9 +8263,10 @@ root.addEventListener('change', event => {
     root.querySelector(`[data-stats-gallery-sort="${CSS.escape(sortKind)}"]`)?.focus({preventScroll:true});
   } else if (control.dataset.statsFilter) {
     const key=control.dataset.statsFilter;
+    const scope=control.closest('.stats-filter-preview')?'.stats-filter-preview':'#stats-filter-controls';
     statsFilter[key]=control.value;
     render();
-    root.querySelector(`[data-stats-filter="${key}"]`)?.focus({preventScroll:true});
+    root.querySelector(`${scope} [data-stats-filter="${key}"]`)?.focus({preventScroll:true});
   } else if (control.dataset.debugField || control.hasAttribute('data-debug-token')) {
     const field = control.dataset.debugField ?? 'token';
     debugView[field] = field==='hero' ? Number(control.value) : control.value;
