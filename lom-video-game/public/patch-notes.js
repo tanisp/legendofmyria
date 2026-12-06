@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v460', tags:['ux'], notes:[
+    'Combat card choices use the Hand, Energy, and In-Play zones when the cards are laid out. Prompts give the number to choose. Card options in menus wrap into rows of 150-pixel-wide cards.'
+  ]},
   {version:'Beta v459', tags:['bugfix','ux'], notes:[
     'The Energy Deck count updates as each card starts moving into play.',
     'Virtue card instructions appear while dragging an eligible card.'
