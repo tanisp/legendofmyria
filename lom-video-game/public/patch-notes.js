@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v437', tags:['stats','ux'], notes:[
+    'Run Recap has a sticky section navigator and a redesigned run header.',
+    'Run history uses gold for victories and purple for defeats. Control has its own chart in Run Aspects.'
+  ]},
   {version:'Beta v436', tags:['stats','ux'], notes:[
     'Card Types hides zero stats, and Gain Curse has been removed from the Actions display.'
   ]},

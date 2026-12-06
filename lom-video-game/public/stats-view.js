@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v436';
+import { formatGameVersion } from './patch-notes.js?v=v437';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -889,11 +889,15 @@ function runControl(fights,seat=null) {
     ?fights.reduce((sum,fight)=>sum+(scoped(fight,'cardsDrawnOutsideRed')??
       total(fight.cards.filter(card=>card.seat===seat),'drawnOutsideRed')),0)
     :drawsOutsideRed(fights,cards);
-  return `<section class="recap-summary-chart recap-control"><h3>Control</h3>${recapMetrics([
-    ['Cards drawn (excluding RED)',drawn],['Enemies pushed',pushes.length?total(pushes,'amount'):null],
-    ['Move spent',moves.length?total(moves,'amount'):null],
-    ['Energy refreshed or played (excluding RED)',energy.length?total(energy,'amount'):null]
-  ])}</section>`;
+  const entries=[
+    ['Cards drawn (excluding RED)',drawn,'#72c8df'],
+    ['Enemies pushed',pushes.length?total(pushes,'amount'):null,'#f4a459'],
+    ['Move spent',moves.length?total(moves,'amount'):null,'#79ce9c'],
+    ['Energy refreshed or played (excluding RED)',energy.length?total(energy,'amount'):null,'#c89be8']
+  ];
+  const known=entries.map(([,amount])=>amount).filter(Number.isFinite);
+  return `<section class="recap-summary-chart recap-control"><h3>Control</h3>
+    ${recapPie('Control actions',known.length?known.reduce((sum,amount)=>sum+amount,0):null,entries)}</section>`;
 }
 
 function runSummaryCharts(fights,damage,kills,rounds,control) {
@@ -953,14 +957,6 @@ function virtueTotals({drafts,fights,mapVirtuesSeen},options,seat=null) {
       ['Times seen',number(seen.get(name)??0)],['Times picked',number(picked.get(name)??0)]
     ]
   })),options,'symbol');
-}
-
-function encounterStats(fights,options,{seat=null,afterEnemies=''}={}) {
-  const opponents=opponentStats(fights,seat);
-  const columns=seat===null?tables.enemies:[recorded('defeated','Defeated'),...tables.enemies.slice(1)];
-  return `${section('Enemies',table('enemies',opponents.enemies,options,columns))}
-    ${afterEnemies}
-    ${section('Locations',table('locations',opponents.locations,options,locationColumns))}`;
 }
 
 export function heroPerformance(run,seat) {
@@ -1271,8 +1267,8 @@ function recapRunTotals(fights,rounds,seat) {
   ]);
 }
 
-export function runDetail(run,options,seat=null) {
-  if (!run.detail) return '<p class="stats-empty">Detailed tracking is unavailable for this run.</p>';
+function recapSections(run,options,seat=null) {
+  if (!run.detail) return [];
   if (!run.party[seat]) seat=null;
   const {escape,preview}=options;
   const personal=seat===null?null:heroPerformance(run,seat);
@@ -1288,32 +1284,50 @@ export function runDetail(run,options,seat=null) {
   const totalDealt=personal?(personal.damage??0):fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
   const rounds=total(fights,'rounds');
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
-  const exhaustionSection=exhausted?section('What exhausted the heroes',defeats.length?
+  const exhaustion=defeats.length?
     `<div class="recap-chips">${defeats.map(row=>chip(sourceArt(row),hero(row.seat)+' · '+row.kills+' KO'+(row.kills===1?'':'s'))).join('')}</div>`:
-    '<p>Exhaustion source unavailable.</p>'):'';
+    '<p>Exhaustion source unavailable.</p>';
+  const opponents=opponentStats(fights,seat);
+  const enemyColumns=seat===null?tables.enemies:[recorded('defeated','Defeated'),...tables.enemies.slice(1)];
   const legacy=personal?personal.fights.some(row=>!row.tracked):fights.some(fight=>fight.damageDealt===undefined);
   const combatList=fights.length?`<div class="recap-fight-list">${fights.map(fight=>{
     const index=run.detail.fights.indexOf(fight);
     return combatRecap(run,fight,index,index+1,options,records.get(fight),seat);
   }).join('')}</div>`:'<p>No fights taken.</p>';
-  return `
-    ${section('Run Aspects',`${runSummaryCharts(scoped,totalDealt,kills,rounds,runControl(fights,seat))}
-    ${recapRunTotals(fights,rounds,seat)}
-    ${legacy?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}`)}
-    ${section('Combats',combatList,'combats')}
-    ${section('Highlights',recapHighlights(run,fights,options,seat),'highlights')}
-    ${section('Ability Cards',runCardUsage(fights,options,seat),'cards')}
-    ${section('Card Types',recapCardTypes(run,fights,options,seat),'card-types')}
-    ${section('Energy',runEnergyUsage(fights,options,seat),'energy')}
-    ${section('Tokens',tokenStats(personal?personal.fights.map(({fight,member})=>({...member,rounds:fight.rounds})):fights,options,Boolean(personal)),'tokens')}
-    ${section('Actions',actionTotals(fights,options,seat),'actions')}
-    ${section('Virtues',virtueTotals(run.detail,options,seat))}
-    ${encounterStats(fights,options,{seat,afterEnemies:exhaustionSection})}
-    ${section('Rewards',rewardsRecap(run,options,seat),'rewards')}
-    ${section('Map Path',recapMapPath(run.detail,options),'map-path')}
-    ${section('Final decks',finalDecks(run.party,options,seat),'decks')}
-    ${section('Campfire',campfireRecap(run,options,seat),'campfire')}
-    ${section('Game time',phaseTimingTable([run]))}`;
+  return [
+    ['Run Aspects',`${runSummaryCharts(scoped,totalDealt,kills,rounds,runControl(fights,seat))}
+      ${recapRunTotals(fights,rounds,seat)}
+      ${legacy?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}`,'aspects'],
+    ['Combats',combatList,'combats'],
+    ['Highlights',recapHighlights(run,fights,options,seat),'highlights'],
+    ['Ability Cards',runCardUsage(fights,options,seat),'cards'],
+    ['Card Types',recapCardTypes(run,fights,options,seat),'card-types'],
+    ['Energy',runEnergyUsage(fights,options,seat),'energy'],
+    ['Tokens',tokenStats(personal?personal.fights.map(({fight,member})=>({...member,rounds:fight.rounds})):fights,options,Boolean(personal)),'tokens'],
+    ['Actions',actionTotals(fights,options,seat),'actions'],
+    ['Virtues',virtueTotals(run.detail,options,seat),'virtues'],
+    ['Enemies',table('enemies',opponents.enemies,options,enemyColumns),'enemies'],
+    ...(exhausted?[['What exhausted the heroes',exhaustion,'exhaustions']]:[]),
+    ['Locations',table('locations',opponents.locations,options,locationColumns),'locations'],
+    ['Rewards',rewardsRecap(run,options,seat),'rewards'],
+    ['Map Path',recapMapPath(run.detail,options),'map-path'],
+    ['Final decks',finalDecks(run.party,options,seat),'decks'],
+    ['Campfire',campfireRecap(run,options,seat),'campfire'],
+    ['Game time',phaseTimingTable([run]),'time']
+  ];
+}
+
+const renderRecapSections=sections=>sections.map(fields=>section(...fields)).join('')||
+  '<p class="stats-empty">Detailed tracking is unavailable for this run.</p>';
+
+export function runDetail(run,options,seat=null) {
+  return renderRecapSections(recapSections(run,options,seat));
+}
+
+function recapNavigation(sections,button) {
+  return sections.length?`<nav class="recap-section-nav" aria-label="Run recap sections">
+    ${sections.map(([title,,id])=>button(title,'recap-jump',{value:id,css:'quiet'})).join('')}
+  </nav>`:'';
 }
 
 function campfireRecap(run,{escape,artImage},seat=null) {
@@ -1452,7 +1466,9 @@ function filterSelect(label,key,values,filter,escape) {
 export function statsView({runs,filter,tab,selected,recap,loading,error,historyAccount,historyAccounts,canErase,resultOutcome,...options}) {
   const {button,escape,artImage,runDeviceMark}=options;
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
-  if (selected) return `<main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
+  if (selected) {
+    const sections=recapSections(selected,options,options.recapSeat);
+    return `<main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
     ${button('← Back',resultOutcome?'result-recap-back':'stats-all',{
       css:'quiet stats-back',label:resultOutcome?'Back to '+resultOutcome:'Back to run history'
     })}
@@ -1461,8 +1477,10 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
       ${canErase?button('Erase Run','erase-run',{css:'quiet'}):''}
     </div></div>
     ${accountName?`<p class="stats-note">${escape(accountName)}’s run history</p>`:''}
+    ${recapNavigation(sections,button)}
     ${recap(selected,options.recapSeat)}
-    ${runDetail(selected,options,options.recapSeat)}</main>`;
+    ${renderRecapSections(sections)}</main>`;
+  }
   const matching=filterRuns(runs,filter);
   const measured=matching.filter(run=>run.detail);
   const decided=matching.filter(finished);
@@ -1494,12 +1512,24 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
       const art=artFor('heroes',hero.id??Object.keys(heroes).find(id=>heroes[id].name===hero.name)??hero.name);
       return art.image?artImage(art,'',true):'';
     }).join('');
+    const status=[
+      run.mode==='online'?'Online':'Offline',`${run.route.length} cleared`,
+      combat?encounterLabel('Combat '+combat,run.detail?.fights.at(-1)?.depth??combat-1):'No combat',
+      time(run.durationMs)
+    ];
+    const details=[
+      new Date(run.finishedAt).toLocaleDateString(),run.detail?.build&&formatGameVersion(run.detail.build),
+      run.seed!==undefined&&'Seed '+run.seed,run.detail?.assisted&&'Debug'
+    ].filter(Boolean);
+    const outcome=outcomes[run.outcome];
     return button(`${portraits?`<span class="stats-portraits" aria-hidden="true">${portraits}</span>`:''}
-      <span class="stats-run-copy"><strong>${runDeviceMark(run.device)} ${escape(outcomes[run.outcome]??run.outcome)} · ${escape(run.party.map(hero=>hero.name).join(', '))}</strong>
-      <small>${escape(new Date(run.finishedAt).toLocaleDateString())} · ${run.mode==='online'?'Online':'Offline'} · ${run.route.length} cleared ·
-        ${combat?encounterLabel('Combat '+combat,run.detail?.fights.at(-1)?.depth??combat-1):'No combat'}${run.detail?.build?' · '+escape(formatGameVersion(run.detail.build)):''} ·
-        ${time(run.durationMs)}${run.seed===undefined?'':' · Seed '+escape(run.seed)}${run.detail?.assisted?' · Debug':''}</small></span>`,
-      'stats-run',{value:run.mode+':'+run.id,css:'stats-run-row'});
+      <span class="stats-run-copy">
+        <span class="stats-run-title"><strong class="stats-run-outcome">${escape(outcome??run.outcome)}</strong>
+          <span>${escape(run.party.map(hero=>hero.name).join(', '))}</span></span>
+        <small>${runDeviceMark(run.device)} ${escape(status.join(' · '))}</small>
+        <small>${escape(details.join(' · '))}</small>
+      </span>`,
+      'stats-run',{value:run.mode+':'+run.id,css:'stats-run-row'+(outcome?' run-outcome-'+run.outcome:'')});
   }).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
   else if (tab==='tokens'||tab==='actions') body=section(statsTabs[tab],tab==='tokens'?tokenStats(fights,options):
     hitHighlights(fights,options)+actionTotals(fights,options));

@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v436';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v437';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v423';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v436';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v437';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -3206,7 +3206,17 @@ function recordOfflineRun(run,outcome=run.phase) {
 function recap(entry,seat=null) {
   const result={victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'}[entry.outcome];
   const duration=Math.floor((entry.durationMs??0)/1000);
-  const time=entry.durationMs==null?'':` · ${Math.floor(duration/60)}m ${duration%60}s ${entry.mode==='online'?'elapsed':'played'}`;
+  const time=`${Math.floor(duration/60)}m ${duration%60}s`;
+  const metadata=[
+    entry.mode==='online'?'Online':'Offline',new Date(entry.finishedAt).toLocaleString(),
+    entry.detail?.build&&formatGameVersion(entry.detail.build),entry.detail?.assisted&&'Debug used'
+  ].filter(Boolean);
+  const facts=[
+    ['Encounters cleared',entry.route.length],
+    ...(entry.durationMs==null?[]:[[entry.mode==='online'?'Time elapsed':'Time played',time]]),
+    ...(entry.turns===undefined?[]:[['Turns completed',entry.turns]]),
+    ['Campfire',entry.campfire?'Used':'Unused']
+  ];
   const deck=(label,cards)=>cards?.length?`<p><b>${label}</b> · ${escape(cards.join(', '))}</p>`:'';
   const route=entry.route.map(encounterLabel);
   const lastFight=entry.detail?.fights.at(-1);
@@ -3221,14 +3231,20 @@ function recap(entry,seat=null) {
         <small>${hero.hp} HP${damage===null?'':` · ${damage.toLocaleString()} damage`}</small><small>${escape(difficulty)}</small></span>`,
       'recap-seat',{value:index,pressed:index===seat,css:'recap-hero',label:`${hero.name}’s personal stats`});
     }).join('')}</div>`:'';
-  return `<article class="run-recap recap-header">
-    <header><strong>${result} · ${escape(entry.party.map(hero=>hero.name).join(', '))}</strong>
-      <span>${runDeviceMark(entry.device)} ${entry.mode==='online'?'Online':'Offline'} · ${entry.route.length} cleared${time}${entry.detail?.build?' · '+escape(formatGameVersion(entry.detail.build)):''}${entry.detail?.assisted?' · Debug used':''}</span></header>
+  return `<article class="run-recap recap-header${result?' run-outcome-'+entry.outcome:''}">
+    <header class="recap-masthead">
+      <div class="recap-identity">
+        <strong class="recap-outcome">${result??''}</strong>
+        <p class="recap-party-name">${escape(entry.party.map(hero=>hero.name).join(', '))}</p>
+        <p class="recap-run-meta">${runDeviceMark(entry.device)} ${escape(metadata.join(' · '))}</p>
+      </div>
+      <dl class="recap-header-facts">${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
+    </header>
     <div class="recap-details">
-      <p>${escape(new Date(entry.finishedAt).toLocaleString())}
-        ${entry.seed===undefined?'':` · Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}`}
-        ${entry.turns===undefined?'':` · ${entry.turns} turns completed`} · Campfire ${entry.campfire?'used':'unused'}</p>
-      <p><b>Cleared</b> · ${escape(route.join(' → ')||'No encounters')}${lastEncounter&&entry.outcome!=='victory'?` · Last encounter: ${escape(lastEncounter)}`:''}</p>
+      <div class="recap-route">
+        <p><b>Cleared</b> · ${escape(route.join(' → ')||'No encounters')}${lastEncounter&&entry.outcome!=='victory'?` · Last encounter: ${escape(lastEncounter)}`:''}</p>
+        ${entry.seed===undefined?'':`<p class="recap-seed">Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}</p>`}
+      </div>
       ${roster||entry.party.map(hero=>`<section><div><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
         <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Normal'}</p>
         ${deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</div></section>`).join('')}
@@ -3285,11 +3301,57 @@ root.addEventListener('keydown',event=>{
   selectRecapHeroTab(tabs[next]);
 });
 
+let recapNavigationFrame=0;
+let recapJump=null;
+
+function syncRecapNavigation() {
+  recapNavigationFrame=0;
+  const nav=root.querySelector('.recap-section-nav');
+  if (!nav) { recapJump=null; return; }
+  const navHeight=nav.getBoundingClientRect().height;
+  nav.parentElement.style.setProperty('--recap-nav-height',`${navHeight}px`);
+  const links=Array.from(nav.querySelectorAll('[data-act="recap-jump"]'));
+  let active=links[0];
+  if (recapJump?.nav===nav&&recapJump.scroll===window.scrollY) {
+    active=links.find(link=>link.dataset.val===recapJump.id)??active;
+  } else {
+    recapJump=null;
+    for (const link of links) {
+      const heading=document.getElementById('recap-'+link.dataset.val);
+      if (heading.getBoundingClientRect().top>navHeight+12) break;
+      active=link;
+    }
+    const page=document.scrollingElement;
+    if (window.scrollY>0&&page.scrollHeight-page.clientHeight-window.scrollY<=1) active=links.at(-1);
+  }
+
+  const previous=nav.querySelector('[aria-current]');
+  if (active===previous) return;
+  previous?.removeAttribute('aria-current');
+  active.setAttribute('aria-current','location');
+  const rail=nav.getBoundingClientRect();
+  const item=active.getBoundingClientRect();
+  if (item.left<rail.left+4) nav.scrollLeft+=item.left-rail.left-4;
+  else if (item.right>rail.right-4) nav.scrollLeft+=item.right-rail.right+4;
+}
+
+function scheduleRecapNavigation() {
+  if (!recapNavigationFrame&&root.querySelector('.recap-section-nav')) {
+    recapNavigationFrame=requestAnimationFrame(syncRecapNavigation);
+  }
+}
+
+window.addEventListener('scroll',scheduleRecapNavigation,{passive:true});
+window.addEventListener('resize',scheduleRecapNavigation);
+
 function jumpToRecapSection(id) {
   const target=root.querySelector('#recap-'+CSS.escape(id));
   if (!target) return;
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'start',behavior:'instant'});
+  const nav=root.querySelector('.recap-section-nav');
+  if (nav) recapJump={nav,id:id.startsWith('combat-')?'combats':id,scroll:window.scrollY};
+  scheduleRecapNavigation();
 }
 
 async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount=false}={}) {
@@ -4182,6 +4244,8 @@ function render(options = {}) {
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog()}
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`;
+  recapJump=null;
+  scheduleRecapNavigation();
   renderedScreen=screen;
   root.querySelectorAll('.reward-draft-layout,.reward-draft').forEach((board,index)=>{
     board.scrollTop=draftScroll[index]??0;
