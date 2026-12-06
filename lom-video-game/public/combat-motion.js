@@ -48,6 +48,15 @@ const intentionSelector = id => {
 };
 const pileID = id => id?.startsWith('played:')?id.split(':').slice(0,2).join(':'):id;
 
+function pileControl(id) {
+  const [zone,seat]=id.split(':');
+  if (zone==='played') return document.querySelector(`[data-preview-pile="played"][data-party-hero="${CSS.escape(seat)}"]`);
+  if (zone==='main'||zone==='relic') return document.querySelector(`[data-act="shared-deck"][data-val="${CSS.escape(id)}"]`);
+  if (zone==='curse') return document.querySelector('.curse-tracker');
+  if (zone==='intention-deck') return document.querySelector('.intention-pile');
+  return document.querySelector(`[data-act="view-pile"][data-val="${CSS.escape(id)}"]`);
+}
+
 function cardAction({mode,from,to,art,cardCount}) {
   if (mode==='deal'&&from?.startsWith('draw:')&&to?.startsWith('hand:')&&cardCount) {
     return {seat:to.split(':')[1],name:'draw',count:cardCount};
@@ -94,12 +103,7 @@ export function captureCombatAnchors(events) {
     }
     const displayed = document.querySelector(`[data-act="view-pile"][data-val="draw:${seat}"]`);
     const actor = document.querySelector(`[data-event-anchor="hero:${seat}"]`);
-    const pile = zone==='played'
-      ? document.querySelector(`[data-preview-pile="played"][data-party-hero="${CSS.escape(seat)}"]`)
-      : zone==='main'||zone==='relic' ? document.querySelector(`[data-act="shared-deck"][data-val="${id}"]`)
-      : zone==='curse' ? document.querySelector('.curse-tracker')
-      : zone==='intention-deck' ? document.querySelector('.intention-pile')
-      : document.querySelector(`[data-act="view-pile"][data-val="${id}"]`);
+    const pile=pileControl(id);
     if (pile) {
       const box=pile.getBoundingClientRect();
       if (box.width&&box.height&&(zone==='intention-deck'||box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight)) {
@@ -176,6 +180,31 @@ let playedNameBadge, topPlayedAbility;
 let stackFocusOrder=0;
 const battlefieldEffects=new Map();
 let battlefieldEffectFrame=0;
+const livePileHighlights=new Map();
+let pileHighlightFrame=0;
+
+function followPileHighlights() {
+  pileHighlightFrame=0;
+  const positions=new Map();
+  for (const id of livePileHighlights.values()) {
+    if (positions.has(id)) continue;
+    const control=pileControl(id);
+    const box=control?.getBoundingClientRect();
+    positions.set(id,box?.width&&box.height?{
+      left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',
+      borderRadius:getComputedStyle(control).borderRadius
+    }:null);
+  }
+  for (const [pulse,id] of livePileHighlights) {
+    const position=positions.get(id);
+    pulse.hidden=!position;
+    if (position) for (const [property,value] of Object.entries(position)) {
+      if (pulse.style[property]!==value) pulse.style[property]=value;
+    }
+  }
+  if (livePileHighlights.size) pileHighlightFrame=requestAnimationFrame(followPileHighlights);
+}
+
 const liveBattlefield=()=>document.querySelector('#combat-tabletop .tabletop-mat');
 function battlefieldHoverArt(anchor) {
   return document.querySelector(anchor
@@ -581,6 +610,9 @@ export function stopCombatMotion() {
   battlefieldEffects.clear();
   cancelAnimationFrame(battlefieldEffectFrame);
   battlefieldEffectFrame=0;
+  livePileHighlights.clear();
+  cancelAnimationFrame(pileHighlightFrame);
+  pileHighlightFrame=0;
   timelineEndAt=0;
   enemySequenceUntil=0;
   turnSequenceUntil=0;
@@ -1213,8 +1245,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const {left,top,width,height}=box;
         Object.assign(pulse.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px',
           borderRadius:getComputedStyle(anchor).borderRadius});
-        const remove=id==='intention-deck'?attachToBoard(pulse):()=>pulse.remove();
-        if (id!=='intention-deck') layer.append(pulse);
+        const remove=id==='intention-deck'?attachToBoard(pulse):()=>{
+          livePileHighlights.delete(pulse);
+          pulse.remove();
+        };
+        if (id!=='intention-deck') {
+          layer.append(pulse);
+          livePileHighlights.set(pulse,id);
+        }
         const duration=end-start;
         const fadeIn=Math.min(85,duration/3);
         const animation=animateMotion(pulse,[{opacity:0},{opacity:1,offset:fadeIn/duration},
@@ -1222,6 +1260,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         animation.finished.then(remove,remove);
       }
     }
+    if (!pileHighlightFrame&&livePileHighlights.size) followPileHighlights();
   }
 
   function finishEnemyFocus() {

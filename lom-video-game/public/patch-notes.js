@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v463', tags:['bugfix','visual'], notes:[
+    'Combat pile highlights follow their buttons as card counts change and the buttons resize or shift.'
+  ]},
   {version:'Beta v462', tags:['bugfix','ux'], notes:[
     'Relic prompts show what you gain for a payment. Refining Glass states that spending 1 Power grants 1 Keen.'
   ]},
