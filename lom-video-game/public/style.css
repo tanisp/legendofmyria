@@ -1730,7 +1730,10 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .reward-draft[data-reward-board="mobile"] {
   --reward-ratio:calc(6 / 7); --reward-center:50.3%; --reward-drop-height:15%;
+  position:relative; overscroll-behavior:contain;
 }
+.reward-progress .rewards-zoom { min-height:36px; padding:.3rem .45rem; gap:.25rem; }
+.rewards-zoom svg { width:1rem; height:1rem; }
 .reward-return-card {
   --pair-color:color-mix(in srgb,var(--owner-color,var(--accent)) 82%,white);
   position:fixed; z-index:51; pointer-events:none;
@@ -1738,13 +1741,17 @@ html.no-motion .shared-cursor { transition:none; }
 :is(.board-reward,.reward-return-card)[data-reward-owner="reaver"] { --pair-color:var(--owner-color); }
 .reward-return-card { object-fit:contain; border-radius:var(--card-radius); transform-origin:top left; }
 .reward-draft-frame { position:relative; flex:none; container-type:inline-size; aspect-ratio:var(--reward-ratio);
-  width:min(100cqw,calc(100cqh * var(--reward-ratio)),var(--reward-board-max,1497px)); }
+  --reward-fit-width:min(100cqw,calc(100cqh * var(--reward-ratio)),var(--reward-board-max,1497px));
+  width:calc(var(--reward-fit-width) * var(--reward-zoom,1)); }
 .reward-draft-mat { position:absolute; inset:0; height:100%; aspect-ratio:auto; }
 @media (pointer:coarse) and (orientation:landscape) {
   .reward-draft[data-reward-board="mobile"] { align-items:flex-start; overflow-y:auto; overscroll-behavior:contain; }
   .reward-draft[data-reward-board="mobile"] .reward-draft-frame {
-    width:min(100cqw,max(320px,calc(100cqh * var(--reward-ratio))),1497px);
+    --reward-fit-width:min(100cqw,max(320px,calc(100cqh * var(--reward-ratio))),1497px);
   }
+}
+.reward-draft[data-reward-zoomed] {
+  align-items:flex-start; justify-content:flex-start; overflow:auto; touch-action:pan-x pan-y;
 }
 .rewards-resolution { flex:1; min-height:0; margin-block-start:2.5rem; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:.45rem; }
 .virtue-rack,.reward-decks { min-height:0; min-width:0; padding:.4rem; border:1px solid var(--line); border-radius:7px; background:var(--panel); display:flex; gap:.4rem; }
@@ -2234,7 +2241,7 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-award-stats .stats-gallery-values dd { margin:0; text-align:right; overflow-wrap:anywhere; }
 
 /* The printed pair rows leave the center of the board clear for dropping a pair. */
-.board-reward[data-drag-reward] { cursor:grab; touch-action:none; }
+.board-reward[data-drag-reward] { cursor:grab; touch-action:none; -webkit-touch-callout:none; }
 .reward-drop,.reward-draft-instruction {
   position:absolute; inset:var(--reward-center) 2% auto; translate:0 -50%; block-size:var(--reward-drop-height);
   display:grid; place-items:center; padding:.2rem .5rem;

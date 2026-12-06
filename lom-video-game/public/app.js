@@ -1,19 +1,19 @@
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v449';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v449';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v449';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v450';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v450';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v450';
 import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v449';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v450';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
-import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, summarizeRun } from './run-history.js?v=v449';
+import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, summarizeRun } from './run-history.js?v=v450';
 import { parseSeed } from './seed.js';
-import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v449';
+import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v450';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v449';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v450';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v434';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v449';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v450';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -162,6 +162,7 @@ const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer
 let logDockPinned=false, logDockOpen=false, logDockScroll=0;
 const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
 let desktopBattlefieldZoom = battlefieldScales[0];
+let mobileRewardsZoom = battlefieldScales[0];
 const battlefieldZoom = () => mobileRewards.matches?settings.mobileBattlefieldZoom:desktopBattlefieldZoom;
 let rebindingKey = null;
 let screen = 'menu';
@@ -1528,12 +1529,15 @@ function rewardsBoard(draft) {
       ${ownerName?`<span class="pair-owner" aria-hidden="true">${escape(ownerName)}</span>`:''}
     </button>`;
   })).join('');
-  return `<div class="reward-draft" data-reward-board="${board}" role="region" aria-label="Rewards board with six top and six bottom pairs">
+  const zoom=board==='mobile'?mobileRewardsZoom:1;
+  return `<div class="reward-draft" data-reward-board="${board}" ${zoom>1?'data-reward-zoomed':''}
+    style="--reward-zoom:${zoom}" id="rewards-tabletop" role="region" aria-label="Rewards board with six top and six bottom pairs">
     <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-${board}.webp${board==='desktop'?'?v=v376':''})">${pieces}</div>
       ${board==='desktop'?`<div class="reward-side-target reward-side-target-left" aria-hidden="true" hidden></div>
         <div class="reward-side-target reward-side-target-right" aria-hidden="true" hidden></div>`:''}
       <p class="reward-draft-instruction" ${hintDismissed?'data-hint-dismissed':''}
-        style="--reward-hint-offset:${-hintAge}ms">Drag ${pairs} to the middle.</p>
+        data-drop-label="Drag ${pairs} to the middle." style="--reward-hint-offset:${-hintAge}ms">${zoom>1?
+        'Swipe to pan. Hold a pair to drag it.':`Drag ${pairs} to the middle.`}</p>
       <button type="button" class="reward-drop${returning?' reward-drop-confirmed':''}" data-act="drop-reward"
         ${returning?'disabled':'hidden'}>${returning?.label??''}</button></div>
   </div>`;
@@ -2058,7 +2062,9 @@ function rewardScreen() {
   if (!draft.locked) return `<main class="shell rewards">
     <div class="reward-draft-layout">${rewardsBoard(draft)}</div>
     <div class="phase-footer">
-      <div class="reward-progress">${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
+      <div class="reward-progress">${mobileRewards.matches?button(`${toolbarIcon('zoom')}<small aria-hidden="true">${mobileRewardsZoom}×</small>`,'rewards-zoom',{
+        css:'rewards-zoom',controls:'rewards-tabletop',label:`Rewards board zoom, ${mobileRewardsZoom} times. Activate to cycle.`
+      }):''}${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
       ${advanceButton}
     </div>
   </main>`;
@@ -4207,7 +4213,7 @@ function render(options = {}) {
   }
   const previousRewardDecks=root.querySelector('.reward-deck-list');
   const rewardDeckScroll=previousRewardDecks?.scrollTop??0;
-  const draftScroll=[...root.querySelectorAll('.reward-draft-layout,.reward-draft')].map(board=>board.scrollTop);
+  const draftScroll=[...root.querySelectorAll('.reward-draft-layout,.reward-draft')].map(board=>[board.scrollLeft,board.scrollTop]);
   const addPanel=motion&&previousRewardDecks?.querySelector('.reward-add-panel:not([data-closing])');
   const previousAdd=addPanel&&{node:addPanel,box:addPanel.getBoundingClientRect(),viewport:previousRewardDecks.getBoundingClientRect()};
   const mapScroll = new Map([...root.querySelectorAll('[data-map-scroll]')].map(map=>[map.dataset.mapScroll,[map.scrollTop,map.scrollLeft]]));
@@ -4260,7 +4266,8 @@ function render(options = {}) {
   scheduleRecapNavigation();
   renderedScreen=screen;
   root.querySelectorAll('.reward-draft-layout,.reward-draft').forEach((board,index)=>{
-    board.scrollTop=draftScroll[index]??0;
+    const [left,top]=draftScroll[index]??[Math.max(0,(board.scrollWidth-board.clientWidth)/2),0];
+    board.scrollTo(left,top);
   });
   if (previousRewardBoard) animateRewardPicks(previousRewardBoard);
   const mainMenu=root.querySelector('.main-menu');
@@ -4269,7 +4276,7 @@ function render(options = {}) {
   if (dockBody) dockBody.scrollTop=logDockScroll;
   root.toggleAttribute('data-spectating',spectating());
   if (spectating()) {
-    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.reward-type-count), main select, main input')) control.disabled=true;
+    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.rewards-zoom,.reward-type-count), main select, main input')) control.disabled=true;
   }
   const popupLayer = root.querySelector('[data-event-popup]');
   const clock=root.querySelector('.run-clock');
@@ -4884,7 +4891,7 @@ function showRewardDrop(control) {
   const deselect=state.reward.picks[activeHero].some((pick,index)=>index%2===row&&pick===col);
   const hint=root.querySelector('.reward-draft-instruction');
   hint.setAttribute('data-hint-dismissed','');
-  zone.textContent=deselect?'Drag here to deselect':hint.textContent;
+  zone.textContent=deselect?'Drag here to deselect':hint.dataset.dropLabel;
   zone.setAttribute('aria-label',deselect?'Deselect this reward pair':'Select this reward pair');
   zone.hidden=false;
   zone.disabled=false;
@@ -7199,6 +7206,27 @@ root.addEventListener('click', event => {
       positionSharedEffect();
       return;
     }
+    if (act==='rewards-zoom') {
+      const table=root.querySelector('main.rewards:not(.reward-draft-outgoing) #rewards-tabletop');
+      if (!table) return;
+      const frame=table.querySelector('.reward-draft-frame');
+      const centerX=(table.scrollLeft+table.clientWidth/2-frame.offsetLeft)/frame.offsetWidth;
+      const centerY=(table.scrollTop+table.clientHeight/2-frame.offsetTop)/frame.offsetHeight;
+      mobileRewardsZoom=battlefieldScales[(battlefieldScales.indexOf(mobileRewardsZoom)+1)%battlefieldScales.length];
+      table.toggleAttribute('data-reward-zoomed',mobileRewardsZoom>1);
+      table.style.setProperty('--reward-zoom',mobileRewardsZoom);
+      table.scrollTo(frame.offsetLeft+centerX*frame.offsetWidth-table.clientWidth/2,
+        frame.offsetTop+centerY*frame.offsetHeight-table.clientHeight/2);
+      const hint=table.querySelector('.reward-draft-instruction');
+      hint.textContent=mobileRewardsZoom>1?'Swipe to pan. Hold a pair to drag it.':hint.dataset.dropLabel;
+      hint.removeAttribute('data-hint-dismissed');
+      hint.style.setProperty('--reward-hint-offset','0ms');
+      const hintMotion=hint.getAnimations()[0];
+      if (hintMotion) hintMotion.currentTime=0;
+      control.querySelector('small').textContent=`${mobileRewardsZoom}×`;
+      control.setAttribute('aria-label',`Rewards board zoom, ${mobileRewardsZoom} times. Activate to cycle.`);
+      return;
+    }
     if (control.hasAttribute('data-preview-pile')) return openPartyPreview(control,true,event.detail===0);
     if (act==='party-preview') return openPartyPreview(control.closest('[data-party-hero]'),true,event.detail===0);
     if (act.startsWith('online-')) return onlineClick(act,val);
@@ -7744,11 +7772,25 @@ root.addEventListener('pointerdown',event=>{
   const targeted=Boolean(card&&!card.untargeted);
   const sourceHover=targeted&&liftedCards.get(cardHoverPreview)?.clickControl===control?cardHoverPreview:null;
   const cards=!targeted&&hero===null&&(event.pointerType==='mouse'||virtueCard)?captureDragCards(control):null;
-  activeDrag = {card,hero,activation,pair,handChoice,virtueCard,control,cards,targeted,sourceHover,pointer:event.pointerId,x:event.clientX,y:event.clientY};
+  const rewardViewport=pair&&event.pointerType==='touch'?control.closest('.reward-draft[data-reward-zoomed]'):null;
+  activeDrag = {card,hero,activation,pair,handChoice,virtueCard,control,cards,targeted,sourceHover,
+    rewardViewport,pressedAt:event.timeStamp,pointer:event.pointerId,x:event.clientX,y:event.clientY};
 });
 root.addEventListener('pointermove',event=>{
   const drag = activeDrag;
   if (!drag || drag.pointer!==event.pointerId||drag.settling) return;
+  if (!drag.ghost&&drag.rewardViewport) {
+    if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8&&!drag.pan) return;
+    if (!drag.pan&&event.timeStamp-drag.pressedAt<250) {
+      drag.pan={left:drag.rewardViewport.scrollLeft,top:drag.rewardViewport.scrollTop};
+      root.setPointerCapture(event.pointerId);
+    }
+    if (drag.pan) {
+      drag.rewardViewport.scrollTo(drag.pan.left+drag.x-event.clientX,drag.pan.top+drag.y-event.clientY);
+      event.preventDefault();
+      return;
+    }
+  }
   if (!drag.ghost) {
     if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8) return;
     if (drag.sourceHover&&drag.sourceHover===cardHoverPreview) drag.sourceHover.dataset.targetingDrag='';
@@ -7836,7 +7878,10 @@ root.addEventListener('pointermove',event=>{
 root.addEventListener('pointerup',event=>{
   const drag = activeDrag;
   if (!drag||drag.pointer!==event.pointerId||drag.settling) return;
-  if (!drag.ghost) return endBoardDrag();
+  if (!drag.ghost) {
+    if (drag.pan) suppressDragClick=true;
+    return endBoardDrag();
+  }
   if (drag.targeted&&event.pointerType==='mouse') hoverResumePoint=[event.clientX,event.clientY];
   const tile=dropDestination(drag,event);
   suppressDragClick=true;
@@ -7868,7 +7913,7 @@ root.addEventListener('lostpointercapture',event=>{
   if (event.target===root && activeDrag?.pointer===event.pointerId&&!activeDrag.settling) endBoardDrag();
 });
 root.addEventListener('click',event=>{
-  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom')) {
+  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.rewards-zoom')) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;

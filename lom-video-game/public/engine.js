@@ -1473,8 +1473,14 @@ function attack(state,attacker,from,targets,base,flags={}) {
     return result;
   };
   const results=[];
+  const battle=state.combat;
+  const phase=flags.simultaneous&&targets.length>1?'party-impact:'+(battle.motionSerial??0):null;
   for (const target of targets) {
+    const serial=battle.motionSerial??0;
     results.push(resolveTarget(target));
+    if (phase) for (const event of battle.motionEvents??[]) {
+      if (event.id>serial) event.partyMotion={phase,seat:target.index,atImpact:true};
+    }
     if (!state.combat) return results;
   }
   if (!attacker.kind&&attacker.id!=='location') {
@@ -1568,7 +1574,8 @@ function enemyStage(state,stage,id,offset) {
       const targets=wrap(null);
       const highestHP=Math.max(...targets.map(({target})=>target.hp));
       const definition=locations[id];
-      attack(state,location,definition.name,targets.filter(({target})=>target.hp===highestHP),definition.attack,{status:definition.status});
+      attack(state,location,definition.name,targets.filter(({target})=>target.hp===highestHP),definition.attack,
+        {status:definition.status,simultaneous:true,group:`location:${battle.round}:tendrils`});
       if (!state.combat) return;
     } else {
       attack(state,location,locations[id].name,[...wrap(null),...active(battle).map(actor=>({target:actor,actor,name:foeName(state,actor)}))],1,

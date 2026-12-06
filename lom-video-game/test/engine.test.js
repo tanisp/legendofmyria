@@ -1084,6 +1084,9 @@ test('Ghostly Tendrils previews and attacks every hero tied for the highest HP',
   assert.deepEqual(attacks.map(event=>event.art[0].anchors),[['hero:0','hero:2']]);
   const curseRecipients=resolved.combat.motionEvents.filter(event=>event.mode==='curse').map(event=>event.art[0].recipient);
   assert.deepEqual(curseRecipients,['hero:0','hero:2']);
+  const impacts=resolved.combat.motionEvents.filter(event=>event.partyMotion?.atImpact);
+  assert.deepEqual(impacts.map(event=>[event.mode,event.partyMotion.seat]),[['hp',0],['curse',0],['hp',2],['curse',2]]);
+  assert.equal(new Set(impacts.map(event=>event.partyMotion.phase)).size,1);
 });
 
 test('the revised mashes match the printed lineup and use the updated enemy values',()=>{

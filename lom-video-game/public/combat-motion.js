@@ -2244,11 +2244,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       delay+=mode==='reward-deal'?25:65;
     } else if (mode==='curse'&&art[0]?.image) {
       const curse=art[0];
-      const duration=420, arrival=delay+duration;
+      const startAt=(event.partyMotion?.atImpact&&curse.recipient?arrivalFor(curse.recipient):null)??delay;
+      const duration=420, arrival=startAt+duration;
       const arc=clampedPoint((a[0]+b[0])/2,(a[1]+b[1])/2-36);
       const sprite=animate(curse,[frame(a,'scale(.34)',0,0),frame(arc,'scale(.91)',1,.56),
-        frame(b,'scale(.27)',0,1)],duration,delay,'curse-transfer');
-      highlightPile(from,delay,arrival);
+        frame(b,'scale(.27)',0,1)],duration,startAt,'curse-transfer');
+      highlightPile(from,startAt,arrival);
       highlightPile(to,arrival,arrival+pileGlowTail,true);
       onBoardTokens?.({curse:curse.key,pile:to},arrival,sprite.getAnimations()[0]);
       if (curse.recipient) {

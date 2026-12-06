@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v450', tags:['visual','ux'], notes:[
+    'Ghostly Tendrils animates damage and Curse transfers together when it hits multiple heroes.',
+    'The mobile Rewards board can zoom to 1.5× or 2× and pan by touch.'
+  ]},
   {version:'Beta v449', tags:['bugfix','rules'], notes:[
     'Ghostly Tendrils attacks every hero tied for the highest HP. The updated card and damage preview show the same rule.'
   ]},
