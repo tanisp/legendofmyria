@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v464', tags:['bugfix','visual','rules'], notes:[
+    'Combat cards fly to and from the current positions of pile buttons as counts change.',
+    'Arcane Brilliance copies keep the original target while it survives.',
+    'Slow Mode makes animations take 50% longer.',
+    'Relic payoff text places the token symbol between the action and token name.'
+  ]},
   {version:'Beta v463', tags:['bugfix','visual'], notes:[
     'Combat pile highlights follow their buttons as card counts change and the buttons resize or shift.'
   ]},

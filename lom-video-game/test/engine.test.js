@@ -372,7 +372,7 @@ test('Mana Bolt gains Mana before checking for a hit, including when it misses',
   actor.played.push({id:'SS01',key:run.nextKey++});
   target.hp=3;
   const doubled=forecastCard(run,command).changes;
-  assert.deepEqual(doubled.find(change=>change.id==='hero:0').tokens,[{id:'mana',amount:1}]);
+  assert.deepEqual(doubled.find(change=>change.id==='hero:0').tokens,[{id:'mana',amount:1},{id:'mana',amount:1,additional:true}]);
   run.main=[{id:'SS15',hit:'Hit'}];
   const pending=dispatch(run,command);
   assert.equal(pending.combat.heroes[0].mana,5);
@@ -3159,9 +3159,8 @@ test('Arcane Brilliance checks each attack against the Stealth that remains',()=
     run.main=[{id:'TC04',hit:'Crit'},{id:'RV05',hit:'Miss'}];
     run.mainDiscard=[];
     const serial=run.combat.motionSerial;
-    const pending=play(run,'strike',{target:foe.id});
-    const option=pending.combat.prompt.choices.findIndex(([,step])=>step[2]===foe.id);
-    const resolved=dispatch(pending,{type:'choose-effect',option});
+    const resolved=play(run,'strike',{target:foe.id});
+    assert.equal(resolved.combat.prompt,null);
     const events=resolved.combat.motionEvents.filter(event=>event.id>serial);
     const checks=events.filter(event=>event.mode==='check');
     const attacks=events.filter(event=>event.mode==='sword-attack');
@@ -3234,7 +3233,7 @@ test('Arcane Brilliance asks for a new enemy after the original target dies',()=
   }
 });
 
-test('Plague Wind repeats its paid X against a different target',()=>{
+test('Plague Wind keeps its paid X on a replay or an Arcane Brilliance copy',()=>{
   for (const double of [false,true]) {
     const run=encounterFixture('thetwins','BGL2');
     const actor=run.combat.heroes[0];
@@ -3244,8 +3243,8 @@ test('Plague Wind repeats its paid X against a different target',()=>{
     actor.played=double?[{id:'SS01',key:run.nextKey++}]:[];
     actor.floating=5;
     const played=play(run,'CW13',{target:first.id,x:4});
-    assert.equal(played.combat.enemies[0].tokens.poison,5);
     if (!double) {
+      assert.equal(played.combat.enemies[0].tokens.poison,5);
       const saved=JSON.parse(JSON.stringify(played));
       saved.combat.heroes[0].played=saved.combat.heroes[0].played.filter(entry=>entry.id!=='CW13');
       const pending=play(saved,'PF14');
@@ -3254,10 +3253,10 @@ test('Plague Wind repeats its paid X against a different target',()=>{
       assert.equal(replay.combat.heroes[0].floating,0);
       assert.equal(replay.combat.enemies[1].tokens.poison,5);
     } else {
-      const option=played.combat.prompt.choices.findIndex(([,step])=>step[2]===second.id);
-      const replay=dispatch(played,{type:'choose-effect',option});
-      assert.equal(replay.combat.heroes[0].floating,1);
-      assert.equal(replay.combat.enemies[1].tokens.poison,5);
+      assert.equal(played.combat.prompt,null);
+      assert.equal(played.combat.heroes[0].floating,1);
+      assert.equal(played.combat.enemies[0].tokens.poison,10);
+      assert.equal(played.combat.enemies[1].tokens.poison,undefined);
     }
   }
 });

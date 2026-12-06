@@ -1,11 +1,11 @@
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v450';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v450';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v463';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v464';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v464';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v464';
 import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v463';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v464';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v463';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v464';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v434';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v459';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v464';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -2746,7 +2746,8 @@ function optionalCostDetails([[op,resource,count],...effects]) {
   const describe=([effect,value,amount],target='')=>{
     if (effect==='heal'&&Number.isInteger(value)) return {text:`heal ${value} HP`,glyph:'$',color:'#72cc70'};
     if ((effect==='gain'||effect==='apply')&&Number.isInteger(amount)) {
-      return {text:`${effect} ${amount} ${title(value)}${target}`,token:value};
+      return {text:`${effect} ${amount} ${title(value)}${target}`,token:value,
+        prefix:`${title(effect)}${amount===1?'':' '+amount}`,suffix:title(value)+target};
     }
     return null;
   };
@@ -2791,7 +2792,9 @@ function choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHand
       const helpId=`choice-token-help-${index}`;
       const icon=({token,glyph,color})=>token?artImage(tokenArt(token)):
         `<span class="choice-cost-glyph" style="--symbol-color:${color}">${escape(glyph)}</span>`;
-      const details=payoff.map(effect=>`<span>${icon(effect)}${escape(effect.text.charAt(0).toUpperCase()+effect.text.slice(1))}</span>`).join('');
+      const details=payoff.map(effect=>effect.token
+        ?`<span>${escape(effect.prefix)} ${icon(effect)} ${escape(effect.suffix)}</span>`
+        :`<span>${icon(effect)}${escape(effect.text.charAt(0).toUpperCase()+effect.text.slice(1))}</span>`).join('');
       return button(`<span class="choice-cost-icon" aria-hidden="true">${icon(optional)}</span>
         <span>${escape(cost)}</span><span class="choice-cost-payoff" aria-hidden="true">${details}</span>
         ${token?`<span id="${helpId}" class="choice-token-help" popover="manual" role="tooltip">${escape(tokenHelp(token))}</span>`:''}`,
@@ -3793,7 +3796,7 @@ function dialog() {
     ];
     body = `<label class="setting">${settingCopy('scale','Text size','Scales the game’s interface text.')}
         <select ${settingAttributes('scale')}><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
-      ${checkbox('slowMode','Slow Mode','Slows down gameplay animations.')}
+      ${checkbox('slowMode','Slow Mode','Makes gameplay animations take 50% longer.')}
       ${checkbox('motion','Interface motion','Enables gameplay animations and screen transitions.')}
       ${checkbox('inPlayBeforeEnergy','In-Play before Energy','Puts In-Play cards in the middle and Energy on the right.')}
       ${checkbox('combatPilesRight','Pile buttons beside End Turn','Moves combat pile buttons beside End Turn.')}

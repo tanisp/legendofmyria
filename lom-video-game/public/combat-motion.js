@@ -2,7 +2,7 @@ import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449'
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
 let motionScale=1;
-export function setSlowMotion(enabled) { motionScale=enabled?2:1; }
+export function setSlowMotion(enabled) { motionScale=enabled?1.5:1; }
 export const motionTime=milliseconds=>milliseconds*motionScale;
 export function animateMotion(element,frames,timing) {
   return element?.animate(frames,{...timing,duration:motionTime(timing.duration),delay:motionTime(timing.delay??0)});
@@ -181,28 +181,58 @@ let stackFocusOrder=0;
 const battlefieldEffects=new Map();
 let battlefieldEffectFrame=0;
 const livePileHighlights=new Map();
-let pileHighlightFrame=0;
+const livePileFlights=new Map();
+const flightPiles=new Set(['draw','discard','loss','energyDeck','main','relic','curse']);
+let pileMotionFrame=0;
 
-function followPileHighlights() {
-  pileHighlightFrame=0;
+function followPileMotion() {
+  pileMotionFrame=0;
   const positions=new Map();
-  for (const id of livePileHighlights.values()) {
-    if (positions.has(id)) continue;
-    const control=pileControl(id);
-    const box=control?.getBoundingClientRect();
-    positions.set(id,box?.width&&box.height?{
-      left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',
-      borderRadius:getComputedStyle(control).borderRadius
-    }:null);
-  }
+  const get=(id,icon=false)=>{
+    if (!id) return null;
+    const key=icon?id+':icon':id;
+    if (!positions.has(key)) {
+      const control=pileControl(id);
+      const node=icon?control?.querySelector('img')??control:control;
+      const box=node?.getBoundingClientRect();
+      positions.set(key,box?.width&&box.height?{node,box}:null);
+    }
+    return positions.get(key);
+  };
   for (const [pulse,id] of livePileHighlights) {
-    const position=positions.get(id);
-    pulse.hidden=!position;
-    if (position) for (const [property,value] of Object.entries(position)) {
+    const position=get(id);
+    pulse.toggleAttribute('hidden',!position);
+    if (!position) continue;
+    const {node,box}=position;
+    const style={
+      left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',
+      borderRadius:getComputedStyle(node).borderRadius
+    };
+    for (const [property,value] of Object.entries(style)) {
       if (pulse.style[property]!==value) pulse.style[property]=value;
     }
   }
-  if (livePileHighlights.size) pileHighlightFrame=requestAnimationFrame(followPileHighlights);
+  const center=position=>position&&[position.box.left+position.box.width/2,position.box.top+position.box.height/2];
+  for (const [animation,flight] of livePileFlights) {
+    const origin=center(get(flight.from,flight.fromIcon))??flight.lastOrigin;
+    const destination=center(get(flight.to))??flight.lastDestination;
+    if (origin[0]===flight.lastOrigin[0]&&origin[1]===flight.lastOrigin[1]&&
+        destination[0]===flight.lastDestination[0]&&destination[1]===flight.lastDestination[1]) continue;
+    flight.lastOrigin=origin;
+    flight.lastDestination=destination;
+    animation.effect.setKeyframes(flight.frames(origin,destination));
+  }
+  if (livePileHighlights.size||livePileFlights.size) pileMotionFrame=requestAnimationFrame(followPileMotion);
+}
+
+function trackPileFlight(animation,frames,{from,to,origin,destination,fromIcon}) {
+  const source=flightPiles.has(from?.split(':')[0])?from:null;
+  const target=flightPiles.has(to?.split(':')[0])?to:null;
+  if (!source&&!target) return;
+  livePileFlights.set(animation,{from:source,to:target,fromIcon,frames,lastOrigin:origin,lastDestination:destination});
+  const remove=()=>livePileFlights.delete(animation);
+  animation.finished.then(remove,remove);
+  if (!pileMotionFrame) followPileMotion();
 }
 
 const liveBattlefield=()=>document.querySelector('#combat-tabletop .tabletop-mat');
@@ -611,8 +641,9 @@ export function stopCombatMotion() {
   cancelAnimationFrame(battlefieldEffectFrame);
   battlefieldEffectFrame=0;
   livePileHighlights.clear();
-  cancelAnimationFrame(pileHighlightFrame);
-  pileHighlightFrame=0;
+  livePileFlights.clear();
+  cancelAnimationFrame(pileMotionFrame);
+  pileMotionFrame=0;
   timelineEndAt=0;
   enemySequenceUntil=0;
   turnSequenceUntil=0;
@@ -1260,7 +1291,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         animation.finished.then(remove,remove);
       }
     }
-    if (!pileHighlightFrame&&livePileHighlights.size) followPileHighlights();
+    if (!pileMotionFrame&&livePileHighlights.size) followPileMotion();
   }
 
   function finishEnemyFocus() {
@@ -1291,6 +1322,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const animation=animateMotion(sprite,frames,{duration:length,delay:wait,fill,easing:'ease-in-out'});
     const done=()=>{remove();onEnd?.();};
     animation.finished.then(done,done);
+    return sprite;
+  }
+
+  function animatePileFlight(item,frames,route,{duration,delay,kind,width,finish,height,fill,scene}) {
+    const sprite=animate(item,frames(route.origin,route.destination),duration,delay,kind,width,finish,height,fill,scene);
+    trackPileFlight(sprite.getAnimations()[0],frames,route);
     return sprite;
   }
 
@@ -1743,7 +1780,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (!stage) continue;
       const startAt=Math.max(delay,endsAt);
       const duration=stage.copy?140:230;
-      let frames;
+      let frames, landing, point;
       if (stage.copy) frames=[{opacity:1},{opacity:0}];
       else {
         const target=after.get(to)??before.get(to);
@@ -1752,13 +1789,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const box=target?.box;
         const targetWidth=exact?box.width:Math.min(width*.42,box?.width??width);
         const targetHeight=exact?box.height:targetWidth*7/5;
-        const point=target?.point??[left+width/2,top+height/2];
-        const x=exact?box.left:point[0]-targetWidth/2;
-        const y=exact?box.top:point[1]-targetHeight/2;
-        frames=[
+        point=target?.point??[left+width/2,top+height/2];
+        landing=(_, [x,y])=>[
           {transform:`translate(${left}px,${top}px)`,opacity:1},
-          {transform:`translate(${x}px,${y}px) scale(${targetWidth/width},${targetHeight/height})`,opacity:exact?1:0}
+          {transform:`translate(${exact?box.left:x-targetWidth/2}px,${exact?box.top:y-targetHeight/2}px) scale(${targetWidth/width},${targetHeight/height})`,opacity:exact?1:0}
         ];
+        frames=landing(null,point);
       }
       stage.destination=to;
       stage.leaving=true;
@@ -1777,6 +1813,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         playedAbilityStages.delete(token.key);
         if (to&&!stage.copy) document.querySelector(`main [data-motion-slot="${CSS.escape(to)}"]`)?.classList.remove('motion-play-destination');
       });
+      if (landing) trackPileFlight(stage.departure,landing,{to,origin:point,destination:point});
       delay=startAt+duration;
       endsAt=delay;
       if (!stage.copy) {
@@ -1812,6 +1849,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (!start&&!end) continue;
     const a=start?.point??(mode==='reward-deal'?center:clampedPoint(end.point[0],end.point[1]-58));
     const b=end?.point??clampedPoint(a[0],a[1]+70);
+    const route={from,to,origin:a,destination:b};
     const back=(from?.startsWith('intention')||to?.startsWith('intention')) ? intentionBack
       : from?.startsWith('energyDeck') ? energyBack : cardBack;
 
@@ -2218,10 +2256,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         if (combatEnding&&position?.element.isConnected) {
           animateBoard(position.element,[{visibility:'hidden'},{visibility:'hidden'}],{duration:1,delay:at,fill:'forwards'});
         }
-        animate(item,[frame(origin,'scale(1)',1,0),
-          ...(marked?[frame(origin,'scale(1)',1,marked/(marked+duration))]:[]),
-          frame(b,'scale(.25)',0,1)],marked+duration,at,'cleanup-card',
-          position?.box.width,null,position?.box.height,position?.preservePose?'both':'forwards');
+        animatePileFlight(item,(source,destination)=>[frame(source,'scale(1)',1,0),
+          ...(marked?[frame(source,'scale(1)',1,marked/(marked+duration))]:[]),
+          frame(destination,'scale(.25)',0,1)],{...route,origin},{duration:marked+duration,delay:at,
+          kind:'cleanup-card',width:position?.box.width,height:position?.box.height,fill:position?.preservePose?'both':'forwards'});
         if (marked) {
           const mark={loss:'lost',discard:'discarded',draw:'topdecked'}[to.split(':')[0]];
           if (mark) markHandCard(mark,origin,position,at,marked+30);
@@ -2274,15 +2312,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         destination.classList.remove('motion-arriving');
         staged.delete(destination);
       };
-      const midpoint=[(a[0]+b[0])/2,(a[1]+b[1])/2-22];
-      const arc=intention?midpoint:clampedPoint(...midpoint);
       const fromHand=from?.startsWith('hand:')&&start?.element&&start.box.width;
       const scale=fromHand?Math.min(3,(width??fromHand)/fromHand):1;
-      const frames=fromHand?[frame(a,'scale(1)',1,0),frame(arc,`scale(${(1+scale)/2})`,1,.47),
-        frame(b,`scale(${scale})`,1,1)]:[frame(a,'scale(.3)',0,0),frame(arc,'scale(.75)',1,.47),frame(b,'scale(1)',1,1)];
-      animate(art[0]??back,frames,duration,delay,intention?'board-intention':'placement',fromHand||width,finish,
-        intention?end?.box.height:fromHand?start.box.height:undefined,
-        fromHand?'forwards':'both');
+      animatePileFlight(art[0]??back,(origin,destination)=>{
+        const midpoint=[(origin[0]+destination[0])/2,(origin[1]+destination[1])/2-22];
+        const arc=intention?midpoint:clampedPoint(...midpoint);
+        return fromHand?[frame(origin,'scale(1)',1,0),frame(arc,`scale(${(1+scale)/2})`,1,.47),frame(destination,`scale(${scale})`,1,1)]:
+          [frame(origin,'scale(.3)',0,0),frame(arc,'scale(.75)',1,.47),frame(destination,'scale(1)',1,1)];
+      },route,{duration,delay,kind:intention?'board-intention':'placement',width:fromHand||width,finish,
+        height:intention?end?.box.height:fromHand?start.box.height:undefined,fill:fromHand?'forwards':'both'});
       highlightPile(from,delay,delay+duration);
       highlightPile(to,delay+duration,delay+duration+pileGlowTail);
       showCardAction(event,delay+duration);
@@ -2291,9 +2329,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const curse=art[0];
       const startAt=(event.partyMotion?.atImpact&&curse.recipient?arrivalFor(curse.recipient):null)??delay;
       const duration=420, arrival=startAt+duration;
-      const arc=clampedPoint((a[0]+b[0])/2,(a[1]+b[1])/2-36);
-      const sprite=animate(curse,[frame(a,'scale(.34)',0,0),frame(arc,'scale(.91)',1,.56),
-        frame(b,'scale(.27)',0,1)],duration,startAt,'curse-transfer');
+      const sprite=animatePileFlight(curse,(origin,destination)=>{
+        const arc=clampedPoint((origin[0]+destination[0])/2,(origin[1]+destination[1])/2-36);
+        return [frame(origin,'scale(.34)',0,0),frame(arc,'scale(.91)',1,.56),frame(destination,'scale(.27)',0,1)];
+      },route,{duration,delay:startAt,kind:'curse-transfer'});
       highlightPile(from,startAt,arrival);
       highlightPile(to,arrival,arrival+pileGlowTail,true);
       onBoardTokens?.({curse:curse.key,pile:to},arrival,sprite.getAnimations()[0]);
@@ -2319,25 +2358,31 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (flip) {
         const half=draw/2/duration;
         const origin=start?.checkDeck?.point??a;
+        const checkRoute={...route,origin,fromIcon:Boolean(start?.checkDeck)};
+        const midpoint=point=>[(point[0]+middle[0])/2,(point[1]+middle[1])/2];
         const startScale=start?.checkDeck?start.checkDeck.width/width:.32;
         const middleScale=(1+startScale)/2;
         const departScale=startScale+(middleScale-startScale)*.12;
-        const halfway=[(origin[0]+middle[0])/2,(origin[1]+middle[1])/2];
-        const depart=[origin[0]+(halfway[0]-origin[0])*.12,origin[1]+(halfway[1]-origin[1])*.12];
         const backEdge=`rotateY(90deg) scale(${middleScale})`;
         const frontEdge=`rotateY(-90deg) scale(${middleScale})`;
-        animate(cardBack,[frame(origin,`rotateY(0deg) scale(${startScale})`,0,0),
-          frame(depart,`rotateY(11deg) scale(${departScale})`,1,half*.12),
-          frame(halfway,backEdge,1,half),frame(halfway,backEdge,0,half),frame(halfway,backEdge,0,1)],
-          duration,delay,'check',width,null,height,'both',scene);
-        animate(shown,[frame(halfway,frontEdge,0,0),frame(halfway,frontEdge,0,half),frame(halfway,frontEdge,1,half),
-          frame(middle,'rotateY(0deg)',1,draw/duration),
-          frame(middle,'rotateY(0deg)',1,release/duration),frame(b,'scale(.25)',0,1)],
-          duration,delay,'check',width,null,height,'both',scene);
+        const checkTiming={duration,delay,kind:'check',width,height,scene};
+        animatePileFlight(cardBack,source=>{
+          const halfway=midpoint(source);
+          const depart=source.map((value,index)=>value+(halfway[index]-value)*.12);
+          return [frame(source,`rotateY(0deg) scale(${startScale})`,0,0),
+            frame(depart,`rotateY(11deg) scale(${departScale})`,1,half*.12),
+            frame(halfway,backEdge,1,half),frame(halfway,backEdge,0,half),frame(halfway,backEdge,0,1)];
+        },{...checkRoute,to:null},checkTiming);
+        animatePileFlight(shown,(source,destination)=>{
+          const halfway=midpoint(source);
+          return [frame(halfway,frontEdge,0,0),frame(halfway,frontEdge,0,half),frame(halfway,frontEdge,1,half),
+            frame(middle,'rotateY(0deg)',1,draw/duration),
+            frame(middle,'rotateY(0deg)',1,release/duration),frame(destination,'scale(.25)',0,1)];
+        },checkRoute,checkTiming);
       } else {
-        animate(shown,[frame(a,'scale(.32)',0,0),frame(middle,'scale(1)',1,draw/duration),
-          frame(middle,'scale(1)',1,release/duration),frame(b,'scale(.25)',0,1)],
-          duration,delay,'check',width,null,height,'both',scene);
+        animatePileFlight(shown,(origin,destination)=>[frame(origin,'scale(.32)',0,0),frame(middle,'scale(1)',1,draw/duration),
+          frame(middle,'scale(1)',1,release/duration),frame(destination,'scale(.25)',0,1)],
+          route,{duration,delay,kind:'check',width,height,scene});
       }
       const stamp=(verdict,point,target=false)=>{
         const label=document.createElement('span');
@@ -2362,9 +2407,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
       delay+=duration;
     } else if (mode.startsWith('shuffle')) {
-      for (let fan=-1;fan<=1;fan++) animate(back,[frame(a,'scale(.45)',0,0),
-        frame([a[0]+fan*34,a[1]-29],`scale(.7) rotate(${fan*24}deg)`,1,.45),
-        frame(a,'scale(.35)',0,1)],340,delay+(fan+1)*38,'card');
+      for (let fan=-1;fan<=1;fan++) animatePileFlight(back,origin=>[frame(origin,'scale(.45)',0,0),
+        frame([origin[0]+fan*34,origin[1]-29],`scale(.7) rotate(${fan*24}deg)`,1,.45),
+        frame(origin,'scale(.35)',0,1)],route,{duration:340,delay:delay+(fan+1)*38,kind:'card'});
       highlightPile(from,delay,delay+416);
       delay+=cue?.phase==='draw'?416:145;
     } else if (mode==='attack') {
@@ -2428,8 +2473,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (combatEnding&&start?.element) {
         animateBoard(start.element,[{visibility:'hidden'},{visibility:'hidden'}],{duration:1,delay,fill:'forwards'});
       }
-      animate(art[0],[frame(a,pose,1,0),frame(a,pose,1,marked/duration),frame(b,'rotate(0deg) scale(.25)',0,1)],
-        duration,delay,'cleanup-card',resource?.width??start?.box.width,null,resource?.height??start?.box.height);
+      animatePileFlight(art[0],(origin,destination)=>[frame(origin,pose,1,0),frame(origin,pose,1,marked/duration),
+        frame(destination,'rotate(0deg) scale(.25)',0,1)],route,{duration,delay,kind:'cleanup-card',
+        width:resource?.width??start?.box.width,height:resource?.height??start?.box.height});
       markHandCard('lost',a,start,delay,marked+30);
       highlightPile(to,arrival,arrival+pileGlowTail);
       showCardAction(event,delay);
@@ -2449,9 +2495,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         showCardAction(event,arrival);
       }
       items.forEach((item,index)=>{
-        const arc=clampedPoint((a[0]+b[0])/2+index*10,(a[1]+b[1])/2-(icons?9:32));
-        animate(item,[frame(a,'scale(.38)',0,0),frame(arc,'scale(1)',1,.55),
-          frame(b,'scale(.42)',0,1)],icons?360:430,delay+index*65,icons?'token':'card');
+        animatePileFlight(item,(origin,destination)=>{
+          const arc=clampedPoint((origin[0]+destination[0])/2+index*10,(origin[1]+destination[1])/2-(icons?9:32));
+          return [frame(origin,'scale(.38)',0,0),frame(arc,'scale(1)',1,.55),frame(destination,'scale(.42)',0,1)];
+        },route,{duration:icons?360:430,delay:delay+index*65,kind:icons?'token':'card'});
       });
       delay+=reshuffle?(items.length-1)*65+430:Math.min(150,5200/batch.length);
     }

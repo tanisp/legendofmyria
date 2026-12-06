@@ -985,6 +985,10 @@ export function createEffects(api) {
         const {card,hero}=context;
         const steps=programs[card]??[];
         const original=enemyFor(state,context);
+        if (original&&!original.dead&&original.hp!==0) {
+          more(steps);
+          break;
+        }
         const targets=combatTargets(state,hero,cards[card],card)
           .filter(target=>target!=='location'||!original?.kind||!original.dead);
         if (targets.length&&targets[0]!==null) {
@@ -1046,12 +1050,12 @@ export function createEffects(api) {
         const brilliance=api.arcaneBrilliance(actor,definition);
         if(brilliance) {
           actor.brilliance=true;
-          const {hero,card,key,target,x,cost,brillianceCopy}=context;
+          const {hero,card,key,target,playedTarget=target,x,cost,brillianceCopy}=context;
           const copy=brillianceCopy??{...abilityArt(card),hero,id:card,key:`brilliance-${key}`,copy:true,awaitFocus:true};
           if (!brillianceCopy) combatMotion(state,'play-stage',null,`hero:${hero}`,[copy]);
           delete context.brillianceCopy;
           // Replay the copy after the first card and its effects finish, using a fresh effect context.
-          start(state,{hero,card,key,target,x,cost,choiceCard:brilliance.id,choiceCardKey:brilliance.key,
+          start(state,{hero,card,key,target:playedTarget,x,cost,choiceCard:brilliance.id,choiceCardKey:brilliance.key,
             stagedTrigger:copy,repeatedPlay:true},
             [['trigger-card'],['focus-staged-card'],['resolve-brilliance-copy'],['after-play'],['finish']]);
         }
