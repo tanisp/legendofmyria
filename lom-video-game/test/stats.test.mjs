@@ -1028,7 +1028,7 @@ test('unused Energy counts remaining floating and ready Energy once per hero at 
   assert.match(energy(null),/<dt>Unused Energy<\/dt><dd>—<\/dd>/);
 });
 
-test('Actions uses the token layout, sums permitted counts, and keeps Gain Curse last and outside the total',()=>{
+test('Actions uses the token layout and excludes Gain Curse',()=>{
   const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0}],25),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','abandoned');
@@ -1051,7 +1051,7 @@ test('Actions uses the token layout, sums permitted counts, and keeps Gain Curse
     assert.match(actions,/<dt>Total actions performed<\/dt><dd>13<\/dd>/);
     assert.match(actions,/stats-gallery-action/);
     assert.deepEqual([...actions.matchAll(/<h4>(.*?)<\/h4>/g)].map(([,name])=>name),
-      ['Attack','Heal','Push','Draw','Discard','Loss','Refresh','Downgrade','Gain Curse']);
+      ['Attack','Heal','Push','Draw','Discard','Loss','Refresh','Downgrade']);
     assert.match(actions,/<dt>Greatest single Attack<\/dt><dd>8<\/dd>/);
     assert.match(actions,/<dt>Cards drawn<\/dt><dd>4<\/dd>/);
     assert.match(actions,/<dt>Cards discarded<\/dt><dd>5<\/dd>/);
@@ -1059,7 +1059,7 @@ test('Actions uses the token layout, sums permitted counts, and keeps Gain Curse
     assert.match(actions,/<dt>Cards refreshed<\/dt><dd>6<\/dd>/);
     assert.match(actions,/<dt>Energy cards refreshed<\/dt><dd>4<\/dd>/);
     assert.match(actions,/<dt>Other cards refreshed<\/dt><dd>2<\/dd>/);
-    assert.match(actions,/<dt>Curses gained<\/dt><dd>4<\/dd>/);
+    assert.doesNotMatch(actions,/Gain Curse|Curses gained/);
     assert.doesNotMatch(actions,/Overkill damage|Cards played|Hits landed|Deal True Damage|>Move</);
   }
 });
@@ -1106,6 +1106,7 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   const types=view.split('id="recap-card-types"')[1].split('</section>')[0];
   assert.match(types,/<h4>Energy<\/h4>.*<dt>Added<\/dt><dd>1<\/dd>.*<dt>Played<\/dt><dd>4<\/dd>/s);
   assert.match(types,/<h4>Curse<\/h4>.*<dt>Added<\/dt><dd>2<\/dd>/s);
+  assert.doesNotMatch(types,/<dd>0<\/dd>|<h4>Enhancement<\/h4>/);
   assert.match(view,/role="tablist" aria-label="Final decks by hero"/);
   assert.match(view,/role="tabpanel"\s+aria-labelledby="recap-deck-tab-1" hidden/);
   assert.match(view,/<h5>Aggressive · [1-9]/);

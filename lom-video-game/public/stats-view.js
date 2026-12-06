@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v435';
+import { formatGameVersion } from './patch-notes.js?v=v436';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -554,11 +554,14 @@ function recapCardTypes(run,fights,options,seat=null) {
   }
   const fields=[['Added','added'],['Played','played'],['Energy spent','energy'],['Times activated','activated'],
     ['Tokens generated','tokens'],['Damage dealt','damage'],['Damage mitigated','mitigated']];
-  return statsGallery([...rows].map(([type,row])=>{
+  const items=[...rows].flatMap(([type,row])=>{
+    const values=nonzeroCardStats(fields.map(([label,key])=>[label,row[key]]));
+    if (!values.length) return [];
     const source=abilityTypeHelp[type]?.[2];
     const image=type==='Energy'?'/assets/back/energy':type==='Curse'?'/assets/curse':source?.image??source;
-    return {name:type,assets:image?[{name:type,image}]:[],values:fields.map(([label,key])=>[label,number(row[key])])};
-  }),options,'action');
+    return [{name:type,assets:image?[{name:type,image}]:[],values}];
+  });
+  return items.length?statsGallery(items,options,'action'):'<p>No card type stats recorded.</p>';
 }
 
 function abilityUsageCategory(id) {
@@ -1159,8 +1162,7 @@ const recapActionNames=[
   ['Discard',['Discard','Cleanup Discard'],'Cards discarded'],
   ['Loss',['Lose Ability','Lose Energy','Cleanup Loss'],'Cards lost'],
   ['Refresh',['Refresh Energy','Refresh Ability'],'Cards refreshed'],
-  ['Downgrade',['Downgrade Heroic Energy'],'Heroic Energy downgraded'],
-  ['Gain Curse',['Receive Curse'],'Curses gained']
+  ['Downgrade',['Downgrade Heroic Energy'],'Heroic Energy downgraded']
 ];
 
 function greatestAttack(fight) {
@@ -1196,8 +1198,7 @@ function actionTotals(fights,options,seat=null) {
     return {count:recorded('count'),value:recorded('value')};
   };
   const statsByName=Object.fromEntries(recapActionNames.map(([name,keys])=>[name,sum(keys)]));
-  const totalActions=measured?Object.entries(statsByName).reduce((count,[name,row])=>
-    count+(name==='Gain Curse'?0:row.count),0):null;
+  const totalActions=measured?total(Object.values(statsByName),'count'):null;
   const maxes=scopes.map(greatestAttack).filter(Number.isFinite);
   const extras={
     Attack:[['Greatest single Attack',maxes.length?Math.max(...maxes):null]],
@@ -1210,7 +1211,7 @@ function actionTotals(fights,options,seat=null) {
     const {count,value}=statsByName[name];
     const symbol=name==='Downgrade'?{character:'↓',color:'#e0b83f'}:actionSymbols[name==='Loss'?'Lose':name];
     return {
-      name,symbol,assets:name==='Gain Curse'?[{name,image:'/assets/curse'}]:[],
+      name,symbol,
       values:[
         ['Times performed',count],[label,name==='Heal'?healing('healingGiven',value):value],
         ...(extras[name]??[])

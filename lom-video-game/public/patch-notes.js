@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v436', tags:['stats','ux'], notes:[
+    'Card Types hides zero stats, and Gain Curse has been removed from the Actions display.'
+  ]},
   {version:'Beta v435', tags:['stats','ux'], notes:[
     'Run Aspects shows per-round averages beside total card plays, hero-created tokens, and Energy generated.'
   ]},
