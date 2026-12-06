@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v488', tags:['ux'], notes:[
+    'Clicking the selected hero tab toggles that hero’s card submenu.'
+  ]},
   {version:'Beta v487', tags:['visual','accessibility'], notes:[
     'The title screen plays a new animated background when motion is enabled. Reduce Animations uses the existing still artwork.'
   ]},

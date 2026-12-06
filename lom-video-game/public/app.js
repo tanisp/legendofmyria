@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v487';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v488';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v487';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v488';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -1421,7 +1421,7 @@ function partyPills(current=activeHero,locked=false) {
       :status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small><span data-party-health>${health}</span>${statusMarkup}</small>
       <small class="party-difficulty" title="${escape(difficulty.full)}">${escape(difficulty.short)}</small></span>`,
-    'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked,
+    'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked,controls:'party-preview',expanded:false,
       label:`${name} · ${health}${status} · ${account} · ${difficulty.full}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
@@ -6776,7 +6776,12 @@ function clearCombatResultOverlays() {
   }
 }
 
-let partyPreviewTimer;
+let partyPreviewTimer,partyPreviewTrigger;
+
+function partyPreviewControls(member) {
+  if (!member) return [];
+  return member.hasAttribute('data-preview-pile')?[member]:member.querySelectorAll('.party-pill,.party-counts');
+}
 
 function closePartyPreview(restoreFocus=false) {
   clearTimeout(partyPreviewTimer);
@@ -6784,10 +6789,10 @@ function closePartyPreview(restoreFocus=false) {
   if (!preview) return;
   if (preview.contains(hoverCard)) clearCardHover();
   const member=partyPreviewAnchor(preview);
-  const trigger=preview.dataset.pile?member:member?.querySelector('.party-counts, .party-pill:last-child');
   preview.hidePopover();
-  trigger?.setAttribute('aria-expanded','false');
-  if (restoreFocus) trigger?.focus({preventScroll:true});
+  for (const control of partyPreviewControls(member)) control.setAttribute('aria-expanded','false');
+  if (restoreFocus) partyPreviewTrigger?.focus({preventScroll:true});
+  partyPreviewTrigger=null;
 }
 
 function partyPreviewAnchor(preview) {
@@ -6809,7 +6814,7 @@ function positionPartyPreview(preview,member=partyPreviewAnchor(preview),space) 
   preview.style.left=Math.max(8,Math.min(anchor.left,innerWidth-preview.offsetWidth-8))+'px';
 }
 
-function openPartyPreview(member,pinned=false,focus=false,{browsing=false}={}) {
+function openPartyPreview(member,pinned=false,focus=false,{browsing=false,trigger}={}) {
   if (!pinned&&(member?.hasAttribute('data-preview-empty')||
       !settings.hoverPiles&&member?.hasAttribute('data-preview-pile'))) return;
   clearTimeout(partyPreviewTimer);
@@ -6828,10 +6833,9 @@ function openPartyPreview(member,pinned=false,focus=false,{browsing=false}={}) {
   renderPartyPreview(preview,index,pile,member.dataset.partyInfo);
   preview.showPopover();
   positionPartyPreview(preview);
-  const trigger=pile?member:member.querySelector('.party-counts')??member.querySelector('.party-pill');
-  trigger.setAttribute('aria-controls','party-preview');
-  trigger.setAttribute('aria-expanded','true');
-  if (focus) (preview.querySelector('.party-preview-cards button')??trigger)
+  partyPreviewTrigger=trigger??(pile?member:member.querySelector('.party-counts')??member.querySelector('.party-pill'));
+  for (const control of partyPreviewControls(member)) control.setAttribute('aria-expanded','true');
+  if (focus) (preview.querySelector('.party-preview-cards button')??partyPreviewTrigger)
     .focus({preventScroll:true});
 }
 
@@ -7801,17 +7805,14 @@ root.addEventListener('click', event => {
       const preview=root.querySelector('#party-preview:popover-open');
       const keepPreview=preview?.dataset.pile==='';
       const pinned=preview?.dataset.pinned==='true';
-      const switching=index!==displayedHero();
-      if (switching) {
-        cycleHeroView(index);
-      } else if (keepPreview&&preview.dataset.hero===val) {
-        return;
+      if (index===displayedHero()) {
+        if (keepPreview&&preview.dataset.hero===val) return closePartyPreview();
+        return openPartyPreview(control.closest('[data-party-hero]'),true,event.detail===0,{trigger:control});
       }
-      const touch=event.pointerType==='touch'||event.detail>0&&matchMedia('(hover:none)').matches;
-      if (keepPreview||touch&&state.phase!=='combat'&&!switching) {
+      cycleHeroView(index);
+      if (keepPreview) {
         const member=root.querySelector(`.party-member[data-party-hero="${index}"]`);
-        if (keepPreview) closePartyPreview();
-        openPartyPreview(member,keepPreview?pinned:true);
+        openPartyPreview(member,pinned);
       }
       return;
     }
