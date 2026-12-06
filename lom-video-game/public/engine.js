@@ -2207,6 +2207,10 @@ function recordForecastSources(state,battle,context,serial) {
 export function forecastCard(state, command, answers=[], payment, planChoices=false) {
   const outcomes=[];
   const gainChoices=new Map();
+  // Each hit-check branch starts from the same combat. Only collect new motion
+  // events for attribution, and leave saved history and stats out of the clone.
+  const {replay,stats,log,logCardAt,logArtAt,visualEvents,cardCheckpoint,lastCombatMotion,...gameplay}=state;
+  const snapshot={...gameplay,log:[],combat:{...state.combat,motionEvents:[]}};
   const entry=state.combat.heroes[command.hero]?.hand?.find(item=>item.key===command.key);
   const maxX=command.x===undefined&&!payment&&(command.type===undefined||command.type==='play')&&
     cards[entry?.id]?.cost==='X'?maximumX(state.combat.heroes[command.hero]):0;
@@ -2214,7 +2218,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const costs=maxX>20?[...Array.from({length:21},(_,cost)=>cost),maxX]:
     Array.from({length:maxX+1},(_,cost)=>cost);
   function simulate(icons,weight,x,choiceIndex) {
-    const simulated=structuredClone(withoutReplay(state));
+    const simulated=structuredClone(snapshot);
     const forecast={icons,planChoices,checkIndex:0,damage:new Map(),overkill:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),
       possiblePushes:new Map(),activations:[],triggers:new Map(),sources:new Map(),
       originalSlot:entry?`played:${command.hero}:${entry.key}`:null};

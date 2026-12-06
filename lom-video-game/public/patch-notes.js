@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v476', tags:['ux'], notes:[
+    'Combat previews resolve faster, especially for repeated attacks against enemies with Stealth in longer runs.'
+  ]},
   {version:'Beta v475', tags:['ux','bugfix'], notes:[
     'The X-cost payment preview updates as you change the Energy amount, including damage, tokens, and how many effects you can choose.',
     'Hovering over a Location leaves its current HP on the board and removes the duplicate badge from the enlarged card.',
