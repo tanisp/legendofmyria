@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v469';
+import { formatGameVersion } from './patch-notes.js?v=v470';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v469';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v469';
@@ -203,6 +203,16 @@ function accountFight(fight,seat) {
       ...fight.locationStats.bySeat?.[seat],damageToEnemies:fight.locationStats.damageToEnemies,tokensCreated:fight.locationStats.tokensCreated
     }:undefined
   };
+}
+
+function cardsLostOutsideRed(fight,seat) {
+  const scope=seat===null?fight:fight.party[seat];
+  if (!scope?.actionTotals) return null;
+  const losses=cardLossActions.reduce((sum,name)=>sum+(scope.actionTotals[name]?.value??0),0);
+  if (!losses) return 0;
+  const red=seat===null?fight.cardsLostInRed:
+    scope.control?.cardsLostInRed??(fight.cardsLostInRed===undefined?null:0);
+  return red==null?null:Math.max(0,losses-red);
 }
 
 export function statsRunForFilter(run,filter) {
@@ -871,14 +881,14 @@ function heroHighlightStandings(run,fights,seat) {
         pushed:controls?.enemiesPushed??0,
         energy:controls?.energyOutsideRed??0,
         move:heroTokenGains(member)?.move??0,
-        redLosses:controls?.cardsLostInRed??0
+        cardsLost:cardsLostOutsideRed(fight,index)
       }];
     });
     const mitigated=total(turns,'mitigated'),healed=total(turns,'healed');
     const drawn=total(turns,'drawn'),pushed=total(turns,'pushed'),energy=total(turns,'energy'),move=total(turns,'move');
     return [{
       id:hero.id, name:hero.name, damage:heroPerformance(run,index).damage,
-      taken:total(turns,'taken'),tank:mitigated+healed,control:drawn+pushed+energy+move+total(turns,'redLosses')
+      taken:total(turns,'taken'),tank:mitigated+healed,control:drawn+pushed+energy+move+total(turns,'cardsLost')
     }];
   });
 }
@@ -1045,22 +1055,19 @@ function runControl(fights,seat=null) {
     return tokens?tokens.move??0:null;
   });
   const energy=measure((_,scope)=>readControl(scope,'energyOutsideRed'));
-  const redLosses=measure((fight,scope)=>seat===null?fight.cardsLostInRed:
-    scope.control?.cardsLostInRed??(fight.cardsLostInRed===undefined?null:0));
-  const allLosses=measure((_,scope)=>scope.actionTotals?
-    cardLossActions.reduce((sum,name)=>sum+(scope.actionTotals[name]?.value??0),0):null);
+  const losses=measure(fight=>cardsLostOutsideRed(fight,seat));
   const entries=[
     ['Cards drawn',draws.amount,'#72c8df'],
     ['Enemies pushed',pushes.amount,'#f4a459'],
     ['Move gained',moves.amount,'#898989'],
     ['Energy refreshed or played',energy.amount,'#f2d65c'],
-    ['Cards lost in RED',redLosses.amount,'#ee8078']
+    ['Cards Lost',losses.amount,'#ee8078']
   ];
   const known=entries.map(([,amount])=>amount).filter(Number.isFinite);
   return `<section class="recap-summary-chart recap-control"><h3>Control</h3><div class="recap-summary-chart-body">
     ${recapPie('Control actions',known.length?known.reduce((sum,amount)=>sum+amount,0):null,entries)}
     ${recapMetrics([
-      ['Cards drawn per round',draws.rate,2],['Move gained per round',moves.rate,2],['Cards lost per round',allLosses.rate,2]
+      ['Cards drawn per round',draws.rate,2],['Move gained per round',moves.rate,2],['Cards lost per round',losses.rate,2]
     ])}</div></section>`;
 }
 

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v470', tags:['stats'], notes:[
+    'Control counts card losses from actions and effects outside RED in Cards Lost and its per-round average.'
+  ]},
   {version:'Beta v469', tags:['stats'], notes:[
     'Control shows per-round draws, Move gained, and card losses, with a separate slice for cards lost during RED.',
     'Combat Highlights show damage breakdowns and card plays. Locations report the tokens they grant.'

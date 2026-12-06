@@ -1241,6 +1241,9 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   fight.party[1].control.cardsLostInRed=1;
   fight.party[1].actionTotals['Lose Energy']={count:1,value:1};
   fight.party[1].actionTotals['Lose Ability']={count:1,value:3};
+  fight.actionTotals['Lose Energy']={count:1,value:1};
+  fight.actionTotals['Lose Ability']={count:1,value:3};
+  fight.actionTotals['Cleanup Loss']={count:1,value:1};
   fight.cards.push({id:'TC08',seat:1,played:2,enemiesPushed:5,pushRanks:6,hpSaved:5},
     {id:'RV07',seat:0,cardsDrawn:3,cardsDrawnOutsideRed:3},{id:'curse',seat:0,drawn:1},{id:'mend',seat:1,healed:2},
     {id:'strike',seat:0,played:1,replayed:1,damage:20,damageByType:{attack:12,attackToken:8},energy:1});
@@ -1261,7 +1264,7 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.match(award('Top Defensive Token'),/<strong>Block<\/strong>.*<dt>Damage blocked<\/dt><dd>5<\/dd>/s);
   assert.match(award('The Tank'),/<strong>Reaver<\/strong>.*<dt>Damage Mitigated<\/dt><dd>7<\/dd>/s);
   assert.match(award('Most Damage Taken'),/<strong>Adept<\/strong>.*<dd>12<\/dd>/s);
-  assert.match(award('CC King'),/<strong>Reaver<\/strong>.*<dt>Total Control<\/dt><dd>10<\/dd>/s);
+  assert.match(award('CC King'),/<strong>Reaver<\/strong>.*<dt>Total Control<\/dt><dd>12<\/dd>/s);
   assert.match(award('Deck Control'),/<strong>.*<\/strong>.*<dt>Cards drawn<\/dt><dd>3<\/dd>/s);
   assert.doesNotMatch(award('Deck Control'),/outside RED/);
   assert.match(award('Battlefield Control'),/<strong>Bubble<\/strong>.*<dd>5<\/dd>/s);
@@ -1272,10 +1275,12 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.match(summary,/<h3>Control<\/h3>.*<dt><i [^>]*><\/i>Enemies pushed<\/dt><dd>5<\/dd>/s);
   assert.match(summary,/Move gained<\/dt><dd>3<\/dd>/);
   assert.match(summary,/Energy refreshed or played<\/dt>/);
-  assert.match(summary,/Cards lost in RED<\/dt><dd>1<\/dd>/);
+  assert.match(summary,/Cards Lost<\/dt><dd>3<\/dd>/);
+  assert.match(view.split('>Combats</h2>')[0],/Cards Lost<\/dt><dd>4<\/dd>/);
   assert.match(summary,/Cards drawn per round<\/dt><dd>0.5<\/dd>/);
   assert.match(summary,/Move gained per round<\/dt><dd>1.5<\/dd>/);
-  assert.match(summary,/Cards lost per round<\/dt><dd>2<\/dd>/);
+  assert.match(summary,/Cards lost per round<\/dt><dd>1.5<\/dd>/);
+  assert.doesNotMatch(summary,/Cards lost in RED/i);
   assert.doesNotMatch(summary,/excluding RED|Move spent/);
   const combat=personal.split('id="recap-combat-0"')[1].split('id="recap-highlights"')[0];
   assert.doesNotMatch(combat,/<h3>Control<\/h3>/);
