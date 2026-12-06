@@ -5,15 +5,15 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v453';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v454';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
-import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, summarizeRun } from './run-history.js?v=v450';
+import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v450';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v453';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v454';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -3241,8 +3241,10 @@ function recap(entry,seat=null) {
     ${entry.party.map((hero,index)=>{
       const {damage}=heroPerformance(entry,index);
       const difficulty=hero.modifiers.length?hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · '):'Standard';
+      const energyHero=entry.party.length<=2?heroes[secondHeroicEnergyHero(hero)]:null;
       return button(`${heroes[hero.id]?heroPortrait(hero.id):''}<span><b>${escape(hero.name)}</b>
-        <small>${hero.hp} HP${damage===null?'':` · ${damage.toLocaleString()} damage`}</small><small>${escape(difficulty)}</small></span>`,
+        <small>${hero.hp} HP${damage===null?'':` · ${damage.toLocaleString()} damage`}</small><small>${escape(difficulty)}</small>
+        ${energyHero?`<small>Second Heroic Energy · ${escape(energyHero.name)}</small>`:''}</span>`,
       'recap-seat',{value:index,pressed:index===seat,css:'recap-hero',label:`${hero.name}’s personal stats`});
     }).join('')}</div>`:'';
   return `<article class="run-recap recap-header${result?' run-outcome-'+entry.outcome:''}">

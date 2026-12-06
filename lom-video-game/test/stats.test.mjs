@@ -40,6 +40,37 @@ test('online modes use the same runs and distinguish account stats from party st
   assert.match(statsView(options),/Cards drawn \(excluding RED\)<\/dt><dd>3<\/dd>/);
 });
 
+test('Stats and History filter solo and duo runs by the hero of their second Heroic Energy',()=>{
+  const solo=summarizeRun(createRun([{id:'adept',mentor:'crow',rank:0}],252),'offline','victory');
+  const duo=summarizeRun(createRun([{id:'reaver',mentor:'crow',rank:0},{id:'adept',mentor:'lightbringer',rank:1}],253),
+    'online','defeat',1);
+  const trio=summarizeRun(createRun([{id:'reaver',rank:0},{id:'adept',rank:1},{id:'crow',rank:2}],254),
+    'offline','victory');
+  const legacy=structuredClone(solo);
+  delete legacy.party[0].secondHeroicEnergyHeroId;
+  const namesOnly=structuredClone(legacy);
+  delete namesOnly.party[0].heroicIds;
+  namesOnly.party[0].heroic[1]+='+';
+  const unrecorded={...duo,party:duo.party.map(({secondHeroicEnergyHeroId,...hero})=>hero)};
+  const runs=[solo,duo,trio,legacy,namesOnly,unrecorded];
+  const filter={sample:'all',secondHeroic:'crow'};
+  assert.equal(solo.party[0].secondHeroicEnergyHeroId,'crow');
+  assert.equal(validOfflineRecap(solo),true);
+  assert.equal(trio.party.some(hero=>hero.secondHeroicEnergyHeroId),false);
+  assert.equal(duo.party[0].heroicIds,undefined);
+  assert.equal(duo.party[0].secondHeroicEnergyHeroId,'crow');
+  assert.deepEqual(filterRuns(runs,filter),[solo,legacy,namesOnly]);
+  assert.deepEqual(filterRuns(runs,{...filter,mode:allOnlineMode}),[duo]);
+  assert.deepEqual(filterRuns(runs,{...filter,mode:'online',secondHeroic:'lightbringer'}),[duo,unrecorded]);
+  const options={runs,button:label=>label,escape:String,runDeviceMark:()=>'',preview:()=>'',artImage:()=>''};
+  const history=statsView({...options,tab:'history',filter:{...filter,mode:allOnlineMode}});
+  assert.match(history,/data-stats-filter="secondHeroic"/);
+  assert.match(history,/Second Heroic Energy · Crow/);
+  assert.match(history,/Second Heroic Energy · Reaver → Crow · Adept → Lightbringer/);
+  assert.doesNotMatch(history,/Second Heroic Energy · Adept → Crow/);
+  assert.match(statsView({...options,filter:{...filter,mode:'online'}}),/No matching runs/);
+});
+
 test('stats highlights sum recorded card and hero token effects across runs',()=>{
   const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0}],7),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});

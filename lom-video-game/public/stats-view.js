@@ -1,9 +1,9 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v453';
+import { formatGameVersion } from './patch-notes.js?v=v454';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v449';
-import { isRunDevice, onlineAccountSeat, runDevices } from './run-history.js?v=v450';
+import { isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero } from './run-history.js?v=v454';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
 
 export const statsTabs = {stats:'Stats',history:'History'};
@@ -159,6 +159,7 @@ export function filterRuns(runs,filters) {
     (!filters.device||runDevice(run)===filters.device)&&
     (!filters.count||run.party.length===Number(filters.count))&&
     (!filters.hero||filteredParty(run,filters).some(hero=>hero.id===filters.hero||hero.name===heroes[filters.hero]?.name))&&
+    (!filters.secondHeroic||run.party.length<=2&&filteredParty(run,filters).some(hero=>secondHeroicEnergyHero(hero)===filters.secondHeroic))&&
     (!filters.difficulty||filteredParty(run,filters).some(hero=>difficulty(hero)===filters.difficulty))&&
     matchesBuild(run.detail?.build,filters.build)&&
     (!filters.fullTracking||matchesBuild(run.detail?.build,statsTrackingStart)));
@@ -1610,7 +1611,8 @@ function filterSelect(label,key,values,filter,escape,preview=false) {
     </select>`;
   if (!preview) return `<label>${escape(label)}${select}</label>`;
   const value=values.find(([id])=>id===selected)?.[1]??values[0]?.[1];
-  const text=key==='abandoned'?(selected==='include'?'Abandoned included':'Abandoned excluded'):value;
+  const text=key==='abandoned'?(selected==='include'?'Abandoned included':'Abandoned excluded'):
+    key==='secondHeroic'&&selected?`${label} · ${value}`:value;
   const active=Boolean(selected)&&selected!=='all';
   return `<label class="stats-filter-chip${active?' stats-filter-active':''}"><span aria-hidden="true">${escape(text)}</span>${select}</label>`;
 }
@@ -1618,6 +1620,10 @@ function filterSelect(label,key,values,filter,escape,preview=false) {
 function runHistoryList(runs,{button,escape,artImage,runDeviceMark},filter) {
   return runs.map(run=>{
     const party=filteredParty(run,filter);
+    const secondHeroics=run.party.length<=2?party.flatMap(hero=>{
+      const energyHero=heroes[secondHeroicEnergyHero(hero)];
+      return energyHero?[`${hero.name} → ${energyHero.name}`]:[];
+    }):[];
     const combat=run.detail?.fights.length??(run.route.length+Number(run.outcome==='defeat'));
     const portraits=party.map(hero=>{
       const art=artFor('heroes',hero.id??Object.keys(heroes).find(id=>heroes[id].name===hero.name)??hero.name);
@@ -1639,6 +1645,7 @@ function runHistoryList(runs,{button,escape,artImage,runDeviceMark},filter) {
           <span>${escape(party.map(hero=>hero.name).join(', '))}</span></span>
         <small>${runDeviceMark(run.device)} ${escape(status.join(' · '))}</small>
         <small>${escape(details.join(' · '))}</small>
+        ${secondHeroics.length?`<small>Second Heroic Energy · ${escape(secondHeroics.join(' · '))}</small>`:''}
       </span>`,
       'stats-run',{value:run.mode+':'+run.id,css:'stats-run-row'+(outcome?' run-outcome-'+run.outcome:'')});
   }).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
@@ -1774,6 +1781,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
     ...(tab==='history'?[['runOrder','Sort runs',[['','Newest first'],['device','Device']]]]:[]),
     ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),i===0?'1 hero':`${i+1} heroes`])]],
     ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
+    ['secondHeroic','Second Heroic Energy',[['','Any second Heroic Energy'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
     ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,difficultyLabel(id)])]],
     ['build','Game version',versionFilterOptions(runs)]];
   if (historyAccounts) groups.unshift(['account','Run history account',[['','My history'],...historyAccounts.map(account=>[

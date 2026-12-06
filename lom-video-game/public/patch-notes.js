@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v454', tags:['stats'], notes:[
+    'Solo and duo runs record each hero’s second Heroic Energy. Filter Stats & History by the hero it came from.'
+  ]},
   {version:'Beta v453', tags:['ux','visual'], notes:[
     'Rewards starts at 1× on mobile and desktop when you reload or return to the board. The center hint fades out twice as quickly.'
   ]},

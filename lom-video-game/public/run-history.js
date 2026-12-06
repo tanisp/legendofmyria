@@ -13,6 +13,13 @@ export function onlineAccountSeat(run) {
   return visible.length===1?visible[0]:null;
 }
 
+export function secondHeroicEnergyHero(hero) {
+  const id=hero.secondHeroicEnergyHeroId??hero.heroicIds?.[1]?.id;
+  if (Object.hasOwn(heroes,id)) return id;
+  const name=hero.heroic?.[1]?.replace(/\+$/,'');
+  return name&&Object.keys(heroes).find(id=>heroes[id].energyName===name);
+}
+
 export function adventureLogSections(log,events=[],cardAt={},artAt={}) {
   const chronological=[...log].reverse();
   const eventLines=new Map();
@@ -78,6 +85,7 @@ export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeRe
     lastEncounter:encounterName(run.node),
     party:run.party.map((hero,index)=>({
       id:hero.id, name:heroes[hero.id].name, hp:hero.hp, modifiers:hero.modifiers,
+      ...(run.party.length<=2&&hero.heroic[1]?{secondHeroicEnergyHeroId:hero.heroic[1].id}:{}),
       ...(seat===null||seat===index?{
         abilities:hero.deck.map(card=>cards[card.id].name),
         energy:hero.energy.map(id=>relics[id]?.name??'Basic Energy'),
