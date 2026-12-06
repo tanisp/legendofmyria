@@ -5,15 +5,15 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v446';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v447';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
-import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v423';
+import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, summarizeRun } from './run-history.js?v=v447';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v362';
 import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v446';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v447';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -3378,7 +3378,7 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   const completed=terminalRun(state)?state:null;
   if (fromResult&&completed) {
     resultRecapOrigin={run:completed,room:online.room,activeHero,spectatedHero};
-    currentRunRecap=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?activeHero:null,
+    currentRunRecap=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?online.room.seat:null,
       {device:onlineRun?online.room.device:completed.device});
     selectedRun=currentRunRecap.mode+':'+currentRunRecap.id;
     if (onlineRun) leaveRoomView();
@@ -3516,7 +3516,8 @@ async function exportStats() {
   const request=historyRequest;
   const records=historyRuns();
   const selected=selectedRun;
-  const runs=selected?records.filter(run=>run.mode+':'+run.id===selected):filterRuns(records,statsFilter);
+  const runs=selected?records.filter(run=>run.mode+':'+run.id===selected):
+    filterRuns(records,statsFilter).map(run=>statsRunForFilter(run,statsFilter));
   if (selected&&runs.length) {
     try { runs[0]=await onlineReplay(runs[0]); }
     catch { if (request===historyRequest) { error='The run could not be exported. Try again.'; render(); } return; }
@@ -7300,7 +7301,8 @@ root.addEventListener('click', event => {
       historyTab='history';
       historyListPosition={scroll:window.scrollY,top:control.getBoundingClientRect().top};
       selectedRun=val;
-      recapSeat=null;
+      const run=selectedHistoryRun();
+      recapSeat=run&&statsFilter.mode!==allOnlineMode?onlineAccountSeat(run):null;
       recapDeckSeat=null;
       recapRewardsSeat=null;
       return render({focusHeading:true});
@@ -7333,6 +7335,12 @@ root.addEventListener('click', event => {
       const controls=root.querySelector('#stats-filter-controls');
       controls.hidden=!controls.hidden;
       control.setAttribute('aria-expanded',String(!controls.hidden));
+      return;
+    }
+    if (act==='stats-full-tracking') {
+      statsFilter.fullTracking=!statsFilter.fullTracking;
+      render();
+      root.querySelector('[data-act="stats-full-tracking"]')?.focus({preventScroll:true});
       return;
     }
     if (act==='stats-sort') {

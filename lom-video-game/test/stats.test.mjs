@@ -2,10 +2,78 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
-import { summarizeRun } from '../public/run-history.js';
-import { filterRuns, heroPerformance, runDetail, statsView } from '../public/stats-view.js';
+import { onlineAccountSeat, summarizeRun } from '../public/run-history.js';
+import { allOnlineMode, filterRuns, heroPerformance, runDetail, statsRunForFilter, statsView } from '../public/stats-view.js';
 import { phaseTimeRows, recordConsumed, recordEnemy, recordToken, recordTokenImpact } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
+
+test('online modes use the same runs and distinguish account stats from party stats',()=>{
+  const setup=[{id:'reaver',mentor:'crow',rank:0},{id:'adept',mentor:'lightbringer',rank:1}];
+  const run=dispatch(createRun(setup,252),{type:'debug',hero:0,action:'jump-encounter',encounter:'hobgoblin'},
+    {allowDebug:true});
+  const online=summarizeRun(run,'online','victory',1);
+  const offline=summarizeRun(run,'offline','victory');
+  const fight=online.detail.fights[0];
+  Object.assign(fight,{damageDealt:55,enemiesPushed:8,rounds:4,cards:[
+    {id:'S001',seat:0,damage:48,played:8},{id:'S007',seat:1,damage:7,played:2}
+  ]});
+  Object.assign(fight.party[1],{damageDealt:7,control:{enemiesPushed:2,cardsDrawnOutsideRed:3}});
+  const filter={sample:'all',mode:'online',count:'2'};
+  const allAccounts={...filter,mode:allOnlineMode};
+  assert.deepEqual(filterRuns([online,offline],filter),[online]);
+  assert.deepEqual(filterRuns([online,offline],allAccounts),[online]);
+  assert.deepEqual(filterRuns([online,offline],{...filter,hero:'reaver'}),[]);
+  assert.deepEqual(filterRuns([online,offline],{...allAccounts,hero:'reaver'}),[online]);
+  const scoped=statsRunForFilter(online,filter);
+  assert.deepEqual(scoped.party.map(hero=>hero.id),['adept']);
+  assert.equal(scoped.detail.fights[0].damageDealt,7);
+  assert.deepEqual(scoped.detail.fights[0].cards,[{id:'S007',seat:0,damage:7,played:2}]);
+  assert.equal(statsRunForFilter(offline,filter),offline);
+  assert.equal(statsRunForFilter(online,allAccounts),online);
+  assert.equal(onlineAccountSeat({...online,accountSeat:undefined}),1);
+  assert.equal(onlineAccountSeat({...online,accountSeat:undefined,party:offline.party}),null);
+  const options={runs:[online],filter,button:label=>label,escape:String,runDeviceMark:()=>'',preview:()=>'',artImage:()=>''};
+  assert.match(statsView({...options,tab:'history'}),/<span>Adept<\/span>/);
+  assert.match(statsView({...options,tab:'history',filter:allAccounts}),/<span>Reaver, Adept<\/span>/);
+  assert.match(statsView(options),/<strong>7<\/strong><span>Damage dealt<\/span>/i);
+  assert.match(statsView({...options,filter:allAccounts}),/<strong>55<\/strong><span>Damage dealt<\/span>/i);
+  assert.match(statsView(options),/Cards drawn \(excluding RED\)<\/dt><dd>3<\/dd>/);
+});
+
+test('stats highlights sum recorded card and hero token effects across runs',()=>{
+  const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0}],7),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const first=summarizeRun(run,'offline','victory');
+  const second=structuredClone(first);
+  second.id='second';
+  for (const [entry,index] of [[first,0],[second,1]]) {
+    const fight=entry.detail.fights[0];
+    fight.cards=[{id:'strike',seat:0,damage:12},{id:'defend',seat:0,hpSaved:4}];
+    fight.heroTokenImpact={strength:{attackdealt:6},block:{prevented:5}};
+    fight.indirectTokenImpact={mana:{damage:8,prevented:2}};
+    fight.heroTokenGains={strength:1};
+    fight.tokensApplied={poison:4};
+    if (index===1) fight.cards.push({id:'mend',seat:0,damage:15,hpSaved:5});
+  }
+  const markup=statsView({runs:[first,second],button:label=>label,escape:String,runDeviceMark:()=>'',preview:()=>''});
+  const award=title=>markup.split('<h4>'+title+'</h4>')[1].split('</article>')[0];
+  assert.match(award('Top Damage Card'),/<strong>Strike<\/strong>.*<dd>24<\/dd>/s);
+  assert.match(award('Top Defensive Card'),/<strong>Defend<\/strong>.*<dd>8<\/dd>/s);
+  assert.match(award('Top Damage Token'),/<strong>Mana<\/strong>.*<dd>16<\/dd>/s);
+  assert.match(award('Top Defensive Token'),/<strong>Block<\/strong>.*<dd>10<\/dd>/s);
+  assert.match(award('Most Gained or Applied Token'),/<strong>Poison<\/strong>.*Applied to enemies<\/dt><dd>8<\/dd>/s);
+});
+
+test('full tracking filters by the existing tracking cutoff within the selected version range',()=>{
+  const runs=['Beta v445','Beta v446','Beta v447',undefined].map(build=>({
+    mode:'offline',outcome:'victory',party:[],detail:build?{build}:undefined
+  }));
+  const filter={sample:'all',fullTracking:true};
+  assert.deepEqual(filterRuns(runs,filter),runs.slice(1,3));
+  assert.deepEqual(filterRuns(runs,{...filter,build:'Beta v445'}),runs.slice(1,3));
+  assert.deepEqual(filterRuns(runs,{...filter,build:'Beta v447'}),runs.slice(2,3));
+  assert.deepEqual(filterRuns(runs,{...filter,fullTracking:false}),runs);
+});
 
 test('the second encounter keeps its plus label in run history and both recap views',()=>{
   let run=createRun([{id:'reaver',mentor:'adept',rank:0}],242);
@@ -1115,7 +1183,7 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
     {id:'strike',seat:0,played:1,damage:20,energy:1});
   fight.relics.push({id:'R012',seat:0,cardsDrawn:9});
   fight.tokenDamage={strength:{dealt:8},block:{preventedForHeroes:5}};
-  fight.heroTokenImpact={block:{prevented:5}};
+  fight.heroTokenImpact={strength:{attackdealt:8},block:{prevented:5}};
   fight.actionTotals['Receive Curse']={value:2,count:1};
   recap.detail.campfires.push({depth:0,encounter:'thetwins',before:[3,10],after:[10,10]});
   recap.detail.drafts.push({status:'claimed',pairs:[[{id:'TC08',seat:1,virtue:'Add'}]],adds:[]});

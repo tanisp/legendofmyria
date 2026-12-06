@@ -6,6 +6,13 @@ import { summarizePhaseTiming } from './run-stats.js?v=v20';
 export const runDevices={computer:'Computer',mobile:'Mobile'};
 export const isRunDevice=value=>typeof value==='string'&&Object.hasOwn(runDevices,value);
 
+export function onlineAccountSeat(run) {
+  if (run.mode!=='online') return null;
+  if (Number.isInteger(run.accountSeat)&&run.party[run.accountSeat]) return run.accountSeat;
+  const visible=run.party.flatMap((hero,seat)=>Array.isArray(hero.deckIds)?[seat]:[]);
+  return visible.length===1?visible[0]:null;
+}
+
 export function adventureLogSections(log,events=[],cardAt={},artAt={}) {
   const chronological=[...log].reverse();
   const eventLines=new Map();
@@ -63,6 +70,7 @@ export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeRe
   return {
     id: runId({...run,finishedAt}),
     seed:run.seed, mode, outcome, finishedAt,...(isRunDevice(device)?{device}:{}),
+    ...(mode==='online'&&Number.isInteger(seat)&&run.party[seat]?{accountSeat:seat}:{}),
     durationMs:mode==='offline'?run.elapsedMs:run.startedAt?finishedAt-run.startedAt:null,
     turns:run.stats?.turns,
     campfire:run.campfire,

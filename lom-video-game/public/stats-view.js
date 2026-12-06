@@ -1,12 +1,13 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v446';
+import { formatGameVersion } from './patch-notes.js?v=v447';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
-import { isRunDevice, runDevices } from './run-history.js?v=v423';
+import { isRunDevice, onlineAccountSeat, runDevices } from './run-history.js?v=v447';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
 
 export const statsTabs = {stats:'Stats',history:'History'};
+export const allOnlineMode='online-all';
 const outcomes = {victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
 const finished = run => run.outcome==='victory'||run.outcome==='defeat';
 const difficulty = hero => [...(hero.modifiers??[])].sort().join('+')||'normal';
@@ -147,18 +148,73 @@ function opponentStats(fights,seat=null) {
 
 const runDevice=run=>isRunDevice(run.device)?run.device:'unknown';
 
+const accountOnly=(run,filter)=>run.mode==='online'&&filter.mode!==allOnlineMode;
+const filteredParty=(run,filter)=>accountOnly(run,filter)?run.party.filter((_,seat)=>seat===onlineAccountSeat(run)):run.party;
+
 export function filterRuns(runs,filters) {
   const matching=runs.filter(run=>
     (filters.abandoned==='include'||run.outcome!=='abandoned')&&
     (filters.sample==='all'||(filters.sample==='assisted'?run.detail?.assisted:!run.detail?.assisted))&&
-    (!filters.mode||run.mode===filters.mode)&&
+    (!filters.mode||run.mode===(filters.mode===allOnlineMode?'online':filters.mode))&&
     (!filters.device||runDevice(run)===filters.device)&&
     (!filters.count||run.party.length===Number(filters.count))&&
-    (!filters.hero||run.party.some(hero=>hero.id===filters.hero||hero.name===heroes[filters.hero]?.name))&&
-    (!filters.difficulty||run.party.some(hero=>difficulty(hero)===filters.difficulty))&&
-    matchesBuild(run.detail?.build,filters.build));
+    (!filters.hero||filteredParty(run,filters).some(hero=>hero.id===filters.hero||hero.name===heroes[filters.hero]?.name))&&
+    (!filters.difficulty||filteredParty(run,filters).some(hero=>difficulty(hero)===filters.difficulty))&&
+    matchesBuild(run.detail?.build,filters.build)&&
+    (!filters.fullTracking||matchesBuild(run.detail?.build,statsTrackingStart)));
   return filters.runOrder==='device'?matching.sort((a,b)=>runDevice(a).localeCompare(runDevice(b))||
     b.finishedAt-a.finishedAt):matching;
+}
+
+function accountFight(fight,seat) {
+  const member=fight.party[seat];
+  const ownRows=rows=>seat===null?[]:(rows??[]).filter(row=>row.seat===seat).map(row=>({...row,seat:0}));
+  const ownHit=key=>{
+    const hit=member?.[key]??(seat!==null&&fight[key]?.source?.seat===seat?fight[key]:null);
+    return hit?{...hit,source:{...hit.source,seat:0}}:null;
+  };
+  const tokenIds=new Set([...Object.keys(member?.tokenDamage??{}),...Object.keys(member?.prevented??{})]);
+  return {
+    id:fight.id,encounter:fight.encounter,location:fight.location,depth:fight.depth,alternatives:fight.alternatives,
+    startMs:fight.startMs,result:fight.result,rounds:fight.rounds,durationMs:fight.durationMs,
+    ...member,
+    cardFlow:Boolean(member&&fight.cardFlow),abilityUsageTracking:Boolean(member&&fight.abilityUsageTracking),
+    energyTracking:Boolean(member&&fight.energyTracking),nonRedActionTracking:Boolean(member&&fight.nonRedActionTracking),
+    cardImpactTracking:Boolean(member&&fight.cardImpactTracking),
+    enemyEffectsTracking:Boolean(member&&fight.enemyEffectsTracking),locationEffectsTracking:Boolean(member&&fight.locationEffectsTracking),
+    party:member?[member]:[],cards:ownRows(fight.cards),relics:ownRows(fight.relics),
+    heroicUses:ownRows(fight.heroicUses),basicEnergyUses:ownRows(fight.basicEnergyUses),sources:ownRows(fight.sources),
+    biggestHit:ownHit('biggestHit'),biggestAreaHit:ownHit('biggestAreaHit'),
+    tokenDamage:member?.tokenDamage||member?.prevented?Object.fromEntries([...tokenIds].map(id=>[id,{
+      dealt:member.tokenDamage?.[id]??0,preventedForHeroes:member.prevented?.[id]??0
+    }])):undefined,
+    enemiesPushed:member?.control?member.control.enemiesPushed??0:undefined,
+    energyOutsideRed:member?.control?member.control.energyOutsideRed??0:undefined,
+    cardsDrawnOutsideRed:member?.control?member.control.cardsDrawnOutsideRed??0:undefined,
+    enemies:Object.fromEntries(Object.entries(fight.enemies??{}).map(([id,face])=>[id,{
+      seen:face.seen,flipped:face.flipped,defeated:face.defeatedBy?.[seat]??0
+    }])),
+    locationStats:fight.locationStats?{
+      ...fight.locationStats.bySeat?.[seat],damageToEnemies:fight.locationStats.damageToEnemies
+    }:undefined
+  };
+}
+
+export function statsRunForFilter(run,filter) {
+  if (!accountOnly(run,filter)) return run;
+  const seat=onlineAccountSeat(run);
+  const {accountSeat,replay,replayAvailable,rewards,detail,...summary}=run;
+  const own=rows=>rows?.filter(row=>row.seat===seat&&seat!==null).map(row=>({...row,seat:0}));
+  const pick=row=>({...row,seat:row.seat===seat&&seat!==null?0:null});
+  const ownSlot=rows=>rows.filter((_,index)=>index===seat);
+  return {...summary,party:filteredParty(run,filter),...(seat!==null?{accountSeat:0}:{}),rewards:[],...(detail?{detail:{
+    ...detail,
+    decks:ownSlot(detail.decks),
+    fights:detail.fights.map(fight=>accountFight(fight,seat)),
+    drafts:detail.drafts.map(draft=>({...draft,pairs:draft.pairs.map(row=>row.map(pick)),adds:draft.adds?.map(pick)})),
+    virtues:own(detail.virtues),deckChanges:own(detail.deckChanges),
+    campfires:detail.campfires.map(fire=>({...fire,before:ownSlot(fire.before),after:ownSlot(fire.after)}))
+  }}:{})};
 }
 
 function aggregates(runs) {
@@ -734,8 +790,10 @@ const cardImpactCoverage=fights=>coverage(fights,'cardImpactTracking','per-card 
   '<p class="stats-note">HP dealt includes Poison and Bleed. HP saved counts incoming attack damage prevented by the card’s tokens.</p>';
 
 const bestBy=(rows,key)=>rows.reduce((best,row)=>row[key]>(best?.[key]??0)?row:best,null);
+const heroTokenGains=scope=>scope.heroTokenGains??(scope.tokenGains&&Object.fromEntries(
+  Object.entries(scope.tokenGains).filter(([id])=>!negativeTokens.includes(id))));
 
-function highlightStandings(run,fights,seat) {
+function sourceHighlightStandings(fights,seat=null) {
   const cardTotals=new Map(), tokenTotals=new Map();
   for (const fight of fights) {
     for (const kind of ['cards','relics','heroicUses']) for (const row of fight[kind]??[]) {
@@ -753,17 +811,30 @@ function highlightStandings(run,fights,seat) {
     const scope=seat===null?fight:fight.party[seat];
     if (!scope) continue;
     const damage=scope.tokenDamage??{};
-    const mitigation=scope.heroTokenImpact??(seat===null?fight.tokenDamage:scope.prevented)??{};
-    for (const id of new Set([...Object.keys(damage),...Object.keys(mitigation)])) {
-      const entry=tokenTotals.get(id)??{id,damage:0,mitigated:0};
-      entry.damage+=(seat===null?damage[id]?.dealt:damage[id])??0;
-      entry.mitigated+=(scope.heroTokenImpact?mitigation[id]?.prevented:
-        seat===null?mitigation[id]?.preventedForHeroes:mitigation[id])??0;
+    const impact=scope.heroTokenImpact??scope.tokenImpactByType;
+    const prevented=(seat===null?fight.tokenDamage:scope.prevented)??{};
+    const indirect=scope.indirectTokenImpact??{};
+    const gained=heroTokenGains(scope)??{}, applied=scope.tokensApplied??{};
+    for (const id of new Set([damage,impact??prevented,indirect,gained,applied].flatMap(Object.keys))) {
+      const entry=tokenTotals.get(id)??{id,damage:0,mitigated:0,gained:0,applied:0,created:0};
+      const direct=impact?.[id];
+      entry.damage+=(impact?(direct?.attackdealt??0)+(direct?.dotdealt??0):
+        (seat===null?damage[id]?.dealt:damage[id])??0)+(indirect[id]?.damage??0);
+      entry.mitigated+=(scope.heroTokenImpact?direct?.prevented:
+        seat===null?prevented[id]?.preventedForHeroes:prevented[id])??0;
+      entry.mitigated+=indirect[id]?.prevented??0;
+      entry.gained+=gained[id]??0;
+      entry.applied+=applied[id]??0;
+      entry.created=entry.gained+entry.applied;
       tokenTotals.set(id,entry);
     }
   }
   const cardRows=[...cardTotals.values()].map(row=>({...row,deckControl:Math.max(row.drawn,row.refreshed)}));
-  const heroRows=run.party.flatMap((hero,index)=>{
+  return {cardRows,tokenRows:[...tokenTotals.values()]};
+}
+
+function heroHighlightStandings(run,fights,seat) {
+  return run.party.flatMap((hero,index)=>{
     if (seat!==null&&index!==seat) return [];
     const turns=fights.flatMap(fight=>{
       const member=fight.party[index];
@@ -787,7 +858,6 @@ function highlightStandings(run,fights,seat) {
       taken:total(turns,'taken'),tank:mitigated+healed,control:drawn+pushed+energy+move
     }];
   });
-  return {heroRows,cardRows,tokenRows:[...tokenTotals.values()]};
 }
 
 function highlightAward({escape,preview,artImage},title,art,values,kind,featured=false) {
@@ -820,24 +890,37 @@ function hitAward(options,title,hit,area=false) {
   return highlightAward(options,title,art,values,'card');
 }
 
-function recapHighlights(run,fights,options,seat=null) {
-  const {heroRows,cardRows,tokenRows}=highlightStandings(run,fights,seat);
-  const {single,area}=selectHighlights(fights,seat);
-  const metrics=(row,fields)=>fields.map(([label,key])=>[label,row[key]]);
-  const heroAward=(title,key,fields,featured=false)=>{
-    const row=bestBy(heroRows,key);
-    const art=row&&{...artFor('heroes',row.id),name:row.name};
-    return highlightAward(options,title,art,row?metrics(row,fields):[],'hero',featured);
-  };
+const highlightMetrics=(row,fields)=>fields.map(([label,key])=>[label,row[key]]);
+
+function sourceHighlightAwards(fights,options,seat=null) {
+  const {cardRows,tokenRows}=sourceHighlightStandings(fights,seat);
   const cardAward=(title,key,fields)=>{
     const row=bestBy(cardRows,key);
     const art=row&&(row.kind==='heroicUses'?energyArt(row.id):artFor(row.kind,row.id));
-    return highlightAward(options,title,art,row?metrics(row,fields):[],'card');
+    return highlightAward(options,title,art,row?highlightMetrics(row,fields):[],'card');
   };
-  const tokenAward=(title,key,label)=>{
+  const tokenAward=(title,key,fields)=>{
     const row=bestBy(tokenRows,key);
     const art=row&&{name:row.id[0].toUpperCase()+row.id.slice(1),image:'/assets/token/'+row.id};
-    return highlightAward(options,title,art,row?[[label,row[key]]]:[],'token');
+    return highlightAward(options,title,art,row?highlightMetrics(row,fields).filter(([,value])=>value>0):[],'token');
+  };
+  return {cardAward,
+    damageCard:cardAward('Top Damage Card','damage',[['Damage dealt','damage']]),
+    defenseCard:cardAward('Top Defensive Card','mitigated',[['Damage mitigated','mitigated']]),
+    damageToken:tokenAward('Top Damage Token','damage',[['Damage dealt','damage']]),
+    defenseToken:tokenAward('Top Defensive Token','mitigated',[['Damage mitigated','mitigated']]),
+    createdToken:tokenAward('Most Gained or Applied Token','created',[['Gained','gained'],['Applied to enemies','applied']])
+  };
+}
+
+function recapHighlights(run,fights,options,seat=null) {
+  const heroRows=heroHighlightStandings(run,fights,seat);
+  const {single,area}=selectHighlights(fights,seat);
+  const {cardAward,damageCard,damageToken,defenseCard,defenseToken}=sourceHighlightAwards(fights,options,seat);
+  const heroAward=(title,key,fields,featured=false)=>{
+    const row=bestBy(heroRows,key);
+    const art=row&&{...artFor('heroes',row.id),name:row.name};
+    return highlightAward(options,title,art,row?highlightMetrics(row,fields):[],'hero',featured);
   };
   const group=(name,items)=>{
     const awards=items.join('');
@@ -851,12 +934,11 @@ function recapHighlights(run,fights,options,seat=null) {
   return (leaders?`<div class="recap-highlight-grid recap-featured-awards">${leaders}</div>`:'')+
     group('Offensive Highlights',[
       hitAward(options,'Biggest Single-Hit',single),hitAward(options,'Biggest AOE-Hit',area,true),
-      cardAward('Top Damage Card','damage',[['Damage dealt','damage']]),
-      tokenAward('Top Damage Token','damage','Damage dealt')
+      damageCard,damageToken
     ])+group('Defensive Highlights',[
-      cardAward('Top Defensive Card','mitigated',[['Damage mitigated','mitigated']]),
+      defenseCard,
       cardAward('Top Healing Card','healed',[['HP healed','healed']]),
-      tokenAward('Top Defensive Token','mitigated','Damage mitigated'),
+      defenseToken,
       heroAward('Most Damage Taken','taken',[['Damage taken','taken']])
     ])+group('Control Highlights',[
       cardAward('Deck Control','deckControl',[['Cards drawn outside RED','drawn'],['Energy refreshed outside RED','refreshed']]),
@@ -920,7 +1002,8 @@ function runControl(fights,seat=null) {
     return tokens?tokens.move??0:null;
   });
   const energy=values(fight=>seat===null?fight.energyOutsideRed:scoped(fight,'energyOutsideRed'));
-  const drawn=seat===null?drawsOutsideRed(fights,cards):fights.some(fight=>member(fight)?.control)
+  const recordedDraws=values(fight=>fight.cardsDrawnOutsideRed??drawsOutsideRed([fight],fight.cards));
+  const drawn=seat===null?(recordedDraws.length?total(recordedDraws,'amount'):null):fights.some(fight=>member(fight)?.control)
     ?fights.reduce((sum,fight)=>sum+(scoped(fight,'cardsDrawnOutsideRed')??
       total(fight.cards.filter(card=>card.seat===seat),'drawnOutsideRed')),0)
     :drawsOutsideRed(fights,cards);
@@ -1082,8 +1165,7 @@ const blockingTokens=new Set(['block','weak','tough']);
 const tokenType=id=>specialTokens.has(id)?'Special':negativeTokens.includes(id)?'Negative':'Positive';
 
 function tokenStats(fights,options,personal=false) {
-  const heroGains=fight=>fight.heroTokenGains??(fight.tokenGains&&Object.fromEntries(
-    Object.entries(fight.tokenGains).filter(([id])=>!negativeTokens.includes(id))));
+  const heroGains=heroTokenGains;
   const measure=get=>{
     let value=null,rounds=0;
     for (const fight of fights) {
@@ -1267,10 +1349,15 @@ function selectHighlights(fights,seat=null) {
   return {single,area};
 }
 
-function hitHighlights(fights,options) {
+function statsHighlights(fights,options) {
   const {single,area}=selectHighlights(fights);
-  const awards=hitAward(options,'Biggest Single Hit',single)+hitAward(options,'Biggest Multi-Target Attack',area,true);
-  return awards?`<div class="stats-highlights recap-highlight-grid">${awards}</div>`:'<p class="stats-empty">No recorded highlights.</p>';
+  const {damageCard,defenseCard,damageToken,defenseToken,createdToken}=sourceHighlightAwards(fights,options);
+  const awards=[
+    hitAward(options,'Biggest Single Hit',single),hitAward(options,'Biggest Multi-Target Attack',area,true),
+    damageCard,defenseCard,damageToken,defenseToken,createdToken
+  ].join('');
+  return awards?`<div class="stats-highlights recap-highlight-grid" role="region" aria-label="Highlight awards" tabindex="0">${awards}</div>`:
+    '<p class="stats-empty">No recorded highlights.</p>';
 }
 
 function recapRunTotals(fights,rounds,seat) {
@@ -1528,10 +1615,11 @@ function filterSelect(label,key,values,filter,escape,preview=false) {
   return `<label class="stats-filter-chip${active?' stats-filter-active':''}"><span aria-hidden="true">${escape(text)}</span>${select}</label>`;
 }
 
-function runHistoryList(runs,{button,escape,artImage,runDeviceMark}) {
+function runHistoryList(runs,{button,escape,artImage,runDeviceMark},filter) {
   return runs.map(run=>{
+    const party=filteredParty(run,filter);
     const combat=run.detail?.fights.length??(run.route.length+Number(run.outcome==='defeat'));
-    const portraits=run.party.map(hero=>{
+    const portraits=party.map(hero=>{
       const art=artFor('heroes',hero.id??Object.keys(heroes).find(id=>heroes[id].name===hero.name)??hero.name);
       return art.image?artImage(art,'',true):'';
     }).join('');
@@ -1548,7 +1636,7 @@ function runHistoryList(runs,{button,escape,artImage,runDeviceMark}) {
     return button(`${portraits?`<span class="stats-portraits" aria-hidden="true">${portraits}</span>`:''}
       <span class="stats-run-copy">
         <span class="stats-run-title"><strong class="stats-run-outcome">${escape(outcome??run.outcome)}</strong>
-          <span>${escape(run.party.map(hero=>hero.name).join(', '))}</span></span>
+          <span>${escape(party.map(hero=>hero.name).join(', '))}</span></span>
         <small>${runDeviceMark(run.device)} ${escape(status.join(' · '))}</small>
         <small>${escape(details.join(' · '))}</small>
       </span>`,
@@ -1615,7 +1703,7 @@ function statsOverviewSections(runs,options) {
   ]);
   const damage=fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
   const rounds=total(fights,'rounds');
-  const kills=fights.reduce((sum,fight)=>sum+total(Object.values(fight.enemies??{}),'defeated'),0);
+  const kills=fights.reduce((sum,fight)=>sum+(fight.kills??total(Object.values(fight.enemies??{}),'defeated')),0);
   const combat=fights.length?`
     ${recapMetrics([
       ['Combats recorded',fights.length],['Combats won',fights.filter(fight=>fight.result==='won').length],
@@ -1637,7 +1725,7 @@ function statsOverviewSections(runs,options) {
     ['Overview',summary,'overview'],['Combat Totals',combat,'combat-totals'],
     ['Heroes',breakdown('heroes'),'heroes'],
     ['Difficulty',breakdown('difficulty'),'difficulty'],
-    ['Highlights',hitHighlights(fights,options),'highlights'],
+    ['Highlights',statsHighlights(fights,options),'highlights'],
     ['Ability Cards',runCardUsage(fights,options)+
       `<details class="stats-detail-group stats-card-detail"${options.cardDetailsOpen?' open':''}><summary>Card Drafting and Run Results</summary>
         ${cardImpactCoverage(fights)}${breakdown('cards')}</details>`,'cards'],
@@ -1681,7 +1769,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   const matching=filterRuns(runs,filter);
   const groups=[['sample','Run sample',[['standard','No debug actions'],['assisted','Debug used'],['all','All samples']]],
     ['abandoned','Abandoned runs',[['','Exclude'],['include','Include']]],
-    ['mode','Mode',[['','Any mode'],['offline','Offline'],['online','Online']]],
+    ['mode','Mode',[['','Any mode'],['offline','Offline'],['online','Online'],[allOnlineMode,'Online Only — All Accounts']]],
     ['device','Device',[['','Any device'],...Object.entries(runDevices),['unknown','Unknown device']]],
     ...(tab==='history'?[['runOrder','Sort runs',[['','Newest first'],['device','Device']]]]:[]),
     ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),i===0?'1 hero':`${i+1} heroes`])]],
@@ -1693,8 +1781,8 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   ])]]);
   const filters={...filter,account:historyAccount};
   const surface={...options,button,escape};
-  const sections=tab==='stats'?statsOverviewSections(matching,surface):null;
-  const body=sections?recapNavigation(sections,button,'Stats sections')+renderRecapSections(sections):runHistoryList(matching,surface);
+  const sections=tab==='stats'?statsOverviewSections(matching.map(run=>statsRunForFilter(run,filter)),surface):null;
+  const body=sections?recapNavigation(sections,button,'Stats sections')+renderRecapSections(sections):runHistoryList(matching,surface,filter);
   return `<main class="stats-screen">
     ${button('← Back','menu',{css:'quiet stats-back',label:'Back to main menu'})}
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
@@ -1708,6 +1796,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
       <div class="stats-filter-heading">
         ${button('Filter runs','stats-filter-toggle',{css:'quiet',expanded:Boolean(options.filtersOpen),controls:'stats-filter-controls'})}
         <div class="stats-filter-preview">${groups.map(([key,label,values])=>filterSelect(label,key,values,filters,escape,true)).join('')}</div>
+        ${button('Full Tracking Only','stats-full-tracking',{css:'stats-full-tracking',pressed:Boolean(filter.fullTracking)})}
       </div>
       <div class="stats-filters" id="stats-filter-controls" aria-label="Filter runs"${options.filtersOpen?'':' hidden'}>
         ${groups.map(([key,label,values])=>filterSelect(label,key,values,filters,escape)).join('')}

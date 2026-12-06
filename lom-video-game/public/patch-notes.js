@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v447', tags:['stats','multiplayer'], notes:[
+    'Online shows stats for the selected account’s hero. Online Only — All Accounts shows full party stats for the same runs.',
+    'Full Tracking Only filters Stats and History to runs using the current tracking.',
+    'Stats highlights the cards and tokens responsible for the most damage and mitigation, plus the token gained or applied most often.'
+  ]},
   {version:'Beta v446', tags:['stats','ux'], notes:[
     'Stats & History has full-width tabs, clickable filter previews, and a one-row layout for Highlights and for each Virtue phase.',
     'Abandoned runs are excluded by default. Version filters include the selected build and newer runs, with a divider at Beta v446.',
