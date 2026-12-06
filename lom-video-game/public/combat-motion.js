@@ -2212,7 +2212,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         if (transient) transientDraws.set(to,delay+duration);
       }
       if (destination&&mode==='deal'&&to?.startsWith('hand:')) onHandDraw?.(to,delay+duration-220);
-      if (to?.startsWith('energy:')) dealtAt.set(to,delay+duration);
+      if (to?.startsWith('energy:')) {
+        if (from?.startsWith('energyDeck:')) onPileTransfer?.(from,-1,delay,art[0]);
+        dealtAt.set(to,delay+duration);
+      }
       const intention=to?.startsWith('intention:');
       if (intention) intentionStages.set(to,now+motionTime(delay+300));
       else if (destination&&!transient) {

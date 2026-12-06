@@ -949,7 +949,7 @@ function playEnergy(state,index,count,redPhase) {
   for(const id of dealt){
     const source=energySource(state,id);
     actor.energy.push(source);
-    combatMotion(state,'deal','energyDeck:'+index,`energy:${index}:${source.key}`,[energyArt(id)]);
+    combatMotion(state,'deal','energyDeck:'+index,`energy:${index}:${source.key}`,[{...energyArt(id),id}]);
     recordCardEffect(state,energyCardSource(source,index),'dealt');
     if (relics[id]?.played?.length) recordUse(state,'relics',id,index,'triggered');
     for(const [,token,amount] of relics[id]?.played??[])addToken(state,actor,token,amount,false,{type:'relics',id,seat:index});

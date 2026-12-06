@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v450';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v450';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v458';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v459';
 import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v458';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v459';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v458';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v459';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v434';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v450';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v459';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -372,6 +372,10 @@ function stagePileTransfer(pile,delta,delay,card,startingEntries,sourcePile) {
     if (pending.entries) {
       if (sourcePile) pending.entries.push(...(pileTransfers.get(sourcePile)?.entries??[]));
       else if (delta<0&&Number.isInteger(card?.key)) pending.entries=pending.entries.filter(entry=>entry.key!==card.key);
+      else if (delta<0&&pile.startsWith('energyDeck:')) {
+        const index=card?.id===undefined?0:pending.entries.indexOf(card.id);
+        if (index>=0) pending.entries.splice(index,1);
+      }
       else if (delta<0) pending.entries.splice(0,-delta);
       else if (card?.id) pending.entries.push({id:card.id,key:card.key});
     }
@@ -1886,7 +1890,7 @@ function presentEvents(previous, reset=false) {
         }
       }
       const previousPiles=new Map(sameBoard?before.heroes.flatMap((hero,seat)=>
-        ['draw','discard'].map(zone=>[zone+':'+seat,hero[zone]])):[]);
+        ['draw','discard','energyDeck'].map(zone=>[zone+':'+seat,hero[zone]])):[]);
       pendingCombatMotion={events:unseen,before:anchors,previousTurn,previousPiles};
     }
   }
@@ -2057,7 +2061,7 @@ function promptArt(battle, steps) {
 
 function rewardAddCards(draft) {
   if (!draft.add?.some(Boolean)) return button('Draw an extra card','resolve',{css:'primary'});
-  return `<div class="reward-add-cards" aria-label="Cards available to add">${draft.add.map((card,index)=>card?
+  return `<div class="reward-add-cards" aria-labelledby="rewards-add">${draft.add.map((card,index)=>card?
     artButton(entryArt(card),'resolve',{value:index,css:'virtue-choice',label:`Add ${describeCard(card).name}`,rewardCard:'add-'+index}):'').join('')}</div>`;
 }
 
@@ -2104,7 +2108,7 @@ function rewardScreen() {
       </section>`:''}
       <section class="reward-decks" style="--deck-card-count:${deckWidth}" aria-label="${heroes[hero.id].name}’s Decks">
         <div class="reward-deck-list ${choices?'reward-deck-choosing':''}">
-          ${task==='Add'?`<div class="reward-add-panel"><section class="reward-add-choices"><h4 id="rewards-add" tabindex="-1">Choose a card to add</h4>${rewardAddCards(draft)}</section></div>`:''}
+          ${task==='Add'?`<div class="reward-add-panel"><section class="reward-add-choices"><h4 id="rewards-add" tabindex="-1">Cards available to add</h4>${rewardAddCards(draft)}</section></div>`:''}
           ${deckSections(hero,'rewards',null,task,choices)}
         </div>
       </section>
@@ -3599,11 +3603,9 @@ function deckSections(loadout,prefix,liveEnergy,task,choices) {
           if (!choices?.has(key)) return artButton(item,'card-face',{label:item.name,rewardCard,css:typeStyle});
           const result=task==='Improve'&&upgrade?'Upgrade to '+(key.startsWith('e-')?item.name+'+':upgrade.name):
             task==='Refine'?'Remove permanently':'Replace with the top Main Deck card';
-          return `<div class="virtue-option"${task==='Improve'&&following?` data-next-upgrade="${escape(gamePath(following.image))}"`:''}>${artButton(item,'resolve',{
+          return `<div class="virtue-option" data-virtue-drag-note="${escape(result)}"${task==='Improve'&&following?` data-next-upgrade="${escape(gamePath(following.image))}"`:''}>${artButton(item,'resolve',{
             value:key,css:`virtue-choice ${typeStyle}`,label:`${task} ${item.name}. ${result}.`,rewardCard
-          })}${task==='Improve'&&upgrade
-            ?artImage(upgrade,'virtue-upgrade-face')
-            :`<span class="virtue-comparison" aria-hidden="true">${escape(result)}</span>`}</div>`;
+          })}${task==='Improve'&&upgrade?artImage(upgrade,'virtue-upgrade-face'):''}</div>`;
         }).join('')}</div>
       </section>`).join('');
 }
@@ -5103,6 +5105,7 @@ function endBoardDrag() {
   if (!drag) return;
   if (drag.glide?.frame) cancelAnimationFrame(drag.glide.frame);
   if (drag.rewardScrollFrame) cancelAnimationFrame(drag.rewardScrollFrame);
+  drag.virtueNote?.remove();
   if (!drag.ghost) {
     if (drag.panning&&root.hasPointerCapture(drag.pointer)) root.releasePointerCapture(drag.pointer);
     if (drag.sourceHover&&cardHoverPreview===drag.sourceHover&&!targetingHover()&&hoverPointer&&
@@ -5591,7 +5594,7 @@ function positionCardPreview() {
   const fit=mobile?Math.min(innerWidth*2/(3*ratio),innerHeight-20):
     Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-sideSpace)/ratio);
   preview.style.width=fit*ratio+'px';
-  const space=cardDetailSpace(preview.querySelector(':scope > .virtue-hover-note, :scope > .hover-card-upgrade'));
+  const space=cardDetailSpace(preview.querySelector(':scope > .hover-card-upgrade'));
   const upgrades=preview.querySelector('.spotlight-upgrades,.spotlight-confirm');
   const below=upgrades?upgrades.offsetHeight+10+(!mobile&&innerWidth<720?74:0):0;
   const height=Math.min(fit,innerHeight-20-space-below);
@@ -5838,19 +5841,11 @@ function inCardHoverArea(node) {
 
 function hoverCardDetails(control) {
   const option=control?.closest('.virtue-option');
-  const message=control?.closest('.card-stack')?.querySelector('.play-block-reason')
-    ??option?.querySelector('.virtue-comparison');
+  const message=control?.closest('.card-stack')?.querySelector('.play-block-reason');
   if (message) {
     const note=message.cloneNode(true);
-    if (message.classList.contains('play-block-reason')) note.classList.replace('play-block-reason','playability-note');
-    else note.className='virtue-hover-note';
+    note.classList.replace('play-block-reason','playability-note');
     note.classList.add('hover-card-note');
-    return note;
-  }
-  if (control?.matches('.reward-add-cards [data-act="resolve"]')) {
-    const note=document.createElement('span');
-    note.className='hover-card-note virtue-hover-note';
-    note.textContent='Add to your Ability Deck';
     return note;
   }
   const upgrade=option?.querySelector('.virtue-upgrade-face');
@@ -5860,7 +5855,7 @@ function hoverCardDetails(control) {
   return detail;
 }
 
-const cardDetailSpace=detail=>detail?.matches('.playability-note,.virtue-hover-note,.hover-card-upgrade')?detail.offsetHeight+7:0;
+const cardDetailSpace=detail=>detail?.matches('.playability-note,.hover-card-upgrade')?detail.offsetHeight+7:0;
 
 function appendTrayOverlays(container,tray) {
   const enemy=tray.matches('.enemy-piece');
@@ -7867,7 +7862,14 @@ root.addEventListener('pointermove',event=>{
       }
     } else if (drag.virtueCard) {
       const target=drag.control.dataset.act==='resolve'&&drag.zone.querySelector('.virtue-rack button[aria-pressed="true"]');
-      if (target) drag.destinations=[target];
+      if (target) {
+        drag.destinations=[target];
+        const note=drag.virtueNote=document.createElement('span');
+        note.className='virtue-drag-note';
+        note.setAttribute('aria-hidden','true');
+        note.textContent=drag.control.closest('.virtue-option')?.dataset.virtueDragNote??'Add to your Ability Deck';
+        root.append(note);
+      }
     } else if (drag.hero!==null) {
       drag.destinations = [...drag.zone.querySelectorAll('[data-hero-slot]')].filter(tile=>{
         const slot=Number(tile.dataset.heroSlot);
@@ -7936,6 +7938,7 @@ root.addEventListener('pointerup',event=>{
   const drag = activeDrag;
   if (!drag||drag.pointer!==event.pointerId||drag.settling) return;
   if (!drag.ghost) return endBoardDrag();
+  drag.virtueNote?.remove();
   if (drag.targeted&&event.pointerType==='mouse') hoverResumePoint=[event.clientX,event.clientY];
   const tile=dropDestination(drag,event);
   suppressDragClick=true;

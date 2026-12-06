@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v459', tags:['bugfix','ux'], notes:[
+    'The Energy Deck count updates as each card starts moving into play.',
+    'Virtue card instructions appear while dragging an eligible card.'
+  ]},
   {version:'Beta v458', tags:['bugfix','visual'], notes:[
     'RED draw and reshuffle animations play at the start of the hero turn, with deck and discard counts updating as cards move.'
   ]},
