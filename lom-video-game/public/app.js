@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v486';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v487';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v486';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v487';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -186,6 +186,7 @@ let menuRoomCode='';
 let menuCodeCopied=false;
 let menuBackdrop=null;
 let menuBackdropTimer;
+const menuMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 let renderedScreen=null;
 let menuNavigation=null;
 let openingMenu=false;
@@ -534,10 +535,17 @@ function syncMenuBackdrop() {
     menuBackdrop=null;
     return;
   }
-  if (menuBackdrop) return;
-  const backdrop=document.createElement('div');
-  backdrop.className='menu-backdrop';
-  backdrop.setAttribute('aria-hidden','true');
+  const animated=!settings.reduceAnimations&&!menuMotionPreference.matches;
+  if (menuBackdrop?.dataset.animated===String(animated)) return;
+  clearInterval(menuBackdropTimer);
+  if (!menuBackdrop) {
+    menuBackdrop=document.createElement('div');
+    menuBackdrop.className='menu-backdrop';
+    menuBackdrop.setAttribute('aria-hidden','true');
+    root.before(menuBackdrop);
+  }
+  const backdrop=menuBackdrop;
+  backdrop.dataset.animated=String(animated);
   const order=['zenith',...Object.keys(regions).filter(region=>region!=='zenith')];
   const art=index=>{
     const image=new Image();
@@ -545,24 +553,33 @@ function syncMenuBackdrop() {
     image.src=gamePath(`/art/${order[index]}.jpg`);
     return image;
   };
-  let index=0, current=art(index), upcoming=art(1);
-  backdrop.append(current);
-  root.before(backdrop);
-  menuBackdrop=backdrop;
-  menuBackdropTimer=setInterval(async()=>{
-    const incoming=upcoming;
-    index=(index+1)%order.length;
-    upcoming=art((index+1)%order.length);
-    try { await incoming.decode(); } catch { return; }
-    if (!backdrop.isConnected) return;
-    backdrop.append(incoming);
-    if (!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      await incoming.animate([{opacity:0},{opacity:1}],{duration:5000}).finished.catch(()=>{});
-    }
-    current.remove();
-    current=incoming;
-  },60000);
+  let current=art(0);
+  backdrop.replaceChildren(current);
+  const active=()=>backdrop.isConnected&&current.parentElement===backdrop;
+  const rotateStills=()=>{
+    if (!active()) return;
+    let index=0, upcoming=art(1);
+    menuBackdropTimer=setInterval(async()=>{
+      const incoming=upcoming;
+      index=(index+1)%order.length;
+      upcoming=art((index+1)%order.length);
+      try { await incoming.decode(); } catch { return; }
+      if (!active()) return;
+      backdrop.append(incoming);
+      if (animated) await incoming.animate([{opacity:0},{opacity:1}],{duration:5000}).finished.catch(()=>{});
+      current.remove();
+      current=incoming;
+    },60000);
+  };
+  if (!animated) return rotateStills();
+  const animation=new Image();
+  animation.alt='';
+  animation.src=gamePath('/art/title-screen-animated.webp');
+  animation.decode().then(()=>{
+    if (active()) backdrop.replaceChildren(animation);
+  },rotateStills);
 }
+menuMotionPreference.addEventListener('change',syncMenuBackdrop);
 
 async function playMenuOpening(ending=null) {
   if (screen!=='menu'||settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -3848,7 +3865,7 @@ function dialog() {
       ${checkbox('energyBeforeInPlay','Energy before In-Play','Puts Energy in the middle and In-Play cards on the right.')}
       ${checkbox('combatPilesRight','Pile buttons beside End Turn','Moves combat pile buttons beside End Turn.')}
       ${checkbox('autoActivateEnergy','Auto-Activate Energy',"Activates all energy cards that don't have an activate effect.")}
-      ${checkbox('reduceAnimations','Reduce Animations','Skips most gameplay animations and screen transitions.')}
+      ${checkbox('reduceAnimations','Reduce Animations','Uses a still title background and skips most gameplay animations and screen transitions.')}
       <section class="settings-previews" aria-labelledby="preview-settings-heading">
         <h3 id="preview-settings-heading">Previews</h3>
         <label class="setting hover-setting">${settingCopy('hoverGrowth','Hover Growth','Sets how large cards grow when hovered.')}

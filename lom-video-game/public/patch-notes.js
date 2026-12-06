@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v487', tags:['visual','accessibility'], notes:[
+    'The title screen plays a new animated background when motion is enabled. Reduce Animations uses the existing still artwork.'
+  ]},
   {version:'Beta v486', tags:['ux'], notes:[
     'Mobile maps open at 1× using the previous 2× view, with two closer zoom levels. Reopening the map resets zoom.'
   ]},
