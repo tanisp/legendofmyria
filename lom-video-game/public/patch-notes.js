@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v473', tags:['visual','bugfix'], notes:[
+    'Nerves of Steel appears on the played-card stack when you choose to play it instead of losing it.'
+  ]},
   {version:'Beta v472', tags:['stats'], notes:[
     'Automatic RED and cleanup effects no longer contribute to combat action or card stats.',
     'Older recaps exclude RED and cleanup from action totals wherever the original records distinguish them.'

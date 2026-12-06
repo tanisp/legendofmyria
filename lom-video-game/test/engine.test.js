@@ -2829,6 +2829,29 @@ test('Manaflow lands in In-Play before its own trigger and draw',()=>{
   assert.deepEqual(played.combat.heroes[0].hand.map(card=>card.id).sort(),['defend','strike']);
 });
 
+test('Nerves of Steel stages its real card when played instead of lost',()=>{
+  const run=encounterFixture('thetwins','BGL2');
+  const nerves={id:'RV06',key:run.nextKey++};
+  run.combat.heroes[0].hand=[nerves];
+  const waiting=play(run,'RV11');
+  assert.equal(waiting.combat.prompt?.label,'Play Nerves of Steel instead?');
+  const played=dispatch(waiting,{type:'choose-effect',option:0});
+  const events=played.combat.motionEvents.filter(event=>event.id>waiting.combat.motionSerial);
+  const cardEvents=events.filter(event=>event.art[0]?.key===nerves.key);
+  assert.deepEqual(cardEvents.map(({mode,from,to})=>[mode,from,to]),[
+    ['play-stage','loss:0','hero:0'],
+    ['play-land','hero:0',`played:0:${nerves.key}`]
+  ]);
+  const gain=events.find(event=>event.mode==='gain'&&event.art[0]?.name==='block');
+  assert.ok(gain&&cardEvents[0].id<gain.id&&gain.id<cardEvents[1].id);
+  assert.ok(played.combat.heroes[0].played.some(card=>card.key===nerves.key));
+  assert.ok(!played.combat.heroes[0].loss.some(card=>card.key===nerves.key));
+
+  const lost=dispatch(waiting,{type:'choose-effect',option:1});
+  assert.ok(lost.combat.heroes[0].loss.some(card=>card.key===nerves.key));
+  assert.ok(!lost.combat.motionEvents.some(event=>event.id>waiting.combat.motionSerial&&event.art[0]?.key===nerves.key));
+});
+
 test('Second Wind waits on the stack while Charged Thread pays for it',()=>{
   for (const reserve of [false,true]) {
     const run=encounterFixture('thetwins','BGL2');

@@ -367,10 +367,16 @@ export function createEffects(api) {
       recordCardEffect(state,source,zone==='loss'?'cardsLost':'cardsDiscarded',entries.length);
       for (const entry of entries) recordCardFlow(state,context.hero,entry.id,'removedUnplayed');
     };
-    const playHandTrigger=entry=>{
+    const playHandTrigger=(entry,from)=>{
       enterPlay(actor,entry);
       recordAbilityPlay(state,context.hero,entry.id);
-      const trigger=start(state,{hero:context.hero,card:entry.id,key:entry.key,redPhase:context.redPhase},[]);
+      const {hero,redPhase}=context;
+      const play={hero,card:entry.id,key:entry.key,redPhase};
+      if (from) {
+        play.stagedTrigger={...abilityArt(entry.id),hero,id:entry.id,key:entry.key,origin:`played:${hero}:${entry.key}`};
+        combatMotion(state,'play-stage',from,`hero:${hero}`,[play.stagedTrigger]);
+      }
+      const trigger=start(state,play,[]);
       prepend(state,trigger,programs[entry.id],credits);
     };
     const checkedBreakpoints=new Set();
@@ -630,8 +636,7 @@ export function createEffects(api) {
         if (index>=0) {
           const [entry]=actor.loss.splice(index,1);
           recordPresent(entry);
-          playHandTrigger(entry);
-          combatMotion(state,'deal','loss:'+context.hero,`played:${context.hero}:${entry.key}`,[abilityArt(entry.id)]);
+          playHandTrigger(entry,`loss:${context.hero}`);
         }
         break;
       }
