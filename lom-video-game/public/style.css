@@ -3504,7 +3504,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .reward-decks .reward-add-cards {
     grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:none; gap:.45rem;
   }
-  .map-board-window[data-map-focus-x] .map-mat { width:min(calc(min(112vw,160dvh) * var(--map-zoom)),1680px); }
+  .map-board-window[data-map-focus-x] .map-mat { width:calc(min(224vw,320dvh,1680px) * var(--map-zoom)); }
   .map-board-layout > .map-zoom {
     position:absolute; z-index:5;
     left:max(.5rem,env(safe-area-inset-left)); bottom:max(.5rem,env(safe-area-inset-bottom));

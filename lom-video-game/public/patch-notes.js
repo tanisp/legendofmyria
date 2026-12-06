@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v486', tags:['ux'], notes:[
+    'Mobile maps open at 1× using the previous 2× view, with two closer zoom levels. Reopening the map resets zoom.'
+  ]},
   {version:'Beta v485', tags:['ux','visual'], notes:[
     'On mobile, the map opens at 2× with a zoom button in the bottom-left corner.',
     'Campfire artwork fills the screen on phones in portrait orientation.'
