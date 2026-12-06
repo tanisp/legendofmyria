@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v483';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v484';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v483';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v484';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -3034,7 +3034,7 @@ function battlefield() {
   const handCards=[...actor.hand,...transientDraws.values()];
   const xEntry=!readOnly&&pendingXPlay?.hero===handIndex
     ?actor.hand.find(entry=>entry.key===pendingXPlay.key):null;
-  const showEnergy=!focusPlay||actor.energy.length>0;
+  const showEnergy=actor.energy.length>0||!focusPlay&&!mobileRewards.matches;
   const active = actor.hand.find(entry => entry.key === selectedCard);
   const definition = active ? describeCard(active) : null;
   const targets = definition ? combatTargets(state, activeHero, definition, active.id) : [];
@@ -3057,7 +3057,7 @@ function battlefield() {
   const resourceBalance=balanceResources?`data-mobile-resource-balance style="--mobile-energy-share:${energyShare}fr;
     --mobile-play-share:${1-energyShare}fr;--mobile-energy-weight:${resourceWeight*energyShare};
     --mobile-play-weight:${resourceWeight*(1-energyShare)}"`:'';
-  const strips=[handSize,...(!focusPlay?[energySize]:[]),...(focusedPlay.length?[playSize]:[])];
+  const strips=[handSize,...(!focusPlay&&showEnergy?[energySize]:[]),...(focusedPlay.length?[playSize]:[])];
   const cardCount=Math.max(1,strips.reduce((sum,strip)=>sum+strip.width,0));
   const stripPixels=strips.reduce((sum,strip)=>sum+strip.pixels,0);
   const stripRems=strips.reduce((sum,strip)=>sum+strip.gaps*.35+Number(strip.resources)*.5,0)+(strips.length-1)*.45;

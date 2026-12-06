@@ -2663,8 +2663,10 @@ img.motion-trigger-source { visibility:hidden; }
 .motion-finisher-actor { position:absolute; inset:0 auto 0 0; background:none; border:0; opacity:0; container-type:inline-size; }
 .motion-finisher-actor .hero-mat { width:100%; height:100%; max-width:none; }
 .combat-motion .motion-finisher-focus { z-index:5; }
-.combat-motion :is(.motion-follow-piece:has(> .motion-finisher-focus),.motion-sword.motion-finisher-focus) { z-index:6; }
+.combat-motion .motion-follow-piece:has(> .motion-finisher-focus) { z-index:6; }
 .combat-motion :is(.motion-follow-piece:has(> .motion-hp.motion-finisher-focus),.motion-hp.motion-finisher-focus) { z-index:7; }
+/* Raise the wrapper as well as the sword so the later death overlay cannot cover it. */
+.combat-motion :is(.motion-sword,.motion-follow-piece:has(> .motion-sword),.motion-board-clip:has(.motion-sword)) { z-index:8; }
 .combat-strip-hold { position:fixed; inset:0; z-index:47; pointer-events:none; }
 .combat-strip-copy { position:absolute; overflow:clip; }
 .combat-strip-hold img { position:absolute; translate:-50% -50%; object-fit:contain; }
@@ -3817,10 +3819,10 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .combat-cards[data-pack-spent] > .energy-area { flex:0 1 var(--packed-energy-width,var(--strip-basis)); min-width:0; }
 
 @media (max-width:850px) and (orientation:portrait) {
-  .combat-cards[data-pack-spent]:has(> .play-area) {
+  .combat-cards[data-pack-spent]:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden])) {
     grid-template-columns:var(--packed-energy-width,minmax(0,3fr)) var(--packed-play-width,minmax(0,2fr));
   }
-  .combat-cards[data-pack-spent][data-in-play-first]:has(> .play-area) {
+  .combat-cards[data-pack-spent][data-in-play-first]:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden])) {
     grid-template-columns:var(--packed-play-width,minmax(0,2fr)) var(--packed-energy-width,minmax(0,3fr));
   }
   .combat-cards[data-fit-layout="split"]:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden])) {
@@ -3855,6 +3857,8 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   }
 }
 @media (pointer:coarse) {
+  .combat-cards:not(:has(> .energy-area:not([hidden])):has(> .play-area:not([hidden]))) >
+    .combat-resources .combat-strip-separator { display:none; }
   .combat-cards[data-mobile-resource-balance] > .energy-area { flex:var(--mobile-energy-weight) 1 0; }
   .combat-cards[data-mobile-resource-balance] > .play-area { flex:var(--mobile-play-weight) 1 0; }
   .combat-cards[data-mobile-resource-fit] > .energy-area { flex:0 0 var(--mobile-energy-fit); min-width:0; }

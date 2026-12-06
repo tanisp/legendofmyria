@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v484', tags:['ux','visual','bugfix'], notes:[
+    'On mobile, a lone Energy or In-Play strip fills the resource row without a divider.',
+    'The flying sword renders above the enemy and the final-hit effects.'
+  ]},
   {version:'Beta v483', tags:['ux','bugfix'], notes:[
     'The mobile combat divider gives Energy and In-Play the space their cards need, including sideways cards.',
     'Mobile battlefield zoom resets when you leave combat or reload the game.',
