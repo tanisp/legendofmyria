@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v441';
+import { formatGameVersion } from './patch-notes.js?v=v442';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -757,8 +757,7 @@ function highlightStandings(run,fights,seat) {
     const drawn=total(turns,'drawn'),pushed=total(turns,'pushed'),energy=total(turns,'energy'),move=total(turns,'move');
     return [{
       id:hero.id, name:hero.name, damage:heroPerformance(run,index).damage,
-      taken:total(turns,'taken'),mitigated,healed,tank:mitigated+healed,
-      drawn,pushed,energy,move,control:drawn+pushed+energy+move
+      taken:total(turns,'taken'),tank:mitigated+healed,control:drawn+pushed+energy+move
     }];
   });
   return {heroRows,cardRows,tokenRows:[...tokenTotals.values()]};
@@ -817,10 +816,9 @@ function recapHighlights(run,fights,options,seat=null) {
     return awards?`<div class="recap-highlight-group"><h3>${name}</h3><div class="recap-highlight-grid">${awards}</div></div>`:'';
   };
   const leaders=[
-    heroAward('Damage Leader','damage',[['Damage dealt','damage']],true),
-    heroAward('The Tank','tank',[['Damage prevented','mitigated'],['HP restored','healed']],true),
-    heroAward('CC King','control',[['Control total','control'],['Cards drawn outside RED','drawn'],
-      ['Enemies pushed','pushed'],['Move spent','move'],['Energy refreshed or played outside RED','energy']],true)
+    heroAward('Damage Leader','damage',[['Damage Dealt','damage']],true),
+    heroAward('The Tank','tank',[['Damage Mitigated','tank']],true),
+    heroAward('CC King','control',[['Total Control','control']],true)
   ].join('');
   return (leaders?`<div class="recap-highlight-grid recap-featured-awards">${leaders}</div>`:'')+
     group('Offensive Highlights',[
@@ -1344,10 +1342,15 @@ function campfireRecap(run,{escape,artImage},seat=null) {
   const {campfires}=run.detail;
   if (!campfires.length&&!run.campfire) return '<p>Campfire unused.</p>';
   const included=run.party.flatMap((_,index)=>seat===null||seat===index?[index]:[]);
-  const healed=campfires.length?campfires.reduce((sum,{before,after})=>
-    sum+included.reduce((hp,index)=>hp+Math.max(0,(after[index]??0)-(before[index]??0)),0),0):null;
+  const healing=included.map(index=>{
+    const restores=campfires.flatMap(({before,after})=>Number.isFinite(before[index])&&Number.isFinite(after[index])
+      ?[Math.max(0,after[index]-before[index])]:[]);
+    return {name:run.party[index].name,healed:restores.length?restores.reduce((sum,hp)=>sum+hp,0):null};
+  });
+  const healed=healing.some(hero=>hero.healed!==null)?total(healing,'healed'):null;
   return `<div class="recap-campfire">${artImage?.({name:'Campfire',image:'/assets/campfire'},'recap-campfire-icon',true)??''}
-    <div>${recapMetrics([['HP restored',healed],['Average HP per hero',perRound(healed,included.length),2]])}
+    <div>${recapMetrics([['HP restored',healed],['Average HP per hero',perRound(healed,included.length),2],
+      ...healing.map(hero=>[escape(hero.name)+' HP restored',hero.healed])])}
     ${campfires.map(item=>`<p>${escape(encounterName(item.encounter,item.depth))} · ${time(item.elapsedMs)} ·
       ${included.map(index=>escape(run.party[index]?.name??'Hero')+' '+item.before[index]+' → '+item.after[index]+' HP').join(' · ')}</p>`).join('')}</div></div>`;
 }

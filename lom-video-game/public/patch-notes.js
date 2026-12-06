@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v442', tags:['stats','ux'], notes:[
+    'Campfire shows each hero’s HP restored. Leader awards show Damage Dealt, Damage Mitigated, or Total Control.'
+  ]},
   {version:'Beta v441', tags:['stats','visual'], notes:[
     'Damage Leader, The Tank, and CC King use framed full portraits above the category awards. Run Recap section titles use title case.',
     'The Rewards recap omits the count of pairs passed by the party.'

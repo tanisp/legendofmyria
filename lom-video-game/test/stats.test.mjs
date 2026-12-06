@@ -1085,12 +1085,12 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
     artImage:(art,css)=>`<img src="${art.image}" class="${css}">`};
   const view=runDetail(recap,options);
   const award=title=>view.split('<h4>'+title+'</h4>')[1].split('</article>')[0];
-  assert.match(award('Damage Leader'),/<strong>Adept<\/strong>.*<dd>20<\/dd>/s);
+  assert.match(award('Damage Leader'),/<strong>Adept<\/strong>.*<dt>Damage Dealt<\/dt><dd>20<\/dd>/s);
   assert.match(award('Top Damage Card'),/<strong>Strike<\/strong>/);
   assert.match(award('Top Damage Token'),/<strong>Strength<\/strong>/);
-  assert.match(award('The Tank'),/<strong>Reaver<\/strong>.*<dd>5<\/dd>.*<dd>2<\/dd>/s);
+  assert.match(award('The Tank'),/<strong>Reaver<\/strong>.*<dt>Damage Mitigated<\/dt><dd>7<\/dd>/s);
   assert.match(award('Most Damage Taken'),/<strong>Adept<\/strong>.*<dd>12<\/dd>/s);
-  assert.match(award('CC King'),/<strong>Reaver<\/strong>.*<dd>6<\/dd>/s);
+  assert.match(award('CC King'),/<strong>Reaver<\/strong>.*<dt>Total Control<\/dt><dd>6<\/dd>/s);
   assert.match(award('Deck Control'),/<strong>.*<\/strong>.*<dt>Cards drawn outside RED<\/dt><dd>3<\/dd>/s);
   assert.match(award('Battlefield Control'),/<strong>Bubble<\/strong>.*<dd>5<\/dd>/s);
   const personal=runDetail(recap,options,1);
@@ -1116,6 +1116,11 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.match(campfire,/src="\/assets\/campfire"/);
   assert.match(campfire,/<dt>HP restored<\/dt><dd>7<\/dd>/);
   assert.match(campfire,/<dt>Average HP per hero<\/dt><dd>3.5<\/dd>/);
+  assert.match(campfire,/<dt>Adept HP restored<\/dt><dd>7<\/dd>/);
+  assert.match(campfire,/<dt>Reaver HP restored<\/dt><dd>0<\/dd>/);
+  const personalCampfire=personal.split('id="recap-campfire"')[1];
+  assert.match(personalCampfire,/<dt>Reaver HP restored<\/dt><dd>0<\/dd>/);
+  assert.doesNotMatch(personalCampfire,/Adept HP restored/);
   const noCombat={...recap,detail:{...recap.detail,fights:[]}};
   assert.doesNotMatch(runDetail(noCombat,options),/id="recap-highlights"/);
 });
