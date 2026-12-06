@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v466', tags:['stats','visual'], notes:[
+    'Run Recap Highlights use the same card and token sizes as the Ability Cards and Tokens sections.'
+  ]},
   {version:'Beta v465', tags:['stats'], notes:[
     'Control counts Move gained and uses shorter labels for card draws and Energy.'
   ]},
