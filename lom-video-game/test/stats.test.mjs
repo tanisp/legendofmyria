@@ -1185,6 +1185,10 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
     assert.doesNotMatch(section,/<dt>Cards drawn<\/dt>/);
   }
   assert.doesNotMatch(energySection(1),/Reaver Heroic Energy/);
+  const overall=statsView({...options,runs:[recap],filter:{sample:'all',abandoned:'include'}});
+  const relics=overall.split('id="recap-relics"')[1].split('</section>')[0];
+  assert.match(relics,/<dt>Activated<\/dt><dd>1<\/dd>/);
+  assert.doesNotMatch(relics,/<dd>0(?:<\/dd>|%)/);
   delete fight.energyTracking;
   delete fight.basicEnergyUses;
   for (const row of [...fight.relics,...fight.heroicUses]) delete row.energyGenerated;

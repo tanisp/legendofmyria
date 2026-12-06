@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v496', tags:['stats'], notes:[
+    'Individual Relics in Stats hide zero-valued stats.'
+  ]},
   {version:'Beta v495', tags:['stats','ux'], notes:[
     'Combat Aspects shows totals and per-run averages in separate tabs.',
     'Combats separates normal and + encounters by region and shows enemy stats for each fight.',
