@@ -1191,7 +1191,7 @@ test('unused Energy counts remaining floating and ready Energy once per hero at 
   assert.match(energy(null),/<dt>Unused Energy<\/dt><dd>—<\/dd>/);
 });
 
-test('Actions uses the token layout and excludes Gain Curse',()=>{
+test('Actions uses the token layout and hides curse gains and zero values',()=>{
   const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0}],25),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','abandoned');
@@ -1209,8 +1209,9 @@ test('Actions uses the token layout and excludes Gain Curse',()=>{
   fight.party[0].actionTotals=structuredClone(fight.actionTotals);
   fight.cards[0].drawnOutsideRed=4;
   const options={button:label=>label,escape:String,preview:art=>art.name};
+  const actionMarkup=seat=>runDetail(recap,options,seat).split('id="recap-actions"')[1].split('</section>')[0];
   for (const seat of [null,0]) {
-    const actions=runDetail(recap,options,seat).split('id="recap-actions"')[1].split('</section>')[0];
+    const actions=actionMarkup(seat);
     assert.match(actions,/<dt>Total actions performed<\/dt><dd>13<\/dd>/);
     assert.match(actions,/stats-gallery-action/);
     assert.deepEqual([...actions.matchAll(/<h4>(.*?)<\/h4>/g)].map(([,name])=>name),
@@ -1224,6 +1225,35 @@ test('Actions uses the token layout and excludes Gain Curse',()=>{
     assert.match(actions,/<dt>Other cards refreshed<\/dt><dd>2<\/dd>/);
     assert.doesNotMatch(actions,/Gain Curse|Curses gained/);
     assert.doesNotMatch(actions,/Overkill damage|Cards played|Hits landed|Deal True Damage|>Move</);
+  }
+  delete fight.actionTotals['Lose Energy'];
+  delete fight.actionTotals['Downgrade Heroic Energy'];
+  fight.actionTotals['Refresh Ability'].outsideRedCount=0;
+  fight.actionTotals['Refresh Ability'].outsideRedValue=0;
+  fight.party[0].actionTotals=structuredClone(fight.actionTotals);
+  for (const seat of [null,0]) {
+    const actions=actionMarkup(seat);
+    assert.doesNotMatch(actions,/<dd>0<\/dd>|Energy cards lost|Other cards refreshed|<h4>Downgrade<\/h4>/);
+    assert.match(actions,/<dt>Ability cards lost<\/dt><dd>3<\/dd>/);
+    assert.match(actions,/<dt>Energy cards refreshed<\/dt><dd>4<\/dd>/);
+  }
+});
+
+test('Control counts older ability and cleanup losses without counting unclassified Energy losses',()=>{
+  const run=dispatch(createRun([{id:'tidecaller',mentor:'adept',rank:0}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','defeat');
+  const [fight]=recap.detail.fights;
+  delete fight.cardsLostInRed;
+  recap.detail.fights=[
+    {rounds:6,losses:{}},
+    {rounds:7,losses:{'Lose Ability':{count:2,value:2}}},
+    {rounds:4,losses:{'Lose Ability':{count:2,value:2},'Cleanup Loss':{count:1,value:1},'Lose Energy':{count:1,value:1}}}
+  ].map(({rounds,losses})=>({...fight,rounds,actionTotals:losses,party:[{...fight.party[0],actionTotals:losses}]}));
+  for (const seat of [null,0]) {
+    const summary=runDetail(recap,{escape:String,preview:()=>''},seat).split('>Combats</h2>')[0];
+    assert.match(summary,/Cards Lost<\/dt><dd>5<\/dd>/);
+    assert.match(summary,/Cards lost per round<\/dt><dd>0.29<\/dd>/);
   }
 });
 

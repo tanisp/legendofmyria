@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v470';
+import { formatGameVersion } from './patch-notes.js?v=v471';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v469';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v469';
@@ -212,7 +212,9 @@ function cardsLostOutsideRed(fight,seat) {
   if (!losses) return 0;
   const red=seat===null?fight.cardsLostInRed:
     scope.control?.cardsLostInRed??(fight.cardsLostInRed===undefined?null:0);
-  return red==null?null:Math.max(0,losses-red);
+  // Older fights recorded ability losses and cleanup separately from Energy losses.
+  // Only newer records can split Energy losses from the RED phase.
+  return red==null?losses-(scope.actionTotals['Lose Energy']?.value??0):Math.max(0,losses-red);
 }
 
 export function statsRunForFilter(run,filter) {
@@ -1373,18 +1375,19 @@ function actionTotals(fights,options,seat=null) {
     Loss:[['Ability cards lost',sum(['Lose Ability','Cleanup Loss']).value],['Energy cards lost',sum(['Lose Energy']).value]],
     Refresh:[['Energy cards refreshed',sum(['Refresh Energy']).value],['Other cards refreshed',sum(['Refresh Ability']).value]]
   };
-  const items=recapActionNames.map(([name,,label])=>{
+  const items=recapActionNames.flatMap(([name,,label])=>{
     const {count,value}=statsByName[name];
+    const values=[
+      ['Times performed',count],[label,name==='Heal'?healing('healingGiven',value):value],
+      ...(extras[name]??[])
+    ].filter(([,amount])=>amount!==0);
+    if (!values.some(([,amount])=>amount>0)) return [];
     const symbol=name==='Downgrade'?{character:'↓',color:'#e0b83f'}:actionSymbols[name==='Loss'?'Lose':name];
-    return {
-      name,symbol,
-      values:[
-        ['Times performed',count],[label,name==='Heal'?healing('healingGiven',value):value],
-        ...(extras[name]??[])
-      ].map(([name,amount])=>[name,number(amount)])
-    };
+    return [{name,symbol,values:values.map(([label,amount])=>[label,number(amount)])}];
   });
-  return recapMetrics([['Total actions performed',totalActions]])+statsGallery(items,options,'action');
+  if (!items.length) return '<p class="stats-empty">No actions recorded.</p>';
+  const summary=totalActions>0?recapMetrics([['Total actions performed',totalActions]]):'';
+  return summary+statsGallery(items,options,'action');
 }
 
 const biggestHit = hits => hits.filter(Boolean).sort((a,b)=>b.amount-a.amount||(b.totalDamage??b.amount)-(a.totalDamage??a.amount))[0];

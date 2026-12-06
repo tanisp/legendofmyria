@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v471', tags:['stats'], notes:[
+    'Run Recap hides zero-value action stats and omits unused action tiles.',
+    'Control includes recorded ability and cleanup losses from older runs.'
+  ]},
   {version:'Beta v470', tags:['stats'], notes:[
     'Control counts card losses from actions and effects outside RED in Cards Lost and its per-round average.'
   ]},
