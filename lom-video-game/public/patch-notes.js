@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v468', tags:['stats'], notes:[
+    'Card entries show combined damage or mitigation only when the card has multiple recorded types.'
+  ]},
   {version:'Beta v467', tags:['stats'], notes:[
     'Total Energy adds Energy spent to floating Energy and ready Energy cards remaining at round cleanup.'
   ]},

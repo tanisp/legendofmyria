@@ -797,6 +797,7 @@ test('cards receive the HP prevented by their own Weak, Block and Tough tokens',
     assert.doesNotMatch(highlights,/Top Healing Card|No recorded source/);
     const defend=view.match(/<h3>Defend<\/h3>\s*<dl[^>]*>(.*?)<\/dl>/s)?.[1];
     assert.match(defend,/<dt>Damage blocked<\/dt><dd>1<\/dd>/);
+    assert.doesNotMatch(defend,/<dt>Damage mitigated<\/dt>/);
   }
   const overall=statsView({runs:[recap],tab:'stats',filter:{sample:'all',abandoned:'include'},
     button:label=>label,escape:String,preview:art=>art.name});
@@ -1284,7 +1285,7 @@ test('Ability Cards combines Core Card tier stats and keeps each hero’s totals
     {id:'ADa3',seat:0,played:2,damage:4,damageByType:{attack:3,ability:1}},
     {id:'ADa1',seat:0,played:1,damage:2,damageByType:{attack:2}},
     {id:'ADa2',seat:1,played:4,damage:6,damageByType:{attack:6}},
-    {id:'ADb2',seat:0,played:1}
+    {id:'ADb2',seat:0,played:1,hpSaved:3,healed:2,mitigationByType:{blocked:3}}
   ];
   const options={button:label=>label,escape:String,preview:art=>art.name};
   const coreCards=seat=>runDetail(recap,options,seat).split('<h3>Core Cards</h3>')[1].split('</section>')[0];
@@ -1293,8 +1294,11 @@ test('Ability Cards combines Core Card tier stats and keeps each hero’s totals
   assert.match(all,/Stance of Fury III.*<h3>Stance of Fury<\/h3>.*<dt>Played<\/dt><dd>7<\/dd>.*<dt>Damage dealt<\/dt><dd>12<\/dd>/s);
   assert.match(all,/<dt>Attack damage<\/dt><dd>11<\/dd>.*<dt>Ability damage<\/dt><dd>1<\/dd>/s);
   assert.match(all,/<h3>Stance of Peace<\/h3>/);
+  assert.match(all,/<h3>Stance of Peace<\/h3>.*<dt>Damage mitigated<\/dt><dd>5<\/dd>.*<dt>Damage blocked<\/dt><dd>3<\/dd>.*<dt>HP healed<\/dt><dd>2<\/dd>/s);
   assert.match(coreCards(0),/<h3>Stance of Fury<\/h3>.*<dt>Played<\/dt><dd>3<\/dd>/s);
   assert.match(coreCards(1),/Stance of Fury II.*<h3>Stance of Fury<\/h3>.*<dt>Played<\/dt><dd>4<\/dd>/s);
+  assert.match(coreCards(1),/<dt>Attack damage<\/dt><dd>6<\/dd>/);
+  assert.doesNotMatch(coreCards(1),/<dt>Damage dealt<\/dt>/);
 });
 
 test('Rewards shows drafted pairs and each change by hero, and overall Virtue stats keep each phase',()=>{

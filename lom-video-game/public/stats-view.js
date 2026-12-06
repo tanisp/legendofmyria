@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v467';
+import { formatGameVersion } from './patch-notes.js?v=v468';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v449';
@@ -695,16 +695,22 @@ const nonzeroCardStats=values=>values.filter(([,value])=>value>0)
 
 function cardEffectValues(rows) {
   const types=rows.map(row=>row.damageByType??{dotToken:row.dotDamage??0});
-  const breakdown=Object.entries(damageTypes).map(([key,label])=>[label,total(types,key)]);
+  const damageBreakdown=Object.entries(damageTypes).map(([key,label])=>[label,total(types,key)]);
   const dealt=total(rows,'damage');
-  const unclassified=dealt-breakdown.reduce((sum,[,value])=>sum+value,0);
+  const unclassified=dealt-damageBreakdown.reduce((sum,[,value])=>sum+value,0);
+  damageBreakdown.push(['Unclassified damage',unclassified]);
   const saved=total(rows,'hpSaved'), healed=total(rows,'healed');
   const mitigation=rows.map(use=>use.mitigationByType??{});
   const blocked=total(mitigation,'blocked'),avoided=total(mitigation,'avoided');
+  const mitigationBreakdown=[
+    ['Damage blocked',blocked],['Damage avoided',avoided],['HP healed',healed],
+    ['Unclassified damage prevented',saved-blocked-avoided]
+  ];
+  const combined=(label,value,breakdown)=>breakdown.filter(([,amount])=>amount>0).length>1
+    ? [[label,value],...breakdown] : breakdown;
   return [
-    ['Damage dealt',dealt],...breakdown,['Unclassified damage',unclassified],
-    ['Damage mitigated',saved+healed],['Damage blocked',blocked],['Damage avoided',avoided],
-    ['HP healed',healed],['Unclassified damage prevented',saved-blocked-avoided],
+    ...combined('Damage dealt',dealt,damageBreakdown),
+    ...combined('Damage mitigated',saved+healed,mitigationBreakdown),
     ['Cards drawn',total(rows,'cardsDrawn')],['Push ranks',total(rows,'pushRanks')],
     ['Tokens created',cardTokenTotal(rows,'tokensCreated','tokensGenerated')],
     ...abilityUsageFields.map(([key,label])=>[label,total(rows,key)]),
