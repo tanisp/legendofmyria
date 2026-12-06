@@ -5,15 +5,15 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v444';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v445';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v423';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v362';
 import { replayView } from './replay-view.js?v=v362';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v444';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v445';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v434';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v434';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v445';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -729,7 +729,7 @@ function replaceAdventurePrompt() {
 function offlineStartPrompt() {
   if (!sandboxChoicePending||online.user?.developer!==true) return replaceAdventurePrompt();
   return `<div class="replace-adventure" id="sandbox-choice" role="group" aria-label="Adventure type" tabindex="-1">
-    <div>${button('Normal','choose-normal',{css:'primary'})}${button('Sandbox','choose-sandbox')}</div>
+    <div>${button('Standard','choose-standard',{css:'primary'})}${button('Sandbox','choose-sandbox')}</div>
   </div>`;
 }
 
@@ -834,19 +834,19 @@ function playerCountScreen() {
 }
 
 const difficultyRules = [
-  ['Normal','Start with 3 Basic Energy and play 2 Energy cards on the first turn of each combat. After a fight in which you exhausted, recover to 5 HP. The campfire heals you to full HP.'],
+  ['Standard','Start with 3 Basic Energy and play 2 Energy cards on the first turn of each combat. After a fight in which you exhausted, recover to 5 HP. The campfire heals you to full HP.'],
   ['Heroic','After a fight in which you exhausted, recover to 1 HP. The campfire heals 5 HP.'],
-  ['Legendary','Start with 2 Basic Energy and play 1 Energy card on the first turn of each combat. While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one, then draw five cards.'],
+  ['Legendary','Start with 3 Basic Energy and play 1 Energy card on the first turn of each combat. While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one, then draw five cards.'],
   ['Corrupted','Add one Corruption to your starting ability deck. After a fight in which you exhausted, clear Curses from that fight, then gain a Curse for the next combat.']
 ];
 const difficultyAbbreviations={Heroic:'HC',Legendary:'LG',Corrupted:'CR'};
 function difficultySummary(modifiers) {
   const names=difficultyRules.slice(1).map(([name])=>name)
     .filter(name=>modifiers?.includes(name.toLowerCase()));
-  const normal=difficultyRules[0][0];
+  const standard=difficultyRules[0][0];
   return {
-    full:names.join(' · ')||normal,
-    short:names.map(name=>difficultyAbbreviations[name]).join(' · ')||normal
+    full:names.join(' · ')||standard,
+    short:names.map(name=>difficultyAbbreviations[name]).join(' · ')||standard
   };
 }
 function lobbyRoster(room) {
@@ -1051,7 +1051,7 @@ function setupScreen() {
   const hero = entry && heroes[entry.id];
   const mentor = entry?.mentor && heroes[entry.mentor];
   const loadout = entry && startingLoadout(entry,playerCount);
-  const [[,normalRules],...difficultyModifiers]=difficultyRules;
+  const [[standard,standardRules],...difficultyModifiers]=difficultyRules;
   const lobby=online.room;
   const sharedDifficulty=localMultiHeroSetup();
   const confirmed=lobby?.players[lobby.seat]?.confirmed;
@@ -1079,9 +1079,9 @@ function setupScreen() {
           <h2>${hero.name}</h2>
         </section>
         <div class="hero-settings">
-          <button type="button" class="difficulty-option ${entry.modifiers.length?'':'selected'}" data-act="setup-normal"
-            aria-pressed="${!entry.modifiers.length}" aria-label="Normal" aria-describedby="difficulty-normal" ${confirmed?'disabled':''}>
-            <strong>Normal</strong><span class="difficulty-description" id="difficulty-normal">${normalRules}</span>
+          <button type="button" class="difficulty-option ${entry.modifiers.length?'':'selected'}" data-act="setup-standard"
+            aria-pressed="${!entry.modifiers.length}" aria-label="${standard}" aria-describedby="difficulty-standard" ${confirmed?'disabled':''}>
+            <strong>${standard}</strong><span class="difficulty-description" id="difficulty-standard">${standardRules}</span>
           </button>
           <fieldset class="difficulty-modifiers" aria-describedby="difficulty-modifiers-help">
             <legend>Difficulty Modifiers</legend>
@@ -1118,8 +1118,6 @@ function setupScreen() {
       </div>
     </div>`:''}
     <div class="setup-footer"><div class="setup-navigation">${button(lobby?'Main Menu':'Back',lobby?'menu':'choose-players',{css:'quiet'})}
-      ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed})}
-      ${sharedDifficulty?button('Random Heroes','random-heroes',{css:'quiet'}):''}
       ${lobby?lobby.seat===0?button('Close Lobby','online-confirm-close',{css:'quiet'}):
         button('Leave Lobby','online-leave',{css:'quiet'}):''}
       </div>${entry?button('Upgrades','upgrades',{css:'quiet'}):''}
@@ -1128,11 +1126,14 @@ function setupScreen() {
       </label>`:''}
       ${!lobby||lobby.seat===0?`<label class="setup-seed">Seed <input data-run-seed type="text"
         placeholder="Random" autocomplete="off" spellcheck="false" value="${escape(adventureSeed)}" aria-label="Adventure seed, 1 to 12 characters (optional)"></label>`:''}
-      ${lobby?`${confirmed?button('Unready','online-unready',{css:'quiet'}):''}
-        ${canBegin?button('Begin Adventure','online-start',{css:'primary',proceed:true}):
+      <div class="setup-start-actions">
+      ${lobby&&confirmed?button('Unready','online-unready',{css:'quiet'}):''}
+      ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed})}
+      ${sharedDifficulty?button('Random Heroes','random-heroes',{css:'quiet'}):''}
+      ${lobby?`${canBegin?button('Begin Adventure','online-start',{css:'primary',proceed:true}):
           button(confirmed?'Ready ✓':'Ready','online-confirm-hero',{css:'primary',disabled:confirmed||!entry||playerCount<=2&&!mentor,proceed:true})}`:incomplete!==-1&&incomplete!==setupSeat&&entry&&(playerCount>2||mentor)
         ?button(`Set Up Player ${incomplete+1} `+more,'setup-seat',{value:incomplete,css:'primary',proceed:true})
-        :button((sandboxSetup?'Begin Sandbox ':'Begin Adventure ')+more,'begin',{css:'primary',disabled:incomplete!==-1||sandboxSetup&&online.user?.developer!==true,proceed:true})}</div>
+        :button((sandboxSetup?'Begin Sandbox ':'Begin Adventure ')+more,'begin',{css:'primary',disabled:incomplete!==-1||sandboxSetup&&online.user?.developer!==true,proceed:true})}</div></div>
   </main>`;
 }
 
@@ -3226,7 +3227,7 @@ function recap(entry,seat=null) {
     ${button('Party overview','recap-seat',{value:'party',pressed:seat===null,css:'recap-party'})}
     ${entry.party.map((hero,index)=>{
       const {damage}=heroPerformance(entry,index);
-      const difficulty=hero.modifiers.length?hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · '):'Normal';
+      const difficulty=hero.modifiers.length?hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · '):'Standard';
       return button(`${heroes[hero.id]?heroPortrait(hero.id):''}<span><b>${escape(hero.name)}</b>
         <small>${hero.hp} HP${damage===null?'':` · ${damage.toLocaleString()} damage`}</small><small>${escape(difficulty)}</small></span>`,
       'recap-seat',{value:index,pressed:index===seat,css:'recap-hero',label:`${hero.name}’s personal stats`});
@@ -3246,7 +3247,7 @@ function recap(entry,seat=null) {
         ${entry.seed===undefined?'':`<p class="recap-seed">Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}</p>`}
       </div>
       ${roster||entry.party.map(hero=>`<section><div><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
-        <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Normal'}</p>
+        <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Standard'}</p>
         ${deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</div></section>`).join('')}
       ${!entry.detail&&entry.rewards.length?`<h3>Rewards</h3><ul>${entry.rewards.map(line=>`<li>${escape(line)}</li>`).join('')}</ul>`:''}
     </div></article>`;
@@ -3701,7 +3702,7 @@ function dialog() {
       <ul class="patch-tags" aria-label="Change categories">${tags.map(tag=>`<li>${escape(patchTags[tag])}</li>`).join('')}</ul>
       <ul class="patch-changes">${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul></section>`).join('');
   } else if (panel === 'settings') {
-    title = 'Settings';
+    title = screen==='run'&&state?`Settings · ${state.sandbox?'Sandbox':'Standard'}`:'Settings';
     const descriptionId=name=>`setting-description-${name}`;
     const settingCopy=(name,label,description)=>`<span><span id="setting-label-${name}">${label}</span><br>
       <small class="sub" id="${descriptionId(name)}">${description}</small></span>`;
@@ -7368,8 +7369,8 @@ root.addEventListener('click', event => {
       root.querySelector(`[data-act="${countAction}"][data-val="${playerCount}"]`)?.focus();
       return;
     }
-    if (['confirm-adventure','menu-player-count','new-confirm','choose-sandbox','choose-normal'].includes(act)) {
-      const choseType=act==='choose-sandbox'||act==='choose-normal';
+    if (['confirm-adventure','menu-player-count','new-confirm','choose-sandbox','choose-standard'].includes(act)) {
+      const choseType=act==='choose-sandbox'||act==='choose-standard';
       if (choseType&&(!sandboxChoicePending||online.user?.developer!==true)) return;
       if (act==='new-confirm'&&!replaceAdventurePending) return;
       if (act==='menu-player-count') {
@@ -7401,10 +7402,10 @@ root.addEventListener('click', event => {
       setupSeat=Number(val);
       return render({focusHeading:true});
     }
-    if (act==='setup-normal') {
+    if (act==='setup-standard') {
       setSetupModifiers(setupSeat,[]);
       render();
-      root.querySelector('[data-act="setup-normal"]')?.focus({preventScroll:true});
+      root.querySelector('[data-act="setup-standard"]')?.focus({preventScroll:true});
       return;
     }
     if (act==='choose-players') {

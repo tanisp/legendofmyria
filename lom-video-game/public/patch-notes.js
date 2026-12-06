@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v445', tags:['ux','balance','rules'], notes:[
+    'Settings displays Standard or Sandbox during a run. Random Hero and Random Heroes sit next to Begin Adventure.',
+    'Legendary heroes start with three Basic Energy and still play one Energy card on the first turn of each combat.'
+  ]},
   {version:'Beta v444', tags:['stats','ux'], notes:[
     'Stats & History opens to a cross-run overview, with all breakdowns reachable from a sticky section navigator.',
     'History keeps the individual run list and opens each Run Recap.'

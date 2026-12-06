@@ -122,7 +122,7 @@ export function startingLoadout(hero,partySize=1) {
   const core = ['a','b'].map(group=>heroes[hero.id].prefix+group+(partySize<=3?2:1));
   return {
     core, deck:[...Array(Math.max(4,partySize)).fill('strike'),...starter,...core,...(modifiers.includes('corrupted')?['corruption']:[])],
-    energy:Array(modifiers.includes('legendary')?2:3).fill('basic')
+    energy:Array(3).fill('basic')
   };
 }
 
@@ -153,7 +153,7 @@ export function createRun(setup, seed = Date.now()>>>0, build) {
       deck:loadout.deck.map(id=>cardInstance(state,id)),
       energy:loadout.energy,heroic: (secondEnergy?[entry.id,entry.mentor]:[entry.id]).map(id=>({id,upgraded:false}))
     });
-    const difficulty = modifiers.length ? modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(', ') : 'Normal';
+    const difficulty = modifiers.length ? modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(', ') : 'Standard';
     note(state,`Started with ${heroes[entry.id].name} in ${ranks[slots[slot]]}${secondEnergy?' and '+heroes[entry.mentor].name+' Heroic Energy':''}. Difficulty · ${difficulty}.`);
   }
   state.stats.detail.decks=state.party.map(deckStats);

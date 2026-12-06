@@ -1633,6 +1633,14 @@ html.no-motion .shared-cursor { transition:none; }
 .setup-footer,.deck-switch { display:flex; align-items:center; gap:.4rem; }
 .setup-footer { justify-content:space-between; margin-block-start:auto; }
 .setup-navigation { display:flex; flex-wrap:wrap; gap:.25rem; }
+.setup-start-actions {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.25rem; margin-inline-start:auto;
+}
+@media (max-width:360px) {
+  .setup-start-actions { flex-wrap:nowrap; }
+  .setup-start-actions .btn { min-width:0; padding-inline:.36rem; }
+}
+
 @media (min-width:900px) and (min-height:680px) and (pointer:coarse) {
   .setup .hero-preview { flex:1; min-height:0; grid-template-rows:minmax(0,1fr); }
   .setup .hero-preview:has(.mentor-picker) { grid-template-rows:minmax(0,1fr) auto; }

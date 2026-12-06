@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v444';
+import { formatGameVersion } from './patch-notes.js?v=v445';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -11,6 +11,7 @@ const outcomes = {victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
 const finished = run => run.outcome==='victory'||run.outcome==='defeat';
 const difficulty = hero => [...(hero.modifiers??[])].sort().join('+')||'normal';
 const title = value => value.split('+').map(part=>part[0].toUpperCase()+part.slice(1)).join(' + ');
+const difficultyLabel = id => id==='normal'?'Standard':title(id);
 const total = (list,field) => list.reduce((sum,value)=>sum+(value[field]??0),0);
 const mean = values => values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
 const percent = (count,base) => base?count/base:null;
@@ -181,7 +182,7 @@ function aggregates(runs) {
     name:encounterName(node.encounter,node.depth)+' · '+locationName(node.location)});
   for (const run of runs) {
     for (const hero of run.party) score(row('heroes',hero.id??Object.keys(heroes).find(id=>heroes[id].name===hero.name)??hero.name),run);
-    for (const name of new Set(run.party.map(difficulty))) score(row('difficulty',name,{name:title(name)}),run);
+    for (const name of new Set(run.party.map(difficulty))) score(row('difficulty',name,{name:difficultyLabel(name)}),run);
     if (!run.detail) continue;
     const reveals=new Map();
     for (const fight of run.detail.fights) for (const {id,encounter,location} of [fight,...(fight.alternatives??[])]) {
@@ -1652,7 +1653,7 @@ export function statsView({runs,filter={sample:'all',abandoned:'include'},tab='s
     ...(tab==='history'?[['runOrder','Sort runs',[['','Newest first'],['device','Device']]]]:[]),
     ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),String(i+1)])]],
     ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
-    ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,title(id)])]],
+    ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,difficultyLabel(id)])]],
     ['build','Game version',[['','Any version'],...[...new Set(runs.map(run=>formatGameVersion(run.detail?.build??'legacy')))].sort(latestBuildFirst)
       .map(id=>[id,id==='legacy'?'Earlier recap':id])]]];
   const surface={...options,button,escape};

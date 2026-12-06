@@ -1824,17 +1824,20 @@ test('Curse and Corruption cost one Energy and can be lost from play', () => {
   }
 });
 
-test('difficulty modifiers control Basic Energy, starting Corruption, and campfire healing', () => {
+test('Legendary starts with three Basic Energy and plays one on the first turn', () => {
   const setup=[{...solo[0],modifiers:['legendary','corrupted','heroic']}];
   let state=createRun(setup,242);
-  assert.deepEqual(state.party[0].energy,['basic','basic']);
+  assert.deepEqual(state.party[0].energy,['basic','basic','basic']);
   assert.equal(state.party[0].deck.at(-1).id,'corruption');
   state=draft(state);
   state.party[0].hp=2;
   state=dispatch(state,{type:'campfire'});
   assert.equal(state.party[0].hp,7);
-  state=encounterFixture('hobgoblin','BGL2',setup);
+  state=dispatch(createRun(setup,242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'hobgoblin',location:'BGL2'},{allowDebug:true});
   assert.equal(state.combat.heroes[0].energy.length,3);
+  assert.equal(state.combat.heroes[0].energy.filter(card=>card.id==='basic').length,1);
+  assert.deepEqual(state.combat.heroes[0].energyDeck,['basic','basic']);
 });
 
 test('Legendary heroes below zero HP refresh, lose one Energy instead of playing one, then draw five', () => {

@@ -58,11 +58,11 @@ Find these components as you set up:
                         1. Opening fight + campfire
    ```
 
-2. **Choose difficulty.** Each player chooses the [difficulty modifiers](#difficulty-modifiers) for their own hero. We recommend **Normal** for the first game.
+2. **Choose difficulty.** Each player chooses the [difficulty modifiers](#difficulty-modifiers) for their own hero. We recommend **Standard** for the first game.
 3. **Set out the table and choose heroes.** Set out the battlefield and token supply. Shuffle the Main Deck, Virtue Deck, and Relic Deck separately and set them within reach. Keep Curses available. Each player chooses one hero and takes their hero card, Focus and Mana trackers, and two reward selectors. Use the player-count table below to set the hero slots and Intention deck, then choose starting slots together. Each hero starts at **10 HP**.
 4. **Build two decks for each hero.**
    - **Ability deck.** Take the Strikes and both Core cards at the tier shown in the player-count table. Add two Defends, one Mend, and one Dash. If using Corrupted, add one Corruption.
-   - **Energy deck.** Take three Basic Energy, or two if using Legendary.
+   - **Energy deck.** Take three Basic Energy, including when using Legendary.
    - **Heroic Energy.** Take your hero’s Heroic Energy and keep it separate from both decks. In solo or two-player, also choose an unplayed hero and take that hero’s Heroic Energy. Both start in play each combat and grant their own Heroic Passives.
 5. **Add your first-game cards.** Add one **Prime Strike** and one **Prime Defend** to each hero’s ability deck. Add one **Prime Energy** to each hero’s Energy deck.
 6. **Start the opening fight.** Reveal the opening node and follow [§3 Set up an encounter](#3-set-up-an-encounter). Your first Rewards come after this fight.
@@ -128,7 +128,7 @@ Deal one Intention to each attacking enemy, or two to each Large Enemy that atta
 Start with **RED** in this order:
 
 1. **Refresh** cards and Energy that are in play.
-2. **Energy.** Put the top two Energy cards in play on turn one on Normal, or one if using Legendary. On later turns, play one. If you run out of Energy cards in the deck, play what you can.
+2. **Energy.** Put the top two Energy cards in play on the first turn of each combat, or one if using Legendary. On later turns, play one. If you run out of Energy cards in the deck, play what you can.
 3. **Draw** five ability cards. If you run out, shuffle your discard pile into a new draw pile and continue drawing.
 
 **Exhausted with Legendary.** Refresh as usual. In the Energy step, move one Energy card from play to your loss pile instead of playing one. Then draw five cards.
@@ -195,7 +195,7 @@ After a victory:
 
 1. Reassemble your ability and Energy decks. Return lost cards to their decks and remove all Curses from that fight.
 2. Clear combat tokens and the battlefield. Reset Focus, Mana, and Intentions.
-3. Heroes who stayed up keep their current HP. Flip exhausted heroes back and recover to **5 HP on Normal** or **1 HP with Heroic**. If an exhausted hero uses Corrupted, add their new Curse for the next fight after clearing the old Curses.
+3. Heroes who stayed up keep their current HP. Flip exhausted heroes back and recover to **5 HP on Standard** or **1 HP with Heroic**. If an exhausted hero uses Corrupted, add their new Curse for the next fight after clearing the old Curses.
 4. If this was the final encounter, the game is won. Otherwise, take Rewards.
 
 **After The Twins — Reset the table.** Continue the fight beyond the example round. Suppose both Twins are defeated, Planning Tent is still in play, and all four heroes stayed up. The fight ends. Clear the enemies, Location, and combat tokens, reset Focus and Mana, and reassemble each hero’s decks. Everyone keeps the HP they had at the end of the fight. Leave the completed node on the map for Rewards.
@@ -215,7 +215,7 @@ After a victory:
 
 At each decision point, reveal the reachable options on the map. Look at the fights, Locations, and region bonuses, then choose the next node as a party. Move the campfire to that node and use [§3](#3-set-up-an-encounter) to set up its fight.
 
-**Campfire.** The party can flip the campfire **once per game**, at any time outside combat. Heroes on Normal heal to full. A hero with the Heroic modifier heals 5 HP at 10 maximum HP.
+**Campfire.** The party can flip the campfire **once per game**, at any time outside combat. Heroes on Standard heal to full. A hero with the Heroic modifier heals 5 HP at 10 maximum HP.
 
 **After The Twins — Choose the second fight.** Once Rewards are cleared, reveal both second-fight nodes by turning over their combat and Location half-hexes. In this example, the party chooses **Hobgoblin** and moves the campfire to that node. Use the revealed pieces to set up Hobgoblin, its Grunts, and the paired Location. The heroes bring their updated decks and remaining HP.
 
@@ -467,16 +467,16 @@ The campfire is a single party resource. Flip it once per game at any time outsi
 
 #### Difficulty modifiers
 
-Each player chooses which optional modifiers apply to their own hero. Start with Normal, then apply each modifier that player chose.
+Each player chooses which optional modifiers apply to their own hero. Start with Standard, then apply each modifier that player chose.
 
 | Setting | Starting deck and first turn | Recovery and other effects |
 | --- | --- | --- |
-| **Normal** | Start with 3 Basic Energy. Play 2 Energy cards on the first turn of each combat. | After a fight in which you exhausted, recover to half maximum HP. Campfire healing restores you to full HP. |
+| **Standard** | Start with 3 Basic Energy. Play 2 Energy cards on the first turn of each combat. | After a fight in which you exhausted, recover to half maximum HP. Campfire healing restores you to full HP. |
 | **Heroic** | | After a fight in which you exhausted, recover to 1 HP. When using the campfire, heal an amount equal to half your maximum HP. |
-| **Legendary** | Start with 2 Basic Energy. Play 1 Energy card on the first turn of each combat. | While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one. Then draw five cards. |
+| **Legendary** | Start with 3 Basic Energy. Play 1 Energy card on the first turn of each combat. | While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one. Then draw five cards. |
 | **Corrupted** | Add one Corruption to your starting ability deck. | After a fight in which you exhausted, gain a Curse for the next combat after clearing Curses from the fight that just ended. |
 
-The number of Basic Energy in the starting Energy deck is the first-turn Energy card count plus one. First-game heroes add Prime Energy to that deck. Heroes have 10 maximum HP, so Normal exhaustion recovery brings you **to 5 HP** and a Heroic campfire **heals 5 HP**. Round up if halving maximum HP gives a fraction.
+Every hero starts with three Basic Energy, including heroes using Legendary. First-game heroes add Prime Energy to that deck. Heroes have 10 maximum HP, so Standard exhaustion recovery brings you **to 5 HP** and a Heroic campfire **heals 5 HP**. Round up if halving maximum HP gives a fraction.
 
 ### 14. Glossary
 
@@ -528,7 +528,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Hone | A Virtue that permanently replaces one Basic Energy with the top card of the Relic Deck. If you have no Basic Energy, gain the top card of the Relic Deck. | [§13](#13-rewards-travel-and-difficulty) |
 | Improve | A Virtue that upgrades an upgradeable card to its next tier or flips your Heroic Energy to upgrade it. | [§10](#10-cards-zones-and-energy), [§13](#13-rewards-travel-and-difficulty) |
 | Intention | An indication of the rank an enemy attack targets. The attack hits every hero in that rank when it resolves. | [§4](#4-play-a-combat-round), [§5](#5-resolve-the-shared-enemy-turn), [§9](#9-ranks-movement-range-and-intentions) |
-| Legendary | An optional difficulty modifier that reduces starting Energy and requires losing one in-play Energy card instead of playing one during the Energy step while exhausted. | [§13](#13-rewards-travel-and-difficulty) |
+| Legendary | An optional difficulty modifier that reduces the first-turn Energy play to one card and requires losing one in-play Energy card instead of playing one during the Energy step while exhausted. | [§13](#13-rewards-travel-and-difficulty) |
 | Location | The site of a fight. Place it below the battlefield. A Location counts as an enemy for targeting at its current rank. Locations act after enemies in each applicable phase of the Enemy Turn. | [§3](#3-set-up-an-encounter), [Targeting](#hero-targeting), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Loss | A card trait. A Loss card goes to the loss pile at its cleanup and returns after combat. | [§10](#10-cards-zones-and-energy) |
 
@@ -542,7 +542,7 @@ The number of Basic Energy in the starting Energy deck is the first-turn Energy 
 | Maximum HP | The most HP a character can have. Heroes have 10 maximum HP at every player count. Round up if an exhaustion recovery or campfire heal uses half maximum HP and yields a fraction. | [§2.1](#21-first-game-setup), [§12](#12-timing-enemies-and-combat-outcomes), [§13](#13-rewards-travel-and-difficulty) |
 | Modified Attack Value | Base Attack Value plus other modifiers and Keen, before applying Strength or Weak. | [§11](#11-actions-damage-and-tokens) |
 | Move | Move the hero into a neighboring slot. If it is occupied, the two heroes swap slots. | [§9](#9-ranks-movement-range-and-intentions) |
-| Normal | The baseline difficulty before adding optional modifiers. | [§13](#13-rewards-travel-and-difficulty) |
+| Standard | The baseline difficulty before adding optional modifiers. | [§13](#13-rewards-travel-and-difficulty) |
 | On Death | Resolve this effect when the enemy dies. An enemy it summons appears in the defeated enemy’s slot unless the effect specifies another placement. Resolve the effect before checking whether combat ends. | [§12](#12-timing-enemies-and-combat-outcomes) |
 | Passive effect | An ongoing or conditional effect identified by a yellow action box on enemy components. | [§12](#12-timing-enemies-and-combat-outcomes) |
 | Phase | A step within a turn, such as the Aggressive phase of the Enemy Turn. | [§4](#4-play-a-combat-round), [§5](#5-resolve-the-shared-enemy-turn), [§12](#12-timing-enemies-and-combat-outcomes) |
