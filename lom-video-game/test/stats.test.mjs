@@ -1107,7 +1107,7 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.match(types,/<h4>Energy<\/h4>.*<dt>Added<\/dt><dd>1<\/dd>.*<dt>Played<\/dt><dd>4<\/dd>/s);
   assert.match(types,/<h4>Curse<\/h4>.*<dt>Added<\/dt><dd>2<\/dd>/s);
   assert.doesNotMatch(types,/<dd>0<\/dd>|<h4>Enhancement<\/h4>/);
-  assert.match(view,/role="tablist" aria-label="Final decks by hero"/);
+  assert.match(view,/role="tablist" aria-label="Final Decks by hero"/);
   assert.match(view,/role="tabpanel"\s+aria-labelledby="recap-deck-tab-1" hidden/);
   const finalDeck=view.split('id="recap-deck-panel-0"')[1].split('id="recap-deck-panel-1"')[0];
   assert.equal([...finalDeck.matchAll(/class="stats-art-deck"/g)].length,2);
@@ -1140,6 +1140,7 @@ test('Rewards shows drafted pairs and each change by hero, and overall Virtue st
   assert.match(rewards,/role="tablist" aria-label="Rewards by hero"/);
   assert.match(rewards,/<h4>Opening Rewards<\/h4>.*Drafted pairs.*Bubble.*Alter.*Strike\s*<span aria-label="changed to">→<\/span>/s);
   assert.match(rewards,/<h6>Add<\/h6>/);
+  assert.doesNotMatch(rewards,/pairs passed by the party/);
   assert.equal([...rewards.matchAll(/aria-label="changed to"/g)].length,1);
   recap.detail.drafts.push({depth:1,encounter:'movingglacier',bonus:'Improve',status:'claimed',pairs:[],adds:[]});
   recap.detail.virtues.push({name:'Improve',seat:0,draft:2,origin:'region',

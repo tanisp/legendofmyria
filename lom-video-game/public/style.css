@@ -2155,6 +2155,15 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-award-art[data-kind="card"] { width:80px; --stats-card-height:112px; }
 .recap-award-art[data-kind="token"] .stats-asset-token { --stats-art-height:64px; }
 .recap-award-art .recap-hero-portrait { width:64px; height:64px; }
+.recap-featured-awards { grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); }
+.recap-award-featured { border-color:color-mix(in srgb,var(--accent) 45%,var(--line)); }
+.recap-award-featured h4 { color:var(--accent-light); }
+.recap-award-featured .recap-award-body { display:grid; }
+.recap-award-featured .recap-award-art { width:100%; }
+.recap-award-portrait {
+  width:100%; height:auto; aspect-ratio:11/6; object-fit:contain;
+  border-radius:4px; outline:1px solid var(--accent); outline-offset:-1px;
+}
 .recap-award-stats { flex:1; min-width:0; display:grid; gap:.35rem; }
 .recap-award-stats .stats-gallery-values { grid-template-columns:minmax(0,1fr); }
 .recap-award-stats .stats-gallery-values > div { display:flex; justify-content:space-between; gap:.4rem; }

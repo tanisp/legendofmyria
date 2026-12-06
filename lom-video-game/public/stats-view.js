@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v440';
+import { formatGameVersion } from './patch-notes.js?v=v441';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -769,20 +769,21 @@ function recapHighlights(run,fights,options,seat=null) {
   const {heroRows,cardRows,tokenRows}=highlightStandings(run,fights,seat);
   const {single,area}=selectHighlights(fights,seat);
   const metrics=(row,fields)=>fields.map(([label,key])=>[label,row[key]]);
-  const record=(title,art,values,kind)=>{
+  const record=(title,art,values,kind,featured=false)=>{
     if (!art) return '';
     const picture=art.image&&(kind==='hero'
-      ?artImage?.(art,'recap-hero-portrait',true):preview?.(art,'stats-asset stats-asset-'+(kind==='token'?'token':'card')));
-    return `<article class="recap-award"><h4>${title}</h4><div class="recap-award-body">
+      ?artImage?.(art,featured?'recap-award-portrait':'recap-hero-portrait',true)
+      :preview?.(art,'stats-asset stats-asset-'+(kind==='token'?'token':'card')));
+    return `<article class="recap-award${featured?' recap-award-featured':''}"><h4>${title}</h4><div class="recap-award-body">
       ${picture?`<div class="recap-award-art" data-kind="${kind}">${picture}</div>`:''}
       <div class="recap-award-stats"><strong>${escape(art.name)}</strong>
       <dl class="stats-gallery-values">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${typeof value==='string'?escape(value):number(value)}</dd></div>`).join('')}</dl></div>
       </div></article>`;
   };
-  const heroAward=(title,key,fields)=>{
+  const heroAward=(title,key,fields,featured=false)=>{
     const row=bestBy(heroRows,key);
     const art=row&&{...artFor('heroes',row.id),name:row.name};
-    return record(title,art,row?metrics(row,fields):[],'hero');
+    return record(title,art,row?metrics(row,fields):[],'hero',featured);
   };
   const cardAward=(title,key,fields)=>{
     const row=bestBy(cardRows,key);
@@ -815,23 +816,26 @@ function recapHighlights(run,fights,options,seat=null) {
     const awards=items.join('');
     return awards?`<div class="recap-highlight-group"><h3>${name}</h3><div class="recap-highlight-grid">${awards}</div></div>`:'';
   };
-  return group('Offensive Highlights',[
-    heroAward('Damage Leader','damage',[['Damage dealt','damage']]),
-    hitAward('Biggest Single-Hit',single),hitAward('Biggest AOE-Hit',area,true),
-    cardAward('Top Damage Card','damage',[['Damage dealt','damage']]),
-    tokenAward('Top Damage Token','damage','Damage dealt')
-  ])+group('Defensive Highlights',[
-    heroAward('The Tank','tank',[['Damage prevented','mitigated'],['HP restored','healed']]),
-    cardAward('Top Defensive Card','mitigated',[['Damage mitigated','mitigated']]),
-    cardAward('Top Healing Card','healed',[['HP healed','healed']]),
-    tokenAward('Top Defensive Token','mitigated','Damage mitigated'),
-    heroAward('Most Damage Taken','taken',[['Damage taken','taken']])
-  ])+group('Control Highlights',[
+  const leaders=[
+    heroAward('Damage Leader','damage',[['Damage dealt','damage']],true),
+    heroAward('The Tank','tank',[['Damage prevented','mitigated'],['HP restored','healed']],true),
     heroAward('CC King','control',[['Control total','control'],['Cards drawn outside RED','drawn'],
-      ['Enemies pushed','pushed'],['Move spent','move'],['Energy refreshed or played outside RED','energy']]),
-    cardAward('Deck Control','deckControl',[['Cards drawn outside RED','drawn'],['Energy refreshed outside RED','refreshed']]),
-    cardAward('Battlefield Control','pushed',[['Enemies pushed','pushed']])
-  ]);
+      ['Enemies pushed','pushed'],['Move spent','move'],['Energy refreshed or played outside RED','energy']],true)
+  ].join('');
+  return (leaders?`<div class="recap-highlight-grid recap-featured-awards">${leaders}</div>`:'')+
+    group('Offensive Highlights',[
+      hitAward('Biggest Single-Hit',single),hitAward('Biggest AOE-Hit',area,true),
+      cardAward('Top Damage Card','damage',[['Damage dealt','damage']]),
+      tokenAward('Top Damage Token','damage','Damage dealt')
+    ])+group('Defensive Highlights',[
+      cardAward('Top Defensive Card','mitigated',[['Damage mitigated','mitigated']]),
+      cardAward('Top Healing Card','healed',[['HP healed','healed']]),
+      tokenAward('Top Defensive Token','mitigated','Damage mitigated'),
+      heroAward('Most Damage Taken','taken',[['Damage taken','taken']])
+    ])+group('Control Highlights',[
+      cardAward('Deck Control','deckControl',[['Cards drawn outside RED','drawn'],['Energy refreshed outside RED','refreshed']]),
+      cardAward('Battlefield Control','pushed',[['Enemies pushed','pushed']])
+    ]);
 }
 
 const damageDealt = fight => fight.damageDealt??total(fight.cards,'damage')+total(fight.relics,'damage');
@@ -1317,7 +1321,7 @@ function recapSections(run,options,seat=null) {
     ['Locations',table('locations',opponents.locations,options,locationColumns),'locations'],
     ['Rewards',rewardsRecap(run,options,seat),'rewards'],
     ['Map Path',recapMapPath(run.detail,options),'map-path'],
-    ['Final decks',finalDecks(run.party,options,seat),'decks'],
+    ['Final Decks',finalDecks(run.party,options,seat),'decks'],
     ['Campfire',campfireRecap(run,options,seat),'campfire'],
     ['Game Time',phaseTimingTable([run]),'time']
   ];
@@ -1364,7 +1368,7 @@ function finalDecks(party,options,seat=null) {
   if (!decks.length) return '<p>Final decks unavailable.</p>';
   const cardsInOrder=art=>`<div class="stats-art-deck">${art.map(item=>
     item.image?preview?.(item,'stats-asset stats-asset-card')??'':'').join('')}</div>`;
-  return recapHeroTabs(decks,'deck','Final decks by hero',recapDeckSeat,options,hero=>{
+  return recapHeroTabs(decks,'deck','Final Decks by hero',recapDeckSeat,options,hero=>{
     const abilities=hero.deckIds;
     const energy=hero.energyIds??[],heroic=hero.heroicIds??[];
     return `<article class="recap-deck recap-final-deck">
@@ -1404,11 +1408,9 @@ function rewardsRecap(run,options,seat=null) {
       const bonus=draft.bonus===undefined?encounters[draft.encounter]?.bonus:draft.bonus;
       const bonuses=regionEdits.length?regionEdits:bonus?[{name:bonus}]:[];
       const act=actNames[draft.depth];
-      const passed=draft.pairs.flat().filter(pair=>pair.seat===null).length;
       return `<article class="recap-deck recap-reward-phase"><h4>${escape(heading)}</h4>
         ${pairs.length?`<div><h5>Drafted pairs</h5><div class="recap-reward-items">${pairs.map(pair=>`
-          <div class="recap-reward-item recap-reward-pair">${card(artFor('cards',pair.id))}${virtueIcon(pair.virtue)}</div>`).join('')}</div>
-          ${passed?`<small>${passed} pairs passed by the party</small>`:''}</div>`:''}
+          <div class="recap-reward-item recap-reward-pair">${card(artFor('cards',pair.id))}${virtueIcon(pair.virtue)}</div>`).join('')}</div></div>`:''}
         ${pairEdits.length?`<div><h5>Virtues resolved</h5><div class="recap-reward-items">${pairEdits.map(virtueEdit).join('')}</div></div>`:''}
         ${bonuses.length?`<div><h5>${act?'Act '+act+' ':''}Region Bonus</h5>
           <div class="recap-reward-items">${bonuses.map(virtueEdit).join('')}</div></div>`:''}
@@ -1483,7 +1485,7 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
     ${button('← Back',resultOutcome?'result-recap-back':'stats-all',{
       css:'quiet stats-back',label:resultOutcome?'Back to '+resultOutcome:'Back to run history'
     })}
-    <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run recap</h1><div class="stats-heading-actions">
+    <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run Recap</h1><div class="stats-heading-actions">
       ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
       ${canErase?button('Erase Run','erase-run',{css:'quiet'}):''}
     </div></div>
