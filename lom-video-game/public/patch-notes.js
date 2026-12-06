@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v457', tags:['ux'], notes:[
+    'Party Decks shows the counts by card type beside the Ability Deck total.',
+    'Desktop Rewards panning starts on the board and stops when the pointer leaves it.'
+  ]},
   {version:'Beta v456', tags:['ux','visual'], notes:[
     'Main Deck and Relic Deck cards are 150 pixels wide, including cards in relic stacks. Party Decks wraps full-size cards on narrower desktop windows.'
   ]},

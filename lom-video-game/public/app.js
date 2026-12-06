@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v456';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v457';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v456';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v457';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -3585,7 +3585,7 @@ function deckSections(loadout,prefix,liveEnergy,task,choices) {
   return [['ability','Ability Deck',abilityFaces],['energy','Energy Deck',energyFaces]].map(([id,name,faces])=>
       `<section class="run-deck-group" aria-labelledby="${prefix}-${id}">
         <h4 id="${prefix}-${id}" tabindex="-1">${name} <span class="sub">${faces.length} cards</span>
-          ${prefix==='rewards'&&id==='ability'?abilityTypeCounts(loadout.deck,selectedType):''}</h4>
+          ${id==='ability'?abilityTypeCounts(loadout.deck,selectedType):''}</h4>
         <div class="run-deck-cards"${prefix==='rewards'&&id==='ability'?' id="rewards-ability-cards"':''}>${faces.map(([item,key,upgrade,following,type])=>{
           const rewardCard=prefix==='rewards'?key:undefined;
           const typeStyle=id==='ability'&&selectedType&&selectedType!==type?'reward-type-muted':'';
@@ -5097,6 +5097,7 @@ function endBoardDrag() {
   if (drag.glide?.frame) cancelAnimationFrame(drag.glide.frame);
   if (drag.rewardScrollFrame) cancelAnimationFrame(drag.rewardScrollFrame);
   if (!drag.ghost) {
+    if (drag.panning&&root.hasPointerCapture(drag.pointer)) root.releasePointerCapture(drag.pointer);
     if (drag.sourceHover&&cardHoverPreview===drag.sourceHover&&!targetingHover()&&hoverPointer&&
         !inCardHoverArea(document.elementFromPoint(...hoverPointer))) shrinkCardHover();
     return;
@@ -7794,8 +7795,9 @@ root.addEventListener('pointerdown',event=>{
   if (activeDrag || keyboardReward || pingMode || panel || cardSpotlightOpen() || event.button!==0 || !event.isPrimary ||
       event.target.closest('.bottom-zone')) return;
   const rewardViewport=event.target.closest('.reward-draft[data-reward-zoomed]');
-  if (rewardViewport&&!event.target.closest('button')) {
-    activeDrag={rewardViewport,panOrigin:[rewardViewport.scrollLeft,rewardViewport.scrollTop],
+  const panFrame=event.target.closest('.reward-draft-frame');
+  if (rewardViewport&&(rewardViewport.dataset.rewardBoard==='mobile'||panFrame)&&!event.target.closest('button')) {
+    activeDrag={rewardViewport,panFrame,panOrigin:[rewardViewport.scrollLeft,rewardViewport.scrollTop],
       pointer:event.pointerId,x:event.clientX,y:event.clientY};
     return;
   }
@@ -7823,6 +7825,11 @@ root.addEventListener('pointermove',event=>{
   const drag = activeDrag;
   if (!drag || drag.pointer!==event.pointerId||drag.settling) return;
   if (drag.panOrigin) {
+    if (drag.rewardViewport.dataset.rewardBoard==='desktop'&&
+        document.elementFromPoint(event.clientX,event.clientY)?.closest('.reward-draft-frame')!==drag.panFrame) {
+      endBoardDrag();
+      return;
+    }
     if (!drag.panning) {
       if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8) return;
       drag.panning=true;
