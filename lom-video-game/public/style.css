@@ -3442,6 +3442,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .hero-tile img { height:clamp(38px,8.6dvh,100px); }
 
   :root { --submenu-card-width:var(--desktop-small-card); }
+  .deck-panel:not(.shared-deck-panel) { --gallery-card:var(--desktop-card); }
   .sized-card-gallery :is(.pile-gallery,.run-deck-cards),
   :is(#party-preview,#campfire-deck-preview).sized-card-gallery .party-preview-cards {
     grid-template-columns:repeat(auto-fill,var(--gallery-card));
@@ -3450,6 +3451,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   }
   .sized-card-gallery :is(.pile-copy,.party-preview-cards > div):only-child { justify-self:start; }
   dialog :is(.deck-grid,.run-deck-cards) .art-button { width:var(--desktop-small-card); height:auto; aspect-ratio:auto; }
+  dialog.deck-panel:not(.shared-deck-panel) .run-deck-cards .art-button { width:100%; }
   dialog :is(.deck-grid,.run-deck-cards) .art-button > img { width:100%; height:auto; max-height:none; }
   dialog .debug-pile-list img,
   .log-entry-art .art-button, .log-dock-body .log-entry-art .art-button,

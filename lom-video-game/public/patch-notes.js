@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v455', tags:['ux'], notes:[
+    'Party Decks opens with standard-sized cards on desktop. Press D to open or close it.'
+  ]},
   {version:'Beta v454', tags:['stats'], notes:[
     'Solo and duo runs record each hero’s second Heroic Energy. Filter Stats & History by the hero it came from.'
   ]},
