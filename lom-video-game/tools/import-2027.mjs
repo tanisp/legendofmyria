@@ -30,6 +30,15 @@ const legacyEnergyFaces = [
   'Charged_Thread','Tome_of_Slicing_Fire','Lunar_Glowstone','Gift_of_the_Waverider'
 ];
 const updatedHallway = exports.includes(hallwayExport);
+const revisedEncounterFaces = new Set([259,260,274,275,278,279,298,322,326,328,331]);
+const revisedEnemyFields = {
+  274:{HP:'35'},275:{HP:'45'},278:{Attack:'4'},279:{Attack:'5'},298:{HP:'10',Attack:'3'}
+};
+// The new combat half-hexes show these enemies from Short to Long.
+const revisedMashOrders = {
+  'Cessario Spirit Warden':['UW03','UW04','UW03','UW03','UW03'],
+  'The Disrupter':['UW07','UW06','UW06']
+};
 const replacementExports = new Map([
   ['001_Shifter_s_Cunning_Front.png',307], ['002_Shifter_s_Cunning_Back.png',308],
   ['001_Makeshift_Barricade.png',321], ['002_Planning_Tent.png',322],
@@ -55,7 +64,9 @@ const faces = faceFiles.map((file, index) => {
   const name=match[2];
   const revisedName=faceIndex===258?'Gift_of_the_Wavetox':name;
   let source=`${packFolder}/${replacementFaces.get(faceIndex)??(updatedHallway&&faceIndex===329?hallwayExport:file)}`;
-  if (faceIndex>=244&&faceIndex<=246) {
+  if (revisedEncounterFaces.has(faceIndex)) {
+    source=`public/assets/face/${faceIndex}.webp`;
+  } else if (faceIndex>=244&&faceIndex<=246) {
     source=`public/art/legacy/${faceIndex}.webp`;
   } else if (faceIndex<=258||faceIndex>=305&&faceIndex<=320) {
     const revised=faceIndex<=237?revisedCards.get(faceIndex):
@@ -105,7 +116,7 @@ function cardMetadata(object) {
   if (cardId) metadata.cardId = cardId;
   if (notes.studioRecordId) metadata.studioRecordId = notes.studioRecordId;
   if (notes.side) metadata.side = notes.side;
-  if (Object.keys(fields).length) metadata.fields = fields;
+  if (Object.keys(fields).length) metadata.fields = {...fields,...revisedEnemyFields[match?.index]};
   if (object.Tags?.length) metadata.tags = object.Tags;
   return metadata;
 }
@@ -117,11 +128,19 @@ function deck(name) {
   return matches[0].ContainedObjects.map(cardMetadata);
 }
 function mashData(object, container) {
+  const name=object.Nickname.replace(/ Mash$/, '');
+  const original=object.ContainedObjects.filter(entry => entry.Nickname !== 'Summons').map(enemy);
+  const order=revisedMashOrders[name];
+  const bagOrder=order?[...order].reverse().map(id=>{
+    const card=original.find(card=>card.cardId===id);
+    assert.ok(card,`Unknown enemy ${id} in ${name}.`);
+    return card;
+  }):original;
   return {
-    name: object.Nickname.replace(/ Mash$/, ''),
+    name,
     region: container.replace(/^(The )| Bag$/g, ''),
     // TTS bag serialization is retained here. This is not a rank assignment.
-    bagOrder: object.ContainedObjects.filter(entry => entry.Nickname !== 'Summons').map(enemy),
+    bagOrder,
     summons: object.ContainedObjects.filter(entry => entry.Nickname === 'Summons')
       .flatMap(entry => entry.ContainedObjects.map(enemy))
   };

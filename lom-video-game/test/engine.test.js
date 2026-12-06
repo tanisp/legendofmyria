@@ -221,10 +221,10 @@ test('one to six players can draft and enter combat with the player-count setup'
     state=dispatch(state,{type:'travel',id:node.id});
     assert.equal(state.combat.heroes.length,count);
     assert.ok(state.combat.heroes.every(hero=>hero.hand.length===5));
-    assert.equal(state.combat.location.intentions.length,1);
+    assert.equal(state.combat.location.intentions.length,0);
     assert.ok(incomingDamage(state,{details:true}).some(threat=>
       threat.sources.some(source=>source.id==='location'&&source.damage===3)));
-    assert.ok(state.combat.motionEvents.some(event=>event.mode==='deal'&&event.to==='intention:location:0'));
+    assert.ok(!state.combat.motionEvents.some(event=>event.mode==='deal'&&event.to==='intention:location:0'));
   }
 });
 
@@ -497,7 +497,7 @@ test('Light Ripple chooses damage and Blind separately and includes same-rank Lo
     run=dispatch(run,{type:'choose-effect',option:ids(run).indexOf(chosenDamage)});
     assert.equal(run.combat.prompt.label,'Choose an adjacent enemy to apply Blind to');
     assert.deepEqual(ids(run).sort(),candidates.sort());
-    assert.equal(run.combat.location.hp,damageLocation?3:6);
+    assert.equal(run.combat.location.hp,damageLocation?1:4);
     assert.equal(run.combat.enemies.find(foe=>foe.id===adjacent.id).hp,damageLocation?10:7);
     const chosenBlind=blindLocation?'location':adjacent.id;
     run=dispatch(run,{type:'choose-effect',option:ids(run).indexOf(chosenBlind)});
@@ -1037,7 +1037,6 @@ test('attack Curses go to the struck hero’s discard and respect Ward', () => {
   const initial=encounterFixture('infusedursine','UWL3',duo);
   initial.combat.enemies.forEach(foe=>{foe.intentions=[];});
   initial.combat.enemies.find(foe=>foe.kind==='CR05').intentions=[0];
-  initial.combat.location.intentions=[1];
   for(const actor of initial.combat.heroes) {
     actor.tokens={};
     actor.draw.push(...Array.from({length:6},()=>({id:'strike',key:initial.nextKey++})));
@@ -1057,6 +1056,53 @@ test('attack Curses go to the struck hero’s discard and respect Ward', () => {
   assert.deepEqual(received(blocked).map(art=>art.recipient),['hero:0']);
 });
 
+test('Ghostly Tendrils forecasts and attacks the highest HP hero after other enemies act',()=>{
+  const state=encounterFixture('thetwins','UWL3',duo);
+  const [first,second]=state.combat.enemies;
+  state.party[0].hp=10;
+  state.party[1].hp=9;
+  first.intentions=[0];
+  second.intentions=[];
+  const threats=incomingDamage(state,{details:true});
+  assert.deepEqual(threats.slice(0,2).map(rank=>rank.sources.map(source=>source.id)),[[first.id],['location']]);
+  const resolved=resolveChoices(dispatch(state,{type:'end'}));
+  assert.deepEqual(resolved.party.map(hero=>hero.hp),[10-enemies[first.kind].power,6]);
+  assert.ok(resolved.combat.motionEvents.some(event=>event.mode==='sword-attack'&&event.from==='target:location'&&
+    event.art[0].anchors.join(',')==='hero:1'));
+
+  state.party[1].hp=10;
+  first.intentions=[];
+  const tied=incomingDamage(state,{details:true});
+  assert.equal(tied[0].sources[0].id,'location');
+  assert.equal(tied[1].attacks,0);
+  const moved=incomingDamage(state,{details:true,move:{hero:0,slot:1}});
+  assert.equal(moved[0].sources[0].id,'location');
+  assert.equal(moved[1].attacks,0);
+});
+
+test('the revised mashes match the printed lineup and use the updated enemy values',()=>{
+  const cessario=encounterFixture('cessariospiritwarden','UWL1');
+  assert.deepEqual(cessario.combat.enemies.map(({kind,slot})=>[kind,slot]),[
+    ['UW03',0],['UW04',1],['UW03',3],['UW03',4],['UW03',5]
+  ]);
+  const disrupter=encounterFixture('thedisrupter','UWL1');
+  assert.deepEqual(disrupter.combat.enemies.map(({kind,slot,hp})=>[kind,slot,hp]),[
+    ['UW07',0,24],['UW06',2,10],['UW06',3,10]
+  ]);
+  assert.deepEqual(['UW07','UW07+','UW06'].map(kind=>enemies[kind].power),[4,5,3]);
+  assert.equal(encounterFixture('thedisrupter','CRL2').combat.location.hp,7);
+});
+
+test('Enraged Androminus gives up Strength and gains Block when a Grunt dies',()=>{
+  const state=encounterFixture('androminusthewarlord','BGL2');
+  const boss=state.combat.enemies.find(foe=>foe.kind==='BG01');
+  const grunt=state.combat.enemies.find(foe=>foe.kind==='BG06');
+  Object.assign(boss,{kind:'BG01+',tokens:{strength:4}});
+  const next=dispatch(state,{type:'debug',hero:0,action:'kill-enemy',target:grunt.id});
+  const enraged=next.combat.enemies.find(foe=>foe.id===boss.id);
+  assert.deepEqual(enraged.tokens,{strength:3,block:1});
+});
+
 test('Curse effects honor explicitly printed deck placement', () => {
   for (const [encounter,location,shuffle] of [
     ['darkphantasm','BGL2',false],['fallenstar','BGL2',true],['theheartofcorruption','ZL01',true]
@@ -1073,7 +1119,7 @@ test('Curse effects honor explicitly printed deck placement', () => {
 
 test('tactical and flip effects with no printed destination send Curses to discard', () => {
   for (const [encounter,expected] of [
-    ['thedisrupter',3],['mazaraklordofthemanor',3],['cessariospiritwarden',1]
+    ['thedisrupter',2],['mazaraklordofthemanor',3],['cessariospiritwarden',1]
   ]) {
     const state=encounterFixture(encounter,'BGL2');
     state.combat.enemies.forEach(foe=>{foe.intentions=[];});
@@ -1242,7 +1288,7 @@ test('actual Twins have two slots each, printed HP and the Planning Tent Tactica
   assert.deepEqual([angrier.slot,angry.slot],[0,2]);
   assert.equal(angrier.tokens.tough,1);
   assert.deepEqual([angry.intentions.length,angrier.intentions.length],[2,2]);
-  assert.equal(state.combat.location.hp,6);
+  assert.equal(state.combat.location.hp,4);
   angry.intentions=[1,2];angrier.intentions=[1,2];
   state=resolveChoices(dispatch(state,{type:'end'}));
   assert.equal(state.combat.enemies[0].tokens.keen??0,0);
@@ -1350,7 +1396,7 @@ test('Reinforcements spends HP only on successful summons and stops at zero', ()
 });
 
 test('updated Baleful Spirit faces pay 5 HP once when at least one Mist Walker is summoned', () => {
-  for (const [kind, hp, requested] of [['UW01',25,1],['UW01+',30,2]]) {
+  for (const [kind, hp, requested] of [['UW01',35,1],['UW01+',45,2]]) {
     for (const slotsFree of [0,1,2]) {
       let state = encounterFixture('balefulspirit','UWL1');
       if (kind==='UW01+') {
@@ -1622,12 +1668,12 @@ test('exhausting the last hero stops the enemy turn at the lethal hit', () => {
   assert.equal(motion.at(-1).art[0].hp,-2);
 });
 
-test('seeded Intention deals include the Location, leave no extra copies and reshuffle the full deck', () => {
+test('seeded Intention deals leave no extra copies and reshuffle the full deck', () => {
   const signature=state=>{
     const battle=state.combat;
     const dealt=battle.enemies.flatMap(foe=>foe.intentions).concat(battle.location.intentions);
     const all=[...dealt,...battle.intentionDeck];
-    assert.equal(battle.location.intentions.length,1);
+    assert.equal(battle.location.intentions.length,0);
     assert.equal(all.length,9);
     assert.deepEqual(all.slice().sort(),[0,0,0,1,1,1,2,2,2]);
     return all.join(',');
@@ -2128,7 +2174,7 @@ test('debug jumps use the selected Location and its rules across regions', () =>
   assert.equal(tendrils.node.location,'UWL3');
   assert.equal(tendrils.combat.location.hp,locations.UWL3.hp);
   assert.equal(tendrils.combat.location.slot,2*locations.UWL3.range);
-  assert.equal(tendrils.combat.location.intentions.length,1);
+  assert.equal(tendrils.combat.location.intentions.length,0);
   assert.equal(initial.node.location,'BGL2');
 
   const graveyard = jump(tendrils,'thetwins','MAL3');
@@ -2161,18 +2207,17 @@ test('an adjacent occupied rank swaps heroes and spends only the moving hero’s
 });
 
 test('incoming damage totals attacks by rank without consuming tokens or changing the battle', () => {
-  const state = encounterFixture('thetwins','UWL3');
+  const state = encounterFixture('thetwins','UWL3',trio);
   const [first,second] = state.combat.enemies;
   first.intentions = [0,0];
   first.tokens = {keen:1,strength:1,blind:1};
   second.intentions = [1,1];
   second.tokens = {weak:1};
-  state.combat.location.intentions = [2];
   state.combat.heroes[0].tokens = {block:1,tough:1};
   const original = structuredClone(state);
   assert.deepEqual(intentionAttackValues(state,first),[8,4]);
   assert.deepEqual(intentionAttackValues(state,second),[1,3]);
-  assert.deepEqual(intentionAttackValues(state,state.combat.location),[3]);
+  assert.deepEqual(intentionAttackValues(state,state.combat.location),[]);
   assert.deepEqual(incomingDamage(state),[
     {attacks:2,minDamage:1,damage:6},{attacks:2,minDamage:4,damage:4},{attacks:1,minDamage:3,damage:3}
   ]);
@@ -2184,8 +2229,8 @@ test('incoming damage totals attacks by rank without consuming tokens or changin
   assert.equal(middle.damage,2);
   assert.equal(back.sources[0].id,'location');
   assert.deepEqual(incomingDamage(state,{hiddenIntentions:new Set([
-    `intention:${first.id}:1`,`intention:${second.id}:0`,`intention:${second.id}:1`,'intention:location:0'
-  ])}).map(total=>total.attacks),[1,0,0]);
+    `intention:${first.id}:1`,`intention:${second.id}:0`,`intention:${second.id}:1`
+  ])}).map(total=>total.attacks),[2,1,0]);
   assert.deepEqual(state,original);
 });
 
@@ -3654,11 +3699,11 @@ test('Push previews and moves a Location with no HP one rank at a time',()=>{
   assert.deepEqual(state.combat.enemies.map(enemy=>enemy.slot),enemySlots);
 });
 
-test('The Chapel starts at 6 HP and only grants Ward to enemies at 6 HP or less',()=>{
+test('The Chapel starts at 9 HP and only grants Ward to enemies at 9 HP or less',()=>{
   let state=encounterFixture('thetwins','MAL1');
-  assert.equal(state.combat.location.hp,6);
+  assert.equal(state.combat.location.hp,9);
   state.combat.enemies.forEach((foe,index)=>{
-    foe.hp=index?7:6;
+    foe.hp=index?10:9;
     foe.intentions=[];
     foe.tokens={};
   });

@@ -1,5 +1,5 @@
-import { cards, encounterName, encounterLabel, enemies, heroes, locations, ranks, ranges } from './content.js?v=v362';
-import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=v23.9';
+import { cards, encounterName, encounterLabel, enemies, faceURL, heroes, locations, ranks, ranges } from './content.js?v=v448';
+import { abilityArt, enemyArt, energyArt } from './visual-events.js?v=v448';
 
 const phases={rewards:'Rewards',formation:'Starting formation',map:'Map',combat:'Battlefield',victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
 const list=value=>Array.isArray(value)?value:[];
@@ -47,7 +47,7 @@ export function replayView(run,replay,index,{button,escape,portrait,preview}) {
     ${tokenLine(entry.tokens)?`<p>${tokenLine(entry.tokens)}</p>`:''}</div></article>`;
   const foes=list(frame.foes).map(foe=>opponent(knownArt(foe.id,enemies,enemyArt),foe)).join('');
   const location=locations[frame.location];
-  const locationCard=frame.locationState&&location?opponent({name:location.name,image:'/assets/face/'+location.face},frame.locationState):'';
+  const locationCard=frame.locationState&&location?opponent({name:location.name,image:faceURL(location.face)},frame.locationState):'';
   const optionList=list(frame.destinations).map(node=>`<li>${escape(encounterName({...node,depth:node.depth??depth+1})??'Unrevealed hex')}${locations[node.location]?' · '+escape(locations[node.location].name):''}</li>`).join('');
   const rewardPairs=reward?list(reward.rows).map((row,r)=>`<div class="replay-pairs">${list(row).map((pair,c)=>{
     const owners=list(reward.picks).flatMap((picks,seat)=>list(picks).some((pick,i)=>reward.summary

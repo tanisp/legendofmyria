@@ -181,7 +181,7 @@ test('the enemy gallery groups large enemies first and shows only the boss front
   assert.match(large,/<h3>Large enemies<\/h3>/);
   assert.match(small,/<h3>Small enemies<\/h3>/);
   const art=group=>[...group.matchAll(/class="stats-asset stats-asset-enemy" src="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(art(large),['/assets/face/259']);
+  assert.deepEqual(art(large),['/assets/face/259.webp']);
   assert.deepEqual(art(small),['/assets/face/290']);
 });
 

@@ -1,9 +1,9 @@
-import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v447';
-import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
+import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v448';
+import { formatGameVersion } from './patch-notes.js?v=v448';
+import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v448';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
-import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
-import { isRunDevice, onlineAccountSeat, runDevices } from './run-history.js?v=v447';
+import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v448';
+import { isRunDevice, onlineAccountSeat, runDevices } from './run-history.js?v=v448';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
 
 export const statsTabs = {stats:'Stats',history:'History'};

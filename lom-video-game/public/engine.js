@@ -1,15 +1,15 @@
-import { dispatchDebug } from './debug-rules.js?v=v18';
+import { dispatchDebug } from './debug-rules.js?v=v448';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v448';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v434';
-import { createEnemyRules } from './enemy-rules.js?v=v413';
+import { createEffects } from './effect-runtime.js?v=v448';
+import { createEnemyRules } from './enemy-rules.js?v=v448';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence } from './run-stats.js?v=v434';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v448';
 
 export const saveVersion = 2;
 export function heroTurnOpen(state) {
@@ -17,6 +17,14 @@ export function heroTurnOpen(state) {
   return state?.phase==='combat'&&Boolean(battle)&&!battle.enemyTurn&&!battle.turnTransition&&
     !battle.queue?.some(({step})=>step[0]==='hero-turn-start'||step[0]==='end-turn');
 }
+const oldLocationHP={BGL2:[6],UWL3:[4],MAL1:[6,7],MAL2:[3],CRL2:[10]};
+const oldEnemyHP={UW01:[25], 'UW01+':[30], UW06:[7]};
+
+function reviseMaxHP(actor,hp) {
+  if (actor.hp>0) actor.hp=Math.max(0,actor.hp+hp-actor.max);
+  actor.max=hp;
+}
+
 export function restoreLocationHealth(state) {
   const location = state?.combat?.location;
   if (location?.tokens) {
@@ -26,20 +34,18 @@ export function restoreLocationHealth(state) {
   if (location?.max===null && location.hp===null) {
     location.hp=location.max=locations[state.node.location].hp;
   }
-  if (location && state.node.location==='MAL2' && location.max===3) {
-    if (location.hp>0) location.hp+=locations.MAL2.hp-location.max;
-    location.max=locations.MAL2.hp;
-  }
-  if (location && state.node.location==='MAL1' && location.max===7) {
-    location.hp=Math.max(0,location.hp-1);
-    location.max=locations.MAL1.hp;
-  }
+  const id=state?.node?.location;
+  if (location&&oldLocationHP[id]?.includes(location.max)) reviseMaxHP(location,locations[id].hp);
 }
 
 export function restoreBattleState(state) {
   if (state?.phase==='map') revealReachable(state);
   restoreLocationHealth(state);
   const battle=state?.combat;
+  if (battle?.location.intentions?.length&&state.node.location==='UWL3') battle.location.intentions=[];
+  for (const foe of battle?.enemies??[]) {
+    if (oldEnemyHP[foe.kind]?.includes(foe.max)) reviseMaxHP(foe,enemies[foe.kind].hp);
+  }
   const prompt=battle?.prompt;
   const oldMarkChoice=prompt?.choices?.find(([name,,next])=>name==='mark'&&next?.[0]==='crystal-pick');
   if (oldMarkChoice) prompt.choices=prompt.choices.filter(choice=>choice!==oldMarkChoice);
@@ -1020,11 +1026,7 @@ function nextRound(state) {
     foe.intentions=enemies[foe.kind].power===null?[]:intentions.splice(0,enemies[foe.kind].large?2:1);
   }
   battle.location.intentions=[];
-  if (state.node.location==='UWL3'&&battle.location.hp>0) {
-    const draw=intentions.length?intentions:shuffle(state,buildIntentionDeck(state.party.length));
-    battle.location.intentions=draw.splice(0,1);
-  }
-  for (const source of [...active(battle),battle.location]) source.intentions.forEach((rank,index)=>
+  for (const source of active(battle)) source.intentions.forEach((rank,index)=>
     combatMotion(state,'deal','intention-deck',`intention:${source.id}:${index}`,[intentionArt(rank)]));
   note(state,`Round ${battle.round} · Hero Turn`);
   combatMotion(state,'red-start',null,null);
@@ -1219,7 +1221,7 @@ export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) 
   const defenders=occupants.map(index=>index>=0?battle.heroes[index]:null);
   const dodges=defenders.map(actor=>actor?.played.some(card=>card.id==='LB10'&&!card.done));
   const defenses=defenders.map(actor=>[{tokens:{...actor?.tokens},minDamage:0,damage:0}]);
-  const forecast = (attackRanks,actor,base,status) => {
+  const forecast = (attackRanks,actor,base,status,targetChance) => {
     for (const [index,{power,strong,weak,blind}] of forecastAttacks(state,actor,base,attackRanks.length).entries()) {
       slots.forEach((rank,slot)=>{
         if (!attackRanks[index].includes(rank)) return;
@@ -1228,6 +1230,13 @@ export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) 
         const outcomes=new Map();
         let minDamage=Infinity, damage=0, chance=1, maxChance=0, block=false;
         for (const previous of defenses[slot]) {
+          const targeting=targetChance?.(slot,previous)??'always';
+          if (targeting!=='always') {
+            rememberDamage(outcomes,previous.tokens,previous.minDamage,previous.damage);
+            minDamage=0;
+            chance=0;
+            if (targeting==='never') continue;
+          }
           const defender={tokens:{...previous.tokens}};
           const stealth=take(state,defender,'stealth');
           const odds=hitChance(blind,stealth);
@@ -1249,8 +1258,9 @@ export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) 
           minDamage=Math.min(minDamage,hit);
           damage=Math.max(damage,hit);
         }
+        if (!maxChance) total.attacks--;
         defenses[slot]=[...outcomes.values()];
-        if (details) total.sources.push({
+        if (details&&maxChance) total.sources.push({
           id:actor.id,name:actorArt(state,actor).name,blind,block,chance,maxChance,minDamage,damage
         });
       });
@@ -1260,7 +1270,22 @@ export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) 
     hiddenIntentions?.has(`intention:${actor.id}:${index}`)?[]:[[rank]]);
   for (const foe of active(battle)) forecast(visibleRanks(foe),foe,enemyRules.attackValue(state,foe),enemyRules.attackToken(foe.kind));
   const location = battle.location;
-  if (location.hp>0 && state.node.location==='UWL3') forecast(visibleRanks(location),location,3,'curse');
+  if (location.hp>0&&state.node.location==='UWL3') {
+    const {attack,status}=locations.UWL3;
+    const hpAfter=(slot,damage)=>state.party[occupants[slot]].hp-damage;
+    const hpBounds=defenses.map((outcomes,slot)=>defenders[slot]?{
+      low:hpAfter(slot,Math.max(...outcomes.map(row=>row.damage))),
+      high:hpAfter(slot,Math.min(...outcomes.map(row=>row.minDamage)))
+    }:null);
+    // Use the same frontmost tiebreaker as resolution, including both possible targets after a miss.
+    const targetChance=(slot,previous)=>{
+      if (!defenders[slot]) return 'never';
+      const beats=(hp,key)=>hpBounds.every((bounds,other)=>!bounds||other===slot||hp>bounds[key]||hp===bounds[key]&&slot<other);
+      if (!beats(hpAfter(slot,previous.minDamage),'low')) return 'never';
+      return beats(hpAfter(slot,previous.damage),'high')?'always':'possible';
+    };
+    forecast([ranks.map((_,index)=>index)],location,attack,status,targetChance);
+  }
   if (location.hp>0 && state.node.location==='CRL3') forecast([ranks.map((_,index)=>index)],location,1);
   totals.forEach((total,slot)=>{
     total.minDamage=Math.min(...defenses[slot].map(outcome=>outcome.minDamage));
@@ -1533,18 +1558,17 @@ function enemyStage(state,stage,id,offset) {
     if(!battle.exhaustedHits)finishIfNeeded(state);
   } else if (stage==='location-attacks') {
     const id=state.node.location;
-    const attacks=battle.location.hp>0?(id==='UWL3'?battle.location.intentions.map((_,i)=>['enemy-stage','location-attack',null,i])
-      :id==='CRL3'?[['enemy-stage','location-attack']]:[]):[];
+    const attacks=battle.location.hp>0&&['UWL3','CRL3'].includes(id)?[['enemy-stage','location-attack']]:[];
     add([...attacks,['enemy-stage','tactical-start']]);
   } else if (stage==='location-attack') {
     const id=state.node.location;
     const location=battle.location;
     focus(location,'Aggressive');
     if(id==='UWL3'){
-      const intention=location.intentions[offset];
-      attack(state,location,locations[id].name,wrap(intention),3,{status:'curse',intention,intentionIndex:offset});
+      const target=wrap(null).sort((a,b)=>b.target.hp-a.target.hp||heroSlot(state.party,a.target)-heroSlot(state.party,b.target))[0];
+      const definition=locations[id];
+      attack(state,location,definition.name,[target],definition.attack,{status:definition.status});
       if (!state.combat) return;
-      returnEnemyIntention(state,location,offset,intention);
     } else {
       attack(state,location,locations[id].name,[...wrap(null),...active(battle).map(actor=>({target:actor,actor,name:foeName(state,actor)}))],1,
         {group:`location:${battle.round}:dragon-breath`});

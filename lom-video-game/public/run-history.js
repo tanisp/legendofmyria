@@ -1,5 +1,5 @@
-import { cards, encounterName, encounters, heroes, relics } from './content.js?v=v362';
-import { replayForSeat } from './run-replay.js?v=v362';
+import { cards, encounterName, encounters, heroes, relics } from './content.js?v=v448';
+import { replayForSeat } from './run-replay.js?v=v448';
 import { runId } from './seed.js';
 import { summarizePhaseTiming } from './run-stats.js?v=v20';
 

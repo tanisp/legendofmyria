@@ -22,6 +22,11 @@ for (const name of ['first-rewards.svg','intention-after-swap.svg']) {
 const trayDirectory = 'TTS Assets/2027/Enemies_TTS_Trays';
 const faceFiles = new Map(catalog.faces.map(({index,file})=>[index,file]));
 for (const {face,tray} of Object.values(enemies)) {
+  const revisedTray=new URL(`./public/assets/enemy-tray/${face}.webp`,import.meta.url);
+  if (existsSync(revisedTray)) {
+    assetURLs.set(`/assets/enemy-tray/${face}`,fileURLToPath(revisedTray));
+    continue;
+  }
   const file = faceFiles.get(face)?.split('/').at(-1);
   if (!file) continue;
   const trayNumber = String(face - 258).padStart(3,'0');

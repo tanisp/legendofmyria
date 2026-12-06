@@ -1302,13 +1302,13 @@
     },
     {
       "index": 259,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/259_Androminus_The_Warlord_Front.png",
+      "file": "public/assets/face/259.webp",
       "name": "Androminus The Warlord",
       "side": "front"
     },
     {
       "index": 260,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/260_Androminus_Enraged_Warlord_Back.png",
+      "file": "public/assets/face/260.webp",
       "name": "Androminus Enraged Warlord",
       "side": "back"
     },
@@ -1391,13 +1391,13 @@
     },
     {
       "index": 274,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/274_Baleful_Spirit_Front.png",
+      "file": "public/assets/face/274.webp",
       "name": "Baleful Spirit",
       "side": "front"
     },
     {
       "index": 275,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/275_Baleful_Spirit_Back.png",
+      "file": "public/assets/face/275.webp",
       "name": "Baleful Spirit",
       "side": "back"
     },
@@ -1415,13 +1415,13 @@
     },
     {
       "index": 278,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/278_The_Disrupter_Front.png",
+      "file": "public/assets/face/278.webp",
       "name": "The Disrupter",
       "side": "front"
     },
     {
       "index": 279,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/279_The_Disrupter_Back.png",
+      "file": "public/assets/face/279.webp",
       "name": "The Disrupter",
       "side": "back"
     },
@@ -1527,7 +1527,7 @@
     },
     {
       "index": 298,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/298_Red_Mask.png",
+      "file": "public/assets/face/298.webp",
       "name": "Red Mask"
     },
     {
@@ -1663,7 +1663,7 @@
     },
     {
       "index": 322,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/002_Planning_Tent.png",
+      "file": "public/assets/face/322.webp",
       "name": "Planning Tent"
     },
     {
@@ -1683,7 +1683,7 @@
     },
     {
       "index": 326,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/326_Ghostly_Tendrils.png",
+      "file": "public/assets/face/326.webp",
       "name": "Ghostly Tendrils"
     },
     {
@@ -1693,7 +1693,7 @@
     },
     {
       "index": 328,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/005_The_Chapel.png",
+      "file": "public/assets/face/328.webp",
       "name": "The Chapel"
     },
     {
@@ -1708,7 +1708,7 @@
     },
     {
       "index": 331,
-      "file": "TTS Assets/2027/LOM Cards 2027 11-28-2026/331_Frosthold.png",
+      "file": "public/assets/face/331.webp",
       "name": "Frosthold"
     },
     {
@@ -5814,7 +5814,7 @@
       "bagOrder": [
         {
           "name": "Androminus The Warlord",
-          "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/259_Androminus_The_Warlord_Front.png",
+          "face": "public/assets/face/259.webp",
           "cardId": "BG01",
           "studioRecordId": "53934dea-53bc-4cf9-8dd4-ccc404da2ba5",
           "side": "front",
@@ -5834,7 +5834,7 @@
           "alternateFaces": [
             {
               "name": "Androminus Enraged Warlord",
-              "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/260_Androminus_Enraged_Warlord_Back.png",
+              "face": "public/assets/face/260.webp",
               "cardId": "BG01",
               "studioRecordId": "53934dea-53bc-4cf9-8dd4-ccc404da2ba5",
               "side": "back",
@@ -6605,7 +6605,7 @@
       "bagOrder": [
         {
           "name": "Red Mask",
-          "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/298_Red_Mask.png",
+          "face": "public/assets/face/298.webp",
           "cardId": "UW06",
           "studioRecordId": "7bdf1d8b-a463-459e-a5e9-36562173c8cd",
           "side": "front",
@@ -6613,8 +6613,8 @@
             "Region": "Underworld",
             "Size": "Small Enemy",
             "Card ID": "UW06",
-            "HP": "7",
-            "Attack": "2"
+            "HP": "10",
+            "Attack": "3"
           },
           "tags": [
             "Enemy",
@@ -6624,7 +6624,7 @@
         },
         {
           "name": "Red Mask",
-          "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/298_Red_Mask.png",
+          "face": "public/assets/face/298.webp",
           "cardId": "UW06",
           "studioRecordId": "7bdf1d8b-a463-459e-a5e9-36562173c8cd",
           "side": "front",
@@ -6632,27 +6632,8 @@
             "Region": "Underworld",
             "Size": "Small Enemy",
             "Card ID": "UW06",
-            "HP": "7",
-            "Attack": "2"
-          },
-          "tags": [
-            "Enemy",
-            "EnemySmall"
-          ],
-          "alternateFaces": []
-        },
-        {
-          "name": "Red Mask",
-          "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/298_Red_Mask.png",
-          "cardId": "UW06",
-          "studioRecordId": "7bdf1d8b-a463-459e-a5e9-36562173c8cd",
-          "side": "front",
-          "fields": {
-            "Region": "Underworld",
-            "Size": "Small Enemy",
-            "Card ID": "UW06",
-            "HP": "7",
-            "Attack": "2"
+            "HP": "10",
+            "Attack": "3"
           },
           "tags": [
             "Enemy",
@@ -6662,7 +6643,7 @@
         },
         {
           "name": "The Disrupter",
-          "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/278_The_Disrupter_Front.png",
+          "face": "public/assets/face/278.webp",
           "cardId": "UW07",
           "studioRecordId": "a221cfe5-acb9-47af-84bd-44b99bfa7730",
           "side": "front",
@@ -6672,7 +6653,7 @@
             "Role": "Elite",
             "Card ID": "UW07",
             "HP": "24",
-            "Attack": "3"
+            "Attack": "4"
           },
           "tags": [
             "Enemy",
@@ -6681,7 +6662,7 @@
           "alternateFaces": [
             {
               "name": "The Disrupter+",
-              "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/279_The_Disrupter_Back.png",
+              "face": "public/assets/face/279.webp",
               "cardId": "UW07",
               "studioRecordId": "a221cfe5-acb9-47af-84bd-44b99bfa7730",
               "side": "back",
@@ -6691,7 +6672,7 @@
                 "Role": "Elite",
                 "Card ID": "UW07",
                 "HP": "39",
-                "Attack": "4"
+                "Attack": "5"
               },
               "tags": [
                 "Enemy",
@@ -6707,6 +6688,46 @@
       "name": "Cessario Spirit Warden",
       "region": "Underworld",
       "bagOrder": [
+        {
+          "name": "Caged Spirit",
+          "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/295_Caged_Spirit_Front.png",
+          "cardId": "UW03",
+          "studioRecordId": "dee4cc66-4647-44c8-a715-0d6a5b9b5048",
+          "side": "front",
+          "fields": {
+            "Region": "Underworld",
+            "Size": "Small Enemy",
+            "Card ID": "UW03",
+            "HP": "12",
+            "Attack": "None",
+            "Innate": "Tough"
+          },
+          "tags": [
+            "Enemy",
+            "EnemySmall",
+            "EnemyNoAttack"
+          ],
+          "alternateFaces": [
+            {
+              "name": "Unleashed Spirit",
+              "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/296_Unleashed_Spirit_Back.png",
+              "cardId": "UW03",
+              "studioRecordId": "dee4cc66-4647-44c8-a715-0d6a5b9b5048",
+              "side": "back",
+              "fields": {
+                "Region": "Underworld",
+                "Size": "Small Enemy",
+                "Card ID": "UW03",
+                "HP": "None",
+                "Attack": "5"
+              },
+              "tags": [
+                "Enemy",
+                "EnemySmall"
+              ]
+            }
+          ]
+        },
         {
           "name": "Caged Spirit",
           "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/295_Caged_Spirit_Front.png",
@@ -6866,46 +6887,6 @@
               ]
             }
           ]
-        },
-        {
-          "name": "Caged Spirit",
-          "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/295_Caged_Spirit_Front.png",
-          "cardId": "UW03",
-          "studioRecordId": "dee4cc66-4647-44c8-a715-0d6a5b9b5048",
-          "side": "front",
-          "fields": {
-            "Region": "Underworld",
-            "Size": "Small Enemy",
-            "Card ID": "UW03",
-            "HP": "12",
-            "Attack": "None",
-            "Innate": "Tough"
-          },
-          "tags": [
-            "Enemy",
-            "EnemySmall",
-            "EnemyNoAttack"
-          ],
-          "alternateFaces": [
-            {
-              "name": "Unleashed Spirit",
-              "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/296_Unleashed_Spirit_Back.png",
-              "cardId": "UW03",
-              "studioRecordId": "dee4cc66-4647-44c8-a715-0d6a5b9b5048",
-              "side": "back",
-              "fields": {
-                "Region": "Underworld",
-                "Size": "Small Enemy",
-                "Card ID": "UW03",
-                "HP": "None",
-                "Attack": "5"
-              },
-              "tags": [
-                "Enemy",
-                "EnemySmall"
-              ]
-            }
-          ]
         }
       ],
       "summons": []
@@ -6916,7 +6897,7 @@
       "bagOrder": [
         {
           "name": "Baleful Spirit",
-          "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/274_Baleful_Spirit_Front.png",
+          "face": "public/assets/face/274.webp",
           "cardId": "UW01",
           "studioRecordId": "1c439a0d-38de-4906-aade-cec0b5fd0d35",
           "side": "front",
@@ -6925,7 +6906,7 @@
             "Size": "Large Enemy",
             "Role": "Elite",
             "Card ID": "UW01",
-            "HP": "23",
+            "HP": "35",
             "Attack": "2"
           },
           "tags": [
@@ -6935,7 +6916,7 @@
           "alternateFaces": [
             {
               "name": "Baleful Spirit+",
-              "face": "TTS Assets/2027/LOM Cards 2027 11-28-2026/275_Baleful_Spirit_Back.png",
+              "face": "public/assets/face/275.webp",
               "cardId": "UW01",
               "studioRecordId": "1c439a0d-38de-4906-aade-cec0b5fd0d35",
               "side": "back",
@@ -6944,7 +6925,7 @@
                 "Size": "Large Enemy",
                 "Role": "Elite",
                 "Card ID": "UW01",
-                "HP": "33",
+                "HP": "45",
                 "Attack": "3"
               },
               "tags": [

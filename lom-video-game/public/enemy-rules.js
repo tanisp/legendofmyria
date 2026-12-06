@@ -1,5 +1,5 @@
-import { enemies } from './content.js?v=v23.9';
-import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v23.19';
+import { enemies } from './content.js?v=v448';
+import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v448';
 import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v413';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
@@ -160,7 +160,10 @@ export function createEnemyRules(api) {
       }
     }
     for (const enemy of foes) {
-      if (kind==='BG06'&&enemy.kind==='BG01+') { take(state,enemy,'strength');addToken(state,enemy,'tough',1); }
+      if (kind==='BG06'&&enemy.kind==='BG01+') {
+        take(state,enemy,'strength');
+        addToken(state,enemy,'block',1,false,{type:'enemy',id:enemy.kind});
+      }
       if (defeated.tokens.weak && ['MA05','MA05+'].includes(enemy.kind)) addToken(state,enemy,'block',1);
       if (kind==='MA09'&&enemy.kind==='MA07') flip(state,enemy);
       if (kind==='CR01'&&enemy.kind==='CR02+') addToken(state,enemy,'strength',1);
@@ -283,7 +286,7 @@ export function createEnemyRules(api) {
       }
       case 'ZL01': focus(); curseFromLocation(state,'shuffle');break;
       case 'MAL1': {
-        const targets=foes.filter(foe=>foe.hp!==null&&foe.hp<=6);
+        const targets=foes.filter(foe=>foe.hp!==null&&foe.hp<=9);
         if (targets.length) focus();
         targets.forEach(foe=>addToken(state,foe,'ward',1));
         break;

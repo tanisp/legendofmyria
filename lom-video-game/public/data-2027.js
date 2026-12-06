@@ -4030,8 +4030,8 @@ export default {
     },
     "UW06": {
       "name": "Red Mask",
-      "hp": 7,
-      "power": 2,
+      "hp": 10,
+      "power": 3,
       "large": false,
       "innate": [],
       "face": 298,
@@ -4040,7 +4040,7 @@ export default {
     "UW07": {
       "name": "The Disrupter",
       "hp": 24,
-      "power": 3,
+      "power": 4,
       "large": true,
       "innate": [],
       "elite": true,
@@ -4050,7 +4050,7 @@ export default {
     "UW07+": {
       "name": "The Disrupter+",
       "hp": 39,
-      "power": 4,
+      "power": 5,
       "large": true,
       "innate": [],
       "elite": true,
@@ -4097,25 +4097,23 @@ export default {
     },
     "UW01": {
       "name": "Baleful Spirit",
-      "hp": 25,
+      "hp": 35,
       "power": 2,
       "large": true,
       "innate": [],
       "elite": true,
       "face": 274,
-      "alternate": "UW01+",
-      "tray": "003_Baleful_Spirit_Front.png"
+      "alternate": "UW01+"
     },
     "UW01+": {
       "name": "Baleful Spirit+",
-      "hp": 30,
+      "hp": 45,
       "power": 3,
       "large": true,
       "innate": [],
       "elite": true,
       "face": 275,
-      "alternate": null,
-      "tray": "004_Baleful_Spirit_Back.png"
+      "alternate": null
     },
     "UW05": {
       "name": "Mist Walker",
@@ -4415,7 +4413,6 @@ export default {
       "foes": [
         "UW07",
         "UW06",
-        "UW06",
         "UW06"
       ],
       "summons": [],
@@ -4427,8 +4424,8 @@ export default {
       "region": "underworld",
       "foes": [
         "UW03",
-        "UW03",
         "UW04",
+        "UW03",
         "UW03",
         "UW03"
       ],

@@ -1,6 +1,6 @@
-import data from './data-2027.js?v=v23.45';
-import { cards, enemies, heroes, heroColors, locations, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v23.47';
-import { enemyAttackToken } from './enemy-rules.js?v=v18';
+import data from './data-2027.js?v=v448';
+import { cards, enemies, heroes, heroColors, locations, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v448';
+import { enemyAttackToken } from './enemy-rules.js?v=v448';
 import { abilityTypeHelp, curseDescription, lossHelp, rangeHelp } from './player-reference.js?v=v23.40';
 
 const image = name => '/art/reference/'+name+'.png';
@@ -158,7 +158,7 @@ for (const [name,number] of Object.entries(virtueFace)) {
 }
 // Additional symbols used by enemy effects, beyond starting tokens and attack riders.
 const enemyEffectNotes={
-  BG01:['keen','summon'], 'BG01+':['strength','tough'],
+  BG01:['keen','summon'], 'BG01+':['strength','block'],
   BG02:['keen','tough'], 'BG02+':['keen','tough'], BG04:['keen','tough'], 'BG04+':['keen','tough'],
   BG06:['keen'], BG07:['tough'], 'BG07+':['tough'],
   MA01:['weak'], MA03:['curse'], 'MA03+':['curse'], MA05:['block'], 'MA05+':['block','keen'],

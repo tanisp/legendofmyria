@@ -16,6 +16,9 @@ function key(name) { return name.toLowerCase().replace(/[^a-z0-9]/g, ''); }
 const revisedText = {
   SS01:'[[^ your hand]]\n---\nThe first Aggressive or Tactical card you play each turn is played twice',
   PF03:'[[{ If you have two or more Tactical cards in-play:\nApply [mark] and & 1]]',
+  PF04:'[[Trap a rank\n(~ an enemy rank)]]\n---\nStart of next turn:\nApply [[weak]] [[poison]] to enemies in that rank',
+  PF05:'[[Trap a rank\n(~ an enemy rank)]]\n---\nStart of next turn:\nApply [[vulnerable]] [[mark]] to enemies in that rank',
+  PF06:'[[Trap a rank\n(~ an enemy rank)]]\n---\nStart of next turn:\nApply [[bleed]] [[bleed]] to enemies in that rank',
   PF11:'Gain [[stealth]] [[move]]\n---\nIf you have 3+ Tactical cards in-play:\n[[} 1 Energy]]',
   PF14:'[[Gain [focus]]]\n---\nReplay the last Tactical card you played this turn',
   PF16:'[[@ X+1]]\n---\nX = Number of Tactical cards you have in-play',
@@ -58,8 +61,6 @@ const updatedFoes = {
   BG07: {tray:'001_Hobgoblin_Front.png'},
   'BG07+': {tray:'002_Hobgoblin_Back.png'},
   'MA05+': {power:3, tray:'002_Living_Armor_Back.png'},
-  UW01: {hp:25, tray:'003_Baleful_Spirit_Front.png'},
-  'UW01+': {hp:30, tray:'004_Baleful_Spirit_Back.png'},
   UW05: {power:4, tray:'Mist_Walker.png'}
 };
 const regionKeys = { Battlegrounds:'battlegrounds', Manor:'manor', Underworld:'underworld', Crater:'crater', Zenith:'zenith' };

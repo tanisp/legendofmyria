@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v448', tags:['balance','rules','visual'], notes:[
+    'Updated Androminus, both Baleful Spirit and Disrupter faces, and Red Mask, with new combat tray and card artwork. Enraged Androminus gains Block when a Grunt dies.',
+    'Cessario starts one slot farther forward, and the Disrupter starts with two Red Masks. Both combat half-hexes reflect the new lineups.',
+    'Updated four Locations. Ghostly Tendrils attacks the hero with the most HP, and The Chapel grants Ward to enemies with 9 HP or less.'
+  ]},
   {version:'Beta v447', tags:['stats','multiplayer'], notes:[
     'Online shows stats for the selected account’s hero. Online Only — All Accounts shows full party stats for the same runs.',
     'Full Tracking Only filters Stats and History to runs using the current tracking.',

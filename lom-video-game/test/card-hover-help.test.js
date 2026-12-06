@@ -46,7 +46,7 @@ test('Heroic Energy explains the symbols printed on each side of the passive', (
 test('enemy and location hover help explains effect keywords, current tokens, and grey HP', () => {
   const notes = (definition, tokens) => cardHoverHelp(faceURL(definition.face),tokens).right;
   const mask = notes(enemies.UW06,['poison','weak']);
-  assert.deepEqual(mask.map(note=>note.title),['Attack 2','Curse','Poison','Weak']);
+  assert.deepEqual(mask.map(note=>note.title),['Attack 3','Curse','Poison','Weak']);
   const curse=cardHoverHelp('/assets/curse').right.find(note=>note.title==='Curse');
   assert.equal(curse.rule,'A bad card that takes up hand space. Removed after Combat. Can be played to lose it.');
   assert.equal(mask.find(note=>note.title==='Curse').rule,curse.rule);
