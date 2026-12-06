@@ -381,6 +381,22 @@ test('Vilkatrax records damage to heroes and enemies separately with their own c
   }
 });
 
+test('location stats count tokens actually granted by the location',()=>{
+  let run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'CRL2'},{allowDebug:true});
+  run.combat.enemies.forEach(enemy=>{enemy.intentions=[];enemy.tokens={};});
+  run=dispatch(run,{type:'end'});
+  const recap=summarizeRun(run,'offline','abandoned');
+  const [fight]=recap.detail.fights;
+  assert.equal(fight.locationStats.tokensCreated,2);
+  assert.equal(validOfflineRecap(recap),true);
+  const options={escape:String,preview:()=>''};
+  const locations=seat=>runDetail(recap,options,seat).split('>Locations</h2>')[1].split('</section>')[0];
+  for (const seat of [null,0]) assert.match(locations(seat),/<dt>Tokens created<\/dt><dd>2<\/dd>/);
+  delete fight.locationStats.tokensCreated;
+  assert.match(locations(null),/<dt>Tokens created<\/dt><dd>—<\/dd>/);
+});
+
 test('token recaps keep shape order within each type and show only applicable effect stats',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins'},{allowDebug:true});
@@ -866,7 +882,7 @@ test('a multi-target hit records its total, target count, token bonus and Locati
   const maelstrom=fight.cards.find(card=>card.id==='TC17');
   assert.deepEqual(maelstrom.tokensSpentByType,{power:1});
   assert.equal(maelstrom.tokensConsumedByType,undefined);
-  assert.deepEqual(fight.locationStats,{damageTaken:6,defeated:0,bySeat:{0:{damageTaken:6,defeated:0}}});
+  assert.deepEqual(fight.locationStats,{damageTaken:6,defeated:0,tokensCreated:0,bySeat:{0:{damageTaken:6,defeated:0}}});
   assert.deepEqual(fight.enemyInstances,{
     [first.id]:{kind:first.kind,hpLost:6,bySeat:{0:6}},
     [second.id]:{kind:second.kind,hpLost:6,bySeat:{0:6}}
@@ -1220,9 +1236,14 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   Object.assign(fight.party[1],{damageDealt:2,damage:4,defenseProvided:5,healingGiven:2,control:{cardsDrawnOutsideRed:1,enemiesPushed:5}});
   fight.party[1].heroTokenGains={move:3};
   fight.party[1].tokensSpent={move:1};
+  fight.rounds=2;
+  fight.cardsLostInRed=1;
+  fight.party[1].control.cardsLostInRed=1;
+  fight.party[1].actionTotals['Lose Energy']={count:1,value:1};
+  fight.party[1].actionTotals['Lose Ability']={count:1,value:3};
   fight.cards.push({id:'TC08',seat:1,played:2,enemiesPushed:5,pushRanks:6,hpSaved:5},
     {id:'RV07',seat:0,cardsDrawn:3,cardsDrawnOutsideRed:3},{id:'curse',seat:0,drawn:1},{id:'mend',seat:1,healed:2},
-    {id:'strike',seat:0,played:1,damage:20,energy:1});
+    {id:'strike',seat:0,played:1,replayed:1,damage:20,damageByType:{attack:12,attackToken:8},energy:1});
   fight.relics.push({id:'R012',seat:0,cardsDrawn:9});
   fight.tokenDamage={strength:{dealt:8},block:{preventedForHeroes:5}};
   fight.heroTokenImpact={strength:{attackdealt:8},block:{prevented:5}};
@@ -1235,12 +1256,14 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   const view=runDetail(recap,options);
   const award=title=>view.split('<h4>'+title+'</h4>')[1].split('</article>')[0];
   assert.match(award('Damage Leader'),/<strong>Adept<\/strong>.*<dt>Damage Dealt<\/dt><dd>20<\/dd>/s);
-  assert.match(award('Top Damage Card'),/<strong>Strike<\/strong>/);
-  assert.match(award('Top Damage Token'),/<strong>Strength<\/strong>/);
+  assert.match(award('Top Damage Card'),/<strong>Strike<\/strong>.*<dt>Damage dealt<\/dt><dd>20<\/dd>.*<dt>Attack damage<\/dt><dd>12<\/dd>.*<dt>Attack token damage<\/dt><dd>8<\/dd>.*<dt>Plays<\/dt><dd>2<\/dd>/s);
+  assert.match(award('Top Damage Token'),/<strong>Strength<\/strong>.*<dt>Attack token damage<\/dt><dd>8<\/dd>/s);
+  assert.match(award('Top Defensive Token'),/<strong>Block<\/strong>.*<dt>Damage blocked<\/dt><dd>5<\/dd>/s);
   assert.match(award('The Tank'),/<strong>Reaver<\/strong>.*<dt>Damage Mitigated<\/dt><dd>7<\/dd>/s);
   assert.match(award('Most Damage Taken'),/<strong>Adept<\/strong>.*<dd>12<\/dd>/s);
-  assert.match(award('CC King'),/<strong>Reaver<\/strong>.*<dt>Total Control<\/dt><dd>9<\/dd>/s);
-  assert.match(award('Deck Control'),/<strong>.*<\/strong>.*<dt>Cards drawn outside RED<\/dt><dd>3<\/dd>/s);
+  assert.match(award('CC King'),/<strong>Reaver<\/strong>.*<dt>Total Control<\/dt><dd>10<\/dd>/s);
+  assert.match(award('Deck Control'),/<strong>.*<\/strong>.*<dt>Cards drawn<\/dt><dd>3<\/dd>/s);
+  assert.doesNotMatch(award('Deck Control'),/outside RED/);
   assert.match(award('Battlefield Control'),/<strong>Bubble<\/strong>.*<dd>5<\/dd>/s);
   const personal=runDetail(recap,options,1);
   const headings=markup=>[...markup.matchAll(/<h2(?: [^>]*)?>([^<]+)<\/h2>/g)].map(([,name])=>name);
@@ -1249,6 +1272,10 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.match(summary,/<h3>Control<\/h3>.*<dt><i [^>]*><\/i>Enemies pushed<\/dt><dd>5<\/dd>/s);
   assert.match(summary,/Move gained<\/dt><dd>3<\/dd>/);
   assert.match(summary,/Energy refreshed or played<\/dt>/);
+  assert.match(summary,/Cards lost in RED<\/dt><dd>1<\/dd>/);
+  assert.match(summary,/Cards drawn per round<\/dt><dd>0.5<\/dd>/);
+  assert.match(summary,/Move gained per round<\/dt><dd>1.5<\/dd>/);
+  assert.match(summary,/Cards lost per round<\/dt><dd>2<\/dd>/);
   assert.doesNotMatch(summary,/excluding RED|Move spent/);
   const combat=personal.split('id="recap-combat-0"')[1].split('id="recap-highlights"')[0];
   assert.doesNotMatch(combat,/<h3>Control<\/h3>/);

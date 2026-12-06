@@ -1,6 +1,6 @@
 import { enemies } from './content.js?v=v449';
 import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v449';
-import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v413';
+import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v469';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const corruptedHeroes = ['Z06','Z08','Z09','Z14'];
@@ -19,6 +19,8 @@ const curseEffects=new Set(['MA03','MA03+','MA07','UW03+','UW04+','UW06','CR03']
 export const enemyGivesCurses=kind=>enemyAttackToken(kind)==='curse'||curseEffects.has(kind);
 const curseLocations=new Set(['UWL2','UWL3','CRL1','ZL01']);
 export const locationGivesCurses=id=>curseLocations.has(id);
+const tokenLocations=new Set(['BGL2','UWL1','MAL1','CRL2']);
+export const locationCreatesTokens=id=>tokenLocations.has(id);
 
 export function createEnemyRules(api) {
   const { active, addToken, take, log, shuffle, loseHP, curse, resolveDeaths } = api;
@@ -267,11 +269,12 @@ export function createEnemyRules(api) {
     const battle = state.combat;
     if (battle.location.hp===0) return;
     const foes = active(battle);
+    const grant=(foe,token)=>addToken(state,foe,token,1,false,{type:'location',id:state.node.location});
     switch(state.node.location) {
       case 'BGL2': {
         const targets=inRange(state,locationRank(state));
         if (targets.length) focus();
-        for (const enemy of targets) {addToken(state,enemy,'keen',1);addToken(state,enemy,'tough',1);}
+        for (const enemy of targets) {grant(enemy,'keen');grant(enemy,'tough');}
         break;
       }
       case 'BGL3':
@@ -281,18 +284,18 @@ export function createEnemyRules(api) {
       case 'UWL1': {
         const targets=inRange(state,locationRank(state));
         if (targets.length) focus();
-        targets.forEach(foe=>addToken(state,foe,'stealth',1));
+        targets.forEach(foe=>grant(foe,'stealth'));
         break;
       }
       case 'ZL01': focus(); curseFromLocation(state,'shuffle');break;
       case 'MAL1': {
         const targets=foes.filter(foe=>foe.hp!==null&&foe.hp<=9);
         if (targets.length) focus();
-        targets.forEach(foe=>addToken(state,foe,'ward',1));
+        targets.forEach(foe=>grant(foe,'ward'));
         break;
       }
       case 'CRL2':
-        if (foes.length) {focus();addToken(state,foes[0],'block',1);addToken(state,foes.at(-1),'strength',1);}
+        if (foes.length) {focus();grant(foes[0],'block');grant(foes.at(-1),'strength');}
         break;
     }
   }

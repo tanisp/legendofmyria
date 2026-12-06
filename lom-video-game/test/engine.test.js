@@ -1925,6 +1925,10 @@ test('Legendary heroes below zero HP refresh, lose one Energy instead of playing
   assert.ok(next.energy.every(source=>source.key!==lostKey&&source.ready));
   assert.deepEqual(next.energyDeck,energyDeck);
   assert.equal(next.hand.length,5);
+  const fight=resolved.stats.detail.fights.at(-1);
+  assert.equal(fight.cardsLostInRed,1);
+  assert.equal(fight.party[0].control.cardsLostInRed,1);
+  assert.equal(fight.party[1].control.cardsLostInRed,undefined);
 });
 
 test('a generated route reaches the Zenith through opening and post-combat Rewards', () => {

@@ -104,7 +104,7 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    cardFlow:true, abilityUsageTracking:true, energyTracking:true, nonRedActionTracking:true, energyOutsideRed:0, enemiesPushed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
+    cardFlow:true, abilityUsageTracking:true, energyTracking:true, nonRedActionTracking:true, energyOutsideRed:0, enemiesPushed:0, cardsLostInRed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
     enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       healingGiven:0,overhealing:0,defenseProvided:0,control:{},unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackChecks:{},
@@ -114,7 +114,7 @@ export function openFightStats(state,alternatives=[]) {
     cards:[], relics:[], enemies:{}, enemyInstances:{}, sources:[], damageDealt:0, overkillDamage:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
     tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
     heroTokenGains:{},heroTokenPeaks:{},heroTokenUses:{},heroTokenImpact:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
-    locationStats:{damageTaken:0,defeated:0,bySeat:{},...(location==='CRL3'?{damageToEnemies:0}:{})},
+    locationStats:{damageTaken:0,defeated:0,bySeat:{},tokensCreated:0,...(location==='CRL3'?{damageToEnemies:0}:{})},
     biggestHit:null, actions:{}, actionTotals:{}
   });
 }
@@ -285,6 +285,10 @@ export function recordToken(state,actor,id,amount,applied,source) {
   const current=fight(state);
   if (!current||!state.combat||amount<=0) return;
   const recipient=state.combat.heroes.indexOf(actor);
+  if (source?.type==='location'&&source.id===current.location&&current.locationStats) {
+    const location=current.locationStats;
+    location.tokensCreated=(location.tokensCreated??0)+amount;
+  }
   const stack=actor.tokens[id]??actor[id]??0;
   const peak=(row,field)=>{
     if (row?.[field]) row[field][id]=Math.max(row[field][id]??0,stack);
@@ -363,10 +367,12 @@ export function recordAction(state,name,amount=1) {
 }
 
 export const redActionNames=new Set(['Draw','Discard','Refresh Energy','Refresh Ability']);
+export const cardLossActions=['Lose Ability','Lose Energy','Cleanup Loss'];
 
 export function recordActionValue(state,name,value,seat,count=1,redPhase=false) {
   const current=fight(state);
   if (!current||(!count&&!value)) return;
+  if (redPhase&&cardLossActions.includes(name)) recordControl(state,'cardsLostInRed',value,seat);
   for (const scope of [current,current.party[seat]]) {
     if (!scope) continue;
     const row=(scope.actionTotals??={})[name]??={count:0,value:0};
