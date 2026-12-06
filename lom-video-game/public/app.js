@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v489';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v490';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v489';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v490';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -187,6 +187,7 @@ let menuCodeCopied=false;
 let menuBackdrop=null;
 let menuBackdropTimer;
 const menuMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+const portraitMenuLayout=matchMedia('(max-width:850px) and (orientation:portrait)');
 let renderedScreen=null;
 let menuNavigation=null;
 let openingMenu=false;
@@ -536,7 +537,9 @@ function syncMenuBackdrop() {
     return;
   }
   const animated=!settings.reduceAnimations&&!menuMotionPreference.matches;
-  if (menuBackdrop?.dataset.animated===String(animated)) return;
+  const animationFile=portraitMenuLayout.matches?'title-screen-mobile-animated.webp':'title-screen-animated.webp';
+  const source=animated?animationFile:'still';
+  if (menuBackdrop?.dataset.source===source) return;
   clearInterval(menuBackdropTimer);
   if (!menuBackdrop) {
     menuBackdrop=document.createElement('div');
@@ -545,7 +548,7 @@ function syncMenuBackdrop() {
     root.before(menuBackdrop);
   }
   const backdrop=menuBackdrop;
-  backdrop.dataset.animated=String(animated);
+  backdrop.dataset.source=source;
   const order=['zenith',...Object.keys(regions).filter(region=>region!=='zenith')];
   const art=index=>{
     const image=new Image();
@@ -574,12 +577,13 @@ function syncMenuBackdrop() {
   if (!animated) return rotateStills();
   const animation=new Image();
   animation.alt='';
-  animation.src=gamePath('/art/title-screen-animated.webp');
+  animation.src=gamePath(`/art/${animationFile}`);
   animation.decode().then(()=>{
     if (active()) backdrop.replaceChildren(animation);
   },rotateStills);
 }
 menuMotionPreference.addEventListener('change',syncMenuBackdrop);
+portraitMenuLayout.addEventListener('change',syncMenuBackdrop);
 
 async function playMenuOpening(ending=null) {
   if (screen!=='menu'||settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) return;

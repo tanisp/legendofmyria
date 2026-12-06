@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v490', tags:['visual'], notes:[
+    'The title screen uses the new portrait animation on mobile.'
+  ]},
   {version:'Beta v489', tags:['ux'], notes:[
     'The mobile hero submenu shows Hand, Energy, and In-Play cards at the same size.'
   ]},
