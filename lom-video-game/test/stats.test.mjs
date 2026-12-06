@@ -146,6 +146,49 @@ test('the second encounter keeps its plus label in run history and both recap vi
   }
 });
 
+test('Stats separates Combat variants, combines path metrics, and averages aspects per recorded run',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'fallenstar',location:'CRL1'},{allowDebug:true});
+  const first=summarizeRun(run,'offline','victory');
+  const second=structuredClone(first);
+  second.id='second-combat-stats-run';
+  const original=first.detail.fights[0];
+  const fight=(id,depth,location,rounds,damage,result)=>({
+    ...structuredClone(original),id,depth,location,rounds,damageDealt:damage,damageByType:{attack:damage},
+    result,durationMs:rounds*10000,alternatives:[{id,encounter:'fallenstar',location}],
+    enemies:{CR01:{seen:1,defeated:1},CR03:{seen:1,defeated:0}},
+    sources:[{type:'enemy',id:'CR01',seat:0,damage:rounds*2,kills:0,heroDebuffsApplied:1},
+      {type:'enemy',id:'CR03',seat:0,damage:0,kills:0,cursesGiven:1}]
+  });
+  first.detail.fights=[fight('normal-a',0,'CRL1',4,20,'won'),fight('plus',1,'CRL1',6,50,'won')];
+  second.detail.fights=[fight('normal-b',0,'CRL1',6,10,'lost')];
+  first.detail.mapReveals=[{id:'passed',depth:0,encounter:'thetwins',location:'BGL1'}];
+  second.detail.mapReveals=[];
+  second.campfire=true;
+  second.detail.campfires=[{depth:0,encounter:'fallenstar',before:[4],after:[10]}];
+  const view=statsView({runs:[first,second,{...second,id:'no-combat',campfire:false,detail:undefined}],
+    filter:{sample:'all'},button:(body,action,attributes)=>`<button aria-label="${attributes?.label??''}">${body}</button>`,
+    escape:String,preview:()=>'',mapHexFaces:node=>`<span>${node.location}</span>`});
+  const combats=view.split('id="recap-combats"')[1].split('id="recap-enemies"')[0];
+  const [normal,plus]=combats.split('<h4>Fallen Star</h4>')[1].split('<h4>Fallen Star+</h4>');
+  assert.match(combats,/<h3>Battlegrounds<\/h3>.*<h3>Crater<\/h3>/s);
+  assert.match(combats,/Inspect Fallen Star map hex/);
+  assert.match(normal,/<dt>Taken<\/dt><dd>2<\/dd>.*<dt>Damage dealt<\/dt><dd>30<\/dd>/s);
+  assert.match(normal,/<h5>Color From Outer Space<\/h5>.*<dt>Damage<\/dt><dd>20<\/dd>.*<dt>Damage per round<\/dt><dd>2<\/dd>.*<dt>Tokens applied<\/dt><dd>2<\/dd>/s);
+  assert.match(normal,/<h5>Frozen Meteor<\/h5>.*<dt>Curses given<\/dt><dd>2<\/dd>/s);
+  assert.match(plus,/<dt>Taken<\/dt><dd>1<\/dd>.*<dt>Damage dealt<\/dt><dd>50<\/dd>/s);
+  const paths=view.split('id="recap-paths"')[1].split('id="recap-campfire"')[0];
+  assert.match(paths,/<h4>Fallen Star<\/h4>.*Cosmic Stalactite.*<dt>Times picked<\/dt><dd>2<\/dd>.*<dt>Choice rate<\/dt><dd>100% <small>2\/2<\/small>.*<dt>Avg rounds<\/dt><dd>5<\/dd>/s);
+  assert.doesNotMatch(view,/>Encounter and Location<\/h2>/);
+  assert.match(view.split('id="recap-campfire"')[1],/Not Used.*<td>2<\/td>/s);
+  const [totals,averages]=view.split('id="combat-aspect-panel-total"')[1].split('id="combat-aspect-panel-average"');
+  assert.match(totals,/<strong>80<\/strong><span>Damage dealt<\/span>/);
+  assert.match(averages,/<strong>40<\/strong><span>Damage dealt per run<\/span>/);
+  assert.match(averages,/Attack damage<\/dt><dd>40<\/dd>/);
+  assert.match(averages,/<dt>Rounds played per run<\/dt><dd>8<\/dd>/);
+  for (const panel of [totals,averages]) assert.match(panel,/<dt>Damage per round<\/dt><dd>5<\/dd>/);
+});
+
 test('abandoned runs enter the stats sample only when included explicitly', () => {
   const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
   assert.deepEqual(filterRuns(runs,{sample:'all'}),runs.slice(0,2));
@@ -185,7 +228,7 @@ test('Stats totals combat records across runs and averages only runs with combat
   assert.match(overview,/<dt><i [^>]*><\/i>Attack damage<\/dt><dd>20<\/dd>/);
   assert.match(overview,/<dt>Total rounds played<\/dt><dd>5<\/dd>/);
   assert.match(overview,/Card Drafting and Run Results.*Fights tracked/s);
-  assert.match(overview,/Virtues by Phase.*Encounter and Location.*Campfire Timing.*Game Time/s);
+  assert.match(overview,/Virtues by Phase.*Combats.*Path Choices.*Campfire Timing.*Game Time/s);
   assert.equal([...statsView({...options,tab:'history'}).matchAll(/class="stats-run-copy"/g)].length,3);
 });
 

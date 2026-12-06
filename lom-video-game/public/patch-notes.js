@@ -15,6 +15,14 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v495', tags:['stats','ux'], notes:[
+    'Combat Aspects shows totals and per-run averages in separate tabs.',
+    'Combats separates normal and + encounters by region and shows enemy stats for each fight.',
+    'Path Choices combines pick rates and combat results by encounter and Location. Both views show full hexes.',
+    'Campfire Timing includes runs that skipped the campfire.',
+    'Sticky section navigation centers the current section, and mobile Run Recap uses a single header row.',
+    'Stats, History, and Run Recap have a floating back-to-top arrow.'
+  ]},
   {version:'Beta v494', tags:['stats'], notes:[
     'Individual Energy cards show their activations and effects. Energy totals and rates are shown in the section summary.',
     'Virtues are sorted by times picked in Run Recap and overall Stats.'

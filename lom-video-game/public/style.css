@@ -2042,6 +2042,11 @@ html.no-motion .shared-cursor { transition:none; }
 #app:has(> .stats-screen[data-result-outcome="victory"]) { --recap-art:url("./art/victory-screen.webp"); }
 #app:has(> .stats-screen[data-result-outcome="defeat"]) { --recap-art:url("./art/defeat-screen.webp"); }
 .stats-back { justify-self:start; min-height:44px; white-space:nowrap; }
+.btn.stats-scroll-top {
+  position:fixed; z-index:90; right:max(.45rem,env(safe-area-inset-right)); bottom:max(.45rem,env(safe-area-inset-bottom));
+  display:grid; place-items:center; width:44px; height:44px; padding:0;
+  border-radius:50%; box-shadow:0 2px 8px #0009; font-size:1.35rem;
+}
 .stats-screen {
   --stats-card-height:300px; --stats-enemy-height:300px; --stats-location-height:200px; --stats-symbol-height:200px;
   --stats-card-width:calc(var(--stats-card-height) * 5 / 7); --stats-token-size:100px;
@@ -2051,6 +2056,16 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .stats-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.55rem; }
 .stats-heading h1 { margin:0; font-size:clamp(1.6rem,3vw,2.6rem); }
+.recap-top-menu { display:grid; gap:.8rem; }
+.recap-action-short { display:none; }
+@media (max-width:700px), (max-width:1024px) and (pointer:coarse) {
+  .recap-top-menu { grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.2rem; }
+  .recap-top-menu .stats-heading,.recap-top-menu .stats-heading-actions { flex-wrap:nowrap; gap:.2rem; }
+  .recap-top-menu h1 { font-size:clamp(1.05rem,4.5vw,1.5rem); white-space:nowrap; }
+  .recap-top-menu .btn { min-height:44px; padding-inline:.35rem; font-size:.75rem; white-space:nowrap; }
+  .recap-action-full { display:none; }
+  .recap-action-short { display:inline; }
+}
 .stats-filters,.stats-tabs { display:flex; flex-wrap:wrap; gap:.42rem; }
 .stats-filters label { display:grid; gap:.22rem; min-width:7.1rem; flex:1; font-size:.875rem; color:var(--muted); }
 :is(.stats-filters,.stats-gallery-sort) select {
@@ -2166,7 +2181,7 @@ html.no-motion .shared-cursor { transition:none; }
   border:1px solid var(--control-edge); border-radius:7px; background:var(--surface-dark);
 }
 .stats-gallery-item :is(h3,h4) { font-size:1.12rem; }
-.stats-gallery-opponents :is(h3,h4) { margin:0; }
+.stats-gallery-opponents :is(h3,h4,h5) { margin:0; }
 .stats-gallery-art { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
 .stats-gallery-opponents .stats-gallery-item:has(.stats-gallery-art) {
   grid-template-columns:minmax(0,min(calc(100% - 8.5rem),calc(var(--opponent-card-width) + var(--opponent-stack-space,0px)))) minmax(0,1fr);
@@ -2178,7 +2193,7 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-gallery-opponents .starter-stack-preview { display:inline-flex; position:relative; max-width:100%; padding-inline-end:var(--opponent-stack-space); }
 .stats-gallery-opponents .starter-stack-copy { width:calc(100% - var(--opponent-stack-space)); inset-inline-start:calc(var(--copy-offset) * 70px); }
 .stats-gallery-opponents .starter-stack-copy img { width:100%; height:100%; }
-.stats-gallery-opponents .stats-gallery-item:has(.stats-gallery-art) :is(h3,h4) { grid-area:name; }
+.stats-gallery-opponents .stats-gallery-item:has(.stats-gallery-art) :is(h3,h4,h5) { grid-area:name; }
 .stats-gallery-opponents .stats-gallery-item:has(.stats-gallery-art) .stats-gallery-values { grid-area:values; }
 @media (max-width:720px), (hover:none) and (pointer:coarse) {
   .stats-gallery-opponents .stats-gallery-item:has(.stats-gallery-art) {
@@ -2502,6 +2517,16 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-deck h3 { font-size:1rem; }
 .recap-fight header h3 { font-size:1.2rem; }
 .recap-fight header p { font-size:.9rem; color:var(--muted); }
+.stats-combat-region { display:grid; gap:.5rem; min-width:0; }
+.stats-combat-region + .stats-combat-region { margin-block-start:.65rem; }
+.stats-combat-row h4 { margin:0; font-size:1.2rem; }
+.stats-combat-row > .stats-thumb { justify-self:start; max-width:100%; }
+.stats-gallery-combat-enemy {
+  --stats-tile-width:19rem;
+  --stats-enemy-height:96px;
+  --opponent-card-width:6.25rem;
+}
+.stats-gallery-combat-enemy h5 { font-size:1rem; }
 .recap-hex.btn {
   position:relative; align-self:start; width:min(100%,calc(300px * 152 / 175)); aspect-ratio:152 / 175;
   padding:0; border:0; background:none; color:inherit;
@@ -2510,6 +2535,11 @@ html.no-motion .shared-cursor { transition:none; }
 @media (max-width:720px) {
   .recap-fight:has(.recap-hex) { grid-template-columns:minmax(0,1fr); }
   .recap-hex.btn { justify-self:center; }
+  .stats-combat-row .recap-hex.btn { width:min(100%,11.5rem); }
+  .stats-gallery-combat-enemy.stats-gallery-opponents .stats-gallery-item:has(.stats-gallery-art) {
+    grid-template-columns:minmax(0,5.5rem) minmax(0,1fr);
+    grid-template-areas:'art name' 'art values';
+  }
 }
 .recap-hp { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); padding:0; margin:0; list-style:none; gap:.4rem; }
 .recap-hp li { display:flex; align-items:center; gap:.5rem; padding:.35rem .45rem; border:1px solid var(--line); border-radius:7px; }
@@ -2521,7 +2551,8 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-final-deck { --stats-card-height:150px; }
 .recap-hero-tab-panel { display:grid; gap:.65rem; }
 .recap-hero-tab-panel[hidden] { display:none; }
-.recap-hero-tabs [aria-selected="true"] { border-color:var(--accent); background:var(--surface-dark); }
+:is(.recap-hero-tabs,.combat-aspect-tabs) [aria-selected="true"] { border-color:var(--accent); background:var(--surface-dark); }
+.combat-aspect-tabs .btn { min-width:6.5rem; justify-content:center; }
 .recap-reward-phase { --stats-card-height:150px; }
 .recap-reward-phase h5,.recap-reward-item h6 { margin:0 0 .3rem; font-size:.9rem; }
 .recap-reward-items { display:flex; flex-wrap:wrap; gap:.55rem; }
