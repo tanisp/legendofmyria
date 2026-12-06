@@ -168,16 +168,19 @@ test('Stats separates Combat variants, combines path metrics, and averages aspec
   second.detail.campfires=[{depth:0,encounter:'fallenstar',before:[4],after:[10]}];
   const view=statsView({runs:[first,second,{...second,id:'no-combat',campfire:false,detail:undefined}],
     filter:{sample:'all'},button:(body,action,attributes)=>`<button aria-label="${attributes?.label??''}">${body}</button>`,
-    escape:String,preview:()=>'',mapHexFaces:node=>`<span>${node.location}</span>`});
+    escape:String,preview:()=>'',mapHexFaces:(node,visible,topOnly)=>topOnly?'<span>Combat half</span>':`<span>${node.location}</span>`});
   const combats=view.split('id="recap-combats"')[1].split('id="recap-enemies"')[0];
   const [normal,plus]=combats.split('<h4>Fallen Star</h4>')[1].split('<h4>Fallen Star+</h4>');
   assert.match(combats,/<h3>Battlegrounds<\/h3>.*<h3>Crater<\/h3>/s);
   assert.match(combats,/Inspect Fallen Star map hex/);
+  assert.equal([...combats.matchAll(/<span>Combat half<\/span>/g)].length,3);
+  assert.doesNotMatch(combats,/Cosmic Stalactite/);
   assert.match(normal,/<dt>Taken<\/dt><dd>2<\/dd>.*<dt>Damage dealt<\/dt><dd>30<\/dd>/s);
   assert.match(normal,/<h5>Color From Outer Space<\/h5>.*<dt>Damage<\/dt><dd>20<\/dd>.*<dt>Damage per round<\/dt><dd>2<\/dd>.*<dt>Tokens applied<\/dt><dd>2<\/dd>/s);
   assert.match(normal,/<h5>Frozen Meteor<\/h5>.*<dt>Curses given<\/dt><dd>2<\/dd>/s);
   assert.match(plus,/<dt>Taken<\/dt><dd>1<\/dd>.*<dt>Damage dealt<\/dt><dd>50<\/dd>/s);
   const paths=view.split('id="recap-paths"')[1].split('id="recap-campfire"')[0];
+  assert.match(paths,/<span>CRL1<\/span>/);
   assert.match(paths,/<h4>Fallen Star<\/h4>.*Cosmic Stalactite.*<dt>Times picked<\/dt><dd>2<\/dd>.*<dt>Choice rate<\/dt><dd>100% <small>2\/2<\/small>.*<dt>Avg rounds<\/dt><dd>5<\/dd>/s);
   assert.doesNotMatch(view,/>Encounter and Location<\/h2>/);
   assert.match(view.split('id="recap-campfire"')[1],/Not Used.*<td>2<\/td>/s);

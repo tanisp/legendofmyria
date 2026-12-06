@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, regions, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v496';
+import { formatGameVersion } from './patch-notes.js?v=v497';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v478';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v469';
@@ -274,9 +274,9 @@ function aggregates(runs) {
     const elite=depth===1;
     return row('paths',pathKey({encounter,location})+(elite?'+':''),{encounter,location,depth:elite?1:0});
   };
-  const combatStats=({encounter,depth,location})=>{
+  const combatStats=({encounter,depth})=>{
     const elite=depth===1;
-    return row('fights',encounter+(elite?'+':''),{encounter,depth:elite?1:0,location,fights:[]});
+    return row('fights',encounter+(elite?'+':''),{encounter,depth:elite?1:0,fights:[]});
   };
   for (const run of runs) {
     for (const hero of run.party) score(row('heroes',hero.id??Object.keys(heroes).find(id=>heroes[id].name===hero.name)??hero.name),run);
@@ -1189,10 +1189,12 @@ function heroChartFights(fights) {
   }));
 }
 
-function recapHex(path,{button,mapHexFaces,preview}) {
+function recapHex(path,{button,mapHexFaces,preview},topOnly=false) {
   const name=encounterName(path.encounter,path.depth);
   if (encounters[path.encounter]&&mapHexFaces&&button) return button(
-    `<span class="map-hex-face">${mapHexFaces(path,true)}</span>`,'card-face',{css:'recap-hex',label:`Inspect ${name} map hex`});
+    `<span class="map-hex-face">${mapHexFaces(path,true,topOnly)}</span>`,'card-face',{
+      css:topOnly?'recap-hex recap-hex-top':'recap-hex',label:`Inspect ${name} map hex`
+    });
   const art=artFor('fights',path.encounter);
   return art.image?preview?.(art,'stats-thumb')??'':'';
 }
@@ -1203,9 +1205,9 @@ function statsCombatRow(entry,columns,options,extraMetrics=[],enemies='') {
   const location=locations[entry.location]?.name;
   const metrics=columns.map(column=>[column.label,column.format(column.get(entry),entry)]);
   return `<article class="recap-fight stats-combat-row">
-    ${recapHex(entry,options)}
+    ${recapHex(entry,options,Boolean(entry.fights))}
     <div class="recap-fight-details">
-      <header><h4>${escape(name)}</h4>${location?`<p>${entry.fights?'Hex shown with ':''}${escape(location)}</p>`:''}</header>
+      <header><h4>${escape(name)}</h4>${location?`<p>${escape(location)}</p>`:''}</header>
       ${recapMetrics([...metrics,...extraMetrics])}
       ${enemies}
     </div>
@@ -1237,11 +1239,6 @@ function aggregateCombats(entries,options) {
       const art=artFor('enemies',row.id);
       return {name:art.name,assets:[art],count:row.seen,values:galleryValues(row,tables.enemies,true)};
     });
-    const selectedLocations=new Map();
-    for (const {location} of fights) if (locations[location]) {
-      selectedLocations.set(location,(selectedLocations.get(location)??0)+1);
-    }
-    const location=[...selectedLocations].sort(([a,left],[b,right])=>right-left||a.localeCompare(b))[0]?.[0]??entry.location;
     const lost=(entry.decided??0)-(entry.wins??0);
     const unfinished=fights.length-(entry.decided??0);
     const {avoided,blocked}=defenseTotals(fights);
@@ -1252,7 +1249,7 @@ function aggregateCombats(entries,options) {
       ['Damage blocked',blocked],['Damage avoided',avoided],
       ['HP healed',fights.reduce((sum,fight)=>sum+total(fight.party,'healed'),0)]
     ]:[];
-    return statsCombatRow({...entry,location},tables.fights,options,metrics,
+    return statsCombatRow(entry,tables.fights,options,metrics,
       enemies.length?statsGallery(enemies,options,'combat-enemy'):'');
   });
 }

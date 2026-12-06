@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v497', tags:['stats','visual'], notes:[
+    'Combats shows the top half of each map hex.'
+  ]},
   {version:'Beta v496', tags:['stats'], notes:[
     'Individual Relics in Stats hide zero-valued stats.'
   ]},

@@ -2532,6 +2532,9 @@ html.no-motion .shared-cursor { transition:none; }
   padding:0; border:0; background:none; color:inherit;
 }
 .recap-hex.btn:hover .map-hex-face { filter:brightness(1.1); }
+.recap-hex.recap-hex-top { aspect-ratio:152 / 87.5; }
+.recap-hex-top .map-hex-face { clip-path:polygon(50% 0,99.5% 50%,99.5% 100%,.5% 100%,.5% 50%); }
+.recap-hex-top .map-zenith-encounter { height:100%; }
 @media (max-width:720px) {
   .recap-fight:has(.recap-hex) { grid-template-columns:minmax(0,1fr); }
   .recap-hex.btn { justify-self:center; }

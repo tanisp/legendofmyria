@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v491';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v496';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v497';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v491';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v496';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v497';
 import { debugPile } from './debug-rules.js?v=v491';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -2192,21 +2192,23 @@ function mapPosition() {
   return encounterName(state.node)??'Start';
 }
 
-function mapHexFaces(node, visible) {
+function mapHexFaces(node, visible, topOnly=false) {
   const encounter = encounters[node.encounter] ?? node;
   if (encounter.final) {
     const top='./art/hexes/zenith-top.png';
     const bottom='./art/hexes/zenith-bottom.png';
-    if (!visible) return `<img src="${top}" alt=""><img src="${bottom}" alt="">`;
+    if (!visible) return `<img src="${top}" alt="">${topOnly?'':`<img src="${bottom}" alt="">`}`;
     const location=locations[node.location];
     return `<span class="map-zenith-encounter">
       <img class="map-zenith-portrait" src="./art/hexes/zenith-heart.jpg" alt="">
       <strong>${escape(encounterLabel(encounter.name,node.depth))}</strong>
-    </span><img src="${location?gamePath(faceURL(location.face)):bottom}" alt="${location?escape(location.name):''}">`;
+    </span>${topOnly?'':`<img src="${location?gamePath(faceURL(location.face)):bottom}" alt="${location?escape(location.name):''}">`}`;
   }
   const back = `/assets/hex-back/${encounter.region}`;
+  const top=`<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss?'boss':'combat'}`)}" alt="${visible?escape(encounterLabel(encounter.name,node.depth)):''}">`;
+  if (topOnly) return top;
   const location = visible ? locations[node.location] : null;
-  return `<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss?'boss':'combat'}`)}" alt="${visible?escape(encounterLabel(encounter.name,node.depth)):''}">
+  return `${top}
     <img ${visible?'':'class="location-back"'} src="${gamePath(location?faceURL(location.face):`${back}/location`)}" alt="${location?escape(location.name):''}">`;
 }
 
