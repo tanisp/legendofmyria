@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v479', tags:['stats'], notes:[
+    'Run Recap restores older attack token damage credit where the recorded sources and totals agree.',
+    'Offense, Defense, and Control show efficiency per Total Energy.'
+  ]},
   {version:'Beta v478', tags:['stats','bugfix'], notes:[
     'Run Recap credits attack token damage to the card that created the token when its source is known.'
   ]},

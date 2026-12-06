@@ -5,15 +5,15 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v478';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v479';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
-import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
+import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v479';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v450';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v478';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v479';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -3346,7 +3346,7 @@ function historyRuns() {
     const device=records.get(key)?.device;
     records.set(key,!isRunDevice(run.device)&&isRunDevice(device)?{...run,device}:run);
   }
-  return [...records.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
+  return [...records.values()].map(restoreHistoricalAttackCredit).sort((a,b)=>b.finishedAt-a.finishedAt);
 }
 
 const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selectedRun);
@@ -3559,7 +3559,8 @@ async function eraseSelectedHistoryRun() {
 async function onlineReplay(run) {
   if (run.replayAvailable&&!run.replay&&!offlineDownload) {
     const query=new URLSearchParams({run:run.id,mode:run.mode,...(historyAccount?{account:historyAccount}:{})});
-    return (await onlineRequest('history?'+query)).run??run;
+    const record=(await onlineRequest('history?'+query)).run;
+    return record?restoreHistoricalAttackCredit(record):run;
   }
   return run;
 }

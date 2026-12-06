@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
-import { onlineAccountSeat, summarizeRun } from '../public/run-history.js';
+import { onlineAccountSeat, restoreHistoricalAttackCredit, summarizeRun } from '../public/run-history.js';
 import { allOnlineMode, filterRuns, heroPerformance, runDetail, statsRunForFilter, statsView } from '../public/stats-view.js';
 import { phaseTimeRows, recordConsumed, recordEnemy, recordToken, recordTokenImpact } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
@@ -1451,6 +1451,12 @@ test('Run Aspects shows inline per-round averages for the party and each hero',(
   fight.tokensApplied={poison:3};
   fight.party[0].heroTokenGains={block:2};
   fight.party[0].tokensApplied={poison:1};
+  fight.damageDealt=24;
+  fight.party[0].damageDealt=14;
+  fight.party[0].prevented={block:7};
+  fight.party[1].healed=5;
+  fight.cardsDrawnOutsideRed=24;
+  fight.party[0].control.cardsDrawnOutsideRed=14;
   fight.basicEnergyUses=[{id:'basic',seat:0,energyGenerated:4},{id:'basic',seat:1,energyGenerated:3}];
   const options={escape:String,preview:()=>''};
   const summary=seat=>runDetail(recap,options,seat).split('>Combats</h2>')[0];
@@ -1460,6 +1466,59 @@ test('Run Aspects shows inline per-round averages for the party and each hero',(
   assert.match(summary(0),/Total card plays<\/dt><dd>5 <span class="recap-rate">\(1.25 per round\)/);
   assert.match(summary(0),/Total tokens created by heroes<\/dt><dd>3 <span class="recap-rate">\(0.75 per round\)/);
   assert.match(summary(0),/Total Energy<\/dt><dd>7 <span class="recap-rate">\(1.75 per round\)/);
+  for (const [label,party,hero] of [['Damage per energy',2,2],['Defense per energy',1,1],['Control per energy',2,2]]) {
+    assert.ok(summary(null).includes(`<dt>${label}</dt><dd>${party}</dd>`),label);
+    assert.ok(summary(0).includes(`<dt>${label}</dt><dd>${hero}</dd>`),label);
+  }
+  assert.match(summary(null),/Overkill damage<\/dt><dd>[^<]*<\/dd><\/div><div><dt>Damage per energy/);
+  assert.match(summary(null),/Damage taken per round<\/dt><dd>[^<]*<\/dd><\/div><div><dt>Defense per energy/);
+  assert.match(summary(null),/Cards lost per round<\/dt><dd>[^<]*<\/dd><\/div><div><dt>Control per energy/);
+  delete fight.party[1].unusedEnergy;
+  assert.match(summary(null),/Damage per energy<\/dt><dd>—<\/dd>/);
   fight.rounds=0;
   assert.doesNotMatch(summary(null),/class="recap-rate"/);
+});
+
+test('Historical attack credit moves only reconciled bonuses and preserves the saved recap',()=>{
+  const fight={
+    cardImpactTracking:true,damageDealt:15,
+    tokenGains:{keen:4,strength:2},heroTokenImpact:{keen:{attackdealt:6},strength:{attackdealt:3}},
+    party:[{heroTokenImpact:{keen:{attackdealt:6},strength:{attackdealt:3}}}],
+    cards:[
+      {id:'RV03',seat:0,tokensCreated:{keen:4}},
+      {id:'RV05',seat:0,tokensCreated:{strength:2}},
+      {id:'strike',seat:0,damage:10,damageByType:{attack:4,attackToken:6}},
+      {id:'AD17',seat:0,damage:5,damageByType:{attack:2,attackToken:3}}
+    ]
+  };
+  const legacy=()=>({finishedAt:Date.parse('2026-12-06T00:00:00-05:00'),
+    detail:{build:'Beta v477',fights:[structuredClone(fight)]}});
+  const original=legacy();
+  const restored=restoreHistoricalAttackCredit(original);
+  assert.equal(restored.detail.fights[0].damageDealt,15);
+  assert.deepEqual(restored.detail.fights[0].cards.map(row=>row.damage),[6,3,4,2]);
+  assert.deepEqual(restored.detail.fights[0].cards.map(row=>row.damageByType.attackToken),[6,3,0,0]);
+  assert.deepEqual(original,legacy());
+  assert.equal(restoreHistoricalAttackCredit(restored),restored);
+
+  const ambiguous=legacy();
+  ambiguous.detail.fights[0].cards[0].tokensCreated.keen=3;
+  ambiguous.detail.fights[0].cards.push({id:'AD01',seat:0,tokensCreated:{keen:1}});
+  assert.equal(restoreHistoricalAttackCredit(ambiguous),ambiguous);
+  const oneAttacker=legacy();
+  oneAttacker.detail.fights[0].cards.pop();
+  oneAttacker.detail.fights[0].cards[1].tokensCreated.strength=1;
+  const strike=oneAttacker.detail.fights[0].cards[2];
+  strike.damage=15;strike.damageByType={attack:6,attackToken:9};
+  assert.deepEqual(restoreHistoricalAttackCredit(oneAttacker).detail.fights[0].cards.map(row=>row.damage),[6,undefined,9]);
+
+  const preTracking=legacy();
+  preTracking.detail.build='Beta v428';
+  assert.equal(restoreHistoricalAttackCredit(preTracking),preTracking);
+  const liveCredit=legacy();
+  liveCredit.detail.build='Beta v478';
+  assert.equal(restoreHistoricalAttackCredit(liveCredit),liveCredit);
+  const resumed=legacy();
+  resumed.finishedAt=Date.parse('2026-12-06T03:00:00-05:00');
+  assert.equal(restoreHistoricalAttackCredit(resumed),resumed);
 });

@@ -6,6 +6,70 @@ import { summarizePhaseTiming } from './run-stats.js?v=v20';
 export const runDevices={computer:'Computer',mobile:'Mobile'};
 export const isRunDevice=value=>typeof value==='string'&&Object.hasOwn(runDevices,value);
 
+// Use the v478 commit time as a cutoff so a run started on an old build
+// and finished with live attribution cannot have the same credit moved twice.
+const attackCreditCutoff=Date.parse('2026-12-06T02:56:32-05:00');
+const creditedTokens=new Map([
+  ['keen','tokenGains'],['strength','tokenGains'],['power','tokenGains'],
+  ['mark','tokensApplied'],['vulnerable','tokensApplied']
+]);
+const historicalCreditCache=new WeakMap();
+
+function restoreFightAttackCredit(fight) {
+  if (!fight.cardImpactTracking||!fight.heroTokenImpact||!fight.party?.length) return fight;
+  const rowGroups=['cards','relics','heroicUses','basicEnergyUses'];
+  const rows=rowGroups.flatMap(group=>fight[group]??[]);
+  const originals=new Map();
+  for (const [token,field] of creditedTokens) {
+    const creators=rows.filter(row=>row.tokensCreated?.[token]>0);
+    if (creators.length===1&&creators[0].tokensCreated[token]===(fight[field]?.[token]??0)) {
+      originals.set(token,creators[0]);
+    }
+  }
+  const changes=new Map();
+  const change=(row,amount)=>changes.set(row,(changes.get(row)??0)+amount);
+  for (const [seat,member] of fight.party.entries()) {
+    const donors=rows.filter(row=>row.seat===seat&&row.damageByType?.attackToken>0);
+    if (!donors.length||!member.heroTokenImpact) continue;
+    const bonuses=Object.entries(member.heroTokenImpact).flatMap(([token,impact])=>
+      impact.attackdealt>0?[[originals.get(token),impact.attackdealt]]:[]);
+    const recorded=donors.reduce((sum,row)=>sum+row.damageByType.attackToken,0);
+    if (recorded!==bonuses.reduce((sum,[,amount])=>sum+amount,0)) continue;
+    if (donors.some(row=>!(row.damage>=row.damageByType.attackToken))) continue;
+    // With one attacking card, even a partially attributable bonus has one
+    // place to come from. With several, move credit only if every part has a source.
+    const known=bonuses.filter(([source])=>source);
+    if (!known.length||donors.length>1&&known.length!==bonuses.length) continue;
+    for (const [source,amount] of known) change(source,amount);
+    if (donors.length===1) change(donors[0],-known.reduce((sum,[,amount])=>sum+amount,0));
+    else for (const row of donors) change(row,-row.damageByType.attackToken);
+  }
+  if (![...changes.values()].some(Boolean)) return fight;
+  const result={...fight};
+  for (const field of rowGroups) if (fight[field]) {
+    result[field]=fight[field].map(row=>{
+      const delta=changes.get(row);
+      if (!delta) return row;
+      return {...row,damage:(row.damage??0)+delta,
+        damageByType:{...row.damageByType,attackToken:(row.damageByType?.attackToken??0)+delta}};
+    });
+  }
+  return result;
+}
+
+export function restoreHistoricalAttackCredit(run) {
+  const detail=run.detail;
+  const build=Number(/^Beta v(\d+)$/.exec(detail?.build)?.[1]);
+  if (!(build>=429&&build<478&&run.finishedAt<attackCreditCutoff)||
+      detail.assisted||detail.attackTokenCreditsRestored||!detail.fights?.length) return run;
+  if (historicalCreditCache.has(run)) return historicalCreditCache.get(run);
+  const fights=detail.fights.map(restoreFightAttackCredit);
+  const corrected=fights.some((fight,index)=>fight!==detail.fights[index])
+    ?{...run,detail:{...detail,attackTokenCreditsRestored:true,fights}}:run;
+  historicalCreditCache.set(run,corrected);
+  return corrected;
+}
+
 export function onlineAccountSeat(run) {
   if (run.mode!=='online') return null;
   if (Number.isInteger(run.accountSeat)&&run.party[run.accountSeat]) return run.accountSeat;
