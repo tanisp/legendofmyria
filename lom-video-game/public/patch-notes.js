@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v481', tags:['stats','bugfix'], notes:[
+    'Older recaps restore more attack token damage credit when saved card sources and attack totals identify who contributed.'
+  ]},
   {version:'Beta v480', tags:['stats','bugfix'], notes:[
     'Older recaps can restore Warfiend’s Keen credit alongside Focus or Mana bonuses that belong to a specific attack.'
   ]},

@@ -1,4 +1,4 @@
-import { cards, encounterName, encounters, heroes, relics } from './content.js?v=v449';
+import { cards, encounterName, encounters, heroes, negativeTokens, relics } from './content.js?v=v449';
 import { abilitiesOnActivate, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
 import { replayForSeat } from './run-replay.js?v=v450';
 import { runId } from './seed.js';
@@ -10,33 +10,77 @@ export const isRunDevice=value=>typeof value==='string'&&Object.hasOwn(runDevice
 // Use the v478 commit time as a cutoff so a run started on an old build
 // and finished with live attribution cannot have the same credit moved twice.
 const attackCreditCutoff=Date.parse('2026-12-06T02:56:32-05:00');
-const creditedTokens=new Map([
-  ['keen','tokenGains'],['strength','tokenGains'],['power','tokenGains'],
-  ['mark','tokensApplied'],['vulnerable','tokensApplied']
-]);
+const genericAttackBonuses=new Set(['keen','strength','vulnerable']);
+const documentedAttackBonuses=new Set(['keen','strength','power','mark','vulnerable','focus','mana','stealth','blind','weak','bleed','poison']);
 const historicalCreditCache=new WeakMap();
 
 function mayScaleAttackWith(row,token) {
   const card=cards[row.id];
-  if (!card) return true;
+  if (!card||!documentedAttackBonuses.has(token)||genericAttackBonuses.has(token)) return true;
+  const usesToken=expression=>{
+    if (!Array.isArray(expression)) return false;
+    const [op,name]=expression;
+    if (['per','half-up','stat','enemy-has'].includes(op)) return name===token;
+    if (op==='enemy-negatives'||op==='enemy-negative-count') return negativeTokens.includes(token);
+    return expression.some(usesToken);
+  };
   const mentions=step=>Array.isArray(step)&&(
-    step[0]==='hit'&&(Array.isArray(step[1])&&step[1].flat(Infinity).includes(token)||step[2]?.spend?.[0]===token)||
+    step[0]==='hit'&&(usesToken(step[1])||step[2]?.spend?.[0]===token||
+      token==='mark'&&step[2]?.markEach||token==='blind'&&step[2]?.blindBonus)||
     step.some(mentions)
   );
   return [card.effects,abilitiesOnActivate[row.id],stanceTriggers[row.id],startOfTurnAbilities[row.id]].some(mentions);
+}
+
+function attackTokenSources(fight,rows,build) {
+  const sources=new Map();
+  for (const token of documentedAttackBonuses) {
+    if (build<453&&!['keen','strength','power','mark','vulnerable'].includes(token)) continue;
+    const applied=negativeTokens.includes(token);
+    // Animated Objects also puts Weak on itself. Older summaries cannot tie that
+    // stack to a hit. Likewise, separate applications to enemies from hero gains.
+    if (applied&&(fight.heroTokenGains?.[token]>0||token==='weak'&&fight.enemies?.MA01)) continue;
+    const total=(applied?fight.tokensApplied:fight.tokenGains)?.[token]??0;
+    const creators=rows.filter(row=>row.tokensCreated?.[token]>0);
+    if (creators.length===1&&creators[0].tokensCreated[token]===total) sources.set(token,creators[0]);
+  }
+  return sources;
+}
+
+function reserveUnattributedBonuses(donors,bonuses,movable,build) {
+  const groups=new Map();
+  for (const {token,amount} of bonuses) {
+    const possible=donors.filter(row=>build<453||mayScaleAttackWith(row,token));
+    const key=possible.map(row=>donors.indexOf(row)).join(',');
+    const group=groups.get(key)??{possible,amount:0};
+    group.amount+=amount;
+    groups.set(key,group);
+  }
+  while (groups.size) {
+    let resolved=false;
+    for (const [key,{possible,amount}] of groups) {
+      const candidates=possible.filter(row=>movable.get(row)>0);
+      const capacity=candidates.reduce((sum,row)=>sum+movable.get(row),0);
+      if (amount>capacity) return false;
+      if (candidates.length===1) {
+        const [row]=candidates;
+        movable.set(row,capacity-amount);
+      } else if (amount===capacity) {
+        for (const row of candidates) movable.set(row,0);
+      } else continue;
+      groups.delete(key);
+      resolved=true;
+    }
+    if (!resolved) return false;
+  }
+  return true;
 }
 
 function restoreFightAttackCredit(fight,build) {
   if (!fight.cardImpactTracking||!fight.heroTokenImpact||!fight.party?.length) return fight;
   const rowGroups=['cards','relics','heroicUses','basicEnergyUses'];
   const rows=rowGroups.flatMap(group=>fight[group]??[]);
-  const originals=new Map();
-  for (const [token,field] of creditedTokens) {
-    const creators=rows.filter(row=>row.tokensCreated?.[token]>0);
-    if (creators.length===1&&creators[0].tokensCreated[token]===(fight[field]?.[token]??0)) {
-      originals.set(token,creators[0]);
-    }
-  }
+  const originals=attackTokenSources(fight,rows,build);
   const changes=new Map();
   const change=(row,amount)=>changes.set(row,(changes.get(row)??0)+amount);
   for (const [seat,member] of fight.party.entries()) {
@@ -50,17 +94,7 @@ function restoreFightAttackCredit(fight,build) {
     const known=bonuses.filter(({source})=>source);
     if (!known.length) continue;
     const movable=new Map(donors.map(row=>[row,row.damageByType.attackToken]));
-    // A fixed-damage attack can benefit from Keen but cannot contribute to a
-    // Focus or Mana damage subtotal. Keep those bonuses on their sole possible attack.
-    const reconciled=bonuses.filter(({source})=>!source).every(({token,amount})=>{
-      const possible=donors.length===1?donors:build>=453&&['focus','mana'].includes(token)
-        ?donors.filter(row=>mayScaleAttackWith(row,token)):[];
-      const [row]=possible;
-      if (possible.length!==1||movable.get(row)<amount) return false;
-      movable.set(row,movable.get(row)-amount);
-      return true;
-    });
-    if (!reconciled) continue;
+    if (!reserveUnattributedBonuses(donors,bonuses.filter(({source})=>!source),movable,build)) continue;
     for (const {source,amount} of known) change(source,amount);
     for (const [row,amount] of movable) change(row,-amount);
   }

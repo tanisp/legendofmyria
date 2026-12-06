@@ -1547,3 +1547,31 @@ test('Historical Warfiend Keen can be separated from damage on a Focus-scaling a
   fight.cards.find(row=>row.id==='strike').id='PF18';
   assert.equal(restoreHistoricalAttackCredit(ambiguous).detail.fights[0],fight);
 });
+
+test('Historical attack bonuses restore unique sources while preserving mixed, unattributed bonuses',()=>{
+  const impact={strength:{attackdealt:4},mark:{attackdealt:2},mana:{attackdealt:3},
+    blind:{attackdealt:5},poison:{attackdealt:2}};
+  const fight={cardImpactTracking:true,damageDealt:21,heroTokenImpact:impact,party:[{heroTokenImpact:impact}],
+    tokenGains:{strength:1,mana:3},tokensApplied:{mark:1,blind:2,poison:2},cards:[
+      {id:'AD01',seat:0,tokensCreated:{strength:1}},
+      {id:'LB12',seat:0,tokensCreated:{mark:1}},
+      {id:'SS03',seat:0,tokensCreated:{mana:3}},
+      {id:'CW01',seat:0,tokensCreated:{blind:1,poison:1}},
+      {id:'LB17',seat:0,tokensCreated:{blind:1,poison:1}},
+      {id:'strike',seat:0,damage:5,damageByType:{attack:1,attackToken:4}},
+      {id:'LB11',seat:0,damage:3,damageByType:{attack:1,attackToken:2}},
+      {id:'SS20',seat:0,damage:4,damageByType:{attack:1,attackToken:3}},
+      {id:'CW15',seat:0,damage:6,damageByType:{attack:1,attackToken:5}},
+      {id:'LB19',seat:0,damage:3,damageByType:{attack:1,attackToken:2}}
+    ]};
+  const run={finishedAt:Date.parse('2026-12-06T00:00:00-05:00'),detail:{build:'Beta v471',fights:[fight]}};
+  const restored=restoreHistoricalAttackCredit(run).detail.fights[0];
+  const use=id=>restored.cards.find(card=>card.id===id);
+  assert.equal(restored.damageDealt,21);
+  assert.equal(restored.cards.reduce((sum,row)=>sum+(row.damage??0),0),21);
+  for (const [id,amount] of [['AD01',4],['LB12',2],['SS03',3],['CW15',5],['LB19',2]]) {
+    assert.equal(use(id).damageByType.attackToken,amount);
+  }
+  for (const id of ['strike','LB11','SS20']) assert.equal(use(id).damage,1);
+  for (const id of ['CW01','LB17']) assert.equal(use(id).damage,undefined);
+});
