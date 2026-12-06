@@ -2139,6 +2139,20 @@ export function cardTargetPrompt(state,hero,entry) {
   return purpose?`Choose an enemy to ${purpose}`:`Choose an enemy for ${card.name}`;
 }
 
+function forecastRepeatChoice(prompt) {
+  const repeats=new Map([
+    ['refresh',['Energy card','Energy cards']],
+    ['buff-distinct',['hero to gain Strength','heroes to gain Strength']],
+    ['evocation-pick',['Wild Evocation effect','Wild Evocation effects']]
+  ]);
+  const step=prompt?.choices[0]?.at(-1);
+  const labels=repeats.get(step?.[0]);
+  if (!labels||!Number.isInteger(step[1])) return;
+  const available=prompt.choices.filter(([, ...steps])=>steps.at(-1)?.[0]===step[0]).length;
+  const count=Math.min(step[1]+1,available);
+  return `Choose ${step[0]==='evocation-pick'?'up to ':''}${count} ${labels[count===1?0:1]}${step[0]==='refresh'?' to refresh':''}`;
+}
+
 export function matchEffectChoice(prompt,{signature,command}) {
   if (!prompt) return null;
   if (effectChoiceSignature(prompt)===signature) return command;
@@ -2376,7 +2390,9 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const signature=effectChoiceSignature(prompt);
   const preselectable=signature&&!pendingPushSteps(prompt).length&&outcomes.every(outcome=>!outcome.forecast.followUp&&
     effectChoiceSignature(outcome.simulated.combat?.prompt)===signature)?signature:null;
-  const followUp=maxX?`Spend 0–${maxX} Energy`:forecast.followUp??enemyPromptLabel(simulated);
+  const exactX=command.x!==undefined&&cards[entry?.id]?.cost==='X';
+  const followUp=maxX?`Spend 0–${maxX} Energy`:forecast.followUp??
+    (exactX?forecastRepeatChoice(prompt):undefined)??enemyPromptLabel(simulated);
   const options=!maxX&&!forecast.followUp&&prompt?.choices.length<=3&&
     prompt.choices.every(([,step,...rest])=>!rest.length&&['gain','heal','add-energy','draw'].includes(step?.[0]))
     ?prompt.choices.map(([label])=>label):undefined;

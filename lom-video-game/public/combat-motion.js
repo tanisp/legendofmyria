@@ -853,7 +853,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       [{filter:'none'},{filter:'brightness(1.05) drop-shadow(0 0 3px #efaa30)',offset:.3},
         {filter:tint,offset:.58},{filter:'none'}]:
       [{filter:'none'},{filter:tint,offset:.24},{filter:tint,offset:.60},{filter:'none'}],timing):null;
-    const shapes={power:11,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:2,curse:5,ward:2,mark:1};
+    const shapes={power:11,focus:7,mana:5,heal:6,block:1,poison:8,bleed:5,vulnerable:2,blind:2,keen:2,curse:9,ward:2,mark:1};
     if (!shapes[name]) return aura;
     const effect=document.createElement('span');
     effect.className=`motion-token-effect motion-token-${name}`;

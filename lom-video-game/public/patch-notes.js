@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v475', tags:['ux','bugfix'], notes:[
+    'The X-cost payment preview updates as you change the Energy amount, including damage, tokens, and how many effects you can choose.',
+    'Hovering over a Location leaves its current HP on the board and removes the duplicate badge from the enlarged card.',
+    'Neverending Hallway labels its Move button with Spend.',
+    'Curse animations use more tendrils with varied shapes and angles.'
+  ]},
   {version:'Beta v474', tags:['ux','accessibility'], notes:[
     'Settings checkboxes start unchecked, with updated labels and descriptions for animation speed, card order, and spent card hover.'
   ]},

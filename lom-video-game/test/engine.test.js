@@ -698,6 +698,26 @@ test('X forecasts compare every payment and leave an exact chosen payment unchan
   }
 });
 
+test('exact X forecasts describe the choices each payment can make',()=>{
+  const state=encounterFixture('thetwins','BGL2',duo);
+  const actor=state.combat.heroes[0];
+  actor.floating=6;
+  actor.energy.forEach(source=>{source.ready=false;});
+  for (const [id,rank,one,two] of [
+    ['AD09',0,'Choose 1 Energy card to refresh','Choose 2 Energy cards to refresh'],
+    ['LB09',0,'Choose 1 hero to gain Strength','Choose 2 heroes to gain Strength'],
+    ['SS14',2,'Choose up to 1 Wild Evocation effect','Choose up to 2 Wild Evocation effects']
+  ]) {
+    state.party[0].rank=rank;
+    const entry={id,key:state.nextKey++};
+    actor.hand=[entry];
+    const [target]=combatTargets(state,0,describeCard(entry),id);
+    const preview=x=>forecastCard(state,{type:'play',hero:0,key:entry.key,target,x}).followUp;
+    assert.equal(preview(1),one);
+    assert.equal(preview(2),two);
+  }
+});
+
 test('Quick Slash cues Energy first, then the completed attack, then its draw',()=>{
   const initial=encounterFixture('thetwins','BGL2');
   initial.party[0].rank=0;

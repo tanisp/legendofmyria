@@ -620,7 +620,7 @@ dialog::backdrop { background:#080a10b3; }
 .spotlight-upgrades .art-button[aria-current=true] { outline:2px solid var(--accent-light); outline-offset:2px; }
 #card-preview:not([data-inspection-ready]) .spotlight-upgrades { visibility:hidden; }
 .spotlight-source-hidden { visibility:hidden; }
-:is(#card-preview,.hover-location) > .health {
+#card-preview > .health {
   position:absolute; bottom:0; left:100%; min-width:max-content;
 }
 #card-preview:not([data-inspection-ready]) :is(.hover-card-help,.spotlight-help-overflow,.hover-card-note,.hover-card-upgrade,.spotlight-arrow) { visibility:hidden; }
@@ -887,12 +887,13 @@ dialog::backdrop { background:#080a10b3; }
 }
 .board-location > .hallway-spend {
   position:absolute; left:calc(100% + .25rem); top:56%; translate:0 -50%; z-index:3;
-  width:clamp(24px,3cqw,45px); height:auto; min-height:0; aspect-ratio:1; padding:.13rem;
+  display:flex; align-items:center; gap:.2rem; width:max-content; height:auto; min-height:0; padding:.13rem .25rem;
+  font-size:clamp(.65rem,1.35cqw,.875rem); white-space:nowrap;
 }
 .board-location[data-push-slot="4"] > .hallway-spend {
   left:auto; right:calc(100% + .25rem); top:17%;
 }
-.board-location > .hallway-spend img { width:100%; height:auto; aspect-ratio:1; object-fit:contain; }
+.board-location > .hallway-spend img { width:1.35em; height:auto; aspect-ratio:1; object-fit:contain; }
 .board-location .health i { background:#646b74; }
 .board-location .health span { color:#fff; }
 .intention-pile { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 1px 3px #000b); }
@@ -3010,20 +3011,30 @@ img.motion-trigger-source { visibility:hidden; }
   filter:brightness(1.18) saturate(1.3);
 }
 .motion-token-curse > i:not(:first-child) {
-  top:9%; bottom:7%; width:60%; left:-5%;
-  border-radius:78% 18% 48% 29%;
-  border-inline-start:clamp(2px,.34vw,4px) solid #dec0ff;
+  top:var(--tendril-top); height:var(--tendril-height); width:var(--tendril-width); left:var(--tendril-inset);
+  border-radius:82% 12% 44% 24%;
+  border-inline-start:var(--tendril-stroke,clamp(2px,.34vw,4px)) solid #dec0ff;
   border-block-start:clamp(1px,.2vw,3px) solid #b777ef;
-  rotate:-28deg;
+  rotate:var(--tendril-angle);
+  opacity:0;
   filter:drop-shadow(0 0 4px #b764fd) drop-shadow(0 0 9px #6a209f);
 }
 .motion-token-curse > i:nth-child(odd):not(:first-child) {
-  left:auto; right:-5%; border-radius:18% 78% 29% 48%;
-  border-inline-start:0; border-inline-end:clamp(2px,.34vw,4px) solid #dec0ff; rotate:28deg;
+  left:auto; right:var(--tendril-inset); border-radius:12% 82% 24% 44%;
+  border-inline-start:0; border-inline-end:var(--tendril-stroke,clamp(2px,.34vw,4px)) solid #dec0ff;
 }
-.motion-token-curse > i:nth-child(n+4) {
-  top:29%; bottom:13%; width:44%; border-block-start-color:#fff0ff;
+.motion-token-curse > i:nth-child(n+5) {
+  border-block-start-color:#fff0ff;
+  --tendril-stroke:clamp(1px,.22vw,2px);
 }
+.motion-token-curse > i:nth-child(2) { --tendril-top:1%; --tendril-height:85%; --tendril-width:50%; --tendril-inset:-10%; --tendril-angle:-44deg; }
+.motion-token-curse > i:nth-child(3) { --tendril-top:15%; --tendril-height:73%; --tendril-width:55%; --tendril-inset:-8%; --tendril-angle:19deg; }
+.motion-token-curse > i:nth-child(4) { --tendril-top:29%; --tendril-height:70%; --tendril-width:44%; --tendril-inset:0%; --tendril-angle:-8deg; }
+.motion-token-curse > i:nth-child(5) { --tendril-top:-9%; --tendril-height:68%; --tendril-width:37%; --tendril-inset:7%; --tendril-angle:51deg; }
+.motion-token-curse > i:nth-child(6) { --tendril-top:57%; --tendril-height:49%; --tendril-width:40%; --tendril-inset:-7%; --tendril-angle:-57deg; }
+.motion-token-curse > i:nth-child(7) { --tendril-top:48%; --tendril-height:58%; --tendril-width:46%; --tendril-inset:-14%; --tendril-angle:63deg; }
+.motion-token-curse > i:nth-child(8) { --tendril-top:18%; --tendril-height:48%; --tendril-width:30%; --tendril-inset:22%; --tendril-angle:-24deg; }
+.motion-token-curse > i:nth-child(9) { --tendril-top:39%; --tendril-height:43%; --tendril-width:28%; --tendril-inset:23%; --tendril-angle:-14deg; }
 .motion-hp-poison { border-color:#76df8a; color:#ecfff0; background:#164c26; box-shadow:0 0 13px #55d66e85; text-shadow:0 2px 1px #103a1a; }
 .motion-hp-bleed { border-color:#bb435b; color:#ffe9ed; background:#370914; box-shadow:0 0 13px #a1263e80; text-shadow:0 2px 1px #22050b; }
 .motion-steel-glint {

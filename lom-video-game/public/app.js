@@ -1,11 +1,11 @@
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v464';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v464';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v464';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v475';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v475';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v475';
 import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v474';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v475';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v474';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v475';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v472';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v473';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v475';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -2842,17 +2842,28 @@ function battlefieldChoice(question,source,canCancel,action='') {
   </section>`;
 }
 
+function xPaymentForecast({type,hero,key,target},x) {
+  let forecast;
+  try { forecast=forecastCard(combatPlanningState(),{type,hero,key,target,x}); }
+  catch { return ''; }
+  const summary=forecast.changes.flatMap(change=>{
+    const effects=[change.damage===undefined?'':`${damageRange(change)} damage`,
+      change.healing?`+${change.healing} HP`:'',
+      change.energy?`Gain ${change.energy} Energy`:'',
+      change.push?`Push up to ${change.push} ${change.push===1?'rank':'ranks'}`:'',
+      ...change.tokens.filter(token=>token.amount>0).map(token=>forecastToken(token))].filter(Boolean);
+    return effects.length?[`<span><b>${escape(change.name)}</b> · ${effects.join(' · ')}</span>`]:[];
+  });
+  if (forecast.followUp) summary.push(`<span>${escape(forecast.followUp)}</span>`);
+  return summary.join('')||'No immediate effect.';
+}
+
 function xPaymentMarkup(play,actor,entry) {
   const max=maximumX(actor);
   const amount=Math.min(max,play.amount);
-  const summary=play.forecast?.changes.flatMap(change=>{
-    const effects=[change.damage===undefined?'':`${damageRange(change)} damage`,
-      ...change.tokens.filter(token=>token.amount>0).map(token=>forecastToken(token))].filter(Boolean);
-    return effects.length?[`<span><b>${escape(change.name)}</b> · ${effects.join(' · ')}</span>`]:[];
-  })??[];
   return `<form data-x-payment class="combat-choice x-payment" aria-label="Choose Energy to spend">
     <h3><span class="choice-source">${escape(describeCard(entry).name)}</span>Choose Energy to spend</h3>
-    ${summary.length?`<div class="x-payment-forecast" aria-label="Effect range">${summary.join('')}</div>`:''}
+    <div class="x-payment-forecast" role="status" aria-label="Effect preview">${xPaymentForecast(play,amount)}</div>
     <div class="x-payment-options">
       <div class="x-payment-stepper" role="group" aria-label="Energy to spend">
         ${button('←','adjust-x-payment',{value:-1,label:'Spend one less Energy',disabled:amount===0})}
@@ -3034,7 +3045,7 @@ function battlefield() {
   const cardPlayBlocked=combatCardPlayBlocked();
   const readyToEnd=isReady();
   const hallwaySpend=!readOnly&&state.node.location==='MAL2'&&battle.location.hp>0&&actor.tokens.move
-    ?button(artImage(tokenArt('move')),'hallway',{css:'hallway-spend',disabled:actionsBlocked||readyToEnd,
+    ?button(`<span>Spend</span>${artImage(tokenArt('move'))}`,'hallway',{css:'hallway-spend',disabled:actionsBlocked||readyToEnd,
       label:'Spend 1 Move to deal 3 damage to the Neverending Hallway',nativeTitle:'Spend 1 Move to remove 3 HP'})
     :'';
   const batchDisabled=actionsBlocked||readyToEnd||!actor.energy.some(canBatchActivate);
@@ -4876,10 +4887,7 @@ function playPreparedCard(card,target,keyboard=false) {
   const actor=state.combat.heroes[card.hero];
   const command={type:'play',hero:card.hero,key:card.key,target,...(card.xCost?{x:0}:{})};
   if (card.xCost&&maximumX(actor)>0) {
-    let forecast;
-    try { forecast=forecastCard(combatPlanningState(),{...command,x:undefined}); }
-    catch { forecast=null; }
-    pendingXPlay={...command,amount:actor.floating,forecast};
+    pendingXPlay={...command,amount:actor.floating};
     selectedCard=null;
     render();
     if (keyboard) root.querySelector('[data-x-payment] [data-proceed]')?.focus({preventScroll:true});
@@ -6019,11 +6027,6 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
     if (hoverCard===card) hoverCard=placeholder;
     artwork.append(card);
     if (heroTray) appendTrayOverlays(artwork,control);
-    const health=location&&control.closest('.board-location')?.querySelector('.health')?.cloneNode(true);
-    if (health) {
-      health.classList.add('tray-preview-overlay');
-      artwork.append(health);
-    }
     if (location) appendLocationIntention(artwork,control.closest('.board-location'));
   }
   const cost=control?.querySelector('.discounted-cost');
@@ -7814,6 +7817,8 @@ root.addEventListener('click', event => {
       const amount=Math.max(0,Math.min(max,Math.min(max,pendingXPlay.amount)+Number(val)));
       pendingXPlay.amount=amount;
       control.form.querySelector('output').value=`${amount} Energy`;
+      control.form.querySelector('.x-payment-forecast').innerHTML=xPaymentForecast(pendingXPlay,amount);
+      positionCombatChoice(control.form);
       const [less,more]=control.form.querySelectorAll('[data-act="adjust-x-payment"]');
       less.disabled=amount===0;
       more.disabled=amount===max;
