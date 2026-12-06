@@ -993,8 +993,8 @@ test('card usage excludes RED draws and cleanup while keeping plays scoped by he
     assert.ok(!titles.includes('Exhausts'));
     assert.doesNotMatch(markup,/<dt>Unplayed<\/dt>/);
     assert.match(markup,/<dt>Cards drawn<\/dt><dd>0<\/dd>/);
-    const gallery=markup.split('stats-gallery-card-usage')[1].split('</section>')[0];
-    assert.doesNotMatch(gallery,/<dd>0<\/dd>/);
+    const usage=markup.split('id="recap-cards"')[1].split('id="recap-card-types"')[0];
+    assert.doesNotMatch(usage.split('stats-gallery-card-usage')[1]??'',/<dd>0<\/dd>/);
     assert.equal([...markup.matchAll(/<h3>Control<\/h3>/g)].length,1);
   }
   delete summary.detail.fights[0].abilityUsageTracking;
@@ -1135,7 +1135,10 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
     assert.doesNotMatch(section,/Total Energy generated|Energy from Energy cards|Energy from Ability Cards|Put in play/);
     assert.match(section,/<h3>Basic Energy<\/h3>/);
     assert.match(section,/<h3>Reaver Heroic Energy<\/h3>/);
-    assert.match(section,/<dt>Energy generated<\/dt><dd>1<\/dd>/);
+    const gallery=section.split('stats-gallery-card-usage')[1];
+    assert.doesNotMatch(gallery,/<dt>(Played|Energy generated|Energy per round|Energy per combat)<\/dt>/);
+    assert.match(gallery,/<dt>Times activated<\/dt><dd>1<\/dd>/);
+    assert.match(gallery,/<dt>Tokens created<\/dt><dd>1<\/dd>/);
     assert.doesNotMatch(section,/<dt>Cards drawn<\/dt>/);
   }
   assert.doesNotMatch(energySection(1),/Reaver Heroic Energy/);
@@ -1445,6 +1448,15 @@ test('Rewards shows drafted pairs and each change by hero, and overall Virtue st
   assert.match(phaseCells('Map before Combat 2'),/<td data-virtue="Discover">1 \/ <strong>0<\/strong><\/td>/);
   assert.match(phaseCells('Map before Combat 2'),/<td data-virtue="Refine">1 \/ <strong>1<\/strong><\/td>/);
   assert.doesNotMatch(view,/Virtues by phase/);
+
+  recap.detail.drafts[0].pairs[0].push({id:'TC09',seat:1,virtue:'Alter'},
+    {id:'TC10',seat:null,virtue:'Add'},{id:'TC11',seat:null,virtue:'Add'});
+  const recapVirtues=runDetail(recap,options,0).split('id="recap-virtues"')[1].split('</section>')[0];
+  assert.match(recapVirtues,/<h3>Alter<\/h3>.*<dt>Times picked<\/dt><dd>1<\/dd>.*<h3>Add<\/h3>/s);
+  const overallVirtues=statsView({runs:[recap],tab:'stats',filter:{sample:'all',abandoned:'include'},
+    ...options}).split('id="recap-virtues"')[1].split('</section>')[0];
+  assert.match(overallVirtues,/<option value="picked" selected>Picked<\/option>/);
+  assert.match(overallVirtues,/<h4>Alter<\/h4>.*<dt>Picked<\/dt><dd>2<\/dd>.*<h4>Add<\/h4>/s);
 });
 
 test('card availability is recorded per combat and round without recap rows',()=>{

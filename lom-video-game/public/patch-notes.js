@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v494', tags:['stats'], notes:[
+    'Individual Energy cards show their activations and effects. Energy totals and rates are shown in the section summary.',
+    'Virtues are sorted by times picked in Run Recap and overall Stats.'
+  ]},
   {version:'Beta v493', tags:['stats'], notes:[
     'Run Recap puts Highlights above Run Aspects, and overall Stats adds Top Healing Card.',
     'Relic effects such as Nature’s Blessing receive credit for their healing and tokens when they trigger during RED.'

@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v493';
+import { formatGameVersion } from './patch-notes.js?v=v494';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v478';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v469';
@@ -455,7 +455,8 @@ function table(type,entries,options,columns=tables[type]) {
   const rows=[...entries.values()].map(row=>({...row,art:row.art??artFor(type,row.id)}));
   const opponent=type==='enemies'||type==='locations';
   const customSort=!opponent&&type===sortKind;
-  const order=columns.find(column=>customSort&&column.key===sort)??columns[0];
+  const sortKey=customSort?sort:type==='virtues'?'picked':null;
+  const order=columns.find(column=>column.key===sortKey)??columns[0];
   rows.sort((a,b)=>{
     const left=order.get(a),right=order.get(b);
     if (left===null||right===null) return Number(left===null)-Number(right===null);
@@ -783,10 +784,7 @@ function energyBudget(fights,seat) {
 }
 
 function runEnergyUsage(fights,options,seat=null) {
-  const energyRows=fight=>fightEnergyRows(fight,seat);
-  const uses=fights.flatMap(energyRows);
-  const covered=fights.filter(fight=>fight.energyTracking);
-  const rounds=total(covered,'rounds');
+  const uses=fights.flatMap(fight=>fightEnergyRows(fight,seat));
   const {spending,unused,spentTotal,unusedTotal,available}=energyBudget(fights,seat);
   const totals=recapMetrics([
     ['Total Energy',available],
@@ -797,28 +795,21 @@ function runEnergyUsage(fights,options,seat=null) {
     ['Unused Energy per round',perRound(unusedTotal,total(unused,'rounds')),2],
     ['Unused Energy per combat',perRound(unusedTotal,unused.length),2]
   ]);
-  const groups=new Map(), coveredGroups=new Map();
+  const groups=new Map();
   for (const use of uses) {
     if (!groups.has(use.id)) groups.set(use.id,[]);
     groups.get(use.id).push(use);
-  }
-  for (const use of covered.flatMap(energyRows)) {
-    coveredGroups.set(use.id,(coveredGroups.get(use.id)??0)+(use.energyGenerated??0));
   }
   const items=[];
   for (const [id,rows] of groups) {
     if (id!=='basic'&&!heroes[id]&&!relics[id]) continue;
     const art=energyArt(id);
-    const generated=total(rows,'energyGenerated'), trackedGenerated=coveredGroups.get(id)??0;
     const values=nonzeroCardStats([
-      ['Energy generated',generated],
-      ['Energy per round',perRound(trackedGenerated,rounds),2],
-      ['Energy per combat',perRound(trackedGenerated,covered.length),2],
-      ['Played',total(rows,'dealt')],['Times refreshed',total(rows,'refreshed')],
+      ['Times refreshed',total(rows,'refreshed')],
       ['Effects triggered',total(rows,'triggered')],['Times lost',total(rows,'lost')],
       ['Times downgraded',total(rows,'downgraded')],...cardEffectValues(rows)
     ]);
-    if (values.length) items.push({name:art.name,assets:[art],values,generated});
+    if (values.length) items.push({name:art.name,assets:[art],values,generated:total(rows,'energyGenerated')});
   }
   items.sort((a,b)=>b.generated-a.generated||a.name.localeCompare(b.name));
   return totals+(items.length?statsGallery(items,options,'card-usage'):'<p>No Energy card stats recorded.</p>');
@@ -1149,7 +1140,8 @@ function virtueTotals({drafts,fights,mapVirtuesSeen},options,seat=null) {
       if (draft.status==='claimed'&&Number.isInteger(pair.seat)&&(seat===null||pair.seat===seat)) increment(picked,pair.virtue);
     }
   }
-  return statsGallery(Object.keys(virtueFace).map(name=>({
+  const names=Object.keys(virtueFace).sort((a,b)=>(picked.get(b)??0)-(picked.get(a)??0));
+  return statsGallery(names.map(name=>({
     name,assets:[artFor('virtues',name)],values:[
       ['Times seen',number(seen.get(name)??0)],['Times picked',number(picked.get(name)??0)]
     ]
