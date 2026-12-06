@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v438';
+import { formatGameVersion } from './patch-notes.js?v=v439';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -1308,13 +1308,13 @@ function recapSections(run,options,seat=null) {
     ['Actions',actionTotals(fights,options,seat),'actions'],
     ['Virtues',virtueTotals(run.detail,options,seat),'virtues'],
     ['Enemies',table('enemies',opponents.enemies,options,enemyColumns),'enemies'],
-    ...(exhausted?[['What exhausted the heroes',exhaustion,'exhaustions']]:[]),
+    ...(exhausted?[['Exhausts',exhaustion,'exhaustions']]:[]),
     ['Locations',table('locations',opponents.locations,options,locationColumns),'locations'],
     ['Rewards',rewardsRecap(run,options,seat),'rewards'],
     ['Map Path',recapMapPath(run.detail,options),'map-path'],
     ['Final decks',finalDecks(run.party,options,seat),'decks'],
     ['Campfire',campfireRecap(run,options,seat),'campfire'],
-    ['Game time',phaseTimingTable([run]),'time']
+    ['Game Time',phaseTimingTable([run]),'time']
   ];
 }
 

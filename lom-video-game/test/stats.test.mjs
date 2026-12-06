@@ -577,7 +577,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   assert.match(recap,/Damage dealt/);
   assert.match(recap,/Applied to enemies/);
   assert.match(recap,/<h2[^>]*>Virtues<\/h2>/);
-  assert.ok(recap.indexOf('>Game time</h2>')>recap.indexOf('>Campfire</h2>'));
+  assert.ok(recap.indexOf('>Game Time</h2>')>recap.indexOf('>Campfire</h2>'));
   assert.doesNotMatch(recap,/recap-hero-charts/);
 });
 
@@ -825,7 +825,7 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
     const titles=[...markup.matchAll(/<h2(?: [^>]*)?>([^<]+)<\/h2>/g)].map(([,title])=>title);
     const cardsIndex=titles.indexOf('Ability Cards');
     assert.deepEqual(titles.slice(cardsIndex,cardsIndex+8),['Ability Cards','Card Types','Energy','Tokens','Actions','Virtues','Enemies','Locations']);
-    assert.ok(!titles.includes('What exhausted the heroes'));
+    assert.ok(!titles.includes('Exhausts'));
     assert.match(markup,/<dt>Unplayed<\/dt><dd>[1-9]/);
     assert.match(markup,/<dt>Cards drawn<\/dt><dd>0<\/dd>/);
     const gallery=markup.split('stats-gallery-card-usage')[1].split('</section>')[0];

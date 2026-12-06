@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v439', tags:['stats','ux'], notes:[
+    'Run Recap uses the section titles Exhausts and Game Time.'
+  ]},
   {version:'Beta v438', tags:['stats','visual'], notes:[
     'The Control chart shows Move spent in gray and Energy refreshed or played in yellow.',
     'The Tactical Card Types tile uses the left end of the Tactical banner.',
