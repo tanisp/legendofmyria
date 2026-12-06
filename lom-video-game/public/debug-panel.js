@@ -1,6 +1,6 @@
 import { encounters, enemies, heroes, locations, ranks, ranges, regions } from './content.js?v=v449';
 import { abilityArt, energyArt } from './visual-events.js?v=v449';
-import { debugCatalog, debugPile, debugTokens, debugZones } from './debug-rules.js?v=v449';
+import { debugCatalog, debugPile, debugTokens, debugZones } from './debug-rules.js?v=v491';
 
 const option = (value,label,selected,escape) =>
   `<option value="${escape(value)}"${String(value)===String(selected)?' selected':''}>${escape(label)}</option>`;
@@ -108,26 +108,35 @@ function jumpControl(state, escape) {
 }
 
 function runProgress(state, nextNodes, escape, canGoBack) {
+  const onMap=state.phase==='map';
+  const active=['rewards','formation','map','combat'].includes(state.phase);
+  const destinations=nextNodes.map(node=>option(node.id,encounters[node.encounter].name,null,escape)).join('');
   let actions = '';
   if (state.phase==='rewards') {
-    actions = `<div class="debug-row-actions">${form('reroll-rewards',submit('Reroll Rewards',null,state.reward.locked))}
-      ${form('next-phase',submit('Next phase · Open map'))}</div><p class="sub">Reroll before claiming. Next phase skips unfinished Rewards.</p>`;
-  } else if (state.phase==='formation') {
-    actions = form('next-phase',submit('Next phase · Open map'));
-  } else if (state.phase==='map') {
-    const destinations = nextNodes.map(node=>option(node.id,encounters[node.encounter].name,null,escape)).join('');
-    actions = form('next-phase',`<label>Encounter<select name="node" required>${destinations}</select></label>
-      ${submit('Next phase · Enter combat',null,!nextNodes.length)}`);
+    actions = form('reroll-rewards',submit('Reroll Rewards',null,state.reward.locked));
   } else if (state.phase==='combat') {
     actions = `<div class="debug-row-actions">
       ${form('win',submit('Win combat'))}
-      ${form('next-phase',submit('Next phase'))}
       ${form('kill-all',submit('Kill all enemies',null,!state.combat.enemies.some(foe=>foe.hp!==0)))}
       ${form('lose',submit('Lose combat'))}
-    </div><p class="sub">Win combat and Next phase skip remaining enemy effects. Kill applies defeat effects.</p>`;
+    </div><p class="sub">Win combat and Next Phase skip remaining enemy effects. Kill applies defeat effects.</p>`;
   }
   return `<section class="debug-block debug-progress"><h3>Run progress</h3>
-    ${form('previous-phase',submit('Previous Phase',null,!canGoBack))}${jumpControl(state,escape)}${actions}</section>`;
+    ${onMap?`<label class="debug-selector">Next encounter <select name="node" form="debug-next-phase" required>${destinations}</select></label>`:''}
+    <div class="debug-row-actions">
+      ${form('previous-phase',submit('Previous Phase',null,!canGoBack))}
+      <form id="debug-next-phase" class="debug-form" data-debug-command="next-phase">
+        ${submit('Next Phase',null,!active||onMap&&!nextNodes.length)}
+      </form>
+    </div>
+    <div class="debug-row-actions">
+      ${form('lose-run',submit('Lose Run',null,!active))}
+      ${form('win-run',submit('Win Run',null,!active))}
+    </div>
+    ${state.party.length<=2&&active?form('toggle-intention-deck',`<button class="btn quiet" type="submit"
+      aria-pressed="${Boolean(state.shortIntentionDeck)}">Use 6 Intentions</button>
+      <span class="sub">Deck size ${state.shortIntentionDeck?6:9}</span>`):''}
+    ${jumpControl(state,escape)}${actions}</section>`;
 }
 
 export function debugPanel(state,view,escape,button,error,nextNodes,canGoBack) {

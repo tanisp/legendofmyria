@@ -78,12 +78,57 @@ test('Hone gains the top Relic with or without a Basic Energy to replace', () =>
   }
 });
 
-test('the Intention deck has three of each rank from three through six heroes',()=>{
+test('the Intention deck defaults to nine and Debug can shorten it for solo and duo',()=>{
   for (const count of [1,2,3,4,5,6]) {
-    const copies=count<3?2:3;
-    const deck=buildIntentionDeck(count);
-    assert.equal(deck.length,copies*3);
-    assert.deepEqual([0,1,2].map(rank=>deck.filter(card=>card===rank).length),[copies,copies,copies]);
+    for (const short of [false,true]) {
+      const copies=count<3&&short?2:3;
+      const deck=buildIntentionDeck(count,short);
+      assert.equal(deck.length,copies*3);
+      assert.deepEqual([0,1,2].map(rank=>deck.filter(card=>card===rank).length),[copies,copies,copies]);
+    }
+  }
+});
+
+const debugRun = (state,action,options={}) => dispatch(state,{type:'debug',hero:0,action},{allowDebug:true,...options});
+
+test('solo and duo can change the Intention deck mid-combat without redealing',()=>{
+  const assigned = run => [...run.combat.enemies,run.combat.location].flatMap(actor=>actor.intentions??[]);
+  const deck = run => [...assigned(run),...run.combat.intentionDeck].sort();
+  for (const setup of [solo,duo]) {
+    const combat=dispatch(createRun(setup,132),
+      {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+    assert.deepEqual(deck(combat),buildIntentionDeck(setup.length));
+    const short=debugRun(combat,'toggle-intention-deck');
+    assert.deepEqual(deck(short),buildIntentionDeck(setup.length,true));
+    assert.deepEqual(assigned(short),assigned(combat));
+    assert.equal(short.random,combat.random);
+    const legacy=structuredClone(short);
+    delete legacy.shortIntentionDeck;
+    delete legacy.combat.intentionDeckSize;
+    restoreBattleState(legacy);
+    assert.deepEqual(deck(legacy),buildIntentionDeck(setup.length));
+    assert.deepEqual(assigned(legacy),assigned(combat));
+    const full=debugRun(short,'toggle-intention-deck');
+    assert.deepEqual(deck(full),buildIntentionDeck(setup.length));
+    assert.deepEqual(assigned(full),assigned(combat));
+    assert.throws(()=>debugRun(combat,'toggle-intention-deck',{allowDebug:false}),/developer access/);
+  }
+});
+
+test('Debug can end the entire run from Rewards, Map or Combat',()=>{
+  const opening=createRun(solo,132);
+  const map=debugRun(opening,'next-phase');
+  const combat=debugRun(map,'next-phase');
+  for (const phase of [opening,map,combat]) {
+    for (const [action,outcome] of [['win-run','victory'],['lose-run','defeat']]) {
+      assert.throws(()=>debugRun(phase,action,{allowDebug:false}),/developer access/);
+      const result=debugRun(phase,action);
+      assert.equal(result.phase,outcome);
+      assert.equal(result.debugOutcome,true);
+      assert.equal(result.stats.detail.assisted,true);
+      assert.equal(result.combat,null);
+      assert.equal(result.reward,null);
+    }
   }
 });
 

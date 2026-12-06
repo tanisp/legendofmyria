@@ -1,4 +1,4 @@
-import { dispatchDebug } from './debug-rules.js?v=v449';
+import { dispatchDebug } from './debug-rules.js?v=v491';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
@@ -49,7 +49,9 @@ export function restoreBattleState(state) {
   const prompt=battle?.prompt;
   const oldMarkChoice=prompt?.choices?.find(([name,,next])=>name==='mark'&&next?.[0]==='crystal-pick');
   if (oldMarkChoice) prompt.choices=prompt.choices.filter(choice=>choice!==oldMarkChoice);
-  if (state?.phase!=='combat'||state.node?.depth!==1||!battle||battle.eliteFacesReady) return;
+  if (state?.phase!=='combat'||!battle) return;
+  syncIntentionDeck(state);
+  if (state.node?.depth!==1||battle.eliteFacesReady) return;
   const original=encounters[state.node.encounter].foes;
   const lineup=startingEnemies(state.node);
   const upgrades=new Map(original.map((kind,index)=>[kind,lineup[index]]).filter(([kind,face])=>kind!==face));
@@ -821,7 +823,7 @@ function finishIfNeeded(state) {
   return completeCombat(state,true);
 }
 
-function completeCombat(state, won, defeatReason) {
+function completeCombat(state, won, defeatReason, endRun=false) {
   const encounter=encounters[state.node.encounter];
   closeFightStats(state,won?'won':'lost');
   if(won) for(const [index,hero] of state.party.entries()) {
@@ -842,15 +844,31 @@ function completeCombat(state, won, defeatReason) {
   }
   recoverExhaustedHeroes(state);
   if (!state.history.includes(state.node.id)) state.history.push(state.node.id);
-  if (encounter.final) {
+  if (encounter.final || endRun) {
     state.phase='victory';
     note(state,'Victory');
-    visual(state,`Defeated ${encounterName(state.node)}`,encounter.foes.map(enemyArt),'outcome');
+    visual(state,endRun?'Run won through Debug':`Defeated ${encounterName(state.node)}`,encounter.foes.map(enemyArt),'outcome');
   } else {
     note(state,`Defeated ${encounterName(state.node)}.`);
     openRewards(state,encounter.bonus);
   }
   return true;
+}
+
+function finishDebugRun(state, won) {
+  require(['rewards','formation','map','combat'].includes(state.phase),'The run has ended.');
+  const reason='Run ended through Debug';
+  state.debugOutcome=true;
+  if (!won) for (const hero of state.party) hero.hp=0;
+  if (state.phase==='combat') return completeCombat(state,won,reason,true);
+  if (state.reward) {
+    discardDraftStats(state);
+    state.reward=null;
+  }
+  state.phase=won?'victory':'defeat';
+  if (!won) state.defeatReason=reason;
+  note(state,won?'Victory':'Defeat');
+  visual(state,won?'Run won through Debug':reason,[],'outcome');
 }
 
 function recoverExhaustedHeroes(state) {
@@ -1017,7 +1035,27 @@ function startEffects(state,target,actor,isHero=false) {
   if (dealt>0) for (const source of origins) recordTokenUse(state,source?.seat,'poison');
   if (isHero&&target.hp<=0) finishDefeatIfNeeded(state);
 }
-export const buildIntentionDeck = heroCount => ranks.flatMap((_,rank)=>copies([rank],heroCount<=2?2:3));
+const intentionCopies = (heroCount, short) => heroCount<=2&&short?2:3;
+export const buildIntentionDeck = (heroCount, short=false) =>
+  ranks.flatMap((_,rank)=>copies([rank],intentionCopies(heroCount,short)));
+
+function syncIntentionDeck(state) {
+  const battle=state.combat;
+  const copiesPerRank=intentionCopies(state.party.length,state.shortIntentionDeck);
+  if (!Array.isArray(battle.intentionDeck)||battle.intentionDeckSize===copiesPerRank*ranks.length) return;
+  // Preserve assigned Intentions. A third copy already on the board leaves with the next shuffle.
+  const assigned=[...battle.enemies,battle.location].flatMap(actor=>actor.intentions??[]);
+  const remaining=ranks.map((_,rank)=>Math.max(0,copiesPerRank-assigned.filter(card=>card===rank).length));
+  battle.intentionDeck=battle.intentionDeck.filter(rank=>{
+    if (!(remaining[rank]>0)) return false;
+    remaining[rank]--;
+    return true;
+  });
+  remaining.forEach((count,rank)=>{
+    if (count>0) battle.intentionDeck.push(...copies([rank],count));
+  });
+  battle.intentionDeckSize=copiesPerRank*ranks.length;
+}
 
 function nextRound(state) {
   const battle=state.combat;
@@ -1026,7 +1064,8 @@ function nextRound(state) {
   recordRoundCardPresence(state);
   combatMotion(state,'turn-banner',null,null,[{team:'hero',round:battle.round}]);
   combatMotion(state,'shuffle-intention','intention-deck','intention-deck');
-  const intentions=battle.intentionDeck=shuffle(state,buildIntentionDeck(state.party.length));
+  const intentions=battle.intentionDeck=shuffle(state,buildIntentionDeck(state.party.length,state.shortIntentionDeck));
+  battle.intentionDeckSize=intentions.length;
   for(const foe of active(battle)){
     foe.intentions=enemies[foe.kind].power===null?[]:intentions.splice(0,enemies[foe.kind].large?2:1);
   }
@@ -2486,6 +2525,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     require(allowDebug,'Debug commands require developer access.');
     require(phaseCheckpoint,'There is no previous phase to restore.');
     const restored=structuredClone(phaseCheckpoint);
+    restored.shortIntentionDeck=previous.shortIntentionDeck===true;
     restoreBattleState(restored);
     restored.revision=previous.revision+1;
     restored.elapsedMs=elapsedMs??previous.elapsedMs;
@@ -2518,7 +2558,8 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     dispatchDebug(state,command,{
       cardInstance,energySource,moveHero:(run,index,rank)=>moveHero(run,index,heroSlots(run.party.length).indexOf(rank)),
       draw,pump:effects.pump,makeEnemy:enemyRules.makeEnemy,
-      advancePhase,jumpToEncounter,completeCombat,killEnemies,rerollRewards
+      advancePhase,jumpToEncounter,completeCombat,finishDebugRun,killEnemies,rerollRewards,
+      syncIntentionDeck
     });
   } else if (command.type === 'campfire') {
     require(['rewards', 'map', 'formation'].includes(phase) && !state.campfire, 'The campfire is unavailable.');

@@ -84,6 +84,13 @@ export function dispatchDebug(state,command,api) {
   }
   if (action==='jump-encounter') { api.jumpToEncounter(state,command.encounter,command.location || undefined); return; }
   if (action==='next-phase') { api.advancePhase(state,command.node); return; }
+  if (action==='win-run'||action==='lose-run') { api.finishDebugRun(state,action==='win-run'); return; }
+  if (action==='toggle-intention-deck') {
+    valid(state.party.length<=2,'Only solo and duo runs can use six Intentions.');
+    state.shortIntentionDeck=!state.shortIntentionDeck;
+    if (state.phase==='combat') api.syncIntentionDeck(state);
+    return;
+  }
   if (action==='reroll-rewards') { api.rerollRewards(state); return; }
   valid(battle,'Enter a battlefield to edit combat.');
   if (action==='win') { api.completeCombat(state,true); return; }

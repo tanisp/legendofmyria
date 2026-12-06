@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v491', tags:['rules','tools'], notes:[
+    'Solo and duo use the full nine-card Intention deck. Debug can switch the current run to six.',
+    'Debug places Previous Phase and Next Phase side by side and adds Lose Run and Win Run.',
+    'On mobile, choice popups can move partly off-screen while their titles stay visible.'
+  ]},
   {version:'Beta v490', tags:['visual'], notes:[
     'The title screen uses the new portrait animation on mobile.'
   ]},

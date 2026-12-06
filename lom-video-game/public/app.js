@@ -1,27 +1,27 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v482';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v482';
-import { debugPanel } from './debug-panel.js?v=v449';
+import { debugPanel } from './debug-panel.js?v=v491';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v490';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v491';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v450';
 import { replayView } from './replay-view.js?v=v449';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v491';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v490';
-import { debugPile } from './debug-rules.js?v=v449';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v491';
+import { debugPile } from './debug-rules.js?v=v491';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v478';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v478';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v491';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -2978,6 +2978,7 @@ const defaultChoiceOffset={x:0,y:0};
 
 function positionCombatChoice(menu,offset=choicePopupPositions.get(visibleChoiceKey)) {
   const frame=menu.parentElement.getBoundingClientRect();
+  const keepTitleVisible=offset&&mobileRewards.matches;
   if (!offset&&menu.parentElement.hasAttribute('data-battlefield-choice')) {
     const board=root.querySelector('.combat-board-cell').getBoundingClientRect();
     offset={x:0,y:board.bottom+6+menu.offsetHeight/2-(frame.top+frame.height/2)};
@@ -2985,8 +2986,19 @@ function positionCombatChoice(menu,offset=choicePopupPositions.get(visibleChoice
   offset??=defaultChoiceOffset;
   const xLimit=Math.max(0,(frame.width-menu.offsetWidth)/2-8);
   const yLimit=Math.max(0,(frame.height-menu.offsetHeight)/2-8);
-  const x=Math.max(-xLimit,Math.min(xLimit,offset.x));
-  const y=Math.max(-yLimit,Math.min(yLimit,offset.y));
+  let minX=-xLimit, maxX=xLimit, minY=-yLimit, maxY=yLimit;
+  if (keepTitleVisible) {
+    const popup=menu.getBoundingClientRect();
+    const title=menu.querySelector('h3').getBoundingClientRect();
+    const left=(frame.width-popup.width)/2+title.left-popup.left;
+    const top=(frame.height-popup.height)/2+title.top-popup.top;
+    minX=8-left;
+    maxX=frame.width-8-left-title.width;
+    minY=8-top;
+    maxY=frame.height-8-top-title.height;
+  }
+  const x=Math.max(minX,Math.min(maxX,offset.x));
+  const y=Math.max(minY,Math.min(maxY,offset.y));
   menu.style.translate=`${x}px ${y}px`;
   return {x,y};
 }
@@ -3251,7 +3263,9 @@ function resultScreen() {
   const victory=state.phase==='victory';
   const title=victory?'Victory!':'Defeat';
   const encounter=encounterName(state.node);
-  const summary=victory?'The Heart of Corruption has fallen.':encounter?`Your journey ended at ${encounter}.`:'Your journey has ended.';
+  const summary=victory
+    ?state.debugOutcome?'Run won through Debug.':'The Heart of Corruption has fallen.'
+    :encounter?`Your journey ended at ${encounter}.`:'Your journey has ended.';
   return `<main class="result" data-outcome="${state.phase}">
     <div class="result-inner">
       <div class="result-title">
