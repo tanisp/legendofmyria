@@ -197,7 +197,7 @@ export function recordAbilityPlay(state,seat,id,energy=0) {
   recordActionValue(state,'Play Ability',1,seat);
 }
 
-export function recordHealing(state,seat,amount,performer=seat,attempted=amount,source) {
+export function recordHealing(state,seat,amount,performer=seat,attempted=amount,source,count=1) {
   const current=fight(state);
   const hero=current?.party[seat], healer=current?.party[performer];
   if (hero) hero.healed+=amount;
@@ -207,7 +207,7 @@ export function recordHealing(state,seat,amount,performer=seat,attempted=amount,
   }
   recordCardEffect(state,source,'healed',amount);
   recordIndirectTokenImpact(state,source?.tokenCredits,'healed',amount);
-  recordActionValue(state,'Heal',amount,performer);
+  recordActionValue(state,'Heal',amount,performer,count);
 }
 
 export function recordCardFlow(state,seat,id,field) {
@@ -339,6 +339,7 @@ export function recordActionValue(state,name,value,seat,count=1) {
     const row=(scope.actionTotals??={})[name]??={count:0,value:0};
     row.count+=count;
     row.value+=value;
+    if (name==='Attack') row.max=Math.max(row.max??0,value);
   }
 }
 

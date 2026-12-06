@@ -3005,6 +3005,7 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   const marked=dispatch(second,{type:'choose-effect',option:0});
   assert.equal(marked.combat.enemies[0].tokens.mark,1);
   assert.equal(marked.combat.prompt,null);
+  assert.deepEqual(marked.stats.detail.fights.at(-1).party[0].actionTotals['Refresh Energy'],{count:1,value:2});
 
   const red=encounterFixture('thetwins','BGL2',duo);
   red.combat.enemies.forEach(foe=>{foe.intentions=[];});
@@ -3013,6 +3014,7 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
     {id:'R001',type:'relic',ready:true},{id:'R004',type:'relic',ready:false}];
   hero.energyDeck=['R005'];
   hero.hand=[];
+  hero.played=[{id:'SS05',ready:false,key:red.nextKey++}];
   const before=hero.focus;
   const opening=dispatch(red,{type:'end'});
   assert.equal(opening.combat.round,2);
@@ -3027,6 +3029,9 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   assert.equal(after.tokens.ward,1);
   assert.equal(after.focus,before);
   assert.equal(after.hand.length,5);
+  const totals=resolved.stats.detail.fights.at(-1).party[0].actionTotals;
+  assert.deepEqual(totals['Refresh Energy'],{count:1,value:3});
+  assert.deepEqual(totals['Refresh Ability'],{count:1,value:1});
 });
 
 test('Pathfinder’s upgraded Perception draws when Sustains and Enhancements are in a hand without Aggressive cards',()=>{

@@ -2,7 +2,7 @@ import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ran
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
-  recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource } from './run-stats.js?v=v432';
+  recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource } from './run-stats.js?v=v433';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -516,10 +516,11 @@ export function createEffects(api) {
         if (!amount) break;
         const zeal=context.heroic==='lightbringer';
         if (zeal&&!context.stagedTrigger) pulseCard(state,context.hero,actor.energy.find(source=>source.type==='heroic'&&source.id==='lightbringer'),'energy');
-        for(const who of friendlyScope(state,context,b)) if(state.party[who].hp>0) {
+        const recipients=friendlyScope(state,context,b).filter(who=>state.party[who].hp>0);
+        for (const [index,who] of recipients.entries()) {
           const recipient = state.party[who], previous = recipient.hp;
           recipient.hp=Math.min(heroHP,recipient.hp+amount);
-          recordHealing(state,who,recipient.hp-previous,context.hero,amount,source);
+          recordHealing(state,who,recipient.hp-previous,context.hero,amount,source,Number(index===0));
           const recovered=recipient.hp-previous;
           creditScaledAmount(origins,'healed',recovered);
           if (recovered>0) combatMotion(state,'hp','hero:'+who,null,
@@ -594,11 +595,12 @@ export function createEffects(api) {
         context.lastCost=Number(cards[entry.id]?.cost)||0;
         const first=!c||!context.lastCount;
         context.lastCount=(context.lastCount??0)+1;
-        measure(handAction(a),Number(a!=='discard'||entry.id!=='TC06'),Number(first));
         const offersPlay=a==='loss'&&entry.id==='RV06';
+        const playsInstead=a==='discard'&&entry.id==='TC06';
+        measure(handAction(a),Number(!offersPlay&&!playsInstead),Number(first));
         if (offersPlay) prompt('Play Nerves of Steel instead?',[
-          ['Play it',['recover-lost-card',entry.key]],['Lose it',['confirm-hand-loss',entry.id]]]);
-        if(a==='discard'&&entry.id==='TC06') {
+          ['Play it',['recover-lost-card',entry.key]],['Lose it',['confirm-hand-loss',entry.id,true]]]);
+        if (playsInstead) {
           playHandTrigger(entry);
           combatMotion(state,'move','hand:'+context.hero,'played:'+context.hero,[abilityArt(entry.id)]);
         } else {
@@ -609,7 +611,10 @@ export function createEffects(api) {
         }
         break;
       }
-      case 'confirm-hand-loss': recordHandRemoval('loss',[{id:a}]);break;
+      case 'confirm-hand-loss':
+        if (b) measure('Lose Ability',1,0);
+        recordHandRemoval('loss',[{id:a}]);
+        break;
       case 'recover-lost-card': {
         const index=actor.loss.findIndex(entry=>entry.key===a);
         if (index>=0) {
@@ -689,13 +694,13 @@ export function createEffects(api) {
       case 'refresh': {
         const amount=val(a);
         if (amount>0) prompt('Choose Energy to refresh',actor.energy.flatMap((source,i)=>source.ready?[]:[
-          [relics[source.id]?.name??source.name,['ready',i],['refresh',amount-1]]]));
+          [relics[source.id]?.name??source.name,['ready',i,!b],['refresh',amount-1,true]]]));
         break;
       }
       case 'ready': {
         const energy=actor.energy[a];
         if (energy&&!energy.ready) recordCardEffect(state,source,'energyRefreshed',1);
-        refreshEnergy(state,context.hero,energy,context.redPhase);
+        refreshEnergy(state,context.hero,energy,context.redPhase,b);
         break;
       }
       case 'discount': actor.discounts[a]=b;break;
@@ -844,6 +849,7 @@ export function createEffects(api) {
           const [entry] = actor.played.splice(index,1);
           actor.loss.push(entry);
           recordCardEffect(state,source,'cardsLost',1);
+          measure('Lose Ability',1);
           if (!context.stagedPlay) combatMotion(state,'move','played:'+context.hero,'loss:'+context.hero,[abilityArt(entry.id)]);
           visual(state, `${heroes[hero.id].name} lost a card`, [abilityArt(entry.id)]);
         }

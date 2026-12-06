@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v432';
+import { createEffects } from './effect-runtime.js?v=v433';
 import { createEnemyRules } from './enemy-rules.js?v=v413';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy } from './run-stats.js?v=v432';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy } from './run-stats.js?v=v433';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -1033,8 +1033,11 @@ function nextRound(state) {
     if (Object.keys(before).length) combatMotion(state,'hero-token-update',null,null,[{hero:index,before}]);
     delete actor.toughOrigins;
     actor.tokens.tough=0;actor.tokens.keen=0;
+    const refreshed=actor.played.filter(card=>!card.done&&card.ready===false).length;
+    if (refreshed) recordActionValue(state,'Refresh Ability',refreshed,index);
     for(const card of actor.played)if(!card.done)card.ready=true;
-    effects.start(state,{hero:index,redPhase:'refresh'},actor.energy.flatMap((source,offset)=>source.ready?[]:[['ready',offset]]));
+    const energyToRefresh=actor.energy.flatMap((source,offset)=>source.ready?[]:[offset]);
+    effects.start(state,{hero:index,redPhase:'refresh'},energyToRefresh.map((offset,i)=>['ready',offset,i===0]));
   }
   for(const [index,hero] of state.party.entries()){
     const legendary=hero.modifiers.includes('legendary');
@@ -1692,10 +1695,10 @@ export function playability(state,heroIndex,entry,prepaid=false) {
 }
 export const canBatchActivate = source => source.ready&&!relics[source.id]?.activate;
 
-function refreshEnergy(state,index,source,redPhase) {
+function refreshEnergy(state,index,source,redPhase,first=true) {
   if (!source || source.ready) return;
   source.ready=true;
-  recordActionValue(state,'Refresh Energy',1,index);
+  recordActionValue(state,'Refresh Energy',1,index,Number(first));
   recordCardEffect(state,energyCardSource(source,index),'refreshed');
   if (!redPhase) recordControl(state,'energyOutsideRed');
   delete source.pendingPayment;

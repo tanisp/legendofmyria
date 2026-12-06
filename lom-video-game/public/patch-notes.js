@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v433', tags:['stats','ux'], notes:[
+    'The Actions recap uses the Tokens layout, shows the greatest single Attack, and separates Energy and Ability refreshes.',
+    'Total actions performed replaces the old Actions summary and excludes Gain Curse.'
+  ]},
   {version:'Beta v432', tags:['stats','ux'], notes:[
     'The Energy recap shows totals and averages for Energy spent and unused Energy at cleanup.'
   ]},

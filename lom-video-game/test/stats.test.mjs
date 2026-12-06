@@ -579,7 +579,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   const recap=runDetail(summary,{button:label=>label,escape:String,preview:art=>art.name});
   assert.match(recap,/Biggest single hit/);
   assert.match(recap,/Damage dealt/);
-  assert.match(recap,/Tokens applied/);
+  assert.match(recap,/Applied to enemies/);
   assert.match(recap,/<h2>Virtues<\/h2>/);
   assert.ok(recap.indexOf('<h2>Game time</h2>')>=0&&recap.indexOf('<h2>Game time</h2>')<recap.indexOf('<h2>Run Aspects</h2>'));
   assert.doesNotMatch(recap,/recap-hero-charts/);
@@ -682,7 +682,7 @@ test('attack bonuses split from attack damage, and healing reports uses and actu
   const hero=run.stats.detail.fights[0].party[0];
   assert.deepEqual(hero.damageByType,{attack:1,true:0,token:1,attackToken:1,dotToken:0,ability:0});
   assert.deepEqual(hero.tokenDamage,{vulnerable:1});
-  assert.deepEqual(hero.actionTotals.Attack,{count:1,value:2});
+  assert.deepEqual(hero.actionTotals.Attack,{count:1,value:2,max:2});
   assert.deepEqual(hero.actionTotals.Heal,{count:5,value:4});
   assert.equal(hero.healingGiven,4);
   assert.equal(hero.overhealing,1);
@@ -694,7 +694,7 @@ test('attack bonuses split from attack damage, and healing reports uses and actu
     assert.match(markup,/Ability damage<\/dt><dd>0<\/dd>/);
     assert.match(markup,/Top healing card<\/h3>.*<h3>Mend<\/h3>.*HP healed<\/dt><dd>4<\/dd>/s);
     const actions=markup.split('id="recap-actions"')[1].split('</section>')[0];
-    const heal=actions.split('<h3>Heal</h3>')[1]?.split('</article>')[0];
+    const heal=actions.split('<h4>Heal</h4>')[1]?.split('</article>')[0];
     assert.match(heal,/<dt>Healing given<\/dt><dd>4<\/dd>.*<dt>Healing received<\/dt><dd>4<\/dd>.*<dt>Unused healing<\/dt><dd>1<\/dd>/s);
     assert.doesNotMatch(markup,/Hit checks<\/dt>|HP prevented by block|healing given, defense and critical checks|These figures overlap|independent multi-target highlights recorded|Offline time tracks|fights have token counts/);
   }
@@ -714,6 +714,7 @@ test('a multi-target hit records its total, target count, token bonus and Locati
   const recap=summarizeRun(run,'offline','abandoned');
   assert.equal(validOfflineRecap(recap),true);
   const fight=recap.detail.fights[0];
+  assert.deepEqual(fight.actionTotals.Attack,{count:1,value:18,max:18});
   assert.deepEqual(fight.biggestHit,{amount:6,overkillDamage:0,source:{type:'cards',id:'TC17',seat:0},target:first.kind,
     totalDamage:18,totalOverkillDamage:0,enemiesHit:2,locationsHit:1});
   assert.deepEqual(fight.party[0].biggestHit,fight.biggestHit);
@@ -735,6 +736,7 @@ test('a multi-target hit records its total, target count, token bonus and Locati
     assert.match(markup,/Damage per round/);
     assert.match(markup,/<dt>Attack token damage dealt<\/dt><dd>9<\/dd>/);
     assert.match(markup,/<dt>Token interactions<\/dt><dd>1<\/dd>/);
+    assert.match(markup,/<dt>Greatest single Attack<\/dt><dd>18<\/dd>/);
     assert.match(markup,/<h2>Locations<\/h2>/);
     assert.doesNotMatch(markup,/<h[24]>Enemy HP lost/);
   }
@@ -1024,4 +1026,36 @@ test('unused Energy counts remaining floating and ready Energy once per hero at 
     delete member.energyCleanupRounds;
   }
   assert.match(energy(null),/<dt>Unused Energy<\/dt><dd>—<\/dd>/);
+});
+
+test('Actions uses the token layout, sums permitted counts, and keeps Gain Curse last and outside the total',()=>{
+  const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','abandoned');
+  const fight=recap.detail.fights[0];
+  fight.actionTotals={
+    Attack:{count:2,value:12,max:8}, Heal:{count:1,value:3}, Push:{count:1,value:2},
+    Draw:{count:1,value:4}, Discard:{count:1,value:2}, 'Cleanup Discard':{count:1,value:3},
+    'Lose Ability':{count:1,value:2}, 'Lose Energy':{count:1,value:1}, 'Cleanup Loss':{count:1,value:1},
+    'Refresh Energy':{count:1,value:4}, 'Refresh Ability':{count:1,value:2},
+    'Downgrade Heroic Energy':{count:1,value:1}, 'Receive Curse':{count:3,value:4},
+    'Deal True Damage':{count:1,value:9}, Move:{count:2,value:2}
+  };
+  fight.party[0].actionTotals=structuredClone(fight.actionTotals);
+  const options={button:label=>label,escape:String,preview:art=>art.name};
+  for (const seat of [null,0]) {
+    const actions=runDetail(recap,options,seat).split('id="recap-actions"')[1].split('</section>')[0];
+    assert.match(actions,/<dt>Total actions performed<\/dt><dd>13<\/dd>/);
+    assert.match(actions,/stats-gallery-action/);
+    assert.deepEqual([...actions.matchAll(/<h4>(.*?)<\/h4>/g)].map(([,name])=>name),
+      ['Attack','Heal','Push','Draw','Discard','Loss','Refresh','Downgrade','Gain Curse']);
+    assert.match(actions,/<dt>Greatest single Attack<\/dt><dd>8<\/dd>/);
+    assert.match(actions,/<dt>Cards discarded<\/dt><dd>5<\/dd>/);
+    assert.match(actions,/<dt>Cards lost<\/dt><dd>4<\/dd>/);
+    assert.match(actions,/<dt>Cards refreshed<\/dt><dd>6<\/dd>/);
+    assert.match(actions,/<dt>Energy cards refreshed<\/dt><dd>4<\/dd>/);
+    assert.match(actions,/<dt>Other cards refreshed<\/dt><dd>2<\/dd>/);
+    assert.match(actions,/<dt>Curses gained<\/dt><dd>4<\/dd>/);
+    assert.doesNotMatch(actions,/Overkill damage|Cards played|Hits landed|Deal True Damage|>Move</);
+  }
 });
