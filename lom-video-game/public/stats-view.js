@@ -1,12 +1,12 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v443';
+import { formatGameVersion } from './patch-notes.js?v=v444';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
 import { isRunDevice, runDevices } from './run-history.js?v=v423';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
 
-export const statsTabs = {runs:'Runs',phases:'Phase Time',cards:'Cards',fights:'Fights',enemies:'Enemies',locations:'Locations',virtues:'Virtues',relics:'Relics',tokens:'Tokens',actions:'Actions',heroes:'Heroes & Difficulty'};
+export const statsTabs = {stats:'Stats',history:'History'};
 const outcomes = {victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
 const finished = run => run.outcome==='victory'||run.outcome==='defeat';
 const difficulty = hero => [...(hero.modifiers??[])].sort().join('+')||'normal';
@@ -214,7 +214,7 @@ function aggregates(runs) {
         if (pair.seat===null) { add(card,'passed'); add(virtue,'passed'); }
         else { add(card,'picked'); add(virtue,'picked'); ownedCards.add(pair.id); }
       }
-      for (const extra of draft.adds) {
+      for (const extra of draft.adds??[]) {
         if (extra.seat===null&&!draft.addClosed) continue;
         const card=row('cards',extra.id);
         add(card,'offered');
@@ -387,7 +387,7 @@ function table(type,entries,options,columns=tables[type]) {
         <h3>${label}</h3>${statsGallery(group,options,'enemy')}
       </section>`:'';
     }).join('');
-    return sort+statsGallery(items,options,type==='locations'?'location':type==='virtues'?'symbol':'card');
+    return sort+statsGallery(items,options,type==='locations'?'location':type==='virtues'?'action':'card-usage');
   }
   return `<div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Name</th>
     ${columns.map(column=>`<th scope="col"${column===order?` aria-sort="${type===sortKind&&ascending?'ascending':'descending'}"`:''}>
@@ -1347,8 +1347,8 @@ export function runDetail(run,options,seat=null) {
   return renderRecapSections(recapSections(run,options,seat));
 }
 
-function recapNavigation(sections,button) {
-  return sections.length?`<nav class="recap-section-nav" aria-label="Run recap sections">
+function recapNavigation(sections,button,label='Run recap sections') {
+  return sections.length?`<nav class="recap-section-nav" aria-label="${label}">
     ${sections.map(([title,,id])=>button(title,'recap-jump',{value:id,css:'quiet'})).join('')}
   </nav>`:'';
 }
@@ -1494,50 +1494,8 @@ function filterSelect(label,key,values,filter,escape) {
     </select></label>`;
 }
 
-export function statsView({runs,filter,tab,selected,recap,loading,error,historyAccount,historyAccounts,canErase,resultOutcome,...options}) {
-  const {button,escape,artImage,runDeviceMark}=options;
-  const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
-  if (selected) {
-    const sections=recapSections(selected,options,options.recapSeat);
-    return `<main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
-    ${button('← Back',resultOutcome?'result-recap-back':'stats-all',{
-      css:'quiet stats-back',label:resultOutcome?'Back to '+resultOutcome:'Back to run history'
-    })}
-    <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run Recap</h1><div class="stats-heading-actions">
-      ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
-      ${canErase?button('Erase Run','erase-run',{css:'quiet'}):''}
-    </div></div>
-    ${accountName?`<p class="stats-note">${escape(accountName)}’s run history</p>`:''}
-    ${recapNavigation(sections,button)}
-    ${recap(selected,options.recapSeat)}
-    ${renderRecapSections(sections)}</main>`;
-  }
-  const matching=filterRuns(runs,filter);
-  const measured=matching.filter(run=>run.detail);
-  const decided=matching.filter(finished);
-  const wins=decided.filter(run=>run.outcome==='victory').length;
-  const fights=measured.flatMap(run=>run.detail.fights);
-  const decks=fights.flatMap(fight=>fight.party);
-  const recordedTime=mode=>time(mean(matching.filter(run=>run.mode===mode&&Number.isFinite(run.durationMs)).map(run=>run.durationMs)));
-  const groups=[['sample','Run sample',[['standard','Standard'],['assisted','Debug used'],['all','All runs']]],
-    ['abandoned','Abandoned runs',[['','Exclude'],['include','Include']]],
-    ['mode','Mode',[['','Any mode'],['offline','Offline'],['online','Online']]],
-    ['device','Device',[['','Any device'],...Object.entries(runDevices),['unknown','Unknown device']]],
-    ...(tab==='runs'?[['runOrder','Sort runs',[['','Newest first'],['device','Device']]]]:[]),
-    ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),String(i+1)])]],
-    ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
-    ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,title(id)])]],
-    ['build','Game version',[['','Any version'],...[...new Set(runs.map(run=>formatGameVersion(run.detail?.build??'legacy')))].sort(latestBuildFirst)
-      .map(id=>[id,id==='legacy'?'Earlier recap':id])]]];
-  const metrics=[
-    ['Runs',`${wins} wins · ${decided.length-wins} losses · ${matching.filter(run=>run.outcome==='abandoned').length} abandoned`],['Run win rate',decided.length?`${number(100*wins/decided.length)}% (${wins}/${decided.length})`:'—'],
-    ['Tracked fights',`${fights.length} taken · ${fights.filter(fight=>fight.result==='won').length} won`],
-    ['Avg offline play time',recordedTime('offline')],['Avg online elapsed',recordedTime('online')],
-    ['Avg deck entering fights',`${number(mean(decks.map(deck=>deck.cards?.length??deck.cardCount).filter(Number.isFinite)))} ability / ${number(mean(decks.map(deck=>deck.energy?.length??deck.energyCount).filter(Number.isFinite)))} Energy`],
-    ['Campfire used',measured.length?`${measured.filter(run=>run.detail.campfires.length).length}/${measured.length} tracked runs`:'—']
-  ];
-  let body;
-  if (tab==='runs') body=matching.map(run=>{
+function runHistoryList(runs,{button,escape,artImage,runDeviceMark}) {
+  return runs.map(run=>{
     const combat=run.detail?.fights.length??(run.route.length+Number(run.outcome==='defeat'));
     const portraits=run.party.map(hero=>{
       const art=artFor('heroes',hero.id??Object.keys(heroes).find(id=>heroes[id].name===hero.name)??hero.name);
@@ -1562,36 +1520,159 @@ export function statsView({runs,filter,tab,selected,recap,loading,error,historyA
       </span>`,
       'stats-run',{value:run.mode+':'+run.id,css:'stats-run-row'+(outcome?' run-outcome-'+run.outcome:'')});
   }).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
-  else if (tab==='tokens'||tab==='actions') body=section(statsTabs[tab],tab==='tokens'?tokenStats(fights,options):
-    hitHighlights(fights,options)+actionTotals(fights,options));
-  else if (tab==='phases') body=section('Time by act and phase',phaseTimingTable(matching,true));
-  else if (tab==='virtues') body=section('Virtues',table('virtues',aggregates(matching).virtues,options))+
-    section('Virtues by phase',virtuePhaseStats(matching,options));
-  else {
-    const data=aggregates(matching);
-    const types=tab==='fights'?['fights','locations','matchups','paths',...(data.pathAlternatives.size?['pathAlternatives']:[]),'campfires']:
-      tab==='heroes'?['heroes','difficulty']:[tab];
-    body=types.map(type=>section(({fights:'Encounters',locations:'Locations',matchups:'Encounter and Location',paths:'Path choices',
-      pathAlternatives:'Picked against',heroes:'Heroes',
-      difficulty:'Difficulty combinations',campfires:'Campfire timing'})[type]??statsTabs[type],
-      (type==='cards'||type==='relics'?cardImpactCoverage(fights):'')+
-      (type==='pathAlternatives'?pathAlternativeStats(data[type],options):table(type,data[type],options)))).join('');
+}
+
+function statsCombatSupport(fights,options) {
+  const members=fights.flatMap(fight=>fight.party);
+  const values=(label,key)=>[label,members.some(member=>Number.isFinite(member[key]))?total(members,key):null];
+  const sums=key=>{
+    const counts=new Map();
+    for (const member of members) for (const [name,count] of Object.entries(member[key]??{})) {
+      counts.set(name,(counts.get(name)??0)+count);
+    }
+    return [...counts].sort(([a],[b])=>a.localeCompare(b)).map(([name,count])=>[options.escape(title(name)),count]);
+  };
+  const checks=sums('attackChecks');
+  const ward=sums('wardBlocks');
+  const mitigation=sums('prevented');
+  const usedActions=new Map();
+  for (const fight of fights) for (const [action,count] of Object.entries(fight.actions??{})) {
+    usedActions.set(action,(usedActions.get(action)??0)+count);
   }
+  const totals=new Map();
+  for (const fight of fights) for (const [name,entry] of Object.entries(fight.actionTotals??{})) {
+    const action=totals.get(name)??{count:0,value:0,outsideRedCount:null,outsideRedValue:null};
+    action.count+=entry.count??0;
+    action.value+=entry.value??0;
+    for (const field of ['outsideRedCount','outsideRedValue']) {
+      if (Number.isFinite(entry[field])) action[field]=(action[field]??0)+entry[field];
+    }
+    totals.set(name,action);
+  }
+  const breakdown=totals.size?`<details class="stats-detail-group"><summary>Recorded Action Totals</summary>
+    <div class="stats-table-wrap"><table class="stats-table">
+      <thead><tr><th scope="col">Action</th><th scope="col">Times recorded</th><th scope="col">Total value</th>
+        <th scope="col">Times outside RED</th><th scope="col">Value outside RED</th></tr></thead>
+      <tbody>${[...totals].sort(([a],[b])=>a.localeCompare(b)).map(([name,row])=>`<tr><th scope="row">${options.escape(name)}</th>
+        ${['count','value','outsideRedCount','outsideRedValue'].map(key=>`<td>${number(row[key])}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div></details>`:'';
+  const metrics=(label,rows)=>rows.length?`<div><h3>${label}</h3>${recapMetrics(rows)}</div>`:'';
+  return recapMetrics([
+    values('Healing given','healingGiven'),values('Healing received','healed'),values('Unused healing','overhealing')
+  ])+metrics('Attack Checks',checks)+metrics('Damage Prevented by Token',mitigation)+metrics('Effects Blocked by Ward',ward)+
+    metrics('Combat Activity',[...usedActions].sort(([a],[b])=>a.localeCompare(b)).map(([name,count])=>[options.escape(name),count]))+breakdown;
+}
+
+function statsOverviewSections(runs,options) {
+  const decided=runs.filter(finished);
+  const wins=decided.filter(run=>run.outcome==='victory').length;
+  const measured=runs.filter(run=>run.detail);
+  const fightRuns=measured.filter(run=>run.detail.fights.length);
+  const fights=fightRuns.flatMap(run=>run.detail.fights);
+  const decks=fights.flatMap(fight=>fight.party);
+  const averageTime=mode=>time(mean(runs.filter(run=>run.mode===mode&&Number.isFinite(run.durationMs)).map(run=>run.durationMs)));
+  const percentWon=decided.length?`${number(100*wins/decided.length)}% (${wins}/${decided.length})`:'—';
+  const summary=recapMetrics([
+    ['Runs',runs.length],['Victories',wins],['Defeats',decided.length-wins],
+    ['Abandoned',runs.filter(run=>run.outcome==='abandoned').length],['Run win rate',percentWon],
+    ['Average offline play time',averageTime('offline')],['Average online elapsed time',averageTime('online')],
+    ['Campfire used',measured.length?`${measured.filter(run=>run.campfire||run.detail.campfires.length).length}/${measured.length} tracked runs`:'—'],
+    ['Runs with detailed tracking',measured.length]
+  ]);
+  const damage=fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
+  const rounds=total(fights,'rounds');
+  const kills=fights.reduce((sum,fight)=>sum+total(Object.values(fight.enemies??{}),'defeated'),0);
+  const combat=fights.length?`
+    ${recapMetrics([
+      ['Combats recorded',fights.length],['Combats won',fights.filter(fight=>fight.result==='won').length],
+      ['Average rounds per run',perRound(rounds,fightRuns.length),2],
+      ['Average damage per run',perRound(damage,fightRuns.length),2],
+      ['Average deck entering combat',`${number(mean(decks.map(deck=>deck.cards?.length??deck.cardCount).filter(Number.isFinite)))}
+        Ability / ${number(mean(decks.map(deck=>deck.energy?.length??deck.energyCount).filter(Number.isFinite)))} Energy`]
+    ])}
+    ${runSummaryCharts(fights,damage,kills,rounds,runControl(fights))}
+    ${recapRunTotals(fights,rounds,null)}`:'<p class="stats-empty">No combat stats recorded.</p>';
+  if (!runs.length) return [['Overview',summary+'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>','overview']];
+  const data=aggregates(runs);
+  const breakdown=type=>table(type,data[type],options);
+  const combinedRewards={detail:{
+    drafts:measured.flatMap(run=>run.detail.drafts),virtues:measured.flatMap(run=>run.detail.virtues),
+    deckChanges:measured.flatMap(run=>run.detail.deckChanges??[])
+  }};
+  return [
+    ['Overview',summary,'overview'],['Combat Totals',combat,'combat-totals'],
+    ['Heroes',breakdown('heroes'),'heroes'],
+    ['Difficulty',breakdown('difficulty'),'difficulty'],
+    ['Highlights',hitHighlights(fights,options),'highlights'],
+    ['Ability Cards',runCardUsage(fights,options)+
+      `<details class="stats-detail-group stats-card-detail"${options.cardDetailsOpen?' open':''}><summary>Card Drafting and Run Results</summary>
+        ${cardImpactCoverage(fights)}${breakdown('cards')}</details>`,'cards'],
+    ['Card Types',recapCardTypes(combinedRewards,fights,options),'card-types'],
+    ['Energy',runEnergyUsage(fights,options),'energy'],
+    ['Relics',cardImpactCoverage(fights)+breakdown('relics'),'relics'],
+    ['Tokens',tokenStats(fights,options),'tokens'],
+    ['Actions',actionTotals(fights,options),'actions'],
+    ['Support and Combat Checks',statsCombatSupport(fights,options),'support'],
+    ['Virtues',breakdown('virtues'),'virtues'],
+    ['Virtues by Phase',virtuePhaseStats(runs,options),'virtue-phases'],
+    ['Encounters',breakdown('fights'),'encounters'],
+    ['Enemies',breakdown('enemies'),'enemies'],
+    ['Locations',breakdown('locations'),'locations'],
+    ['Encounter and Location',breakdown('matchups'),'matchups'],
+    ['Path Choices',breakdown('paths'),'paths'],
+    ...(data.pathAlternatives.size?[['Picked Against',pathAlternativeStats(data.pathAlternatives,options),'picked-against']]:[]),
+    ['Campfire Timing',breakdown('campfires'),'campfire'],
+    ['Game Time',phaseTimingTable(runs,true),'time']
+  ];
+}
+
+export function statsView({runs,filter={sample:'all',abandoned:'include'},tab='stats',selected,recap,loading,error,historyAccount,historyAccounts,canErase,resultOutcome,...options}) {
+  const {button,escape}=options;
+  const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
+  if (selected) {
+    const sections=recapSections(selected,options,options.recapSeat);
+    return `<main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
+    ${button('← Back',resultOutcome?'result-recap-back':'stats-all',{
+      css:'quiet stats-back',label:resultOutcome?'Back to '+resultOutcome:'Back to run history'
+    })}
+    <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run Recap</h1><div class="stats-heading-actions">
+      ${button('Replay run','run-replay')}${button('Export Run JSON','stats-export',{css:'quiet'})}
+      ${canErase?button('Erase Run','erase-run',{css:'quiet'}):''}
+    </div></div>
+    ${accountName?`<p class="stats-note">${escape(accountName)}’s run history</p>`:''}
+    ${recapNavigation(sections,button)}
+    ${recap(selected,options.recapSeat)}
+    ${renderRecapSections(sections)}</main>`;
+  }
+  const matching=filterRuns(runs,filter);
+  const groups=[['sample','Run sample',[['standard','Standard'],['assisted','Debug used'],['all','All runs']]],
+    ['abandoned','Abandoned runs',[['','Exclude'],['include','Include']]],
+    ['mode','Mode',[['','Any mode'],['offline','Offline'],['online','Online']]],
+    ['device','Device',[['','Any device'],...Object.entries(runDevices),['unknown','Unknown device']]],
+    ...(tab==='history'?[['runOrder','Sort runs',[['','Newest first'],['device','Device']]]]:[]),
+    ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),String(i+1)])]],
+    ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
+    ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,title(id)])]],
+    ['build','Game version',[['','Any version'],...[...new Set(runs.map(run=>formatGameVersion(run.detail?.build??'legacy')))].sort(latestBuildFirst)
+      .map(id=>[id,id==='legacy'?'Earlier recap':id])]]];
+  const surface={...options,button,escape};
+  const sections=tab==='stats'?statsOverviewSections(matching,surface):null;
+  const body=sections?recapNavigation(sections,button,'Stats sections')+renderRecapSections(sections):runHistoryList(matching,surface);
   return `<main class="stats-screen">
     ${button('← Back','menu',{css:'quiet stats-back',label:'Back to main menu'})}
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
       ${button('Open replay file','replay-import',{css:'quiet'})}
       ${button('Export Filtered JSON','stats-export',{css:'quiet',disabled:!matching.length})}</div>
       <input type="file" accept=".json,application/json" data-run-import hidden></div>
+    <div class="stats-tabs" role="tablist" aria-label="Stats &amp; History">${Object.entries(statsTabs).map(([id,name])=>
+      `<button type="button" id="stats-tab-${id}" class="btn" role="tab" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}"
+        aria-controls="stats-panel-${id}" data-act="stats-tab" data-val="${id}">${name}</button>`).join('')}</div>
+    <details class="stats-detail-group stats-filter-group"${options.filtersOpen?' open':''}><summary>Filter runs</summary>
     <div class="stats-filters" aria-label="Filter runs">${historyAccounts?`<label>Run history account
       <select data-history-account><option value="">My history</option>${historyAccounts.map(account=>
         `<option value="${escape(account.id)}" ${account.id===historyAccount?'selected':''}>${escape(account.name)}${account.username&&account.username!==account.name?' (@'+escape(account.username)+')':''}</option>`).join('')}</select>
-      </label>`:''}${groups.map(([key,label,values])=>filterSelect(label,key,values,filter,escape)).join('')}</div>
-    <dl class="stats-metrics">${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
-    <nav class="stats-tabs" aria-label="Statistics categories">${Object.entries(statsTabs).map(([id,name])=>
-      button(name,'stats-tab',{value:id,pressed:tab===id})).join('')}</nav>
-    <p class="stats-note">${measured.length} ${measured.length===1?'run':'runs'} with detailed tracking. Run win rates use victories and defeats.
-      Ability and Relic ownership uses recorded decks, gains, or use. Fight averages use completed fights.</p>
+      </label>`:''}${groups.map(([key,label,values])=>filterSelect(label,key,values,filter,escape)).join('')}</div></details>
     ${loading?'<p role="status">Loading run history…</p>':''}${error?`<p role="status">${escape(error)}</p>`:''}
-    ${body}</main>`;
+    ${Object.keys(statsTabs).map(id=>`<div class="stats-view-panel" id="stats-panel-${id}" role="tabpanel"
+      aria-labelledby="stats-tab-${id}"${tab===id?'':' hidden'}>${tab===id?body:''}</div>`).join('')}</main>`;
 }

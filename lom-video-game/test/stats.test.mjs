@@ -46,10 +46,39 @@ test('abandoned runs enter the stats sample only when included explicitly', () =
   const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
   assert.deepEqual(filterRuns(runs,{sample:'all'}),runs.slice(0,2));
   assert.deepEqual(filterRuns(runs,{sample:'all',abandoned:'include'}),runs);
-  const render=runs=>statsView({runs,tab:'runs',filter:{abandoned:'include'},button:label=>label,escape:String,
+  const render=(runs,tab)=>statsView({runs,tab,filter:{abandoned:'include'},button:label=>label,escape:String,
     runDeviceMark:()=>'',preview:()=>''});
-  assert.match(render(runs.map(run=>({...run,id:run.outcome,mode:'offline',route:[]}))),/50% \(1\/2\)/);
+  const saved=runs.map(run=>({...run,id:run.outcome,mode:'offline',route:[]}));
+  const overview=render(saved);
+  assert.match(overview,/50% \(1\/2\)/);
+  assert.match(overview,/id="stats-tab-stats" class="btn" role="tab" aria-selected="true"/);
+  assert.equal([...overview.matchAll(/role="tab"/g)].length,2);
+  assert.doesNotMatch(overview,/class="stats-run-copy"/);
+  const history=render(saved,'history');
+  assert.equal([...history.matchAll(/class="stats-run-copy"/g)].length,3);
+  assert.doesNotMatch(history,/50% \(1\/2\)/);
   assert.match(render([]),/No matching runs/);
+});
+
+test('Stats totals combat records across runs and averages only runs with combat data',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const first=summarizeRun(run,'offline','victory');
+  const second={...structuredClone(first),id:'second',outcome:'abandoned'};
+  const legacy={...first,id:'legacy',detail:undefined,outcome:'defeat'};
+  Object.assign(first.detail.fights[0],{damageDealt:12,rounds:2,damageByType:{attack:12},result:'won'});
+  Object.assign(second.detail.fights[0],{damageDealt:8,rounds:3,damageByType:{attack:8}});
+  const options={runs:[first,second,legacy],button:label=>label,escape:String,preview:()=>'',runDeviceMark:()=>'',artImage:()=>''};
+  const overview=statsView(options);
+  assert.match(overview,/<dt>Runs<\/dt><dd>3<\/dd>/);
+  assert.match(overview,/<dt>Runs with detailed tracking<\/dt><dd>2<\/dd>/);
+  assert.match(overview,/<dt>Average damage per run<\/dt><dd>10<\/dd>/);
+  assert.match(overview,/<dt>Average rounds per run<\/dt><dd>2.5<\/dd>/);
+  assert.match(overview,/<dt><i [^>]*><\/i>Attack damage<\/dt><dd>20<\/dd>/);
+  assert.match(overview,/<dt>Total rounds played<\/dt><dd>5<\/dd>/);
+  assert.match(overview,/Card Drafting and Run Results.*Fights tracked/s);
+  assert.match(overview,/Virtues by Phase.*Encounter and Location.*Campfire Timing.*Game Time/s);
+  assert.equal([...statsView({...options,tab:'history'}).matchAll(/class="stats-run-copy"/g)].length,3);
 });
 
 test('phase time totals use all recorded phases without counting missing acts in averages',()=>{
@@ -64,7 +93,7 @@ test('phase time totals use all recorded phases without counting missing acts in
   assert.match(markup,/<th scope="row">II<\/th>(?:(?!<\/tr>).)*<strong>0m 03s<\/strong>/);
   assert.match(markup,/<th scope="row">All acts<\/th>(?:(?!<\/tr>).)*<strong>0m 09s<\/strong>/);
   const second={...recap,detail:{...recap.detail,phaseTimes:[{act:1,phase:'combat',durationMs:5000}]}};
-  const aggregate=statsView({...options,runs:[recap,second],tab:'phases',filter:{sample:'all'},runDeviceMark:()=>''});
+  const aggregate=statsView({...options,runs:[recap,second],tab:'stats',filter:{sample:'all'},runDeviceMark:()=>''});
   assert.match(aggregate,/<strong>0m 03s<\/strong><br><small>0m 03s avg/);
   assert.match(aggregate,/<strong>0m 14s<\/strong><br><small>0m 07s avg/);
 });
@@ -523,11 +552,11 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   const node=availableNodes(run)[0];
   act('travel',{id:node.id},4000);
   const traveling=summarizeRun(run,'offline','abandoned');
-  const overall=statsView({...recapOptions,runs:[revealed,traveling],tab:'fights',
+  const overall=statsView({...recapOptions,runs:[revealed,traveling],tab:'stats',
     filter:{sample:'all',abandoned:'include'}});
-  assert.match(overall,/<h2>Picked against<\/h2>[\s\S]*Infused Ursine[\s\S]*Moving Glacier[\s\S]*<td>1<\/td>/i);
-  assert.match(overall,/<h2>Locations<\/h2>[\s\S]*<dt>Times seen<\/dt><dd>2<\/dd>/);
-  assert.doesNotMatch(runDetail(traveling,recapOptions),/<h2>Picked against<\/h2>/);
+  assert.match(overall,/<h2[^>]*>Picked Against<\/h2>[\s\S]*Infused Ursine[\s\S]*Moving Glacier[\s\S]*<td>1<\/td>/i);
+  assert.match(overall,/<h2[^>]*>Locations<\/h2>[\s\S]*<dt>Times seen<\/dt><dd>2<\/dd>/);
+  assert.doesNotMatch(runDetail(traveling,recapOptions),/<h2[^>]*>Picked Against<\/h2>/);
   expectVirtue(traveling,'Discover',seen('Discover'),picked('Discover')+1,0);
   delete traveling.detail.mapVirtuesSeen;
   expectVirtue(traveling,'Discover',seen('Discover'),picked('Discover')+1);
@@ -655,7 +684,7 @@ test('cards receive the HP prevented by their own Weak, Block and Tough tokens',
     const defend=view.match(/<h3>Defend<\/h3>\s*<dl[^>]*>(.*?)<\/dl>/s)?.[1];
     assert.match(defend,/<dt>Damage blocked<\/dt><dd>1<\/dd>/);
   }
-  const overall=statsView({runs:[recap],tab:'cards',filter:{sample:'all',abandoned:'include'},
+  const overall=statsView({runs:[recap],tab:'stats',filter:{sample:'all',abandoned:'include'},
     button:label=>label,escape:String,preview:art=>art.name});
   assert.match(overall,/1 of 1 fights have per-card token damage and HP saved recorded/);
 });
@@ -1179,9 +1208,9 @@ test('Rewards shows drafted pairs and each change by hero, and overall Virtue st
   assert.match(path,/<h3>Act II<\/h3>.*data-taken="true".*data-taken="false"/s);
   assert.doesNotMatch(path,/Act IV/);
 
-  const overall=statsView({runs:[recap],tab:'virtues',filter:{sample:'all',abandoned:'include'},
+  const overall=statsView({runs:[recap],tab:'stats',filter:{sample:'all',abandoned:'include'},
     ...options,artImage:()=>''});
-  const phases=overall.split('<h2>Virtues by phase</h2>')[1];
+  const phases=overall.split('>Virtues by Phase</h2>')[1];
   assert.match(phases,/<caption>Opening Rewards<\/caption>.*Alter<\/span><\/th><td>1<\/td><td>1<\/td>/s);
   assert.match(phases,/<caption>Rewards after Combat 1<\/caption>.*Alter<\/span><\/th><td>1<\/td><td>0<\/td>/s);
   const map=phases.split('<caption>Map before Combat 2</caption>')[1];

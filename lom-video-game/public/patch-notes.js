@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v444', tags:['stats','ux'], notes:[
+    'Stats & History opens to a cross-run overview, with all breakdowns reachable from a sticky section navigator.',
+    'History keeps the individual run list and opens each Run Recap.'
+  ]},
   {version:'Beta v443', tags:['stats','ux'], notes:[
     'Ability Cards groups all upgrade tiers of each Core Card into one entry with combined stats.'
   ]},

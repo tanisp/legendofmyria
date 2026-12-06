@@ -2012,7 +2012,14 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .stats-metrics dt,.stats-note,.stats-empty,.stats-table small,.stats-use-grid small { color:var(--muted); font-size:.875rem; }
 .stats-metrics dd { margin:.22rem 0 0; font-weight:700; font-variant-numeric:tabular-nums; }
-.stats-tabs .btn { padding:.34rem .58rem; min-height:31px; }
+.stats-tabs { border-bottom:1px solid var(--line); }
+.stats-tabs .btn { padding:.42rem 1rem; min-height:44px; border-radius:6px 6px 0 0; }
+.stats-tabs .btn[aria-selected="true"] { color:var(--accent-light); border-color:var(--accent); background:var(--surface-dark); }
+.stats-view-panel:not([hidden]) { display:grid; align-content:start; gap:.8rem; min-width:0; }
+.stats-detail-group { min-width:0; padding:.55rem .7rem; border:1px solid var(--line); border-radius:6px; background:var(--surface-dark); }
+.stats-detail-group > summary { cursor:pointer; font-weight:650; }
+.stats-detail-group[open] > summary { margin-bottom:.65rem; }
+.stats-detail-group > :is(.stats-note,.stats-gallery-sort) { margin-bottom:.55rem; }
 .stats-note { margin:0; }
 .stats-section { display:grid; gap:.48rem; min-width:0; }
 .stats-section h2,.stats-section p { margin:0; }
@@ -2311,7 +2318,7 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-section-nav .btn[aria-current="location"] {
   color:var(--accent-light); background:var(--control); border-color:var(--accent-light);
 }
-.stats-screen:has(> .recap-section-nav) .recap-jump-target { scroll-margin-top:calc(var(--recap-nav-height,54px) + 10px); }
+.stats-screen:has(.recap-section-nav) .recap-jump-target { scroll-margin-top:calc(var(--recap-nav-height,54px) + 10px); }
 .run-recap.recap-header { padding:0; min-width:0; border-color:var(--outcome-edge,var(--control-edge)); }
 .recap-header.run-outcome-victory { --masthead-art:url("./art/victory-screen.webp"); }
 .recap-header.run-outcome-defeat { --masthead-art:url("./art/defeat-screen.webp"); }

@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v443';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v444';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v423';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v443';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v444';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
@@ -190,7 +190,7 @@ let historyAccount='';
 let historyAccounts=[];
 let historySync=Promise.resolve();
 const undoneRecaps=new Map();
-let historyTab='runs';
+let historyTab='stats';
 let selectedRun=null;
 let recapSeat=null;
 let recapDeckSeat=null;
@@ -204,7 +204,7 @@ let resultRecapOrigin=null;
 let runReplay=null;
 let replayStep=0;
 let statsOrder={sortKind:'',sort:'',ascending:false};
-let statsFilter={sample:'all'};
+let statsFilter={sample:'all',abandoned:'include'};
 let setupSeat = 0;
 let deckHero = 0;
 let sharedDeck = 'main';
@@ -3271,6 +3271,8 @@ function statsScreen(runs,selected) {
   return statsView({runs,filter:statsFilter,tab:historyTab,selected,
     recap,recapSeat,recapDeckSeat,recapRewardsSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
     ...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,abilityTypeCounts,
+    filtersOpen:Boolean(root.querySelector('.stats-filter-group[open]')),
+    cardDetailsOpen:Boolean(root.querySelector('.stats-card-detail[open]')),
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css,count=1)=>count>1?cardStackPreview(art,count,true,{css,visible:Math.min(count,3)}):
@@ -3291,15 +3293,23 @@ function selectRecapHeroTab(tab) {
 }
 
 root.addEventListener('keydown',event=>{
-  const tab=event.target.closest('.recap-hero-tabs [role="tab"]');
+  const tab=event.target.closest('.recap-hero-tabs [role="tab"], .stats-tabs [role="tab"]');
   if (!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
   const tabs=[...tab.parentElement.querySelectorAll('[role="tab"]')];
   const current=tabs.indexOf(tab);
   const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
     (current+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
   event.preventDefault();
-  selectRecapHeroTab(tabs[next]);
+  if (tab.dataset.act==='stats-tab') selectStatsTab(tabs[next].dataset.val);
+  else selectRecapHeroTab(tabs[next]);
 });
+
+function selectStatsTab(tab) {
+  if (!Object.hasOwn(statsTabs,tab)||tab===historyTab) return;
+  historyTab=tab;
+  render();
+  document.getElementById('stats-tab-'+tab)?.focus({preventScroll:true});
+}
 
 let recapNavigationFrame=0;
 let recapJump=null;
@@ -3380,7 +3390,7 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   if (!keepSelection) {
     currentRunRecap=null;
     selectedRun=null;
-    historyTab='runs';
+    if (!focusAccount) historyTab='stats';
   }
   const pendingSave=!account&&!onlineRun&&completed?recordOfflineRun(completed):null;
   if (onlineRun) leaveRoomView();
@@ -4644,13 +4654,13 @@ function restoreView() {
   logDockScroll=Number.isFinite(view.logDockScroll)?view.logDockScroll:0;
   if (view.screen==='stats'||view.panel==='run-history') {
     screen='stats';
-    historyTab=Object.hasOwn(statsTabs,view.historyTab)?view.historyTab:'runs';
+    historyTab=Object.hasOwn(statsTabs,view.historyTab)?view.historyTab:view.selectedRun?'history':'stats';
     historyAccount=typeof view.historyAccount==='string'?view.historyAccount:'';
     selectedRun=typeof view.selectedRun==='string'?view.selectedRun:null;
     recapSeat=Number.isInteger(view.recapSeat)&&view.recapSeat>=0&&view.recapSeat<6?view.recapSeat:null;
     const position=view.historyListPosition;
     historyListPosition=Number.isFinite(position?.scroll)&&Number.isFinite(position?.top)?position:null;
-    statsFilter=view.statsFilter??statsFilter;
+    statsFilter={...statsFilter,...view.statsFilter};
     if (!view.sequentialBuildFilter&&statsFilter.build) statsFilter.build=formatGameVersion(statsFilter.build);
     statsOrder=view.statsOrder??statsOrder;
     return;
@@ -7281,6 +7291,7 @@ root.addEventListener('click', event => {
       return render({focusHeading:true});
     }
     if (act==='stats-run') {
+      historyTab='history';
       historyListPosition={scroll:window.scrollY,top:control.getBoundingClientRect().top};
       selectedRun=val;
       recapSeat=null;
@@ -7299,6 +7310,7 @@ root.addEventListener('click', event => {
     if (act==='recap-jump') return jumpToRecapSection(val);
     if (act==='stats-all') {
       const id=selectedRun, position=historyListPosition;
+      historyTab='history';
       selectedRun=null;
       historyListPosition=null;
       render({focusHeading:!position});
@@ -7310,10 +7322,7 @@ root.addEventListener('click', event => {
       }
       return;
     }
-    if (act==='stats-tab') {
-      historyTab=val;
-      return render();
-    }
+    if (act==='stats-tab') return selectStatsTab(val);
     if (act==='stats-sort') {
       const [sortKind,sort]=val.split(':');
       const column=control.closest('th');
