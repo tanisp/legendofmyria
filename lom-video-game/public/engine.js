@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v433';
+import { createEffects } from './effect-runtime.js?v=v434';
 import { createEnemyRules } from './enemy-rules.js?v=v413';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy } from './run-stats.js?v=v433';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence } from './run-stats.js?v=v434';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -866,6 +866,7 @@ function curseHero(state,index,zone='discard',count=1,deferred,source) {
     }
     stopForecast(state,'A Curse may be added');
     const entry=cardInstance(state,'curse');
+    recordCardPresence(state,{type:'cards',id:entry.id,seat:index});
     remaining--;
     if(zone==='discard')actor.discard.push(entry);
     else actor.draw.push(entry);
@@ -893,7 +894,7 @@ function curse(state,zone='discard',count=1,source) {
     }
   });
 }
-function draw(state,index,count,showBadge=true,redPhase) {
+function draw(state,index,count,showBadge=true,redPhase,performer=index) {
   const actor=state.combat.heroes[index], keys=[], drawn=[];
   if (count>0 && (actor.draw?.length || actor.discard?.length || actor.infiniteDraw || !actor.draw)) {
     stopForecast(state,`Draw up to ${count} ${count===1?'card':'cards'}`);
@@ -918,6 +919,7 @@ function draw(state,index,count,showBadge=true,redPhase) {
     const entry=actor.draw.pop();
     if (entry) {
       actor.hand.push(entry);
+      recordCardPresence(state,{type:'cards',id:entry.id,seat:index});
       recordCardFlow(state,index,entry.id,'drawn');
       if (!redPhase) recordCardFlow(state,index,entry.id,'drawnOutsideRed');
       keys.push(entry.key);
@@ -928,7 +930,8 @@ function draw(state,index,count,showBadge=true,redPhase) {
   }
   if (drawn.length) {
     if (showBadge) state.combat.motionEvents.at(-1).cardCount=drawn.length;
-    recordActionValue(state,'Draw',drawn.length,index);
+    recordActionValue(state,'Draw',drawn.length,index,1,redPhase);
+    if (!redPhase) recordControl(state,'cardsDrawnOutsideRed',drawn.length,performer);
     visual(state, `${heroes[state.party[index].id].name} drew ${drawn.length === 1 ? 'a card' : drawn.length+' cards'}`, drawn,'action','hero:'+index);
   }
   return keys;
@@ -947,7 +950,7 @@ function playEnergy(state,index,count,redPhase) {
   }
   if (dealt.length) {
     recordActionValue(state,'Play Energy',dealt.length,index);
-    if (!redPhase) recordControl(state,'energyOutsideRed',dealt.length);
+    if (!redPhase) recordControl(state,'energyOutsideRed',dealt.length,index);
     visual(state, `${heroes[state.party[index].id].name} drew Energy`, dealt.map(id=>energyArt(id)),'action','hero:'+index);
   }
 }
@@ -1009,6 +1012,7 @@ function nextRound(state) {
   const battle=state.combat;
   battle.turnTransition=true;
   battle.round++;
+  recordRoundCardPresence(state);
   combatMotion(state,'turn-banner',null,null,[{team:'hero',round:battle.round}]);
   combatMotion(state,'shuffle-intention','intention-deck','intention-deck');
   const intentions=battle.intentionDeck=shuffle(state,buildIntentionDeck(state.party.length));
@@ -1034,7 +1038,7 @@ function nextRound(state) {
     delete actor.toughOrigins;
     actor.tokens.tough=0;actor.tokens.keen=0;
     const refreshed=actor.played.filter(card=>!card.done&&card.ready===false).length;
-    if (refreshed) recordActionValue(state,'Refresh Ability',refreshed,index);
+    if (refreshed) recordActionValue(state,'Refresh Ability',refreshed,index,1,true);
     for(const card of actor.played)if(!card.done)card.ready=true;
     const energyToRefresh=actor.energy.flatMap((source,offset)=>source.ready?[]:[offset]);
     effects.start(state,{hero:index,redPhase:'refresh'},energyToRefresh.map((offset,i)=>['ready',offset,i===0]));
@@ -1698,9 +1702,9 @@ export const canBatchActivate = source => source.ready&&!relics[source.id]?.acti
 function refreshEnergy(state,index,source,redPhase,first=true) {
   if (!source || source.ready) return;
   source.ready=true;
-  recordActionValue(state,'Refresh Energy',1,index,Number(first));
+  recordActionValue(state,'Refresh Energy',1,index,Number(first),redPhase);
   recordCardEffect(state,energyCardSource(source,index),'refreshed');
-  if (!redPhase) recordControl(state,'energyOutsideRed');
+  if (!redPhase) recordControl(state,'energyOutsideRed',1,index);
   delete source.pendingPayment;
   const relic=relics[source.id];
   const announce=()=>visual(state,`${relic?.name??source.name} refreshed`,[energyArt(source.id,source.upgraded)]);

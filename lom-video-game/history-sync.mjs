@@ -22,9 +22,10 @@ const cardRef = value => object(value) && ['card','energy','heroic'].includes(va
 const deck = value => object(value) && fields(value,['cards','energy','heroic'],ids);
 const use = value => object(value) && identifier(value.id) &&
   fields(value,['seat','played','replayed','activated','energy','drawn','leftInHand','damage','kills','dealt','triggered','lost'],number) &&
-  fields(value,['dotDamage','hpSaved','healed','drawnOutsideRed','removedUnplayed','cardsDrawn','pushRanks','tokensGenerated',
-    'energyRefreshed','cardsLost','cardsDiscarded','breakpointsMet','tokensSpent','tokensConsumed','energyGenerated','refreshed','downgraded'],amount=>number(amount)&&amount>=0) &&
+  fields(value,['dotDamage','hpSaved','healed','drawnOutsideRed','removedUnplayed','cardsDrawn','cardsDrawnOutsideRed','pushRanks','enemiesPushed','tokensGenerated',
+    'energyRefreshed','energyRefreshedOutsideRed','cardsLost','cardsDiscarded','breakpointsMet','tokensSpent','tokensConsumed','energyGenerated','refreshed','downgraded'],amount=>number(amount)&&amount>=0) &&
   fields(value,['damageByType','mitigationByType','playsByRank','tokensCreated'],counts) &&
+  optional(value.presentRounds,rounds=>list(rounds,round=>Number.isInteger(round)&&round>0)) &&
   fields(value,['tokensSpentByType','tokensConsumedByType'],map=>
     counts(map)&&Object.values(map).every(amount=>Number.isInteger(amount)&&amount>=0));
 const source = value => use(value) && identifier(value.type) &&
@@ -42,12 +43,13 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
   fields(value,['depth','durationMs','damageDealt'],number) &&
   list(value.party,hero=>deck(hero) && number(hero.startHp) && number(hero.damage) && number(hero.healed) &&
     fields(hero,['endHp','damageDealt','kills','healingGiven','overhealing'],number) &&
+    fields(hero,['defenseProvided'],amount=>number(amount)&&amount>=0) &&
     fields(hero,['unusedEnergy','energyCleanupRounds'],amount=>Number.isInteger(amount)&&amount>=0) &&
     fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks',
-      'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints'],counts) &&
+      'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints','control'],counts) &&
     fields(hero,['actionTotals','tokenImpactByType','heroTokenImpact','indirectTokenImpact'],namedTotals) &&
     optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
-  fields(value,['energyOutsideRed','enemiesPushed'],amount=>Number.isInteger(amount)&&amount>=0) &&
+  fields(value,['energyOutsideRed','enemiesPushed','cardsDrawnOutsideRed','presenceTrackedFromRound'],amount=>Number.isInteger(amount)&&amount>=0) &&
   list(value.cards,use) && list(value.relics,use) && optional(value.heroicUses,rows=>list(rows,use)) && optional(value.basicEnergyUses,rows=>list(rows,use)) && list(value.sources,source) &&
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&opponent(row)) &&
   optional(value.enemyInstances,rows=>object(rows)&&Object.entries(rows).every(([id,row])=>identifier(id)&&enemyInstance(row))) &&
@@ -55,7 +57,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints'],counts) &&
   fields(value,['tokenDamage','tokenImpactByType','heroTokenImpact','indirectTokenImpact','actionTotals'],namedTotals) &&
   optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
-  ['cardFlow','abilityUsageTracking','energyTracking','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking','enemyMitigationTracking']
+  ['cardFlow','abilityUsageTracking','energyTracking','nonRedActionTracking','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking','enemyMitigationTracking']
     .every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
   optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)&&
     optional(place.damageToEnemies,amount=>number(amount)&&amount>=0)) &&

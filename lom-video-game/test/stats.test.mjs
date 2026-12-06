@@ -38,11 +38,7 @@ test('the second encounter keeps its plus label in run history and both recap vi
       assert.match(combat,/<h3>Offense<\/h3>[\s\S]*<h3>Defense<\/h3>/);
       assert.doesNotMatch(combat,/<(?:table|meter)\b|Healing given|Healing received/);
     }
-    if (seat===null) {
-      assert.doesNotMatch(view,/<nav class="recap-combat-jumps"/);
-      assert.match(view,/<h2>Virtues<\/h2>[\s\S]*<h2>Enemies<\/h2>[\s\S]*<h2>What exhausted the heroes<\/h2>[\s\S]*<h2>Locations<\/h2>/);
-    }
-    else assert.match(view,/<nav class="recap-combat-jumps"[^>]*>Combat 1Combat 2\+<\/nav>/);
+    assert.doesNotMatch(view,/<nav class="recap-combat-jumps"/);
   }
 });
 
@@ -431,7 +427,7 @@ test('party recap has no hero chart dropdowns and personal recaps use only that 
   assert.doesNotMatch(party,/<h2>Hero charts<\/h2>|recap-hero-charts/);
   assert.match(party.split('>Combats</h2>')[0],/<strong>100<\/strong><span>Damage dealt/);
   for (const [seat,offense,defense,overkill,kills] of [[0,60,24,5,2],[1,40,2,3,1]]) {
-    const charts=runDetail(recap,options,seat).split('>Damage by fight</h2>')[0];
+    const charts=runDetail(recap,options,seat).split('>Combats</h2>')[0];
     assert.match(charts,new RegExp(`<strong>${offense}</strong><span>Damage dealt`));
     assert.match(charts,new RegExp(`<strong>${defense}</strong><span>Damage mitigated`));
     assert.match(charts,new RegExp(`Enemies defeated</dt><dd>${kills}</dd></div><div><dt>Overkill damage</dt><dd>${overkill}</dd>`));
@@ -577,11 +573,11 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   ]);
   assert.deepEqual(summary.detail.virtues,data().virtues);
   const recap=runDetail(summary,{button:label=>label,escape:String,preview:art=>art.name});
-  assert.match(recap,/Biggest single hit/);
+  assert.match(recap,/Biggest Single-Hit/);
   assert.match(recap,/Damage dealt/);
   assert.match(recap,/Applied to enemies/);
   assert.match(recap,/<h2>Virtues<\/h2>/);
-  assert.ok(recap.indexOf('<h2>Game time</h2>')>=0&&recap.indexOf('<h2>Game time</h2>')<recap.indexOf('<h2>Run Aspects</h2>'));
+  assert.ok(recap.indexOf('<h2>Game time</h2>')>recap.indexOf('>Campfire</h2>'));
   assert.doesNotMatch(recap,/recap-hero-charts/);
 });
 
@@ -616,7 +612,7 @@ test('personal damage includes independently credited Poison and Bleed and older
   assert.equal(tracked.cards.find(card=>card.id==='TCa2').damage,3);
   assert.equal(tracked.cards.find(card=>card.id==='TCa2').dotDamage,2);
   assert.equal(heroPerformance(recap,1).dps,.5);
-  assert.match(runDetail(recap,{escape:String,preview:art=>art.name},1),/Tidecaller · Personal stats/);
+  assert.match(runDetail(recap,{escape:String,preview:art=>art.name},1),/<h2>Run Aspects<\/h2>/);
   assert.doesNotMatch(runDetail(recap,{escape:String,preview:art=>art.name},1),/Plague Wind/);
   // Older records only stored the attack portion on the card itself.
   delete tracked.party[1].damageDealt;
@@ -646,15 +642,16 @@ test('cards receive the HP prevented by their own Weak, Block and Tough tokens',
   const fight=recap.detail.fights[0];
   assert.equal(fight.party[0].damage,0);
   assert.deepEqual(fight.party[0].prevented,{weak:4,block:2,tough:1});
+  assert.equal(fight.party[0].defenseProvided,7);
   assert.deepEqual(Object.fromEntries(fight.cards.filter(card=>card.hpSaved).map(card=>[card.id,card.hpSaved])),
     {TC02:4,RV06:2,defend:1});
   assert.equal(validOfflineRecap(recap),true);
   for (const seat of [null,0]) {
     const view=runDetail(recap,{escape:String,preview:art=>art.name},seat);
-    const highlights=view.split('<h2>Defensive Highlights</h2>')[1].split('</section>')[0];
-    assert.match(highlights,/Top damage-mitigating card.*Damage mitigated<\/dt><dd>4<\/dd>/s);
-    assert.match(highlights,/Top damage-mitigating token.*<h4>Weak<\/h4>.*Damage mitigated<\/dt><dd>4<\/dd>/s);
-    assert.match(highlights,/Top healing card<\/h3><p class="stats-note">No recorded source/);
+    const highlights=view.split('<h3>Defensive Highlights</h3>')[1].split('<h3>Control Highlights</h3>')[0];
+    assert.match(highlights,/Top Defensive Card.*Damage mitigated<\/dt><dd>4<\/dd>/s);
+    assert.match(highlights,/Top Defensive Token.*<strong>Weak<\/strong>.*Damage mitigated<\/dt><dd>4<\/dd>/s);
+    assert.match(highlights,/Top Healing Card<\/h4><p class="stats-note">No recorded source/);
     const defend=view.match(/<h3>Defend<\/h3>\s*<dl[^>]*>(.*?)<\/dl>/s)?.[1];
     assert.match(defend,/<dt>Damage blocked<\/dt><dd>1<\/dd>/);
   }
@@ -692,7 +689,7 @@ test('attack bonuses split from attack damage, and healing reports uses and actu
   for (const seat of [null,0]) {
     const markup=runDetail(recap,{escape:String,preview:art=>art.name},seat);
     assert.match(markup,/Ability damage<\/dt><dd>0<\/dd>/);
-    assert.match(markup,/Top healing card<\/h3>.*<h3>Mend<\/h3>.*HP healed<\/dt><dd>4<\/dd>/s);
+    assert.match(markup,/Top Healing Card<\/h4>.*<strong>Mend<\/strong>.*HP healed<\/dt><dd>4<\/dd>/s);
     const actions=markup.split('id="recap-actions"')[1].split('</section>')[0];
     const heal=actions.split('<h4>Heal</h4>')[1]?.split('</article>')[0];
     assert.match(heal,/<dt>Healing given<\/dt><dd>4<\/dd>.*<dt>Healing received<\/dt><dd>4<\/dd>.*<dt>Unused healing<\/dt><dd>1<\/dd>/s);
@@ -732,7 +729,8 @@ test('a multi-target hit records its total, target count, token bonus and Locati
   });
   for (const seat of [null,0]) {
     const markup=runDetail(recap,{button:label=>label,escape:String,preview:art=>art.name},seat);
-    assert.match(markup,/2 enemies and 1 location hit · 18 total damage/);
+    assert.match(markup,/<dt>AOE damage<\/dt><dd>18<\/dd>/);
+    assert.match(markup,/<dt>Enemies hit<\/dt><dd>2<\/dd>.*<dt>Locations hit<\/dt><dd>1<\/dd>/s);
     assert.match(markup,/Damage per round/);
     assert.match(markup,/<dt>Attack token damage dealt<\/dt><dd>9<\/dd>/);
     assert.match(markup,/<dt>Token interactions<\/dt><dd>1<\/dd>/);
@@ -774,16 +772,17 @@ test('Biggest Hit ranks by full damage and reports overkill for both the target 
   const options={button:label=>label,escape:String,preview:art=>art.name};
   for (const seat of [null,0]) {
     const markup=runDetail(recap,options,seat);
-    const highlights=markup.split('<h2>Offensive Highlights</h2>')[1].split('</section>')[0];
-    assert.match(highlights,/Biggest single hit · 6 damage \(4 overkill\)/);
-    assert.match(highlights,/2 enemies and 1 location hit · 12 total damage \(4 overkill\)/);
-    assert.match(highlights,/<h3>Top damage sources<\/h3>/);
+    const highlights=markup.split('<h3>Offensive Highlights</h3>')[1].split('<h3>Defensive Highlights</h3>')[0];
+    assert.match(highlights,/Biggest Single-Hit.*<dt>Hit damage<\/dt><dd>6<\/dd>.*<dt>Overkill damage<\/dt><dd>4<\/dd>/s);
+    assert.match(highlights,/<dt>Total attack damage<\/dt><dd>12<\/dd>.*<dt>Total attack overkill<\/dt><dd>4<\/dd>/s);
+    assert.match(highlights,/<h4>Top Damage Card<\/h4>/);
     assert.doesNotMatch(markup.split('id="recap-actions"')[1].split('</section>')[0],/Biggest single hit/);
   }
   const legacy=structuredClone(recap);
   delete legacy.detail.fights[0].biggestHit.overkillDamage;
   delete legacy.detail.fights[0].biggestHit.totalOverkillDamage;
-  assert.doesNotMatch(runDetail(legacy,options),/damage \(\d+ overkill\)/);
+  const single=runDetail(legacy,options).split('<h4>Biggest Single-Hit</h4>')[1].split('</article>')[0];
+  assert.doesNotMatch(single,/<dt>Overkill damage/);
   legacy.detail.fights[0].biggestHit.totalOverkillDamage='unknown';
   assert.equal(validOfflineRecap(legacy),false);
 });
@@ -825,13 +824,13 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
     assert.match(markup,/Ability Cards/);
     const titles=[...markup.matchAll(/<h2(?: [^>]*)?>([^<]+)<\/h2>/g)].map(([,title])=>title);
     const cardsIndex=titles.indexOf('Ability Cards');
-    assert.deepEqual(titles.slice(cardsIndex,cardsIndex+7),['Ability Cards','Energy','Tokens','Actions','Virtues','Enemies','Locations']);
+    assert.deepEqual(titles.slice(cardsIndex,cardsIndex+8),['Ability Cards','Card Types','Energy','Tokens','Actions','Virtues','Enemies','Locations']);
     assert.ok(!titles.includes('What exhausted the heroes'));
     assert.match(markup,/<dt>Unplayed<\/dt><dd>[1-9]/);
     assert.match(markup,/<dt>Cards drawn<\/dt><dd>0<\/dd>/);
     const gallery=markup.split('stats-gallery-card-usage')[1].split('</section>')[0];
     assert.doesNotMatch(gallery,/<dd>0<\/dd>/);
-    assert.equal(markup.includes('<h3>Control</h3>'),seat===null);
+    assert.equal([...markup.matchAll(/<h3>Control<\/h3>/g)].length,1);
   }
   delete summary.detail.fights[0].abilityUsageTracking;
   delete summary.detail.fights[0].energyOutsideRed;
@@ -961,6 +960,7 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   assert.equal(find('relics','R012').energyGenerated,1);
   assert.equal(find('relics','R012').refreshed,1);
   assert.equal(find('relics','R012').cardsDrawn,1);
+  assert.equal(find('relics','R012').cardsDrawnOutsideRed,undefined);
   assert.equal(validOfflineRecap(recap),true);
 
   const options={button:label=>label,escape:String,preview:art=>art.name};
@@ -968,7 +968,7 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   for (const seat of [null,0]) {
     const section=energySection(seat);
     assert.match(section,/<dt>Total Energy generated<\/dt><dd>4<\/dd>/);
-    assert.match(section,/<dt>Energy from Energy cards<\/dt><dd>4<\/dd>/);
+    assert.doesNotMatch(section,/Energy from Energy cards|Energy from Ability Cards|Put in play/);
     assert.match(section,/<dt>Energy per round<\/dt><dd>2<\/dd>/);
     assert.match(section,/<dt>Energy per combat<\/dt><dd>4<\/dd>/);
     assert.match(section,/<h3>Basic Energy<\/h3>/);
@@ -1035,13 +1035,16 @@ test('Actions uses the token layout, sums permitted counts, and keeps Gain Curse
   const fight=recap.detail.fights[0];
   fight.actionTotals={
     Attack:{count:2,value:12,max:8}, Heal:{count:1,value:3}, Push:{count:1,value:2},
-    Draw:{count:1,value:4}, Discard:{count:1,value:2}, 'Cleanup Discard':{count:1,value:3},
+    Draw:{count:3,value:14,outsideRedCount:1,outsideRedValue:4},
+    Discard:{count:2,value:8,outsideRedCount:1,outsideRedValue:2}, 'Cleanup Discard':{count:1,value:3},
     'Lose Ability':{count:1,value:2}, 'Lose Energy':{count:1,value:1}, 'Cleanup Loss':{count:1,value:1},
-    'Refresh Energy':{count:1,value:4}, 'Refresh Ability':{count:1,value:2},
+    'Refresh Energy':{count:3,value:10,outsideRedCount:1,outsideRedValue:4},
+    'Refresh Ability':{count:3,value:4,outsideRedCount:1,outsideRedValue:2},
     'Downgrade Heroic Energy':{count:1,value:1}, 'Receive Curse':{count:3,value:4},
     'Deal True Damage':{count:1,value:9}, Move:{count:2,value:2}
   };
   fight.party[0].actionTotals=structuredClone(fight.actionTotals);
+  fight.cards[0].drawnOutsideRed=4;
   const options={button:label=>label,escape:String,preview:art=>art.name};
   for (const seat of [null,0]) {
     const actions=runDetail(recap,options,seat).split('id="recap-actions"')[1].split('</section>')[0];
@@ -1050,6 +1053,7 @@ test('Actions uses the token layout, sums permitted counts, and keeps Gain Curse
     assert.deepEqual([...actions.matchAll(/<h4>(.*?)<\/h4>/g)].map(([,name])=>name),
       ['Attack','Heal','Push','Draw','Discard','Loss','Refresh','Downgrade','Gain Curse']);
     assert.match(actions,/<dt>Greatest single Attack<\/dt><dd>8<\/dd>/);
+    assert.match(actions,/<dt>Cards drawn<\/dt><dd>4<\/dd>/);
     assert.match(actions,/<dt>Cards discarded<\/dt><dd>5<\/dd>/);
     assert.match(actions,/<dt>Cards lost<\/dt><dd>4<\/dd>/);
     assert.match(actions,/<dt>Cards refreshed<\/dt><dd>6<\/dd>/);
@@ -1058,4 +1062,115 @@ test('Actions uses the token layout, sums permitted counts, and keeps Gain Curse
     assert.match(actions,/<dt>Curses gained<\/dt><dd>4<\/dd>/);
     assert.doesNotMatch(actions,/Overkill damage|Cards played|Hits landed|Deal True Damage|>Move</);
   }
+});
+
+test('the recap ranks highlights, groups card categories, and summarizes Campfire healing',()=>{
+  const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0},{id:'reaver',mentor:'lightbringer',rank:1}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','abandoned');
+  const fight=recap.detail.fights[0];
+  Object.assign(fight.party[0],{damageDealt:20,damage:12,defenseProvided:1,healingGiven:1,control:{cardsDrawnOutsideRed:3,enemiesPushed:1}});
+  Object.assign(fight.party[1],{damageDealt:2,damage:4,defenseProvided:5,healingGiven:2,control:{cardsDrawnOutsideRed:1,enemiesPushed:5}});
+  fight.cards.push({id:'TC08',seat:1,played:2,enemiesPushed:5,pushRanks:6,hpSaved:5},
+    {id:'RV07',seat:0,cardsDrawn:3,cardsDrawnOutsideRed:3},{id:'curse',seat:0,drawn:1},{id:'mend',seat:1,healed:2},
+    {id:'strike',seat:0,played:1,damage:20,energy:1});
+  fight.relics.push({id:'R012',seat:0,cardsDrawn:9});
+  fight.tokenDamage={strength:{dealt:8},block:{preventedForHeroes:5}};
+  fight.heroTokenImpact={block:{prevented:5}};
+  fight.actionTotals['Receive Curse']={value:2,count:1};
+  recap.detail.campfires.push({depth:0,encounter:'thetwins',before:[3,10],after:[10,10]});
+  recap.detail.drafts.push({status:'claimed',pairs:[[{id:'TC08',seat:1,virtue:'Add'}]],adds:[]});
+  recap.detail.virtues.push({name:'Discover',seat:1,after:{type:'energy',id:'R012'}});
+  const options={button:label=>label,escape:String,preview:art=>art.name,
+    artImage:(art,css)=>`<img src="${art.image}" class="${css}">`};
+  const view=runDetail(recap,options);
+  const award=title=>view.split('<h4>'+title+'</h4>')[1].split('</article>')[0];
+  assert.match(award('Damage Leader'),/<strong>Adept<\/strong>.*<dd>20<\/dd>/s);
+  assert.match(award('Top Damage Card'),/<strong>Strike<\/strong>/);
+  assert.match(award('Top Damage Token'),/<strong>Strength<\/strong>/);
+  assert.match(award('The Tank'),/<strong>Reaver<\/strong>.*<dd>5<\/dd>.*<dd>2<\/dd>/s);
+  assert.match(award('Most Damage Taken'),/<strong>Adept<\/strong>.*<dd>12<\/dd>/s);
+  assert.match(award('CC King'),/<strong>Reaver<\/strong>.*<dd>6<\/dd>/s);
+  assert.match(award('Deck Control'),/<strong>.*<\/strong>.*<dt>Cards drawn outside RED<\/dt><dd>3<\/dd>/s);
+  assert.match(award('Battlefield Control'),/<strong>Bubble<\/strong>.*<dd>5<\/dd>/s);
+  const personal=runDetail(recap,options,1);
+  const headings=markup=>[...markup.matchAll(/<h2(?: [^>]*)?>([^<]+)<\/h2>/g)].map(([,name])=>name);
+  assert.deepEqual(headings(personal),headings(view));
+  const summary=personal.split('<h2>Run Aspects</h2>')[1].split('id="recap-combats"')[0];
+  assert.match(summary,/<h3>Control<\/h3>.*<dt>Enemies pushed<\/dt><dd>5<\/dd>/s);
+  const combat=personal.split('id="recap-combat-0"')[1].split('id="recap-highlights"')[0];
+  assert.doesNotMatch(combat,/<h3>Control<\/h3>/);
+  const abilities=view.split('id="recap-cards"')[1].split('id="recap-card-types"')[0];
+  assert.deepEqual([...abilities.matchAll(/<section class="recap-ability-group"><h3>([^<]+)/g)].map(([,name])=>name),
+    ['Main Deck Cards','Core Cards','Starter Cards','Curses']);
+  const types=view.split('id="recap-card-types"')[1].split('</section>')[0];
+  assert.match(types,/<h4>Energy<\/h4>.*<dt>Added<\/dt><dd>1<\/dd>.*<dt>Played<\/dt><dd>4<\/dd>/s);
+  assert.match(types,/<h4>Curse<\/h4>.*<dt>Added<\/dt><dd>2<\/dd>/s);
+  assert.match(view,/role="tablist" aria-label="Final decks by hero"/);
+  assert.match(view,/role="tabpanel"\s+aria-labelledby="recap-deck-tab-1" hidden/);
+  assert.match(view,/<h5>Aggressive · [1-9]/);
+  const campfire=view.split('id="recap-campfire"')[1];
+  assert.match(campfire,/src="\/assets\/campfire"/);
+  assert.match(campfire,/<dt>HP restored<\/dt><dd>7<\/dd>/);
+  assert.match(campfire,/<dt>Average HP per hero<\/dt><dd>3.5<\/dd>/);
+});
+
+test('Rewards shows drafted pairs and each change by hero, and overall Virtue stats keep each phase',()=>{
+  const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0},{id:'reaver',mentor:'lightbringer',rank:1}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','abandoned');
+  const fight=recap.detail.fights[0];
+  recap.detail.drafts=[{depth:-1,status:'claimed',pairs:[[{id:'TC08',seat:0,virtue:'Alter'},{id:'RV07',seat:1,virtue:'Add'}]],adds:[]},
+    {depth:0,encounter:'thetwins',status:'rerolled',pairs:[[{id:'TC08',seat:null,virtue:'Alter'}]],adds:[]}];
+  recap.detail.virtues=[{name:'Alter',seat:0,draft:0,before:{type:'card',id:'strike'},after:{type:'card',id:'AD10'}},
+    {name:'Add',seat:1,draft:0,after:{type:'card',id:'RV07'}}];
+  fight.depth=1;
+  const other={id:'second-option',encounter:'infusedursine',location:'CRL1',depth:1};
+  fight.alternatives=[{id:fight.id,encounter:fight.encounter,location:fight.location},other];
+  recap.detail.mapReveals=[{id:fight.id,encounter:fight.encounter,location:fight.location,depth:1},other];
+  const options={button:label=>label,escape:String,preview:art=>art.name};
+  const view=runDetail(recap,options);
+  assert.doesNotMatch(view,/<h2>(Choices by act|Deck changes)/);
+  const rewards=view.split('id="recap-rewards"')[1].split('id="recap-decks"')[0];
+  assert.match(rewards,/role="tablist" aria-label="Rewards by hero"/);
+  assert.match(rewards,/<h4>Opening Rewards<\/h4>.*Drafted pairs.*Bubble.*Alter.*Strike\s*<span aria-label="changed to">→<\/span>/s);
+  assert.match(rewards,/<h6>Add<\/h6>/);
+  assert.equal([...rewards.matchAll(/aria-label="changed to"/g)].length,1);
+  const path=view.split('id="recap-map-path"')[1].split('</section>')[0];
+  assert.match(path,/<h3>Act II<\/h3>.*data-taken="true".*data-taken="false"/s);
+  assert.doesNotMatch(path,/Act IV/);
+
+  const overall=statsView({runs:[recap],tab:'virtues',filter:{sample:'all',abandoned:'include'},
+    ...options,artImage:()=>''});
+  const phases=overall.split('<h2>Virtues by phase</h2>')[1];
+  assert.match(phases,/<caption>Opening Rewards<\/caption>.*Alter<\/span><\/th><td>1<\/td><td>1<\/td>/s);
+  assert.match(phases,/<caption>Rewards after Combat 1<\/caption>.*Alter<\/span><\/th><td>1<\/td><td>0<\/td>/s);
+  const map=phases.split('<caption>Map before Combat 2</caption>')[1];
+  assert.match(map,/Discover<\/span><\/th><td>1<\/td><td>0<\/td>/);
+  assert.match(map,/Refine<\/span><\/th><td>1<\/td><td>1<\/td>/);
+  assert.doesNotMatch(view,/Virtues by phase/);
+});
+
+test('card availability is recorded per combat and round without recap rows',()=>{
+  let run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const current=()=>run.stats.detail.fights[0];
+  const presence=id=>current().cards.find(row=>row.id===id).presentRounds;
+  assert.equal(current().presenceTrackedFromRound,1);
+  assert.deepEqual(presence('mend'),[1]);
+  assert.deepEqual(presence('strike'),[1]);
+  const actor=run.combat.heroes[0];
+  for (const zone of ['draw','hand','discard']) {
+    actor.loss.push(...actor[zone].filter(entry=>entry.id==='mend'));
+    actor[zone]=actor[zone].filter(entry=>entry.id!=='mend');
+  }
+  run.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+  run=dispatch(run,{type:'end'});
+  assert.equal(run.combat.round,2);
+  assert.deepEqual(presence('mend'),[1]);
+  assert.deepEqual(presence('strike'),[1,2]);
+  assert.deepEqual(current().basicEnergyUses.find(row=>row.id==='basic').presentRounds,[1,2]);
+  const recap=summarizeRun(run,'offline','abandoned');
+  assert.equal(validOfflineRecap(recap),true);
+  assert.doesNotMatch(runDetail(recap,{escape:String,preview:art=>art.name}),/Combats Present|Rounds Present/i);
 });

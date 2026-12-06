@@ -2056,7 +2056,7 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-enemy-group[data-size="small"] { --opponent-card-width:calc(var(--stats-enemy-height) * 5 / 7); --stats-tile-width:24rem; }
 .stats-gallery-location { --opponent-card-width:calc(var(--stats-location-height) * 152 / 87.5); --stats-tile-width:32rem; }
 .stats-gallery-symbol { --stats-tile-width:14rem; }
-.stats-token-group { display:grid; gap:.65rem; min-width:0; }
+:is(.stats-token-group,.recap-ability-group) { display:grid; gap:.65rem; min-width:0; }
 :is(.stats-gallery-token,.stats-gallery-action) { --stats-tile-width:21rem; }
 .stats-gallery-item {
   display:grid; align-content:start; gap:.45rem; padding:.65rem; min-width:0;
@@ -2121,7 +2121,25 @@ html.no-motion .shared-cursor { transition:none; }
   grid-area:art; display:grid; place-items:center; width:100px; height:100px;
   font:85px/1 Myria Symbols,sans-serif; color:var(--symbol-color);
 }
-.recap-damage-sources { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.65rem; }
+.stats-virtue-phases caption { text-align:left; padding:.4rem .55rem; font-weight:700; }
+.recap-highlight-group { display:grid; gap:.45rem; min-width:0; }
+.recap-highlight-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:.65rem;
+}
+.recap-award {
+  min-width:0; padding:.65rem; display:grid; align-content:start; gap:.45rem;
+  border:1px solid var(--line); border-radius:7px; background:var(--surface-dark);
+}
+.recap-award h4 { font-size:1rem; margin:0; }
+.recap-award-body { display:flex; align-items:flex-start; gap:.55rem; min-width:0; }
+.recap-award-art { flex:none; width:64px; }
+.recap-award-art[data-kind="card"] { width:80px; --stats-card-height:112px; }
+.recap-award-art[data-kind="token"] .stats-asset-token { --stats-art-height:64px; }
+.recap-award-art .recap-hero-portrait { width:64px; height:64px; }
+.recap-award-stats { flex:1; min-width:0; display:grid; gap:.35rem; }
+.recap-award-stats .stats-gallery-values { grid-template-columns:minmax(0,1fr); }
+.recap-award-stats .stats-gallery-values > div { display:flex; justify-content:space-between; gap:.4rem; }
+.recap-award-stats .stats-gallery-values dd { margin:0; text-align:right; overflow-wrap:anywhere; }
 
 /* The printed pair rows leave the center of the board clear for dropping a pair. */
 .board-reward[data-drag-reward] { cursor:grab; touch-action:none; }
@@ -2329,6 +2347,43 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-chips,.recap-changes { display:flex; flex-wrap:wrap; gap:.42rem; }
 .recap-chip,.recap-changes > div { padding:.35rem; border:1px solid var(--line); border-radius:5px; }
 .recap-changes .stats-card img { width:clamp(46px,12vw,78px); }
+.recap-final-deck { --stats-card-height:150px; }
+.recap-hero-tab-panel { display:grid; gap:.65rem; }
+.recap-hero-tab-panel[hidden] { display:none; }
+.recap-final-deck section { display:grid; gap:.35rem; }
+.recap-final-deck h5 { margin:0; font-size:.9rem; }
+.recap-hero-tabs [aria-selected="true"] { border-color:var(--accent); background:var(--surface-dark); }
+.recap-reward-phase { --stats-card-height:150px; }
+.recap-reward-phase h5,.recap-reward-item h6 { margin:0 0 .3rem; font-size:.9rem; }
+.recap-reward-items { display:flex; flex-wrap:wrap; gap:.55rem; }
+.recap-reward-item {
+  min-width:0; max-width:100%; padding:.45rem; align-self:start;
+  border:1px solid var(--line); border-radius:7px; background:var(--surface-dark);
+}
+.recap-reward-pair,.recap-reward-edit { display:flex; align-items:center; gap:.4rem; }
+.recap-reward-edit { flex-wrap:wrap; }
+.recap-reward-edit[data-comparison="true"] {
+  display:grid; grid-template-columns:44px minmax(0,107px) auto minmax(0,107px); gap:.35rem;
+}
+.recap-reward-edit[data-comparison="true"] .stats-asset-token { --stats-art-width:44px; --stats-art-height:44px; }
+.stats-screen .recap-reward-edit[data-comparison="true"] .stats-asset-card.art-button { width:100%; height:auto; aspect-ratio:5 / 7; }
+.stats-screen .recap-reward-edit[data-comparison="true"] .stats-asset-card.art-button img { width:100%; height:auto; }
+.recap-reward-edit > span { font-size:1.25rem; }
+.recap-reward-item .stats-asset-token { --stats-art-width:58px; --stats-art-height:58px; }
+.recap-reward-item small,.recap-reward-phase small { display:block; margin-top:.3rem; color:var(--muted); }
+.recap-map-path { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:.65rem; }
+.recap-map-act {
+  display:grid; align-content:start; gap:.45rem; min-width:0; padding:.55rem;
+  border:1px solid var(--line); border-radius:7px; background:var(--surface-dark);
+}
+.recap-map-options { display:grid; grid-template-columns:repeat(var(--map-path-count),minmax(0,1fr)); gap:.4rem; }
+.recap-map-option { display:grid; justify-items:center; align-content:start; gap:.25rem; min-width:0; }
+.recap-map-option .recap-hex.btn { width:min(100%,calc(150px * 152 / 175)); }
+.recap-map-option[data-taken="false"] .map-hex-face { filter:grayscale(1) brightness(.7); }
+.recap-map-option small { text-align:center; color:var(--muted); }
+.recap-campfire { display:flex; align-items:start; gap:.65rem; }
+.recap-campfire-icon { width:72px; height:72px; object-fit:contain; flex:none; }
+.recap-campfire > div { flex:1; min-width:0; display:grid; gap:.45rem; }
 .recap-deck h4 { margin:.1rem 0 0; font-size:.875rem; }
 .recap-deck .stats-art-deck .stats-thumb img { width:42px; height:auto; aspect-ratio:5/7; }
 .recap-roster { display:flex; flex-wrap:wrap; gap:.5rem; }

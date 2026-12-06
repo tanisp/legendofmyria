@@ -15,6 +15,14 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v434', tags:['stats','ux'], notes:[
+    'Run Recap combines Offensive, Defensive, and Control Highlights, with awards for heroes, cards, and tokens.',
+    'Action totals exclude RED draws, discards, and refreshes. Stats & History breaks out Virtues seen and picked by map or reward phase.',
+    'Ability Cards groups cards by deck category, and Card Types compares usage and outcomes. Final decks has hero tabs.',
+    'Rewards shows drafted pairs and resolved Virtues by phase and hero. Map Path shows the first three Acts, including paths passed over.',
+    'Hero recaps share the party layout, with Game Time at the bottom and card, token, and Energy totals in Run Aspects.',
+    'Campfire shows total and average healing. Card availability is recorded by combat and round.'
+  ]},
   {version:'Beta v433', tags:['stats','ux'], notes:[
     'The Actions recap uses the Tokens layout, shows the greatest single Attack, and separates Energy and Ability refreshes.',
     'Total actions performed replaces the old Actions summary and excludes Gain Curse.'

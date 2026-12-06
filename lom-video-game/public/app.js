@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v18.7';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v433';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v434';
 import { cardHoverHelp } from './card-hover-help.js?v=v23.47';
 import { adventureLogSections, isRunDevice, runDevices, summarizeRun } from './run-history.js?v=v423';
 import { parseSeed } from './seed.js';
@@ -13,15 +13,15 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v362';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v23.58';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v433';
+import { filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v434';
 import { debugPile } from './debug-rules.js?v=v18';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v362';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v376';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v23.47';
-import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v433';
+import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v434';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v433';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v434';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -193,6 +193,8 @@ const undoneRecaps=new Map();
 let historyTab='runs';
 let selectedRun=null;
 let recapSeat=null;
+let recapDeckSeat=null;
+let recapRewardsSeat=null;
 let historyListPosition=null;
 let eraseRunPending=false;
 let eraseRunError='';
@@ -3251,13 +3253,37 @@ const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selec
 
 function statsScreen(runs,selected) {
   return statsView({runs,filter:statsFilter,tab:historyTab,selected,
-    recap,recapSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
+    recap,recapSeat,recapDeckSeat,recapRewardsSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
     ...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,
     canErase:online.user?.developer===true&&!offlineDownload,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css,count=1)=>count>1?cardStackPreview(art,count,true,{css,visible:Math.min(count,3)}):
       artButton(art,'card-face',{label:art.name,css,lazy:true})});
 }
+
+function selectRecapHeroTab(tab) {
+  const list=tab.closest('.recap-hero-tabs');
+  for (const candidate of list.querySelectorAll('[role="tab"]')) {
+    const active=candidate===tab;
+    candidate.setAttribute('aria-selected',String(active));
+    candidate.tabIndex=active?0:-1;
+    document.getElementById(candidate.getAttribute('aria-controls')).hidden=!active;
+  }
+  if (list.dataset.recapTabGroup==='deck') recapDeckSeat=Number(tab.dataset.val);
+  else recapRewardsSeat=Number(tab.dataset.val);
+  tab.focus({preventScroll:true});
+}
+
+root.addEventListener('keydown',event=>{
+  const tab=event.target.closest('.recap-hero-tabs [role="tab"]');
+  if (!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+  const tabs=[...tab.parentElement.querySelectorAll('[role="tab"]')];
+  const current=tabs.indexOf(tab);
+  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
+    (current+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+  event.preventDefault();
+  selectRecapHeroTab(tabs[next]);
+});
 
 function jumpToRecapSection(id) {
   const target=root.querySelector('#recap-'+CSS.escape(id));
@@ -3268,7 +3294,11 @@ function jumpToRecapSection(id) {
 
 async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount=false}={}) {
   const request=++historyRequest;
-  if (!keepSelection||fromResult) recapSeat=null;
+  if (!keepSelection||fromResult) {
+    recapSeat=null;
+    recapDeckSeat=null;
+    recapRewardsSeat=null;
+  }
   if (!keepSelection) historyListPosition=null;
   historyAccount=account=online.user?.developer===true?account:'';
   const onlineRun=inRoom();
@@ -7190,6 +7220,8 @@ root.addEventListener('click', event => {
       historyListPosition={scroll:window.scrollY,top:control.getBoundingClientRect().top};
       selectedRun=val;
       recapSeat=null;
+      recapDeckSeat=null;
+      recapRewardsSeat=null;
       return render({focusHeading:true});
     }
     if (act==='recap-seat') {
@@ -7199,6 +7231,7 @@ root.addEventListener('click', event => {
       root.querySelector('[data-act="recap-seat"][aria-pressed="true"]')?.focus({preventScroll:true});
       return;
     }
+    if (act==='recap-hero-tab') return selectRecapHeroTab(control);
     if (act==='recap-jump') return jumpToRecapSection(val);
     if (act==='stats-all') {
       const id=selectedRun, position=historyListPosition;

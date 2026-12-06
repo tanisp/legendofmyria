@@ -2,7 +2,7 @@ import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ran
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
-  recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource } from './run-stats.js?v=v433';
+  recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource, recordCardPresence } from './run-stats.js?v=v434';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -341,6 +341,7 @@ export function createEffects(api) {
       return tokenCredits.length?{...cardSource,tokenCredits}:cardSource;
     };
     const source=sourceFor();
+    const recordPresent=entry=>recordCardPresence(state,{type:'cards',id:entry.id,seat:context.hero});
     const target=enemyFor(state,context), more=(steps,extra=[])=>prepend(state,id,steps,extra.length?mergeTokenCredits(credits,extra):credits);
     const tokenOrigin=(token,holder)=>holder?.[token+'Origins']?.at(-1);
     const fundedBy=(token,holder=token==='mark'?target:actor)=>mergeTokenCredits(
@@ -349,7 +350,7 @@ export function createEffects(api) {
       .filter(token=>!evaluate(state,context,expr,actor,new Set([token])))
       .map(token=>fundedBy(token)));
     const applyToken=(foe,token,amount,extra=[],origins)=>addToken(state,foe,token,amount,true,sourceFor(extra),undefined,origins);
-    const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count);
+    const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count,context.redPhase);
     const handAction=zone=>zone==='loss'?'Lose Ability':zone==='top'?'Topdeck':'Discard';
     const moveHand=(zone,entries)=>combatMotion(state,'hand-to-pile',
       'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),context.hero,entries.length);
@@ -506,8 +507,8 @@ export function createEffects(api) {
         const recipientIndices=friendlyScope(state,context,b);
         const drawSource=d?{type:'cards',id:d,seat:context.hero}:source;
         for (const who of recipientIndices) {
-          context.drawn=draw(state,who,val(a),c!==false,context.redPhase);
-          recordCardEffect(state,drawSource,'cardsDrawn',context.drawn.length);
+          context.drawn=draw(state,who,val(a),c!==false,context.redPhase,context.hero);
+          recordCardEffect(state,drawSource,'cardsDrawn',context.drawn.length,undefined,context.redPhase);
         }
         break;
       }
@@ -537,6 +538,7 @@ export function createEffects(api) {
           pulseCard(state,context.hero,smite);
           actor.played.splice(actor.played.indexOf(smite),1);
           actor.hand.push(smite);
+          recordPresent(smite);
           if (!Object.values(battle.contexts).some(play=>play.stagedPlay&&play.key===smite.key)) {
             combatMotion(state,'move',`played:${context.hero}:${smite.key}`,`hand:${context.hero}:${smite.key}`,[abilityArt(smite.id)]);
           }
@@ -619,6 +621,7 @@ export function createEffects(api) {
         const index=actor.loss.findIndex(entry=>entry.key===a);
         if (index>=0) {
           const [entry]=actor.loss.splice(index,1);
+          recordPresent(entry);
           playHandTrigger(entry);
           combatMotion(state,'deal','loss:'+context.hero,`played:${context.hero}:${entry.key}`,[abilityArt(entry.id)]);
         }
@@ -627,7 +630,10 @@ export function createEffects(api) {
       case 'recover': {
         const zone=actor[a], options=recoverable(a,b);
         if(c) {
-          for(const entry of options) actor.hand.push(...zone.splice(zone.indexOf(entry),1));
+          for (const entry of options) {
+            actor.hand.push(...zone.splice(zone.indexOf(entry),1));
+            recordPresent(entry);
+          }
           if(options.length) {
             combatMotion(state,'stack',a+':'+context.hero,'hand:'+context.hero,options.slice(0,3).map(entry=>abilityArt(entry.id)),context.hero);
             measure('Recover Ability',options.length);
@@ -642,6 +648,7 @@ export function createEffects(api) {
         if(index>=0) {
           const [entry] = actor[a].splice(index,1);
           actor.hand.push(entry);
+          recordPresent(entry);
           combatMotion(state,'move',a+':'+context.hero,`hand:${context.hero}:${entry.key}`,[abilityArt(entry.id)],context.hero);
           measure('Recover Ability',1);
           visual(state, `${heroes[hero.id].name} returned a card to hand`, [abilityArt(entry.id)]);
@@ -699,7 +706,7 @@ export function createEffects(api) {
       }
       case 'ready': {
         const energy=actor.energy[a];
-        if (energy&&!energy.ready) recordCardEffect(state,source,'energyRefreshed',1);
+        if (energy&&!energy.ready) recordCardEffect(state,source,'energyRefreshed',1,undefined,context.redPhase);
         refreshEnergy(state,context.hero,energy,context.redPhase,b);
         break;
       }
@@ -709,6 +716,7 @@ export function createEffects(api) {
         if(card) {
           const entry=cardInstance(state,card.id,card.hit);
           hero.deck.push(entry);actor.hand.push(entry);
+          recordPresent(entry);
           combatMotion(state,'deal','main:draw',`hand:${context.hero}:${entry.key}`,[abilityArt(entry.id)],context.hero);
           recordDeckChange(state,context.hero,entry.id,context.card);
           measure('Add Ability',1);
@@ -740,7 +748,10 @@ export function createEffects(api) {
         const moved=pushEnemy(state,a,b);
         if (moved) {
           measure('Push',1,Number(!d));
-          if (!d&&a!=='location') recordControl(state,'enemiesPushed');
+          if (!d&&a!=='location') {
+            recordControl(state,'enemiesPushed',1,context.hero);
+            recordCardEffect(state,source,'enemiesPushed');
+          }
           recordCardEffect(state,source,'pushRanks',1);
         }
         if(c>1) more([['push',c-1,d||moved]]);

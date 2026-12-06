@@ -3005,7 +3005,7 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   const marked=dispatch(second,{type:'choose-effect',option:0});
   assert.equal(marked.combat.enemies[0].tokens.mark,1);
   assert.equal(marked.combat.prompt,null);
-  assert.deepEqual(marked.stats.detail.fights.at(-1).party[0].actionTotals['Refresh Energy'],{count:1,value:2});
+  assert.deepEqual(marked.stats.detail.fights.at(-1).party[0].actionTotals['Refresh Energy'],{count:1,value:2,outsideRedCount:1,outsideRedValue:2});
 
   const red=encounterFixture('thetwins','BGL2',duo);
   red.combat.enemies.forEach(foe=>{foe.intentions=[];});
@@ -3592,6 +3592,8 @@ test('a planned Push previews both sides of an enemy swap and retains token chan
   assert.equal(plan.combat.prompt,null);
   const fight=plan.stats.detail.fights.at(-1);
   assert.equal(fight.enemiesPushed,1);
+  assert.equal(fight.party[0].control.enemiesPushed,1);
+  assert.equal(fight.cards.find(card=>card.id==='TC08').enemiesPushed,1);
   assert.equal(fight.cards.find(card=>card.id==='TC08').pushRanks,1);
   const {changes}=forecastCard(state,command,[move,skip],undefined,true);
   const pushed=changes.find(change=>change.id==='target:'+front.id);

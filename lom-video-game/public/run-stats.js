@@ -104,10 +104,10 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    cardFlow:true, abilityUsageTracking:true, energyTracking:true, energyOutsideRed:0, enemiesPushed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
+    cardFlow:true, abilityUsageTracking:true, energyTracking:true, nonRedActionTracking:true, energyOutsideRed:0, enemiesPushed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
     enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
-      healingGiven:0,overhealing:0,unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackChecks:{},
+      healingGiven:0,overhealing:0,defenseProvided:0,control:{},unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackChecks:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
       heroTokenGains:{},heroTokenPeaks:{},heroTokenUses:{},heroTokenImpact:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
@@ -155,9 +155,11 @@ export function recordUse(state,type,id,seat,field,amount=1) {
   row[field]=(row[field]??0)+amount;
 }
 
-export function recordControl(state,field,amount=1) {
+export function recordControl(state,field,amount,seat) {
   const current=fight(state);
-  if (current&&amount>0) current[field]=(current[field]??0)+amount;
+  if (!current||!(amount>0)) return;
+  current[field]=(current[field]??0)+amount;
+  addCount(current.party[seat],'control',field,amount);
 }
 
 export function recordUnusedEnergy(state,seat,amount) {
@@ -177,7 +179,30 @@ function cardUseType(state,source) {
   if (source?.type==='hero'&&state.party[source.seat]?.heroic?.some(card=>card.id===source.id)) return 'heroicUses';
 }
 
-export function recordCardEffect(state,source,field,amount=1,category) {
+export function recordCardPresence(state,source) {
+  const current=fight(state), round=state.combat?.round;
+  if (!current||!round) return;
+  const type=cardUseType(state,source);
+  if (!type) return;
+  current[type]??=[];
+  const row=useRow(state,type,source.id,source.seat);
+  if (!row) return;
+  const rounds=row.presentRounds??=[];
+  if (!rounds.includes(round)) rounds.push(round);
+}
+
+export function recordRoundCardPresence(state) {
+  const current=fight(state);
+  if (!current) return;
+  current.presenceTrackedFromRound??=state.combat.round;
+  for (const [seat,actor] of state.combat.heroes.entries()) {
+    for (const card of [...actor.draw,...actor.hand,...actor.discard,...actor.played]) recordCardPresence(state,{type:'cards',id:card.id,seat});
+    for (const id of actor.energyDeck) recordCardPresence(state,{type:id==='basic'?'basicEnergyUses':'relics',id,seat});
+    for (const source of actor.energy) recordCardPresence(state,energyCardSource(source,seat));
+  }
+}
+
+export function recordCardEffect(state,source,field,amount=1,category,redPhase=false) {
   if (!(amount>0)) return;
   const current=fight(state), type=cardUseType(state,source);
   if (!current||!type) return;
@@ -185,7 +210,13 @@ export function recordCardEffect(state,source,field,amount=1,category) {
   const row=useRow(state,type,source.id,source.seat);
   if (!row) return;
   if (category) addCount(row,field,category,amount);
-  else row[field]=(row[field]??0)+amount;
+  else {
+    row[field]=(row[field]??0)+amount;
+    if (!redPhase&&(field==='cardsDrawn'||field==='energyRefreshed')) {
+      const outsideRed=field+'OutsideRed';
+      row[outsideRed]=(row[outsideRed]??0)+amount;
+    }
+  }
 }
 
 export function recordAbilityPlay(state,seat,id,energy=0) {
@@ -331,7 +362,9 @@ export function recordAction(state,name,amount=1) {
   }
 }
 
-export function recordActionValue(state,name,value,seat,count=1) {
+export const redActionNames=new Set(['Draw','Discard','Refresh Energy','Refresh Ability']);
+
+export function recordActionValue(state,name,value,seat,count=1,redPhase=false) {
   const current=fight(state);
   if (!current||(!count&&!value)) return;
   for (const scope of [current,current.party[seat]]) {
@@ -340,6 +373,10 @@ export function recordActionValue(state,name,value,seat,count=1) {
     row.count+=count;
     row.value+=value;
     if (name==='Attack') row.max=Math.max(row.max??0,value);
+    if (redActionNames.has(name)&&!redPhase) {
+      row.outsideRedCount=(row.outsideRedCount??0)+count;
+      row.outsideRedValue=(row.outsideRedValue??0)+value;
+    }
   }
 }
 
@@ -385,14 +422,21 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
   if (prevented&&hero&&current.supportTracking) addCount(current.party[recipient],'prevented',token,value);
   if (prevented&&hero&&token==='tough') recordTokenUse(state,recipient,'tough',Math.ceil(value));
   if (prevented&&hero) {
+    const heroHeld=token!=='weak'&&token!=='blind';
     let remaining=value;
     for (const source of sources) {
       if (!remaining) break;
       const saved=token==='tough'?Math.min(1,remaining):remaining;
+      const defender=current.party[source?.seat??recipient];
+      if (defender&&heroGenerated(source,heroHeld)) defender.defenseProvided=(defender.defenseProvided??0)+saved;
       recordCardEffect(state,source,'hpSaved',saved);
       recordCardEffect(state,source,'mitigationByType',saved,['blind','stealth'].includes(token)?'avoided':'blocked');
       recordIndirectTokenImpact(state,source?.tokenCredits,'prevented',saved,[token]);
       remaining-=saved;
+    }
+    if (remaining>0&&heroHeld) {
+      const defender=current.party[recipient];
+      defender.defenseProvided=(defender.defenseProvided??0)+remaining;
     }
   }
   const heroStats=current.party[performer];
