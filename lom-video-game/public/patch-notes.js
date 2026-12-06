@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v461', tags:['ux'], notes:[
+    'Eligible combat cards enlarge without a hover delay while you choose them. Energy cards show the Refresh symbol when hovered for a refresh.'
+  ]},
   {version:'Beta v460', tags:['ux'], notes:[
     'Combat card choices use the Hand, Energy, and In-Play zones when the cards are laid out. Prompts give the number to choose. Card options in menus wrap into rows of 150-pixel-wide cards.'
   ]},

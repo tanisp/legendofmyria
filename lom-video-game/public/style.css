@@ -3682,9 +3682,16 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   clip-path:polygon(50% 0,100% 42%,66% 42%,66% 100%,34% 100%,34% 42%,0 42%);
   filter:drop-shadow(0 0 6px #123827);
 }
+.motion-hand-refreshed {
+  display:grid; place-items:center; container-type:size; background:#392a1052;
+}
+.motion-hand-refreshed::before {
+  content:"}"; position:static; color:#e0b83f; font:min(60cqw,60cqh)/1 Myria Symbols,sans-serif;
+  filter:drop-shadow(0 0 6px #2f210f);
+}
 .hand-choice { position:relative; }
 .hover-hand-mark,.hand-choice-mark { inset:0; translate:none; overflow:hidden; }
-.hover-hand-mark,:is(.hand-choice,.energy-loss-choice):is(:hover,:focus-visible):not(:has(.hover-card-slot)) > .hand-choice-mark { opacity:.85; }
+.hover-hand-mark,:is(.hand-choice,.resource-choice):is(:hover,:focus-visible):not(:has(.hover-card-slot)) > .hand-choice-mark { opacity:.85; }
 .hover-card-art[data-hover-hit] { pointer-events:auto; }
 .hover-card-face[data-targeting-drag] .hover-card-art { pointer-events:none; }
 .hover-card-art[data-hover-draggable],.hover-resource-actions [data-hover-activate] { cursor:grab; }

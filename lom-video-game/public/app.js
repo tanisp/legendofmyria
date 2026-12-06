@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v460';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v461';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v460';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v461';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -1603,7 +1603,7 @@ function resourceFace(item,identity,{spent,activating,activation,bottomAction,co
   return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${activating?'activating':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction&&!bottomAction.disabled?'spent-action-ready':''} ${condition?'condition-ready':''} ${triggerReady?'trigger-ready':''}" data-resource-card="${identity}"
     ${heroicFace?`data-heroic-face="${heroicFace}"`:''}
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
-    ${button(artImage(item,glow)+(choice?.action==='Lose'?handChoiceMark('lost','hand-choice-mark'):''),choice?'effect':'card-face',{
+    ${button(artImage(item,glow)+(choice?.mark?handChoiceMark(choice.mark,'hand-choice-mark'):''),choice?'effect':'card-face',{
       value:choice?.index??item.image,css:'art-button resource-inspect'+(choice?' resource-choice':'')+(choice?.action==='Lose'?' energy-loss-choice':''),
       label:choice?choice.action+' '+item.name:item.name+(triggerReady?' · Effect pending':bottomAction?.action==='downgrade'?' · Can downgrade':spent?' · Spent':condition?' · Condition met':''),
       keyshortcuts:activation?'A':undefined
@@ -2692,7 +2692,8 @@ function resourceEffectOptions(battle,actor) {
   battle.prompt?.choices.forEach(([,step],index)=>{
     const [op,a,b]=step??[];
     if ((op==='ready'||op==='remove-energy')&&actor.energy[a]) {
-      add(energy,a,{index,action:op==='ready'?'Refresh':'Lose'});
+      const action=op==='ready'?{action:'Refresh',mark:'refreshed'}:{action:'Lose',mark:'lost'};
+      add(energy,a,{index,...action});
     }
     if (op==='take-from'&&a==='played'&&actor.played.some(card=>card.key===b)) {
       add(played,b,{index,action:'Return'});
@@ -4877,7 +4878,7 @@ function playPreparedCard(card,target,keyboard=false) {
   const pending=apply(command);
   if (keyboard) {
     const next = root.querySelector('.combat-board-cell .piece-targetable[data-act="effect"], .combat-board-cell .piece-targetable [data-act="effect"]')
-      ?? root.querySelector('.push-controls button, .choice-cards button, .hand-choice, .energy-loss-choice, .hand-card') ?? root.querySelector('[data-act="end"]:not(:disabled)');
+      ?? root.querySelector('.push-controls button, .choice-cards button, .hand-choice, .resource-choice, .hand-card') ?? root.querySelector('[data-act="end"]:not(:disabled)');
     next?.focus({preventScroll:true});
   }
   return pending;
@@ -6017,11 +6018,10 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   }
   const cost=control?.querySelector('.discounted-cost');
   if (cost) artwork.append(cost.cloneNode(true));
-  if (clickControl?.matches('.hand-choice')) {
-    const {mark}=handChoiceAction(clickControl);
-    artwork.insertAdjacentHTML('beforeend',handChoiceMark(mark,'hover-hand-mark'));
-  } else if (clickControl?.matches('.energy-loss-choice')) {
-    artwork.insertAdjacentHTML('beforeend',handChoiceMark('lost','hover-hand-mark'));
+  const choiceMark=clickControl?.querySelector(':scope > .hand-choice-mark')?.cloneNode(true);
+  if (choiceMark) {
+    choiceMark.classList.replace('hand-choice-mark','hover-hand-mark');
+    artwork.append(choiceMark);
   }
   const intentionDamage=board&&control?.matches('.intention-card')&&control.querySelector('small');
   if (intentionDamage) artwork.append(intentionDamage.cloneNode(true));
@@ -6113,7 +6113,7 @@ function hoverCardAt(target) {
   if (target.closest('.stats-screen')) return;
   const popup=root.querySelector('.combat-choice-popup:not([data-attack-targeting])');
   const pushTarget=popup?.hasAttribute('data-push-choice')&&target.closest('.enemy-piece:has(> .push-controls)');
-  if (popup&&!pushTarget&&!target.closest('.combat-choice-popup,.hand-choice,.energy-loss-choice')) return;
+  if (popup&&!pushTarget&&!target.closest('.combat-choice-popup,.hand-choice,.resource-choice')) return;
   if (target.closest('.virtue-complete,.reward-type-muted,.reward-deck-choosing .art-button:not(.virtue-choice),.pair-returning,[data-map-scroll],.map-hover-preview,.hallway-spend')) return;
   const desktop=desktopCards.matches;
   if (!desktop&&target.closest('.action-stack')) return;
@@ -6128,7 +6128,7 @@ function hoverCardAt(target) {
   const board=Boolean(control?.closest('[data-tabletop="battle"], [data-tabletop="formation"]'));
   if (board&&(settings.disableBattlefieldHover||control.matches('[data-card-target] :is([data-act="target"],[data-act="effect"])'))) return;
   if (control?.classList.contains('resource-flipping')) return;
-  const delay=settings.slowPreviewSpent&&control?.matches('.resource-card.spent')?spentHoverDelay:0;
+  const delay=settings.slowPreviewSpent&&control?.matches('.resource-card.spent:not(:has(.resource-choice))')?spentHoverDelay:0;
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
   if (!card||desktop&&!board&&!card.matches(cardImages)) return;
