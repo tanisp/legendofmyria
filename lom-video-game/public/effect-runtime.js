@@ -304,10 +304,12 @@ export function createEffects(api) {
       const before=state.cardCheckpoint&&!['commit-play','trigger-card','stage-choice-card','focus-staged-card'].includes(step[0])?resolvedState(state,battle):null;
       const source=battle.contexts[context];
       const automatic=source?.redPhase||source?.untrackedStats;
+      // A Relic can resolve an effect during RED without counting the refresh itself.
+      const trackedRelicEffect=source?.redPhase==='refresh'&&source.relic&&['gain','apply','heal','hit','damage'].includes(step[0]);
       const resolve=()=>withCardLog(state,context,source,()=>run(state,context,step,pumpStart,credits));
       const serial=battle.motionSerial??0;
       try {
-        if (automatic) withoutCombatStats(state,resolve);
+        if (automatic&&!trackedRelicEffect) withoutCombatStats(state,resolve);
         else resolve();
       } finally {
         api.recordForecastSources(state,battle,source,serial);

@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v493', tags:['stats'], notes:[
+    'Run Recap puts Highlights above Run Aspects, and overall Stats adds Top Healing Card.',
+    'Relic effects such as Nature’s Blessing receive credit for their healing and tokens when they trigger during RED.'
+  ]},
   {version:'Beta v492', tags:['ux','visual'], notes:[
     'Heroes’ battlefield tokens are larger and spaced closer together on mobile.'
   ]},

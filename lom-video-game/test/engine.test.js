@@ -3208,12 +3208,15 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   assert.equal(after.focus,before);
   assert.equal(after.hand.length,5);
   const totals=resolved.stats.detail.fights.at(-1).party[0].actionTotals;
-  for (const action of ['Refresh Energy','Refresh Ability','Draw','Play Energy','Gain Token','Apply Token']) {
+  for (const action of ['Refresh Energy','Refresh Ability','Draw','Play Energy']) {
     assert.equal(totals[action],undefined,action);
   }
+  assert.deepEqual(totals['Gain Token'],{count:2,value:2});
+  assert.deepEqual(totals['Apply Token'],{count:1,value:1});
   const stats=resolved.stats.detail.fights.at(-1);
-  assert.equal(stats.party[0].heroTokenGains.move,undefined);
-  assert.equal(stats.tokensApplied.mark,undefined);
+  assert.equal(stats.party[0].heroTokenGains.move,1);
+  assert.equal(stats.tokensApplied.mark,1);
+  assert.deepEqual(stats.relics.find(row=>row.id==='R007').tokensCreated,{mark:1});
 });
 
 test('Pathfinder’s upgraded Perception draws when Sustains and Enhancements are in a hand without Aggressive cards',()=>{

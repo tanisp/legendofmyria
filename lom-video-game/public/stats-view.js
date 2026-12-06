@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v492';
+import { formatGameVersion } from './patch-notes.js?v=v493';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v478';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v469';
@@ -838,7 +838,7 @@ const heroTokenGains=scope=>scope.heroTokenGains??(scope.tokenGains&&Object.from
 function sourceHighlightStandings(fights,seat=null) {
   const cardTotals=new Map(), tokenTotals=new Map();
   for (const fight of fights) {
-    for (const kind of ['cards','relics','heroicUses']) for (const row of fight[kind]??[]) {
+    for (const kind of ['cards','relics','heroicUses','basicEnergyUses']) for (const row of fight[kind]??[]) {
       if (seat!==null&&row.seat!==seat) continue;
       const key=kind+':'+row.id;
       const entry=cardTotals.get(key)??{kind,id:row.id,uses:[],plays:0,damage:0,mitigated:0,healed:0,drawn:0,refreshed:0,pushed:0};
@@ -948,7 +948,7 @@ function sourceHighlightAwards(fights,options,seat=null) {
   const positive=values=>values.filter(([,value])=>value>0);
   const cardAward=(title,key,fields,extra=()=>[])=>{
     const row=bestBy(cardRows,key);
-    const art=row&&(row.kind==='heroicUses'?energyArt(row.id):artFor(row.kind,row.id));
+    const art=row&&(row.kind==='cards'?artFor('cards',row.id):energyArt(row.id));
     return highlightAward(options,title,art,row?[...highlightMetrics(row,fields),...extra(row)]:[],'card');
   };
   const tokenAward=(title,key,values)=>{
@@ -963,6 +963,7 @@ function sourceHighlightAwards(fights,options,seat=null) {
       }),row.damage)),['Plays',row.plays]
     ]),
     defenseCard:cardAward('Top Defensive Card','mitigated',[['Damage mitigated','mitigated']]),
+    healingCard:cardAward('Top Healing Card','healed',[['HP healed','healed']]),
     damageToken:tokenAward('Top Damage Token','damage',row=>[
       ['Damage dealt',row.damage],['Attack token damage',row.attack],['DoT token damage',row.dot],
       ['Indirect damage',row.indirectDamage],['Unclassified damage',row.damage-row.attack-row.dot-row.indirectDamage]
@@ -979,7 +980,7 @@ function sourceHighlightAwards(fights,options,seat=null) {
 function recapHighlights(run,fights,options,seat=null) {
   const heroRows=heroHighlightStandings(run,fights,seat);
   const {single,area}=selectHighlights(fights,seat);
-  const {cardAward,damageCard,damageToken,defenseCard,defenseToken}=sourceHighlightAwards(fights,options,seat);
+  const {cardAward,damageCard,damageToken,defenseCard,healingCard,defenseToken}=sourceHighlightAwards(fights,options,seat);
   const heroAward=(title,key,fields,featured=false)=>{
     const row=bestBy(heroRows,key);
     const art=row&&{...artFor('heroes',row.id),name:row.name};
@@ -1000,7 +1001,7 @@ function recapHighlights(run,fights,options,seat=null) {
       damageCard,damageToken
     ])+group('Defensive Highlights',[
       defenseCard,
-      cardAward('Top Healing Card','healed',[['HP healed','healed']]),
+      healingCard,
       defenseToken,
       heroAward('Most Damage Taken','taken',[['Damage taken','taken']])
     ])+group('Control Highlights',[
@@ -1425,10 +1426,10 @@ function selectHighlights(fights,seat=null) {
 
 function statsHighlights(fights,options) {
   const {single,area}=selectHighlights(fights);
-  const {damageCard,defenseCard,damageToken,defenseToken,createdToken}=sourceHighlightAwards(fights,options);
+  const {damageCard,defenseCard,healingCard,damageToken,defenseToken,createdToken}=sourceHighlightAwards(fights,options);
   const awards=[
     hitAward(options,'Biggest Single Hit',single),hitAward(options,'Biggest Multi-Target Attack',area,true),
-    damageCard,defenseCard,damageToken,defenseToken,createdToken
+    damageCard,defenseCard,healingCard,damageToken,defenseToken,createdToken
   ].join('');
   return awards?`<div class="stats-highlights recap-highlight-grid" role="region" aria-label="Highlight awards" tabindex="0">${awards}</div>`:
     '<p class="stats-empty">No recorded highlights.</p>';
@@ -1481,11 +1482,11 @@ function recapSections(run,options,seat=null) {
     return combatRecap(run,fight,index,index+1,options,records.get(fight),seat);
   }).join('')}</div>`:'<p>No fights taken.</p>';
   return [
+    ...(highlights?[['Highlights',highlights,'highlights']]:[]),
     ['Run Aspects',`${runSummaryCharts(scoped,totalDealt,kills,rounds,{energyFights:fights,seat,includeControl:true})}
       ${recapRunTotals(fights,rounds,seat)}
       ${legacy?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}`,'aspects'],
     ['Combats',combatList,'combats'],
-    ...(highlights?[['Highlights',highlights,'highlights']]:[]),
     ['Ability Cards',runCardUsage(fights,options,seat),'cards'],
     ['Card Types',recapCardTypes(run,fights,options,seat),'card-types'],
     ['Energy',runEnergyUsage(fights,options,seat),'energy'],

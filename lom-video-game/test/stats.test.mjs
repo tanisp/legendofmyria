@@ -1145,6 +1145,41 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   assert.match(energySection(null),/<dt>Times activated<\/dt><dd>1<\/dd>/);
 });
 
+test('Energy cards compete for Top Healing Card in the recap and overall Stats',()=>{
+  let run=dispatch(createRun([{id:'lightbringer',mentor:'crow',rank:0}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  run.party[0].hp=5;
+  const actor=run.combat.heroes[0];
+  actor.floating=1;
+  const mend={id:'mend',key:run.nextKey++};
+  actor.hand.push(mend);
+  for (let i=0;i<2;i++) actor.energy.push({id:'R008',type:'relic',ready:false,key:run.nextKey++});
+  actor.energy.push({id:'R004',type:'relic',ready:false,key:run.nextKey++});
+  run.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+  run=dispatch(run,{type:'play',hero:0,key:mend.key,target:null});
+  run=dispatch(run,{type:'end'});
+
+  const recap=summarizeRun(run,'offline','victory');
+  const fight=recap.detail.fights[0];
+  assert.equal(fight.relics.find(row=>row.id==='R008').healed,2);
+  assert.equal(fight.relics.find(row=>row.id==='R008').refreshed,undefined);
+  assert.deepEqual(fight.relics.find(row=>row.id==='R004').tokensCreated,{ward:1});
+  assert.equal(fight.heroicUses.find(row=>row.id==='lightbringer').healed,1);
+  assert.equal(fight.cards.find(row=>row.id==='mend').healed,1);
+  assert.equal(fight.actionTotals.Heal.value,4);
+  assert.equal(validOfflineRecap(recap),true);
+
+  const options={button:label=>label,escape:String,runDeviceMark:()=>'',preview:art=>art.name};
+  for (const markup of [runDetail(recap,options),runDetail(recap,options,0),
+    statsView({...options,runs:[recap],filter:{sample:'all'}})]) {
+    const award=markup.split('<h4>Top Healing Card</h4>')[1]?.split('</article>')[0];
+    assert.match(award,/<strong>Nature's Blessing<\/strong>.*<dt>HP healed<\/dt><dd>2<\/dd>/s);
+    if (markup.includes('id="recap-aspects"')) {
+      assert.ok(markup.indexOf('id="recap-highlights"')<markup.indexOf('id="recap-aspects"'));
+    }
+  }
+});
+
 test('unused Energy counts remaining floating and ready Energy once per hero at cleanup',()=>{
   let run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0},{id:'pathfinder',mentor:'shifter',rank:1}],25),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
@@ -1316,7 +1351,7 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.match(summary,/Cards lost per round<\/dt><dd>1.5<\/dd>/);
   assert.doesNotMatch(summary,/Cards lost in RED/i);
   assert.doesNotMatch(summary,/excluding RED|Move spent/);
-  const combat=personal.split('id="recap-combat-0"')[1].split('id="recap-highlights"')[0];
+  const combat=personal.split('id="recap-combat-0"')[1].split('id="recap-cards"')[0];
   assert.doesNotMatch(combat,/<h3>Control<\/h3>/);
   const abilities=view.split('id="recap-cards"')[1].split('id="recap-card-types"')[0];
   assert.deepEqual([...abilities.matchAll(/<section class="recap-ability-group"><h3>([^<]+)/g)].map(([,name])=>name),
