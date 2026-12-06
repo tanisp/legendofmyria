@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v452';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v453';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, summarizeRun } from './run-history.js?v=v450';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v452';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v453';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -133,7 +133,8 @@ const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$
   name==='pingKey'&&key==='Tab'||name==='openSettingsKey'&&key==='Escape');
 const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY1234567890'].find(key=>!used.has(key));
 const savedSettings = read(settingsKey) ?? {};
-const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,...preferences} = savedSettings;
+const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,
+  mobileRewardsZoom,desktopRewardsZoom,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
@@ -141,11 +142,7 @@ const desktopRewardsScales = [1,1.25,1.5];
 let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
   slowMode:false, motion:true, combatPilesRight:false, inPlayBeforeEnergy:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
-for (const key of ['mobileBattlefieldZoom','mobileRewardsZoom']) {
-  if (!boardZoomScales.includes(settings[key])) settings[key]=boardZoomScales[0];
-}
-if (settings.desktopRewardsZoom===2) settings.desktopRewardsZoom=desktopRewardsScales.at(-1);
-if (!desktopRewardsScales.includes(settings.desktopRewardsZoom)) settings.desktopRewardsZoom=desktopRewardsScales[0];
+if (!boardZoomScales.includes(settings.mobileBattlefieldZoom)) settings.mobileBattlefieldZoom=boardZoomScales[0];
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
 // F was the default for playing the focused card before the combat view toggle was added.
@@ -168,7 +165,7 @@ let logDockPinned=false, logDockOpen=false, logDockScroll=0;
 const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
 let desktopBattlefieldZoom = boardZoomScales[0];
 const battlefieldZoom = () => mobileRewards.matches?settings.mobileBattlefieldZoom:desktopBattlefieldZoom;
-const rewardsZoomSetting = () => mobileRewards.matches?'mobileRewardsZoom':'desktopRewardsZoom';
+let rewardsZoom=1;
 let rebindingKey = null;
 let screen = 'menu';
 let setup = [];
@@ -1537,7 +1534,7 @@ function rewardsBoard(draft) {
       ${ownerName?`<span class="pair-owner" aria-hidden="true">${escape(ownerName)}</span>`:''}
     </button>`;
   })).join('');
-  const zoom=settings[rewardsZoomSetting()];
+  const zoom=rewardsZoom;
   return `<div class="reward-draft" data-reward-board="${board}" ${zoom>1?'data-reward-zoomed':''}
     style="--reward-zoom:${zoom}" id="rewards-tabletop" role="region" aria-label="Rewards board with six top and six bottom pairs">
     <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-desktop.webp?v=v376)">${pieces}</div>
@@ -2059,7 +2056,7 @@ function rewardAddCards(draft) {
 
 function rewardScreen() {
   const draft=state.reward;
-  const zoom=settings[rewardsZoomSetting()];
+  const zoom=rewardsZoom;
   const advance=draft.locked?'continue':'claim';
   const canAdvance=completedRewardAction(state)===advance;
   const advanceButton=!spectating()&&(state.party.length===1||draft.manualAdvance)
@@ -4058,6 +4055,7 @@ function render(options = {}) {
     activeCampfireUse.cancel();
   }
   if (screen!=='run'||state?.phase!=='rewards'||!state.reward?.locked) rewardTypeFilters.clear();
+  if (screen!=='run'||state?.phase!=='rewards'||state.reward?.locked) rewardsZoom=1;
   spentReflow?.();
   const previousHover=cardHoverPreview&&{
     identity:cardHoverPreview.dataset.hoverIdentity,
@@ -5597,6 +5595,7 @@ const desktopCards=matchMedia('(min-width:900px) and (pointer:fine)');
 const desktopResourceActions=matchMedia('(hover:hover) and (pointer:fine)');
 const mobileRewards=matchMedia('(pointer:coarse)');
 mobileRewards.addEventListener('change',()=>{
+  rewardsZoom=1;
   if (screen==='run'&&state.phase==='rewards'&&!state.reward.locked) render();
 });
 const previewGrowthTime=75;
@@ -7247,11 +7246,8 @@ root.addEventListener('click', event => {
       const frame=table.querySelector('.reward-draft-frame');
       const centerX=(table.scrollLeft+table.clientWidth/2-frame.offsetLeft)/frame.offsetWidth;
       const centerY=(table.scrollTop+table.clientHeight/2-frame.offsetTop)/frame.offsetHeight;
-      const setting=rewardsZoomSetting();
       const scales=mobileRewards.matches?boardZoomScales:desktopRewardsScales;
-      const zoom=scales[(scales.indexOf(settings[setting])+1)%scales.length];
-      settings[setting]=zoom;
-      persistSettings();
+      const zoom=rewardsZoom=scales[(scales.indexOf(rewardsZoom)+1)%scales.length];
       table.toggleAttribute('data-reward-zoomed',zoom>1);
       table.style.setProperty('--reward-zoom',zoom);
       table.scrollTo(frame.offsetLeft+centerX*frame.offsetWidth-table.clientWidth/2,

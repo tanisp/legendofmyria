@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v453', tags:['ux','visual'], notes:[
+    'Rewards starts at 1× on mobile and desktop when you reload or return to the board. The center hint fades out twice as quickly.'
+  ]},
   {version:'Beta v452', tags:['ux','visual'], notes:[
     'The zoomed desktop Rewards board fills the available width and height at 1.25× and 1.5×. Press Z while choosing pairs to cycle zoom.'
   ]},
