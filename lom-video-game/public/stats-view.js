@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v439';
+import { formatGameVersion } from './patch-notes.js?v=v440';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -770,13 +770,14 @@ function recapHighlights(run,fights,options,seat=null) {
   const {single,area}=selectHighlights(fights,seat);
   const metrics=(row,fields)=>fields.map(([label,key])=>[label,row[key]]);
   const record=(title,art,values,kind)=>{
-    const picture=art?.image&&(kind==='hero'
+    if (!art) return '';
+    const picture=art.image&&(kind==='hero'
       ?artImage?.(art,'recap-hero-portrait',true):preview?.(art,'stats-asset stats-asset-'+(kind==='token'?'token':'card')));
-    return `<article class="recap-award"><h4>${title}</h4>${art?`<div class="recap-award-body">
+    return `<article class="recap-award"><h4>${title}</h4><div class="recap-award-body">
       ${picture?`<div class="recap-award-art" data-kind="${kind}">${picture}</div>`:''}
       <div class="recap-award-stats"><strong>${escape(art.name)}</strong>
       <dl class="stats-gallery-values">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${typeof value==='string'?escape(value):number(value)}</dd></div>`).join('')}</dl></div>
-      </div>`:'<p class="stats-note">No recorded source.</p>'}</article>`;
+      </div></article>`;
   };
   const heroAward=(title,key,fields)=>{
     const row=bestBy(heroRows,key);
@@ -794,7 +795,7 @@ function recapHighlights(run,fights,options,seat=null) {
     return record(title,art,row?[[label,row[key]]]:[],'token');
   };
   const hitAward=(title,hit,area=false)=>{
-    if (!hit) return record(title,null,[],'card');
+    if (!hit) return '';
     const {enemiesHit=0,locationsHit=0}=hit;
     const values=[[area?'AOE damage':'Hit damage',area?(hit.totalDamage??hit.amount):hit.amount]];
     const overkill=area?hit.totalOverkillDamage:hit.overkillDamage;
@@ -810,7 +811,10 @@ function recapHighlights(run,fights,options,seat=null) {
     const art=hit.source.type==='hero'&&heroes[hit.source.id]?energyArt(hit.source.id):artFor(hit.source.type,hit.source.id);
     return record(title,art,values,'card');
   };
-  const group=(name,items)=>`<div class="recap-highlight-group"><h3>${name}</h3><div class="recap-highlight-grid">${items.join('')}</div></div>`;
+  const group=(name,items)=>{
+    const awards=items.join('');
+    return awards?`<div class="recap-highlight-group"><h3>${name}</h3><div class="recap-highlight-grid">${awards}</div></div>`:'';
+  };
   return group('Offensive Highlights',[
     heroAward('Damage Leader','damage',[['Damage dealt','damage']]),
     hitAward('Biggest Single-Hit',single),hitAward('Biggest AOE-Hit',area,true),
@@ -1284,6 +1288,7 @@ function recapSections(run,options,seat=null) {
   const exhausted=defeats.length||scoped.some(fight=>fight.party.some(member=>member.startHp>0&&member.endHp!=null&&member.endHp<=0));
   const totalDealt=personal?(personal.damage??0):fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
   const rounds=total(fights,'rounds');
+  const highlights=recapHighlights(run,fights,options,seat);
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
   const exhaustion=defeats.length?
     `<div class="recap-chips">${defeats.map(row=>chip(sourceArt(row),hero(row.seat)+' · '+row.kills+' KO'+(row.kills===1?'':'s'))).join('')}</div>`:
@@ -1300,7 +1305,7 @@ function recapSections(run,options,seat=null) {
       ${recapRunTotals(fights,rounds,seat)}
       ${legacy?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}`,'aspects'],
     ['Combats',combatList,'combats'],
-    ['Highlights',recapHighlights(run,fights,options,seat),'highlights'],
+    ...(highlights?[['Highlights',highlights,'highlights']]:[]),
     ['Ability Cards',runCardUsage(fights,options,seat),'cards'],
     ['Card Types',recapCardTypes(run,fights,options,seat),'card-types'],
     ['Energy',runEnergyUsage(fights,options,seat),'energy'],

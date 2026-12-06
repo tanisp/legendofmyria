@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v440', tags:['stats','ux'], notes:[
+    'Run Recap shows Highlights only when they have a recorded source.'
+  ]},
   {version:'Beta v439', tags:['stats','ux'], notes:[
     'Run Recap uses the section titles Exhausts and Game Time.'
   ]},

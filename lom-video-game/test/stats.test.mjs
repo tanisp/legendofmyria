@@ -651,7 +651,7 @@ test('cards receive the HP prevented by their own Weak, Block and Tough tokens',
     const highlights=view.split('<h3>Defensive Highlights</h3>')[1].split('<h3>Control Highlights</h3>')[0];
     assert.match(highlights,/Top Defensive Card.*Damage mitigated<\/dt><dd>4<\/dd>/s);
     assert.match(highlights,/Top Defensive Token.*<strong>Weak<\/strong>.*Damage mitigated<\/dt><dd>4<\/dd>/s);
-    assert.match(highlights,/Top Healing Card<\/h4><p class="stats-note">No recorded source/);
+    assert.doesNotMatch(highlights,/Top Healing Card|No recorded source/);
     const defend=view.match(/<h3>Defend<\/h3>\s*<dl[^>]*>(.*?)<\/dl>/s)?.[1];
     assert.match(defend,/<dt>Damage blocked<\/dt><dd>1<\/dd>/);
   }
@@ -1116,6 +1116,8 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.match(campfire,/src="\/assets\/campfire"/);
   assert.match(campfire,/<dt>HP restored<\/dt><dd>7<\/dd>/);
   assert.match(campfire,/<dt>Average HP per hero<\/dt><dd>3.5<\/dd>/);
+  const noCombat={...recap,detail:{...recap.detail,fights:[]}};
+  assert.doesNotMatch(runDetail(noCombat,options),/id="recap-highlights"/);
 });
 
 test('Rewards shows drafted pairs and each change by hero, and overall Virtue stats keep each phase',()=>{
