@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v435', tags:['stats','ux'], notes:[
+    'Run Aspects shows per-round averages beside total card plays, hero-created tokens, and Energy generated.'
+  ]},
   {version:'Beta v434', tags:['stats','ux'], notes:[
     'Run Recap combines Offensive, Defensive, and Control Highlights, with awards for heroes, cards, and tokens.',
     'Action totals exclude RED draws, discards, and refreshes. Stats & History breaks out Virtues seen and picked by map or reward phase.',

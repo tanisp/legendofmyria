@@ -1174,3 +1174,29 @@ test('card availability is recorded per combat and round without recap rows',()=
   assert.equal(validOfflineRecap(recap),true);
   assert.doesNotMatch(runDetail(recap,{escape:String,preview:art=>art.name}),/Combats Present|Rounds Present/i);
 });
+
+test('Run Aspects shows inline per-round averages for the party and each hero',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0},{id:'pathfinder',mentor:'crow',rank:1}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','abandoned');
+  const fight=recap.detail.fights[0];
+  fight.rounds=4;
+  fight.cards=[{id:'strike',seat:0,played:3,energyGenerated:1},{id:'mend',seat:1,played:2}];
+  fight.actionTotals['Play Energy']={count:1,value:4};
+  fight.party[0].actionTotals['Play Energy']={count:1,value:2};
+  fight.heroTokenGains={block:4};
+  fight.tokensApplied={poison:3};
+  fight.party[0].heroTokenGains={block:2};
+  fight.party[0].tokensApplied={poison:1};
+  fight.basicEnergyUses=[{id:'basic',seat:0,energyGenerated:4},{id:'basic',seat:1,energyGenerated:3}];
+  const options={escape:String,preview:()=>''};
+  const summary=seat=>runDetail(recap,options,seat).split('>Combats</h2>')[0];
+  assert.match(summary(null),/Total card plays<\/dt><dd>9 <span class="recap-rate">\(2.25 per round\)/);
+  assert.match(summary(null),/Total tokens created by heroes<\/dt><dd>7 <span class="recap-rate">\(1.75 per round\)/);
+  assert.match(summary(null),/Total Energy generated<\/dt><dd>8 <span class="recap-rate">\(2 per round\)/);
+  assert.match(summary(0),/Total card plays<\/dt><dd>5 <span class="recap-rate">\(1.25 per round\)/);
+  assert.match(summary(0),/Total tokens created by heroes<\/dt><dd>3 <span class="recap-rate">\(0.75 per round\)/);
+  assert.match(summary(0),/Total Energy generated<\/dt><dd>5 <span class="recap-rate">\(1.25 per round\)/);
+  fight.rounds=0;
+  assert.doesNotMatch(summary(null),/class="recap-rate"/);
+});

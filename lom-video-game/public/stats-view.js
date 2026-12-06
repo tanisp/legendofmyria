@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v434';
+import { formatGameVersion } from './patch-notes.js?v=v435';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -431,7 +431,9 @@ const jumpTarget = (id,css='')=>`id="recap-${id}" class="recap-jump-target${css?
 const section = (title,body,id) => `<section class="stats-section"><h2${id?' '+jumpTarget(id):''}>${title}</h2>${body}</section>`;
 
 function recapMetrics(items) {
-  return `<dl class="stats-metrics recap-metrics">${items.map(([name,value,digits=1])=>`<div><dt>${name}</dt><dd>${formatNumber(value,digits)}</dd></div>`).join('')}</dl>`;
+  return `<dl class="stats-metrics recap-metrics">${items.map(([name,value,digits=1,rate])=>
+    `<div><dt>${name}</dt><dd>${formatNumber(value,digits)}${rate==null?'':` <span class="recap-rate">(${formatNumber(rate,2)} per round)</span>`}</dd></div>`
+  ).join('')}</dl>`;
 }
 
 
@@ -1251,13 +1253,20 @@ function hitHighlights(fights,options) {
 
 function recapRunTotals(fights,rounds,seat) {
   const plays=fights.reduce((sum,fight)=>sum+total(rowsForSeat(fight.cards,seat),'played')+energyCardsPlayed(fight,seat),0);
-  const tokens=fights.map(fight=>seat===null?fight:fight.party[seat]).filter(scope=>scope?.heroTokenGains||scope?.tokensApplied);
-  const created=tokens.reduce((sum,scope)=>sum+
+  const tokens=fights.flatMap(fight=>{
+    const scope=seat===null?fight:fight.party[seat];
+    return scope?.heroTokenGains||scope?.tokensApplied?[{scope,rounds:fight.rounds}]:[];
+  });
+  const created=tokens.length?tokens.reduce((sum,{scope})=>sum+
     Object.values(scope.heroTokenGains??{}).reduce((count,value)=>count+value,0)+
-    Object.values(scope.tokensApplied??{}).reduce((count,value)=>count+value,0),0);
+    Object.values(scope.tokensApplied??{}).reduce((count,value)=>count+value,0),0):null;
+  const trackedEnergy=fights.filter(fight=>fight.energyTracking);
   return recapMetrics([
-    ['Total rounds played',rounds],['Total card plays',plays],['Total tokens created by heroes',tokens.length?created:null],
-    ['Total Energy generated',energyGenerated(fights,seat)]
+    ['Total rounds played',rounds],
+    ['Total card plays',plays,1,perRound(plays,rounds)],
+    ['Total tokens created by heroes',created,1,perRound(created,total(tokens,'rounds'))],
+    ['Total Energy generated',energyGenerated(fights,seat),1,
+      perRound(energyGenerated(trackedEnergy,seat),total(trackedEnergy,'rounds'))]
   ]);
 }
 
