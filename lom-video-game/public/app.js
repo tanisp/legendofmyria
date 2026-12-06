@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v461';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v462';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v461';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v462';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -2738,18 +2738,20 @@ function boardEffectOptions(battle) {
 function optionalCostDetails([[op,resource,count],...effects]) {
   const title = token => token.charAt(0).toUpperCase()+token.slice(1);
   const token = op==='pay'?resource:null;
-  const cost = token ? `Spend ${title(token)}` : op==='lose-hp' ? `Lose ${resource} HP` :
+  const cost = token ? `Spend 1 ${title(token)}` : op==='lose-hp' ? `Lose ${resource} HP` :
     op==='hand'&&resource==='discard' ? `Discard ${count} ${count===1?'card':'cards'}` : null;
   if (!cost) return null;
 
-  const payoff = effects.flatMap(([effect,value,amount])=>effect==='choose-target'?amount:[[effect,value,amount]]).flatMap(([effect,value,amount])=>{
-    if (effect==='heal'&&Number.isInteger(value)) return [{text:`heal ${value}`,glyph:'$',color:'#72cc70',amount:value}];
-    if ((effect==='gain'||effect==='apply')&&Number.isInteger(amount)) return [{
-      text:`${effect} ${amount===1?'':amount+' '}${title(value)}`,token:value,amount
-    }];
-    return [];
-  });
-  if (!payoff.length) return null;
+  const steps=token&&Array.isArray(count)?[...count,...effects]:effects;
+  const describe=([effect,value,amount],target='')=>{
+    if (effect==='heal'&&Number.isInteger(value)) return {text:`heal ${value} HP`,glyph:'$',color:'#72cc70'};
+    if ((effect==='gain'||effect==='apply')&&Number.isInteger(amount)) {
+      return {text:`${effect} ${amount} ${title(value)}${target}`,token:value};
+    }
+    return null;
+  };
+  const payoff=steps.flatMap(step=>step[0]==='choose-target'?step[2].map(action=>describe(action,' to an enemy')):[describe(step)]);
+  if (!payoff.length||payoff.some(effect=>!effect)) return null;
   return {cost,token,payoff,label:`${cost} to ${payoff.map(effect=>effect.text).join(' and ')}`,
     glyph:op==='lose-hp'?'$':'^',color:op==='lose-hp'?'#912b34':'#343944'};
 }
@@ -2777,29 +2779,32 @@ function choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHand
     ...boardOptions.heroes.values(),...boardOptions.enemies.values(),
     ...boardOptions.ranks.values(),...boardOptions.slots.values()].map(option=>option.index));
   const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
-  const {choices}=battle.prompt;
+  const {choices,label:question,context}=battle.prompt;
+  const relicActivation=question==='Choose an activation effect'&&battle.contexts[context]?.relic;
   let cardOptions=0;
-  const optional=choices.length===2&&choices[1].length===1&&choices[1][0]==='Skip'&&choices[0].length>2
+  const optional=choices.length===2&&choices[1].length===1&&choices[1][0]==='Skip'&&choices[0].length>1
     ?optionalCostDetails(choices[0].slice(1)):null;
-  const options=battle.prompt.choices.map(([label,...steps],index)=>{
+  const options=choices.map(([label,...steps],index)=>{
     if (direct.has(index)) return '';
     if (optional&&index===0) {
       const {cost,token,payoff,label}=optional;
       const helpId=`choice-token-help-${index}`;
       const icon=({token,glyph,color})=>token?artImage(tokenArt(token)):
         `<span class="choice-cost-glyph" style="--symbol-color:${color}">${escape(glyph)}</span>`;
-      const results=payoff.map(effect=>`<span>${icon(effect)}${effect.glyph||effect.amount!==1?effect.amount:''}</span>`).join('<span>+</span>');
-      const details=token&&payoff.every(effect=>effect.token)
-        ?`<span>${icon(optional)}</span><span>:</span>${results}`
-        :`${escape(cost)} to ${results}`;
+      const details=payoff.map(effect=>`<span>${icon(effect)}${escape(effect.text.charAt(0).toUpperCase()+effect.text.slice(1))}</span>`).join('');
       return button(`<span class="choice-cost-icon" aria-hidden="true">${icon(optional)}</span>
         <span>${escape(cost)}</span><span class="choice-cost-payoff" aria-hidden="true">${details}</span>
         ${token?`<span id="${helpId}" class="choice-token-help" popover="manual" role="tooltip">${escape(tokenHelp(token))}</span>`:''}`,
         'effect',{value:index,label,describedBy:token?helpId:undefined,css:'primary choice-action choice-token choice-optional-cost'});
     }
     const item=promptArt(battle,steps);
+    if (relicActivation&&steps[0]?.[0]==='add-energy') {
+      return button(`${artImage({image:'/art/reference/Combat_Energy_Gem.png',name:''})}<span>${escape(label)}</span>`,
+        'effect',{value:index,css:'primary choice-action choice-token'});
+    }
     if (item?.image.startsWith('/assets/token/')) {
-      const name=label.charAt(0).toUpperCase()+label.slice(1);
+      const name=relicActivation&&steps[0]?.[0]==='gain'?label.replace(/^Gain /,`Gain ${steps[0][2]} `):
+        label.charAt(0).toUpperCase()+label.slice(1);
       const id=`choice-token-help-${index}`;
       return button(`<img src="${escape(gamePath(item.image))}" alt="" draggable="false"><span>${escape(name)}</span>
         <span id="${id}" class="choice-token-help" popover="manual" role="tooltip">${escape(tokenHelp(item.name))}</span>`,

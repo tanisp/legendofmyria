@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v462', tags:['bugfix','ux'], notes:[
+    'Relic prompts show what you gain for a payment. Refining Glass states that spending 1 Power grants 1 Keen.'
+  ]},
   {version:'Beta v461', tags:['ux'], notes:[
     'Eligible combat cards enlarge without a hover delay while you choose them. Energy cards show the Refresh symbol when hovered for a refresh.'
   ]},
