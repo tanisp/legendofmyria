@@ -1125,6 +1125,27 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.doesNotMatch(runDetail(noCombat,options),/id="recap-highlights"/);
 });
 
+test('Ability Cards combines Core Card tier stats and keeps each hero’s totals scoped',()=>{
+  const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0},{id:'reaver',mentor:'lightbringer',rank:1}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','abandoned');
+  recap.detail.fights[0].cards=[
+    {id:'ADa3',seat:0,played:2,damage:4,damageByType:{attack:3,ability:1}},
+    {id:'ADa1',seat:0,played:1,damage:2,damageByType:{attack:2}},
+    {id:'ADa2',seat:1,played:4,damage:6,damageByType:{attack:6}},
+    {id:'ADb2',seat:0,played:1}
+  ];
+  const options={button:label=>label,escape:String,preview:art=>art.name};
+  const coreCards=seat=>runDetail(recap,options,seat).split('<h3>Core Cards</h3>')[1].split('</section>')[0];
+  const all=coreCards(null);
+  assert.equal([...all.matchAll(/<h3>Stance of Fury<\/h3>/g)].length,1);
+  assert.match(all,/Stance of Fury III.*<h3>Stance of Fury<\/h3>.*<dt>Played<\/dt><dd>7<\/dd>.*<dt>Damage dealt<\/dt><dd>12<\/dd>/s);
+  assert.match(all,/<dt>Attack damage<\/dt><dd>11<\/dd>.*<dt>Ability damage<\/dt><dd>1<\/dd>/s);
+  assert.match(all,/<h3>Stance of Peace<\/h3>/);
+  assert.match(coreCards(0),/<h3>Stance of Fury<\/h3>.*<dt>Played<\/dt><dd>3<\/dd>/s);
+  assert.match(coreCards(1),/Stance of Fury II.*<h3>Stance of Fury<\/h3>.*<dt>Played<\/dt><dd>4<\/dd>/s);
+});
+
 test('Rewards shows drafted pairs and each change by hero, and overall Virtue stats keep each phase',()=>{
   const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0},{id:'reaver',mentor:'lightbringer',rank:1}],25),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});

@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v362';
-import { formatGameVersion } from './patch-notes.js?v=v442';
+import { formatGameVersion } from './patch-notes.js?v=v443';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v23.9';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v413';
@@ -573,6 +573,17 @@ function abilityUsageCategory(id) {
   return 'Main Deck Cards';
 }
 
+const coreCardLineages=new Map();
+const coreCardIds=Object.keys(cards).filter(id=>cards[id].core);
+const coreUpgradeIds=new Set(coreCardIds.map(id=>cards[id].next));
+for (const root of coreCardIds.filter(id=>!coreUpgradeIds.has(id))) {
+  let tier=0;
+  for (let id=root;cards[id]?.core;id=cards[id].next) {
+    coreCardLineages.set(id,{root,tier});
+    tier++;
+  }
+}
+
 function runCardUsage(fights,options,seat=null) {
   const uses=fights.flatMap(fight=>fight.cards.filter(use=>seat===null||use.seat===seat));
   const rankTracked=fights.some(fight=>fight.abilityUsageTracking)||uses.some(use=>use.playsByRank);
@@ -585,18 +596,22 @@ function runCardUsage(fights,options,seat=null) {
   ]);
   const groups=new Map();
   for (const use of uses) {
-    if (!groups.has(use.id)) groups.set(use.id,[]);
-    groups.get(use.id).push(use);
+    const id=coreCardLineages.get(use.id)?.root??use.id;
+    if (!groups.has(id)) groups.set(id,{rows:[],face:use.id});
+    const group=groups.get(id);
+    group.rows.push(use);
+    if (coreCardLineages.get(use.id)?.tier>coreCardLineages.get(group.face)?.tier) group.face=use.id;
   }
   const items=[];
-  for (const [id,rows] of groups) {
-    const art=artFor('cards',id);
+  for (const [id,{rows,face}] of groups) {
+    const art=artFor('cards',face);
+    const name=coreCardLineages.has(id)?cards[id].name.replace(/ (?:IV|III|II|I)$/,''):art.name;
     const values=nonzeroCardStats([
       ['Drawn',total(rows,'drawn')],['Played',total(rows,'played')],
       ['Unplayed',total(rows,'leftInHand')+total(rows,'removedUnplayed')],
       ['Energy generated',total(rows,'energyGenerated')],...cardEffectValues(rows)
     ]);
-    if (values.length) items.push({name:art.name,assets:[art],values,played:total(rows,'played'),category:abilityUsageCategory(id)});
+    if (values.length) items.push({name,assets:[art],values,played:total(rows,'played'),category:abilityUsageCategory(id)});
   }
   items.sort((a,b)=>b.played-a.played||a.name.localeCompare(b.name));
   const sections=['Main Deck Cards','Core Cards','Starter Cards','Curses'].map(category=>{

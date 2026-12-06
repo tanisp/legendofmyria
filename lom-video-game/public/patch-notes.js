@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v443', tags:['stats','ux'], notes:[
+    'Ability Cards groups all upgrade tiers of each Core Card into one entry with combined stats.'
+  ]},
   {version:'Beta v442', tags:['stats','ux'], notes:[
     'Campfire shows each hero’s HP restored. Leader awards show Damage Dealt, Damage Mitigated, or Total Control.'
   ]},
