@@ -1,4 +1,4 @@
-import { cards, enemies, heroes, ranks, relics } from './content.js?v=v448';
+import { cards, enemies, heroes, ranks, relics } from './content.js?v=v449';
 
 export const debugTokens = ['bleed','blind','block','keen','mark','move','poison','power','stealth','strength','tough','vulnerable','ward','weak'];
 export const debugZones = {

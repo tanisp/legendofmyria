@@ -1,4 +1,4 @@
-import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v448';
+import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
 let motionScale=1;

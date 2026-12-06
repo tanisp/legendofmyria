@@ -1069,15 +1069,21 @@ test('Ghostly Tendrils forecasts and attacks the highest HP hero after other ene
   assert.deepEqual(resolved.party.map(hero=>hero.hp),[10-enemies[first.kind].power,6]);
   assert.ok(resolved.combat.motionEvents.some(event=>event.mode==='sword-attack'&&event.from==='target:location'&&
     event.art[0].anchors.join(',')==='hero:1'));
+});
 
-  state.party[1].hp=10;
-  first.intentions=[];
-  const tied=incomingDamage(state,{details:true});
-  assert.equal(tied[0].sources[0].id,'location');
-  assert.equal(tied[1].attacks,0);
-  const moved=incomingDamage(state,{details:true,move:{hero:0,slot:1}});
-  assert.equal(moved[0].sources[0].id,'location');
-  assert.equal(moved[1].attacks,0);
+test('Ghostly Tendrils previews and attacks every hero tied for the highest HP',()=>{
+  const state=encounterFixture('thetwins','UWL3',trio);
+  state.party[1].hp=9;
+  for (const foe of state.combat.enemies) foe.intentions=[];
+  const forecast=options=>incomingDamage(state,options).map(rank=>rank.damage);
+  assert.deepEqual(forecast(),[3,0,3]);
+  assert.deepEqual(forecast({move:{hero:0,slot:1}}),[0,3,3]);
+  const resolved=resolveChoices(dispatch(state,{type:'end'}));
+  assert.deepEqual(resolved.party.map(hero=>hero.hp),[7,9,7]);
+  const attacks=resolved.combat.motionEvents.filter(event=>event.mode==='sword-attack'&&event.from==='target:location');
+  assert.deepEqual(attacks.map(event=>event.art[0].anchors),[['hero:0','hero:2']]);
+  const curseRecipients=resolved.combat.motionEvents.filter(event=>event.mode==='curse').map(event=>event.art[0].recipient);
+  assert.deepEqual(curseRecipients,['hero:0','hero:2']);
 });
 
 test('the revised mashes match the printed lineup and use the updated enemy values',()=>{
@@ -2230,7 +2236,7 @@ test('incoming damage totals attacks by rank without consuming tokens or changin
   assert.equal(back.sources[0].id,'location');
   assert.deepEqual(incomingDamage(state,{hiddenIntentions:new Set([
     `intention:${first.id}:1`,`intention:${second.id}:0`,`intention:${second.id}:1`
-  ])}).map(total=>total.attacks),[2,1,0]);
+  ])}).map(total=>total.attacks),[2,1,1]);
   assert.deepEqual(state,original);
 });
 

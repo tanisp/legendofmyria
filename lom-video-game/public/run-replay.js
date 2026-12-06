@@ -1,5 +1,5 @@
-import { availableNodes } from './engine.js?v=v448';
-import { cards, encounters, encounterName, enemies, heroes, heroSlot, locations, relics } from './content.js?v=v448';
+import { availableNodes } from './engine.js?v=v449';
+import { cards, encounters, encounterName, enemies, heroes, heroSlot, locations, relics } from './content.js?v=v449';
 
 const outcomeLabel={victory:'Victory!',defeat:'Defeat',abandoned:'Adventure abandoned'};
 const locationName=id=>locations[id]?.name??'Location';

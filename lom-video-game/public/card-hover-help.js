@@ -1,6 +1,6 @@
 import data from './data-2027.js?v=v448';
-import { cards, enemies, heroes, heroColors, locations, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v448';
-import { enemyAttackToken } from './enemy-rules.js?v=v448';
+import { cards, enemies, heroes, heroColors, locations, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v449';
+import { enemyAttackToken } from './enemy-rules.js?v=v449';
 import { abilityTypeHelp, curseDescription, lossHelp, rangeHelp } from './player-reference.js?v=v23.40';
 
 const image = name => '/art/reference/'+name+'.png';

@@ -15,7 +15,7 @@ const revisedTrapFaces = new Set([170,171,172]);
 const revisedEnemyFaces = new Set([259,260,274,275,278,279,298]);
 const revisedLocationFaces = new Set([322,326,328,331]);
 export const faceURL = face => heartFaces[face]?`/art/zenith-heart/${heartFaces[face]}.webp`:'/assets/face/' + face +
-  (revisedEnemyFaces.has(face)||revisedLocationFaces.has(face)?'.webp':revisedTrapFaces.has(face)?'?v=v23.47':[319,320].includes(face)?'?v=v22.9':face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
+  (face===326?'.webp?v=v449':revisedEnemyFaces.has(face)||revisedLocationFaces.has(face)?'.webp':revisedTrapFaces.has(face)?'?v=v23.47':[319,320].includes(face)?'?v=v22.9':face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
     [321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
 export const enemyTrayURL = face => heartFaces[face]?`/art/zenith-heart/${heartFaces[face]}-tray.webp`:
   `/assets/enemy-tray/${face}${revisedEnemyFaces.has(face)?'.webp':[276,277].includes(face)?'?v=1.69':[265,266,285,286].includes(face)?'?v=2':''}`;
@@ -101,7 +101,7 @@ export const locations = {
   BGL3:location('Reinforcements',323,2,3,'Tactical · Summon a 3 HP Grunt in the back. If it was summoned, lose 1 HP.'),
   UWL1:location('Thick Mist',324,0,null,'Tactical · Enemies in this rank gain Stealth.'),
   UWL2:location('Essence Collector',325,1,6,'Passive · After an enemy dies or flips, add a Curse to each discard pile.'),
-  UWL3:{...location('Ghostly Tendrils',326,2,3,'Aggressive · Attack 3 against the hero with the most HP and apply a Curse.'),
+  UWL3:{...location('Ghostly Tendrils',326,2,3,'Aggressive · Attack 3 against all heroes with the most HP and apply a Curse on each hit.'),
     attack:3,status:'curse'},
   ZL01:location('Cursed Pillar',327,1,12,'Tactical · Shuffle a Curse into each hero’s deck.'),
   MAL1:location('The Chapel',328,0,9,'Tactical · Enemies with 9 HP or less gain Ward.'),

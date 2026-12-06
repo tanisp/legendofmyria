@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v449', tags:['bugfix','rules'], notes:[
+    'Ghostly Tendrils attacks every hero tied for the highest HP. The updated card and damage preview show the same rule.'
+  ]},
   {version:'Beta v448', tags:['balance','rules','visual'], notes:[
     'Updated Androminus, both Baleful Spirit and Disrupter faces, and Red Mask, with new combat tray and card artwork. Enraged Androminus gains Block when a Grunt dies.',
     'Cessario starts one slot farther forward, and the Disrupter starts with two Red Masks. Both combat half-hexes reflect the new lineups.',

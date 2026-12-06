@@ -1,15 +1,15 @@
-import { dispatchDebug } from './debug-rules.js?v=v448';
+import { dispatchDebug } from './debug-rules.js?v=v449';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v448';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v448';
-import { createEnemyRules } from './enemy-rules.js?v=v448';
+import { createEffects } from './effect-runtime.js?v=v449';
+import { createEnemyRules } from './enemy-rules.js?v=v449';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence } from './run-stats.js?v=v434';
 
-import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v448';
+import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v449';
 
 export const saveVersion = 2;
 export function heroTurnOpen(state) {
@@ -1277,12 +1277,12 @@ export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) 
       low:hpAfter(slot,Math.max(...outcomes.map(row=>row.damage))),
       high:hpAfter(slot,Math.min(...outcomes.map(row=>row.minDamage)))
     }:null);
-    // Use the same frontmost tiebreaker as resolution, including both possible targets after a miss.
+    // Tied heroes are all targets. An earlier miss can change who shares the highest HP.
     const targetChance=(slot,previous)=>{
       if (!defenders[slot]) return 'never';
-      const beats=(hp,key)=>hpBounds.every((bounds,other)=>!bounds||other===slot||hp>bounds[key]||hp===bounds[key]&&slot<other);
-      if (!beats(hpAfter(slot,previous.minDamage),'low')) return 'never';
-      return beats(hpAfter(slot,previous.damage),'high')?'always':'possible';
+      const highest=(hp,key)=>hpBounds.every((bounds,other)=>!bounds||other===slot||hp>=bounds[key]);
+      if (!highest(hpAfter(slot,previous.minDamage),'low')) return 'never';
+      return highest(hpAfter(slot,previous.damage),'high')?'always':'possible';
     };
     forecast([ranks.map((_,index)=>index)],location,attack,status,targetChance);
   }
@@ -1565,9 +1565,10 @@ function enemyStage(state,stage,id,offset) {
     const location=battle.location;
     focus(location,'Aggressive');
     if(id==='UWL3'){
-      const target=wrap(null).sort((a,b)=>b.target.hp-a.target.hp||heroSlot(state.party,a.target)-heroSlot(state.party,b.target))[0];
+      const targets=wrap(null);
+      const highestHP=Math.max(...targets.map(({target})=>target.hp));
       const definition=locations[id];
-      attack(state,location,definition.name,[target],definition.attack,{status:definition.status});
+      attack(state,location,definition.name,targets.filter(({target})=>target.hp===highestHP),definition.attack,{status:definition.status});
       if (!state.combat) return;
     } else {
       attack(state,location,locations[id].name,[...wrap(null),...active(battle).map(actor=>({target:actor,actor,name:foeName(state,actor)}))],1,
