@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v455';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v456';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v454';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v455';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v456';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -2594,8 +2594,8 @@ function sharedDeckGallery(cards) {
     stacks.get(item.image).count++;
   }
   return tabs+`<div class="deck-grid pile-gallery" data-pile="shared">${[...stacks.values()].map(({item,count})=>
-    count===1?`<div class="pile-copy relic-pile-card">${artButton(item,'card-face',{lazy:true})}</div>`
-      :`<div class="pile-copy relic-pile-card" style="--starter-offset:${(count-1)*cardStackStep}">${cardStackPreview(item,count,true)}</div>`
+    `<div class="pile-copy relic-pile-card">${count===1?artButton(item,'card-face',{lazy:true})
+      :cardStackPreview(item,count,true,{visible:Math.min(count,3)})}</div>`
   ).join('')}</div>`;
 }
 let handSelectionContext=null;
@@ -3792,7 +3792,7 @@ function dialog() {
   } else if (panel === 'shared-deck') {
     const cards=sharedDeckCards(sharedDeck,sharedDeckZone);
     title = sharedDecks[sharedDeck].label;
-    panelClass = 'large-dialog deck-panel sized-card-gallery shared-deck-panel';
+    panelClass = 'large-dialog deck-panel sized-card-gallery shared-deck-panel'+(sharedDeck==='relic'?' relic-deck-panel':'');
     panelStyle = gallerySize(sharedDeck==='relic'?new Set(cards).size:cards.length);
     body = sharedDeckGallery(cards);
   } else if (panel === 'map-view') {

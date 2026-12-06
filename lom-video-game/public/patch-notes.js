@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v456', tags:['ux','visual'], notes:[
+    'Main Deck and Relic Deck cards are 150 pixels wide, including cards in relic stacks. Party Decks wraps full-size cards on narrower desktop windows.'
+  ]},
   {version:'Beta v455', tags:['ux'], notes:[
     'Party Decks opens with standard-sized cards on desktop. Press D to open or close it.'
   ]},
