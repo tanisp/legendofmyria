@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v485', tags:['ux','visual'], notes:[
+    'On mobile, the map opens at 2× with a zoom button in the bottom-left corner.',
+    'Campfire artwork fills the screen on phones in portrait orientation.'
+  ]},
   {version:'Beta v484', tags:['ux','visual','bugfix'], notes:[
     'On mobile, a lone Energy or In-Play strip fills the resource row without a divider.',
     'The flying sword renders above the enemy and the final-hit effects.'

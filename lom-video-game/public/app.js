@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v484';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v485';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v484';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v485';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -139,6 +139,7 @@ const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrow
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
+const defaultMobileMapZoom = 2;
 const desktopRewardsScales = [1,1.25,1.5];
 let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:false, disableBattlefieldHover:false,
   instantHoverSpent:slowPreviewSpent===false, fastMode:slowMode===false, reduceAnimations:motion===false,
@@ -169,6 +170,7 @@ let desktopBattlefieldZoom = boardZoomScales[0];
 let mobileBattlefieldZoom = boardZoomScales[0];
 const battlefieldZoom = () => mobileRewards.matches?mobileBattlefieldZoom:desktopBattlefieldZoom;
 let rewardsZoom=1;
+let mobileMapZoom=defaultMobileMapZoom;
 let rebindingKey = null;
 let screen = 'menu';
 let setup = [];
@@ -2223,8 +2225,16 @@ function mapTable(preview = false) {
     </button>`;
   }).join('');
   const focusHex=mapHex(currentHex);
+  const mobile=mobileRewards.matches;
+  const nextHex=mobile&&!preview&&next.length?mapHex(next[0].id):focusHex;
+  const focusColumns=[focusHex,...next.map(node=>mapHex(node.id))].map(hex=>(hex.left+hex.width/2)/100);
+  const focusX=(Math.min(...focusColumns)+Math.max(...focusColumns))/2;
+  const mapId=preview?'map-window-preview':'map-window-route';
   const canRest=canLead()&&['map','rewards','formation'].includes(state.phase)&&!state.campfire;
-  return `<div class="map-board-window" role="region" aria-label="Myria hex map" tabindex="0" data-map-scroll="${preview?'preview':'route'}" data-map-focus="${(focusHex.top+focusHex.height/2)/100}">
+  return `<div class="map-board-layout">
+      <div id="${mapId}" class="map-board-window" role="region" aria-label="Myria hex map" tabindex="0"
+        data-map-scroll="${preview?'preview':'route'}" data-map-focus="${(nextHex.top+nextHex.height/2)/100}"
+        ${mobile?`data-map-focus-x="${focusX}" style="--map-zoom:${mobileMapZoom}"`:''}>
       <div class="tabletop-mat map-mat" style="--mat:url(./art/boards/map.png)">
         <div class="map-cover map-cover-left" aria-hidden="true"></div><div class="map-cover map-cover-right" aria-hidden="true"></div>
         <div class="map-cover map-cover-upgrade-left" aria-hidden="true"></div><div class="map-cover map-cover-upgrade-right" aria-hidden="true"></div>
@@ -2234,7 +2244,11 @@ function mapTable(preview = false) {
         <button type="button" data-act="map-campfire" data-map-preview="campfire" class="board-piece map-campfire ${state.campfire?'used':''}" style="${point(mapCampfire(currentHex))}"
           aria-label="${state.campfire?'Campfire, already used':'Campfire'}" aria-disabled="${!canRest}">
           <img src="${gamePath('/assets/campfire')}" alt=""><span class="campfire-label" aria-hidden="true">Campfire</span></button>
-      </div></div>`;
+      </div></div>
+      ${mobile?button(`${toolbarIcon('zoom')}<small aria-hidden="true">${mobileMapZoom}×</small>`,'map-zoom',{
+        css:'map-zoom',label:`Map zoom, ${mobileMapZoom} times. Activate to cycle.`,controls:mapId
+      }):''}
+    </div>`;
 }
 
 function routeScreen() {
@@ -4146,6 +4160,7 @@ function render(options = {}) {
   if (screen!=='run'||state?.phase!=='rewards'||!state.reward?.locked) rewardTypeFilters.clear();
   if (screen!=='run'||state?.phase!=='rewards'||state.reward?.locked) rewardsZoom=1;
   if (screen!=='run'||state?.phase!=='combat') mobileBattlefieldZoom=boardZoomScales[0];
+  if (screen!=='run'||state?.phase!=='map'&&panel!=='map-view') mobileMapZoom=defaultMobileMapZoom;
   spentReflow?.();
   const previousHover=cardHoverPreview&&{
     identity:cardHoverPreview.dataset.hoverIdentity,
@@ -4374,7 +4389,7 @@ function render(options = {}) {
   if (dockBody) dockBody.scrollTop=logDockScroll;
   root.toggleAttribute('data-spectating',spectating());
   if (spectating()) {
-    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.rewards-zoom,.reward-type-count), main select, main input')) control.disabled=true;
+    for (const control of root.querySelectorAll('main button:not(.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.rewards-zoom,.map-zoom,.reward-type-count), main select, main input')) control.disabled=true;
   }
   const popupLayer = root.querySelector('[data-event-popup]');
   const clock=root.querySelector('.run-clock');
@@ -4409,7 +4424,9 @@ function render(options = {}) {
   for (const map of root.querySelectorAll('[data-map-scroll]')) {
     const position = mapScroll.get(map.dataset.mapScroll);
     map.scrollTop = position?.[0] ?? map.firstElementChild.offsetHeight*Number(map.dataset.mapFocus)-map.clientHeight/2;
-    map.scrollLeft = position?.[1] ?? (map.scrollWidth-map.clientWidth)/2;
+    map.scrollLeft = position?.[1] ?? (map.dataset.mapFocusX
+      ?map.firstElementChild.offsetWidth*Number(map.dataset.mapFocusX)-map.clientWidth/2
+      :(map.scrollWidth-map.clientWidth)/2);
   }
   let transitionDelay=0;
   const travelDelay=playMapTravel(pendingMapTravel)?.duration??0;
@@ -5685,7 +5702,8 @@ const desktopResourceActions=matchMedia('(hover:hover) and (pointer:fine)');
 const mobileRewards=matchMedia('(pointer:coarse)');
 mobileRewards.addEventListener('change',()=>{
   rewardsZoom=1;
-  if (screen==='run'&&state.phase==='rewards'&&!state.reward.locked) render();
+  mobileMapZoom=defaultMobileMapZoom;
+  if (screen==='run'&&(state.phase==='map'||panel==='map-view'||state.phase==='rewards'&&!state.reward.locked)) render();
 });
 const previewGrowthTime=75;
 const previewShrinkTime=150;
@@ -7298,6 +7316,19 @@ root.addEventListener('click', event => {
   try {
     if (act==='hide-spent') return toggleHideSpent();
     if (act==='max-hand') return toggleMaxHand();
+    if (act==='map-zoom') {
+      const map=control.parentElement.querySelector('[data-map-scroll]');
+      const mat=map.firstElementChild;
+      const x=(map.scrollLeft+map.clientWidth/2-mat.offsetLeft)/mat.offsetWidth;
+      const y=(map.scrollTop+map.clientHeight/2-mat.offsetTop)/mat.offsetHeight;
+      closeMapPreview();
+      const zoom=mobileMapZoom=boardZoomScales[(boardZoomScales.indexOf(mobileMapZoom)+1)%boardZoomScales.length];
+      map.style.setProperty('--map-zoom',zoom);
+      map.scrollTo(mat.offsetLeft+x*mat.offsetWidth-map.clientWidth/2,mat.offsetTop+y*mat.offsetHeight-map.clientHeight/2);
+      control.querySelector('small').textContent=`${zoom}×`;
+      control.setAttribute('aria-label',`Map zoom, ${zoom} times. Activate to cycle.`);
+      return;
+    }
     if (act==='battlefield-zoom') {
       const table=root.querySelector('#combat-tabletop');
       const center=(table.scrollLeft+table.clientWidth/2)/table.scrollWidth;
@@ -8040,7 +8071,7 @@ root.addEventListener('lostpointercapture',event=>{
   if (event.target===root && activeDrag?.pointer===event.pointerId&&!activeDrag.settling) endBoardDrag();
 });
 root.addEventListener('click',event=>{
-  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.rewards-zoom')) {
+  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.rewards-zoom,.map-zoom')) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;

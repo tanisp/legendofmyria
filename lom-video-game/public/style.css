@@ -935,6 +935,8 @@ dialog::backdrop { background:#080a10b3; }
 }
 .add-card img { height:100%; }
 
+.map-board-layout { position:relative; }
+.map > .map-board-layout { height:100%; }
 .map-board-window { min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .map-mat { aspect-ratio:1; width:min(94vw,1680px); margin-inline:auto; }
 .map-panel .map-board-window { height:min(76dvh,790px); }
@@ -3201,10 +3203,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 @media (orientation:portrait) {
   .motion-campfire-rest { --campfire-size:clamp(88px,23vw,135px); }
-  .campfire-setting {
-    background-size:100% 100%, 130% auto;
-    background-position:center,center 64%;
-  }
+  .campfire-setting { background-position:center,center 64%; }
 }
 .campfire-hero-tabs {
   --campfire-columns:var(--party-count);
@@ -3505,7 +3504,13 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .reward-decks .reward-add-cards {
     grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:none; gap:.45rem;
   }
-  .map-board-window[data-map-scroll="route"] .map-mat { width:min(112vw,1680px); }
+  .map-board-window[data-map-focus-x] .map-mat { width:min(calc(min(112vw,160dvh) * var(--map-zoom)),1680px); }
+  .map-board-layout > .map-zoom {
+    position:absolute; z-index:5;
+    left:max(.5rem,env(safe-area-inset-left)); bottom:max(.5rem,env(safe-area-inset-bottom));
+    display:inline-grid; place-items:center; align-content:center; gap:.1rem;
+    width:44px; min-height:44px; padding:0;
+  }
   .top .top-inner {
     display:grid; grid-template:"brand controls controls" auto "phase phase timer" auto / auto minmax(0,1fr) auto;
     gap:.08rem .25rem; align-items:center; padding:.16rem .35rem;
@@ -3535,8 +3540,8 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .hand-actions .battlefield-zoom {
     display:inline-grid; place-items:center; align-content:center; gap:0; width:32px; padding:0;
   }
-  .battlefield-zoom svg { width:.9rem; height:.9rem; }
-  .battlefield-zoom small { font-size:.55rem; line-height:1; }
+  :is(.battlefield-zoom,.map-zoom) svg { width:.9rem; height:.9rem; }
+  :is(.battlefield-zoom,.map-zoom) small { font-size:.55rem; line-height:1; }
   .battlefield-zoomed .battlefield-zoom { color:var(--accent-light); border-color:var(--accent-light); }
   .map-board-window { overscroll-behavior-x:none; }
   .intention-stack .intention-count { display:none; }
