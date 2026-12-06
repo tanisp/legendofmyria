@@ -684,7 +684,7 @@ dialog::backdrop { background:#080a10b3; }
 .log-dock-body .log-section-heading { font-size:.9rem; white-space:normal; }
 .log-dock-body .combat-log { font-size:.8rem; overflow-wrap:anywhere; }
 @media (max-width:1320px) {
-  .run-dock-layout .reward-draft-layout { grid-template:"draft" minmax(0,1fr) / minmax(0,1fr); }
+  .run-dock-layout .reward-draft-layout { --reward-side-inset:0px; grid-template:"draft" minmax(0,1fr) / minmax(0,1fr); }
 }
 
 @media (max-width: 950px) {
@@ -1698,12 +1698,20 @@ html.no-motion .shared-cursor { transition:none; }
 .reward-party-bonus { flex-wrap:nowrap; font-size:.74rem; }
 .reward-party-bonus img { width:1.65rem; height:1.65rem; border-radius:3px; }
 .reward-party-bonus strong { margin-inline-start:.2rem; color:var(--accent-light); }
-.reward-draft-layout { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3.65fr) minmax(0,1fr); grid-template-areas:"top draft bottom"; gap:.45rem; }
+.reward-draft-layout {
+  --reward-draft-gap:.45rem;
+  --reward-side-column:calc((100% - 2 * var(--reward-draft-gap)) / 5.65);
+  --reward-side-inset:calc(var(--reward-side-column) + var(--reward-draft-gap));
+  flex:1; min-height:0; display:grid; gap:var(--reward-draft-gap);
+  grid-template-columns:var(--reward-side-column) minmax(0,1fr) var(--reward-side-column);
+  grid-template-areas:"top draft bottom";
+}
 .reward-draft-layout:has([data-reward-board="mobile"]) { grid-template:"draft" minmax(0,1fr) / minmax(0,1fr); }
 @media (min-width:900px) and (pointer:fine) {
   .reward-draft-layout:has([data-reward-board="desktop"]):not(.run-dock-layout *) {
-    grid-template-columns:minmax(0,1fr) minmax(0,4.7fr) minmax(0,1fr);
-    padding-block-start:2.5rem;
+    --reward-side-column:calc((100% - 2 * var(--reward-draft-gap)) / 6.7);
+    --reward-top-gap:2.5rem;
+    padding-block-start:var(--reward-top-gap);
   }
   .reward-draft[data-reward-board="desktop"]:not(.run-dock-layout *) {
     --reward-board-max:1740px;
@@ -1715,12 +1723,13 @@ html.no-motion .shared-cursor { transition:none; }
   }
   .adventure-viewport > .rewards:not(.reward-draft-outgoing):has([data-reward-board="desktop"]) { position:relative; }
   .adventure-viewport > .rewards .reward-draft-layout:has([data-reward-board="desktop"]) {
-    grid-template-columns:var(--reward-gutter) minmax(0,1fr) var(--reward-gutter);
+    --reward-side-column:var(--reward-gutter);
+    --reward-footer-reserve:0px;
   }
   .adventure-viewport > .rewards .reward-draft-layout:has([data-reward-board="desktop"]) + .phase-footer {
     position:absolute; inset:auto clamp(.3rem,.8vw,.8rem) clamp(.3rem,.85vw,.85rem);
     grid-template-columns:minmax(0,var(--reward-gutter)) auto; justify-content:space-between;
-    pointer-events:none;
+    pointer-events:none; z-index:7;
   }
   .adventure-viewport > .rewards .phase-footer :is([data-proceed],.rewards-zoom) { pointer-events:auto; }
 }
@@ -1738,7 +1747,7 @@ html.no-motion .shared-cursor { transition:none; }
 :is(.board-reward,.reward-return-card)[data-reward-owner="reaver"] { --pair-color:var(--owner-color); }
 .reward-return-card { object-fit:contain; border-radius:var(--card-radius); transform-origin:top left; }
 .reward-draft-frame { position:relative; flex:none; container-type:inline-size; aspect-ratio:var(--reward-ratio);
-  --reward-fit-width:min(100cqw,calc(100cqh * var(--reward-ratio)),var(--reward-board-max,1497px));
+  --reward-fit-width:min(var(--reward-fit-view-width,100cqw),calc(var(--reward-fit-height,100cqh) * var(--reward-ratio)),var(--reward-board-max,1497px));
   width:calc(var(--reward-fit-width) * var(--reward-zoom,1)); }
 .reward-draft-mat { position:absolute; inset:0; height:100%; aspect-ratio:auto; }
 @media (pointer:coarse) and (orientation:landscape) {
@@ -1751,6 +1760,27 @@ html.no-motion .shared-cursor { transition:none; }
   align-items:flex-start; justify-content:flex-start; overflow:auto; touch-action:none; cursor:grab;
 }
 .reward-draft[data-reward-zoomed] .reward-draft-frame { margin-block:auto; }
+.reward-draft[data-reward-board="desktop"][data-reward-zoomed] {
+  grid-column:1 / -1;
+  --reward-fit-view-width:calc(100% - 2 * var(--reward-side-inset));
+  --reward-fit-height:calc(100cqh - 2 * clamp(.3rem,.85vw,.85rem) - var(--reward-top-gap,0px) - var(--reward-footer-reserve,calc(38px + .3rem)));
+}
+.reward-draft[data-reward-board="desktop"][data-reward-zoomed] .reward-draft-frame { margin-inline:auto; }
+@media (pointer:fine) {
+  .adventure-viewport main.rewards:not(.reward-draft-outgoing):has([data-reward-board="desktop"][data-reward-zoomed]) {
+    position:relative; padding-block:0;
+  }
+  .reward-draft-layout:has([data-reward-board="desktop"][data-reward-zoomed]) {
+    padding-block:0;
+  }
+  .adventure-viewport main.rewards:not(.reward-draft-outgoing) .reward-draft-layout:has([data-reward-board="desktop"][data-reward-zoomed]) + .phase-footer {
+    position:absolute; inset:auto clamp(.3rem,.8vw,.8rem) clamp(.3rem,.85vw,.85rem);
+    z-index:7; pointer-events:none;
+  }
+  .reward-draft-layout:has([data-reward-board="desktop"][data-reward-zoomed]) + .phase-footer :is([data-proceed],.rewards-zoom) {
+    pointer-events:auto;
+  }
+}
 .rewards-resolution { flex:1; min-height:0; margin-block-start:2.5rem; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:.45rem; }
 .virtue-rack,.reward-decks { min-height:0; min-width:0; padding:.4rem; border:1px solid var(--line); border-radius:7px; background:var(--panel); display:flex; gap:.4rem; }
 .virtue-rack {
@@ -2283,7 +2313,7 @@ html.no-motion .shared-cursor { transition:none; }
 [data-spectating] main :is(button,input,select):disabled { opacity:1; cursor:default; }
 
 @media (max-width:700px), (max-width:1024px) and (pointer:coarse) {
-  .reward-draft-layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"draft"; grid-template-rows:minmax(0,1fr); }
+  .reward-draft-layout { --reward-side-inset:0px; grid-template-columns:minmax(0,1fr); grid-template-areas:"draft"; grid-template-rows:minmax(0,1fr); }
   .reward-side-target { display:none; }
 }
 @media (max-width:850px) and (orientation:portrait), (pointer:coarse) {
@@ -2294,7 +2324,7 @@ html.no-motion .shared-cursor { transition:none; }
   .reward-decks { grid-row:2; grid-column:1; }
 }
 @media (max-width:850px) and (orientation:portrait) {
-  .reward-draft-layout { grid-template: "draft" minmax(0,1fr) / minmax(0,1fr); }
+  .reward-draft-layout { --reward-side-inset:0px; grid-template: "draft" minmax(0,1fr) / minmax(0,1fr); }
   .reward-side-target { display:none; }
 
 

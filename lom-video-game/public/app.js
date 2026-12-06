@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v451';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v452';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, runDevices, summarizeRun } from './run-history.js?v=v450';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v451';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v452';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -137,12 +137,15 @@ const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrow
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
+const desktopRewardsScales = [1,1.25,1.5];
 let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:true, disableBattlefieldHover:false, slowPreviewSpent:false,
   slowMode:false, motion:true, combatPilesRight:false, inPlayBeforeEnergy:false, hideSpent:false, focusPlay:focusHand===true, maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
-for (const key of ['mobileBattlefieldZoom','mobileRewardsZoom','desktopRewardsZoom']) {
+for (const key of ['mobileBattlefieldZoom','mobileRewardsZoom']) {
   if (!boardZoomScales.includes(settings[key])) settings[key]=boardZoomScales[0];
 }
+if (settings.desktopRewardsZoom===2) settings.desktopRewardsZoom=desktopRewardsScales.at(-1);
+if (!desktopRewardsScales.includes(settings.desktopRewardsZoom)) settings.desktopRewardsZoom=desktopRewardsScales[0];
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
 // F was the default for playing the focused card before the combat view toggle was added.
@@ -1331,7 +1334,10 @@ function top() {
         ${screen==='run'&&!readOnly?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
         ${screen==='run'?toolbarButton('log','log','Adventure Log',{pressed:panel==='log'||showingLogDock()}):''}
         ${toolbarButton('settings','settings','Settings')}
-        ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{keyshortcuts:settings.undoKey,disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length}):''}
+        ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{
+          keyshortcuts:state.phase==='rewards'&&!state.reward.locked&&settings.undoKey==='Z'?undefined:settings.undoKey,
+          disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length
+        }):''}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
         ${toolbarButton('reference','reference','Player Reference')}
       </div>
@@ -2066,7 +2072,8 @@ function rewardScreen() {
     <div class="reward-draft-layout">${rewardsBoard(draft)}</div>
     <div class="phase-footer">
       <div class="reward-progress">${button(`${toolbarIcon('zoom')}<small aria-hidden="true">${zoom}×</small>`,'rewards-zoom',{
-        css:'rewards-zoom',controls:'rewards-tabletop',label:`Rewards board zoom, ${zoom} times. Activate to cycle.`
+        css:'rewards-zoom',controls:'rewards-tabletop',keyshortcuts:'Z',
+        label:`Rewards board zoom, ${zoom} times. Activate to cycle.`
       })}${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
       ${advanceButton}
     </div>
@@ -7241,7 +7248,8 @@ root.addEventListener('click', event => {
       const centerX=(table.scrollLeft+table.clientWidth/2-frame.offsetLeft)/frame.offsetWidth;
       const centerY=(table.scrollTop+table.clientHeight/2-frame.offsetTop)/frame.offsetHeight;
       const setting=rewardsZoomSetting();
-      const zoom=boardZoomScales[(boardZoomScales.indexOf(settings[setting])+1)%boardZoomScales.length];
+      const scales=mobileRewards.matches?boardZoomScales:desktopRewardsScales;
+      const zoom=scales[(scales.indexOf(settings[setting])+1)%scales.length];
       settings[setting]=zoom;
       persistSettings();
       table.toggleAttribute('data-reward-zoomed',zoom>1);
@@ -8103,6 +8111,14 @@ document.addEventListener('keydown',event=>{
   }
   if (activeDrag || event.target.closest('input, textarea, select, [contenteditable]') ||
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (key==='z'&&!panel&&!keyboardReward&&!pingMode&&!root.inert) {
+    const zoom=root.querySelector('main.rewards:not(.reward-draft-outgoing) [data-act="rewards-zoom"]:not(:disabled)');
+    if (zoom) {
+      event.preventDefault();
+      if (!event.repeat) zoom.click();
+      return;
+    }
+  }
   if (!panel && screen==='setup' && ['arrowleft','arrowright'].includes(key)) {
     const tiles=[...root.querySelectorAll('.hero-tile:not(:disabled)')];
     if (!tiles.length) return;

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v452', tags:['ux','visual'], notes:[
+    'The zoomed desktop Rewards board fills the available width and height at 1.25× and 1.5×. Press Z while choosing pairs to cycle zoom.'
+  ]},
   {version:'Beta v451', tags:['ux'], notes:[
     'Mobile and desktop use the same Rewards board, with separate saved zoom settings. Drag pairs directly at any zoom and scroll by dragging near an edge.'
   ]},
