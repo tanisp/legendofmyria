@@ -18,6 +18,9 @@ test('online modes use the same runs and distinguish account stats from party st
     {id:'S001',seat:0,damage:48,played:8},{id:'S007',seat:1,damage:7,played:2}
   ]});
   Object.assign(fight.party[1],{damageDealt:7,control:{enemiesPushed:2,cardsDrawnOutsideRed:3}});
+  fight.heroTokenGains={move:7};
+  fight.party[1].heroTokenGains={move:4};
+  fight.party[1].tokensSpent={move:1};
   const filter={sample:'all',mode:'online',count:'2'};
   const allAccounts={...filter,mode:allOnlineMode};
   assert.deepEqual(filterRuns([online,offline],filter),[online]);
@@ -37,7 +40,9 @@ test('online modes use the same runs and distinguish account stats from party st
   assert.match(statsView({...options,tab:'history',filter:allAccounts}),/<span>Reaver, Adept<\/span>/);
   assert.match(statsView(options),/<strong>7<\/strong><span>Damage dealt<\/span>/i);
   assert.match(statsView({...options,filter:allAccounts}),/<strong>55<\/strong><span>Damage dealt<\/span>/i);
-  assert.match(statsView(options),/Cards drawn \(excluding RED\)<\/dt><dd>3<\/dd>/);
+  assert.match(statsView(options),/Cards drawn<\/dt><dd>3<\/dd>/);
+  assert.match(statsView(options),/Move gained<\/dt><dd>4<\/dd>/);
+  assert.match(statsView({...options,filter:allAccounts}),/Move gained<\/dt><dd>7<\/dd>/);
 });
 
 test('Stats and History filter solo and duo runs by the hero of their second Heroic Energy',()=>{
@@ -972,8 +977,8 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
   }
   delete summary.detail.fights[0].abilityUsageTracking;
   delete summary.detail.fights[0].energyOutsideRed;
-  assert.match(runDetail(summary,options),/<dt><i [^>]*><\/i>Cards drawn \(excluding RED\)<\/dt><dd>—<\/dd>/);
-  assert.match(runDetail(summary,options),/<dt><i [^>]*><\/i>Energy refreshed or played \(excluding RED\)<\/dt><dd>—<\/dd>/);
+  assert.match(runDetail(summary,options),/<dt><i [^>]*><\/i>Cards drawn<\/dt><dd>—<\/dd>/);
+  assert.match(runDetail(summary,options),/<dt><i [^>]*><\/i>Energy refreshed or played<\/dt><dd>—<\/dd>/);
 });
 
 
@@ -1027,8 +1032,8 @@ test('Ability Cards distinguish effects that draw and discard cards from RED and
   assert.equal(validOfflineRecap(recap),true);
   const markup=runDetail(recap,options);
   assert.match(markup,/<h3>Dash<\/h3>[\s\S]*?<dt>Tokens created<\/dt><dd>2<\/dd>/);
-  assert.match(markup,/<dt><i [^>]*><\/i>Cards drawn \(excluding RED\)<\/dt><dd>1<\/dd>/);
-  assert.match(markup,/<dt><i [^>]*><\/i>Energy refreshed or played \(excluding RED\)<\/dt><dd>1<\/dd>/);
+  assert.match(markup,/<dt><i [^>]*><\/i>Cards drawn<\/dt><dd>1<\/dd>/);
+  assert.match(markup,/<dt><i [^>]*><\/i>Energy refreshed or played<\/dt><dd>1<\/dd>/);
 });
 
 
@@ -1209,6 +1214,8 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   const fight=recap.detail.fights[0];
   Object.assign(fight.party[0],{damageDealt:20,damage:12,defenseProvided:1,healingGiven:1,control:{cardsDrawnOutsideRed:3,enemiesPushed:1}});
   Object.assign(fight.party[1],{damageDealt:2,damage:4,defenseProvided:5,healingGiven:2,control:{cardsDrawnOutsideRed:1,enemiesPushed:5}});
+  fight.party[1].heroTokenGains={move:3};
+  fight.party[1].tokensSpent={move:1};
   fight.cards.push({id:'TC08',seat:1,played:2,enemiesPushed:5,pushRanks:6,hpSaved:5},
     {id:'RV07',seat:0,cardsDrawn:3,cardsDrawnOutsideRed:3},{id:'curse',seat:0,drawn:1},{id:'mend',seat:1,healed:2},
     {id:'strike',seat:0,played:1,damage:20,energy:1});
@@ -1228,7 +1235,7 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.match(award('Top Damage Token'),/<strong>Strength<\/strong>/);
   assert.match(award('The Tank'),/<strong>Reaver<\/strong>.*<dt>Damage Mitigated<\/dt><dd>7<\/dd>/s);
   assert.match(award('Most Damage Taken'),/<strong>Adept<\/strong>.*<dd>12<\/dd>/s);
-  assert.match(award('CC King'),/<strong>Reaver<\/strong>.*<dt>Total Control<\/dt><dd>6<\/dd>/s);
+  assert.match(award('CC King'),/<strong>Reaver<\/strong>.*<dt>Total Control<\/dt><dd>9<\/dd>/s);
   assert.match(award('Deck Control'),/<strong>.*<\/strong>.*<dt>Cards drawn outside RED<\/dt><dd>3<\/dd>/s);
   assert.match(award('Battlefield Control'),/<strong>Bubble<\/strong>.*<dd>5<\/dd>/s);
   const personal=runDetail(recap,options,1);
@@ -1236,6 +1243,9 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.deepEqual(headings(personal),headings(view));
   const summary=personal.split('>Run Aspects</h2>')[1].split('id="recap-combats"')[0];
   assert.match(summary,/<h3>Control<\/h3>.*<dt><i [^>]*><\/i>Enemies pushed<\/dt><dd>5<\/dd>/s);
+  assert.match(summary,/Move gained<\/dt><dd>3<\/dd>/);
+  assert.match(summary,/Energy refreshed or played<\/dt>/);
+  assert.doesNotMatch(summary,/excluding RED|Move spent/);
   const combat=personal.split('id="recap-combat-0"')[1].split('id="recap-highlights"')[0];
   assert.doesNotMatch(combat,/<h3>Control<\/h3>/);
   const abilities=view.split('id="recap-cards"')[1].split('id="recap-card-types"')[0];

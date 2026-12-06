@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v464';
+import { formatGameVersion } from './patch-notes.js?v=v465';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v434';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationGivesCurses } from './enemy-rules.js?v=v449';
@@ -849,7 +849,7 @@ function heroHighlightStandings(run,fights,seat) {
           total(fight.cards.filter(card=>card.seat===index),'drawnOutsideRed')),
         pushed:controls?.enemiesPushed??0,
         energy:controls?.energyOutsideRed??0,
-        move:member.tokensSpent?.move??0
+        move:heroTokenGains(member)?.move??0
       }];
     });
     const mitigated=total(turns,'mitigated'),healed=total(turns,'healed');
@@ -999,7 +999,8 @@ function runControl(fights,seat=null) {
   const scoped=(fight,field)=>member(fight)?.control?member(fight).control[field]??0:null;
   const pushes=values(fight=>seat===null?fight.enemiesPushed:scoped(fight,'enemiesPushed'));
   const moves=values(fight=>{
-    const tokens=seat===null?fight.tokensSpent:member(fight)?.tokensSpent;
+    const scope=seat===null?fight:member(fight);
+    const tokens=scope&&heroTokenGains(scope);
     return tokens?tokens.move??0:null;
   });
   const energy=values(fight=>seat===null?fight.energyOutsideRed:scoped(fight,'energyOutsideRed'));
@@ -1009,10 +1010,10 @@ function runControl(fights,seat=null) {
       total(fight.cards.filter(card=>card.seat===seat),'drawnOutsideRed')),0)
     :drawsOutsideRed(fights,cards);
   const entries=[
-    ['Cards drawn (excluding RED)',drawn,'#72c8df'],
+    ['Cards drawn',drawn,'#72c8df'],
     ['Enemies pushed',pushes.length?total(pushes,'amount'):null,'#f4a459'],
-    ['Move spent',moves.length?total(moves,'amount'):null,'#898989'],
-    ['Energy refreshed or played (excluding RED)',energy.length?total(energy,'amount'):null,'#f2d65c']
+    ['Move gained',moves.length?total(moves,'amount'):null,'#898989'],
+    ['Energy refreshed or played',energy.length?total(energy,'amount'):null,'#f2d65c']
   ];
   const known=entries.map(([,amount])=>amount).filter(Number.isFinite);
   return `<section class="recap-summary-chart recap-control"><h3>Control</h3>

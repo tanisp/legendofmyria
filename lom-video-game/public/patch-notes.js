@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v465', tags:['stats'], notes:[
+    'Control counts Move gained and uses shorter labels for card draws and Energy.'
+  ]},
   {version:'Beta v464', tags:['bugfix','visual','rules'], notes:[
     'Combat cards fly to and from the current positions of pile buttons as counts change.',
     'Arcane Brilliance copies keep the original target while it survives.',
