@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v477', tags:['ux','bugfix'], notes:[
+    'Flurry of Blows previews the full damage range faster against Dark Phantasm+ while its Stealth is protected.'
+  ]},
   {version:'Beta v476', tags:['ux'], notes:[
     'Combat previews resolve faster, especially for repeated attacks against enemies with Stealth in longer runs.'
   ]},

@@ -82,6 +82,7 @@ const require = (ok, message) => { if (!ok) throw new Error(message); };
 const forecasts = new WeakMap();
 const autoEnergyPreferences = new WeakMap();
 const forecastBoundary = Symbol('forecast boundary');
+const forecastNeedsBranches = Symbol('forecast needs individual hit branches');
 const hitChance = (blind,stealth) => blind&&stealth ? .16 : blind||stealth ? .5 : 1;
 
 function stopForecast(state, label) {
@@ -564,10 +565,14 @@ function addToken(state,actor,name,amount,applied=false,source,deferred,stackSou
     logCardToken(state,actor,name,before,actor.tokens[name],'gained');
   }
 }
+function keepsPhantasmStealth(state,actor) {
+  return actor.kind==='MA03+'&&state.combat.enemies.some(shadow=>
+    shadow.kind==='MA08'&&live(shadow)&&(shadow.slot+1===actor.slot||actor.slot+2===shadow.slot));
+}
+
 function take(state,actor,token,consumed=false,performer,deferred,usage) {
   if(!actor?.tokens[token])return false;
-  if (token==='stealth'&&actor.kind==='MA03+'&&state.combat.enemies.some(shadow=>
-    shadow.kind==='MA08'&&live(shadow)&&(shadow.slot+1===actor.slot||actor.slot+2===shadow.slot))) return false;
+  if (token==='stealth'&&keepsPhantasmStealth(state,actor)) return false;
   const origin=actor[token+'Origins']?.at(-1);
   trimTokenOrigins(actor,token,actor.tokens[token]-1);
   actor.tokens[token]--;
@@ -1323,7 +1328,16 @@ function attack(state,attacker,from,targets,base,flags={}) {
   if (attacker.tokens.keen) recordTokenUse(state,state.combat.heroes.indexOf(attacker),'keen',attacker.tokens.keen);
   const needsCheck=!flags.guaranteed&&(blind||targets.some(({actor})=>actor.tokens.stealth));
   const forecast=forecasts.get(state);
-  const forecastIcon=forecast&&needsCheck?forecast.icons[forecast.checkIndex++]:undefined;
+  let forecastIcon;
+  if (forecast&&needsCheck) {
+    if (forecast.extreme) {
+      if (targets.length!==1||targets[0].target.id!==forecast.extremeTarget) throw forecastNeedsBranches;
+      const chance=hitChance(blind,targets[0].actor.tokens.stealth);
+      forecast.checkIndex++;
+      forecast.missChance*=1-chance;
+      forecastIcon=forecast.extreme==='miss'?'Miss':chance===.16?'Crit':'Hit';
+    } else forecastIcon=forecast.icons[forecast.checkIndex++];
+  }
   if(forecast&&needsCheck&&!forecastIcon) {
     if (forecast.checkIndex>5) stopForecast(state,'More attacks follow');
     const odds=targets.map(({actor})=>hitChance(blind,actor.tokens.stealth));
@@ -2212,16 +2226,22 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const {replay,stats,log,logCardAt,logArtAt,visualEvents,cardCheckpoint,lastCombatMotion,...gameplay}=state;
   const snapshot={...gameplay,log:[],combat:{...state.combat,motionEvents:[]}};
   const entry=state.combat.heroes[command.hero]?.hand?.find(item=>item.key===command.key);
+  const target=entry?.id==='AD17'&&!planChoices&&!answers.length&&!state.combat.queue?.length&&
+    (command.type===undefined||command.type==='play')&&
+    state.combat.enemies.find(foe=>foe.id===command.target);
+  const useExtremes=target?.hp>0&&target.tokens.stealth&&!target.tokens.vulnerable&&!target.tokens.block&&
+    keepsPhantasmStealth(state,target)&&!state.combat.heroes[command.hero].played.some(card=>['TC03','SS01'].includes(card.id));
   const maxX=command.x===undefined&&!payment&&(command.type===undefined||command.type==='play')&&
     cards[entry?.id]?.cost==='X'?maximumX(state.combat.heroes[command.hero]):0;
   // Ordinary pools are small. Debug pools can be huge, and repeated effects cap at 20.
   const costs=maxX>20?[...Array.from({length:21},(_,cost)=>cost),maxX]:
     Array.from({length:maxX+1},(_,cost)=>cost);
-  function simulate(icons,weight,x,choiceIndex) {
+  function simulate(icons,weight,x,choiceIndex,extreme) {
     const simulated=structuredClone(snapshot);
     const forecast={icons,planChoices,checkIndex:0,damage:new Map(),overkill:new Map(),hits:new Map(),pushes:new Map(),pushed:new Set(),
       possiblePushes:new Map(),activations:[],triggers:new Map(),sources:new Map(),
-      originalSlot:entry?`played:${command.hero}:${entry.key}`:null};
+      originalSlot:entry?`played:${command.hero}:${entry.key}`:null,
+      ...(extreme?{extreme,extremeTarget:target.id,missChance:1}:{})};
     forecasts.set(simulated,forecast);
     restoreBattleState(simulated);
     const battle=simulated.combat;
@@ -2244,6 +2264,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
       const variants=prompt?.choices.map(([,step,...rest])=>!rest.length&&(
         step?.[0]==='convert-defense'||step?.[0]==='gain'&&Number.isFinite(step[2])&&step[2]>0&&!step[3])?step:null);
       if (!planChoices&&!maxX&&seat!=null&&variants?.length>1&&variants.every(Boolean)&&(choiceIndex!==undefined||!icons.length)) {
+        if (extreme) throw forecastNeedsBranches;
         const actor=battle.heroes[seat];
         if (choiceIndex===undefined) {
           if (variants.every(([op])=>op==='gain')) gainChoices.set(seat,variants.map(([,id,amount])=>({id,amount})));
@@ -2287,9 +2308,31 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         }
       }
     }
-    outcomes.push({simulated,forecast,weight,x,optionalGains,choiceIndex,chosenGain});
+    const outcome={simulated,forecast,weight,x,optionalGains,choiceIndex,chosenGain};
+    if (extreme) return outcome;
+    outcomes.push(outcome);
   }
-  for (const x of costs) simulate([],1,x);
+  for (const x of costs) {
+    if (useExtremes) {
+      try {
+        // Flurry hits the same enemy repeatedly. While it survives with Stealth
+        // and no hit-triggered modifiers, mixed rolls cannot widen this range.
+        const hit=simulate([],1,x,undefined,'hit');
+        const foe=hit.simulated.combat.enemies.find(enemy=>enemy.id===target.id);
+        if (foe?.hp>0&&(hit.forecast.damage.get(foe)??0)<target.hp) {
+          const miss=simulate([],1,x,undefined,'miss');
+          miss.weight=miss.forecast.missChance;
+          hit.weight=1-miss.weight;
+          outcomes.push(miss);
+          if (hit.weight>0) outcomes.push(hit);
+          continue;
+        }
+      } catch (error) {
+        if (error!==forecastNeedsBranches) throw error;
+      }
+    }
+    simulate([],1,x);
+  }
 
   const changes=[];
   function compare(id,name,before,oldHP,target,read,seat) {
@@ -2401,7 +2444,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     prompt.choices.every(([,step,...rest])=>!rest.length&&['gain','heal','add-energy','draw'].includes(step?.[0]))
     ?prompt.choices.map(([label])=>label):undefined;
   const triggers=[...new Map(outcomes.flatMap(({forecast})=>[...forecast.triggers])).values()];
-  return {changes,check:outcomes.some(outcome=>outcome.forecast.icons.length),followUp,...(maxX?{maxX}:{}),
+  return {changes,check:outcomes.some(({forecast})=>forecast.extreme?forecast.checkIndex:forecast.icons.length),followUp,...(maxX?{maxX}:{}),
     source:forecast.source??prompt?.source,activations:forecast.activations,triggers,preselectable,...(options?{options}:{})};
 }
 

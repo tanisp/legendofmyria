@@ -698,6 +698,35 @@ test('X forecasts compare every payment and leave an exact chosen payment unchan
   }
 });
 
+test('Flurry of Blows previews every possible hit against protected Dark Phantasm+ Stealth',()=>{
+  const state=encounterFixture('darkphantasm','MAL2');
+  const phantasm=state.combat.enemies.find(enemy=>enemy.kind.startsWith('MA03'));
+  const shadow=state.combat.enemies.find(enemy=>enemy.kind==='MA08');
+  Object.assign(phantasm,{kind:'MA03+',slot:0,hp:40,max:40,tokens:{stealth:1}});
+  shadow.slot=2;
+  const actor=state.combat.heroes[0];
+  const key=state.nextKey++;
+  actor.hand=[{id:'AD17',key}];
+  actor.energy=[];
+  actor.floating=8;
+  actor.focus=actor.mana=1;
+  const command={type:'play',hero:0,key,target:phantasm.id};
+  const preview=(options={})=>forecastCard(state,{...command,...options});
+  const bounds=result=>{
+    const target=result.changes.find(change=>change.target);
+    return [target.minDamage,target.damage,target.chance];
+  };
+  assert.deepEqual(bounds(preview()),[0,10,undefined]);
+  assert.deepEqual(bounds(preview({x:8})),[0,10,.9990234375]);
+  assert.equal(phantasm.hp,40);
+  assert.equal(actor.floating,8);
+
+  // The full branch calculation still provides defeat odds for lethal outcomes.
+  phantasm.hp=1;
+  const lethal=preview({x:2}).changes.find(change=>change.target);
+  assert.equal(lethal.defeatChance,.9375);
+});
+
 test('exact X forecasts describe the choices each payment can make',()=>{
   const state=encounterFixture('thetwins','BGL2',duo);
   const actor=state.combat.heroes[0];
