@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v431', tags:['stats','ux'], notes:[
+    'Energy in Run Recap shows generation totals, per-round and per-combat averages, and individual card stats for Basic Energy, Heroic Energy, and Relics.'
+  ]},
   {version:'Beta v430', tags:['stats'], notes:[
     'Ability Cards combines breakpoints met, tokens spent, and tokens consumed in one Token interactions total. Spent and consumed tokens are still recorded by type.'
   ]},

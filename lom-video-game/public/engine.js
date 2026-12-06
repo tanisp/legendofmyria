@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v362';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v430';
+import { createEffects } from './effect-runtime.js?v=v431';
 import { createEnemyRules } from './enemy-rules.js?v=v413';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl } from './run-stats.js?v=v429';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource } from './run-stats.js?v=v431';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v23.47';
 
@@ -460,6 +460,7 @@ function enterCombat(state,node,alternatives) {
   };
   if (campfireHealing) state.combat.campfireHealing=campfireHealing;
   state.party.forEach((hero,index)=>{
+    for (const source of state.combat.heroes[index].energy) recordCardEffect(state,energyCardSource(source,index),'dealt');
     if(hero.curseNext){curseHero(state,index);hero.curseNext=false;}
   });
   note(state,`Entered ${encounterName(node)}.`);
@@ -940,10 +941,8 @@ function playEnergy(state,index,count,redPhase) {
     const source=energySource(state,id);
     actor.energy.push(source);
     combatMotion(state,'deal','energyDeck:'+index,`energy:${index}:${source.key}`,[energyArt(id)]);
-    if (relics[id]) {
-      recordUse(state,'relics',id,index,'dealt');
-      if (relics[id].played?.length) recordUse(state,'relics',id,index,'triggered');
-    }
+    recordCardEffect(state,energyCardSource(source,index),'dealt');
+    if (relics[id]?.played?.length) recordUse(state,'relics',id,index,'triggered');
     for(const [,token,amount] of relics[id]?.played??[])addToken(state,actor,token,amount,false,{type:'relics',id,seat:index});
   }
   if (dealt.length) {
@@ -1069,14 +1068,14 @@ function heroTurnStart(state) {
         const count=active(battle).filter(foe=>negativeTokens.reduce((n,t)=>n+(foe.tokens[t]??0),0)>=2).length;
         if (count) {
           pulseCard(state,index,source,'energy');
-          draw(state,index,count);
+          recordCardEffect(state,energyCardSource(source,index),'cardsDrawn',draw(state,index,count).length);
         }
       }
       if(source.id==='spellslinger'){
         const inPlay=actor.played.length;
         if(source.upgraded&&inPlay>=3) {
           pulseCard(state,index,source,'energy');
-          draw(state,index,1);
+          recordCardEffect(state,energyCardSource(source,index),'cardsDrawn',draw(state,index,1).length);
         } else if(!source.upgraded&&inPlay>=2) {
           pulseCard(state,index,source,'energy');
           upgradeEnergy(state,source);
@@ -1084,7 +1083,7 @@ function heroTurnStart(state) {
       }
       if(source.id==='pathfinder'&&source.upgraded&&!actor.hand.some(card=>cards[card.id].type==='Aggressive')) {
         pulseCard(state,index,source,'energy');
-        draw(state,index,1);
+        recordCardEffect(state,energyCardSource(source,index),'cardsDrawn',draw(state,index,1).length);
       }
     }
   }
@@ -1694,6 +1693,7 @@ function refreshEnergy(state,index,source,redPhase) {
   if (!source || source.ready) return;
   source.ready=true;
   recordActionValue(state,'Refresh Energy',1,index);
+  recordCardEffect(state,energyCardSource(source,index),'refreshed');
   if (!redPhase) recordControl(state,'energyOutsideRed');
   delete source.pendingPayment;
   const relic=relics[source.id];
@@ -1714,6 +1714,7 @@ function gainFloatingEnergy(state,index,amount,source,options={}) {
   const before=options.before??energySnapshot(actor);
   if (!options.prepaid) actor.floating+=amount;
   if (amount<0) return;
+  recordCardEffect(state,options.statSource??(source&&energyCardSource(source,index)),'energyGenerated',amount);
   const zone=options.zone??'energy';
   const anchor=source?`${zone}:${index}:${source.key}`:'hero:'+index;
   const art=source?(zone==='energy'?energyArt(source.id,source.upgraded):abilityArt(source.id)):null;
@@ -1738,7 +1739,7 @@ function activate(state,index,source,automatic=false,prepaid=false,priorEnergy) 
   const awarded=chooseEnergy?before:gainFloatingEnergy(state,index,1,source,{before,prepaid,activated:true});
   recordAction(state,'Energy activations');
   recordActionValue(state,'Activate Energy',1,index);
-  if (relic) recordUse(state,'relics',source.id,index,'activated');
+  recordCardEffect(state,energyCardSource(source,index),'activated');
   const announce=()=>visual(state,`${heroes[state.party[index].id].name} activated ${relic?.name??source.name}`,[energyArt(source.id,source.upgraded)]);
   // Automatic payment must use the Energy branch of an either/or relic.
   if (relic?.activate&&(!relic.activationAlternative||chooseEnergy)) {
@@ -1951,7 +1952,7 @@ function useRelicLoss(state,index,offset) {
   actor.energy.splice(offset,1);
   (actor.energyLoss??=[]).push(source);
   combatMotion(state,'move',`energy:${index}:${source.key}`,'loss:'+index,[energyArt(source.id,source.upgraded)]);
-  recordUse(state,'relics',source.id,index,'lost');
+  recordCardEffect(state,energyCardSource(source,index),'lost');
   recordActionValue(state,'Lose Energy',1,index);
   visual(state, `${relic.name} lost to activate its effect`, [energyArt(source.id)]);
   if (!actor.energy.length&&finishDefeatIfNeeded(state))return;
@@ -2066,6 +2067,7 @@ function runCombatAction(state, command, payment) {
       const previousImage=energyArt(source.id,true).image;
       source.upgraded=false;
       gainFloatingEnergy(state,index,1,source,{previousImage});
+      recordCardEffect(state,energyCardSource(source,index),'downgraded');
       recordActionValue(state,'Downgrade Heroic Energy',1,index);
       visual(state, `${source.name} downgraded`, [energyArt(source.id,true),energyArt(source.id)], 'transform');
     }else if(command.type==='hallway'){

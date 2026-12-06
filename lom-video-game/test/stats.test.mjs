@@ -823,7 +823,7 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
     assert.match(markup,/Ability Cards/);
     const titles=[...markup.matchAll(/<h2(?: [^>]*)?>([^<]+)<\/h2>/g)].map(([,title])=>title);
     const cardsIndex=titles.indexOf('Ability Cards');
-    assert.deepEqual(titles.slice(cardsIndex,cardsIndex+6),['Ability Cards','Tokens','Actions','Virtues','Enemies','Locations']);
+    assert.deepEqual(titles.slice(cardsIndex,cardsIndex+7),['Ability Cards','Energy','Tokens','Actions','Virtues','Enemies','Locations']);
     assert.ok(!titles.includes('What exhausted the heroes'));
     assert.match(markup,/<dt>Unplayed<\/dt><dd>[1-9]/);
     assert.match(markup,/<dt>Cards drawn<\/dt><dd>0<\/dd>/);
@@ -921,4 +921,63 @@ test('Ability Cards record consumed Mark by type and combine it with legacy tota
 
   card.tokensConsumedByType.mark=-1;
   assert.equal(validOfflineRecap(recap),false);
+});
+
+test('Energy recap credits generated Energy and Relic effects by card and hero',()=>{
+  let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0},{id:'pathfinder',mentor:'crow',rank:1}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const action=(type,values={})=>{run=dispatch(run,{type,...values});};
+  const actor=()=>run.combat.heroes[0];
+  const heroic=actor().energy.find(source=>source.type==='heroic');
+  const basic=actor().energy.find(source=>source.id==='basic');
+  const relic=id=>({id,type:'relic',ready:true,key:run.nextKey++});
+  actor().energy=[heroic,basic,relic('R005'),relic('R009'),relic('R012')];
+
+  action('activate',{hero:0,index:1});
+  action('activate',{hero:0,index:2});
+  action('choose-effect',{option:1});
+  action('activate',{hero:0,index:3});
+  action('choose-effect',{option:0});
+  action('activate',{hero:0,index:4});
+  actor().floating=0;
+  const strike={id:'strike',key:run.nextKey++};
+  actor().hand.push(strike);
+  action('play',{hero:0,key:strike.key,target:run.combat.enemies[0].id});
+  run.combat.enemies.forEach(enemy=>{enemy.intentions=[];});
+  actor().hand=[];
+  action('end');
+  assert.equal(run.combat.round,2);
+
+  const recap=summarizeRun(run,'offline','abandoned');
+  const fight=recap.detail.fights[0];
+  const find=(key,id)=>fight[key].find(row=>row.id===id&&row.seat===0);
+  assert.equal(find('basicEnergyUses','basic').energyGenerated,1);
+  assert.equal(find('heroicUses','reaver').energyGenerated,1);
+  assert.equal(find('relics','R005').energyGenerated,undefined);
+  assert.deepEqual(find('relics','R005').tokensCreated,{tough:1});
+  assert.equal(find('relics','R009').energyGenerated,1);
+  assert.equal(find('relics','R012').energyGenerated,1);
+  assert.equal(find('relics','R012').refreshed,1);
+  assert.equal(find('relics','R012').cardsDrawn,1);
+  assert.equal(validOfflineRecap(recap),true);
+
+  const options={button:label=>label,escape:String,preview:art=>art.name};
+  const energySection=seat=>runDetail(recap,options,seat).split('id="recap-energy"')[1].split('</section>')[0];
+  for (const seat of [null,0]) {
+    const section=energySection(seat);
+    assert.match(section,/<dt>Total Energy generated<\/dt><dd>4<\/dd>/);
+    assert.match(section,/<dt>Energy from Energy cards<\/dt><dd>4<\/dd>/);
+    assert.match(section,/<dt>Energy per round<\/dt><dd>2<\/dd>/);
+    assert.match(section,/<dt>Energy per combat<\/dt><dd>4<\/dd>/);
+    assert.match(section,/<h3>Basic Energy<\/h3>/);
+    assert.match(section,/<h3>Reaver Heroic Energy<\/h3>/);
+    assert.match(section,/<dt>Cards drawn<\/dt><dd>1<\/dd>/);
+  }
+  assert.match(energySection(1),/<dt>Total Energy generated<\/dt><dd>0<\/dd>/);
+  assert.doesNotMatch(energySection(1),/Reaver Heroic Energy/);
+  delete fight.energyTracking;
+  delete fight.basicEnergyUses;
+  for (const row of [...fight.relics,...fight.heroicUses]) delete row.energyGenerated;
+  assert.match(energySection(null),/<dt>Total Energy generated<\/dt><dd>—<\/dd>/);
+  assert.match(energySection(null),/<dt>Times activated<\/dt><dd>1<\/dd>/);
 });

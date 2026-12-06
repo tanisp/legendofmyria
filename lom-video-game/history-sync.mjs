@@ -23,7 +23,7 @@ const deck = value => object(value) && fields(value,['cards','energy','heroic'],
 const use = value => object(value) && identifier(value.id) &&
   fields(value,['seat','played','replayed','activated','energy','drawn','leftInHand','damage','kills','dealt','triggered','lost'],number) &&
   fields(value,['dotDamage','hpSaved','healed','drawnOutsideRed','removedUnplayed','cardsDrawn','pushRanks','tokensGenerated',
-    'energyRefreshed','cardsLost','cardsDiscarded','breakpointsMet','tokensSpent','tokensConsumed'],amount=>number(amount)&&amount>=0) &&
+    'energyRefreshed','cardsLost','cardsDiscarded','breakpointsMet','tokensSpent','tokensConsumed','energyGenerated','refreshed','downgraded'],amount=>number(amount)&&amount>=0) &&
   fields(value,['damageByType','mitigationByType','playsByRank','tokensCreated'],counts) &&
   fields(value,['tokensSpentByType','tokensConsumedByType'],map=>
     counts(map)&&Object.values(map).every(amount=>Number.isInteger(amount)&&amount>=0));
@@ -47,14 +47,14 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     fields(hero,['actionTotals','tokenImpactByType','heroTokenImpact','indirectTokenImpact'],namedTotals) &&
     optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
   fields(value,['energyOutsideRed','enemiesPushed'],amount=>Number.isInteger(amount)&&amount>=0) &&
-  list(value.cards,use) && list(value.relics,use) && optional(value.heroicUses,rows=>list(rows,use)) && list(value.sources,source) &&
+  list(value.cards,use) && list(value.relics,use) && optional(value.heroicUses,rows=>list(rows,use)) && optional(value.basicEnergyUses,rows=>list(rows,use)) && list(value.sources,source) &&
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&opponent(row)) &&
   optional(value.enemyInstances,rows=>object(rows)&&Object.entries(rows).every(([id,row])=>identifier(id)&&enemyInstance(row))) &&
   fields(value,['actions','tokenGains','tokensApplied','tokensConsumed','damageByType','tokenPeaks','appliedTokenPeaks',
     'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints'],counts) &&
   fields(value,['tokenDamage','tokenImpactByType','heroTokenImpact','indirectTokenImpact','actionTotals'],namedTotals) &&
   optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
-  ['cardFlow','abilityUsageTracking','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking','enemyMitigationTracking']
+  ['cardFlow','abilityUsageTracking','energyTracking','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking','enemyMitigationTracking']
     .every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
   optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)&&
     optional(place.damageToEnemies,amount=>number(amount)&&amount>=0)) &&

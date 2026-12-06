@@ -2,7 +2,7 @@ import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ran
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v23.47';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
-  recordIndirectTokenImpact, recordAbilityEffect, recordAbilityPlay, recordCardFlow, recordControl } from './run-stats.js?v=v429';
+  recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource } from './run-stats.js?v=v431';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -355,7 +355,7 @@ export function createEffects(api) {
       'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),context.hero,entries.length);
     const recordHandRemoval=(zone,entries)=>{
       if (zone!=='discard'&&zone!=='loss') return;
-      recordAbilityEffect(state,source,zone==='loss'?'cardsLost':'cardsDiscarded',entries.length);
+      recordCardEffect(state,source,zone==='loss'?'cardsLost':'cardsDiscarded',entries.length);
       for (const entry of entries) recordCardFlow(state,context.hero,entry.id,'removedUnplayed');
     };
     const playHandTrigger=entry=>{
@@ -369,7 +369,7 @@ export function createEffects(api) {
       if ((token==='mana'||token==='focus')&&count>0&&!checkedBreakpoints.has(expression)) {
         checkedBreakpoints.add(expression);
         recordTokenBreakpoints(state,context.hero,token,count);
-        recordAbilityEffect(state,source,'breakpointsMet',count);
+        recordCardEffect(state,source,'breakpointsMet',count);
       }
     });
     const val=expr=>Math.max(0,Math.floor(resolvedValue(expr)||0));
@@ -479,7 +479,7 @@ export function createEffects(api) {
       case 'pay': {
         const funding=fundedBy(a);
         if (pay(a)) {
-          recordAbilityEffect(state,source,a==='mark'?'tokensConsumedByType':'tokensSpentByType',1,a);
+          recordCardEffect(state,source,a==='mark'?'tokensConsumedByType':'tokensSpentByType',1,a);
           if (b) more(b,funding);
           if(a==='focus'||a==='mana') visual(state,`${heroes[hero.id].name} spent 1 ${a} · ${actor[a]+1} → ${actor[a]}`,[tokenArt(a)],'action','hero:'+context.hero);
           const light=(a==='power'||a==='mark')&&actor.played.find(entry=>entry.id==='LB02');
@@ -507,7 +507,7 @@ export function createEffects(api) {
         const drawSource=d?{type:'cards',id:d,seat:context.hero}:source;
         for (const who of recipientIndices) {
           context.drawn=draw(state,who,val(a),c!==false,context.redPhase);
-          recordAbilityEffect(state,drawSource,'cardsDrawn',context.drawn.length);
+          recordCardEffect(state,drawSource,'cardsDrawn',context.drawn.length);
         }
         break;
       }
@@ -681,7 +681,7 @@ export function createEffects(api) {
         const energy=actor.energy.find(item=>context.energyKey===undefined?
           item.id===(context.relic??context.heroic):item.key===context.energyKey);
         const card=actor.played.find(item=>item.key===context.key);
-        api.gainFloatingEnergy(state,context.hero,amount,energy??card,{zone:!energy&&card?'played':'energy'});
+        api.gainFloatingEnergy(state,context.hero,amount,energy??card,{zone:!energy&&card?'played':'energy',statSource:source});
         if(amount>0) measure('Add Floating Energy',amount);
         api.log(state,`${heroes[hero.id].name} added ${amount} floating Energy · ${before} → ${actor.floating}.`);
         break;
@@ -694,7 +694,7 @@ export function createEffects(api) {
       }
       case 'ready': {
         const energy=actor.energy[a];
-        if (energy&&!energy.ready) recordAbilityEffect(state,source,'energyRefreshed',1);
+        if (energy&&!energy.ready) recordCardEffect(state,source,'energyRefreshed',1);
         refreshEnergy(state,context.hero,energy,context.redPhase);
         break;
       }
@@ -736,7 +736,7 @@ export function createEffects(api) {
         if (moved) {
           measure('Push',1,Number(!d));
           if (!d&&a!=='location') recordControl(state,'enemiesPushed');
-          recordAbilityEffect(state,source,'pushRanks',1);
+          recordCardEffect(state,source,'pushRanks',1);
         }
         if(c>1) more([['push',c-1,d||moved]]);
         break;
@@ -843,7 +843,7 @@ export function createEffects(api) {
         if(index>=0) {
           const [entry] = actor.played.splice(index,1);
           actor.loss.push(entry);
-          recordAbilityEffect(state,source,'cardsLost',1);
+          recordCardEffect(state,source,'cardsLost',1);
           if (!context.stagedPlay) combatMotion(state,'move','played:'+context.hero,'loss:'+context.hero,[abilityArt(entry.id)]);
           visual(state, `${heroes[hero.id].name} lost a card`, [abilityArt(entry.id)]);
         }
@@ -1056,7 +1056,7 @@ export function createEffects(api) {
           measure('Lose Energy',1);
           const art=[energyArt(source.id,source.upgraded)];
           combatMotion(state,'move',`energy:${context.hero}:${source.key}`,'loss:'+context.hero,art);
-          if(source.type==='relic'||relics[source.id])recordUse(state,'relics',source.id,context.hero,'lost');
+          recordCardEffect(state,energyCardSource(source,context.hero),'lost');
           visual(state, `${heroes[hero.id].name} lost ${source.name}`, art);
           if (!actor.energy.length) api.finishDefeatIfNeeded(state);
         }
