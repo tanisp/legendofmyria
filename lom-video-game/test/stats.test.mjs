@@ -1522,3 +1522,28 @@ test('Historical attack credit moves only reconciled bonuses and preserves the s
   resumed.finishedAt=Date.parse('2026-12-06T03:00:00-05:00');
   assert.equal(restoreHistoricalAttackCredit(resumed),resumed);
 });
+
+test('Historical Warfiend Keen can be separated from damage on a Focus-scaling attack',()=>{
+  const fights=[
+    {keen:19,focus:8,generated:26,attacks:{strike:11,RVa2:16}},
+    {keen:36,focus:1,generated:28,attacks:{strike:6,AD17:11,SH15:1,RVa2:1,RV17:18}},
+    {keen:20,focus:2,generated:6,attacks:{SH12:2,RVa2:5,SH15:1,SH17:3,AD17:11}}
+  ].map(({keen,focus,generated,attacks})=>{
+    const impact={keen:{attackdealt:keen},focus:{attackdealt:focus}};
+    return {cardImpactTracking:true,tokenGains:{keen:generated},heroTokenImpact:impact,party:[{heroTokenImpact:impact}],
+      cards:[{id:'RV03',seat:0,tokensCreated:{keen:generated}},
+        ...Object.entries(attacks).map(([id,attackToken])=>({id,seat:0,damage:attackToken+1,
+          damageByType:{attack:1,attackToken}}))]};
+  });
+  const run={finishedAt:Date.parse('2026-12-06T00:00:00-05:00'),detail:{build:'Beta v471',fights}};
+  const repaired=restoreHistoricalAttackCredit(run);
+  assert.deepEqual(repaired.detail.fights.map(fight=>fight.cards[0].damage),[19,36,20]);
+  assert.deepEqual(repaired.detail.fights.map(fight=>fight.cards.find(row=>row.id==='RVa2').damageByType.attackToken),[8,1,2]);
+  for (const fight of repaired.detail.fights) {
+    assert.ok(fight.cards.filter(row=>!['RV03','RVa2'].includes(row.id)).every(row=>row.damageByType.attackToken===0));
+  }
+  const ambiguous=structuredClone(run);
+  const fight=ambiguous.detail.fights[0];
+  fight.cards.find(row=>row.id==='strike').id='PF18';
+  assert.equal(restoreHistoricalAttackCredit(ambiguous).detail.fights[0],fight);
+});

@@ -1,4 +1,5 @@
 import { cards, encounterName, encounters, heroes, relics } from './content.js?v=v449';
+import { abilitiesOnActivate, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
 import { replayForSeat } from './run-replay.js?v=v450';
 import { runId } from './seed.js';
 import { summarizePhaseTiming } from './run-stats.js?v=v20';
@@ -15,7 +16,17 @@ const creditedTokens=new Map([
 ]);
 const historicalCreditCache=new WeakMap();
 
-function restoreFightAttackCredit(fight) {
+function mayScaleAttackWith(row,token) {
+  const card=cards[row.id];
+  if (!card) return true;
+  const mentions=step=>Array.isArray(step)&&(
+    step[0]==='hit'&&(Array.isArray(step[1])&&step[1].flat(Infinity).includes(token)||step[2]?.spend?.[0]===token)||
+    step.some(mentions)
+  );
+  return [card.effects,abilitiesOnActivate[row.id],stanceTriggers[row.id],startOfTurnAbilities[row.id]].some(mentions);
+}
+
+function restoreFightAttackCredit(fight,build) {
   if (!fight.cardImpactTracking||!fight.heroTokenImpact||!fight.party?.length) return fight;
   const rowGroups=['cards','relics','heroicUses','basicEnergyUses'];
   const rows=rowGroups.flatMap(group=>fight[group]??[]);
@@ -32,17 +43,26 @@ function restoreFightAttackCredit(fight) {
     const donors=rows.filter(row=>row.seat===seat&&row.damageByType?.attackToken>0);
     if (!donors.length||!member.heroTokenImpact) continue;
     const bonuses=Object.entries(member.heroTokenImpact).flatMap(([token,impact])=>
-      impact.attackdealt>0?[[originals.get(token),impact.attackdealt]]:[]);
+      impact.attackdealt>0?[{token,source:originals.get(token),amount:impact.attackdealt}]:[]);
     const recorded=donors.reduce((sum,row)=>sum+row.damageByType.attackToken,0);
-    if (recorded!==bonuses.reduce((sum,[,amount])=>sum+amount,0)) continue;
+    if (recorded!==bonuses.reduce((sum,{amount})=>sum+amount,0)) continue;
     if (donors.some(row=>!(row.damage>=row.damageByType.attackToken))) continue;
-    // With one attacking card, even a partially attributable bonus has one
-    // place to come from. With several, move credit only if every part has a source.
-    const known=bonuses.filter(([source])=>source);
-    if (!known.length||donors.length>1&&known.length!==bonuses.length) continue;
-    for (const [source,amount] of known) change(source,amount);
-    if (donors.length===1) change(donors[0],-known.reduce((sum,[,amount])=>sum+amount,0));
-    else for (const row of donors) change(row,-row.damageByType.attackToken);
+    const known=bonuses.filter(({source})=>source);
+    if (!known.length) continue;
+    const movable=new Map(donors.map(row=>[row,row.damageByType.attackToken]));
+    // A fixed-damage attack can benefit from Keen but cannot contribute to a
+    // Focus or Mana damage subtotal. Keep those bonuses on their sole possible attack.
+    const reconciled=bonuses.filter(({source})=>!source).every(({token,amount})=>{
+      const possible=donors.length===1?donors:build>=453&&['focus','mana'].includes(token)
+        ?donors.filter(row=>mayScaleAttackWith(row,token)):[];
+      const [row]=possible;
+      if (possible.length!==1||movable.get(row)<amount) return false;
+      movable.set(row,movable.get(row)-amount);
+      return true;
+    });
+    if (!reconciled) continue;
+    for (const {source,amount} of known) change(source,amount);
+    for (const [row,amount] of movable) change(row,-amount);
   }
   if (![...changes.values()].some(Boolean)) return fight;
   const result={...fight};
@@ -63,7 +83,7 @@ export function restoreHistoricalAttackCredit(run) {
   if (!(build>=429&&build<478&&run.finishedAt<attackCreditCutoff)||
       detail.assisted||detail.attackTokenCreditsRestored||!detail.fights?.length) return run;
   if (historicalCreditCache.has(run)) return historicalCreditCache.get(run);
-  const fights=detail.fights.map(restoreFightAttackCredit);
+  const fights=detail.fights.map(fight=>restoreFightAttackCredit(fight,build));
   const corrected=fights.some((fight,index)=>fight!==detail.fights[index])
     ?{...run,detail:{...detail,attackTokenCreditsRestored:true,fights}}:run;
   historicalCreditCache.set(run,corrected);

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v480', tags:['stats','bugfix'], notes:[
+    'Older recaps can restore Warfiend’s Keen credit alongside Focus or Mana bonuses that belong to a specific attack.'
+  ]},
   {version:'Beta v479', tags:['stats'], notes:[
     'Run Recap restores older attack token damage credit where the recorded sources and totals agree.',
     'Offense, Defense, and Control show efficiency per Total Energy.'
