@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v449';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v482';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v483';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v445';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v482';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v483';
 import { debugPile } from './debug-rules.js?v=v449';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -134,7 +134,8 @@ const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$
 const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY1234567890'].find(key=>!used.has(key));
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,
-  mobileRewardsZoom,desktopRewardsZoom,slowMode,motion,inPlayBeforeEnergy,slowPreviewSpent,...preferences} = savedSettings;
+  mobileRewardsZoom,desktopRewardsZoom,mobileBattlefieldZoom:oldBattlefieldZoom,
+  slowMode,motion,inPlayBeforeEnergy,slowPreviewSpent,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
@@ -144,7 +145,6 @@ let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPrevi
   energyBeforeInPlay:inPlayBeforeEnergy===false, combatPilesRight:false, hideSpent:false, focusPlay:focusHand===true,
   maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
-if (!boardZoomScales.includes(settings.mobileBattlefieldZoom)) settings.mobileBattlefieldZoom=boardZoomScales[0];
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
 // F was the default for playing the focused card before the combat view toggle was added.
@@ -166,7 +166,8 @@ const desktopLog = matchMedia('(min-width:1024px) and (hover:hover) and (pointer
 let logDockPinned=false, logDockOpen=false, logDockScroll=0;
 const showingLogDock = () => desktopLog.matches&&screen==='run'&&logDockPinned&&logDockOpen;
 let desktopBattlefieldZoom = boardZoomScales[0];
-const battlefieldZoom = () => mobileRewards.matches?settings.mobileBattlefieldZoom:desktopBattlefieldZoom;
+let mobileBattlefieldZoom = boardZoomScales[0];
+const battlefieldZoom = () => mobileRewards.matches?mobileBattlefieldZoom:desktopBattlefieldZoom;
 let rewardsZoom=1;
 let rebindingKey = null;
 let screen = 'menu';
@@ -1341,6 +1342,7 @@ function top() {
       ${readOnly?`<span class="teammate-view" role="status">Viewing ${escape(heroes[state.party[displayedHero()].id].name)} · Read only</span>`:screen==='replay'?'':sharedDeckTrackers()}
       <div class="tools">
         ${screen==='run'&&!readOnly?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
+        ${screen==='run'?toolbarButton('decks','deck','Decks',{pressed:panel==='deck'}):''}
         ${screen==='run'?toolbarButton('log','log','Adventure Log',{pressed:panel==='log'||showingLogDock()}):''}
         ${toolbarButton('settings','settings','Settings')}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{
@@ -1699,15 +1701,38 @@ function packHideSpentStrips(tray,hand,play,energy) {
   }
 }
 
+function fitMobileResourceDivider(tray,play,energy) {
+  delete tray.dataset.mobileResourceFit;
+  const energyWidth=energy.offsetWidth, room=energyWidth+play.offsetWidth;
+  if (!room) return;
+  const widthNeeded=section=>getComputedStyle(section.querySelector('.resource-cards')).display==='grid'
+    ?section.offsetWidth:combatStripWidth(section);
+  const energyNeeded=widthNeeded(energy), playNeeded=widthNeeded(play);
+  // Leave spare room beyond the last strip, or give it to the strip that scrolls.
+  let fittedEnergy=Math.min(energyNeeded,Math.max(room-playNeeded,energyWidth));
+  if (energyNeeded+playNeeded<=room) {
+    fittedEnergy=tray.hasAttribute('data-in-play-first')?room-playNeeded:energyNeeded;
+  } else {
+    const firstEnergy=combatStripWidth(energy,1), firstPlay=combatStripWidth(play,1);
+    if (firstEnergy+firstPlay<=room) {
+      fittedEnergy=Math.max(firstEnergy,Math.min(room-firstPlay,fittedEnergy));
+    }
+  }
+  tray.style.setProperty('--mobile-energy-fit',fittedEnergy+'px');
+  tray.style.setProperty('--mobile-play-fit',room-fittedEnergy+'px');
+  tray.dataset.mobileResourceFit='';
+}
+
 function fitCombatResources() {
   const tray=root.querySelector('.combat-cards');
-  if (!tray?.matches('[data-focus-play],[data-pack-spent]')) return;
+  if (!tray?.matches('[data-focus-play],[data-pack-spent],[data-mobile-resource-balance]')) return;
   const focusPlay=tray.hasAttribute('data-focus-play');
   const hand=tray.querySelector('.hand');
   const play=tray.querySelector('.play-area');
   const energy=tray.querySelector('.energy-area');
   if (!focusPlay) {
-    packHideSpentStrips(tray,hand,play,energy);
+    if (tray.hasAttribute('data-pack-spent')) packHideSpentStrips(tray,hand,play,energy);
+    if (tray.hasAttribute('data-mobile-resource-balance')) fitMobileResourceDivider(tray,play,energy);
     return;
   }
   const secondary=[...tray.querySelectorAll('[data-focus-secondary]')];
@@ -4120,6 +4145,7 @@ function render(options = {}) {
   }
   if (screen!=='run'||state?.phase!=='rewards'||!state.reward?.locked) rewardTypeFilters.clear();
   if (screen!=='run'||state?.phase!=='rewards'||state.reward?.locked) rewardsZoom=1;
+  if (screen!=='run'||state?.phase!=='combat') mobileBattlefieldZoom=boardZoomScales[0];
   spentReflow?.();
   const previousHover=cardHoverPreview&&{
     identity:cardHoverPreview.dataset.hoverIdentity,
@@ -7276,10 +7302,8 @@ root.addEventListener('click', event => {
       const table=root.querySelector('#combat-tabletop');
       const center=(table.scrollLeft+table.clientWidth/2)/table.scrollWidth;
       const zoom=boardZoomScales[(boardZoomScales.indexOf(battlefieldZoom())+1)%boardZoomScales.length];
-      if (mobileRewards.matches) {
-        settings.mobileBattlefieldZoom=zoom;
-        persistSettings();
-      } else desktopBattlefieldZoom=zoom;
+      if (mobileRewards.matches) mobileBattlefieldZoom=zoom;
+      else desktopBattlefieldZoom=zoom;
       const field=table.closest('.battlefield');
       field.classList.toggle('battlefield-zoomed',zoom>1);
       field.style.setProperty('--battlefield-zoom',zoom);

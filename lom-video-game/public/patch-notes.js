@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v483', tags:['ux','bugfix'], notes:[
+    'The mobile combat divider gives Energy and In-Play the space their cards need, including sideways cards.',
+    'Mobile battlefield zoom resets when you leave combat or reload the game.',
+    'The Decks button is back beside Adventure Log.'
+  ]},
   {version:'Beta v482', tags:['ux','bugfix'], notes:[
     'Mobile combat puts Aggressive and Tactical cards in the In-Play pile and keeps the divider between Energy and ongoing In-Play cards.'
   ]},

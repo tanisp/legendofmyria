@@ -3847,10 +3847,18 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .combat-cards[data-mobile-resource-balance][data-in-play-first]:has(> .play-area) {
     grid-template-columns:minmax(0,var(--mobile-play-share)) minmax(0,var(--mobile-energy-share));
   }
+  .combat-cards[data-mobile-resource-fit]:has(> .play-area) {
+    grid-template-columns:var(--mobile-energy-fit) var(--mobile-play-fit);
+  }
+  .combat-cards[data-mobile-resource-fit][data-in-play-first]:has(> .play-area) {
+    grid-template-columns:var(--mobile-play-fit) var(--mobile-energy-fit);
+  }
 }
 @media (pointer:coarse) {
   .combat-cards[data-mobile-resource-balance] > .energy-area { flex:var(--mobile-energy-weight) 1 0; }
   .combat-cards[data-mobile-resource-balance] > .play-area { flex:var(--mobile-play-weight) 1 0; }
+  .combat-cards[data-mobile-resource-fit] > .energy-area { flex:0 0 var(--mobile-energy-fit); min-width:0; }
+  .combat-cards[data-mobile-resource-fit] > .play-area { flex:0 0 var(--mobile-play-fit); min-width:0; }
 }
 @media (pointer:coarse), (max-width:700px) and (orientation:portrait) {
   .battlefield[data-focus-play] .hand-info .hand-status {
