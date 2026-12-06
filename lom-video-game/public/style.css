@@ -2622,6 +2622,9 @@ html.no-motion .shared-cursor { transition:none; }
   display:grid; gap:var(--gallery-gap); padding:0;
   grid-template-columns:repeat(auto-fit,minmax(min(var(--gallery-card),100%),1fr));
 }
+#party-preview.sized-card-gallery .party-preview-cards {
+  grid-template-columns:repeat(auto-fill,minmax(min(var(--gallery-card),100%),1fr));
+}
 .sized-card-gallery.shared-deck-panel { --shared-card-width:150px; --gallery-card:var(--shared-card-width); }
 .sized-card-gallery.relic-deck-panel { --gallery-card:calc(1.4 * var(--shared-card-width)); }
 .shared-deck-panel.sized-card-gallery .pile-gallery {
@@ -2632,7 +2635,10 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .shared-deck-panel .pile-gallery .art-button > img { width:100%; height:100%; max-height:none; }
 :is(#party-preview,#campfire-deck-preview).sized-card-gallery .party-preview-cards > div { width:auto; min-width:0; }
-.sized-card-gallery :is(.pile-copy,.party-preview-cards > div):only-child { width:min(100%,var(--gallery-card)); justify-self:center; }
+.sized-card-gallery .pile-copy:only-child,
+:where(#campfire-deck-preview).sized-card-gallery .party-preview-cards > div:only-child {
+  width:min(100%,var(--gallery-card)); justify-self:center;
+}
 .in-play-breakdown { display:inline-flex; flex-wrap:wrap; gap:.3rem .55rem; margin-inline-start:.4rem; }
 .btn.reward-type-count {
   min-height:1.75rem; padding:.1rem .25rem; font:inherit; background:transparent;

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v489', tags:['ux'], notes:[
+    'The mobile hero submenu shows Hand, Energy, and In-Play cards at the same size.'
+  ]},
   {version:'Beta v488', tags:['ux'], notes:[
     'Clicking the selected hero tab toggles that hero’s card submenu.'
   ]},
