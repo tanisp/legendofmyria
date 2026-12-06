@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v472', tags:['stats'], notes:[
+    'Automatic RED and cleanup effects no longer contribute to combat action or card stats.',
+    'Older recaps exclude RED and cleanup from action totals wherever the original records distinguish them.'
+  ]},
   {version:'Beta v471', tags:['stats'], notes:[
     'Run Recap hides zero-value action stats and omits unused action tiles.',
     'Control includes recorded ability and cleanup losses from older runs.'

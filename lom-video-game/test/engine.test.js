@@ -1926,9 +1926,9 @@ test('Legendary heroes below zero HP refresh, lose one Energy instead of playing
   assert.deepEqual(next.energyDeck,energyDeck);
   assert.equal(next.hand.length,5);
   const fight=resolved.stats.detail.fights.at(-1);
-  assert.equal(fight.cardsLostInRed,1);
-  assert.equal(fight.party[0].control.cardsLostInRed,1);
-  assert.equal(fight.party[1].control.cardsLostInRed,undefined);
+  assert.equal(fight.cardsLostInRed,0);
+  assert.equal(fight.actionTotals['Lose Energy'],undefined);
+  assert.equal(fight.party[0].actionTotals['Lose Energy'],undefined);
 });
 
 test('a generated route reaches the Zenith through opening and post-combat Rewards', () => {
@@ -3091,8 +3091,12 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   assert.equal(after.focus,before);
   assert.equal(after.hand.length,5);
   const totals=resolved.stats.detail.fights.at(-1).party[0].actionTotals;
-  assert.deepEqual(totals['Refresh Energy'],{count:1,value:3});
-  assert.deepEqual(totals['Refresh Ability'],{count:1,value:1});
+  for (const action of ['Refresh Energy','Refresh Ability','Draw','Play Energy','Gain Token','Apply Token']) {
+    assert.equal(totals[action],undefined,action);
+  }
+  const stats=resolved.stats.detail.fights.at(-1);
+  assert.equal(stats.party[0].heroTokenGains.move,undefined);
+  assert.equal(stats.tokensApplied.mark,undefined);
 });
 
 test('Pathfinder’s upgraded Perception draws when Sustains and Enhancements are in a hand without Aggressive cards',()=>{

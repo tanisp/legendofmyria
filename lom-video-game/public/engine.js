@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v469';
-import { createEnemyRules } from './enemy-rules.js?v=v469';
+import { createEffects } from './effect-runtime.js?v=v472';
+import { createEnemyRules } from './enemy-rules.js?v=v472';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence } from './run-stats.js?v=v469';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardFlow, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v472';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v449';
 
@@ -1039,8 +1039,6 @@ function nextRound(state) {
     if (Object.keys(before).length) combatMotion(state,'hero-token-update',null,null,[{hero:index,before}]);
     delete actor.toughOrigins;
     actor.tokens.tough=0;actor.tokens.keen=0;
-    const refreshed=actor.played.filter(card=>!card.done&&card.ready===false).length;
-    if (refreshed) recordActionValue(state,'Refresh Ability',refreshed,index,1,true);
     for(const card of actor.played)if(!card.done)card.ready=true;
     const energyToRefresh=actor.energy.flatMap((source,offset)=>source.ready?[]:[offset]);
     effects.start(state,{hero:index,redPhase:'refresh'},energyToRefresh.map((offset,i)=>['ready',offset,i===0]));
@@ -1608,7 +1606,6 @@ export const darkPhantasm = battle => active(battle).find(foe=>foe.kind.startsWi
 function cleanupHeroCards(state,index) {
   const actor=state.combat.heroes[index];
   const hand=actor.hand.splice(0);
-  for (const entry of hand) recordCardFlow(state,index,entry.id,'leftInHand');
   if (hand.length) combatMotion(state,'cleanup-hand','hand:'+index,'discard:'+index,
     hand.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),index,hand.length);
   actor.discard.push(...hand);
@@ -1624,8 +1621,6 @@ function cleanupHeroCards(state,index) {
   for (const [zone,items] of Object.entries(removed)) {
     if (items.length) combatMotion(state,'cleanup-played','played:'+index,zone+':'+index,items,null,items.length);
   }
-  if (hand.length+removed.discard.length) recordActionValue(state,'Cleanup Discard',hand.length+removed.discard.length,index);
-  if (removed.loss.length) recordActionValue(state,'Cleanup Loss',removed.loss.length,index);
   actor.floating=0;
 }
 function completeHeroTurn(state) {
@@ -1634,7 +1629,8 @@ function completeHeroTurn(state) {
   for(const [index,actor] of state.combat.heroes.entries()){
     if (phantasm) {
       const hero=state.party[index];
-      const lost=damage(state,hero,actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind});
+      const lost=withoutCombatStats(state,()=>damage(state,hero,
+        actor.hand.filter(card=>cards[card.id].type==='Curse').length,false,{type:'enemy',id:phantasm.kind}));
       if (lost&&hero.hp<=0&&finishDefeatIfNeeded(state)) return;
     }
   }

@@ -57,7 +57,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints'],counts) &&
   fields(value,['tokenDamage','tokenImpactByType','heroTokenImpact','indirectTokenImpact','actionTotals'],namedTotals) &&
   optional(value.biggestHit,hit) && optional(value.biggestAreaHit,hit) &&
-  ['cardFlow','abilityUsageTracking','energyTracking','nonRedActionTracking','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking','enemyMitigationTracking']
+  ['cardFlow','abilityUsageTracking','energyTracking','nonRedActionTracking','actionPhaseTracking','supportTracking','areaHitTracking','cardImpactTracking','enemyEffectsTracking','locationEffectsTracking','enemyMitigationTracking']
     .every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
   optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)&&
     optional(place.damageToEnemies,amount=>number(amount)&&amount>=0) &&

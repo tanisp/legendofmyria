@@ -9,10 +9,23 @@ export function deckStats(hero) {
 
 const data = state => state.stats?.detail;
 const draft = state => data(state)?.drafts.at(-1);
-const fight = state => {
+const ongoingFight = state => {
   const current=data(state)?.fights.at(-1);
   return current?.result==='ongoing'?current:null;
 };
+const automaticSteps=new WeakSet();
+export const combatStatsPaused=state=>automaticSteps.has(state);
+const fight=state=>combatStatsPaused(state)?null:ongoingFight(state);
+
+export function withoutCombatStats(state,perform) {
+  if (combatStatsPaused(state)) return perform();
+  automaticSteps.add(state);
+  try {
+    return perform();
+  } finally {
+    automaticSteps.delete(state);
+  }
+}
 const playablePhase = run => ['rewards','formation','map','combat'].includes(run.phase);
 export function adventureActNumber({phase,depth}) {
   const betweenFights=['rewards','formation','map'].includes(phase);
@@ -104,7 +117,7 @@ export function openFightStats(state,alternatives=[]) {
       id:node.id,encounter:node.encounter,location:node.location
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
-    cardFlow:true, abilityUsageTracking:true, energyTracking:true, nonRedActionTracking:true, energyOutsideRed:0, enemiesPushed:0, cardsLostInRed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
+    cardFlow:true, abilityUsageTracking:true, energyTracking:true, nonRedActionTracking:true, actionPhaseTracking:true, energyOutsideRed:0, enemiesPushed:0, cardsLostInRed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
     enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
       healingGiven:0,overhealing:0,defenseProvided:0,control:{},unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackChecks:{},
@@ -120,7 +133,7 @@ export function openFightStats(state,alternatives=[]) {
 }
 
 export function closeFightStats(state,result) {
-  const current=fight(state);
+  const current=ongoingFight(state);
   if (!current) return;
   current.result=result;
   current.rounds=state.combat.round;
@@ -367,7 +380,7 @@ export function recordAction(state,name,amount=1) {
 }
 
 export const redActionNames=new Set(['Draw','Discard','Refresh Energy','Refresh Ability']);
-export const cardLossActions=['Lose Ability','Lose Energy','Cleanup Loss'];
+export const cardLossActions=['Lose Ability','Lose Energy'];
 
 export function recordActionValue(state,name,value,seat,count=1,redPhase=false) {
   const current=fight(state);

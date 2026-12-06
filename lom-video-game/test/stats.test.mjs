@@ -947,7 +947,7 @@ test('Biggest Hit ranks by full damage and reports overkill for both the target 
   assert.equal(validOfflineRecap(legacy),false);
 });
 
-test('card usage records draws, plays, and the hand at cleanup separately by hero',()=>{
+test('card usage excludes RED draws and cleanup while keeping plays scoped by hero',()=>{
   let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0},{id:'shifter',mentor:'pathfinder',rank:1}],25),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
   const action=(type,values={})=>{run=dispatch(run,{type,...values},{elapsedMs:500});};
@@ -955,7 +955,7 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
   const used=(seat,id)=>current().cards.find(row=>row.seat===seat&&row.id===id);
   const before=run.combat.heroes.map(actor=>actor.hand.map(({id})=>id));
   for (const [seat,hand] of before.entries()) for (const id of new Set(hand)) {
-    assert.equal(used(seat,id).drawn,hand.filter(card=>card===id).length);
+    assert.equal(used(seat,id).drawn,undefined);
   }
   const actor=run.combat.heroes[0];
   const key=run.nextKey++;
@@ -967,6 +967,8 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
   assert.deepEqual(used(0,'defend').tokensCreated,{tough:1});
   assert.equal(current().energyOutsideRed,0);
   assert.ok(current().cards.every(row=>row.drawnOutsideRed===undefined));
+  const cleanupCard={id:'strike',key:run.nextKey++,forceLoss:true};
+  run.combat.heroes[0].played.push(cleanupCard);
   run.combat.enemies.forEach(foe=>{foe.intentions=[];});
   action('end');
   while (run.combat.prompt) {
@@ -974,8 +976,11 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
     action('choose-effect',{option:Math.max(skip,0)});
   }
   for (const [seat,hand] of before.entries()) for (const id of new Set(hand)) {
-    assert.equal(used(seat,id).leftInHand,hand.filter(card=>card===id).length);
+    assert.equal(used(seat,id).leftInHand,undefined);
   }
+  assert.ok(run.combat.heroes[0].loss.some(card=>card.key===cleanupCard.key));
+  assert.equal(current().actionTotals['Cleanup Discard'],undefined);
+  assert.equal(current().actionTotals['Cleanup Loss'],undefined);
   const summary=summarizeRun(run,'offline','abandoned');
   assert.equal(validOfflineRecap(summary),true);
   const options={button:label=>label,escape:String,preview:art=>art.name};
@@ -986,7 +991,7 @@ test('card usage records draws, plays, and the hand at cleanup separately by her
     const cardsIndex=titles.indexOf('Ability Cards');
     assert.deepEqual(titles.slice(cardsIndex,cardsIndex+8),['Ability Cards','Card Types','Energy','Tokens','Actions','Virtues','Enemies','Locations']);
     assert.ok(!titles.includes('Exhausts'));
-    assert.match(markup,/<dt>Unplayed<\/dt><dd>[1-9]/);
+    assert.doesNotMatch(markup,/<dt>Unplayed<\/dt>/);
     assert.match(markup,/<dt>Cards drawn<\/dt><dd>0<\/dd>/);
     const gallery=markup.split('stats-gallery-card-usage')[1].split('</section>')[0];
     assert.doesNotMatch(gallery,/<dd>0<\/dd>/);
@@ -1118,8 +1123,8 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   assert.deepEqual(find('relics','R005').tokensCreated,{tough:1});
   assert.equal(find('relics','R009').energyGenerated,1);
   assert.equal(find('relics','R012').energyGenerated,1);
-  assert.equal(find('relics','R012').refreshed,1);
-  assert.equal(find('relics','R012').cardsDrawn,1);
+  assert.equal(find('relics','R012').refreshed,undefined);
+  assert.equal(find('relics','R012').cardsDrawn,undefined);
   assert.equal(find('relics','R012').cardsDrawnOutsideRed,undefined);
   assert.equal(validOfflineRecap(recap),true);
 
@@ -1131,7 +1136,7 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
     assert.match(section,/<h3>Basic Energy<\/h3>/);
     assert.match(section,/<h3>Reaver Heroic Energy<\/h3>/);
     assert.match(section,/<dt>Energy generated<\/dt><dd>1<\/dd>/);
-    assert.match(section,/<dt>Cards drawn<\/dt><dd>1<\/dd>/);
+    assert.doesNotMatch(section,/<dt>Cards drawn<\/dt>/);
   }
   assert.doesNotMatch(energySection(1),/Reaver Heroic Energy/);
   delete fight.energyTracking;
@@ -1212,14 +1217,14 @@ test('Actions uses the token layout and hides curse gains and zero values',()=>{
   const actionMarkup=seat=>runDetail(recap,options,seat).split('id="recap-actions"')[1].split('</section>')[0];
   for (const seat of [null,0]) {
     const actions=actionMarkup(seat);
-    assert.match(actions,/<dt>Total actions performed<\/dt><dd>13<\/dd>/);
+    assert.match(actions,/<dt>Total actions performed<\/dt><dd>11<\/dd>/);
     assert.match(actions,/stats-gallery-action/);
     assert.deepEqual([...actions.matchAll(/<h4>(.*?)<\/h4>/g)].map(([,name])=>name),
       ['Attack','Heal','Push','Draw','Discard','Loss','Refresh','Downgrade']);
     assert.match(actions,/<dt>Greatest single Attack<\/dt><dd>8<\/dd>/);
     assert.match(actions,/<dt>Cards drawn<\/dt><dd>4<\/dd>/);
-    assert.match(actions,/<dt>Cards discarded<\/dt><dd>5<\/dd>/);
-    assert.match(actions,/<dt>Cards lost<\/dt><dd>4<\/dd>/);
+    assert.match(actions,/<dt>Cards discarded<\/dt><dd>2<\/dd>/);
+    assert.match(actions,/<dt>Cards lost<\/dt><dd>3<\/dd>/);
     assert.match(actions,/<dt>Cards refreshed<\/dt><dd>6<\/dd>/);
     assert.match(actions,/<dt>Energy cards refreshed<\/dt><dd>4<\/dd>/);
     assert.match(actions,/<dt>Other cards refreshed<\/dt><dd>2<\/dd>/);
@@ -1234,21 +1239,22 @@ test('Actions uses the token layout and hides curse gains and zero values',()=>{
   for (const seat of [null,0]) {
     const actions=actionMarkup(seat);
     assert.doesNotMatch(actions,/<dd>0<\/dd>|Energy cards lost|Other cards refreshed|<h4>Downgrade<\/h4>/);
-    assert.match(actions,/<dt>Ability cards lost<\/dt><dd>3<\/dd>/);
+    assert.match(actions,/<dt>Ability cards lost<\/dt><dd>2<\/dd>/);
     assert.match(actions,/<dt>Energy cards refreshed<\/dt><dd>4<\/dd>/);
   }
 });
 
-test('Control counts older ability and cleanup losses without counting unclassified Energy losses',()=>{
+test('Control counts older ability losses and excludes cleanup and unclassified Energy losses',()=>{
   const run=dispatch(createRun([{id:'tidecaller',mentor:'adept',rank:0}],25),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','defeat');
   const [fight]=recap.detail.fights;
   delete fight.cardsLostInRed;
+  delete fight.actionPhaseTracking;
   recap.detail.fights=[
     {rounds:6,losses:{}},
     {rounds:7,losses:{'Lose Ability':{count:2,value:2}}},
-    {rounds:4,losses:{'Lose Ability':{count:2,value:2},'Cleanup Loss':{count:1,value:1},'Lose Energy':{count:1,value:1}}}
+    {rounds:4,losses:{'Lose Ability':{count:3,value:3},'Cleanup Loss':{count:1,value:1},'Lose Energy':{count:1,value:1}}}
   ].map(({rounds,losses})=>({...fight,rounds,actionTotals:losses,party:[{...fight.party[0],actionTotals:losses}]}));
   for (const seat of [null,0]) {
     const summary=runDetail(recap,{escape:String,preview:()=>''},seat).split('>Combats</h2>')[0];
@@ -1267,15 +1273,13 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   fight.party[1].heroTokenGains={move:3};
   fight.party[1].tokensSpent={move:1};
   fight.rounds=2;
-  fight.cardsLostInRed=1;
-  fight.party[1].control.cardsLostInRed=1;
-  fight.party[1].actionTotals['Lose Energy']={count:1,value:1};
   fight.party[1].actionTotals['Lose Ability']={count:1,value:3};
-  fight.actionTotals['Lose Energy']={count:1,value:1};
   fight.actionTotals['Lose Ability']={count:1,value:3};
   fight.actionTotals['Cleanup Loss']={count:1,value:1};
+  fight.actionTotals['Play Energy']={count:1,value:4};
   fight.cards.push({id:'TC08',seat:1,played:2,enemiesPushed:5,pushRanks:6,hpSaved:5},
-    {id:'RV07',seat:0,cardsDrawn:3,cardsDrawnOutsideRed:3},{id:'curse',seat:0,drawn:1},{id:'mend',seat:1,healed:2},
+    {id:'RV07',seat:0,cardsDrawn:3,cardsDrawnOutsideRed:3},{id:'curse',seat:0,drawnOutsideRed:1},
+    {id:'ADa1',seat:0,drawnOutsideRed:1},{id:'mend',seat:1,healed:2},
     {id:'strike',seat:0,played:1,replayed:1,damage:20,damageByType:{attack:12,attackToken:8},energy:1});
   fight.relics.push({id:'R012',seat:0,cardsDrawn:9});
   fight.tokenDamage={strength:{dealt:8},block:{preventedForHeroes:5}};
@@ -1306,7 +1310,7 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.match(summary,/Move gained<\/dt><dd>3<\/dd>/);
   assert.match(summary,/Energy refreshed or played<\/dt>/);
   assert.match(summary,/Cards Lost<\/dt><dd>3<\/dd>/);
-  assert.match(view.split('>Combats</h2>')[0],/Cards Lost<\/dt><dd>4<\/dd>/);
+  assert.match(view.split('>Combats</h2>')[0],/Cards Lost<\/dt><dd>3<\/dd>/);
   assert.match(summary,/Cards drawn per round<\/dt><dd>0.5<\/dd>/);
   assert.match(summary,/Move gained per round<\/dt><dd>1.5<\/dd>/);
   assert.match(summary,/Cards lost per round<\/dt><dd>1.5<\/dd>/);

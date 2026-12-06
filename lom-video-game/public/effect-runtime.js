@@ -2,7 +2,8 @@ import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ran
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v449';
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
-  recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource, recordCardPresence } from './run-stats.js?v=v469';
+  recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource, recordCardPresence,
+  combatStatsPaused, withoutCombatStats } from './run-stats.js?v=v472';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -250,6 +251,7 @@ export function createEffects(api) {
   }
   function start(state, raw, steps, before=false) {
     const battle=state.combat, id=String(state.nextKey++);
+    if (combatStatsPaused(state)) raw={...raw,untrackedStats:true};
     if (raw.replayDepth||raw.repeatedPlay) recordUse(state,'cards',raw.card,raw.hero,'replayed');
     battle.contexts[id]=raw;
     (before?prepend:append)(state,id,steps);
@@ -301,9 +303,12 @@ export function createEffects(api) {
       // Card placement and its payment are reversible until an effect changes play.
       const before=state.cardCheckpoint&&!['commit-play','trigger-card','stage-choice-card','focus-staged-card'].includes(step[0])?resolvedState(state,battle):null;
       const source=battle.contexts[context];
+      const automatic=source?.redPhase||source?.untrackedStats;
+      const resolve=()=>withCardLog(state,context,source,()=>run(state,context,step,pumpStart,credits));
       const serial=battle.motionSerial??0;
       try {
-        withCardLog(state,context,source,()=>run(state,context,step,pumpStart,credits));
+        if (automatic) withoutCombatStats(state,resolve);
+        else resolve();
       } finally {
         api.recordForecastSources(state,battle,source,serial);
       }
@@ -317,7 +322,10 @@ export function createEffects(api) {
         const first=battle.motionEvents?.find(event=>event.id>serial);
         if (first) first.sequential=true;
       }
-      if(state.phase==='combat')api.queueExhaustionLoss(state);
+      if (state.phase==='combat') {
+        if (automatic||step[0]==='end-turn') withoutCombatStats(state,()=>api.queueExhaustionLoss(state));
+        else api.queueExhaustionLoss(state);
+      }
       if (before!==null) {
         const changed=battle.motionEvents?.some(event=>event.id>serial&&event.mode!=='play-stage');
         if (changed||before!==resolvedState(state,battle,serial)) delete state.cardCheckpoint;
