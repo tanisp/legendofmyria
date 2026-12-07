@@ -12,3 +12,12 @@ request.lock
 *.sqlite3-*
 .myria-online/
 .team-data/
+
+# Keep personal mod files local.
+!/mods/
+/mods/*
+!/mods/README.md
+!/mods/asset-text-replacer/
+/mods/asset-text-replacer/*
+!/mods/asset-text-replacer/mod.json
+!/mods/asset-text-replacer/icon.jpg

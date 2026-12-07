@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v528', tags:['feature','tools'], notes:[
+    'Dev accounts can choose a local Mods folder and toggle individual asset and text replacements.',
+    'Mods carry their own name and thumbnail, and reload on page refresh when folder access is available.'
+  ]},
   {version:'Beta v527', tags:['feature','stats'], notes:[
     'Import one or more run exports into History, with duplicate runs skipped.',
     'Export a single Run Recap or all filtered runs, including their replays when available.'

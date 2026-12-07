@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v527';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v528';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -13,6 +13,7 @@ import { parseSeed } from './seed.js';
 import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v523';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
+import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v528';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
 import { readRunHistoryExport } from './history-validation.js?v=v527';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v527';
@@ -40,6 +41,13 @@ const cardSpotlightOpen=()=>cardSpotlight.matches(':popover-open');
 const {developerTools,offlineDownload=false}=access;
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
 const gamePath = path => /^\/(assets|art|rulebook)(\/|$)/.test(path) ? gameBase+path : path;
+const localMods=localModPresentation(gameBase);
+const modImage=path=>localMods.assetURL(gamePath(path));
+const modStyles={
+  victory:'art/victory-screen.webp',defeat:'art/defeat-screen.webp',zenith:'art/hexes/zenith-top.png',
+  'energy-gem':'art/reference/Combat_Energy_Gem.png',recap:'art/run-recap-arc.jpg',
+  curse:'assets/curse',campfire:'art/campfire-screen.jpg'
+};
 const gameVersion = patchNotes[0].version;
 const saveKey = 'myria-beta-save-v2';
 const settingsKey = 'myria-beta-settings';
@@ -103,6 +111,108 @@ const onlineQuery = new URLSearchParams(location.search);
 
 let accountMode='login';
 const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',joining:false,busy:false};
+const canUseMods=()=>!offlineDownload&&online.user?.developer===true;
+const modsAccount=()=>canUseMods()?(online.user.studio?'studio:':'player:')+online.user.name:null;
+let modOwner=null;
+let modLibrary;
+
+function applyLocalMods() {
+  localMods.apply(modLibrary?.mods.filter(mod=>modLibrary.enabled.has(mod.id))??[]);
+  for (const [name,path] of Object.entries(modStyles)) {
+    const original=gamePath('/'+path);
+    const source=modImage('/'+path);
+    if (source===original) root.style.removeProperty('--mod-'+name);
+    else root.style.setProperty('--mod-'+name,`url("${source}")`);
+  }
+  if (menuBackdrop) delete menuBackdrop.dataset.source;
+}
+
+function syncModsAccount() {
+  const owner=modsAccount();
+  if (owner===modOwner) return;
+  modOwner=owner;
+  localMods.release();
+  modLibrary=owner?{mods:[],errors:[],enabled:new Set(),busy:true}:null;
+  applyLocalMods();
+  if (!owner) {
+    if (panel==='mods') panel=null;
+    return;
+  }
+  const library=modLibrary;
+  void modLibraryPreference(owner).then(async preference=>{
+    if (!preference||library!==modLibrary) return;
+    library.enabled=new Set(preference.enabled);
+    library.handle=preference.handle;
+    library.name=preference.name;
+    if (library.handle&&await library.handle.queryPermission({mode:'read'})==='granted') {
+      Object.assign(library,await readModFolder(library.handle));
+    } else if (library.name) {
+      library.notice=library.handle?'Allow folder access to reload your mods.':'Choose the folder again to reload your mods.';
+    }
+  }).catch(()=>{
+    library.notice='Could not reload the mods folder. Choose it again to reconnect.';
+  }).finally(()=>{
+    if (library!==modLibrary||modsAccount()!==owner) return;
+    library.busy=false;
+    applyLocalMods();
+    render();
+  });
+}
+
+async function updateModLibrary(load) {
+  const library=modLibrary,pickerOwner=modsAccount();
+  if (!library||library.busy||!pickerOwner) return;
+  library.busy=true;
+  try {
+    const update=await load();
+    if (library!==modLibrary||modsAccount()!==pickerOwner) return;
+    localMods.release();
+    Object.assign(library,update,{notice:''});
+    applyLocalMods();
+    await saveModLibrary();
+  } catch (error) {
+    if (error.name!=='AbortError') library.notice='Could not read the mods folder. Choose it again to reconnect.';
+  } finally {
+    library.busy=false;
+    if (library===modLibrary&&modsAccount()===pickerOwner&&screen==='menu') render();
+  }
+}
+
+async function saveModLibrary() {
+  const library=modLibrary,owner=modsAccount();
+  if (!library||!owner) return;
+  try {
+    await modLibraryPreference(owner,{handle:library.handle,name:library.name,enabled:[...library.enabled]});
+  } catch {
+    if (library===modLibrary) {
+      library.notice='Folder settings could not be saved for the next visit.';
+      if (panel==='mods') render();
+    }
+  }
+}
+
+function chooseModsFolder() {
+  if (!canUseMods()||panel!=='mods'||modLibrary?.busy) return;
+  if (!window.showDirectoryPicker) return root.querySelector('[data-mod-folder]').click();
+  return updateModLibrary(async()=>{
+    const previous=modLibrary;
+    const handle=await window.showDirectoryPicker({id:'myria-mods',mode:'read'});
+    const sameFolder=previous.handle?await handle.isSameEntry(previous.handle):handle.name===previous.name;
+    return {...await readModFolder(handle),handle,name:handle.name,
+      enabled:sameFolder?previous.enabled:new Set()};
+  });
+}
+
+function reloadModsFolder() {
+  if (!canUseMods()||panel!=='mods') return;
+  const handle=modLibrary?.handle;
+  if (!handle) return chooseModsFolder();
+  return updateModLibrary(async()=>{
+    if (await handle.requestPermission({mode:'read'})!=='granted') throw Error('Permission denied.');
+    return readModFolder(handle);
+  });
+}
+
 let onlineSessionRequest;
 const inRoom = () => Boolean(online.room?.run);
 const canDevelop = () => online.user?.developer===true || (!inRoom()&&developerTools);
@@ -593,7 +703,7 @@ function syncMenuBackdrop() {
   const art=index=>{
     const image=new Image();
     image.alt='';
-    image.src=gamePath(`/art/${order[index]}.jpg`);
+    image.src=modImage(`/art/${order[index]}.jpg`);
     return image;
   };
   let current=art(0);
@@ -617,7 +727,7 @@ function syncMenuBackdrop() {
   if (!animated) return rotateStills();
   const animation=new Image();
   animation.alt='';
-  animation.src=gamePath(`/art/${animationFile}`);
+  animation.src=modImage(`/art/${animationFile}`);
   animation.decode().then(()=>{
     if (active()) backdrop.replaceChildren(animation);
   },rotateStills);
@@ -864,9 +974,11 @@ function menu() {
   return `<main class="title-screen main-menu${menuSection?' menu-open':''}">
     <div class="title-toolbar" ${menuSection?'inert aria-hidden="true"':''}>
       ${versionButton(true)}
-      ${offlineDownload?'':online.user?button(escape(online.user.displayName||online.user.name),'online-settings',
+      ${offlineDownload?'':`<div class="title-account-tools">${online.user?button(escape(online.user.displayName||online.user.name),'online-settings',
         {css:'title-account',nativeTitle:'Account Settings'}):
         button('Sign In','online-account',{css:'title-account'})}
+        ${canUseMods()?button(toolbarIcon('mods'),'mods',{css:'menu-icon title-mods',label:'Mods',nativeTitle:'Mods',expanded:panel==='mods'}):''}
+      </div>`}
     </div>
     <div class="title-inner">
       <div class="title-copy">
@@ -1230,6 +1342,7 @@ const toolbarPaths = {
   log:'<path d="M7 3h13v18H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm1 0v18m3-13h5m-5 4h5m-5 4h3"/>',
   reference:'<path d="M12 6v15M12 6C9 3 6 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2zM5 8h3m-3 4h3m8-4h3m-3 4h3"/>',
   settings:'<path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.5 1.5 1.7v2.4l-1.5 1.7 2 3.5 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.5-1.5-1.7v-2.4l1.5-1.7-2-3.5-2.1.5-2-.9L13 3z"/><circle cx="11" cy="12" r="3"/>',
+  mods:'<path d="M4 4h6a2.5 2.5 0 1 1 4 0h6v6a2.5 2.5 0 1 0 0 4v6h-6a2.5 2.5 0 1 0-4 0H4v-6a2.5 2.5 0 1 0 0-4z"/>',
   undo:'<path d="M9 8l-5 5 5 5M4 13h11a5 5 0 0 0 0-10"/>',
   debug:'<rect x="7" y="6" width="10" height="14" rx="5"/><path d="M12 11v9M7 11h10M2 10h5m10 0h5M3 17h4m10 0h4M8 3l2 3m6-3-2 3"/>',
   zoom:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/>',
@@ -1583,7 +1696,7 @@ function heroPieces(battle=null,boardOptions=null,resolvingEffect=null) {
 
 function tabletop(label, id, mat, pieces) {
   return `<div class="tabletop-scroll" data-tabletop="${id}"${id==='battle'?' id="combat-tabletop"':''} tabindex="0" role="region" aria-label="${label}">
-    <div class="tabletop-mat" style="--mat:url(${mat})">${pieces}</div>
+    <div class="tabletop-mat" style="--mat:url(${modImage(mat)})">${pieces}</div>
   </div>`;
 }
 
@@ -1614,7 +1727,7 @@ function rewardsBoard(draft) {
   const zoom=rewardsZoom;
   return `<div class="reward-draft" data-reward-board="${board}" ${zoom>1?'data-reward-zoomed':''}
     style="--reward-zoom:${zoom}" id="rewards-tabletop" role="region" aria-label="Rewards board with six top and six bottom pairs">
-    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(./art/boards/rewards-desktop.webp?v=v376)">${pieces}</div>
+    <div class="reward-draft-frame"><div class="tabletop-mat reward-draft-mat" data-reward-draft="${state.startedAt}:${state.depth}:${activeHero}" style="--mat:url(${modImage('./art/boards/rewards-desktop.webp?v=v376')})">${pieces}</div>
       ${board==='desktop'?`<div class="reward-side-target reward-side-target-left" aria-hidden="true" hidden></div>
         <div class="reward-side-target reward-side-target-right" aria-hidden="true" hidden></div>`:''}
       <p class="reward-draft-instruction" ${hintDismissed?'data-hint-dismissed':''}
@@ -2301,7 +2414,7 @@ function mapTable(preview = false) {
       <div id="${mapId}" class="map-board-window" role="region" aria-label="Myria hex map" tabindex="0"
         data-map-scroll="${preview?'preview':'route'}" data-map-focus="${(nextHex.top+nextHex.height/2)/100}"
         ${mobile?`data-map-focus-x="${focusX}" style="--map-zoom:${mobileMapZoom}"`:''}>
-      <div class="tabletop-mat map-mat" style="--mat:url(./art/boards/map.png)">
+      <div class="tabletop-mat map-mat" style="--mat:url(${modImage('./art/boards/map.png')})">
         <div class="map-cover map-cover-left" aria-hidden="true"></div><div class="map-cover map-cover-right" aria-hidden="true"></div>
         <div class="map-cover map-cover-upgrade-left" aria-hidden="true"></div><div class="map-cover map-cover-upgrade-right" aria-hidden="true"></div>
         <img class="board-piece map-start" style="${point(mapHex('Start'))}" src="${gamePath('/assets/start')}" alt="Start">
@@ -3943,7 +4056,7 @@ function closePanel() {
   if (action==='abandon-run') root.querySelector('[data-act="abandon-run"]')?.focus({preventScroll:true});
   if (action==='erase-run') root.querySelector('[data-act="erase-run"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
-  if (['map-view','deck','upgrades','settings','debug','log','reference'].includes(action)) {
+  if (['map-view','deck','upgrades','settings','debug','log','reference','mods'].includes(action)) {
     root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
   }
 }
@@ -4017,6 +4130,26 @@ function dialog(openPatchUpdates) {
       online.connection==='ready'?`${signInForm(true,accountMode)}
         ${accountMode==='login'?button('Create Account','online-register',{css:'quiet'}):button('Sign In','online-account',{css:'quiet'})}`:
       onlineConnection({...online,button,escape});
+  } else if (panel === 'mods'&&canUseMods()) {
+    const {mods,enabled,errors,name,handle,busy,notice}=modLibrary;
+    title='Mods';
+    panelClass='mods-panel';
+    body=`<div class="mods-folder"><div>
+      <strong>Local Mods Folder</strong>
+      <div class="sub">${name?escape(name):'Choose a folder to load your mods.'}</div>
+      </div><div class="dialog-actions">
+        ${button('Choose Folder','mods-choose',{disabled:busy})}
+        ${handle?button('Reload Mods','mods-reload',{css:'quiet',disabled:busy}):''}
+      </div></div>
+      <input type="file" webkitdirectory multiple data-mod-folder hidden>
+      ${notice?`<p role="status">${escape(notice)}</p>`:''}
+      ${errors.length?`<ul class="mods-errors">${errors.map(message=>`<li>${escape(message)}</li>`).join('')}</ul>`:''}
+      ${mods.length?`<ul class="mods-list" aria-label="Local mods">${mods.map(mod=>`<li>
+        <img src="${localMods.fileURL(mod.icon)}" width="56" height="56" alt="">
+        <strong>${escape(mod.name)}</strong>
+        ${button(enabled.has(mod.id)?'Enabled':'Disabled','mods-toggle',{value:mod.id,pressed:enabled.has(mod.id),
+          label:'Enable '+mod.name,disabled:busy,css:'quiet'})}
+      </li>`).join('')}</ul>`:name&&!notice?'<p class="sub">No mods found in this folder.</p>':''}`;
   } else if (panel === 'rulebook') {
     title = '2027 Rulebook';
     panelClass = 'large-dialog rulebook-panel';
@@ -4137,7 +4270,7 @@ function dialog(openPatchUpdates) {
     panelActions = desktopLog.matches&&screen==='run'?button('Pin to Right','log-pin',{css:'quiet'}):'';
     body = adventureLogBody();
   } else return '';
-  const useSubmenuSurface=['patch-notes','settings','reference','deck','upgrades','shared-deck','map-view','log','debug'].includes(panel);
+  const useSubmenuSurface=['patch-notes','settings','reference','deck','upgrades','shared-deck','map-view','log','debug','mods'].includes(panel);
   return `<dialog id="panel" class="${panelClass}${useSubmenuSurface?' submenu-surface':''}"${panelStyle} aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
     ${panelActions}${button('Close','close',{css:'quiet'})}</div></div>
     ${panelClass?`<div class="large-dialog-body">${body}</div>`:body}</dialog>`;
@@ -4384,6 +4517,7 @@ function startCampfireUse(healing,options) {
 
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
+  syncModsAccount();
   if (activeCampfireUse&&(screen!=='run'||state.phase!==activeCampfireUse.phase)) {
     if (cardSpotlight.closest('.motion-campfire-rest')) dismissCardPreview({immediate:true});
     activeCampfireUse.cancel();
@@ -4598,7 +4732,7 @@ function render(options = {}) {
   setSlowMotion(!settings.fastMode);
   const heroId=screen==='run'?state.party[displayedHero()]?.id:screen==='setup'?setup[setupSeat]?.id:null;
   const backdrop=heroId?`/assets/hero/${heroId}`:'/art/zenith.jpg';
-  root.style.setProperty('--scene', `url(${gamePath(backdrop)})`);
+  root.style.setProperty('--scene', `url(${modImage(backdrop)})`);
   if (heroId) {
     root.dataset.heroTheme=heroId;
     root.style.setProperty('--hero-color',heroColors[heroId]);
@@ -6080,7 +6214,7 @@ function hoverHelpMarkup(help) {
     ${items.map(({title,rule,art})=>`<div class="hover-help-box">
       ${art.length?`<span class="hover-help-icons">${art.map(icon=>typeof icon==='string'
         ?`<img src="${escape(gamePath(icon))}" alt="">`
-        :icon.image?`<span class="tactical-type-crop" style="--type-art:url('${escape(gamePath(icon.image))}')" aria-hidden="true"></span>`
+        :icon.image?`<span class="tactical-type-crop" style="--type-art:url('${escape(modImage(icon.image))}')" aria-hidden="true"></span>`
           :`<span class="hover-help-glyph" style="color:${icon.color}">${escape(icon.symbol)}</span>`).join('')}</span>`:''}
       <div><strong>${escape(title)}</strong><p>${escape(rule)}</p></div>
     </div>`).join('')}
@@ -7988,6 +8122,16 @@ root.addEventListener('click', event => {
       }
       return;
     }
+    if (act==='mods'&&screen==='menu'&&canUseMods()) { panel=act; return render(); }
+    if (act==='mods-choose') return chooseModsFolder();
+    if (act==='mods-reload') return reloadModsFolder();
+    if (act==='mods-toggle'&&panel==='mods'&&canUseMods()&&!modLibrary.busy&&modLibrary.mods.some(mod=>mod.id===val)) {
+      if (modLibrary.enabled.has(val)) modLibrary.enabled.delete(val);
+      else modLibrary.enabled.add(val);
+      applyLocalMods();
+      void saveModLibrary();
+      return render();
+    }
     if (act==='patch-notes') {
       patchNotesFromSettings = panel==='settings';
       panel = act;
@@ -8738,7 +8882,16 @@ root.addEventListener('input', event => {
 root.addEventListener('change', event => {
   const control = event.target;
   if (control.hasAttribute('data-replay-step')) moveReplay(control.valueAsNumber);
-  else if (control.hasAttribute('data-run-import')) {
+  else if (control.hasAttribute('data-mod-folder')&&canUseMods()&&panel==='mods') {
+    const files=[...control.files];
+    if (!files.length) return;
+    const name=files[0].webkitRelativePath.split('/')[0];
+    control.value='';
+    updateModLibrary(async()=>({
+      ...await readModLibrary(files.map(file=>[file.webkitRelativePath.slice(name.length+1),file])),handle:undefined,name,
+      enabled:name===modLibrary?.name?modLibrary.enabled:new Set()
+    }));
+  } else if (control.hasAttribute('data-run-import')) {
     const files=[...control.files];
     control.value='';
     importHistoryFiles(files);
