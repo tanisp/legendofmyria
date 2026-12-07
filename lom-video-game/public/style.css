@@ -2577,6 +2577,7 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-virtue-phase-group,.stats-action-details { margin-top:.75rem; }
 .stats-region-table-wrap { border:1px solid var(--line); border-radius:6px; background:var(--surface-dark); }
 .stats-region-overview-table,.stats-region-matchups { min-width:46rem; }
+.stats-region-selection-heading p { margin:.22rem 0 0; }
 .stats-region-table-wrap .stats-table th:first-child {
   position:sticky; inset-inline-start:0; z-index:1; background:var(--surface-dark);
 }
@@ -2589,8 +2590,26 @@ html.no-motion .shared-cursor { transition:none; }
 }
 .stats-pairing-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; }
 .stats-pairing-act h5,.stats-pairing-act h6 { margin:.2rem 0 0; font-size:1rem; }
-.stats-pairing-grid .stats-combat-row:has(.recap-hex) { grid-template-columns:minmax(0,1fr); gap:.5rem; }
-.stats-pairing-grid .recap-hex.btn { justify-self:center; width:min(100%,9rem); }
+.stats-pairing-grid .stats-combat-row:has(.recap-hex) {
+  grid-template-columns:minmax(0,min(33%,8rem)) minmax(0,1fr); gap:.6rem;
+}
+.stats-pairing-grid .recap-hex.btn { justify-self:start; width:100%; }
+.stats-region-lines { grid-template-columns:minmax(0,1fr); }
+.stats-region-lines > div { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; }
+.stats-region-lines dt { min-width:0; }
+.stats-region-lines dd { margin:0; text-align:right; white-space:nowrap; }
+.stats-region-locations .stats-gallery-location {
+  grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(min(100%,15rem),1fr);
+  overflow-x:auto; padding-bottom:.25rem;
+}
+.stats-region-locations .stats-gallery-item:has(.stats-gallery-art) {
+  grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto 1fr; grid-template-areas:'art' 'name' 'values';
+}
+.stats-region-locations .stats-gallery-art { justify-content:center; }
+@media (min-width:1001px) {
+  .stats-region-summary-lines,.stats-region-combat-lines { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:1rem; }
+  .stats-pairing-grid .stats-region-combat-lines { grid-template-columns:minmax(0,1fr); }
+}
 @media (max-width:1000px) { .stats-pairing-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:620px) { .stats-pairing-grid { grid-template-columns:minmax(0,1fr); } }
 .stats-region-group > h4 { margin:.25rem 0 0; }

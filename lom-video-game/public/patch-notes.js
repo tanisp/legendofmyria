@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v522', tags:['stats'], notes:[
+    'Region Selection labels picked and passed-over regions and shows picks, joint offers, and pick rates.',
+    'Region summaries, combats, and pairings use compact stat rows. Locations share one row with stats below each card.'
+  ]},
   {version:'Beta v521', tags:['stats'], notes:[
     'The Regions Overview compares pick rates, win rates, damage, exhaustions, and head-to-head region picks.',
     'Region Pairings are grouped by act. Virtues by Phase moved under Virtues, and Campfire is ordered by act.',

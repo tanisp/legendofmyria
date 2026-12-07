@@ -1968,7 +1968,7 @@ test('Regions count distinct route picks, visiting runs, and their combat result
   assert.match(region('crater'),/<dt>Runs visited<\/dt><dd>0<\/dd>/);
   const overview=view.split('id="stats-region-panel-overview"')[1].split('id="stats-region-panel-battlegrounds"')[0];
   assert.match(overview,/<th scope="row">Pick rate<\/th>\s*<td>100% \(6\/6\)<\/td><td>—<\/td><td>—<\/td><td>0% \(0\/6\)<\/td>/);
-  assert.match(overview,/<th scope="row">Battlegrounds<\/th>\s*<td>—<\/td><td>0<\/td><td>0<\/td><td>3<\/td>/);
+  assert.match(overview,/<th scope="row">Battlegrounds<\/th>\s*<td>—<\/td><td>—<\/td><td>—<\/td><td>3 \/ 3 <small>\(100%\)<\/small><\/td>/);
   const battlegrounds=view.split('data-region="battlegrounds"')[1].split('data-region="manor"')[0];
   assert.deepEqual([...battlegrounds.matchAll(/data-pairing-act="(\d+)"/g)].map(match=>match[1]),['1','2','3']);
   const zenith=view.split('data-region="zenith"')[1];
@@ -1987,4 +1987,28 @@ test('Campfire timings follow act order and put unused runs last',()=>{
   assert.match(html,/<h2 id="recap-campfire"[^>]*>Campfire<\/h2>/);
   const campfire=html.split('id="recap-campfire"')[1].split('</section>')[0];
   assert.match(campfire,/At Start.*After fight 1.*After fight 2.*After fight 3.*Not Used/s);
+});
+
+test('Region Selection counts joint offers independently of which region was picked',()=>{
+  const engine=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const seed=summarizeRun(engine,'offline','victory');
+  const options=[
+    {id:'a',depth:1,encounter:'thetwins',location:'BGL1'},
+    {id:'b',depth:1,encounter:'fallenstar',location:'CRL1'},
+    {id:'c',depth:1,encounter:'mazaraklordofthemanor',location:'MAL1'}
+  ];
+  const runs=[...options,null].map((picked,index)=>{
+    const run={...structuredClone(seed),id:'selection-'+index};
+    run.detail.fights=[{...run.detail.fights[0],depth:0,result:'won'}];
+    if (picked) run.detail.fights.push({...run.detail.fights[0],...picked,alternatives:options});
+    else run.outcome='abandoned';
+    run.detail.mapReveals=options;
+    return run;
+  });
+  const html=statsView({runs,filter:{sample:'all',abandoned:'include'},button:String,escape:String,preview:()=>''});
+  const matrix=html.split('class="stats-table stats-region-matchups"')[1].split('</table>')[0];
+  assert.match(matrix,/Picked region ↓<br><small>Passed-over region →<\/small>/);
+  assert.match(matrix,/<th scope="row">Battlegrounds<\/th>\s*<td>—<\/td><td>1 \/ 4 <small>\(25%\)<\/small><\/td><td>—<\/td><td>1 \/ 4 <small>\(25%\)<\/small><\/td>/);
+  assert.match(matrix,/<th scope="row">Crater<\/th>\s*<td>1 \/ 4 <small>\(25%\)<\/small><\/td>/);
 });

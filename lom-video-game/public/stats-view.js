@@ -296,6 +296,7 @@ function aggregates(runs) {
     }
     if (!run.detail) continue;
     const reveals=new Map(), regionsSeen=new Set(), regionsVisited=new Set(), regionalPicks=new Map();
+    const offeredByAct=new Map(), pickedByAct=new Map();
     const hexKey=node=>`${node.depth}:${pathKey(node)}`;
     for (const [index,fight] of run.detail.fights.entries()) for (const alternative of [fight,...(fight.alternatives??[])]) {
       const node={...alternative,depth:fight.depth??index};
@@ -307,6 +308,8 @@ function aggregates(runs) {
       if (region) {
         regionsSeen.add(region);
         add(region,'offered');
+        if (!offeredByAct.has(node.depth)) offeredByAct.set(node.depth,new Set());
+        offeredByAct.get(node.depth).add(region.id);
       }
       add(combatStats(node),'offered');
       add(row('locations',node.location),'offered');
@@ -370,10 +373,8 @@ function aggregates(runs) {
         if (region) {
           if (!regionalPicks.has(region)) regionalPicks.set(region,new Set());
           regionalPicks.get(region).add(hexKey(fight));
-          const passedRegions=new Set(choices.map(option=>encounters[option.encounter]?.region));
-          for (const passed of passedRegions) if (passed&&passed!==region.id) {
-            add(row('regionMatchups',`${region.id}:${passed}`),'picked');
-          }
+          if (!pickedByAct.has(fight.depth)) pickedByAct.set(fight.depth,new Set());
+          pickedByAct.get(fight.depth).add(region.id);
         }
         for (const option of choices) {
           if (option===chosen) continue;
@@ -395,6 +396,16 @@ function aggregates(runs) {
         for (const field of ['played','replayed','extraPlays','activated','energy','damage','kills']) add(entry,field,use[field]??0);
         addCardImpact(entry,use,fight);
         ownedCards.add(use.id);
+      }
+    }
+    for (const [depth,offered] of offeredByAct) {
+      const picks=pickedByAct.get(depth);
+      const selected=picks?.size===1?[...picks][0]:null;
+      for (const picked of offered) for (const passed of offered) {
+        if (picked===passed) continue;
+        const matchup=row('regionMatchups',`${picked}:${passed}`);
+        add(matchup,'offered');
+        if (picked===selected) add(matchup,'picked');
       }
     }
     for (const region of regionsVisited) score(region,run);
@@ -554,6 +565,11 @@ function table(type,entries,options,columns=tables[type]) {
     </tbody></table></div>`;
 }
 
+function statsValueRows(values,css='') {
+  return `<dl class="stats-gallery-values${css?' '+css:''}">${values.map(([label,value,digits])=>
+    `<div><dt>${label}</dt><dd>${typeof value==='string'?value:formatNumber(value,digits??1)}</dd></div>`).join('')}</dl>`;
+}
+
 function statsGallery(items,{escape,preview},size) {
   const opponent=['enemy','location','combat-enemy'].includes(size);
   const heading=size==='combat-enemy'?'h5':['enemy','token','action'].includes(size)?'h4':'h3';
@@ -566,7 +582,7 @@ function statsGallery(items,{escape,preview},size) {
         <ul class="stats-card-owners" aria-label="Heroes who had this card">
           ${owners.map(owner=>`<li>${escape(owner)}</li>`).join('')}
         </ul></div>`:`<${heading}>${escape(name)}</${heading}>`}
-      <dl class="stats-gallery-values">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+      ${statsValueRows(values)}
     </article>`).join('')}</div>`;
 }
 
@@ -1499,7 +1515,7 @@ function statsCombatRow(entry,columns,options,extraMetrics=[],details='') {
     ${recapHex(entry,options,Boolean(entry.fights))}
     <div class="recap-fight-details">
       <header><h4>${escape(name)}</h4>${location?`<p>${escape(location)}</p>`:''}</header>
-      ${recapMetrics([...metrics,...extraMetrics])}
+      ${statsValueRows([...metrics,...extraMetrics],'stats-region-lines stats-region-combat-lines')}
       ${details}
     </div>
   </article>`;
@@ -1555,7 +1571,7 @@ function combatRoundAverages(fights) {
       const value=values.length?`${formatNumber(mean(values),2)} <small class="recap-rate">(${values.length} ${values.length===1?'fight':'fights'})</small>`:null;
       return ['Round '+round,value];
     });
-    return `<section class="stats-combat-rounds"><h5>${label}</h5>${recapMetrics(metrics)}</section>`;
+    return `<section class="stats-combat-rounds"><h5>${label}</h5>${statsValueRows(metrics,'stats-region-lines')}</section>`;
   }).join('');
 }
 
@@ -1609,6 +1625,12 @@ function regionOverview(samples,matchups,{artImage},hidden) {
     ['Pick rate','pickRate'],['Run win rate after visiting','runWinRate'],['Combat win rate','combatWinRate'],
     ['Avg damage taken per combat','damage'],['Hero exhaustions','exhaustions'],['Avg exhaustions per combat','avgExhaustions']
   ];
+  const selection=(picked,passed)=>{
+    const matchup=matchups.get(`${picked}:${passed}`);
+    if (!matchup) return '—';
+    const count=matchup.picked??0;
+    return `${number(count)} / ${number(matchup.offered)} <small>(${number(100*count/matchup.offered)}%)</small>`;
+  };
   return `<div id="stats-region-panel-overview" class="stats-region-overview" role="tabpanel" aria-labelledby="stats-region-tab-overview"
     ${hidden?'hidden':''}>
     <div class="stats-table-wrap stats-region-table-wrap" tabindex="0" role="region" aria-label="Region comparison">
@@ -1619,12 +1641,13 @@ function regionOverview(samples,matchups,{artImage},hidden) {
           ${samples.map(([, , ,threat])=>`<td>${typeof threat[key]==='string'?threat[key]:formatNumber(threat[key],2)}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
     </div>
-    <h3>Region Selection</h3>
+    <div class="stats-region-selection-heading"><h3>Region Selection</h3>
+      <p class="stats-note">Each cell shows picks out of times offered together, followed by the pick rate.</p></div>
     <div class="stats-table-wrap stats-region-table-wrap" tabindex="0" role="region" aria-label="Region Selection">
-      <table class="stats-table stats-region-matchups"><thead><tr><th scope="col">Picked over →</th>
+      <table class="stats-table stats-region-matchups"><thead><tr><th scope="col">Picked region ↓<br><small>Passed-over region →</small></th>
         ${samples.map(([,region])=>`<th scope="col">${region.name}</th>`).join('')}</tr></thead><tbody>
         ${samples.map(([picked,region])=>`<tr><th scope="row">${region.name}</th>
-          ${samples.map(([passed])=>`<td>${picked===passed?'—':number(matchups.get(`${picked}:${passed}`)?.picked??0)}</td>`).join('')}</tr>`).join('')}
+          ${samples.map(([passed])=>`<td>${selection(picked,passed)}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
     </div>
   </div>`;
@@ -1684,10 +1707,10 @@ function regionSummaries(data,options) {
     return `<div id="stats-region-panel-${id}" class="stats-region" data-region="${id}" style="--region-color:${region.color}"
       role="tabpanel" aria-labelledby="stats-region-tab-${id}"${id===selected?'':' hidden'}>
       <div class="stats-region-summary">
-        ${art}<div class="stats-region-metrics"><h3>${region.name}</h3>${recapMetrics(metrics)}</div>
+        ${art}<div class="stats-region-metrics"><h3>${region.name}</h3>${statsValueRows(metrics,'stats-region-lines stats-region-summary-lines')}</div>
       </div>
       ${group('Combats',combats.length?`<div class="recap-fight-list">${combats.map(entry=>combatStatsRow(entry,options)).join('')}</div>`:'')}
-      ${group('Locations',table('locations',places,options))}
+      ${group('Locations',`<div class="stats-region-locations">${table('locations',places,options)}</div>`)}
       ${group('Pairings',regionPairings(id,pairs,pickedAgainst,options))}
       ${group('Enemies',table('enemies',enemies,options))}
     </div>`;
