@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v509', tags:['bugfix','visual'], notes:[
+    'The Party Region Bonus appears once the act transition has finished and Rewards is visible.'
+  ]},
   {version:'Beta v508', tags:['bugfix','visual'], notes:[
     'The card that activates to win combat clears before the next screen appears.'
   ]},

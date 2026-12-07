@@ -3230,7 +3230,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .motion-resume-party .hero-tile { width:clamp(84px,26vw,108px); }
   .motion-resume-party .hero-tile strong { white-space:nowrap; font-size:clamp(.62rem,2.4vw,.75rem); }
 }
-[data-phase-transition="rewards"] .reward-draft :is(.pair-ability,.pair-virtue) { visibility:hidden; }
+[data-phase-transition="rewards"] :is(.reward-draft .pair-ability,.reward-draft .pair-virtue,.reward-party-bonus) { visibility:hidden; }
 .motion-campfire-rest {
   --campfire-size:clamp(64px,min(16vw,25dvh),175px);
   --campfire-label-size:clamp(1.5rem,min(5vw,6dvh),2.5rem);

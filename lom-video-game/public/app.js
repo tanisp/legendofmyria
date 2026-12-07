@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v508';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v509';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -4602,13 +4602,6 @@ function render(options = {}) {
       playMapReveal(root.querySelector('main .map-mat'),true,timing.duration);
       pendingMapReveal=null;
     }
-    if (!intro.resuming&&intro.phase==='rewards') {
-      const board=root.querySelector('.reward-draft');
-      if (board) {
-        pendingRewardDeal=false;
-        playRewardsArrival(board,timing.duration);
-      }
-    }
     timing.finished.then(()=>{
       if (activePhaseIntro!==intro) return;
       activePhaseIntro=null;
@@ -4624,6 +4617,11 @@ function render(options = {}) {
         pendingMapReveal=null;
       }
       if (intro.phase==='rewards') {
+        const board=root.querySelector('.reward-draft');
+        if (board) {
+          pendingRewardDeal=false;
+          playRewardsArrival(board,0);
+        }
         animateMotion(root.querySelector('.run-act strong'),[{translate:'0 100%',opacity:0},{translate:'0 0',opacity:1}],
           {duration:280,easing:'ease-out'});
       }
