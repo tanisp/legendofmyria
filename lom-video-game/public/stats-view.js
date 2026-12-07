@@ -17,6 +17,7 @@ const total = (list,field) => list.reduce((sum,value)=>sum+(value[field]??0),0);
 const mean = values => values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
 const percent = (count,base) => base?count/base:null;
 const statsTrackingStart='Beta v446';
+const structuredEventsStart='Beta v519';
 const recordedBuild = build => formatGameVersion(build??'legacy');
 const buildNumber = build => {
   const match=/^Beta v(\d+)$/.exec(build);
@@ -166,7 +167,7 @@ export function filterRuns(runs,filters) {
     (!filters.secondHeroic||run.party.length<=2&&filteredParty(run,filters).some(hero=>secondHeroicEnergyHero(hero)===filters.secondHeroic))&&
     (!filters.difficulty||filteredParty(run,filters).some(hero=>difficulty(hero)===filters.difficulty))&&
     matchesBuild(run.detail?.build,filters.build)&&
-    (!filters.fullTracking||matchesBuild(run.detail?.build,statsTrackingStart)));
+    (!filters.fullTracking||matchesBuild(run.detail?.build,structuredEventsStart)));
   return filters.runOrder==='device'?matching.sort((a,b)=>runDevice(a).localeCompare(runDevice(b))||
     b.finishedAt-a.finishedAt):matching;
 }
@@ -2227,9 +2228,10 @@ function virtuePhaseStats(runs,{escape,preview}) {
 }
 
 function versionFilterOptions(runs) {
-  const builds=new Set([statsTrackingStart,...runs.map(run=>recordedBuild(run.detail?.build))]);
+  const builds=new Set([statsTrackingStart,structuredEventsStart,...runs.map(run=>recordedBuild(run.detail?.build))]);
   return [['','Any version'],...[...builds].sort(latestBuildFirst).map(build=>{
-    const tracking=matchesBuild(build,statsTrackingStart)?'Current Tracking':'Earlier Versions';
+    const tracking=matchesBuild(build,structuredEventsStart)?'Structured Events Tracking':
+      matchesBuild(build,statsTrackingStart)?'Detailed Tracking':'Earlier Versions';
     const label=build==='legacy'?'Earlier recap':build+(buildNumber(build)===null?'':' and newer');
     return [build,label,tracking];
   })];
@@ -2513,7 +2515,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
       <div class="stats-filter-heading">
         ${button('Filter runs','stats-filter-toggle',{css:'quiet',expanded:Boolean(options.filtersOpen),controls:'stats-filter-controls'})}
         <div class="stats-filter-preview">${groups.map(([key,label,values])=>filterSelect(label,key,values,filters,escape,true)).join('')}</div>
-        ${button('Full Tracking Only','stats-full-tracking',{css:'stats-full-tracking',pressed:Boolean(filter.fullTracking)})}
+        ${button('Structured Events Tracking Only','stats-full-tracking',{css:'stats-full-tracking',pressed:Boolean(filter.fullTracking)})}
       </div>
       <div class="stats-filters" id="stats-filter-controls" aria-label="Filter runs"${options.filtersOpen?'':' hidden'}>
         ${groups.map(([key,label,values])=>filterSelect(label,key,values,filters,escape)).join('')}

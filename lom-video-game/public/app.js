@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v523';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v524';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -14,7 +14,7 @@ import { playback, readReplayExport, recordDecision, startReplay, withoutReplayE
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v523';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v524';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -3613,6 +3613,12 @@ function jumpToRecapSection(id) {
   scheduleRecapNavigation();
 }
 
+function focusStatsFilter(selector) {
+  const filter=root.querySelector(selector);
+  const target=filter?.getClientRects().length?filter:root.querySelector('[data-act="stats-filter-toggle"]');
+  target?.focus({preventScroll:true});
+}
+
 async function openStatsHistory({keepSelection=false,fromResult=false,account=keepSelection?historyAccount:'',focusAccount='',startTab='stats'}={}) {
   const request=++historyRequest;
   if (!keepSelection||fromResult) {
@@ -3649,7 +3655,7 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   localRuns=[];
   remoteRuns=[];
   historyLoading=true;
-  const focusSelector=()=>root.querySelector(`${focusAccount} [data-history-account]`)?.focus({preventScroll:true});
+  const focusSelector=()=>focusStatsFilter(`${focusAccount} [data-history-account]`);
   render({focusHeading:!keepSelection&&!focusAccount});
   if (focusAccount) focusSelector();
   const getRemote=async()=>{
@@ -3684,7 +3690,8 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   if (directory.status==='fulfilled') historyAccounts=directory.value?.accounts??[];
   else if (!historyError) historyError='The account list is unavailable.';
   historyLoading=false;
-  const selectorFocused=document.activeElement?.hasAttribute('data-history-account');
+  const selectorFocused=focusAccount&&(document.activeElement?.hasAttribute('data-history-account')||
+    document.activeElement?.dataset.act==='stats-filter-toggle');
   render();
   if (selectorFocused) focusSelector();
 }
@@ -8685,7 +8692,7 @@ root.addEventListener('change', event => {
     const scope=control.closest('.stats-filter-preview')?'.stats-filter-preview':'#stats-filter-controls';
     statsFilter[key]=control.value;
     render();
-    root.querySelector(`${scope} [data-stats-filter="${key}"]`)?.focus({preventScroll:true});
+    focusStatsFilter(`${scope} [data-stats-filter="${key}"]`);
   } else if (control.dataset.debugField || control.hasAttribute('data-debug-token')) {
     const field = control.dataset.debugField ?? 'token';
     debugView[field] = field==='hero' ? Number(control.value) : control.value;

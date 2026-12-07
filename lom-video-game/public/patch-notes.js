@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v524', tags:['stats'], notes:[
+    'Structured Events Tracking Only filters Stats and History to Beta v519 and newer. The version filter groups those builds separately.',
+    'Mobile Stats and History preview only the filters that differ from their defaults.'
+  ]},
   {version:'Beta v523', tags:['stats'], notes:[
     'Combat Aspects in Stats opens on Average, with Total as the second tab.',
     'Per Act is now a subsection of Combat Aspects.',
