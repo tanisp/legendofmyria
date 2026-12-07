@@ -41,3 +41,43 @@ test('legacy recaps retain their recorded milestones and resumed runs are labele
   assert.equal(next.replay.frames[0].title,'Recording resumed here');
   assert.equal(next.replay.frames.length,2);
 });
+
+test('historical RED draw backfill uses confirmed opening hands and remains idempotent',async()=>{
+  const {backfillRedDraws}=await import('../public/red-draw-history.js');
+  const {summarizeRun}=await import('../public/run-history.js');
+  const setup=[{id:'spellslinger',mentor:'crow',rank:0},{id:'reaver',mentor:'adept',rank:1}];
+  const run=dispatch(createRun(setup,25,'Beta v511'),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','victory');
+  const [fight]=recap.detail.fights;
+  fight.rounds=2;
+  fight.cards=[{id:'strike',seat:0,drawn:1,drawnOutsideRed:1,played:2}];
+  const frame={phase:'combat',encounter:fight.encounter,location:fight.location,depth:fight.depth,round:1,title:'Traveled',
+    party:[
+      {id:'spellslinger',hand:['strike','strike','dash','defend','mend','SS04','SS03'],energy:[{id:'R012'}]},
+      {id:'reaver',hand:['strike','defend','dash','mend','RV03'],energy:[]}
+    ],
+    notes:['Round 1 · Hero Turn','Spellslinger drew a card.','Spellslinger drew 5 cards.',
+      'Reaver drew 5 cards.','Spellslinger drew a card.']
+  };
+  const replay={version:1,frames:[frame]};
+  const {run:updated,complete,recovered}=backfillRedDraws(recap,replay);
+  assert.equal(complete,false);
+  assert.equal(recovered,11);
+  assert.equal(updated.detail.fights[0].cards.find(row=>row.id==='strike'&&row.seat===0).drawn,3);
+  assert.equal(updated.detail.fights[0].cards.find(row=>row.id==='strike'&&row.seat===0).drawnOutsideRed,1);
+  assert.equal(updated.detail.fights[0].cards.some(row=>row.id==='SS03'),false);
+  assert.equal(fight.cards[0].drawn,1);
+  assert.equal(backfillRedDraws(updated,replay).recovered,0);
+  assert.equal(backfillRedDraws(recap,replay,0).recovered,6);
+  assert.equal(backfillRedDraws(recap,{...replay,frames:[frame,frame]}).recovered,0);
+  assert.equal(backfillRedDraws(recap,{...replay,frames:[frame,{...frame,title:'Undid the previous action',notes:[]}]}).recovered,0);
+  const partial=structuredClone(frame);
+  delete partial.party[1].hand;
+  assert.equal(backfillRedDraws(recap,{...replay,frames:[partial]}).recovered,6);
+  partial.party[0].hand.pop();
+  assert.equal(backfillRedDraws(recap,{...replay,frames:[partial]}).recovered,0);
+  for (const build of ['Beta v471','Beta v512','Beta v515']) {
+    assert.equal(backfillRedDraws({...recap,detail:{...recap.detail,build}},replay).eligible,false);
+  }
+});

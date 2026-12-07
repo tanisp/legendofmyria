@@ -1959,6 +1959,16 @@ function combatAspectTabs(selection,total,average) {
       aria-labelledby="combat-aspect-tab-${id}"${id===selected?'':' hidden'}>${body}</div>`).join('')}`;
 }
 
+function actReached(run) {
+  if (run.outcome==='victory') return 5;
+  const fight=run.detail?.fights.at(-1);
+  if (Number.isInteger(fight?.depth)) return Math.min(4,fight.depth+1);
+  if (run.detail?.fights.length) return Math.min(4,run.detail.fights.length);
+  const cleared=run.route.length;
+  const inCombat=run.outcome==='defeat'||Boolean(run.lastEncounter&&run.lastEncounter!==run.route.at(-1));
+  return Math.min(4,cleared+Number(inCombat));
+}
+
 function statsOverviewSections(runs,options) {
   const decided=runs.filter(finished);
   const wins=decided.filter(run=>run.outcome==='victory').length;
@@ -1971,6 +1981,7 @@ function statsOverviewSections(runs,options) {
   const summary=recapMetrics([
     ['Runs',runs.length],['Victories',wins],['Defeats',decided.length-wins],
     ['Abandoned',runs.filter(run=>run.outcome==='abandoned').length],['Run win rate',percentWon],
+    ['Average Act Reached',mean(runs.map(actReached)),2],
     ['Average offline play time',averageTime('offline')],['Average online elapsed time',averageTime('online')],
     ['Campfire used',measured.length?`${measured.filter(run=>run.campfire||run.detail.campfires.length).length}/${measured.length} tracked runs`:'—'],
     ['Runs with detailed tracking',measured.length]

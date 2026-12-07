@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSyn
 import { resolve } from 'node:path';
 import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
 import { encounters, encounterName, heroes } from './public/content.js';
+import { backfillRedDraws } from './public/red-draw-history.js';
 import { historyDetail, isRunDevice, summarizeRun } from './public/run-history.js';
 import { parseSeed, runId } from './public/seed.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
@@ -534,7 +535,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const seat=seats.findIndex(player=>player.user===user);
       const outcome=runOutcome(run);
       if (seat!==-1 && outcome && (!id||id===runId(run))) {
-        results.push(summarizeRun(run,'online',outcome,seat,{includeReplay:Boolean(id),device:seats[seat].device}));
+        const summary=summarizeRun(run,'online',outcome,seat,{includeReplay:Boolean(id),device:seats[seat].device});
+        results.push(backfillRedDraws(summary,run.replay,seat).run);
       }
     };
     if (mode!=='offline') {

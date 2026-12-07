@@ -1726,3 +1726,18 @@ test('Historical attack bonuses restore unique sources while preserving mixed, u
   for (const id of ['strike','LB11','SS20']) assert.equal(use(id).damage,1);
   for (const id of ['CW01','LB17']) assert.equal(use(id).damage,undefined);
 });
+
+test('Average Act Reached counts victories as five and uses the last recorded combat for defeats',()=>{
+  const initial=createRun([{id:'reaver',mentor:'adept',rank:0}],242);
+  const started=dispatch(initial,{type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const win=summarizeRun(started,'offline','victory');
+  const first=summarizeRun(started,'offline','defeat');
+  first.detail.fights[0].depth=0;
+  const second=structuredClone(first);
+  second.detail.fights[0].depth=1;
+  const abandoned=summarizeRun(initial,'offline','abandoned');
+  const options={button:String,escape:String,preview:()=>''};
+  const render=filter=>statsView({runs:[win,first,second,abandoned],filter,...options});
+  assert.match(render({sample:'all'}),/<dt>Average Act Reached<\/dt><dd>2.67<\/dd>/);
+  assert.match(render({sample:'all',abandoned:'include'}),/<dt>Average Act Reached<\/dt><dd>2<\/dd>/);
+});

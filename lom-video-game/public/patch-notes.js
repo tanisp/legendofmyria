@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v516', tags:['stats'], notes:[
+    'Older recaps include RED draws wherever saved replays establish which cards were drawn.',
+    'Stats Overview shows Average Act Reached. A win counts as 5.'
+  ]},
   {version:'Beta v515', tags:['stats','ux'], notes:[
     'Ability Cards and Energy entries in multiplayer Run Recap show which heroes had each card.'
   ]},

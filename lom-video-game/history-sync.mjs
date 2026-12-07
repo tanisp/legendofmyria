@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { readReplayExport } from './public/run-replay.js';
 import { parseSeed, seedKey } from './public/seed.js';
 import { isRunDevice } from './public/run-history.js';
+import { backfillRedDraws, needsRedDrawBackfill } from './public/red-draw-history.js';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string';
@@ -168,11 +169,17 @@ export function offlineHistory(directory,user,id) {
     const path=resolve(folder,file);
     if (!existsSync(path)||existsSync(resolve(folder,file.slice(0,-5)+'.erased'))) return [];
     const summary=json(path);
-    if (id&&summary.replayAvailable) {
-      const replay=resolve(folder,id+'.replay');
-      if (existsSync(replay)) summary.replay=json(replay);
+    const needsBackfill=needsRedDrawBackfill(summary);
+    if (!needsBackfill&&(!id||!summary.replayAvailable)) return [summary];
+    const pathToReplay=resolve(folder,file.slice(0,-5)+'.replay');
+    try {
+      const replay=json(pathToReplay);
+      const corrected=needsBackfill?backfillRedDraws(summary,replay).run:summary;
+      return [id?{...corrected,replay}:corrected];
+    } catch (error) {
+      if (error.code!=='ENOENT'&&!(error instanceof SyntaxError)) throw error;
+      return [summary];
     }
-    return [summary];
   });
 }
 

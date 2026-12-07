@@ -5,15 +5,16 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v515';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v516';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
+import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v450';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v515';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v516';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -3493,9 +3494,11 @@ function historyRuns() {
   const available=historyAccount?remoteRuns:[...(currentRunRecap?[currentRunRecap]:[]),...remoteRuns,...savedRuns(),...localRuns]
     .filter(run=>run.mode!=='offline'||!erased.has(run.id));
   const records=new Map();
-  for (const run of available) {
-    const key=run.mode+':'+run.id;
-    const device=records.get(key)?.device;
+  for (const record of available) {
+    const key=record.mode+':'+record.id;
+    const previous=records.get(key);
+    const run=mergeHistoricalRedDraws(restoreHistoricalRedDraws(record),previous);
+    const device=previous?.device;
     records.set(key,!isRunDevice(run.device)&&isRunDevice(device)?{...run,device}:run);
   }
   return [...records.values()].map(restoreHistoricalAttackCredit).sort((a,b)=>b.finishedAt-a.finishedAt);
@@ -3714,7 +3717,7 @@ async function onlineReplay(run) {
   if (run.replayAvailable&&!run.replay&&!offlineDownload) {
     const query=new URLSearchParams({run:run.id,mode:run.mode,...(historyAccount?{account:historyAccount}:{})});
     const record=(await onlineRequest('history?'+query)).run;
-    return record?restoreHistoricalAttackCredit(record):run;
+    return record?restoreHistoricalAttackCredit(restoreHistoricalRedDraws(record)):run;
   }
   return run;
 }
