@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v504', tags:['visual'], notes:[
+    'Hovering a milestone highlights its name.'
+  ]},
   {version:'Beta v503', tags:['rules','bugfix'], notes:[
     'Wild Evocation lets you lose anywhere from zero to X cards when its Lose effect resolves.'
   ]},

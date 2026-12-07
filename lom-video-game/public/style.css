@@ -569,7 +569,11 @@ dialog::backdrop { background:#080a10b3; }
   color:var(--gold-light); rotate:45deg;
 }
 .patch-update[open] > summary::after { rotate:225deg; inset-block-start:1.4rem; }
-.patch-update > summary:hover { background:var(--control-hover); }
+@media (hover:hover) {
+  .patch-update > summary:hover .patch-update-name {
+    color:var(--ink); text-decoration:underline; text-underline-offset:.16em;
+  }
+}
 .patch-update > summary:focus-visible { outline:2px solid var(--gold-light); outline-offset:2px; }
 .patch-update-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.2rem .75rem; }
 .patch-update-title {
