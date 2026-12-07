@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v552', tags:['bugfix','ux'], notes:[
+    'Auto-activating Energy no longer flies to the hero when its card slot is hidden.',
+    'Focus Play and Hide Spent give glowing spent Energy room for actions such as Downgrade.',
+    'Enhance Immersion doubles damage-number growth and leaves combat endings at standard size.',
+    'Bosses land after the rest of the lineup, shaking the board just like a boss flip.'
+  ]},
   {version:'Beta v551', tags:['ux'], notes:[
     'Patch Notes now summarizes Beta v501–v550 as The Myria Compendium.'
   ]},
