@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v533';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v534';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -204,7 +204,7 @@ async function updateModLibrary(load) {
     if (error.name!=='AbortError') library.notice='Could not read the mods folder. Choose it again to reconnect.';
   } finally {
     library.busy=false;
-    if (library===modLibrary&&modsAccount()===pickerOwner&&screen==='menu') render();
+    if (library===modLibrary&&modsAccount()===pickerOwner) render();
   }
 }
 
@@ -4105,7 +4105,7 @@ function deckGallery() {
 function closePanel() {
   const action = panel;
   rebindingKey = null;
-  panel = action==='abandon-run'||action==='patch-notes'&&patchNotesFromSettings?'settings':null;
+  panel = action==='abandon-run'||action==='patch-notes'&&patchNotesFromSettings||action==='mods'&&screen==='run'?'settings':null;
   if (action==='patch-notes') patchNotesFromSettings = false;
   render();
   if (action==='patch-notes') (panel?root.querySelector('#panel'):root).querySelector('[data-act="patch-notes"]')?.focus({preventScroll:true});
@@ -4115,10 +4115,11 @@ function closePanel() {
     root.querySelector(`[data-act="${opener}"]`)?.focus({preventScroll:true});
   }
   if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
-  if (action==='abandon-run') root.querySelector('[data-act="abandon-run"]')?.focus({preventScroll:true});
+  if (action==='abandon-run') root.querySelector('[data-act="abandon-run"]')?.focus();
+  if (action==='mods') root.querySelector('[data-act="mods"]')?.focus({preventScroll:panel!=='settings'});
   if (action==='erase-run') root.querySelector('[data-act="erase-run"]')?.focus({preventScroll:true});
   if (action==='shared-deck') root.querySelector(`[data-act="shared-deck"][data-val="${sharedDeckOpener}"]`)?.focus({preventScroll:true});
-  if (['map-view','deck','upgrades','settings','debug','log','reference','mods'].includes(action)) {
+  if (['map-view','deck','upgrades','settings','debug','log','reference'].includes(action)) {
     root.querySelector(`[data-act="${action}"]`)?.focus({preventScroll:true});
   }
 }
@@ -4302,7 +4303,11 @@ function dialog(openPatchUpdates) {
         </div>`).join('')}
         ${rebindingKey?`<p class="sub" role="status">Press a key to assign it. ${rebindingKey.endsWith('Alt')?'Delete clears the alternate key. ':''}Esc cancels.</p>`:''}
       </section>${screen==='run'&&state.seed!==undefined?`<p>${state.sandbox?'Sandbox seed':'Adventure seed'} · <strong>${escape(state.seed)}</strong></p>`:''}${versionButton()}
-      ${screen==='run'&&!terminalRun(state)?`<footer class="settings-run-actions">${button('Abandon Run','abandon-run',{css:'quiet',disabled:!canLead(),describedBy:'abandon-run-description'})}
+      ${screen==='run'&&!terminalRun(state)?`<footer class="settings-run-actions">
+        <div class="dialog-actions">
+          ${canUseMods()?button('Mods','mods'):''}
+          ${button('Abandon Run','abandon-run',{css:'abandon-run-action',disabled:!canLead(),describedBy:'abandon-run-description'})}
+        </div>
         <p class="sub" id="abandon-run-description">Ends the current adventure.</p>
         ${canLead()?'':'<p class="sub">Only the host can abandon a shared run.</p>'}</footer>`:''}`;
   } else if (panel === 'debug') {
@@ -8189,7 +8194,10 @@ root.addEventListener('click', event => {
       }
       return;
     }
-    if (act==='mods'&&screen==='menu'&&canUseMods()) { panel=act; return render(); }
+    if (act==='mods'&&canUseMods()&&(screen==='menu'||screen==='run'&&panel==='settings'&&!terminalRun(state))) {
+      panel=act;
+      return render();
+    }
     if (act==='mods-choose') return chooseModsFolder();
     if (act==='mods-open') return openModsFolder();
     if (act==='mods-reload') return reloadModsFolder();

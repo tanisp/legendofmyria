@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v534', tags:['visual','stats'], notes:[
+    'Hero thumbnails in Run History are square for solo and party runs.',
+    'In-run Settings includes a Mods shortcut for Dev accounts and a red Abandon Run button.'
+  ]},
   {version:'Beta v533', tags:['visual'], notes:[
     'The base game supports wide hero profiles and desktop backgrounds, and portrait mobile backgrounds. The existing hero images fill in until those variants ship.',
     'The hero selection tiles use the base hero images.'
