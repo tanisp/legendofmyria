@@ -2477,7 +2477,7 @@ html.no-motion .shared-cursor { transition:none; }
 }
 
 
-.recap-section-nav {
+.recap-section-nav,.glossary-tabs {
   position:sticky; top:0; z-index:10; display:flex; gap:.25rem; min-width:0;
   overflow-x:auto; scrollbar-width:thin; padding:.28rem; border:1px solid var(--control-edge);
   border-radius:7px; background:var(--surface-dark);
@@ -4120,11 +4120,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 
 /* Glossary */
 .glossary-screen { --glossary-card:var(--desktop-card,clamp(100px,33vw,140px)); }
-.glossary-controls { display:grid; gap:.6rem; min-width:0; }
-.glossary-tabs {
-  display:flex; gap:.35rem; overflow-x:auto; padding:.2rem .2rem .35rem;
-  scroll-padding-inline:.2rem;
-}
+.glossary-tabs { gap:.35rem; padding:.35rem; scroll-padding-inline:.35rem; }
 .glossary-tabs .btn { flex:0 0 auto; min-height:44px; white-space:nowrap; }
 .glossary-tabs [aria-selected="true"] {
   color:var(--accent-light); border-color:var(--accent); background:var(--surface-dark);

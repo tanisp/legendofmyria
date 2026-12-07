@@ -96,14 +96,12 @@ export function glossaryView(tab,query,options) {
   return `<main class="stats-screen glossary-screen">
     ${button('← Back','menu',{css:'quiet stats-back',label:'Back to main menu'})}
     <div class="stats-heading"><h1 tabindex="-1">Glossary</h1></div>
-    <div class="glossary-controls">
-      <div class="glossary-tabs" role="tablist" aria-label="Asset categories">${Object.entries(glossaryTabs).map(([id,label])=>
-        `<button type="button" class="btn" role="tab" id="glossary-tab-${id}" aria-selected="${id===tab}"
-          aria-controls="glossary-results" tabindex="${id===tab?0:-1}" data-act="glossary-tab" data-val="${id}">${label}</button>`).join('')}</div>
-      <div class="glossary-search">
-        <input type="search" data-glossary-search aria-label="Search assets" placeholder="Search assets" value="${escape(query)}">
-        <span class="sub" data-glossary-count role="status">${count} ${count===1?'asset':'assets'}</span>
-      </div>
+    <div class="glossary-tabs" role="tablist" aria-label="Asset categories">${Object.entries(glossaryTabs).map(([id,label])=>
+      `<button type="button" class="btn" role="tab" id="glossary-tab-${id}" aria-selected="${id===tab}"
+        aria-controls="glossary-results" tabindex="${id===tab?0:-1}" data-act="glossary-tab" data-val="${id}">${label}</button>`).join('')}</div>
+    <div class="glossary-search">
+      <input type="search" data-glossary-search aria-label="Search assets" placeholder="Search assets" value="${escape(query)}">
+      <span class="sub" data-glossary-count role="status">${count} ${count===1?'asset':'assets'}</span>
     </div>
     <div id="glossary-results" role="tabpanel" aria-labelledby="glossary-tab-${tab}">${markup}</div>
   </main>`;

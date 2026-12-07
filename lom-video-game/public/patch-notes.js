@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v541', tags:['ux'], notes:[
+    'Glossary category tabs stay at the top of the screen while you scroll.'
+  ]},
   {version:'Beta v540', tags:['visual','bugfix'], notes:[
     'Glossary images reserve their space while loading so artwork near the viewport loads first.'
   ]},
