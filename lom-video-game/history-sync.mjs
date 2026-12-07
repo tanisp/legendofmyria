@@ -23,7 +23,7 @@ const deck = value => object(value) && fields(value,['cards','energy','heroic'],
 const use = value => object(value) && identifier(value.id) &&
   fields(value,['seat','played','replayed','activated','energy','drawn','leftInHand','damage','kills','dealt','triggered','lost'],number) &&
   fields(value,['dotDamage','hpSaved','healed','drawnOutsideRed','removedUnplayed','cardsDrawn','cardsDrawnOutsideRed','pushRanks','enemiesPushed','tokensGenerated',
-    'energyRefreshed','energyRefreshedOutsideRed','cardsLost','cardsDiscarded','breakpointsMet','tokensSpent','tokensConsumed','energyGenerated','refreshed','downgraded'],amount=>number(amount)&&amount>=0) &&
+    'energyRefreshed','energyRefreshedOutsideRed','energyPlayedOutsideRed','cardsLost','cardsDiscarded','breakpointsMet','tokensSpent','tokensConsumed','energyGenerated','refreshed','downgraded'],amount=>number(amount)&&amount>=0) &&
   fields(value,['damageByType','mitigationByType','playsByRank','tokensCreated'],counts) &&
   optional(value.extraPlays,amount=>Number.isInteger(amount)&&amount>=0) &&
   optional(value.presentRounds,rounds=>list(rounds,round=>Number.isInteger(round)&&round>0)) &&

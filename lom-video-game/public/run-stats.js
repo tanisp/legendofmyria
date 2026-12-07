@@ -254,14 +254,15 @@ export function recordHealing(state,seat,amount,performer=seat,attempted=amount,
   recordActionValue(state,'Heal',amount,performer,count);
 }
 
-export function recordCardDraw(state,seat,id,redPhase) {
+export function recordCardDraw(state,{type,id,seat},redPhase) {
   // Every draw into hand counts toward the card's usage, including automatic draws.
   const current=ongoingFight(state);
   if (!current?.cardFlow) return;
-  const row=useRow(current,'cards',id,seat);
-  if (!row) return;
+  if (!type||!id) return;
+  current[type]??=[];
+  const row=useRow(current,type,id,seat);
   row.drawn=(row.drawn??0)+1;
-  if (!redPhase&&!combatStatsPaused(state)) row.drawnOutsideRed=(row.drawnOutsideRed??0)+1;
+  if (type==='cards'&&!redPhase&&!combatStatsPaused(state)) row.drawnOutsideRed=(row.drawnOutsideRed??0)+1;
 }
 
 export function recordCardFlow(state,seat,id,field) {

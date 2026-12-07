@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, regions, relics, virtueFace } from './content.js?v=v449';
 import { formatGameVersion } from './patch-notes.js?v=v506';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
-import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v512';
+import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v513';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v469';
 import { isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero } from './run-history.js?v=v481';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
@@ -630,7 +630,11 @@ const recapAbilityTypes=['Aggressive','Tactical','Enhancement','Sustain','Curse'
 
 function recapCardTypes(run,fights,options,seat=null) {
   const types=[...recapAbilityTypes.slice(0,-1),'Energy','Curse'];
-  const rows=new Map(types.map(type=>[type,{added:0,played:0,energy:0,activated:0,tokens:0,damage:0,mitigated:0}]));
+  const rows=new Map(types.map(type=>[type,{
+    added:0,drawn:0,played:0,energy:0,activated:0,tokens:0,offensive:0,defensive:0,damage:0,mitigated:0,control:0
+  }]));
+  const offensiveTokens=new Set([...attackBonusTokens,...dotTokens,'mark']);
+  const defensiveTokens=new Set([...avoidanceTokens,...blockingTokens,'ward']);
   const included=index=>seat===null||seat===index;
   const add=(id,type=cards[id]?.type,amount=1)=>{
     const row=rows.get(type);
@@ -644,28 +648,42 @@ function recapCardTypes(run,fights,options,seat=null) {
     add(use.after.id,use.after.type==='card'?cards[use.after.id]?.type:'Energy');
   }
   for (const change of run.detail.deckChanges??[]) if (included(change.seat)) add(change.id);
-  const countUsage=(use,type)=>{
+  const countUsage=(use,type,fight)=>{
     if (!included(use.seat)) return;
     const row=rows.get(type);
     if (!row) return;
+    row.drawn+=cardDrawTotal([use]);
     row.played+=use.played??0;
     row.energy+=use.energy??0;
     row.activated+=use.activated??0;
     row.tokens+=cardTokenTotal([use],'tokensCreated','tokensGenerated');
+    for (const [token,amount] of Object.entries(use.tokensCreated??{})) {
+      if (offensiveTokens.has(token)) row.offensive+=amount;
+      if (defensiveTokens.has(token)) row.defensive+=amount;
+    }
     row.damage+=use.damage??0;
     row.mitigated+=(use.hpSaved??0)+(use.healed??0);
+    const drawn=use.cardsDrawnOutsideRed??(!fight.nonRedActionTracking&&type!=='Energy'?use.cardsDrawn??0:0);
+    const refreshed=use.energyRefreshedOutsideRed??(!fight.nonRedActionTracking&&type!=='Energy'?use.energyRefreshed??0:0);
+    row.control+=drawn+refreshed+(use.enemiesPushed??0)+(use.tokensCreated?.move??0)+
+      (use.energyPlayedOutsideRed??0)+(use.cardsLost??0);
   };
   for (const fight of fights) {
     const scope=seat===null?fight:fight.party[seat];
-    rows.get('Energy').played+=energyCardsPlayed(fight,seat);
+    const energy=rowsForSeat([...(fight.basicEnergyUses??[]),...fight.relics,...(fight.heroicUses??[])],seat);
+    rows.get('Energy').played+=Math.max(energyCardsPlayed(fight,seat),total(energy,'drawn'));
     add('curse','Curse',scope?.actionTotals?.['Receive Curse']?.value??0);
-    for (const use of fight.cards) countUsage(use,cards[use.id]?.type);
-    for (const use of [...(fight.basicEnergyUses??[]),...fight.relics,...(fight.heroicUses??[])]) countUsage(use,'Energy');
+    for (const use of fight.cards) countUsage(use,cards[use.id]?.type,fight);
+    for (const use of energy) countUsage(use,'Energy',fight);
   }
-  const fields=[['Added','added'],['Played','played'],['Energy spent','energy'],['Times activated','activated'],
-    ['Tokens generated','tokens'],['Damage dealt','damage'],['Damage mitigated','mitigated']];
   const items=[...rows].flatMap(([type,row])=>{
-    const values=nonzeroCardStats(fields.map(([label,key])=>[label,row[key]]));
+    const values=nonzeroCardStats([
+      ['Added',row.added],['Drawn',row.drawn],['Played',row.played],['Energy spent',row.energy],['Times activated',row.activated],
+      ['Tokens generated',row.tokens],['Offensive tokens generated',row.offensive],['Defensive tokens generated',row.defensive],
+      ['Damage dealt',row.damage],['Damage dealt per Energy',perEnergy(row.damage,row.energy),2],
+      ['Damage mitigated',row.mitigated],['Damage mitigated per Energy',perEnergy(row.mitigated,row.energy),2],
+      ['Control total',row.control],['Control per Energy',perEnergy(row.control,row.energy),2]
+    ]);
     if (!values.length) return [];
     const source=abilityTypeHelp[type]?.[2];
     const image=type==='Tactical'?'/art/reference/Trait_Tactical.png':
@@ -1291,7 +1309,7 @@ function combatRecap(run,fight,index,combatNumber,options,personal,seat) {
       <div><strong>${escape(hero?.name??'Hero')}</strong><small>HP ${number(member.startHp)} → ${number(member.endHp)}</small></div></li>`;
   }).join('');
   const charts=runSummaryCharts(personal?heroChartFights([personal]):[fight],personal?.damage??damageDealt(fight),
-    personal?.kills??total(Object.values(fight.enemies??{}),'defeated'),fight.rounds,{energyFights:[fight],seat});
+    personal?.kills??total(Object.values(fight.enemies??{}),'defeated'),fight.rounds,{energyFights:[fight],seat,includeControl:true});
   const result={won:'Won',lost:'Lost',ongoing:'Unfinished'}[fight.result]??fight.result;
   return `<article ${jumpTarget('combat-'+index,'recap-fight')} data-result="${escape(fight.result)}">
     ${hex}<div class="recap-fight-details">

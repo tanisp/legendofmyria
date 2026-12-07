@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v512';
-import { createEnemyRules } from './enemy-rules.js?v=v512';
+import { createEffects } from './effect-runtime.js?v=v513';
+import { createEnemyRules } from './enemy-rules.js?v=v513';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v512';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v513';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v449';
 
@@ -960,7 +960,7 @@ function draw(state,index,count,showBadge=true,redPhase,performer=index) {
     if (entry) {
       actor.hand.push(entry);
       recordCardPresence(state,{type:'cards',id:entry.id,seat:index});
-      recordCardDraw(state,index,entry.id,redPhase);
+      recordCardDraw(state,{type:'cards',id:entry.id,seat:index},redPhase);
       keys.push(entry.key);
       const art=abilityArt(entry.id);
       drawn.push(art);
@@ -983,7 +983,9 @@ function playEnergy(state,index,count,redPhase) {
     const source=energySource(state,id);
     actor.energy.push(source);
     combatMotion(state,'deal','energyDeck:'+index,`energy:${index}:${source.key}`,[{...energyArt(id),id}]);
-    recordCardEffect(state,energyCardSource(source,index),'dealt');
+    const statSource=energyCardSource(source,index);
+    recordCardDraw(state,statSource,redPhase);
+    recordCardEffect(state,statSource,'dealt');
     if (relics[id]?.played?.length) recordUse(state,'relics',id,index,'triggered');
     for(const [,token,amount] of relics[id]?.played??[])addToken(state,actor,token,amount,false,{type:'relics',id,seat:index});
   }
@@ -992,6 +994,7 @@ function playEnergy(state,index,count,redPhase) {
     if (!redPhase) recordControl(state,'energyOutsideRed',dealt.length,index);
     visual(state, `${heroes[state.party[index].id].name} drew Energy`, dealt.map(id=>energyArt(id)),'action','hero:'+index);
   }
+  return dealt.length;
 }
 function startEffects(state,target,actor,isHero=false) {
   const anchor=isHero?'hero:'+state.party.indexOf(target):heroMotionAnchor(state,actor);
@@ -2068,7 +2071,9 @@ function useRelicLoss(state,index,offset) {
   actor.energy.splice(offset,1);
   (actor.energyLoss??=[]).push(source);
   combatMotion(state,'move',`energy:${index}:${source.key}`,'loss:'+index,[energyArt(source.id,source.upgraded)]);
-  recordCardEffect(state,energyCardSource(source,index),'lost');
+  const statSource=energyCardSource(source,index);
+  recordCardEffect(state,statSource,'lost');
+  recordCardEffect(state,statSource,'cardsLost');
   recordActionValue(state,'Lose Energy',1,index);
   visual(state, `${relic.name} lost to activate its effect`, [energyArt(source.id)]);
   if (!actor.energy.length&&finishDefeatIfNeeded(state))return;

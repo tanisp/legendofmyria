@@ -3,7 +3,7 @@ import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, with
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
   recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource, recordCardPresence,
-  combatStatsPaused, withoutCombatStats } from './run-stats.js?v=v512';
+  combatStatsPaused, withoutCombatStats } from './run-stats.js?v=v513';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -718,7 +718,11 @@ export function createEffects(api) {
         if(curses.length) moveHand('loss',curses);
         break;
       }
-      case 'play-energy': playEnergy(state,context.hero,a??1,context.redPhase);break;
+      case 'play-energy': {
+        const played=playEnergy(state,context.hero,a??1,context.redPhase);
+        if (!context.redPhase) recordCardEffect(state,source,'energyPlayedOutsideRed',played);
+        break;
+      }
       case 'add-energy': {
         const amount=a??1, before=actor.floating;
         const energy=actor.energy.find(item=>context.energyKey===undefined?
@@ -1111,14 +1115,15 @@ export function createEffects(api) {
         break;
       }
       case 'remove-energy': {
-        const [source] = actor.energy.splice(a,1);
-        if (source) {
-          (actor.energyLoss??=[]).push(source);
+        const [removed]=actor.energy.splice(a,1);
+        if (removed) {
+          (actor.energyLoss??=[]).push(removed);
           measure('Lose Energy',1);
-          const art=[energyArt(source.id,source.upgraded)];
-          combatMotion(state,'move',`energy:${context.hero}:${source.key}`,'loss:'+context.hero,art);
-          recordCardEffect(state,energyCardSource(source,context.hero),'lost');
-          visual(state, `${heroes[hero.id].name} lost ${source.name}`, art);
+          recordCardEffect(state,source,'cardsLost');
+          const art=[energyArt(removed.id,removed.upgraded)];
+          combatMotion(state,'move',`energy:${context.hero}:${removed.key}`,'loss:'+context.hero,art);
+          recordCardEffect(state,energyCardSource(removed,context.hero),'lost');
+          visual(state, `${heroes[hero.id].name} lost ${removed.name}`, art);
           if (!actor.energy.length) api.finishDefeatIfNeeded(state);
         }
         break;

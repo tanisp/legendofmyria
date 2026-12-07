@@ -1066,7 +1066,7 @@ test('card usage includes RED draws while action counts exclude RED and Cleanup'
     assert.match(usage,/<dt>Drawn<\/dt><dd>[1-9]/);
     assert.equal(current().actionTotals.Draw,undefined);
     assert.doesNotMatch(usage.split('stats-gallery-card-usage')[1]??'',/<dd>0<\/dd>/);
-    assert.equal([...markup.matchAll(/<h3>Control<\/h3>/g)].length,1);
+    assert.equal([...markup.matchAll(/<h3>Control<\/h3>/g)].length,2);
   }
   delete summary.detail.fights[0].abilityUsageTracking;
   delete summary.detail.fights[0].energyOutsideRed;
@@ -1074,6 +1074,35 @@ test('card usage includes RED draws while action counts exclude RED and Cleanup'
   assert.match(runDetail(summary,options),/<dt><i [^>]*><\/i>Energy refreshed or played<\/dt><dd>—<\/dd>/);
 });
 
+
+test('Card Types shows drawn, combat effects and efficiency based on Energy spent on that type',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0},{id:'shifter',mentor:'pathfinder',rank:1}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const fight=run.stats.detail.fights[0];
+  assert.equal(fight.basicEnergyUses.filter(row=>row.seat===0).reduce((sum,row)=>sum+(row.drawn??0),0),2);
+  assert.equal(fight.actionTotals['Play Energy'],undefined);
+  fight.cards=[
+    {id:'strike',seat:0,drawn:3,drawnOutsideRed:1,played:2,energy:4,damage:9,hpSaved:3,healed:2,
+      cardsDrawn:10,cardsDrawnOutsideRed:2,energyRefreshed:9,energyRefreshedOutsideRed:1,
+      enemiesPushed:1,energyPlayedOutsideRed:2,cardsLost:1,tokensCreated:{keen:2,mark:1,tough:1,ward:2,move:2,power:3}},
+    {id:'strike',seat:1,drawn:2,played:1,energy:2,damage:3},
+    {id:'defend',seat:0,drawn:1,played:1,damage:1,tokensCreated:{block:1}}
+  ];
+  const recap=summarizeRun(run,'offline','victory');
+  const options={button:String,escape:String,preview:art=>art.name};
+  assert.equal(validOfflineRecap(recap),true);
+  const section=seat=>runDetail(recap,options,seat).split('id="recap-card-types"')[1].split('</section>')[0];
+  const aggressive=seat=>section(seat).split('<h4>Aggressive</h4>')[1].split('</article>')[0];
+  const personal=aggressive(0);
+  for (const [label,value] of [
+    ['Drawn','3'],['Offensive tokens generated','3'],['Defensive tokens generated','3'],['Tokens generated','11'],
+    ['Damage dealt per Energy','2.25'],['Damage mitigated per Energy','1.25'],['Control total','9'],['Control per Energy','2.25']
+  ]) assert.ok(personal.includes(`<dt>${label}</dt><dd>${value}</dd>`),label);
+  assert.match(aggressive(null),/<dt>Drawn<\/dt><dd>5<\/dd>/);
+  assert.match(aggressive(null),/<dt>Damage dealt per Energy<\/dt><dd>2<\/dd>/);
+  const tactical=section(0).split('<h4>Tactical</h4>')[1].split('</article>')[0];
+  assert.doesNotMatch(tactical,/per Energy|<dd>0<\/dd>/);
+});
 
 test('Ability Cards distinguish effects that draw and discard cards from RED and automatic plays',()=>{
   let run=dispatch(createRun([{id:'tidecaller',mentor:'adept',rank:1}],25),
@@ -1429,7 +1458,8 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   assert.doesNotMatch(summary,/Cards lost in RED/i);
   assert.doesNotMatch(summary,/excluding RED|Move spent/);
   const combat=personal.split('id="recap-combat-0"')[1].split('id="recap-cards"')[0];
-  assert.doesNotMatch(combat,/<h3>Control<\/h3>/);
+  assert.match(combat,/<h3>Control<\/h3>.*<dt><i [^>]*><\/i>Enemies pushed<\/dt><dd>5<\/dd>/s);
+  assert.match(combat,/<small>HP [^<]+ → [^<]+<\/small>/);
   const abilities=view.split('id="recap-cards"')[1].split('id="recap-card-types"')[0];
   assert.deepEqual([...abilities.matchAll(/<section class="recap-ability-group"><h3>([^<]+)/g)].map(([,name])=>name),
     ['Main Deck Cards','Core Cards','Starter Cards','Curses']);

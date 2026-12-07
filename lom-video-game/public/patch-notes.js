@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v513', tags:['stats'], notes:[
+    'Card Types shows draws, offensive and defensive tokens generated, and how much damage, mitigation, and Control each type produces per Energy spent.',
+    'Each combat in Run Recap has a Control chart for the party or selected hero.'
+  ]},
   {version:'Beta v512', tags:['stats','bugfix'], notes:[
     'Ability Cards counts draws during RED. The Actions section continues to count only actions outside RED and Cleanup.'
   ]},
