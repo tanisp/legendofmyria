@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v535';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v536';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1320,14 +1320,14 @@ function setupScreen() {
     }).join('')}</div>`:''}
     ${lobby?lobbyRoster(lobby):''}
     <div class="hero-line" aria-label="Eight heroes">${Object.entries(heroes).map(([id,profile])=>
-      button(`${heroPortrait(id)}<strong>${profile.name}</strong>`,
+      button(`${heroPortrait(id,'wide')}<strong>${profile.name}</strong>`,
         'hero',{value:id,pressed:entry?.id===id,css:'hero-tile',
           disabled:confirmed||setup.some((choice,seat)=>seat!==setupSeat&&choice?.id===id),label:`Choose ${profile.name}`})
     ).join('')}</div>
     ${hero?`<div class="hero-preview">
       <div class="hero-loadout setup-frame submenu-surface" data-setup-section="${entry.id}:profile">
         <section class="hero-profile">
-          ${heroPortrait(entry.id,'wide')}
+          ${heroPortrait(entry.id)}
           <h2>${hero.name}</h2>
         </section>
         <div class="hero-settings">

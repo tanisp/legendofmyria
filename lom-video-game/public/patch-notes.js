@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v536', tags:['visual'], notes:[
+    'The hero select tiles use wide art, and the large hero preview uses the base hero image.'
+  ]},
   {version:'Beta v535', tags:['visual'], notes:[
     'The Mods shortcut in in-run Settings uses the same icon as the main menu.'
   ]},
