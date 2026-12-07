@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v543', tags:['visual','ux'], notes:[
+    'Glossary artwork is centered, with larger half-hexes and the revealed Zenith combat art.',
+    'Token spotlights show their rules in a help box.'
+  ]},
   {version:'Beta v542', tags:['visual'], notes:[
     'Small and large enemy cards display at the same height in the Glossary.'
   ]},

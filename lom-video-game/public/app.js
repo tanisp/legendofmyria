@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v542';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v543';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v538';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -17,7 +17,7 @@ import { heroArt } from './hero-art.js?v=v533';
 import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v533';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
-import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v542';
+import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v543';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v538';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
@@ -2413,6 +2413,13 @@ function mapPosition() {
   return encounterName(state.node)??'Start';
 }
 
+function zenithEncounterFace(name,css='') {
+  return `<span class="map-zenith-encounter ${css}">
+    <img class="map-zenith-portrait" src="./art/hexes/zenith-heart.jpg" alt="">
+    <strong>${escape(name)}</strong>
+  </span>`;
+}
+
 function mapHexFaces(node, visible, topOnly=false) {
   const encounter = encounters[node.encounter] ?? node;
   if (encounter.final) {
@@ -2420,10 +2427,7 @@ function mapHexFaces(node, visible, topOnly=false) {
     const bottom='./art/hexes/zenith-bottom.png';
     if (!visible) return `<img src="${top}" alt="">${topOnly?'':`<img src="${bottom}" alt="">`}`;
     const location=locations[node.location];
-    return `<span class="map-zenith-encounter">
-      <img class="map-zenith-portrait" src="./art/hexes/zenith-heart.jpg" alt="">
-      <strong>${escape(encounterLabel(encounter.name,node.depth))}</strong>
-    </span>${topOnly?'':`<img src="${location?gamePath(faceURL(location.face)):bottom}" alt="${location?escape(location.name):''}">`}`;
+    return `${zenithEncounterFace(encounterLabel(encounter.name,node.depth))}${topOnly?'':`<img src="${location?gamePath(faceURL(location.face)):bottom}" alt="${location?escape(location.name):''}">`}`;
   }
   const back = `/assets/hex-back/${encounter.region}`;
   const top=`<img src="${gamePath(visible?encounter.hex:`${back}/${encounter.boss?'boss':'combat'}`)}" alt="${visible?escape(encounterLabel(encounter.name,node.depth)):''}">`;
@@ -3726,7 +3730,7 @@ function selectRecapTab(tab) {
   tab.focus({preventScroll:true});
 }
 
-const glossaryOptions=()=>({button,escape,artButton,tokenNames:Object.keys(tokenRules)});
+const glossaryOptions=()=>({button,escape,artButton,tokenNames:Object.keys(tokenRules),zenithEncounterFace});
 
 function updateGlossaryResults() {
   const {count,markup}=glossaryResults(glossaryTab,glossaryQuery,glossaryOptions());
@@ -6205,7 +6209,8 @@ function positionCardPreview() {
   preview.style.width=fit*ratio+'px';
   const space=cardDetailSpace(preview.querySelector(':scope > .hover-card-upgrade'));
   const upgrades=preview.querySelector('.spotlight-upgrades,.spotlight-confirm');
-  const below=upgrades?upgrades.offsetHeight+10+(!mobile&&innerWidth<720?74:0):0;
+  const tokenBox=preview.hasAttribute('data-token-help')?preview.querySelector('.hover-card-below'):null;
+  const below=upgrades?upgrades.offsetHeight+10+(!mobile&&innerWidth<720?74:0):tokenBox?tokenBox.offsetHeight+10:0;
   const height=Math.min(fit,innerHeight-20-space-below);
   const top=below?Math.max(10+space,Math.min((innerHeight-height)/2,innerHeight-height-below-10)):space;
   Object.assign(preview.style,{width:height*ratio+'px',height:height+'px',top:top?top+'px':'',
@@ -6960,7 +6965,8 @@ function markSpotlightTier(path) {
 
 function showSpotlightHelp(help) {
   cardSpotlight.querySelectorAll('.hover-card-help,.spotlight-help-overflow').forEach(group=>group.remove());
-  if (mobileRewards.matches) return;
+  cardSpotlight.toggleAttribute('data-token-help',Boolean(help?.token));
+  if (mobileRewards.matches&&!help?.token) return;
   if (help) cardSpotlight.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
   cardSpotlight.style.setProperty('--hover-help-color',help?.color??'#405b78');
   cardSpotlight.toggleAttribute('data-reaver-theme',help?.color===heroColors.reaver);
@@ -7058,7 +7064,8 @@ function showCardPreview(control,path,{browsing=false}={}) {
   const aspect=enemy&&box?.height&&box.width?box.width/box.height:
     source?.naturalHeight?source.naturalWidth/source.naturalHeight:0;
   const motion=!settings.reduceAnimations&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const subject=enemy??(control.matches('.hero-mat,.board-location > button')?control:source);
+  const zenith=control.querySelector('.glossary-zenith-face');
+  const subject=enemy??(zenith||control.matches('.hero-mat,.board-location > button')?control:source);
   const angle=Number.parseFloat(source?getComputedStyle(source).rotate:0)||0;
   const home={box,angle};
   const slot=source?.closest('[data-motion-slot]')?.dataset.motionSlot;
@@ -7076,7 +7083,8 @@ function showCardPreview(control,path,{browsing=false}={}) {
   preview.toggleAttribute('data-spotlight-motion',motion);
   preview.removeAttribute('data-spotlight-closing');
   delete preview.dataset.inspectionReady;
-  preview.querySelectorAll('.tray-preview-overlay, :scope > small').forEach(overlay=>overlay.remove());
+  preview.querySelectorAll('.tray-preview-overlay, :scope > small,.glossary-zenith-face').forEach(overlay=>overlay.remove());
+  if (zenith) preview.append(zenith.cloneNode(true));
   preview.querySelector('.spotlight-upgrades,.spotlight-confirm')?.remove();
   preview.classList.remove('enemy-preview','hero-tray-preview','enemy-large','tray-has-intentions');
   if (enemy) appendTrayOverlays(preview,enemy);
@@ -7108,7 +7116,10 @@ function showCardPreview(control,path,{browsing=false}={}) {
   image.src=enemy?source.src:gamePath(path);
   image.classList.toggle('enemy-tray-art',Boolean(enemy));
   image.toggleAttribute('data-tray-exhausted',Boolean(source?.hasAttribute('data-tray-exhausted')));
-  const help=helpForCard(control,control.querySelector('.enemy-card-art')?.getAttribute('src')??path,enemy);
+  const token=path.match(/\/assets\/token\/([a-z]+)(?:[?#]|$)/)?.[1];
+  const help=token&&Object.hasOwn(tokenRules,token)?{
+    token:true,below:[{title:token[0].toUpperCase()+token.slice(1),rule:tokenRules[token],art:[]}]
+  }:helpForCard(control,control.querySelector('.enemy-card-art')?.getAttribute('src')??path,enemy);
   showSpotlightHelp(help);
   const tiers=confirm?[]:spotlightUpgradeSeries(path);
   if (tiers.length) {
@@ -7171,6 +7182,10 @@ function spotlightPose(box,angle) {
 }
 
 function positionSpotlightHelp() {
+  if (cardSpotlight.hasAttribute('data-token-help')) {
+    for (const arrow of cardSpotlight.querySelectorAll('.spotlight-arrow')) arrow.style.removeProperty('--spotlight-gap');
+    return;
+  }
   if (mobileRewards.matches) return showSpotlightHelp(null);
   const preview=cardSpotlight;
   const overflow=preview.querySelector('.spotlight-help-overflow');

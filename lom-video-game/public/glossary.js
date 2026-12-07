@@ -22,7 +22,10 @@ function groupsForRegion(id,region,showEnemies) {
     return group(region.name,kinds.map(kind=>({...enemyCardArt(kind),terms:kind,wide:enemies[kind].large})));
   }
   return [
-    group('Combats',combats.map(([id,encounter])=>art(encounter.name,encounter.hex,`${id} ${region.name}`))),
+    group('Combats',combats.map(([id,encounter])=>({
+      ...art(encounter.name,encounter.final?'/art/hexes/zenith-top.png':encounter.hex,`${id} ${region.name}`),
+      zenith:encounter.final
+    }))),
     group('Locations',region.locations.map(id=>art(locations[id].name,faceURL(locations[id].face),`${id} ${region.name}`)))
   ].map(section=>({...section,name:`${region.name} · ${section.name}`}));
 }
@@ -63,7 +66,7 @@ function catalog(tokenNames) {
 let groups;
 const normalize=value=>value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[’']/g,'');
 
-export function glossaryResults(tab,query,{escape,artButton,tokenNames}) {
+export function glossaryResults(tab,query,{escape,artButton,tokenNames,zenithEncounterFace}) {
   groups??=catalog(tokenNames);
   const words=normalize(query).trim().split(/\s+/).filter(Boolean);
   const categories=tab==='all'?Object.keys(groups):[tab];
@@ -81,9 +84,10 @@ export function glossaryResults(tab,query,{escape,artButton,tokenNames}) {
       ${tab==='all'?`<h2>${glossaryTabs[category]}</h2>`:''}
       ${sections.map(({name,assets})=>`<section class="glossary-group">
         <h${tab==='all'?3:2}>${escape(name)}</h${tab==='all'?3:2}>
-        <ul class="glossary-gallery${category==='enemies'?' glossary-enemy-gallery':''}">${assets.map(item=>
+        <ul class="glossary-gallery${category==='enemies'?' glossary-enemy-gallery':category==='encounters'?' glossary-hex-gallery':''}">${assets.map(item=>
           `<li${item.wide?' class="glossary-enemy-wide"':''}>
-          ${artButton(item,'card-face',{css:'glossary-art',lazy:true})}
+          ${artButton(item,'card-face',{css:'glossary-art',lazy:true,
+            overlay:item.zenith?zenithEncounterFace?.(item.name,'glossary-zenith-face'):undefined})}
           <span>${escape(item.name)}</span>
         </li>`).join('')}</ul>
       </section>`).join('')}
