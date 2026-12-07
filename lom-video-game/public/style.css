@@ -1527,6 +1527,14 @@ body:has(.combat-viewport) { overflow:hidden; }
 }
 .keybind-actions { display:flex; align-items:center; gap:.3rem; }
 .keybind-actions .btn { min-width:3.5rem; }
+@media (max-width:520px) {
+  .setting { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.2rem .5rem; }
+  .setting > span:first-child { display:contents; }
+  .setting > span:first-child > br { display:none; }
+  .setting [id^="setting-description-"] { grid-area:2 / 1 / auto / -1; }
+  .setting > :last-child { grid-area:1 / 2; }
+  .keybind-actions .btn { min-width:2.3rem; padding-inline:.35rem; }
+}
 .hand-actions kbd, .keybind-actions kbd {
   border:1px solid currentColor; border-radius:4px; padding:.05rem .27rem; font:inherit; font-size:.78em;
 }

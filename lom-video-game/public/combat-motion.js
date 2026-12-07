@@ -1062,7 +1062,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {opacity:1,offset:.20},{transform:`${position} scaleX(1)`,opacity:1,offset:.66},
         {transform:`${position} scaleX(1)`,opacity:0}],{duration,delay,easing:'ease-out'},remove);
     } else {
-      projectile.style.setProperty('--sword-scale',impactMultiplier(attackValue,.05)*intensity);
+      projectile.style.setProperty('--sword-scale',impactMultiplier(attackValue,.05*intensity));
       const arc=[source[0]+dx*.52,source[1]+dy*.52-(miss?0:Math.min(44,Math.hypot(dx,dy)*.14))];
       animateBoard(projectile,[frame(source,`rotate(${angle-105}deg) scale(.66)`,0,0),
         frame(source,`rotate(${angle-35}deg)`,1,.12),

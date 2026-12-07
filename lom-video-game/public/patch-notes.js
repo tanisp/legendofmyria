@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v550', tags:['ux'], notes:[
+    'Shortened Settings, Preview, and Keybind descriptions.',
+    'Enhance Immersion triples how much swords grow with attack value and keeps their base size.'
+  ]},
   {version:'Beta v549', tags:['feature','visual'], notes:[
     'Enable Enhance Immersion for larger swords and combat finales, board shake on 5-damage attacks, and screen shake on 10-damage attacks and enemy flips.'
   ]},

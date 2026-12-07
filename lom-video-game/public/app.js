@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v482';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v549';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v550';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v549';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v550';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v538';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -4320,44 +4320,44 @@ function dialog(openPatchUpdates) {
     const checkbox=(name,label,description,hover=false)=>`<label class="setting${hover?' hover-setting':''}">
       ${settingCopy(name,label,description)}<input type="checkbox" ${settingAttributes(name)} ${settings[name]?'checked':''}></label>`;
     const keybinds=[
-      ['proceedKey','Proceed','Confirms the current step or ends your turn.'],
-      ['pingKey','Ping','Marks the card or board piece you point at for the party.'],
+      ['proceedKey','Proceed','Confirms or ends your turn.'],
+      ['pingKey','Ping','Marks a card or board piece.'],
       ...(canDevelop()?[['undoKey','Undo','Reverts the last action.']]:[]),
-      ['zoomKey','Zoom','Cycles through the available zoom levels on the current board.'],
-      ['cycleHeroKey','Cycle Heroes','Switches to the next hero’s view.'],
-      ['handFocusKey','Hide Spent','Makes room for upright cards when the play area is crowded.'],
-      ['mapKey','Open Map','Opens or closes the minimap.'],
-      ['referenceKey','Player Reference','Opens or closes the rules reference.'],
-      ['openSettingsKey','Settings','Opens or closes this menu.'],
-      ['logKey','Adventure Log','Opens or closes the log of recent actions.'],
-      ['decksKey','Decks','Opens or closes the party’s decks.'],
-      ['playCardKey','Play Focused Card','Plays the focused card in your hand.'],
-      ['activateCardKey','Activate Focused Card','Activates a focused, ready Energy or In-Play card.'],
-      ['activateEnergyKey','Activate All Energy','Activates ready Energy with no activation effect.'],
-      ['focusPlayKey','Focus Play','Gives your hand and ready In-Play effects priority when space is tight.'],
-      ['maxHandKey','Max Card View','Shows full-size cards in one horizontally scrollable row.']
+      ['zoomKey','Zoom','Cycles through board zoom levels.'],
+      ['cycleHeroKey','Cycle Heroes','Shows the next hero’s view.'],
+      ['handFocusKey','Hide Spent','Hides spent cards to make room.'],
+      ['mapKey','Open Map','Toggles the minimap.'],
+      ['referenceKey','Player Reference','Toggles the rules reference.'],
+      ['openSettingsKey','Settings','Toggles this menu.'],
+      ['logKey','Adventure Log','Toggles the adventure log.'],
+      ['decksKey','Decks','Toggles the party decks.'],
+      ['playCardKey','Play Focused Card','Plays the focused hand card.'],
+      ['activateCardKey','Activate Focused Card','Activates the focused ready card.'],
+      ['activateEnergyKey','Activate All Energy','Activates Energy with no effect.'],
+      ['focusPlayKey','Focus Play','Hand and ready In-Play first.'],
+      ['maxHandKey','Max Card View','One row of full-size cards.']
     ];
     body = `<label class="setting">${settingCopy('scale','Text size','Scales the game’s interface text.')}
         <select ${settingAttributes('scale')}><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
-      ${checkbox('fastMode','Fast Mode','Makes gameplay animations and transitions run faster.')}
-      ${checkbox('energyBeforeInPlay','Energy before In-Play','Puts Energy in the middle and In-Play cards on the right.')}
-      ${checkbox('combatPilesRight','Pile buttons beside End Turn','Moves combat pile buttons beside End Turn.')}
-      ${checkbox('autoActivateEnergy','Auto-Activate Energy',"Activates all Energy cards without an activation effect at start of turn, after the RED draw.")}
-      ${checkbox('reduceAnimations','Reduce Animations','Uses a still title background and skips most gameplay animations and screen transitions.')}
-      ${checkbox('enhanceImmersion','Enhance Immersion','Triples the intensity of swords, big hits, and combat finales. Attacks shake the board at 5 damage and the screen at 10. Enemy flips shake both.')}
+      ${checkbox('fastMode','Fast Mode','Faster animations and transitions.')}
+      ${checkbox('energyBeforeInPlay','Energy before In-Play','Moves Energy to the left of In-Play.')}
+      ${checkbox('combatPilesRight','Pile buttons beside End Turn','Piles move beside End Turn.')}
+      ${checkbox('autoActivateEnergy','Auto-Activate Energy','Energy with no effect at turn start.')}
+      ${checkbox('reduceAnimations','Reduce Animations','Still title art, less motion.')}
+      ${checkbox('enhanceImmersion','Enhance Immersion','More big')}
       <section class="settings-previews" aria-labelledby="preview-settings-heading">
         <h3 id="preview-settings-heading">Previews</h3>
-        <label class="setting hover-setting">${settingCopy('hoverGrowth','Hover Growth','Sets how large cards grow when hovered.')}
+        <label class="setting hover-setting">${settingCopy('hoverGrowth','Hover Growth','Sets card size on hover.')}
           <span class="setting-range">
             <input type="range" ${settingAttributes('hoverGrowth')} min="${hoverGrowthMin}" max="${hoverGrowthMax}" step="${hoverGrowthStep}" value="${settings.hoverGrowth}">
             <output>${settings.hoverGrowth}%</output>
           </span>
         </label>
-        ${checkbox('previewHelp','Preview help boxes','Shows rules and keyword explanations in hover previews.')}
-        ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons. Turn off to open them on click.',true)}
-        ${checkbox('cardEffectPreviews','Hover Card Effect Previews','Shows a card’s expected effects when you hover over it.',true)}
-        ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces at their normal size on hover.',true)}
-        ${checkbox('instantHoverSpent','Instant Hover Growth for Spent Cards',`Removes the ${spentHoverDelay/1000}-second hover delay for spent cards.`,true)}
+        ${checkbox('previewHelp','Preview help boxes','Rules and keywords on hover.')}
+        ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons.',true)}
+        ${checkbox('cardEffectPreviews','Hover Card Effect Previews','Previews card effects on hover.',true)}
+        ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces full size on hover.',true)}
+        ${checkbox('instantHoverSpent','Instant Hover Growth for Spent Cards','Enlarges spent cards immediately on hover.',true)}
       </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
