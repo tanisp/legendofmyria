@@ -657,7 +657,7 @@ export function stopCombatMotion() {
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onBoardTokens,
-  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160}={}) {
+  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false}={}) {
   ensureCombatLayer();
   const now=performance.now();
   const timelineStart=document.timeline.currentTime;
@@ -666,7 +666,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   let enemyFocus;
   let serialEnemy=!rewardDeal&&enemySequenceUntil>now;
   let containedEnemySequence=serialEnemy;
-  let containedTurnSequence=!rewardDeal&&turnSequenceUntil>now;
+  let containedTurnSequence=turnSequence||!rewardDeal&&turnSequenceUntil>now;
   const center = [innerWidth*.5,innerHeight*.45];
   const pileHighlights=new Map();
   const boardShakes=new Map();
@@ -1878,7 +1878,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const source=redAt&&base.resourceCard?{...base,resourceCard:{...base.resourceCard,angle:0}}:base;
       energyBatch??={start:Math.max(delay,endsAt),count:0,end:0};
       const at=energyBatch.start+energyBatch.count++*95;
-      const showOnActivation=autoEnergySlots.delete(from)||heldStrips&&!redAt;
+      const auto=autoEnergySlots.delete(from);
+      if (auto&&source.resourceCard) onAutoEnergy?.(from,at);
+      const showOnActivation=auto||heldStrips&&!redAt;
       const shownAt=showOnActivation?at:Math.min(at,Math.max(redAt,dealtAt.get(from)??0));
       const {updateAt,endAt}=energyGain(from,source,tracker,destination,token,at,shownAt);
       onBoardTokens?.({anchor:to,before:token.before,after:token.after},updateAt);

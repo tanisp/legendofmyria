@@ -697,7 +697,7 @@ test('patch notes keep each entry in its numbered milestone', () => {
     assert.equal(patches[0].version,`Beta v${end}`);
     assert.equal(patches.at(-1).version,`Beta v${end-49}`);
     assert.equal(range,`Beta v${end-49}–v${end}`);
-    assert.ok(highlights.length>0);
+    assert.ok(highlights.length>=6 && highlights.every(([title,note])=>title&&note));
   }
   const recent=groupPatchNotes([{version:'Beta v502'},...patchNotes.filter(patch=>Number(patch.version.slice(6))<=501)])[0];
   assert.equal(recent.range,'Beta v501–v502');

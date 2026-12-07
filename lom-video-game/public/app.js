@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v482';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v500';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v502';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v501';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v502';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v491';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v501';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v502';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -250,6 +250,7 @@ let popupEvent = null;
 const visualQueue = [];
 let visualTimer;
 let pendingCombatMotion=null;
+let autoEnergyPresentation=null;
 let pendingCombatAnnouncement=null;
 let combatPresentationTimer;
 let pendingRewardDeal=false;
@@ -420,7 +421,8 @@ function refreshCombatPile(pile) {
 }
 
 function shownEnergy(index,actor) {
-  const value=presentedTokenCounts(`energy-meter:${index}`,{floating:actor.floating,available:supply(actor)});
+  const beforeAuto=autoEnergyPresentation?.meters.get(`energy-meter:${index}`);
+  const value=presentedTokenCounts(`energy-meter:${index}`,beforeAuto??{floating:actor.floating,available:supply(actor)});
   return actor.infiniteEnergy?{...value,available:'∞'}:value;
 }
 const energyMeterLabel=(floating,available)=>`${floating} floating Energy out of ${available==='∞'?'unlimited':available} available`;
@@ -511,6 +513,8 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
 }
 
 function stopRunCombatMotion() {
+  clearTimeout(autoEnergyPresentation?.timer);
+  autoEnergyPresentation=null;
   combatLayoutHold?.animation.cancel();
   combatLayoutHold?.layer.remove();
   combatLayoutHold=null;
@@ -1833,8 +1837,9 @@ function visibleEvents() {
 }
 
 const featuredEvents = new Set(['transform','relic','outcome']);
-const turnPresentationPending=()=>Boolean(turnPlaybackRemaining()||pendingCombatMotion?.events.some(event=>event.mode==='turn-banner'));
-const combatPresentationPending=()=>Boolean(pendingCombatMotion||combatPlaybackRemaining());
+const turnPresentationPending=()=>Boolean(turnPlaybackRemaining()||autoEnergyPresentation||pendingCombatMotion?.autoEnergy||
+  pendingCombatMotion?.events.some(event=>event.mode==='turn-banner'||event.mode==='auto-energy'));
+const combatPresentationPending=()=>Boolean(autoEnergyPresentation||pendingCombatMotion||combatPlaybackRemaining());
 function announceRunLog(message) {
   const latest=state.visualEvents?.at(-1);
   if (latest?.kind==='exhausted-hit'&&message===latest.label+'.'&&combatPresentationPending()) {
@@ -1846,7 +1851,7 @@ function announceRunLog(message) {
 }
 function scheduleCombatPresentation() {
   clearTimeout(combatPresentationTimer);
-  if (screen!=='run'||state?.phase!=='combat') return;
+  if (screen!=='run'||state?.phase!=='combat'||autoEnergyPresentation) return;
   const wait=combatPlaybackRemaining();
   if (wait>0&&(turnPresentationPending()||state.combat.prompt||localEndChoice||pendingCombatAnnouncement||
     Number.isInteger(state.combat.waitingFor)||online.room?.resolvingEffect)) {
@@ -1943,7 +1948,9 @@ function presentEvents(previous, reset=false) {
       }
       const previousPiles=new Map(sameBoard?before.heroes.flatMap((hero,seat)=>
         ['draw','discard','energyDeck'].map(zone=>[zone+':'+seat,hero[zone]])):[]);
-      pendingCombatMotion={events:unseen,before:anchors,previousTurn,previousPiles};
+      if (autoEnergyPresentation&&sameBoard&&after?.round===autoEnergyPresentation.round) {
+        autoEnergyPresentation.events.push(...unseen);
+      } else pendingCombatMotion={events:unseen,before:anchors,previousTurn,previousPiles};
     }
   }
   if (pendingBattleResult) return;
@@ -3119,7 +3126,8 @@ function battlefield() {
     desktopResourceActions.matches&&(card.condition||card.triggerReady);
   const focusedPlay=focusPlay?inPlay.filter(primaryPlay):inPlay;
   if (focusPlay) inPlay.sort((a,b)=>Number(Boolean(primaryPlay(b)))-Number(Boolean(primaryPlay(a))));
-  const energy = resourceOrder(actor.energy,source=>!source.ready,energyPriority);
+  const pendingEnergy=autoEnergyPresentation?.readyKeys.get(handIndex);
+  const energy = resourceOrder(actor.energy,source=>!(source.ready||pendingEnergy?.has(source.key)),energyPriority);
   const handSize=combatStripSize(handCards.length);
   const energySize=resourceStripSize(energy,hideSpent);
   const playSize=resourceStripSize(focusedPlay.length?focusedPlay:inPlay,hideSpent);
@@ -3877,14 +3885,14 @@ function dialog(openPatchUpdates) {
   } else if (panel === 'patch-notes') {
     title = 'Patch Notes';
     panelClass = 'large-dialog patch-notes-panel';
-    body = groupPatchNotes().map(({end,range,name,highlights,patches})=>`<details class="patch-update" data-patch-update="${end}"
-      ${(openPatchUpdates?.has(end)??patches.length===1)?'open':''}>
+    body = groupPatchNotes().map(({end,range,name,icon,highlights,patches})=>`<details class="patch-update" data-patch-update="${end}"
+      ${(openPatchUpdates?.has(end)??patches.length<=3)?'open':''}>
       <summary>
         <span class="patch-update-heading">
-          <span class="patch-update-title">${escape(name)}</span>
+          <span class="patch-update-title">${toolbarIcon(icon)}${escape(name)}</span>
           <span class="patch-update-range">${escape(range)}</span>
         </span>
-        ${highlights.length?`<span class="patch-update-highlights">${highlights.map(note=>`<span>${escape(note)}</span>`).join('')}</span>`:''}
+        ${highlights.length?`<span class="patch-update-highlights">${highlights.map(([title,note])=>`<span><strong>${escape(title)}.</strong> ${escape(note)}</span>`).join('')}</span>`:''}
       </summary>
       <div class="patch-update-entries">
         ${patches.map(({version,tags,notes})=>`<section class="patch-entry">
@@ -4366,7 +4374,24 @@ function render(options = {}) {
     redStripAnimation?.cancel();
     redStripAnimation=null;
   }
+  if (autoEnergyPresentation&&(!motion||screen!=='run'||state.phase!=='combat'||
+      state.node.id!==autoEnergyPresentation.node||state.combat.round!==autoEnergyPresentation.round)) {
+    clearTimeout(autoEnergyPresentation.timer);
+    autoEnergyPresentation=null;
+  }
   const pendingEvents=pendingCombatMotion?.events??[];
+  const autoStart=animateResources?pendingEvents.findIndex(event=>event.mode==='auto-energy'):-1;
+  let stagedAutoEnergy;
+  if (autoStart>0&&!autoEnergyPresentation) {
+    const events=pendingEvents.slice(autoStart);
+    const readyKeys=new Map(events.filter(event=>event.mode==='auto-energy').map(({art:[cue]})=>[cue.seat,new Set(cue.keys)]));
+    const meters=new Map();
+    for (const {mode,to,art} of events) {
+      if (mode==='energy-gain'&&!meters.has(to)) meters.set(to,art[0].before);
+    }
+    // Lay out the ready cards for RED. Measure the spent layout only once activation begins.
+    stagedAutoEnergy=autoEnergyPresentation={events,readyKeys,meters,node:state.node.id,round:state.combat.round};
+  }
   const stackingAbility=pendingEvents.some(event=>event.mode==='ability-stack');
   const turningOver=pendingEvents.some(event=>event.mode==='turn-banner');
   const handPrefix=`hand:${displayedHero()}:`;
@@ -4390,6 +4415,7 @@ function render(options = {}) {
     [spentLayoutKey(node),node.getBoundingClientRect()])):null;
   const oldHandWidth=oldLayout&&root.querySelector('[data-combat-scroll="hand"]')?.getBoundingClientRect().width;
   let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, playedArrival=Infinity, handArrival=0, handDraw=Infinity;
+  let lastAutoActivation=0;
   const previousPoses=new Map();
   if (animateResources) for (const card of root.querySelectorAll('[data-resource-card]')) {
     const image = card.querySelector('img');
@@ -4560,15 +4586,17 @@ function render(options = {}) {
   const battleDelay=entryIntro?.duration??introDelay;
   const revealAt=phaseIntro?.resuming?entryIntro?.revealAt??0:0;
   if (pendingCombatMotion) {
-    const {events,before,previousPiles}=pendingCombatMotion;
+    const {events,before,previousPiles,autoEnergy}=pendingCombatMotion;
+    const beats=stagedAutoEnergy?events.slice(0,autoStart):events;
     pendingCombatMotion=null;
     if (previousHover?.boardAnchor) restoreCardHover(previousHover);
     const playbackDelay=phaseIntro?.resuming?Math.max(battleDelay,revealAt+(menuNavigation?720:0)):
       pendingBattleIntro?battleDelay+520:0;
-    transitionDelay=playCombatMotion(events,before,captureCombatAnchors(events),gamePath,playbackDelay,paintCombatTurn,
+    transitionDelay=playCombatMotion(beats,before,captureCombatAnchors(beats),gamePath,playbackDelay,paintCombatTurn,
       delay=>{redDelay=delay;},
-      undefined,stageBoardTokens,
-      {heldStrips:heldStrips??redStripHold??layoutLayer??combatLayoutHold?.layer,
+      (slot,at)=>{ if (slot.startsWith(`energy:${displayedHero()}:`)) lastAutoActivation=Math.max(lastAutoActivation,at); },
+      stageBoardTokens,
+      {turnSequence:autoEnergy||autoStart===0,heldStrips:heldStrips??redStripHold??layoutLayer??combatLayoutHold?.layer,
         onResourceSlide:(at,duration)=>{
           if (at>=resourceSlide) return;
           resourceSlide=at;
@@ -4583,6 +4611,13 @@ function render(options = {}) {
         onIntentionArrival:refreshThreatBadges,onTrapTrigger:refreshTrapMarkers,flipPiece,
         onTransientHandDone:()=>{ if (root.querySelector('[data-transient-hand]')) render(); },
         bossEncounter:encounters[state.node.encounter].boss,hoverGrowth:settings.hoverGrowth});
+    if (stagedAutoEnergy) stagedAutoEnergy.timer=setTimeout(()=>{
+      if (autoEnergyPresentation!==stagedAutoEnergy) return;
+      const {events}=stagedAutoEnergy;
+      autoEnergyPresentation=null;
+      pendingCombatMotion={events,before:captureCombatAnchors(events),autoEnergy:true};
+      render();
+    },combatPlaybackRemaining()+motionTime(140));
   } else {
     syncIntentionPresentation();
     syncSummonPresentation();
@@ -4629,12 +4664,12 @@ function render(options = {}) {
   }
   if (redStripHold) root.querySelector('.combat-cards-frame')?.classList.add('combat-strip-hidden');
   const revealHand=Number.isFinite(handDraw)?handDraw:handArrival;
-  const revealResources=Number.isFinite(resourceSlide)?resourceSlide:0;
+  const revealResources=Math.max(lastAutoActivation,Number.isFinite(resourceSlide)?resourceSlide:0);
   const releaseForDrawOrSlide=stackingAbility&&revealHand&&revealResources?
     Math.min(revealResources,revealHand):Math.max(revealResources,revealHand,handArrival);
   const releaseLayoutAt=Number.isFinite(playedArrival)?Math.min(releaseForDrawOrSlide||Infinity,playedArrival):releaseForDrawOrSlide;
   if (layoutLayer&&releaseLayoutAt) {
-    const duration=releaseLayoutAt===resourceSlide?resourceSlideDuration:Number.isFinite(handDraw)?220:260;
+    const duration=releaseLayoutAt===revealResources&&resourceSlideDuration?resourceSlideDuration:Number.isFinite(handDraw)?220:260;
     const hold={layer:layoutLayer,animation:null,oldLayout,handWidth:oldHandWidth,duration,releaseAt:performance.now()+motionTime(releaseLayoutAt)};
     combatLayoutHold=hold;
     document.body.append(layoutLayer);
