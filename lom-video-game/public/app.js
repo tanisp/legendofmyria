@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v538';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v539';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v538';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -17,6 +17,7 @@ import { heroArt } from './hero-art.js?v=v533';
 import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v533';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
+import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v539';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v538';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
@@ -405,6 +406,8 @@ function updateStatsSort(sortKind,sort,ascending) {
   else statsOrder={sortKind,sort,ascending};
 }
 let statsFilter={sample:'all'};
+let glossaryTab='all';
+let glossaryQuery='';
 let setupSeat = 0;
 let deckHero = 0;
 let sharedDeck = 'main';
@@ -1054,6 +1057,7 @@ function menu() {
           ${hasOnlineRun?'':continueOnline}
           ${join}
           ${button('Stats &amp; History','stats-history',{css:'menu-action'})}
+          ${button('Glossary','glossary',{css:'menu-action'})}
           <div class="menu-tools">
             ${button(toolbarIcon('settings'),'settings',{css:'menu-icon',label:'Settings',nativeTitle:'Settings'})}
             ${button(toolbarIcon('reference'),'rulebook',{css:'menu-icon',label:'Rulebook',nativeTitle:'Rulebook'})}
@@ -3722,8 +3726,34 @@ function selectRecapTab(tab) {
   tab.focus({preventScroll:true});
 }
 
+const glossaryOptions=()=>({button,escape,artButton,tokenNames:Object.keys(tokenRules)});
+
+function updateGlossaryResults() {
+  const {count,markup}=glossaryResults(glossaryTab,glossaryQuery,glossaryOptions());
+  const results=root.querySelector('#glossary-results');
+  results.innerHTML=markup;
+  results.setAttribute('aria-labelledby','glossary-tab-'+glossaryTab);
+  root.querySelector('[data-glossary-count]').textContent=`${count} ${count===1?'asset':'assets'}`;
+}
+
+function selectGlossaryTab(tab) {
+  if (!Object.hasOwn(glossaryTabs,tab)) return;
+  glossaryTab=tab;
+  for (const candidate of root.querySelectorAll('.glossary-tabs [role="tab"]')) {
+    const active=candidate.dataset.val===tab;
+    candidate.setAttribute('aria-selected',String(active));
+    candidate.tabIndex=active?0:-1;
+    if (active) {
+      candidate.focus({preventScroll:true});
+      candidate.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  }
+  updateGlossaryResults();
+  rememberView();
+}
+
 root.addEventListener('keydown',event=>{
-  const tab=event.target.closest('[data-recap-tab-group] [role="tab"], .stats-tabs [role="tab"]');
+  const tab=event.target.closest('[data-recap-tab-group] [role="tab"], .stats-tabs [role="tab"], .glossary-tabs [role="tab"]');
   if (!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
   const tabs=[...tab.parentElement.querySelectorAll('[role="tab"]')];
   const current=tabs.indexOf(tab);
@@ -3731,6 +3761,7 @@ root.addEventListener('keydown',event=>{
     (current+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
   event.preventDefault();
   if (tab.dataset.act==='stats-tab') selectStatsTab(tabs[next].dataset.val);
+  else if (tab.dataset.act==='glossary-tab') selectGlossaryTab(tabs[next].dataset.val);
   else selectRecapTab(tabs[next]);
 });
 
@@ -4815,8 +4846,8 @@ function render(options = {}) {
   syncMenuBackdrop();
   const statsRuns=screen==='stats'?historyRuns():null;
   const selectedRecap=statsRuns?.find(run=>run.mode+':'+run.id===selectedRun);
-  const showTop=screen!=='menu'&&screen!=='stats'&&!(screen==='run'&&terminalRun(state));
-  const body = screen === 'menu' ? menu() : screen==='stats'?statsScreen(statsRuns,selectedRecap):screen==='replay'?
+  const showTop=!['menu','stats','glossary'].includes(screen)&&!(screen==='run'&&terminalRun(state));
+  const body = screen === 'menu' ? menu() : screen==='glossary'?glossaryView(glossaryTab,glossaryQuery,glossaryOptions()):screen==='stats'?statsScreen(statsRuns,selectedRecap):screen==='replay'?
     replayView(runReplay.run,runReplay.replay,replayStep,{button,escape,portrait:heroPortrait,preview:(art,css)=>artButton(art,'card-face',{css,lazy:true})}):
     screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
     : state.phase === 'rewards' ? rewardScreen() : state.phase === 'map' ? routeScreen() : state.phase === 'formation' ? formationScreen()
@@ -5225,7 +5256,7 @@ function advanceCompletedRewards() {
 function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
-      screen:screen==='replay'?'stats':screen,sandbox:screen==='run'&&state.sandbox===true,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
+      screen:screen==='replay'?'stats':screen,glossaryTab,glossaryQuery,sandbox:screen==='run'&&state.sandbox===true,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
       syncSetupDifficulty,deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,sequentialBuildFilter:true,excludeAbandonedByDefault:true,statsOrder,statsUsageOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
@@ -5241,6 +5272,12 @@ function restoreView() {
   logDockPinned=view.logDockPinned===true;
   logDockOpen=view.logDockOpen===true;
   logDockScroll=Number.isFinite(view.logDockScroll)?view.logDockScroll:0;
+  if (view.screen==='glossary') {
+    screen='glossary';
+    glossaryTab=Object.hasOwn(glossaryTabs,view.glossaryTab)?view.glossaryTab:'all';
+    glossaryQuery=typeof view.glossaryQuery==='string'?view.glossaryQuery:'';
+    return;
+  }
   if (view.screen==='stats'||view.panel==='run-history') {
     screen='stats';
     historyTab=Object.hasOwn(statsTabs,view.historyTab)?view.historyTab:view.selectedRun?'history':'stats';
@@ -6948,7 +6985,7 @@ function showSpotlightTier(button) {
 }
 
 const spotlightZones='.hand,.resource-cards,.party-preview-cards,.deck-grid,.run-deck-cards,'+
-  '.setup-upgrade-cards,.choice-cards,.reward-draft-mat,.tabletop-mat,.reward-add-cards,.log-section-preview';
+  '.setup-upgrade-cards,.choice-cards,.reward-draft-mat,.tabletop-mat,.reward-add-cards,.log-section-preview,.glossary-gallery';
 const spotlightFaces='.art-button[data-act="card"],[data-act="card-face"],.virtue-choice,.hero-mat[data-act="active"],.board-reward';
 
 function spotlightCards(control) {
@@ -7926,6 +7963,14 @@ root.addEventListener('click', event => {
       if (val==='online'&&online.user) return onlineClick('online-host');
       return render();
     }
+    if (act==='glossary') {
+      screen='glossary';
+      panel=null;
+      glossaryTab='all';
+      glossaryQuery='';
+      return render({focusHeading:true});
+    }
+    if (act==='glossary-tab'&&screen==='glossary') return selectGlossaryTab(val);
     if (act==='stats-history') {
       const bounds=control.getBoundingClientRect();
       const history=event.detail>0&&event.clientX>=bounds.left+bounds.width/2;
@@ -8937,6 +8982,11 @@ root.addEventListener('submit', event => {
 });
 root.addEventListener('input', event => {
   const field = event.target;
+  if (screen==='glossary'&&field.hasAttribute('data-glossary-search')) {
+    glossaryQuery=field.value;
+    updateGlossaryResults();
+    rememberView();
+  }
   if (field.matches('[data-setting="hoverGrowth"]')) field.nextElementSibling.value=field.value+'%';
   if (field.hasAttribute('data-run-seed')) {
     adventureSeed=field.value;

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v539', tags:['feature','visual'], notes:[
+    'Open Glossary from the main menu to browse and search heroes, cards, enemies, encounters, and core components.'
+  ]},
   {version:'Beta v538', tags:['stats','ux'], notes:[
     'Run History shows the full party side by side and lists participating accounts for online runs.'
   ]},

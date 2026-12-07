@@ -4117,3 +4117,34 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .mods-list strong { overflow-wrap:anywhere; }
 .mods-list .btn[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); background:var(--control-active); }
 .mods-errors { overflow-wrap:anywhere; }
+
+/* Glossary */
+.glossary-screen { --glossary-card:var(--desktop-card,clamp(100px,33vw,140px)); }
+.glossary-controls { display:grid; gap:.6rem; min-width:0; }
+.glossary-tabs {
+  display:flex; gap:.35rem; overflow-x:auto; padding:.2rem .2rem .35rem;
+  scroll-padding-inline:.2rem;
+}
+.glossary-tabs .btn { flex:0 0 auto; min-height:44px; white-space:nowrap; }
+.glossary-tabs [aria-selected="true"] {
+  color:var(--accent-light); border-color:var(--accent); background:var(--surface-dark);
+}
+.glossary-search { display:flex; align-items:center; gap:.65rem; }
+.glossary-search input {
+  width:min(26rem,100%); min-width:0; min-height:44px; padding:.45rem .65rem;
+  color:var(--ink); background:var(--surface-dark); border:1px solid var(--control-edge); border-radius:6px;
+}
+.glossary-search [role="status"] { flex:none; margin:0; }
+#glossary-results { display:grid; gap:1rem; }
+.glossary-category {
+  display:grid; gap:.9rem; min-width:0; padding:clamp(.6rem,2vw,1rem);
+  background:var(--panel); border:1px solid var(--line); border-radius:8px;
+}
+.glossary-group { display:grid; gap:.45rem; min-width:0; }
+.glossary-gallery {
+  display:grid; grid-template-columns:repeat(auto-fill,min(var(--glossary-card),100%));
+  align-items:start; gap:.75rem .6rem; list-style:none; margin:0; padding:0;
+}
+.glossary-gallery li { display:grid; gap:.3rem; min-width:0; overflow-wrap:anywhere; }
+.glossary-gallery .btn.glossary-art { width:100%; padding:0; min-height:0; }
+.glossary-gallery img { width:100%; height:auto; max-height:calc(var(--glossary-card) * 1.4); object-fit:contain; }
