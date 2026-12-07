@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v505', tags:['visual','bugfix'], notes:[
+    'A Color’s Intention stays visible until its attack begins, even if Fallen Star will defeat that Color later in the turn.',
+    'Swords that miss a target without Stealth fly 30–60 degrees off target in a random direction.',
+    'Trinity shows its eight token choices in two rows of four with single-line names.',
+    'Might of the Sea glows when it can be chosen for a discard.'
+  ]},
   {version:'Beta v504', tags:['visual'], notes:[
     'Hovering a milestone highlights its name.'
   ]},

@@ -1027,10 +1027,17 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       easing?duration:tokenMotionDuration,piece,easing));
   }
 
-  function attackProjectile(source,destination,breath,delay,duration,attackValue=1,pace) {
+  function attackProjectile(source,destination,breath,delay,duration,attackValue=1,pace,miss=false) {
+    if (miss) {
+      const [dx,dy]=destination.map((value,index)=>value-source[index]);
+      const angle=Math.atan2(dy,dx)+(Math.random()<.5?-1:1)*(30+Math.random()*30)*Math.PI/180;
+      const distance=Math.max(56,Math.hypot(dx,dy));
+      destination=[source[0]+Math.cos(angle)*distance,source[1]+Math.sin(angle)*distance];
+    }
     const projectile=document.createElement('span');
     projectile.className=breath?'motion-dragon-breath':'motion-sword';
     if (pace) projectile.classList.add('motion-finisher-focus');
+    if (miss) projectile.classList.add('motion-sword-miss');
     const remove=attachToBoard(projectile,null,null,{clipped:!pace});
     const [dx,dy]=destination.map((value,index)=>value-source[index]);
     const angle=Math.atan2(dy,dx)*180/Math.PI;
@@ -1044,7 +1051,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {transform:`${position} scaleX(1)`,opacity:0}],{duration,delay,easing:'ease-out'},remove);
     } else {
       projectile.style.setProperty('--sword-scale',impactMultiplier(attackValue,.05));
-      const arc=[source[0]+dx*.52,source[1]+dy*.52-Math.min(44,Math.hypot(dx,dy)*.14)];
+      const arc=[source[0]+dx*.52,source[1]+dy*.52-(miss?0:Math.min(44,Math.hypot(dx,dy)*.14))];
       animateBoard(projectile,[frame(source,`rotate(${angle-105}deg) scale(.66)`,0,0),
         frame(source,`rotate(${angle-35}deg)`,1,.12),
         frame(arc,`rotate(${angle+165}deg)`,1,.52),
@@ -1842,7 +1849,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       projectileImpact={at:delay+duration,targets:new Set(token.anchors),breath};
       for (const target of token.anchors) {
         const position=effectPosition(target);
-        if (position) attackProjectile(origin.point,position.point,breath,delay,duration,token.attackValues?.[target],pace);
+        if (position) attackProjectile(origin.point,position.point,breath,delay,duration,token.attackValues?.[target],pace,
+          !breath&&token.missedTargets?.includes(target));
       }
       delay+=duration;
       endsAt=Math.max(endsAt,delay);
@@ -2458,7 +2466,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
       const arrivals=art[0].anchors?.flatMap(anchor=>{
         const position=boardPosition(anchor);
-        return position?[{point:position.point,value:art[0].attackValues?.[anchor]}]:[];
+        return position?[{point:position.point,value:art[0].attackValues?.[anchor],miss:art[0].missedTargets?.includes(anchor)}]:[];
       })??[];
       if (arrivals.length) {
         const pace=finisherPaces.get(event);
@@ -2468,7 +2476,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const sprite=animate(art[0],[frame(a,'scale(1)',1,0),frame(joint,'rotateY(80deg) scale(.68)',.92,.80),
           frame(joint,'rotateY(90deg) scale(.56)',0,1)],changeAt,delay,'board-intention',start?.box.width);
         if (pace) sprite.classList.add('motion-finisher-focus');
-        for (const hit of arrivals) attackProjectile(joint,hit.point,false,delay+changeAt-22,duration-changeAt+22,hit.value,pace);
+        for (const hit of arrivals) attackProjectile(joint,hit.point,false,delay+changeAt-22,duration-changeAt+22,hit.value,pace,hit.miss);
         projectileImpact={at:delay+duration,targets:new Set(art[0].anchors),breath:false};
         delay+=duration;
       } else {

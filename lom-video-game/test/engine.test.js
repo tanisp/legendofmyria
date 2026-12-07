@@ -955,18 +955,25 @@ test('a lethal status advances surviving enemies unless the Hallway prevents mov
   }
 });
 
-test('a Blind miss cues the attacker once for the attack',()=>{
-  const initial=encounterFixture('thetwins','BGL2');
-  initial.party[0].rank=0;
-  const actor=initial.combat.heroes[0],target=initial.combat.enemies[0];
-  actor.infiniteEnergy=true;
-  actor.tokens.blind=1;
-  target.tokens={};
-  initial.main=[{id:'strike',hit:'Miss'}];
-  const key=initial.nextKey++;
-  actor.hand=[{id:'strike',key}];
-  const played=dispatch(initial,{type:'play',hero:0,key,target:target.id});
-  assert.deepEqual(played.combat.motionEvents.filter(event=>event.mode==='blind-miss').map(event=>event.from),['hero:0']);
+test('Blind misses send swords off target unless the target uses Stealth',()=>{
+  for (const stealth of [0,1]) {
+    const initial=encounterFixture('thetwins','BGL2');
+    initial.party[0].rank=0;
+    const actor=initial.combat.heroes[0],target=initial.combat.enemies[0];
+    actor.infiniteEnergy=true;
+    actor.tokens.blind=1;
+    target.tokens={stealth};
+    initial.main=[{id:'strike',hit:'Miss'}];
+    const key=initial.nextKey++;
+    actor.hand=[{id:'strike',key}];
+    const played=dispatch(initial,{type:'play',hero:0,key,target:target.id});
+    const motion=played.combat.motionEvents;
+    const anchor='target:'+target.id;
+    assert.deepEqual(motion.filter(event=>event.mode==='blind-miss').map(event=>event.from),['hero:0']);
+    assert.deepEqual(motion.find(event=>event.mode==='sword-attack').art[0].missedTargets,stealth?[]:[anchor]);
+    assert.deepEqual(motion.filter(event=>event.mode==='dodge').map(event=>event.from),stealth?[anchor]:[]);
+    assert.equal(motion.some(event=>event.mode==='hp'&&event.from===anchor),false);
+  }
 });
 
 test('lethal attacks show full damage and separate hero overkill from HP lost',()=>{
@@ -1774,6 +1781,25 @@ test('Flare of Colors kills the weakest Color and flips back on its Tactical pha
   assert.equal(withoutColors.kind,'CR02');
   assert.equal(withoutColors.hp,37);
   assert.equal(withoutColors.tokens.strength,undefined);
+});
+
+test('a Color still spends its Intention before Flare of Colors defeats it',()=>{
+  const state=encounterFixture('fallenstar','BGL2');
+  const star=state.combat.enemies.find(foe=>foe.kind==='CR02');
+  const color=state.combat.enemies.find(foe=>foe.kind==='CR01');
+  star.kind='CR02+';
+  for (const actor of state.combat.enemies) actor.intentions=[];
+  color.hp=2;
+  color.tokens={blind:1};
+  color.intentions=[state.party[0].rank];
+  state.main=[{id:'strike',hit:'Miss'}];
+  const result=resolveChoices(dispatch(state,{type:'end'}));
+  const events=result.combat.motionEvents.filter(event=>event.id>state.combat.motionSerial);
+  const attack=events.findIndex(event=>event.mode==='attack'&&event.from===`intention:${color.id}:0`);
+  const hit=events.findIndex(event=>event.mode==='hp'&&event.from===`target:${color.id}`);
+  const death=events.findIndex(event=>event.mode==='death'&&event.from===`target:${color.id}`);
+  assert.ok(attack>=0&&attack<hit&&hit<death);
+  assert.deepEqual(events[attack].art[0].missedTargets,['hero:0']);
 });
 
 const trio = [{id:'shifter',rank:0}, {id:'tidecaller',rank:1}, {id:'adept',rank:2}];

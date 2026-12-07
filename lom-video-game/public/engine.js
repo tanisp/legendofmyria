@@ -1430,14 +1430,15 @@ function attack(state,attacker,from,targets,base,flags={}) {
     visual(state, `Hit check · ${check.hit}`, [abilityArt(check.id)]);
   }
   const attackValues={};
+  const missedTargets=[];
   if (impact) combatMotion(state,'attack',impact.id,impact.rank,[
-    {...intention,anchors:targets.map(({index})=>'hero:'+index),attackValues}]);
+    {...intention,anchors:targets.map(({index})=>'hero:'+index),attackValues,missedTargets}]);
   else {
     const breath=attacker.id==='location'&&state.node.location==='CRL3';
     const anchors=targets.flatMap(({target,index})=>breath&&index!==undefined?[]:
       [index===undefined?'target:'+target.id:'hero:'+index]);
     if (breath) anchors.unshift(...ranks.map((_,index)=>'rank:'+index));
-    combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[{anchors,attackValues,group:flags.group}]);
+    combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[{anchors,attackValues,missedTargets,group:flags.group}]);
   }
   const attackerAnchor=heroMotionAnchor(state,attacker);
   showConsumed(attackerAnchor,attackerTokens,attacker);
@@ -1473,6 +1474,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
       if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits missed');
       showConsumed(targetAnchor,defenderTokens,actor);
       if (stealth) combatMotion(state,'dodge',targetAnchor,null);
+      else missedTargets.push(targetAnchor);
       const checkReason=[blind?'Blind':'',stealth?'Stealth':''].filter(Boolean).join(' + ');
       visual(state,`${from} missed ${name}${weapon} · ${checkReason} · 0 damage`,
         targetArt,'action',targetAnchor,targetArt);
