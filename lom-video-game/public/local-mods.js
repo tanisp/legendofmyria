@@ -164,9 +164,9 @@ export function localModPresentation(gameBase) {
     try { return art.get(decodeURIComponent(url.pathname.slice(gameBase.length+1))); }
     catch { return undefined; }
   }
-  function assetURL(path,fallback=path) {
+  function assetURL(path,fallback=path,shipped=fallback) {
     const file=assetFile(path)??(fallback!==path?assetFile(fallback):undefined);
-    return file?fileURL(file):fallback;
+    return file?fileURL(file):shipped;
   }
   function replaceText(node,key,current,write) {
     const values=originals.get(node)??new Map();
@@ -190,7 +190,7 @@ export function localModPresentation(gameBase) {
     if (node.tagName==='IMG') {
       const previous=node.dataset.localModImage;
       const source=node.getAttribute('src');
-      const candidate=assetURL(node.dataset.modImage??source,source);
+      const candidate=assetURL(node.dataset.modImage??source,node.dataset.modBaseImage??source,source);
       // Preserve src as the catalog identity used by spotlight, hover, and animations.
       if (candidate!==source) {
         const override=candidate+' 1x';

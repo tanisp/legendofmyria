@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v533', tags:['visual'], notes:[
+    'The base game supports wide hero profiles and desktop backgrounds, and portrait mobile backgrounds. The existing hero images fill in until those variants ship.',
+    'The hero selection tiles use the base hero images.'
+  ]},
   {version:'Beta v532', tags:['visual','tools','bugfix'], notes:[
     'Hero art mods can use wide art in hero selection and desktop backgrounds, portrait art in mobile backgrounds, and the base hero image elsewhere.',
     'Missing hero art variants fall back to the base hero image.'

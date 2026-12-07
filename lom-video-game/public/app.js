@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v532';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v533';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -13,7 +13,8 @@ import { parseSeed } from './seed.js';
 import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v523';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
-import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v532';
+import { heroArt } from './hero-art.js?v=v533';
+import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v533';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
 import { readRunHistoryExport } from './history-validation.js?v=v527';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v527';
@@ -472,8 +473,11 @@ function escape(text) {
   return String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
-const heroPortrait = (id,variant) => `<img src="${gamePath(`/assets/hero/${id}`)}"${variant==='wide'?
-  ` data-mod-image="${gamePath(`/assets/hero-wide/${id}`)}"`:''} alt="">`;
+const heroPortrait = (id,variant) => {
+  const {base,preferred,shipped}=heroArt(id,variant==='wide'?variant:undefined);
+  return `<img src="${gamePath(shipped)}"${preferred===base?'':` data-mod-image="${gamePath(preferred)}"
+    data-mod-base-image="${gamePath(base)}"`} alt="">`;
+};
 const button = (text, action, options = {}) => {
   const { value, css = '', disabled = false, pressed, expanded, controls, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, rewardCard, motionSlot, keyshortcuts=keyShortcut(proceed?'proceedKey':menuKeybinds[action]) } = options;
   return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
@@ -782,9 +786,10 @@ menuMotionPreference.addEventListener('change',syncMenuBackdrop);
 const portraitHeroBackground=()=>portraitMenuLayout.matches||mobileRewards.matches;
 function syncHeroBackdrop() {
   const id=root.dataset.heroTheme;
-  const base=id?`/assets/hero/${id}`:'/art/zenith.jpg';
-  const variant=id?`/assets/hero-${portraitHeroBackground()?'portrait':'wide'}/${id}`:base;
-  root.style.setProperty('--scene',`url(${modImage(variant,base)})`);
+  const source=id?heroArt(id,portraitHeroBackground()?'portrait':'wide'):null;
+  const backdrop=source?localMods.assetURL(gamePath(source.preferred),gamePath(source.base),gamePath(source.shipped)):
+    modImage('/art/zenith.jpg');
+  root.style.setProperty('--scene',`url(${backdrop})`);
 }
 portraitMenuLayout.addEventListener('change',()=>{
   syncHeroBackdrop();
@@ -1315,7 +1320,7 @@ function setupScreen() {
     }).join('')}</div>`:''}
     ${lobby?lobbyRoster(lobby):''}
     <div class="hero-line" aria-label="Eight heroes">${Object.entries(heroes).map(([id,profile])=>
-      button(`${heroPortrait(id,'wide')}<strong>${profile.name}</strong>`,
+      button(`${heroPortrait(id)}<strong>${profile.name}</strong>`,
         'hero',{value:id,pressed:entry?.id===id,css:'hero-tile',
           disabled:confirmed||setup.some((choice,seat)=>seat!==setupSeat&&choice?.id===id),label:`Choose ${profile.name}`})
     ).join('')}</div>
