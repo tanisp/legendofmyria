@@ -1448,7 +1448,6 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const batch=events.slice(-140);
   const finalDeaths=combatWon?new Set(batch.filter(event=>event.mode==='death').map(event=>event.from)):new Set();
   const finalHit=batch.findLast(event=>event.mode==='hp'&&event.art[0]?.finisher&&finalDeaths.has(event.from));
-  const finalDeath=finalHit&&batch.findLast(event=>event.mode==='death'&&event.from===finalHit.from);
   const finalGroup=finalHit?.art[0].group;
   const finishingModes=new Set(['check','sword-attack','dragon-breath','hp']);
   const finishingEvents=finalGroup===undefined?[]:batch.slice(0,batch.indexOf(finalHit)+1)
@@ -1464,6 +1463,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
   }
   if (finalHit&&!finishingEvents.includes(finalHit)) finishingEvents.push(finalHit);
+  const finishingTargets=new Set(finishingEvents.filter(event=>event.mode==='hp'&&
+    event.art[0].previous>0&&event.art[0].hp<=0&&finalDeaths.has(event.from)).map(event=>event.from));
   const finalSword=finishingEvents.find(event=>event.mode==='sword-attack'||event.mode==='dragon-breath');
   const finisherPaces=new Map();
   function paceFinisher(events) {
@@ -1506,7 +1507,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     exhaustionEnds.add(batch[last]);
   }
 
-  let finisherScene,exhaustionScene;
+  let finisherScene,exhaustionScene,finalFadeAt=0;
   function beginFinisher(subjects) {
     delay=Math.max(delay,endsAt);
     const veil=document.createElement('div');
@@ -2073,7 +2074,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const impacts=defeatedImpacts.get(from)??[];
       const appearsAt=Math.max(flipEnds.get(from)??0,summonEnds.get(from)??0);
       const fadeAt=Math.max(delay,appearsAt,...impacts.map(impact=>impact.endAt));
-      const cinematic=event===finalDeath&&finisherScene;
+      const cinematic=finisherScene&&finishingTargets.has(from);
       const duration=fadeAt+(cinematic?920:460);
       const {left,top,width,height}=(boardPosition(from)??start).box;
       const scene=document.createElement('div');
@@ -2102,7 +2103,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const remove=()=>enemyDeathAnimations.delete(death);
         death.finished.then(remove,remove);
       }
-      if (cinematic) endFinisher(finisherScene,duration);
+      if (cinematic) finalFadeAt=Math.max(finalFadeAt,duration);
       const health=sprite.querySelector('.tray-hp,.health span');
       const changes=defeatedHealth.get(from)??[];
       if (health&&changes.length) {
@@ -2511,6 +2512,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
   }
   setPartyTiming(null);
+  if (finalFadeAt) endsAt=Math.max(endsAt,endFinisher(finisherScene,finalFadeAt));
   if (combatEnding&&boardBounds?.width) {
     // The outro keeps the outgoing DOM, so give its pieces the same base positions as a fresh render.
     for (const [anchor,moves] of boardMoves) {

@@ -278,10 +278,10 @@ export function createEffects(api) {
   function choose(state,selection) {
     const prompt=state.combat.prompt;
     const chosen=Array.isArray(selection)?selection:[selection];
-    const count=prompt?.handCount??1;
+    const count=prompt?.effectCount??prompt?.handCount??1;
     if (!prompt||chosen.length!==count||new Set(chosen).size!==count||
         chosen.some(index=>!Number.isInteger(index)||!prompt.choices[index])) {
-      throw Error(count>1?`Choose ${count} different cards.`:'Choose an available option.');
+      throw Error(count>1?`Choose ${count} different ${prompt.effectCount?'effects':'cards'}.`:'Choose an available option.');
     }
     state.combat.prompt=null;
     prepend(state,prompt.context,chosen.flatMap(index=>prompt.choices[index].slice(1)),prompt.credits);
@@ -595,6 +595,10 @@ export function createEffects(api) {
         if(!c) context.lastCount=0;
         const count=Math.min(which,actor.hand.length);
         const multi=a!=='top'&&count>1;
+        if (multi&&count===actor.hand.length) {
+          more(actor.hand.map(entry=>['remove-hand',a,entry.key,true]));
+          break;
+        }
         const label=a==='loss'?'lose':'discard';
         chooseTarget(multi?`Choose ${count} cards to ${label}`:a==='top'?'Put a card on top of your deck':`Choose a card to ${label}`,
           actor.hand.map(entry=>[cardName(entry),['remove-hand',a,entry.key,true],...(multi?[]:[['hand',a,which-1,true]])]));
@@ -655,7 +659,7 @@ export function createEffects(api) {
             visual(state, `${heroes[hero.id].name} returned cards to hand`, options.map(entry=>abilityArt(entry.id)));
           }
         }
-        else prompt('Choose a card to return to your hand',options.map(entry=>[cardName(entry),['take-from',a,entry.key]]));
+        else chooseTarget('Choose a card to return to your hand',options.map(entry=>[cardName(entry),['take-from',a,entry.key]]));
         break;
       }
       case 'take-from': {
@@ -715,8 +719,10 @@ export function createEffects(api) {
       }
       case 'refresh': {
         const amount=val(a);
-        if (amount>0) prompt('Choose Energy to refresh',actor.energy.flatMap((source,i)=>source.ready?[]:[
-          [relics[source.id]?.name??source.name,['ready',i,!b],['refresh',amount-1,true]]]));
+        if (amount<=0) break;
+        const options=actor.energy.flatMap((source,i)=>source.ready?[]:[[relics[source.id]?.name??source.name,i]]);
+        if (amount>=options.length) more(options.map(([,i],index)=>['ready',i,!b&&index===0]));
+        else prompt('Choose Energy to refresh',options.map(([name,i])=>[name,['ready',i,!b],['refresh',amount-1,true]]));
         break;
       }
       case 'ready': {
@@ -829,15 +835,20 @@ export function createEffects(api) {
         if(a>0) prompt('Choose a different negative token',['blind','weak','vulnerable','bleed','poison'].filter(token=>!b.includes(token)).map(token=>[
           token,['apply',token,1],['crystal-pick',a-1,[...b,token]]]));
         break;
-      case 'evocation': more([['evocation-pick',context.x??0,[]]]);break;
+      case 'evocation':
       case 'evocation-pick': {
-        if(a===0) break;
-        const x=context.x??0, choices=[
+        const x=context.x??0;
+        if (x<=0) break;
+        const choices=[
           ['Push',['push',x]],['Mana',['gain','mana',x]],['Heal',['heal',x]],['Draw',['draw',x]],['Lose',['hand','loss',x]]
-        ];
-        prompt('Choose another Wild Evocation effect',[
-          ...choices.filter(([name])=>!b.includes(name)).map(([name,step])=>[name,step,['evocation-pick',a-1,[...b,name]]]),
-          ['Finish']]);
+        ].filter(([name])=>!b?.includes(name));
+        const count=Math.min(a??x,choices.length);
+        if (count<=0) break;
+        if (count===choices.length) more(choices.map(([,step])=>step));
+        else {
+          prompt(`Choose ${count} Wild Evocation ${count===1?'effect':'effects'}`,choices);
+          battle.prompt.effectCount=count;
+        }
         break;
       }
       case 'intended-attack':

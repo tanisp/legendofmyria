@@ -298,7 +298,7 @@ function resolveChoices(state, pick=choices=>choices.findIndex(([label])=>label=
   for(let i=0;state.combat?.prompt;i++) {
     assert.ok(i<100,'Effect choices must terminate');
     const option=Math.max(0,pick(state.combat.prompt.choices));
-    const count=state.combat.prompt.handCount;
+    const count=state.combat.prompt.effectCount??state.combat.prompt.handCount;
     state=dispatch(state,count?{type:'choose-effect',options:Array.from({length:count},(_,index)=>index)}:{type:'choose-effect',option});
   }
   return state;
@@ -781,7 +781,7 @@ test('exact X forecasts describe the choices each payment can make',()=>{
   for (const [id,rank,one,two] of [
     ['AD09',0,'Choose 1 Energy card to refresh','Choose 2 Energy cards to refresh'],
     ['LB09',0,'Choose 1 hero to gain Strength','Choose 2 heroes to gain Strength'],
-    ['SS14',2,'Choose up to 1 Wild Evocation effect','Choose up to 2 Wild Evocation effects']
+    ['SS14',2,'Choose 1 Wild Evocation effect','Choose 2 Wild Evocation effects']
   ]) {
     state.party[0].rank=rank;
     const entry={id,key:state.nextKey++};
@@ -791,6 +791,78 @@ test('exact X forecasts describe the choices each payment can make',()=>{
     assert.equal(preview(1),one);
     assert.equal(preview(2),two);
   }
+});
+
+test('Wild Evocation collects exactly X choices and resolves all five in card order at X ≥ 5',()=>{
+  const initial=encounterFixture('thetwins','BGL2');
+  initial.party[0].rank=2;
+  initial.party[0].hp=3;
+  const actor=initial.combat.heroes[0];
+  actor.floating=9;
+  actor.mana=0;
+  actor.draw=Array.from({length:6},()=>({id:'strike',key:initial.nextKey++}));
+  const key=initial.nextKey++;
+  actor.hand=[{id:'SS14',key}];
+  const enemy=initial.combat.enemies[0];
+  enemy.hp=enemy.max=40;
+  enemy.tokens={};
+  const play=x=>dispatch(initial,{type:'play',hero:0,key,target:enemy.id,x});
+  assert.equal(play(0).combat.prompt,null);
+  for (const x of [1,2,3,4]) {
+    const pending=play(x);
+    const {choices,effectCount}=pending.combat.prompt;
+    assert.equal(effectCount,x);
+    assert.deepEqual(choices.map(([name])=>name),['Push','Mana','Heal','Draw','Lose']);
+    assert.deepEqual(choices[1][1],['gain','mana',x]);
+    if (x>1) {
+      assert.throws(()=>dispatch(pending,{type:'choose-effect',option:1}),/different effects/);
+      assert.throws(()=>dispatch(pending,{type:'choose-effect',options:Array(x).fill(1)}),/different effects/);
+    }
+  }
+  const played=play(2);
+  const result=dispatch(played,{type:'choose-effect',options:[2,1]});
+  assert.equal(result.combat.prompt,null);
+  assert.equal(result.party[0].hp,5);
+  assert.equal(result.combat.heroes[0].mana,2);
+  const motions=result.combat.motionEvents.filter(event=>event.id>played.combat.motionSerial);
+  assert.ok(motions.findIndex(event=>event.mode==='hp')<motions.findIndex(event=>event.art[0]?.name==='mana'));
+
+  for (const x of [5,6]) {
+    let all=play(x);
+    if (all.combat.prompt?.label.startsWith('Push ')) {
+      const option=all.combat.prompt.choices.findIndex(([label])=>label==='Skip');
+      assert.ok(option>=0);
+      all=dispatch(all,{type:'choose-effect',option});
+    }
+    assert.equal(all.combat.prompt,null);
+    assert.equal(all.combat.heroes[0].mana,x);
+    assert.equal(all.party[0].hp,3+x);
+    assert.equal(all.combat.heroes[0].loss.filter(entry=>entry.id==='strike').length,x);
+    const events=all.combat.motionEvents.filter(event=>event.id>initial.combat.motionSerial);
+    const mana=events.findIndex(event=>event.mode==='gain'&&event.art[0]?.name==='mana');
+    const heal=events.findIndex(event=>event.mode==='hp'&&event.from==='hero:0');
+    const draw=events.findIndex(event=>event.mode==='deal'&&event.to.startsWith('hand:0:'));
+    const loss=events.findIndex(event=>event.mode==='hand-to-pile'&&event.to==='loss:0');
+    assert.ok(mana>=0&&mana<heal&&heal<draw&&draw<loss);
+  }
+});
+
+test('Gift of the Wavetox only asks which cards to discard when there is a choice',()=>{
+  const initial=encounterFixture('thetwins','BGL2');
+  const actor=initial.combat.heroes[0];
+  actor.energy=[{id:'R018',key:initial.nextKey++,type:'relic',ready:true}];
+  actor.hand=['strike','defend'].map(id=>({id,key:initial.nextKey++}));
+  const activate=run=>dispatch(run,{type:'activate',hero:0,index:0});
+  const pay=run=>dispatch(activate(run),{type:'choose-effect',option:0});
+  assert.ok(activate(initial).combat.prompt.choices.some(([label])=>label==='Skip'));
+  const exact=pay(initial);
+  assert.equal(exact.combat.heroes[0].hand.length,0);
+  assert.equal(exact.combat.prompt.label,'Choose an enemy');
+  assert.deepEqual(exact.combat.heroes[0].discard.map(card=>card.id),['strike','defend']);
+  actor.hand.push({id:'dash',key:initial.nextKey++});
+  const excess=pay(initial);
+  assert.equal(excess.combat.prompt.handCount,2);
+  assert.equal(excess.combat.prompt.choices.length,3);
 });
 
 test('Quick Slash cues Energy first, then the completed attack, then its draw',()=>{
@@ -3176,12 +3248,9 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   actor.infiniteEnergy=true;
   actor.floating=2;
   const played=dispatch(state,{type:'play',hero:0,key:entry.key,target:null,x:2});
-  assert.equal(played.combat.prompt.label,'Choose Energy to refresh');
-  const first=dispatch(played,{type:'choose-effect',option:0});
-  assert.equal(first.combat.heroes[0].focus,2);
-  const second=dispatch(first,{type:'choose-effect',option:0});
-  assert.equal(second.combat.prompt.source,'Half-Marked Staff');
-  const marked=dispatch(second,{type:'choose-effect',option:0});
+  assert.equal(played.combat.heroes[0].focus,2);
+  assert.equal(played.combat.prompt.source,'Half-Marked Staff');
+  const marked=dispatch(played,{type:'choose-effect',option:0});
   assert.equal(marked.combat.enemies[0].tokens.mark,1);
   assert.equal(marked.combat.prompt,null);
   assert.deepEqual(marked.stats.detail.fights.at(-1).party[0].actionTotals['Refresh Energy'],{count:1,value:2,outsideRedCount:1,outsideRedValue:2});

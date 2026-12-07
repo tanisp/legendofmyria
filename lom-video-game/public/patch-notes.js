@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v500', tags:['rules','ux','visual'], notes:[
+    'Wild Evocation shows its effect icons and values and requires exactly X distinct effects, with all five resolving in card order at 5 or more Energy.',
+    'Card and Energy choices resolve automatically when every eligible option is required.',
+    'The combat finale highlights every enemy defeated by the winning attack.'
+  ]},
   {version:'Beta v499', tags:['visual','ux'], notes:[
     'Auto-Activate Energy waits until the RED draw animation finishes and all cards are in hand.'
   ]},

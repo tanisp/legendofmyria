@@ -1071,14 +1071,13 @@ test('Ability Cards distinguish effects that draw and discard cards from RED and
 
   actor().hand=[];
   const play=insert('TC07');
-  const tide=insert('TC06'), discard=insert('strike');
+  insert('TC06');
+  insert('strike');
   insert('dash','draw');
   actor().floating=10;
   actor().energy[0].ready=false;
   action('play',{hero:0,key:play,target:null});
-  const optionsByKey=run.combat.prompt.choices.map(([,step])=>step[2]);
-  action('choose-effect',{options:[optionsByKey.indexOf(tide),optionsByKey.indexOf(discard)]});
-  choose(([,step])=>step[0]==='ready');
+  assert.equal(run.combat.prompt,null);
 
   assert.equal(used('TC07').energyRefreshed,1);
   assert.equal(used('TC07').cardsDiscarded,1);

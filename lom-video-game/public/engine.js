@@ -1,9 +1,9 @@
-import { dispatchDebug } from './debug-rules.js?v=v499';
+import { dispatchDebug } from './debug-rules.js?v=v500';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v493';
+import { createEffects } from './effect-runtime.js?v=v500';
 import { createEnemyRules } from './enemy-rules.js?v=v478';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -2210,15 +2210,14 @@ export function cardTargetPrompt(state,hero,entry) {
 function forecastRepeatChoice(prompt) {
   const repeats=new Map([
     ['refresh',['Energy card','Energy cards']],
-    ['buff-distinct',['hero to gain Strength','heroes to gain Strength']],
-    ['evocation-pick',['Wild Evocation effect','Wild Evocation effects']]
+    ['buff-distinct',['hero to gain Strength','heroes to gain Strength']]
   ]);
   const step=prompt?.choices[0]?.at(-1);
   const labels=repeats.get(step?.[0]);
   if (!labels||!Number.isInteger(step[1])) return;
   const available=prompt.choices.filter(([, ...steps])=>steps.at(-1)?.[0]===step[0]).length;
   const count=Math.min(step[1]+1,available);
-  return `Choose ${step[0]==='evocation-pick'?'up to ':''}${count} ${labels[count===1?0:1]}${step[0]==='refresh'?' to refresh':''}`;
+  return `Choose ${count} ${labels[count===1?0:1]}${step[0]==='refresh'?' to refresh':''}`;
 }
 
 export function matchEffectChoice(prompt,{signature,command}) {
@@ -2302,7 +2301,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     battle.queue ??= [];
     let chosenGain;
     try {
-      if (command.type==='choose-effect') effects.choose(simulated,command.option);
+      if (command.type==='choose-effect') effects.choose(simulated,command.options??command.option);
       else {
         runCombatAction(simulated,{type:'play',...command,...(maxX?{x}:{})},payment);
         effects.pump(simulated);
