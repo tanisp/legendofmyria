@@ -5,16 +5,17 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v526';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v527';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
-import { playback, readReplayExport, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v523';
+import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v523';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
-import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v524';
+import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
+import { readRunHistoryExport } from './history-validation.js?v=v527';
+import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v527';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -217,6 +218,10 @@ let menuNavigation=null;
 let openingMenu=false;
 let remoteRuns=[];
 let localRuns=[];
+let importedRuns=[];
+let historyTransfer=false;
+let historyTransferNotice='';
+const historyRecordKey=run=>run.mode+':'+run.id;
 let historyLoading=false;
 let historyError='';
 let historyRequest=0;
@@ -3496,12 +3501,12 @@ function recap(entry,seat=null) {
 
 function historyRuns() {
   const erased=erasedBrowserRuns(offlineOwner);
-  const available=historyAccount?remoteRuns:[...(currentRunRecap?[currentRunRecap]:[]),...remoteRuns,...savedRuns(),...localRuns]
-    .filter(run=>run.mode!=='offline'||!erased.has(run.id));
+  const available=historyAccount?remoteRuns:[...importedRuns,...(currentRunRecap?[currentRunRecap]:[]),...remoteRuns,...savedRuns(),...localRuns]
+    .filter(run=>run.imported||run.mode!=='offline'||!erased.has(run.id));
   const records=new Map();
   for (const record of available) {
     if (!keepRunHistory(record)) continue;
-    const key=record.mode+':'+record.id;
+    const key=historyRecordKey(record);
     const previous=records.get(key);
     const run=mergeHistoricalRedDraws(restoreHistoricalRedDraws(record),previous);
     const device=previous?.device;
@@ -3520,7 +3525,8 @@ function statsScreen(runs,selected) {
     filtersOpen:Boolean(root.querySelector('#stats-filter-controls:not([hidden])')),
     cardDetailsOpen:Boolean(root.querySelector('.stats-card-detail[open]')),
     actionDetailsOpen:Boolean(root.querySelector('.stats-action-details[open]')),
-    canErase:online.user?.developer===true&&!offlineDownload,
+    canErase:online.user?.developer===true&&!offlineDownload&&!selected?.imported,
+    historyTransfer,historyTransferNotice,
     historyAccounts:online.user?.developer===true?historyAccounts:null,
     preview:(art,css,count=1)=>count>1?cardStackPreview(art,count,true,{css,visible:Math.min(count,3)}):
       artButton(art,'card-face',{label:art.name,css,lazy:true})});
@@ -3652,6 +3658,8 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   screen='stats';
   panel=null;
   historyError='';
+  historyTransferNotice='';
+  importedRuns=[];
   localRuns=[];
   remoteRuns=[];
   historyLoading=true;
@@ -3675,12 +3683,15 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   await pendingSave;
   if (request!==historyRequest||screen!=='stats') return;
   if (!account) syncStoredHistory(offlineOwner);
-  const [offline,remote,directory]=await Promise.allSettled([
+  const [offline,remote,directory,imports]=await Promise.allSettled([
     account?[]:loadStoredRuns(offlineOwner),getRemote(),
-    online.user?.developer===true?(focusAccount&&historyAccounts.length?{accounts:historyAccounts}:onlineRequest('history?accounts=1')):null
+    online.user?.developer===true?(focusAccount&&historyAccounts.length?{accounts:historyAccounts}:onlineRequest('history?accounts=1')):null,
+    account?[]:loadImportedRuns(offlineOwner)
   ]);
   if (request!==historyRequest||screen!=='stats') return;
   if (offline.status==='fulfilled') localRuns=offline.value;
+  if (imports.status==='fulfilled') importedRuns=imports.value;
+  else historyTransferNotice='Imported runs could not be loaded.';
   if (remote.status==='fulfilled') {
     remoteRuns=remote.value.runs;
     eraseOfflineCopies(offlineOwner,remote.value.erased);
@@ -3698,7 +3709,7 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
 
 async function eraseSelectedHistoryRun() {
   const run=selectedHistoryRun(), selection=selectedRun, account=historyAccount, owner=offlineOwner;
-  if (!run||panel!=='erase-run'||online.user?.developer!==true||eraseRunPending) return;
+  if (!run||run.imported||panel!=='erase-run'||online.user?.developer!==true||eraseRunPending) return;
   eraseRunPending=true;
   eraseRunError='';
   render();
@@ -3729,7 +3740,7 @@ async function eraseSelectedHistoryRun() {
 }
 
 async function onlineReplay(run) {
-  if (run.replayAvailable&&!run.replay&&!offlineDownload) {
+  if (!run.imported&&run.replayAvailable&&!run.replay&&!offlineDownload) {
     const query=new URLSearchParams({run:run.id,mode:run.mode,...(historyAccount?{account:historyAccount}:{})});
     const record=(await onlineRequest('history?'+query)).run;
     return record?restoreHistoricalAttackCredit(restoreHistoricalRedDraws(record)):run;
@@ -3769,22 +3780,87 @@ async function openRunReplay() {
 }
 
 async function exportStats() {
+  if (historyLoading||historyTransfer) return;
   const request=historyRequest;
-  const records=historyRuns();
-  const selected=selectedRun;
-  const runs=selected?records.filter(run=>run.mode+':'+run.id===selected):
-    filterRuns(records,statsFilter).map(run=>statsRunForFilter(run,statsFilter));
-  if (selected&&runs.length) {
-    try { runs[0]=await onlineReplay(runs[0]); }
-    catch { if (request===historyRequest) { error='The run could not be exported. Try again.'; render(); } return; }
+  const selected=selectedHistoryRun();
+  const records=selected?[selected]:filterRuns(historyRuns(),statsFilter);
+  if (!records.length) return;
+  historyTransfer=true;
+  historyTransferNotice='Preparing run export…';
+  render();
+  try {
+    const runs=[];
+    let missingReplays=0;
+    for (let index=0;index<records.length;index+=6) {
+      const batch=await Promise.all(records.slice(index,index+6).map(async run=>{
+        const record=await onlineReplay(run).catch(()=>run);
+        if (run.replayAvailable&&!record.replay) missingReplays++;
+        const {imported,replayAvailable,...recap}=record;
+        return recap;
+      }));
+      if (request!==historyRequest||screen!=='stats') return;
+      runs.push(...batch);
+    }
+    const blob=new Blob([JSON.stringify({schema:1,exportedAt:new Date().toISOString(),runs})],{type:'application/json'});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);
+    link.download=selected?'Myria-run-'+selected.id.replace(':','-')+'.json':'Myria-runs.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    historyTransferNotice=`Exported ${runs.length} ${runs.length===1?'run':'runs'}.`+
+      (missingReplays?` Replay unavailable for ${missingReplays}.`:'');
+  } catch {
+    if (request===historyRequest) historyTransferNotice='The runs could not be exported.';
+  } finally {
+    historyTransfer=false;
+    if (screen==='stats') render();
   }
-  if (request!==historyRequest) return;
-  const blob=new Blob([JSON.stringify({schema:1,exportedAt:new Date().toISOString(),runs},null,2)],{type:'application/json'});
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(blob);
-  link.download='Myria-'+(selected?'run-'+(runs[0]?.seed??'recap'):'stats')+'.json';
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+
+async function importHistoryFiles(files) {
+  if (!files.length||historyAccount||historyLoading||historyTransfer) return;
+  const owner=offlineOwner, request=historyRequest;
+  const stillHere=()=>request===historyRequest&&screen==='stats'&&owner===offlineOwner;
+  historyTransfer=true;
+  historyTransferNotice='Importing runs…';
+  render();
+  try {
+    const runs=[];
+    let invalidFiles=0,invalidRuns=0,duplicates=0,ineligible=0;
+    const seen=new Set(historyRuns().map(historyRecordKey));
+    for (const file of files) {
+      let parsed;
+      try { parsed=readRunHistoryExport(await file.text()); }
+      catch { invalidFiles++; continue; }
+      invalidRuns+=parsed.invalid;
+      for (const run of parsed.runs) {
+        if (!keepRunHistory(run)) { ineligible++; continue; }
+        const key=historyRecordKey(run);
+        if (seen.has(key)) { duplicates++; continue; }
+        seen.add(key);
+        runs.push(run);
+      }
+    }
+    if (!stillHere()) return;
+    const added=runs.length?await storeImportedRuns(owner,runs):0;
+    const imported=await loadImportedRuns(owner);
+    if (!stillHere()) return;
+    importedRuns=imported;
+    if (added) historyTab='history';
+    duplicates+=runs.length-added;
+    historyTransferNotice=[
+      `Imported ${added} ${added===1?'run':'runs'}.`,
+      duplicates?`Skipped ${duplicates} ${duplicates===1?'duplicate':'duplicates'}.`:'',
+      invalidFiles?`Unreadable files: ${invalidFiles}.`:'',
+      invalidRuns?`Invalid runs: ${invalidRuns}.`:'',
+      ineligible?`Abandoned before a combat win: ${ineligible}.`:''
+    ].filter(Boolean).join(' ');
+  } catch {
+    if (stillHere()) historyTransferNotice='Run import could not finish. Existing runs will be skipped if you try again.';
+  } finally {
+    historyTransfer=false;
+    if (screen==='stats') render();
+  }
 }
 
 function abilityTypeCounts(deck,selectedType=undefined) {
@@ -7725,14 +7801,14 @@ root.addEventListener('click', event => {
       return;
     }
     if (act==='stats-export') return exportStats();
-    if (act==='erase-run'&&online.user?.developer===true&&selectedHistoryRun()) {
+    if (act==='erase-run'&&online.user?.developer===true&&selectedHistoryRun()&&!selectedHistoryRun().imported) {
       eraseRunError='';
       panel='erase-run';
       return render();
     }
     if (act==='confirm-erase-run') return eraseSelectedHistoryRun();
     if (act==='run-replay') return openRunReplay();
-    if (act==='replay-import') return root.querySelector('[data-run-import]').click();
+    if (act==='stats-import') return root.querySelector('[data-run-import]').click();
     if (act==='replay-exit') {
       runReplay=null; screen='stats'; panel=null;
       return render({focusHeading:true});
@@ -8663,22 +8739,9 @@ root.addEventListener('change', event => {
   const control = event.target;
   if (control.hasAttribute('data-replay-step')) moveReplay(control.valueAsNumber);
   else if (control.hasAttribute('data-run-import')) {
-    const file=control.files[0];
-    if (!file) return;
+    const files=[...control.files];
     control.value='';
-    if (file.size>20*1024*1024) {
-      error='Choose a single-run JSON export under 20 MB.';
-      render();
-      return;
-    }
-    file.text().then(text=>{
-      const {run,replay}=readReplayExport(text);
-      if (screen==='stats') showRunReplay(run,replay);
-    }).catch(()=>{
-      if (screen!=='stats') return;
-      error='Could not open that replay. Choose a JSON export for one run.';
-      render();
-    });
+    importHistoryFiles(files);
   } else if (control.hasAttribute('data-history-account')) {
     const focusAccount=control.closest('.stats-filter-preview')?'.stats-filter-preview':'#stats-filter-controls';
     openStatsHistory({account:control.value,focusAccount});

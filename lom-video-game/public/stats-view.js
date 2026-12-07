@@ -2277,7 +2277,7 @@ function runHistoryList(runs,{button,escape,artImage,runDeviceMark},filter) {
       return art.image?artImage(art,'',true):'';
     }).join('');
     const status=[
-      run.mode==='online'?'Online':'Offline',`${run.route.length} cleared`,
+      run.mode==='online'?'Online':'Offline',...(run.imported?['Imported']:[]),`${run.route.length} cleared`,
       combat?encounterLabel('Combat '+combat,run.detail?.fights.at(-1)?.depth??combat-1):'No combat',
       time(run.durationMs)
     ];
@@ -2460,11 +2460,12 @@ function statsOverviewSections(runs,options) {
   ];
 }
 
-export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap,loading,error,historyAccount,historyAccounts,canErase,resultOutcome,...options}) {
+export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap,loading,error,historyAccount,historyAccounts,canErase,resultOutcome,historyTransfer,historyTransferNotice,...options}) {
   const {button,escape}=options;
   const scrollTop=button('<span aria-hidden="true">↑</span>','stats-scroll-top',{
     css:'stats-scroll-top',label:'Back to top'
   });
+  const transferStatus=historyTransferNotice?`<p class="stats-note" role="status">${escape(historyTransferNotice)}</p>`:'';
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
   if (selected) {
     const sections=recapSections(selected,options,options.recapSeat);
@@ -2476,10 +2477,11 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
     })}
     <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run Recap</h1><div class="stats-heading-actions">
       ${button(actionLabel('Replay run','Replay'),'run-replay',{label:'Replay run'})}
-      ${button(actionLabel('Export Run JSON','Export'),'stats-export',{css:'quiet',label:'Export Run JSON'})}
+      ${button(actionLabel('Export Run JSON','Export'),'stats-export',{css:'quiet',label:'Export Run JSON',disabled:loading||historyTransfer})}
       ${canErase?button(actionLabel('Erase Run','Erase'),'erase-run',{css:'quiet',label:'Erase Run'}):''}
     </div></div></div>
     ${accountName?`<p class="stats-note">${escape(accountName)}’s run history</p>`:''}
+    ${transferStatus}
     ${recapNavigation(sections,button)}
     ${recap(selected,options.recapSeat)}
     ${renderRecapSections(sections)}${scrollTop}</main>`;
@@ -2505,9 +2507,10 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   return `<main class="stats-screen">
     ${button('← Back','menu',{css:'quiet stats-back',label:'Back to main menu'})}
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
-      ${button('Open replay file','replay-import',{css:'quiet'})}
-      ${button('Export Filtered JSON','stats-export',{css:'quiet',disabled:!matching.length})}</div>
-      <input type="file" accept=".json,application/json" data-run-import hidden></div>
+      ${historyAccount?'':button('Import Runs','stats-import',{css:'quiet',disabled:loading||historyTransfer})}
+      ${button('Export Filtered Runs','stats-export',{css:'quiet',disabled:loading||historyTransfer||!matching.length})}</div>
+      <input type="file" accept=".json,application/json" data-run-import multiple hidden></div>
+    ${transferStatus}
     <div class="stats-tabs" role="tablist" aria-label="Stats &amp; History">${Object.entries(statsTabs).map(([id,name])=>
       `<button type="button" id="stats-tab-${id}" class="btn" role="tab" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}"
         aria-controls="stats-panel-${id}" data-act="stats-tab" data-val="${id}">${name}</button>`).join('')}</div>

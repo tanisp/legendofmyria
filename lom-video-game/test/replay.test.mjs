@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, dispatch } from '../public/engine.js';
+import { readRunHistoryExport } from '../public/history-validation.js';
 import { summarizeRun } from '../public/run-history.js';
 import { playback, readReplayExport, recordDecision, startReplay } from '../public/run-replay.js';
 
@@ -27,6 +28,20 @@ test('recorded decisions keep earlier snapshots and round-trip through a run exp
   assert.equal(replay.frames.length,4);
   assert.equal(replay.frames[3].title,'Undid the previous action');
   assert.throws(()=>readReplayExport(JSON.stringify({schema:1,runs:[record,record]})),/one run/);
+});
+
+test('run history imports offline and online recaps and skips invalid entries in the same export',()=>{
+  const opening=createRun([{id:'reaver',mentor:'shifter',rank:0}],987,'Beta v527');
+  startReplay(opening);
+  const offline=summarizeRun(opening,'offline','defeat');
+  const online=summarizeRun(opening,'online','defeat',0);
+  const olderSummary=summarizeRun(opening,'offline','defeat',null,{includeReplay:false});
+  const broken=[{...online,accountSeat:2},{...offline,replay:{version:1,frames:[]}},
+    {...offline,id:'wrong-seed:123'}];
+  const payload=JSON.stringify({schema:1,runs:[offline,online,olderSummary,...broken]});
+  const result=readRunHistoryExport(payload);
+  assert.deepEqual(result.runs,JSON.parse(payload).runs.slice(0,3));
+  assert.equal(result.invalid,3);
 });
 
 test('legacy recaps retain their recorded milestones and resumed runs are labeled partial',()=>{

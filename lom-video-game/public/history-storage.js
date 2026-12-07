@@ -27,3 +27,31 @@ export async function loadStoredRuns(owner) {
   const records=await transact('readonly',store=>store.getAll(IDBKeyRange.bound([scope],[scope,[]])));
   return records.map(({owner,...run})=>run);
 }
+
+const importScope = owner => 'imported:'+(owner??'');
+
+export async function loadImportedRuns(owner) {
+  const records=await loadStoredRuns(importScope(owner));
+  return records.map(({run})=>({...run,imported:true}));
+}
+
+export async function storeImportedRuns(owner,runs) {
+  const db=await openHistory();
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction('runs','readwrite');
+    const store=transaction.objectStore('runs');
+    let added=0;
+    for (const run of runs) {
+      const request=store.add({owner:importScope(owner),id:run.mode+':'+run.id,run});
+      request.onsuccess=()=>added++;
+      request.onerror=event=>{
+        if (request.error.name==='ConstraintError') {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      };
+    }
+    transaction.oncomplete=()=>resolve(added);
+    transaction.onabort=()=>reject(transaction.error);
+  });
+}

@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v527', tags:['feature','stats'], notes:[
+    'Import one or more run exports into History, with duplicate runs skipped.',
+    'Export a single Run Recap or all filtered runs, including their replays when available.'
+  ]},
   {version:'Beta v526', tags:['ux'], notes:[
     'The browser tab title is now Legend of Myria.'
   ]},
