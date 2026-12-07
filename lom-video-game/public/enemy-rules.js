@@ -1,6 +1,6 @@
 import { enemies } from './content.js?v=v449';
 import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v449';
-import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v513';
+import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v517';
 
 const vampires = new Set(['MA07','MA07+','MA09','MA10']);
 const corruptedHeroes = ['Z06','Z08','Z09','Z14'];

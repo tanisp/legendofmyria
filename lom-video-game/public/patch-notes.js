@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v517', tags:['stats'], notes:[
+    'Combats in Stats show win and defeat timing, enemy damage in both directions, token and curse pressure, exhaustions, and mitigation.',
+    'Each combat shows average incoming damage and curses given for rounds 1 through 5 and the number of fights sampled.',
+    'Locations show their own destruction rate, damage, and token and curse averages where applicable.',
+    'Energy efficiency and partial averages use the fights that recorded the matching stats.'
+  ]},
   {version:'Beta v516', tags:['stats'], notes:[
     'Older recaps include RED draws wherever saved replays establish which cards were drawn.',
     'Stats Overview shows Average Act Reached. A win counts as 5.'

@@ -1741,3 +1741,75 @@ test('Average Act Reached counts victories as five and uses the last recorded co
   assert.match(render({sample:'all'}),/<dt>Average Act Reached<\/dt><dd>2.67<\/dd>/);
   assert.match(render({sample:'all',abandoned:'include'}),/<dt>Average Act Reached<\/dt><dd>2<\/dd>/);
 });
+
+test('combat threat metrics keep variants separate and average only measured rounds that were reached',()=>{
+  const setup=[{id:'reaver',mentor:'adept',rank:0}];
+  const run=dispatch(createRun(setup,242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','victory');
+  const baseline=recap.detail.fights[0];
+  const sample=(rounds,result,damage,curses,tokens,depth=0)=>{
+    const fight=structuredClone(baseline);
+    Object.assign(fight,{rounds,result,depth,enemyTokensGenerated:tokens});
+    fight.party[0].combatDamageByRound=damage;
+    fight.party[0].combatCursesByRound=curses;
+    fight.sources=[
+      {type:'enemy',id:'BG01',seat:0,damage:8,kills:Number(result==='lost'),heroDebuffsApplied:2,cursesGiven:4},
+      {type:'location',id:'BGL2',seat:0,damage:0,kills:0,cursesGiven:1}
+    ];
+    Object.values(fight.enemyInstances).at(0).hpLost=10;
+    fight.locationStats.defeated=1;
+    fight.locationStats.destroyedRound=2;
+    return fight;
+  };
+  const win=sample(2,'won',{1:4,2:2},{1:1},5);
+  const firstLoss=sample(3,'lost',{1:8,3:8},{1:3},7);
+  const secondLoss=sample(3,'lost',{1:0,3:10},{3:2},9);
+  const legacy=sample(5,'lost',undefined,undefined,undefined);
+  const plus=sample(5,'won',{1:20,5:10},{5:3},15,1);
+  recap.detail.fights=[win,firstLoss,secondLoss,legacy,plus];
+  const html=statsView({runs:[recap],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
+  const combats=html.split('id="recap-combats"')[1].split('id="recap-enemies"')[0];
+  const normal=combats.split('<h4>The Twins</h4>')[1].split('<h4>The Twins+</h4>')[0];
+  assert.match(normal,/<dt>Avg rounds to win<\/dt><dd>2<\/dd>/);
+  assert.match(normal,/<dt>Avg round of death<\/dt><dd>3.67<\/dd>/);
+  assert.match(normal,/<dt>Most common round of death<\/dt><dd>3<\/dd>/);
+  assert.match(normal,/<dt>Avg damage to enemies<\/dt><dd>10<\/dd>/);
+  assert.match(normal,/<dt>Avg damage from enemies<\/dt><dd>8<\/dd>/);
+  assert.match(normal,/<dt>Avg enemy tokens generated<\/dt><dd>7<\/dd>/);
+  assert.match(normal,/<dt>Curses given to heroes<\/dt><dd>20<\/dd>/);
+  const [damage,curses]=normal.split('<h5>Average Damage Taken by Round</h5>')[1].split('<h5>Average Curses Given by Round</h5>');
+  assert.match(damage,/<dt>Round 1<\/dt><dd>4 <small class="recap-rate">\(3 fights\)<\/small>/);
+  assert.match(damage,/<dt>Round 3<\/dt><dd>9 <small class="recap-rate">\(2 fights\)<\/small>/);
+  assert.match(damage,/<dt>Round 4<\/dt><dd>—<\/dd>/);
+  assert.match(curses,/<dt>Round 1<\/dt><dd>1.33 <small class="recap-rate">\(3 fights\)<\/small>/);
+  const elite=combats.split('<h4>The Twins+</h4>')[1];
+  assert.match(elite,/<dt>Avg rounds to win<\/dt><dd>5<\/dd>/);
+  assert.match(elite,/<dt>Round 5<\/dt><dd>10 <small class="recap-rate">\(1 fight\)<\/small>/);
+  const location=html.split('id="recap-locations"')[1].split('id="recap-paths"')[0];
+  assert.match(location,/<dt>Destruction rate<\/dt><dd>100%<\/dd>/);
+  assert.match(location,/<dt>Avg rounds to destroy<\/dt><dd>2<\/dd>/);
+});
+
+test('Energy efficiency ignores incomplete fights and keeps numerator and denominator matched',()=>{
+  const run=dispatch(createRun([{id:'spellslinger',mentor:'crow',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const tracked=summarizeRun(run,'offline','victory');
+  const untracked=structuredClone(tracked);
+  untracked.id='older-run';
+  const [fight]=tracked.detail.fights;
+  const [older]=untracked.detail.fights;
+  Object.assign(fight,{rounds:2,damageDealt:24,cardsDrawnOutsideRed:4});
+  Object.assign(fight.party[0],{unusedEnergy:5,energyCleanupRounds:2,damageDealt:24,prevented:{block:6},healed:4});
+  fight.cards=[{id:'strike',seat:0,played:2,energy:5,damage:24}];
+  Object.assign(older,{rounds:5,damageDealt:120,cardsDrawnOutsideRed:60});
+  delete older.party[0].unusedEnergy;
+  const options={escape:String,preview:()=>'',button:String};
+  const markup=statsView({runs:[tracked,untracked],filter:{sample:'all'},...options});
+  const aspects=markup.split('id="recap-combat-aspects"')[1].split('id="recap-heroes"')[0];
+  assert.match(aspects,/<dt>Damage per energy<\/dt><dd>2.4<\/dd>/);
+  assert.match(aspects,/<dt>Defense per energy<\/dt><dd>1<\/dd>/);
+  assert.match(aspects,/<dt>Control per energy<\/dt><dd>0.4<\/dd>/);
+  assert.match(aspects,/<dt>Total Energy<\/dt><dd>10 <span class="recap-rate">\(5 per round\)/);
+  assert.match(aspects,/<dt>Energy per run<\/dt><dd>10<\/dd>/);
+});

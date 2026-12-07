@@ -118,9 +118,9 @@ export function openFightStats(state,alternatives=[]) {
     })),
     startMs:state.elapsedMs??null, result:'ongoing', rounds:0,
     cardFlow:true, abilityUsageTracking:true, energyTracking:true, nonRedActionTracking:true, actionPhaseTracking:true, energyOutsideRed:0, enemiesPushed:0, cardsLostInRed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
-    enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true,
+    enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true, enemyTokensGenerated:0,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
-      healingGiven:0,overhealing:0,defenseProvided:0,control:{},unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackChecks:{},
+      healingGiven:0,overhealing:0,defenseProvided:0,combatDamageByRound:{},combatCursesByRound:{},control:{},unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackChecks:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
       heroTokenGains:{},heroTokenPeaks:{},heroTokenUses:{},heroTokenImpact:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
@@ -299,6 +299,11 @@ export function recordOpponentEffect(state,source,seat,field,amount) {
   if (!current||!['enemy','location'].includes(source?.type)||amount<=0) return;
   const row=fightSource(current,source,seat);
   row[field]=(row[field]??0)+amount;
+  const member=current.party[seat];
+  const round=state.combat?.round;
+  if (field==='cursesGiven'&&member?.combatCursesByRound&&round>=1&&round<=5) {
+    addCount(member,'combatCursesByRound',round,amount);
+  }
 }
 
 const heroGenerated=(source,heroHolder=false)=>source
@@ -312,6 +317,10 @@ export function recordToken(state,actor,id,amount,applied,source) {
   if (source?.type==='location'&&source.id===current.location&&current.locationStats) {
     const location=current.locationStats;
     location.tokensCreated=(location.tokensCreated??0)+amount;
+  }
+  if (current.enemyTokensGenerated!==undefined&&
+      (source?.type==='enemy'||!source&&state.combat.enemies.includes(actor))) {
+    current.enemyTokensGenerated+=amount;
   }
   const stack=actor.tokens[id]??actor[id]??0;
   const peak=(row,field)=>{
@@ -557,7 +566,12 @@ export function recordDamage(state,target,amount,source,defeated=false,{
     stats.damageToEnemies=(stats.damageToEnemies??0)+amount;
   }
   if (seat!==-1) {
-    current.party[seat].damage+=amount;
+    const member=current.party[seat];
+    member.damage+=amount;
+    const round=state.combat?.round;
+    if (member.combatDamageByRound&&round>=1&&round<=5&&['enemy','location','status'].includes(source?.type)) {
+      addCount(member,'combatDamageByRound',round,amount);
+    }
     const row=fightSource(current,source??{type:'other',id:'Unattributed'},seat);
     row.damage+=amount;
     if (defeated) row.kills++;
@@ -586,7 +600,10 @@ export function recordDamage(state,target,amount,source,defeated=false,{
   if (target.id==='location'&&current.locationStats) {
     const location=current.locationStats;
     location.damageTaken+=amount;
-    if (defeated) location.defeated=1;
+    if (defeated) {
+      location.defeated=1;
+      location.destroyedRound=state.combat.round;
+    }
     if (Number.isInteger(source?.seat)) {
       const member=location.bySeat[source.seat]??={damageTaken:0,defeated:0};
       member.damageTaken+=amount;

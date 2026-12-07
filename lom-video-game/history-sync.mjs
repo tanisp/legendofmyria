@@ -51,7 +51,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
       'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints','control'],counts) &&
     fields(hero,['actionTotals','tokenImpactByType','heroTokenImpact','indirectTokenImpact'],namedTotals) &&
     optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
-  fields(value,['energyOutsideRed','enemiesPushed','cardsDrawnOutsideRed','cardsLostInRed','presenceTrackedFromRound'],amount=>Number.isInteger(amount)&&amount>=0) &&
+  fields(value,['energyOutsideRed','enemiesPushed','cardsDrawnOutsideRed','cardsLostInRed','presenceTrackedFromRound','enemyTokensGenerated'],amount=>Number.isInteger(amount)&&amount>=0) &&
   list(value.cards,use) && list(value.relics,use) && optional(value.heroicUses,rows=>list(rows,use)) && optional(value.basicEnergyUses,rows=>list(rows,use)) && list(value.sources,source) &&
   object(value.enemies) && Object.entries(value.enemies).every(([id,row])=>identifier(id)&&opponent(row)) &&
   optional(value.enemyInstances,rows=>object(rows)&&Object.entries(rows).every(([id,row])=>identifier(id)&&enemyInstance(row))) &&
@@ -63,7 +63,8 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     .every(key=>optional(value[key],flag=>typeof flag==='boolean')) &&
   optional(value.locationStats,place=>opponent(place)&&namedTotals(place.bySeat)&&
     optional(place.damageToEnemies,amount=>number(amount)&&amount>=0) &&
-    optional(place.tokensCreated,amount=>Number.isInteger(amount)&&amount>=0)) &&
+    optional(place.tokensCreated,amount=>Number.isInteger(amount)&&amount>=0) &&
+    optional(place.destroyedRound,amount=>Number.isInteger(amount)&&amount>0)) &&
   (value.alternatives===undefined||list(value.alternatives,node=>object(node)&&
     fields(node,['encounter','location'],identifier)));
 const pick = value => object(value) && identifier(value.id) && optional(value.seat,number);
