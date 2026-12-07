@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v514', tags:['stats','ux'], notes:[
+    'Sort the Ability Cards and Tokens galleries by name or tracked stats in Run Recap and Stats & History.'
+  ]},
   {version:'Beta v513', tags:['stats'], notes:[
     'Card Types shows draws, offensive and defensive tokens generated, and how much damage, mitigation, and Control each type produces per Energy spent.',
     'Each combat in Run Recap has a Control chart for the party or selected hero.'

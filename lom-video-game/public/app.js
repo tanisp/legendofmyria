@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v513';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v514';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v513';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v514';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -234,6 +234,11 @@ let resultRecapOrigin=null;
 let runReplay=null;
 let replayStep=0;
 let statsOrder={sortKind:'',sort:'',ascending:false};
+let statsUsageOrder={};
+function updateStatsSort(sortKind,sort,ascending) {
+  if (sortKind==='ability-usage'||sortKind==='token-usage') statsUsageOrder[sortKind]={sort,ascending};
+  else statsOrder={sortKind,sort,ascending};
+}
 let statsFilter={sample:'all'};
 let setupSeat = 0;
 let deckHero = 0;
@@ -3502,7 +3507,7 @@ function statsScreen(runs,selected) {
   return statsView({runs,filter:statsFilter,tab:historyTab,selected,
     combatAspect:statsCombatAspect,
     recap,recapSeat,recapDeckSeat,recapRewardsSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
-    ...statsOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,abilityTypeCounts,
+    ...statsOrder,statsUsageOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,abilityTypeCounts,
     filtersOpen:Boolean(root.querySelector('#stats-filter-controls:not([hidden])')),
     cardDetailsOpen:Boolean(root.querySelector('.stats-card-detail[open]')),
     canErase:online.user?.developer===true&&!offlineDownload,
@@ -4922,7 +4927,7 @@ function rememberView() {
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:screen==='replay'?'stats':screen,sandbox:screen==='run'&&state.sandbox===true,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
-      syncSetupDifficulty,deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,sequentialBuildFilter:true,excludeAbandonedByDefault:true,statsOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
+      syncSetupDifficulty,deckHero,sharedDeck,sharedDeckZone,sharedDeckOpener,historyTab,historyAccount,selectedRun,recapSeat,historyListPosition,statsFilter,sequentialBuildFilter:true,excludeAbandonedByDefault:true,statsOrder,statsUsageOrder,localVotes,logDockPinned,logDockOpen,logDockScroll
     }));
   } catch {}
 }
@@ -4949,6 +4954,7 @@ function restoreView() {
     if (!view.excludeAbandonedByDefault) delete statsFilter.abandoned;
     if (!view.sequentialBuildFilter&&statsFilter.build) statsFilter.build=formatGameVersion(statsFilter.build);
     statsOrder=view.statsOrder??statsOrder;
+    statsUsageOrder=view.statsUsageOrder??statsUsageOrder;
     return;
   }
   if (view.room) return;
@@ -7695,7 +7701,7 @@ root.addEventListener('click', event => {
     if (act==='stats-sort') {
       const [sortKind,sort]=val.split(':');
       const column=control.closest('th');
-      statsOrder={sortKind,sort,ascending:column?column.getAttribute('aria-sort')==='descending':control.getAttribute('aria-pressed')!=='true'};
+      updateStatsSort(sortKind,sort,column?column.getAttribute('aria-sort')==='descending':control.getAttribute('aria-pressed')!=='true');
       render();
       root.querySelector(`[data-act="stats-sort"][data-val="${CSS.escape(val)}"]`)?.focus({preventScroll:true});
       return;
@@ -8660,7 +8666,7 @@ root.addEventListener('change', event => {
     openStatsHistory({account:control.value,focusAccount});
   } else if (control.dataset.statsGallerySort) {
     const sortKind=control.dataset.statsGallerySort;
-    statsOrder={sortKind,sort:control.value,ascending:false};
+    updateStatsSort(sortKind,control.value,control.value==='name');
     render();
     root.querySelector(`[data-stats-gallery-sort="${CSS.escape(sortKind)}"]`)?.focus({preventScroll:true});
   } else if (control.dataset.statsFilter) {

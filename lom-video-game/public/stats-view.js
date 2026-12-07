@@ -712,6 +712,38 @@ for (const root of coreCardIds.filter(id=>!coreUpgradeIds.has(id))) {
   }
 }
 
+const cardUsageSorts=[
+  ['played','Played'],['name','Name'],['drawn','Drawn'],['energy','Energy spent'],['damage','Damage dealt'],
+  ['mitigated','Damage mitigated'],['tokens','Tokens generated'],['extraPlays','Extra plays']
+];
+const tokenUsageSorts=[
+  ['shape','Shape'],['name','Name'],['generated','Generated'],['gained','Gained'],['applied','Applied to enemies'],
+  ['used','Used, spent, or consumed'],['damage','Damage dealt'],['mitigated','Damage mitigated'],['peak','Peak stack']
+];
+
+function usageSort(kind,choices,options) {
+  const saved=options.statsUsageOrder?.[kind];
+  const key=choices.some(([value])=>value===saved?.sort)?saved.sort:choices[0][0];
+  const ascending=saved?.sort===key?saved.ascending:key==='name';
+  const direction=key==='name'?(ascending?'A to Z':'Z to A'):(ascending?'Low to high':'High to low');
+  return {
+    controls:`<div class="stats-gallery-sort"><label>Sort by <select data-stats-gallery-sort="${kind}"
+      aria-label="Sort ${kind==='ability-usage'?'Ability Cards':'Tokens'} by">
+      ${choices.map(([value,label])=>`<option value="${value}"${value===key?' selected':''}>${label}</option>`).join('')}</select></label>
+      ${key==='shape'?'':options.button?.(direction,'stats-sort',{
+        value:kind+':'+key,css:'quiet',pressed:ascending,label:'Reverse sort direction'
+      })??''}</div>`,
+    compare:(a,b)=>{
+      if (key==='shape') return 0;
+      const order=ascending?1:-1;
+      if (key==='name') return order*a.name.localeCompare(b.name);
+      const left=a.sortValues[key],right=b.sortValues[key];
+      if (left==null||right==null) return Number(left==null)-Number(right==null)||a.name.localeCompare(b.name);
+      return order*(left-right)||a.name.localeCompare(b.name);
+    }
+  };
+}
+
 function runCardUsage(fights,options,seat=null) {
   const uses=fights.flatMap(fight=>rowsForSeat(fight.cards,seat).map(use=>withCardActionStats(use,fight)));
   const rankTracked=fights.some(fight=>fight.abilityUsageTracking)||uses.some(use=>use.playsByRank);
@@ -739,14 +771,19 @@ function runCardUsage(fights,options,seat=null) {
       ['Unplayed',total(rows,'removedUnplayed')],
       ['Energy generated',total(rows,'energyGenerated')],...cardEffectValues(rows)
     ]);
-    if (values.length) items.push({name,assets:[art],values,played:total(rows,'played'),category:abilityUsageCategory(id)});
+    if (values.length) items.push({name,assets:[art],values,category:abilityUsageCategory(id),sortValues:{
+      played:total(rows,'played'),drawn:cardDrawTotal(rows),energy:total(rows,'energy'),damage:total(rows,'damage'),
+      mitigated:total(rows,'hpSaved')+total(rows,'healed'),tokens:cardTokenTotal(rows,'tokensCreated','tokensGenerated'),
+      extraPlays:total(rows,'extraPlays')
+    }});
   }
-  items.sort((a,b)=>b.played-a.played||a.name.localeCompare(b.name));
+  const sort=usageSort('ability-usage',cardUsageSorts,options);
+  items.sort(sort.compare);
   const sections=['Main Deck Cards','Core Cards','Starter Cards','Curses'].map(category=>{
     const cards=items.filter(item=>item.category===category);
     return cards.length?`<section class="recap-ability-group"><h3>${category}</h3>${statsGallery(cards,options,'card-usage')}</section>`:'';
   }).join('');
-  return totals+(sections||'<p>No Ability Cards recorded.</p>');
+  return totals+(sections?sort.controls+sections:'<p>No Ability Cards recorded.</p>');
 }
 
 const nonzeroCardStats=values=>values.filter(([,value])=>value>0)
@@ -1404,25 +1441,38 @@ function tokenStats(fights,options,personal=false) {
     if (spentTokens.has(id)) addCount('Spent',usage);
     if (specialTokens.has(id)) addCount('Breakpoints met',measure(fight=>read(fight.tokenBreakpoints,id)));
     const attackDealt=measure(fight=>impact(id,fight,'attack')).value;
+    const dotDealt=measure(fight=>impact(id,fight,'dot'));
+    const directMitigation=measure(fight=>mitigated(id,fight)).value;
     if (attackBonusTokens.has(id)||attackDealt>0) add('Attack token damage dealt',attackDealt);
-    if (dotTokens.has(id)) addCount('DoT token damage dealt',measure(fight=>impact(id,fight,'dot')));
+    if (dotTokens.has(id)) addCount('DoT token damage dealt',dotDealt);
     if (avoidanceTokens.has(id)||blockingTokens.has(id)) {
       const label=avoidanceTokens.has(id)?'Damage avoided':'Damage blocked';
-      add(label,measure(fight=>mitigated(id,fight)).value);
+      add(label,directMitigation);
     }
     if (id==='ward') add('Effects blocked',measure(wardBlocks).value);
-    add('Indirect damage dealt',measure(fight=>indirect(id,fight,'damage')).value);
-    add('Indirect damage mitigated',measure(fight=>indirect(id,fight,'prevented')).value);
-    add('Indirect HP healed',measure(fight=>indirect(id,fight,'healed')).value);
-    if (negative||applied.value>0) add('Peak on an enemy',peak(id,fight=>fight.appliedTokenPeaks));
-    if (!negative||gained.value>0) add('Peak held',peak(id,fight=>fight.heroTokenPeaks??(!negative?fight.tokenPeaks:null)));
+    const indirectDamage=measure(fight=>indirect(id,fight,'damage')).value;
+    const indirectMitigation=measure(fight=>indirect(id,fight,'prevented')).value;
+    const indirectHealing=measure(fight=>indirect(id,fight,'healed')).value;
+    add('Indirect damage dealt',indirectDamage);
+    add('Indirect damage mitigated',indirectMitigation);
+    add('Indirect HP healed',indirectHealing);
+    const peakApplied=peak(id,fight=>fight.appliedTokenPeaks);
+    const peakHeld=peak(id,fight=>fight.heroTokenPeaks??(!negative?fight.tokenPeaks:null));
+    if (negative||applied.value>0) add('Peak on an enemy',peakApplied);
+    if (!negative||gained.value>0) add('Peak held',peakHeld);
+    const sum=(...amounts)=>amounts.some(Number.isFinite)?amounts.reduce((total,amount)=>total+(amount??0),0):null;
     const name=id[0].toUpperCase()+id.slice(1);
-    return [id,{name,assets:[{name,image:'/assets/token/'+id}],values}];
+    return [id,{name,assets:[{name,image:'/assets/token/'+id}],values,sortValues:{
+      generated:sum(gained.value,applied.value),gained:gained.value,applied:applied.value,used:usage.value,
+      damage:sum(attackDealt,dotDealt.value,indirectDamage),mitigated:sum(directMitigation,indirectMitigation,indirectHealing),
+      peak:peakApplied==null&&peakHeld==null?null:Math.max(peakApplied??0,peakHeld??0)
+    }}];
   }));
+  const sort=usageSort('token-usage',tokenUsageSorts,options);
   const ordered=Object.values(tokenShapes).flat();
   ordered.push(...ids.filter(id=>!ordered.includes(id)));
   const groups=['Positive','Negative','Special'].map(type=>{
-    const itemsOfType=ordered.filter(id=>items.has(id)&&tokenType(id)===type).map(id=>items.get(id));
+    const itemsOfType=ordered.filter(id=>items.has(id)&&tokenType(id)===type).map(id=>items.get(id)).sort(sort.compare);
     return itemsOfType.length?`<section class="stats-token-group"><h3>${type} tokens</h3>${statsGallery(itemsOfType,options,'token')}</section>`:'';
   }).join('');
   const sumCounts=(values,include=()=>true)=>values&&Object.entries(values).reduce((sum,[id,count])=>sum+(include(id)?count:0),0);
@@ -1433,7 +1483,7 @@ function tokenStats(fights,options,personal=false) {
   const metrics=totals.filter(([,row])=>row.value!==0)
     .flatMap(([label,{value,rounds}])=>[[label,value],[label+' per round',perRound(value,rounds),2]]);
   return `${metrics.length?recapMetrics(metrics):''}
-    ${groups||'<p class="stats-empty">No token changes recorded.</p>'}`;
+    ${groups?sort.controls+groups:'<p class="stats-empty">No token changes recorded.</p>'}`;
 }
 
 const recapActionNames=[
