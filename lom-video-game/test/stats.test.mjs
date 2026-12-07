@@ -5,7 +5,7 @@ import { availableNodes, combatTargets, createRun, describeCard, dispatch, playa
 import { onlineAccountSeat, restoreHistoricalAttackCredit, summarizeRun } from '../public/run-history.js';
 import { allOnlineMode, filterRuns, heroPerformance, runDetail, statsRunForFilter, statsView } from '../public/stats-view.js';
 import { phaseTimeRows, recordConsumed, recordEnemy, recordToken, recordTokenImpact } from '../public/run-stats.js';
-import { formatGameVersion, nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
+import { formatGameVersion, nextGameVersion, groupPatchNotes, patchNotes, patchTags } from '../public/patch-notes.js';
 
 test('online modes use the same runs and distinguish account stats from party stats',()=>{
   const setup=[{id:'reaver',mentor:'crow',rank:0},{id:'adept',mentor:'lightbringer',rank:1}];
@@ -684,6 +684,24 @@ test('the archive preserves historical build aliases and numbers every patch fro
     const prior=patchNotes[index+1];
     if (prior) assert.equal(patch.version,nextGameVersion(prior.version));
   }
+});
+
+test('patch notes keep each entry in its numbered milestone', () => {
+  const groups=groupPatchNotes();
+  assert.deepEqual(groups.flatMap(group=>group.patches),patchNotes);
+  const completed=groups.filter(group=>group.end<=500);
+  assert.equal(completed.length,10);
+  assert.equal(new Set(completed.map(group=>group.name)).size,10);
+  for (const {end,range,highlights,patches} of completed) {
+    assert.equal(patches.length,50);
+    assert.equal(patches[0].version,`Beta v${end}`);
+    assert.equal(patches.at(-1).version,`Beta v${end-49}`);
+    assert.equal(range,`Beta v${end-49}–v${end}`);
+    assert.ok(highlights.length>0);
+  }
+  const recent=groupPatchNotes([{version:'Beta v502'},...patchNotes.filter(patch=>Number(patch.version.slice(6))<=501)])[0];
+  assert.equal(recent.range,'Beta v501–v502');
+  assert.deepEqual(recent.patches.map(patch=>patch.version),['Beta v502','Beta v501']);
 });
 
 test('Beta releases advance by one whole number', () => {

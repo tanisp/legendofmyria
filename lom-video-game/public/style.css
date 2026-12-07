@@ -558,6 +558,29 @@ dialog::backdrop { background:#080a10b3; }
 .btn.version-entry.eyebrow { color:var(--gold-light); text-transform:none; }
 .version-entry .diamond { margin:0; }
 .patch-notes-panel { width:min(740px,calc(100% - 1rem)); }
+.patch-update { margin:.65rem .15rem; border:1px solid var(--control-edge); border-radius:8px; }
+.patch-update > summary {
+  position:relative; display:block; padding:.8rem 2.1rem .8rem .9rem; cursor:pointer; border-radius:inherit;
+}
+.patch-update > summary::-webkit-details-marker { display:none; }
+.patch-update > summary::after {
+  content:''; position:absolute; inset-block-start:1.18rem; inset-inline-end:1rem;
+  width:.48rem; height:.48rem; border-inline-end:2px solid; border-block-end:2px solid;
+  color:var(--gold-light); rotate:45deg;
+}
+.patch-update[open] > summary::after { rotate:225deg; inset-block-start:1.4rem; }
+.patch-update > summary:hover { background:var(--control-hover); }
+.patch-update > summary:focus-visible { outline:2px solid var(--gold-light); outline-offset:2px; }
+.patch-update-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.2rem .75rem; }
+.patch-update-title { color:var(--gold-light); font:700 clamp(1.1rem,3vw,1.4rem)/1.2 var(--serif); }
+.patch-update-range { color:var(--muted); font-size:.8rem; white-space:nowrap; }
+.patch-update-highlights { display:grid; gap:.38rem; margin-top:.6rem; font-size:.9rem; line-height:1.45; }
+.patch-update-highlights > span { display:grid; grid-template-columns:.38rem 1fr; align-items:start; gap:.48rem; }
+.patch-update-highlights > span::before {
+  content:''; width:.26rem; height:.26rem; margin-top:.55em; border-radius:50%; background:var(--gold-light);
+}
+.patch-update-entries { padding-inline:.7rem; }
+
 .patch-entry { padding:.7rem .35rem; border-top:1px solid var(--line); }
 .patch-entry h3 { font-size:1rem; color:var(--gold-light); }
 .patch-tags { display:flex; flex-wrap:wrap; gap:.3rem; list-style:none; margin:.4rem 0 .5rem; padding:0; }

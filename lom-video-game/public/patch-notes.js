@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v501', tags:['ux'], notes:[
+    'Patch Notes groups the beta archive into named 50-patch updates, each with a summary and an expandable list of individual patches.'
+  ]},
   {version:'Beta v500', tags:['rules','ux','visual'], notes:[
     'Wild Evocation shows its effect icons and values and requires exactly X distinct effects, with all five resolving in card order at 5 or more Energy.',
     'Card and Energy choices resolve automatically when every eligible option is required.',
@@ -1460,6 +1463,116 @@ export const patchNotes = [
   {version:'Beta v2', previousVersion:'Beta v0.1', legacy:'v1', tags:['accessibility'], notes:['Enter claims Rewards after both pairs are selected.']},
   {version:'Beta v1', previousVersion:'Beta v0', legacy:'v0', tags:['feature'], notes:['First numbered beta with solo setup, Rewards, Map, and Battlefield.']}
 ];
+
+// Key each milestone by the last patch it covers. New patches begin the next 50-patch block.
+const milestones = {
+  50: {
+    name: 'The Adventure Begins',
+    highlights: [
+      'The first beta connected solo setup, Rewards, Virtues, formation, the map, and combat. The browser could restore a saved run, and Run History kept the route, rewards, final decks, and seed.',
+      'Shared-device play expanded to six heroes. Online co-op added private invite rooms, guest seats, and a shared Hero Turn with readiness votes.',
+      'Combat gained rank damage forecasts, shared pings, in-play activation, and visible Energy discounts. The in-game rulebook and deck previews made rules and card art easier to find.',
+      'Early balance passes reworked Reinforcements, the Twins, Baleful Spirit, and Hobgoblin. Legendary exhaustion took an Energy card in place of the next Energy play.'
+    ]
+  },
+  100: {
+    name: 'The Playtester’s Chronicle',
+    highlights: [
+      'Stats & History introduced illustrated recaps, filters, and JSON export. Recorded runs gained step-by-step replays, and signed-in players could sync offline recaps across devices.',
+      'Combat added attack and hit-check animations, outgoing damage and token previews, and incoming damage forecasts for each rank. Hero previews exposed Hand, Energy, In Play, and the piles.',
+      'Portrait layouts made Rewards and combat playable on touchscreens. Online players could inspect teammates’ cards, and shared adventure steps gained readiness checks.',
+      'Solo started with tier II Core cards and four opening Reward pairs. The second combat put Elites on their + sides, and Shifter’s Cunning drew on the first Aggressive play on either face.'
+    ]
+  },
+  150: {
+    name: 'The Co-op Command Table',
+    highlights: [
+      'Co-op added live teammate cursors and a shared action stack. The queue showed who was resolving an effect and reserved or refunded Energy as plays were validated.',
+      'All 18 Relics were updated. Refresh effects worked with RED and other refreshes, optional activation payoffs became explicit, and Hone gained a fallback for decks without Basic Energy.',
+      'The Adventure Log became an illustrated desktop dock, the Player Reference explained how to play, and hero setup added full Core upgrade paths. Rewards and Virtue screens scaled their cards for desktop and mobile.',
+      'Hero recaps separated personal fight and card stats. Poison and Bleed credited the hero who applied them, and a saved Campfire could heal the party before Zenith.'
+    ]
+  },
+  200: {
+    name: 'The Four Acts',
+    highlights: [
+      'The region map assembled as routes flipped into view. Full hex previews showed starting enemies and Region Bonuses, and used or skipped paths stayed visible.',
+      'The December 2 rules and art pass updated 271 Ability, Energy, and Relic faces. Aggressive, Tactical, Enhancement, and Sustain became distinct types, with Loss as the only trait.',
+      'Act titles and phase transitions tied Rewards, Map, and Combat together. A new run bar tracked the current step, and recaps broke down time, damage, and token effects by hero or phase.',
+      'Hero setup showed full portraits, starting decks, difficulty, and second Heroic Energy. Empty-rank attacks became automatic misses and still spent applicable attacker tokens.'
+    ]
+  },
+  250: {
+    name: 'The Battle Comes Alive',
+    highlights: [
+      'The opening added a creator credit and staged title reveal. Mobile gained Battlefield zoom and tap-to-confirm travel, while Rewards animated picks into decks and framed Virtue changes.',
+      'RED moved to the start of the Hero Turn. Energy and new cards visibly arrived, eligible Energy could auto-activate, and X-cost previews showed the possible damage and token range.',
+      'Individual impacts, healing, dodges, status effects, and card transfers received distinct animations. Lethal hits could display negative HP, and recaps tracked overkill separately.',
+      'Lightbringer’s Zeal moved its heal to the start of the Hero Turn. Unleashed Spirits became targetable without taking damage, and the Heart of Corruption summoned all four Corrupted Heroes on its flip.'
+    ]
+  },
+  300: {
+    name: 'Into the Fray',
+    highlights: [
+      'Desktop card play shifted to drag or keyboard input with live targeting previews. Hover Growth and click-to-spotlight inspection let players read cards without leaving the board.',
+      'Focus Play and Max Hand Size reshaped the combat zones. Played cards gained a visible resolving stack, while discard, loss, top-deck, and Push choices moved onto their cards or targets.',
+      'The finishing blow added a slowed spotlight on the hero and enemy. Rewards carried chosen pairs into Virtues and scrolled to cards as deck changes resolved.',
+      'Pathfinder traps armed a rank for the next Hero Turn. Dark Phantasm+ depended on a living Shadow That Moves for protected Stealth, and Mazarak and the Vampire Noble received revised summon placement.'
+    ]
+  },
+  350: {
+    name: 'The Finishing Blow',
+    highlights: [
+      'Multi-hit attacks, Bleed and Poison, and hero exhaustion gained cinematic slowdowns. Summons, boss flips, enemy movement, and Intention cards stayed aligned through combat.',
+      'Arcane Brilliance resolved its plays in order with separate hit checks when needed. If its first target fell, the copy could choose another enemy in range.',
+      'Run History recorded device, card usage, defenses, critical checks, rewards, and paths by act. Offline Sandbox let developers test a run outside Stats & History.',
+      'Mobile added swipeable spotlights and damage breakdowns. Traps picked ranks on the battlefield, Flight picked a slot, and repeatable enemy summons followed their rules and available space.'
+    ]
+  },
+  400: {
+    name: 'Rewards and Reckoning',
+    highlights: [
+      'Rewards received a dedicated board with drag selection, larger card slots, and a clearer Virtue flow. Offline parties advanced to the next unfinished hero, and mobile Add and Improve gained card confirmation.',
+      'Hero setup added Random Heroes and synced party difficulty by default. The Campfire got a new backdrop and animation, and the game saved it for when a hero needed healing.',
+      'Victory and Defeat gained illustrated reveals and distinct returns to the main menu. Recaps opened from either result with matching artwork and returned to that result.',
+      'Damage attribution expanded to card-level mitigation and Poison and Bleed. Run Summary gained Offense and Defense charts, and X-cost payment gained a stepper that preserved X on replay.'
+    ]
+  },
+  450: {
+    name: 'Anatomy of a Run',
+    highlights: [
+      'Run Aspects added a Control chart alongside Offense and Defense. Highlights named leading heroes, cards, and tokens, and each combat showed its own charts and starting and ending HP.',
+      'Ability, Energy, Token, and Action breakdowns expanded alongside illustrated enemy and Location stats. Rewards replayed draft and Virtue choices by hero, with final decks and map paths available in the recap.',
+      'Stats & History split into a cross-run Stats view and a browsable History, with filters for version, tracking coverage, and online account scope. Overall stats tracked options seen, picked, and passed over.',
+      'Legendary started with three Basic Energy. Androminus, Baleful Spirit, Disrupter, Red Mask, and several Locations received balance or lineup updates. Ghostly Tendrils attacked every hero tied for highest HP.'
+    ]
+  },
+  500: {
+    name: 'Tactical Precision',
+    highlights: [
+      'Desktop and mobile shared a pannable, zoomable Rewards board. Mobile gained closer map zoom, better Energy and In-Play spacing, and a portrait title animation.',
+      'Combat prompts moved to the relevant card zones, with visible refresh, discard, and loss icons. Pile counts and flights followed the animation, and Auto-Activate Energy waited for the RED draw to finish.',
+      'Stats added second Heroic Energy filters, Total Energy efficiency, better attack-token attribution, and regional totals and averages for combat and path choices.',
+      'Solo and duo moved to nine Intentions. Bleed and Poison both resolved through overkill, Wild Evocation gained an exact effect count, and combat finales highlighted every enemy defeated by the winning attack.'
+    ]
+  }
+};
+
+export function groupPatchNotes(patches=patchNotes) {
+  const groups=new Map();
+  for (const patch of patches) {
+    const number=Number(patch.version.slice('Beta v'.length));
+    const end=Math.ceil(number/50)*50;
+    if (!groups.has(end)) {
+      const start=end-49;
+      const range=start===number?`Beta v${start}`:`Beta v${start}–v${number}`;
+      const milestone=number===end?milestones[end]:null;
+      groups.set(end,{end,range,name:milestone?.name??'Recent Patches',highlights:milestone?.highlights??[],patches:[]});
+    }
+    groups.get(end).patches.push(patch);
+  }
+  return [...groups.values()];
+}
 
 // Recorded runs can carry either of the two previous version formats.
 const historicalVersions = new Map();

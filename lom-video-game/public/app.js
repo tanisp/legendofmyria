@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v500';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v501';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v491';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v500';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v501';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -3827,7 +3827,7 @@ function adventureLogDock() {
   </aside>`;
 }
 
-function dialog() {
+function dialog(openPatchUpdates) {
   if (!panel) return '';
   let body = '';
   let title;
@@ -3877,10 +3877,23 @@ function dialog() {
   } else if (panel === 'patch-notes') {
     title = 'Patch Notes';
     panelClass = 'large-dialog patch-notes-panel';
-    body = patchNotes.map(({version,tags,notes})=>`<section class="patch-entry">
-      <h3>${escape(version)}</h3>
-      <ul class="patch-tags" aria-label="Change categories">${tags.map(tag=>`<li>${escape(patchTags[tag])}</li>`).join('')}</ul>
-      <ul class="patch-changes">${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul></section>`).join('');
+    body = groupPatchNotes().map(({end,range,name,highlights,patches})=>`<details class="patch-update" data-patch-update="${end}"
+      ${(openPatchUpdates?.has(end)??patches.length===1)?'open':''}>
+      <summary>
+        <span class="patch-update-heading">
+          <span class="patch-update-title">${escape(name)}</span>
+          <span class="patch-update-range">${escape(range)}</span>
+        </span>
+        ${highlights.length?`<span class="patch-update-highlights">${highlights.map(note=>`<span>${escape(note)}</span>`).join('')}</span>`:''}
+      </summary>
+      <div class="patch-update-entries">
+        ${patches.map(({version,tags,notes})=>`<section class="patch-entry">
+          <h3>${escape(version)}</h3>
+          <ul class="patch-tags" aria-label="Change categories">${tags.map(tag=>`<li>${escape(patchTags[tag])}</li>`).join('')}</ul>
+          <ul class="patch-changes">${notes.map(note=>`<li>${escape(note)}</li>`).join('')}</ul>
+        </section>`).join('')}
+      </div>
+    </details>`).join('');
   } else if (panel === 'settings') {
     title = screen==='run'&&state?`Settings · ${state.sandbox?'Sandbox':'Standard'}`:'Settings';
     const descriptionId=name=>`setting-description-${name}`;
@@ -4337,6 +4350,9 @@ function render(options = {}) {
   const setupSectionScroll = new Map([...root.querySelectorAll('[data-setup-section]')].map(section=>
     [section.dataset.setupSection,section.scrollTop]));
   const oldDialogBody = root.querySelector('.large-dialog-body');
+  const previousPatchNotes=oldDialogBody?.closest('.patch-notes-panel');
+  const openPatchUpdates=previousPatchNotes?new Set([...previousPatchNotes.querySelectorAll('[data-patch-update][open]')]
+    .map(update=>Number(update.dataset.patchUpdate))):null;
   const previousNavStep=root.querySelector('.run-nav')?.dataset.runStep;
   logDockScroll = root.querySelector('.log-dock-body')?.scrollTop ?? logDockScroll;
   const dialogScroll = oldDialogBody?.scrollTop ?? 0;
@@ -4436,7 +4452,7 @@ function render(options = {}) {
   root.innerHTML = `${showTop?top():''}
     ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
-    ${screen==='run'?'<div data-event-popup></div>':''}${dialog()}
+    ${screen==='run'?'<div data-event-popup></div>':''}${dialog(openPatchUpdates)}
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`;
   recapJump=null;
   scheduleRecapNavigation();
@@ -4712,6 +4728,7 @@ function render(options = {}) {
       closePanel();
       document.querySelector('#announcement').textContent='Account settings saved.';
     });
+    if (panel==='patch-notes'&&previousPatchNotes) modal.querySelector('.large-dialog-body').scrollTop=dialogScroll;
     if (panel==='debug' && oldDialogBody?.closest('.debug-panel')) {
       modal.querySelector('.large-dialog-body').scrollTop = dialogScroll;
       const field = focusedDebugField && modal.querySelector(`[data-debug-field="${focusedDebugField}"]`);
