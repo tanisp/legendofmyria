@@ -4147,4 +4147,4 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 .glossary-gallery li { display:grid; gap:.3rem; min-width:0; overflow-wrap:anywhere; }
 .glossary-gallery .btn.glossary-art { width:100%; padding:0; min-height:0; }
-.glossary-gallery img { width:100%; height:auto; max-height:calc(var(--glossary-card) * 1.4); object-fit:contain; }
+.glossary-gallery img { width:100%; height:auto; aspect-ratio:auto 5 / 7; max-height:calc(var(--glossary-card) * 1.4); object-fit:contain; }

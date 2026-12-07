@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v540', tags:['visual','bugfix'], notes:[
+    'Glossary images reserve their space while loading so artwork near the viewport loads first.'
+  ]},
   {version:'Beta v539', tags:['feature','visual'], notes:[
     'Open Glossary from the main menu to browse and search heroes, cards, enemies, encounters, and core components.'
   ]},
