@@ -154,8 +154,8 @@ export function recordEnemyInstance(state,enemy) {
   if (instances) instances[enemy.id]={kind:enemy.kind,hpLost:0,bySeat:{}};
 }
 
-function useRow(state,type,id,seat) {
-  const rows=fight(state)?.[type];
+function useRow(current,type,id,seat) {
+  const rows=current?.[type];
   if (!rows || !id) return;
   const row=rows.find(entry=>entry.id===id&&entry.seat===seat)??{id,seat};
   if (!rows.includes(row)) rows.push(row);
@@ -163,7 +163,7 @@ function useRow(state,type,id,seat) {
 }
 
 export function recordUse(state,type,id,seat,field,amount=1) {
-  const row=useRow(state,type,id,seat);
+  const row=useRow(fight(state),type,id,seat);
   if (!row) return;
   row[field]=(row[field]??0)+amount;
 }
@@ -198,7 +198,7 @@ export function recordCardPresence(state,source) {
   const type=cardUseType(state,source);
   if (!type) return;
   current[type]??=[];
-  const row=useRow(state,type,source.id,source.seat);
+  const row=useRow(current,type,source.id,source.seat);
   if (!row) return;
   const rounds=row.presentRounds??=[];
   if (!rounds.includes(round)) rounds.push(round);
@@ -220,7 +220,7 @@ export function recordCardEffect(state,source,field,amount=1,category,redPhase=f
   const current=fight(state), type=cardUseType(state,source);
   if (!current||!type) return;
   current[type]??=[];
-  const row=useRow(state,type,source.id,source.seat);
+  const row=useRow(current,type,source.id,source.seat);
   if (!row) return;
   if (category) addCount(row,field,category,amount);
   else {
@@ -235,7 +235,7 @@ export function recordCardEffect(state,source,field,amount=1,category,redPhase=f
 export function recordAbilityPlay(state,seat,id,energy=0) {
   recordUse(state,'cards',id,seat,'played');
   recordUse(state,'cards',id,seat,'energy',energy);
-  const row=useRow(state,'cards',id,seat);
+  const row=useRow(fight(state),'cards',id,seat);
   const rank=['front','middle','back'][state.party[seat]?.rank];
   if (rank) addCount(row,'playsByRank',rank,1);
   recordActionValue(state,'Play Ability',1,seat);
@@ -252,6 +252,16 @@ export function recordHealing(state,seat,amount,performer=seat,attempted=amount,
   recordCardEffect(state,source,'healed',amount);
   recordIndirectTokenImpact(state,source?.tokenCredits,'healed',amount);
   recordActionValue(state,'Heal',amount,performer,count);
+}
+
+export function recordCardDraw(state,seat,id,redPhase) {
+  // Every draw into hand counts toward the card's usage, including automatic draws.
+  const current=ongoingFight(state);
+  if (!current?.cardFlow) return;
+  const row=useRow(current,'cards',id,seat);
+  if (!row) return;
+  row.drawn=(row.drawn??0)+1;
+  if (!redPhase&&!combatStatsPaused(state)) row.drawnOutsideRed=(row.drawnOutsideRed??0)+1;
 }
 
 export function recordCardFlow(state,seat,id,field) {

@@ -1011,7 +1011,7 @@ test('Biggest Hit ranks by full damage and reports overkill for both the target 
   assert.equal(validOfflineRecap(legacy),false);
 });
 
-test('card usage excludes RED draws and cleanup while keeping plays scoped by hero',()=>{
+test('card usage includes RED draws while action counts exclude RED and Cleanup',()=>{
   let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0},{id:'shifter',mentor:'pathfinder',rank:1}],25),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
   const action=(type,values={})=>{run=dispatch(run,{type,...values},{elapsedMs:500});};
@@ -1019,8 +1019,10 @@ test('card usage excludes RED draws and cleanup while keeping plays scoped by he
   const used=(seat,id)=>current().cards.find(row=>row.seat===seat&&row.id===id);
   const before=run.combat.heroes.map(actor=>actor.hand.map(({id})=>id));
   for (const [seat,hand] of before.entries()) for (const id of new Set(hand)) {
-    assert.equal(used(seat,id).drawn,undefined);
+    assert.equal(used(seat,id).drawn,hand.filter(card=>card===id).length);
+    assert.equal(used(seat,id).drawnOutsideRed,undefined);
   }
+  assert.equal(current().actionTotals.Draw,undefined);
   const actor=run.combat.heroes[0];
   const key=run.nextKey++;
   actor.infiniteEnergy=true;
@@ -1056,8 +1058,13 @@ test('card usage excludes RED draws and cleanup while keeping plays scoped by he
     assert.deepEqual(titles.slice(cardsIndex,cardsIndex+8),['Ability Cards','Card Types','Energy','Tokens','Actions','Virtues','Enemies','Locations']);
     assert.ok(!titles.includes('Exhausts'));
     assert.doesNotMatch(markup,/<dt>Unplayed<\/dt>/);
-    assert.match(markup,/<dt>Cards drawn<\/dt><dd>0<\/dd>/);
     const usage=markup.split('id="recap-cards"')[1].split('id="recap-card-types"')[0];
+    const draws=current().cards.filter(row=>seat===null||row.seat===seat)
+      .reduce((count,row)=>count+(row.drawn??0),0);
+    assert.ok(draws>0);
+    assert.match(usage,new RegExp(`<dt>Cards drawn</dt><dd>${draws}</dd>`));
+    assert.match(usage,/<dt>Drawn<\/dt><dd>[1-9]/);
+    assert.equal(current().actionTotals.Draw,undefined);
     assert.doesNotMatch(usage.split('stats-gallery-card-usage')[1]??'',/<dd>0<\/dd>/);
     assert.equal([...markup.matchAll(/<h3>Control<\/h3>/g)].length,1);
   }

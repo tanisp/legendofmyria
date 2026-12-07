@@ -3,7 +3,7 @@ import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, with
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
   recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource, recordCardPresence,
-  combatStatsPaused, withoutCombatStats } from './run-stats.js?v=v478';
+  combatStatsPaused, withoutCombatStats } from './run-stats.js?v=v512';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);

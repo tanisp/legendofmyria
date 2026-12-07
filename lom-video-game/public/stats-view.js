@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, regions, relics, virtueFace } from './content.js?v=v449';
 import { formatGameVersion } from './patch-notes.js?v=v506';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
-import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v478';
+import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v512';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v469';
 import { isRunDevice, onlineAccountSeat, runDevices, secondHeroicEnergyHero } from './run-history.js?v=v481';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
@@ -589,14 +589,14 @@ function splitDamage(rows,allDamage) {
 }
 
 function addCardFlow(rows,fight,seat=null) {
-  if (!fight.abilityUsageTracking) return;
+  if (!fight.cardFlow&&!fight.abilityUsageTracking) return;
   const uses=fight.cards.filter(use=>seat===null||use.seat===seat);
   const owned=fight.party.flatMap((hero,index)=>seat===null||seat===index?hero.cards??[]:[]);
   for (const id of new Set([...owned,...uses.map(use=>use.id)])) {
     const row=rows.get(id)??{id};
     const entries=uses.filter(use=>use.id===id);
     row.flowFights=(row.flowFights??0)+1;
-    row.drawn=(row.drawn??0)+total(entries,'drawnOutsideRed');
+    row.drawn=(row.drawn??0)+cardDrawTotal(entries);
     if (fight.cardImpactTracking) row.cardImpactTracked=true;
     rows.set(id,row);
   }
@@ -618,6 +618,8 @@ function cardTokenTotal(rows,byType,legacy) {
   return rows.reduce((sum,row)=>sum+(row[legacy]??0)+
     Object.values(row[byType]??{}).reduce((count,value)=>count+value,0),0);
 }
+
+const cardDrawTotal=uses=>uses.reduce((sum,use)=>sum+(use.drawn??use.drawnOutsideRed??0),0);
 
 function drawsOutsideRed(fights,uses) {
   return fights.some(fight=>fight.abilityUsageTracking)||uses.some(use=>use.drawnOutsideRed>0)
@@ -697,7 +699,7 @@ function runCardUsage(fights,options,seat=null) {
   const rankTracked=fights.some(fight=>fight.abilityUsageTracking)||uses.some(use=>use.playsByRank);
   const totals=recapMetrics([
     ['Cards played',total(uses,'played')],['Energy spent on cards',total(uses,'energy')],
-    ['Cards drawn',drawsOutsideRed(fights,uses)],
+    ['Cards drawn',fights.some(fight=>fight.cardFlow||fight.abilityUsageTracking)||cardDrawTotal(uses)>0?cardDrawTotal(uses):null],
     ...['Front','Middle','Back'].map(rank=>[
       'Cards played from '+rank,rankTracked?total(uses.map(use=>use.playsByRank??{}),rank.toLowerCase()):null
     ])
@@ -715,7 +717,7 @@ function runCardUsage(fights,options,seat=null) {
     const art=artFor('cards',face);
     const name=coreCardLineages.has(id)?cards[id].name.replace(/ (?:IV|III|II|I)$/,''):art.name;
     const values=nonzeroCardStats([
-      ['Drawn',total(rows,'drawnOutsideRed')],['Played',total(rows,'played')],
+      ['Drawn',cardDrawTotal(rows)],['Played',total(rows,'played')],
       ['Unplayed',total(rows,'removedUnplayed')],
       ['Energy generated',total(rows,'energyGenerated')],...cardEffectValues(rows)
     ]);

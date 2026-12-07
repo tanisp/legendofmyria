@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v512', tags:['stats','bugfix'], notes:[
+    'Ability Cards counts draws during RED. The Actions section continues to count only actions outside RED and Cleanup.'
+  ]},
   {version:'Beta v511', tags:['stats'], notes:[
     'Arcane Brilliance, Resourceful, and other replay effects get credit for the extra plays they create and what those plays do.'
   ]},
