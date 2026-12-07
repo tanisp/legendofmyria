@@ -697,6 +697,8 @@ test('patch notes keep each entry in its numbered milestone', () => {
   assert.deepEqual(groups.flatMap(group=>group.patches),patchNotes);
   const completed=groups.filter(group=>group.end<=500);
   assert.equal(completed.length,10);
+  assert.equal(groups[0].recent,true);
+  assert.ok(completed.every(group=>!group.recent));
   assert.equal(new Set(completed.map(group=>group.name)).size,10);
   for (const {end,range,highlights,patches} of completed) {
     assert.equal(patches.length,50);

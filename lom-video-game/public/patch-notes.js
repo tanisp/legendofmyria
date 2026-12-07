@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v525', tags:['ux'], notes:[
+    'Recent Patches opens automatically when viewing Patch Notes.'
+  ]},
   {version:'Beta v524', tags:['stats'], notes:[
     'Structured Events Tracking Only filters Stats and History to Beta v519 and newer. The version filter groups those builds separately.',
     'Mobile Stats and History preview only the filters that differ from their defaults.'
@@ -1700,7 +1703,7 @@ export function groupPatchNotes(patches=patchNotes) {
       const start=end-49;
       const range=start===number?`Beta v${start}`:`Beta v${start}–v${number}`;
       const milestone=number===end?milestones[end]:null;
-      groups.set(end,{end,range,name:milestone?.name??'Recent Patches',icon:milestone?.icon??'clock',
+      groups.set(end,{end,range,recent:!milestone,name:milestone?.name??'Recent Patches',icon:milestone?.icon??'clock',
         highlights:milestone?.highlights??[],patches:[]});
     }
     groups.get(end).patches.push(patch);
