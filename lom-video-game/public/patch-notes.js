@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v535', tags:['visual'], notes:[
+    'The Mods shortcut in in-run Settings uses the same icon as the main menu.'
+  ]},
   {version:'Beta v534', tags:['visual','stats'], notes:[
     'Hero thumbnails in Run History are square for solo and party runs.',
     'In-run Settings includes a Mods shortcut for Dev accounts and a red Abandon Run button.'
