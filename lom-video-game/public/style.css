@@ -4166,11 +4166,12 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   background:var(--panel); border:1px solid var(--line); border-radius:8px;
 }
 .glossary-group { display:grid; gap:.45rem; min-width:0; }
+.glossary-category > h2,.glossary-group > :is(h2,h3) { text-align:center; }
 .glossary-gallery {
-  display:flex; flex-wrap:wrap;
+  display:flex; flex-wrap:wrap; justify-content:center;
   align-items:start; gap:.75rem .6rem; list-style:none; margin:0; padding:0;
 }
-.glossary-gallery li { display:grid; gap:.3rem; width:min(var(--glossary-card),100%); min-width:0; overflow-wrap:anywhere; }
+.glossary-gallery li { display:grid; gap:.3rem; width:min(var(--glossary-card),100%); text-align:center; min-width:0; overflow-wrap:anywhere; }
 .glossary-gallery .btn.glossary-art { position:relative; width:100%; padding:0; min-height:0; }
 .glossary-gallery img { width:100%; height:auto; aspect-ratio:auto 5 / 7; max-height:calc(var(--glossary-card) * 1.4); object-fit:contain; }
 

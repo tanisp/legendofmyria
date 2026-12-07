@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v545', tags:['visual'], notes:[
+    'Glossary asset rows and section headings are centered.'
+  ]},
   {version:'Beta v544', tags:['ux'], notes:[
     'Stats, History, Run Recaps, and the Glossary share floating Back and scroll-to-top controls.',
     'Desktop Hero Select crops the large portrait as needed to fit the setup controls in view.',
