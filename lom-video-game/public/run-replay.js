@@ -1,5 +1,5 @@
 import { takeReplayEvidence, validReplayEvidence } from './replay-evidence.js?v=v519';
-import { availableNodes } from './engine.js?v=v519';
+import { availableNodes } from './engine.js?v=v523';
 import { cards, encounters, encounterName, enemies, heroes, heroSlot, locations, relics } from './content.js?v=v449';
 
 const outcomeLabel={victory:'Victory!',defeat:'Defeat',abandoned:'Adventure abandoned'};

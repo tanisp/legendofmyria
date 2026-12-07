@@ -4,7 +4,7 @@ import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { onlineAccountSeat, restoreHistoricalAttackCredit, summarizeRun } from '../public/run-history.js';
 import { allOnlineMode, filterRuns, heroPerformance, runDetail, statsRunForFilter, statsView } from '../public/stats-view.js';
-import { phaseTimeRows, recordConsumed, recordHealing, recordEnemy, recordToken, recordTokenImpact } from '../public/run-stats.js';
+import { phaseTimeRows, recordConsumed, recordHealing, recordEnemy, recordOpponentEffect, recordToken, recordTokenImpact } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, groupPatchNotes, patchNotes, patchTags } from '../public/patch-notes.js';
 
 test('online modes use the same runs and distinguish account stats from party stats',()=>{
@@ -187,7 +187,8 @@ test('Stats separates Combat variants, combines path metrics, and averages aspec
   assert.match(paths,/<h4>Fallen Star<\/h4>.*Cosmic Stalactite.*<dt>Times picked<\/dt><dd>2<\/dd>.*<dt>Choice rate<\/dt><dd>100% <small>2\/2<\/small>.*<dt>Avg rounds<\/dt><dd>5<\/dd>/s);
   assert.doesNotMatch(view,/>Encounter and Location<\/h2>/);
   assert.match(view.split('id="recap-campfire"')[1],/Not Used.*<td>2<\/td>/s);
-  const [totals,averages]=view.split('id="combat-aspect-panel-total"')[1].split('id="combat-aspect-panel-average"');
+  assert.match(view,/id="combat-aspect-tab-average"[^>]*aria-selected="true"[^>]*>Average<\/button>\s*<button[^>]*id="combat-aspect-tab-total"[^>]*aria-selected="false"/s);
+  const [averages,totals]=view.split('id="combat-aspect-panel-average"')[1].split('id="combat-aspect-panel-total"');
   assert.match(totals,/<strong>80<\/strong><span>Damage dealt<\/span>/);
   assert.match(averages,/<strong>40<\/strong><span>Damage dealt per run<\/span>/);
   assert.match(averages,/Attack damage<\/dt><dd>40<\/dd>/);
@@ -1760,7 +1761,8 @@ test('combat threat metrics keep variants separate and average only measured rou
     const fight=structuredClone(baseline);
     Object.assign(fight,{rounds,result,depth,enemyTokensGenerated:tokens});
     fight.party[0].combatDamageByRound=damage;
-    fight.party[0].combatCursesByRound=curses;
+    fight.party[0].combatEnemyCursesByRound=curses;
+    fight.party[0].combatCursesByRound={1:12};
     fight.sources=[
       {type:'enemy',id:'BG01',seat:0,damage:8,kills:Number(result==='lost'),heroDebuffsApplied:2,cursesGiven:4},
       {type:'location',id:'BGL2',seat:0,damage:0,kills:0,cursesGiven:1}
@@ -1785,15 +1787,15 @@ test('combat threat metrics keep variants separate and average only measured rou
   assert.match(normal,/<dt>Avg damage to enemies<\/dt><dd>10<\/dd>/);
   assert.match(normal,/<dt>Avg damage from enemies<\/dt><dd>8<\/dd>/);
   assert.match(normal,/<dt>Avg enemy tokens generated<\/dt><dd>7<\/dd>/);
-  assert.match(normal,/<dt>Curses given to heroes<\/dt><dd>20<\/dd>/);
-  const [damage,curses]=normal.split('<h5>Average Damage Taken by Round</h5>')[1].split('<h5>Average Curses Given by Round</h5>');
-  assert.match(damage,/<dt>Round 1<\/dt><dd>4 <small class="recap-rate">\(3 fights\)<\/small>/);
-  assert.match(damage,/<dt>Round 3<\/dt><dd>9 <small class="recap-rate">\(2 fights\)<\/small>/);
-  assert.match(damage,/<dt>Round 4<\/dt><dd>—<\/dd>/);
-  assert.match(curses,/<dt>Round 1<\/dt><dd>1.33 <small class="recap-rate">\(3 fights\)<\/small>/);
+  assert.match(normal,/<dt>Curses given to heroes<\/dt><dd>16<\/dd>/);
+  const averages=normal.split('<caption>Averages by Round</caption>')[1].split('</table>')[0];
+  assert.match(averages,/<th scope="col">Damage taken<\/th><th scope="col">Curses from enemies<\/th>/);
+  assert.match(averages,/<th scope="row">Round 1<\/th>\s*<td>4 <small class="recap-rate">\(3 fights\)<\/small><\/td><td>1.33 <small class="recap-rate">\(3 fights\)<\/small>/);
+  assert.match(averages,/<th scope="row">Round 3<\/th>\s*<td>9 <small class="recap-rate">\(2 fights\)<\/small>/);
+  assert.doesNotMatch(averages,/Round 4/);
   const elite=combats.split('<h4>The Twins+</h4>')[1];
   assert.match(elite,/<dt>Avg rounds to win<\/dt><dd>5<\/dd>/);
-  assert.match(elite,/<dt>Round 5<\/dt><dd>10 <small class="recap-rate">\(1 fight\)<\/small>/);
+  assert.match(elite,/<th scope="row">Round 5<\/th>\s*<td>10 <small class="recap-rate">\(1 fight\)<\/small>/);
   const location=combats.split('<h4>Locations</h4>')[1].split('<h4>Pairings</h4>')[0];
   assert.match(location,/<dt>Destruction rate<\/dt><dd>100%<\/dd>/);
   assert.match(location,/<dt>Avg rounds to destroy<\/dt><dd>2<\/dd>/);
@@ -1840,8 +1842,10 @@ test('Per Act averages the fights in each act and uses available tracking for ea
   first.detail.fights=[fight(0,4,20,6,8,10,8),fight(1,6,50,10,4,8,6),fight(3,9,44,8,10,7,4)];
   second.detail.fights=[fight(0,2,10,null,0,12,4)];
   const markup=statsView({runs:[first,second],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
+  assert.match(markup,/<h2 id="recap-combat-aspects"[^>]*>Combat Aspects<\/h2>[\s\S]*<h3 id="recap-per-act">Per Act<\/h3>/);
+  assert.doesNotMatch(markup,/data-val="per-act"/);
   const perAct=markup.split('id="recap-per-act"')[1].split('id="recap-heroes"')[0];
-  assert.deepEqual([...perAct.matchAll(/<h3>Act ([IV]+)<\/h3>/g)].map(match=>match[1]),['I','II','III','IV']);
+  assert.deepEqual([...perAct.matchAll(/<h4>Act ([IV]+)<\/h4>/g)].map(match=>match[1]),['I','II','III','IV']);
   const act=number=>perAct.split(`data-stats-act="${number}"`)[1].split('</article>')[0];
   const act1=act(1);
   assert.match(act1,/<dt>Average rounds<\/dt><dd>3<\/dd>/);
@@ -1970,6 +1974,7 @@ test('Regions count distinct route picks, visiting runs, and their combat result
   assert.match(overview,/<th scope="row">Pick rate<\/th>\s*<td>100% \(6\/6\)<\/td><td>—<\/td><td>—<\/td><td>0% \(0\/6\)<\/td>/);
   assert.match(overview,/<th scope="row">Battlegrounds<\/th>\s*<td>—<\/td><td>—<\/td><td>—<\/td><td>3 \/ 3 <small>\(100%\)<\/small><\/td>/);
   const battlegrounds=view.split('data-region="battlegrounds"')[1].split('data-region="manor"')[0];
+  assert.deepEqual([...battlegrounds.matchAll(/data-combat-act="(\d+)"/g)].map(match=>match[1]),['1','2','3']);
   assert.deepEqual([...battlegrounds.matchAll(/data-pairing-act="(\d+)"/g)].map(match=>match[1]),['1','2','3']);
   const zenith=view.split('data-region="zenith"')[1];
   assert.deepEqual([...zenith.matchAll(/data-pairing-act="(\d+)"/g)].map(match=>match[1]),['4']);
@@ -2011,4 +2016,21 @@ test('Region Selection counts joint offers independently of which region was pic
   assert.match(matrix,/Picked region ↓<br><small>Passed-over region →<\/small>/);
   assert.match(matrix,/<th scope="row">Battlegrounds<\/th>\s*<td>—<\/td><td>1 \/ 4 <small>\(25%\)<\/small><\/td><td>—<\/td><td>1 \/ 4 <small>\(25%\)<\/small><\/td>/);
   assert.match(matrix,/<th scope="row">Crater<\/th>\s*<td>1 \/ 4 <small>\(25%\)<\/small><\/td>/);
+});
+
+test('curses from a location stay out of the combat metrics and compact round table',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  recordOpponentEffect(run,{type:'location',id:'BGL2'},0,'cursesGiven',3);
+  const recap=summarizeRun(run,'offline','victory');
+  const [fight]=recap.detail.fights;
+  fight.result='won';
+  assert.deepEqual(fight.party[0].combatEnemyCursesByRound,{});
+  assert.deepEqual(fight.party[0].combatCursesByRound,{1:3});
+  const markup=statsView({runs:[recap],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
+  const region=markup.split('data-region="battlegrounds"')[1].split('data-region="manor"')[0];
+  const [combat,location]=region.split('<h4>Locations</h4>');
+  assert.doesNotMatch(combat,/Curses given to heroes|Curses from enemies/);
+  assert.match(combat,/<caption>Averages by Round<\/caption>/);
+  assert.match(location,/<dt>Curses given<\/dt><dd>3<\/dd>/);
 });

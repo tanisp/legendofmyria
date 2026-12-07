@@ -47,7 +47,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     fields(hero,['endHp','damageDealt','kills','healingGiven','overhealing'],number) &&
     fields(hero,['defenseProvided'],amount=>number(amount)&&amount>=0) &&
     fields(hero,['unusedEnergy','energyCleanupRounds'],amount=>Number.isInteger(amount)&&amount>=0) &&
-    fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks','attackCheckDraws',
+    fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks','attackCheckDraws','combatDamageByRound','combatCursesByRound','combatEnemyCursesByRound',
       'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints','control'],counts) &&
     fields(hero,['actionTotals','tokenImpactByType','heroTokenImpact','indirectTokenImpact'],namedTotals) &&
     optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&

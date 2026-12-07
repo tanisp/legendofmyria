@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v523', tags:['stats'], notes:[
+    'Combat Aspects in Stats opens on Average, with Total as the second tab.',
+    'Per Act is now a subsection of Combat Aspects.',
+    'Region combats are grouped by act, with a compact table for recorded round averages.',
+    'Combat curse totals use enemy curses. Location curses appear with their location.'
+  ]},
   {version:'Beta v522', tags:['stats'], notes:[
     'Region Selection labels picked and passed-over regions and shows picks, joint offers, and pick rates.',
     'Region summaries, combats, and pairings use compact stat rows. Locations share one row with stats below each card.'

@@ -2560,6 +2560,8 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-deck h3 { font-size:1rem; }
 .recap-fight header h3 { font-size:1.2rem; }
 .recap-fight header p { font-size:.9rem; color:var(--muted); }
+.stats-per-act { display:grid; gap:.5rem; min-width:0; margin-top:.65rem; }
+.stats-per-act > h3,.stats-per-act > article > h4 { margin:0; }
 .stats-combat-region { display:grid; gap:.5rem; min-width:0; }
 .stats-combat-region + .stats-combat-region { margin-block-start:.65rem; }
 .stats-region:not([hidden]) {
@@ -2570,7 +2572,7 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-region-tabs > .btn { flex:1; justify-content:center; white-space:nowrap; }
 .stats-region-tabs > .btn[aria-selected="true"] { color:var(--accent-light); border-color:var(--accent); background:var(--surface-dark); }
 .stats-region-group { display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; min-width:0; }
-.stats-region-overview:not([hidden]),.stats-virtue-phase-group,.stats-action-detail-body,.stats-pairing-act {
+.stats-region-overview:not([hidden]),.stats-virtue-phase-group,.stats-action-detail-body,.stats-pairing-act,.stats-combat-act {
   display:grid; grid-template-columns:minmax(0,1fr); gap:.65rem; min-width:0;
 }
 .stats-region-overview h3,.stats-virtue-phase-group h3,.stats-action-detail-body h3 { margin:0; }
@@ -2589,7 +2591,7 @@ html.no-motion .shared-cursor { transition:none; }
   margin:0 auto .3rem; border-radius:4px;
 }
 .stats-pairing-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; }
-.stats-pairing-act h5,.stats-pairing-act h6 { margin:.2rem 0 0; font-size:1rem; }
+.stats-pairing-act h5,.stats-pairing-act h6,.stats-combat-act > h5 { margin:.2rem 0 0; font-size:1rem; }
 .stats-pairing-grid .stats-combat-row:has(.recap-hex) {
   grid-template-columns:minmax(0,min(33%,8rem)) minmax(0,1fr); gap:.6rem;
 }
@@ -2625,6 +2627,10 @@ html.no-motion .shared-cursor { transition:none; }
   .stats-region-art { aspect-ratio:2 / 1; }
 }
 
+.stats-combat-rounds caption { text-align:left; font-weight:700; margin-bottom:.15rem; }
+.stats-combat-rounds .stats-table { width:auto; }
+.stats-combat-rounds .stats-table :is(th,td) { padding-block:.25rem; }
+.stats-combat-rounds thead th { font-size:.875rem; }
 .stats-combat-row h4 { margin:0; font-size:1.2rem; }
 .stats-combat-row > .stats-thumb { justify-self:start; max-width:100%; }
 .stats-gallery-combat-enemy {

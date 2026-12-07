@@ -125,7 +125,7 @@ export function openFightStats(state,alternatives=[]) {
     cardFlow:true, abilityUsageTracking:true, energyTracking:true, nonRedActionTracking:true, actionPhaseTracking:true, energyOutsideRed:0, enemiesPushed:0, cardsLostInRed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
     enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true, enemyTokensGenerated:0,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
-      healingGiven:0,overhealing:0,defenseProvided:0,combatDamageByRound:{},combatCursesByRound:{},control:{},unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackCheckDraws:{},
+      healingGiven:0,overhealing:0,defenseProvided:0,combatDamageByRound:{},combatCursesByRound:{},combatEnemyCursesByRound:{},control:{},unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackCheckDraws:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
       heroTokenGains:{},heroTokenPeaks:{},heroTokenUses:{},heroTokenImpact:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
@@ -328,6 +328,7 @@ export function recordOpponentEffect(state,source,seat,field,amount) {
   const round=state.combat?.round;
   if (field==='cursesGiven'&&member?.combatCursesByRound&&round>=1&&round<=5) {
     addCount(member,'combatCursesByRound',round,amount);
+    if (source.type==='enemy'&&member.combatEnemyCursesByRound) addCount(member,'combatEnemyCursesByRound',round,amount);
   }
 }
 
