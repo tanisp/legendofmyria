@@ -4,7 +4,7 @@ import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { onlineAccountSeat, restoreHistoricalAttackCredit, summarizeRun } from '../public/run-history.js';
 import { allOnlineMode, filterRuns, heroPerformance, runDetail, statsRunForFilter, statsView } from '../public/stats-view.js';
-import { phaseTimeRows, recordConsumed, recordEnemy, recordToken, recordTokenImpact } from '../public/run-stats.js';
+import { phaseTimeRows, recordConsumed, recordHealing, recordEnemy, recordToken, recordTokenImpact } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, groupPatchNotes, patchNotes, patchTags } from '../public/patch-notes.js';
 
 test('online modes use the same runs and distinguish account stats from party stats',()=>{
@@ -193,12 +193,12 @@ test('Stats separates Combat variants, combines path metrics, and averages aspec
 });
 
 test('abandoned runs enter the stats sample only when included explicitly', () => {
-  const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[]}));
+  const runs=['victory','defeat','abandoned'].map(outcome=>({outcome,party:[],route:['The Twins']}));
   assert.deepEqual(filterRuns(runs,{sample:'all'}),runs.slice(0,2));
   assert.deepEqual(filterRuns(runs,{sample:'all',abandoned:'include'}),runs);
   const render=(runs,tab)=>statsView({runs,tab,filter:{abandoned:'include'},button:label=>label,escape:String,
     runDeviceMark:()=>'',preview:()=>''});
-  const saved=runs.map(run=>({...run,id:run.outcome,mode:'offline',route:[]}));
+  const saved=runs.map(run=>({...run,id:run.outcome,mode:'offline'}));
   const overview=render(saved);
   assert.match(overview,/50% \(1\/2\)/);
   assert.match(overview,/id="stats-tab-stats" class="btn" role="tab" aria-selected="true"/);
@@ -217,7 +217,7 @@ test('Stats totals combat records across runs and averages only runs with combat
   const second={...structuredClone(first),id:'second',outcome:'abandoned'};
   const legacy={...first,id:'legacy',detail:undefined,outcome:'defeat'};
   Object.assign(first.detail.fights[0],{damageDealt:12,rounds:2,damageByType:{attack:12},result:'won'});
-  Object.assign(second.detail.fights[0],{damageDealt:8,rounds:3,damageByType:{attack:8}});
+  Object.assign(second.detail.fights[0],{damageDealt:8,rounds:3,damageByType:{attack:8},result:'won'});
   const options={runs:[first,second,legacy],button:label=>label,escape:String,preview:()=>'',runDeviceMark:()=>'',artImage:()=>''};
   const byDefault=statsView(options);
   assert.match(byDefault,/<dt>Runs<\/dt><dd>2<\/dd>/);
@@ -730,7 +730,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
     act('resolve-reward',{task:0,option},1500);
   }
   act('continue',{},2000); act('confirm-formation',{},2500); act('reveal-map',{},3000);
-  const revealed=summarizeRun(run,'offline','abandoned');
+  const revealed=summarizeRun(run,'offline','defeat');
   assert.deepEqual(revealed.detail.mapVirtuesSeen,['Discover','Improve']);
   assert.equal(revealed.detail.mapReveals.length,2);
   const recapOptions={button:label=>label,escape:String,preview:art=>art.name};
@@ -745,7 +745,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   expectVirtue(revealed,'Improve',seen('Improve'),picked('Improve'));
   const node=availableNodes(run)[0];
   act('travel',{id:node.id},4000);
-  const traveling=summarizeRun(run,'offline','abandoned');
+  const traveling=summarizeRun(run,'offline','defeat');
   const overall=statsView({...recapOptions,runs:[revealed,traveling],tab:'stats',
     filter:{sample:'all',abandoned:'include'}});
   assert.match(overall,/<h2[^>]*>Picked Against<\/h2>[\s\S]*Infused Ursine[\s\S]*Moving Glacier[\s\S]*<td>1<\/td>/i);
@@ -787,7 +787,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   act('campfire',{},15500);
   assert.deepEqual(data().campfires[0].after,[10]);
   assert.equal(data().campfires[0].encounter,node.encounter);
-  const summary=summarizeRun(run,'offline','abandoned');
+  const summary=summarizeRun(run,'offline','defeat');
   assert.equal(validOfflineRecap(summary),true);
   assert.equal(summary.detail.build,'1.51');
   assert.equal(summary.detail.fights[0].alternatives.length,2);
@@ -861,7 +861,7 @@ test('cards receive the HP prevented by their own Weak, Block and Tough tokens',
     run=dispatch(run,{type:'play',hero:0,key:entry.key,target});
   }
   run=dispatch(run,{type:'end'});
-  const recap=summarizeRun(run,'offline','abandoned');
+  const recap=summarizeRun(run,'offline','defeat');
   const fight=recap.detail.fights[0];
   assert.equal(fight.party[0].damage,0);
   assert.deepEqual(fight.party[0].prevented,{weak:4,block:2,tough:1});
@@ -1213,7 +1213,7 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   action('end');
   assert.equal(run.combat.round,2);
 
-  const recap=summarizeRun(run,'offline','abandoned');
+  const recap=summarizeRun(run,'offline','defeat');
   const fight=recap.detail.fights[0];
   const find=(key,id)=>fight[key].find(row=>row.id===id&&row.seat===0);
   assert.equal(find('basicEnergyUses','basic').energyGenerated,1);
@@ -1242,9 +1242,14 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   }
   assert.doesNotMatch(energySection(1),/Reaver Heroic Energy/);
   const overall=statsView({...options,runs:[recap],filter:{sample:'all',abandoned:'include'}});
-  const relics=overall.split('id="recap-relics"')[1].split('</section>')[0];
-  assert.match(relics,/<dt>Activated<\/dt><dd>1<\/dd>/);
-  assert.doesNotMatch(relics,/<dd>0(?:<\/dd>|%)/);
+  assert.doesNotMatch(overall,/id="recap-relics"/);
+  const energy=overall.split('id="recap-energy"')[1];
+  assert.match(energy,/<h3>Heroics<\/h3>.*<h3>Relics<\/h3>.*<h3>Basics<\/h3>/s);
+  const relics=energy.split('<h3>Relics</h3>')[1].split('</section>')[0];
+  assert.match(relics,/<dt>Times activated<\/dt><dd>1<\/dd>/);
+  assert.match(relics,/<dt>Win rate<\/dt><dd>0% \(0\/1\)<\/dd>/);
+  assert.doesNotMatch(relics,/Runs owned|Runs used|Win rate owned|Win rate used/);
+  assert.ok(fight.heroicUses.some(row=>row.readyAtCleanup>0));
   delete fight.energyTracking;
   delete fight.basicEnergyUses;
   for (const row of [...fight.relics,...fight.heroicUses]) delete row.energyGenerated;
@@ -1512,7 +1517,7 @@ test('Ability Cards combines Core Card tier stats and keeps each hero’s totals
 test('Rewards shows drafted pairs and each change by hero, and overall Virtue stats keep each phase',()=>{
   const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0},{id:'reaver',mentor:'lightbringer',rank:1}],25),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
-  const recap=summarizeRun(run,'offline','abandoned');
+  const recap=summarizeRun(run,'offline','defeat');
   const fight=recap.detail.fights[0];
   recap.detail.drafts=[{depth:-1,status:'claimed',pairs:[[{id:'TC08',seat:0,virtue:'Alter'},{id:'RV07',seat:1,virtue:'Add'}]],adds:[]},
     {depth:0,encounter:'thetwins',status:'rerolled',pairs:[[{id:'TC08',seat:null,virtue:'Alter'}]],adds:[]}];
@@ -1739,7 +1744,7 @@ test('Average Act Reached counts victories as five and uses the last recorded co
   const options={button:String,escape:String,preview:()=>''};
   const render=filter=>statsView({runs:[win,first,second,abandoned],filter,...options});
   assert.match(render({sample:'all'}),/<dt>Average Act Reached<\/dt><dd>2.67<\/dd>/);
-  assert.match(render({sample:'all',abandoned:'include'}),/<dt>Average Act Reached<\/dt><dd>2<\/dd>/);
+  assert.match(render({sample:'all',abandoned:'include'}),/<dt>Average Act Reached<\/dt><dd>2.67<\/dd>/);
 });
 
 test('combat threat metrics keep variants separate and average only measured rounds that were reached',()=>{
@@ -1812,4 +1817,110 @@ test('Energy efficiency ignores incomplete fights and keeps numerator and denomi
   assert.match(aspects,/<dt>Control per energy<\/dt><dd>0.4<\/dd>/);
   assert.match(aspects,/<dt>Total Energy<\/dt><dd>10 <span class="recap-rate">\(5 per round\)/);
   assert.match(aspects,/<dt>Energy per run<\/dt><dd>10<\/dd>/);
+});
+
+test('Per Act averages the fights in each act and uses available tracking for each chart',()=>{
+  const setup=[{id:'reaver',mentor:'adept',rank:0}];
+  const run=dispatch(createRun(setup,242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const first=summarizeRun(run,'offline','victory');
+  const second=structuredClone(first);
+  second.id='second-act-record';
+  const base=first.detail.fights[0];
+  const fight=(depth,rounds,damage,blocked,draws,startHp,endHp)=>{
+    const sample=structuredClone(base);
+    Object.assign(sample,{depth,rounds,result:'won',damageDealt:damage,damageByType:{attack:damage},cardsDrawnOutsideRed:draws});
+    Object.assign(sample.party[0],{startHp,endHp,prevented:blocked===null?undefined:{block:blocked},healed:0});
+    if (blocked===null) delete sample.tokenDamage;
+    return sample;
+  };
+  first.detail.fights=[fight(0,4,20,6,8,10,8),fight(1,6,50,10,4,8,6),fight(3,9,44,8,10,7,4)];
+  second.detail.fights=[fight(0,2,10,null,0,12,4)];
+  const markup=statsView({runs:[first,second],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
+  const perAct=markup.split('id="recap-per-act"')[1].split('id="recap-heroes"')[0];
+  assert.deepEqual([...perAct.matchAll(/<h3>Act ([IV]+)<\/h3>/g)].map(match=>match[1]),['I','II','III','IV']);
+  const act=number=>perAct.split(`data-stats-act="${number}"`)[1].split('</article>')[0];
+  const act1=act(1);
+  assert.match(act1,/<dt>Average rounds<\/dt><dd>3<\/dd>/);
+  assert.match(act1,/<dt>Average starting HP per hero<\/dt><dd>11<\/dd>/);
+  assert.match(act1,/<dt>Average ending HP per hero<\/dt><dd>6<\/dd>/);
+  assert.match(act1,/<strong>15<\/strong><span>Damage dealt per run<\/span>/);
+  assert.match(act1,/<strong>6<\/strong><span>Damage mitigated per run<\/span>/);
+  assert.match(act1,/<strong>4<\/strong><span>Control actions per run<\/span>/);
+  assert.match(act(2),/<strong>50<\/strong><span>Damage dealt per run<\/span>/);
+  assert.match(act(3),/No combat stats recorded for this act/);
+  assert.match(act(4),/<strong>44<\/strong><span>Damage dealt per run<\/span>/);
+});
+
+test('only abandonments without a combat win are omitted from History and Stats',()=>{
+  const initial=createRun([{id:'reaver',mentor:'adept',rank:0}],242);
+  const abandoned=summarizeRun(initial,'offline','abandoned');
+  const defeated={...abandoned,id:'first-combat-defeat',outcome:'defeat'};
+  const cleared={...abandoned,id:'abandoned-after-win',route:['The Twins']};
+  const included=filterRuns([abandoned,defeated,cleared],{sample:'all',abandoned:'include'});
+  assert.deepEqual(included.map(run=>run.id),[defeated.id,cleared.id]);
+});
+
+test('Stats counts card acquisitions and appearances once per combat and run',()=>{
+  const engine=dispatch(createRun([{id:'adept',mentor:'crow',rank:0},{id:'reaver',mentor:'lightbringer',rank:1}],21),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const won=summarizeRun(engine,'offline','victory');
+  const lost={...structuredClone(won),id:'second',outcome:'defeat'};
+  const [fight]=won.detail.fights;
+  fight.party[0].cards.push('AD01','ADa1');
+  fight.party[1].cards.push('AD01','ADa2');
+  fight.cards.push({id:'AD01',seat:0,played:1});
+  won.detail.drafts=[{status:'claimed',pairs:[[{id:'AD01',seat:0,virtue:'Add'}]],adds:[{id:'AD01',seat:1}]}];
+  won.detail.virtues=[
+    {draft:0,seat:1,name:'Add',after:{type:'card',id:'AD01'}},
+    {draft:0,seat:1,name:'Alter',before:{type:'card',id:'AD01'},after:{type:'card',id:'AD01'}},
+    {draft:0,seat:0,name:'Refine',before:{type:'card',id:'AD01'}},
+    {draft:0,seat:0,name:'Improve',before:{type:'card',id:'ADa1'},after:{type:'card',id:'ADa2'}}
+  ];
+  won.detail.deckChanges=[{seat:0,id:'AD01'}];
+  lost.detail.fights[0].party[0].cards.push('AD01');
+  const markup=statsView({runs:[won,lost],button:label=>label,escape:String,preview:()=>'',runDeviceMark:()=>''});
+  const gallery=markup.split('id="recap-cards"')[1].split('<details')[0];
+  const ability=gallery.split('<h3>Stance of Heresy</h3>')[1].split('</article>')[0];
+  for (const [label,count] of [
+    ['Runs appeared in',2],['Combats present',2],['Win rate','50% (1/2)'],['Drafted',1],['Added',1],['Gained through Alter',1],
+    ['Randomly gained',1],['Removed',1],['Altered out',1]
+  ]) assert.ok(ability.includes(`<dt>${label}</dt><dd>${count}</dd>`),label);
+  const core=gallery.split('<h3>Stance of Fury</h3>')[1].split('</article>')[0];
+  assert.match(core,/<dt>Upgraded<\/dt><dd>1<\/dd>/);
+  assert.match(markup,/<th scope="row">.*Crow<\/span><\/th>\s*<td>0<\/td>\s*<td>0<\/td>\s*<td>—<\/td>\s*<td>2 runs · 1 win · 50% win rate<\/td>/s);
+});
+
+test('card healing records unused HP and top healing shows the recorded amount',()=>{
+  const run=dispatch(createRun([{id:'lightbringer',mentor:'crow',rank:0}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const source={type:'cards',id:'mend',seat:0};
+  recordHealing(run,0,1,0,3,source);
+  recordHealing(run,0,0,0,2,source);
+  const recap=summarizeRun(run,'offline','victory');
+  const use=recap.detail.fights[0].cards.find(row=>row.id==='mend');
+  assert.equal(use.healed,1);
+  assert.equal(use.overhealing,4);
+  assert.equal(validOfflineRecap(recap),true);
+  const html=statsView({runs:[recap],button:label=>label,escape:String,preview:()=>'',runDeviceMark:()=>''});
+  const award=html.split('<h4>Top Healing Card</h4>')[1].split('</article>')[0];
+  assert.match(award,/<dt>Unused healing<\/dt><dd>4<\/dd>/);
+});
+
+
+test('Blind and Stealth percentages use only recorded main-deck flips',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','defeat');
+  const [fight]=recap.detail.fights;
+  Object.assign(fight.party[0],{attackCheckDraws:{hit:2,miss:1,crit:1},attackChecks:{hit:200}});
+  fight.actions={'Hits landed':300,'Hits missed':400};
+  assert.equal(validOfflineRecap(recap),true);
+  const html=statsView({runs:[recap],button:label=>label,escape:String,preview:()=>'',runDeviceMark:()=>''});
+  const support=html.split('id="recap-support"')[1];
+  assert.match(support,/<h3>Blind and Stealth Checks<\/h3>/);
+  assert.match(support,/<dt>Hit<\/dt><dd>2 \(50%\)<\/dd>/);
+  assert.match(support,/<dt>Miss<\/dt><dd>1 \(25%\)<\/dd>/);
+  assert.match(support,/<dt>Crit<\/dt><dd>1 \(25%\)<\/dd>/);
+  assert.doesNotMatch(support,/Hits landed|Hits missed/);
 });

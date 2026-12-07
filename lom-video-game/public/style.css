@@ -2288,11 +2288,14 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-virtue-heading { display:inline-flex; align-items:center; gap:.3rem; }
 .stats-virtue-phases .stats-virtue-icon.btn { width:28px; height:28px; min-height:0; padding:0; }
 .stats-virtue-phases td strong { color:var(--accent-light); }
-.stats-highlights.recap-highlight-grid {
-  grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(10rem,1fr);
-  min-width:0; overflow-x:auto; padding:.15rem .15rem .4rem; scrollbar-width:thin;
-}
-.stats-highlights .recap-award-body { display:grid; overflow-wrap:anywhere; }
+.stats-highlights { display:grid; gap:1rem; }
+.stats-highlights-group { display:grid; gap:.45rem; min-width:0; }
+.stats-highlights-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:.65rem; }
+.stats-highlights .recap-award-body { display:grid; }
+.stats-highlights .stats-gallery-values > div { display:grid; grid-template-columns:minmax(min-content,1fr) auto; }
+.stats-highlights .stats-gallery-values dd { overflow-wrap:normal; }
+.stats-highlights .stats-gallery-values .recap-award-text dd { max-inline-size:18ch; }
+.stats-highlights .stats-gallery-values > div:not(.recap-award-text) dd { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .stats-highlights .recap-award-art[data-kind="card"] { width:clamp(56px,8vw,112px); }
 .stats-highlights .recap-award-art .art-button,.stats-highlights .recap-award-art .art-button img { height:auto; width:100%; }
 @media (max-width:580px) {

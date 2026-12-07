@@ -15,6 +15,15 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v518', tags:['stats'], notes:[
+    'Per Act in Stats averages Offense, Defense, Control, rounds, HP, and other combat stats separately for all four acts.',
+    'Abandoned runs appear in Stats & History only after at least one combat win.',
+    'Heroes in Stats show runs, wins, and win rate for each Second Heroic Energy.',
+    'Stats Highlights are grouped into Offense, Defense, and Control. Top Healing Card also shows unused healing.',
+    'Stats cards show appearances, win rates, acquisitions, upgrades, and removals.',
+    'Energy groups Heroics, Relics, and Basics and shows their card stats, including a single win rate.',
+    'Blind and Stealth checks show the percentages of Hit, Miss, and Crit results drawn from the main deck.'
+  ]},
   {version:'Beta v517', tags:['stats'], notes:[
     'Combats in Stats show win and defeat timing, enemy damage in both directions, token and curse pressure, exhaustions, and mitigation.',
     'Each combat shows average incoming damage and curses given for rounds 1 through 5 and the number of fights sampled.',

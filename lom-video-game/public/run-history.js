@@ -2,7 +2,7 @@ import { cards, encounterName, encounters, heroes, negativeTokens, relics } from
 import { abilitiesOnActivate, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
 import { replayForSeat } from './run-replay.js?v=v450';
 import { runId } from './seed.js';
-import { summarizePhaseTiming } from './run-stats.js?v=v20';
+import { summarizePhaseTiming } from './run-stats.js?v=v518';
 
 export const runDevices={computer:'Computer',mobile:'Mobile'};
 export const isRunDevice=value=>typeof value==='string'&&Object.hasOwn(runDevices,value);
@@ -187,6 +187,12 @@ export function adventureLogSections(log,events=[],cardAt={},artAt={}) {
     section.rows.reverse();
     return {...section,lines:section.rows.map(row=>row.text)};
   });
+}
+
+export function keepRunHistory(run,outcome=run.outcome??run.phase) {
+  if (outcome!=='abandoned') return true;
+  return (run.history??run.route??[]).length>0||
+    Boolean((run.detail??run.stats?.detail)?.fights?.some(fight=>fight.result==='won'));
 }
 
 export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeReplay=true,device=run.device}={}) {

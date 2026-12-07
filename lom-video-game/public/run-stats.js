@@ -120,7 +120,7 @@ export function openFightStats(state,alternatives=[]) {
     cardFlow:true, abilityUsageTracking:true, energyTracking:true, nonRedActionTracking:true, actionPhaseTracking:true, energyOutsideRed:0, enemiesPushed:0, cardsLostInRed:0, supportTracking:true, areaHitTracking:true, cardImpactTracking:true,
     enemyEffectsTracking:true, locationEffectsTracking:true, enemyMitigationTracking:true, enemyTokensGenerated:0,
     party:state.party.map(hero=>({...deckStats(hero),startHp:hero.hp,damage:0,healed:0,damageDealt:0,overkillDamage:0,kills:0,
-      healingGiven:0,overhealing:0,defenseProvided:0,combatDamageByRound:{},combatCursesByRound:{},control:{},unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackChecks:{},
+      healingGiven:0,overhealing:0,defenseProvided:0,combatDamageByRound:{},combatCursesByRound:{},control:{},unusedEnergy:0,energyCleanupRounds:0,prevented:{},wardBlocks:{},attackCheckDraws:{},
       damageByType:freshDamage(),tokenDamage:{},tokenImpactByType:{},tokenGains:{},tokensApplied:{},tokensConsumed:{},
       heroTokenGains:{},heroTokenPeaks:{},heroTokenUses:{},heroTokenImpact:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
       tokenPeaks:{},appliedTokenPeaks:{},actionTotals:{}})),
@@ -216,7 +216,7 @@ export function recordRoundCardPresence(state) {
 }
 
 export function recordCardEffect(state,source,field,amount=1,category,redPhase=false) {
-  if (!(amount>0)) return;
+  if (!(amount>0)&&!(field==='overhealing'&&amount===0)) return;
   const current=fight(state), type=cardUseType(state,source);
   if (!current||!type) return;
   current[type]??=[];
@@ -244,12 +244,14 @@ export function recordAbilityPlay(state,seat,id,energy=0) {
 export function recordHealing(state,seat,amount,performer=seat,attempted=amount,source,count=1) {
   const current=fight(state);
   const hero=current?.party[seat], healer=current?.party[performer];
+  const unused=Math.max(0,attempted-amount);
   if (hero) hero.healed+=amount;
   if (current?.supportTracking&&healer) {
     healer.healingGiven+=amount;
-    healer.overhealing+=Math.max(0,attempted-amount);
+    healer.overhealing+=unused;
   }
   recordCardEffect(state,source,'healed',amount);
+  recordCardEffect(state,source,'overhealing',unused);
   recordIndirectTokenImpact(state,source?.tokenCredits,'healed',amount);
   recordActionValue(state,'Heal',amount,performer,count);
 }
@@ -277,7 +279,7 @@ export function recordWardBlock(state,actor,id,amount=1) {
 export function recordAttackCheck(state,seat,result) {
   const current=fight(state);
   const hero=current?.party[seat];
-  if (current?.supportTracking&&hero) addCount(hero,'attackChecks',result,1);
+  if (current?.supportTracking&&hero) addCount(hero,'attackCheckDraws',result,1);
 }
 
 function addCount(row,field,id,amount) {

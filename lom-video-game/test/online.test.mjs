@@ -528,7 +528,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
 
     const offline=createRun([{id:'adept',mentor:'shifter',rank:0}],123);
     startReplay(offline);
-    const offlineRun=summarizeRun(offline,'offline','abandoned');
+    const offlineRun=summarizeRun(offline,'offline','defeat');
     offlineRun.detail.virtues.push({seat:0,name:'Improve',before:{type:'heroic',id:'adept'},
       after:{type:'heroic',id:'adept',upgraded:true}});
     const owner='player:test-guest';
@@ -538,6 +538,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await guest('/history',{owner,run:offlineRun});
     await guest('/history',{owner,run:offlineRun});
     service=createOnlineService({directory,developers:'test-dev'});
+    const discarded={...offlineRun,id:offlineRun.id+'1',outcome:'abandoned'};
+    await guest('/history',{owner,run:discarded});
     const offlineList='/history?mode=offline';
     const offlineDetail=offlineList+'&run='+encodeURIComponent(offlineRun.id);
     const remoteOffline=(await developer(offlineList+'&account=player:test-guest')).runs;
@@ -673,10 +675,10 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(closed.rooms.some(room=>room.id===running.id),false);
     await guest(path,undefined,410);
     const abandonedHistory=(await guest('/history?mode=online')).runs.find(run=>run.outcome==='abandoned');
-    assert.equal(abandonedHistory.seed,124);
-    assert.equal((await host('/history?mode=online')).runs[0].outcome,'abandoned');
+    assert.equal(abandonedHistory,undefined);
+    assert.ok((await host('/history?mode=online')).runs.every(run=>run.outcome!=='abandoned'));
     assert.equal((await host('/rooms',{})).room.id,running.id);
-    assert.equal((await guest('/history?mode=online')).runs[0].id,abandonedHistory.id);
+    assert.ok((await guest('/history?mode=online')).runs.every(run=>run.outcome!=='abandoned'));
   } finally {
     await new Promise(resolve=>server.close(resolve));
     await rm(directory,{recursive:true,force:true});

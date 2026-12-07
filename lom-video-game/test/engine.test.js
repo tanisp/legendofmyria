@@ -3745,6 +3745,7 @@ test('the hit check reveal shows the actual result after Blind and Stealth',()=>
     state.main=[{id:'TC04',hit:icon}];
     const result=play(state,'strike',{target:target.id});
     assert.equal(result.combat.motionEvents.findLast(event=>event.mode==='check').art[0].verdict,expected);
+    assert.deepEqual(result.stats.detail.fights.at(-1).party[0].attackCheckDraws,{[icon.toLowerCase()]:1});
   }
 
   const area=encounterFixture('thetwins','BGL2');
@@ -3755,6 +3756,11 @@ test('the hit check reveal shows the actual result after Blind and Stealth',()=>
   area.main=[{id:'TC04',hit:'Hit'}];
   const result=play(area,'PF18',{target:null});
   assert.equal(result.combat.motionEvents.findLast(event=>event.mode==='check').art[0].verdict,'mixed');
+  assert.deepEqual(result.stats.detail.fights.at(-1).party[0].attackCheckDraws,{hit:1});
+
+  const unchecked=encounterFixture('thetwins','BGL2');
+  const normal=play(unchecked,'strike',{target:unchecked.combat.enemies[0].id});
+  assert.deepEqual(normal.stats.detail.fights.at(-1).party[0].attackCheckDraws,{});
 });
 
 test('conditional token previews calculate exact Hit and Crit odds',()=>{

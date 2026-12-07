@@ -5,25 +5,25 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v517';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v518';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
-import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
+import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v518';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v450';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v517';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v518';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
-import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v517';
+import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v518';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
-import { nearbyHeroes } from './effect-runtime.js?v=v517';
+import { nearbyHeroes } from './effect-runtime.js?v=v518';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v517';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v518';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -3401,7 +3401,7 @@ function syncOfflineRecap(owner,run,remove=false) {
   historySync=historySync.then(async()=>{
     if (!online.user||owner!==offlineOwner) return;
     const synced=read(syncKey)??{};
-    if (!remove&&(erasedBrowserRuns(owner).has(run.id)||synced[run.id]===stamp||run.finishedAt<=undoneRecaps.get(key))) return;
+    if (!remove&&(!keepRunHistory(run)||erasedBrowserRuns(owner).has(run.id)||synced[run.id]===stamp||run.finishedAt<=undoneRecaps.get(key))) return;
     if (remove) {
       await onlineRequest('history',{owner,action:'delete',id:run.id});
       delete synced[run.id];
@@ -3427,7 +3427,7 @@ async function syncStoredHistory(owner) {
 }
 
 function recordOfflineRun(run,outcome=run.phase) {
-  if (run.sandbox) return Promise.resolve();
+  if (run.sandbox||!keepRunHistory(run,outcome)) return Promise.resolve();
   const entry=summarizeRun(run,'offline',outcome);
   const key=historyKey(), owner=offlineOwner;
   if (erasedBrowserRuns(owner).has(entry.id)) return Promise.resolve();
@@ -3495,6 +3495,7 @@ function historyRuns() {
     .filter(run=>run.mode!=='offline'||!erased.has(run.id));
   const records=new Map();
   for (const record of available) {
+    if (!keepRunHistory(record)) continue;
     const key=record.mode+':'+record.id;
     const previous=records.get(key);
     const run=mergeHistoricalRedDraws(restoreHistoricalRedDraws(record),previous);

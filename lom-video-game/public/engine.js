@@ -3,11 +3,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v517';
-import { createEnemyRules } from './enemy-rules.js?v=v517';
+import { createEffects } from './effect-runtime.js?v=v518';
+import { createEnemyRules } from './enemy-rules.js?v=v518';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v517';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v518';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v449';
 
@@ -1425,7 +1425,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const checked=results.filter(result=>result.checked);
     const checkResult=check.hit==='Crit'?'crit':checked.every(result=>result.hit)?'hit':
       checked.every(result=>!result.hit)?'miss':check.hit.toLowerCase();
-    if (!attacker.kind&&attacker.id!=='location') recordAttackCheck(state,statsSource?.seat,verdict);
+    if (!attacker.kind&&attacker.id!=='location') recordAttackCheck(state,statsSource?.seat,check.hit.toLowerCase());
     combatMotion(state,'check','main:draw','main:discard',[{...abilityArt(check.id),verdict,checkResult,results,playKey:flags.playKey,group:flags.group}]);
     state.mainDiscard.push(check);
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
@@ -1473,7 +1473,6 @@ function attack(state,attacker,from,targets,base,flags={}) {
         combatMotion(state,'blind-miss',attackerAnchor,null);
         blindShown=true;
       }
-      if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits missed');
       showConsumed(targetAnchor,defenderTokens,actor);
       if (stealth) combatMotion(state,'dodge',targetAnchor,null);
       else missedTargets.push(targetAnchor);
@@ -1546,7 +1545,6 @@ function attack(state,attacker,from,targets,base,flags={}) {
         armor.done=true;
       }
     }
-    if (!attacker.kind&&attacker.id!=='location') recordAction(state,'Hits landed');
     return result;
   };
   const results=[];
@@ -1716,6 +1714,9 @@ function completeHeroTurn(state) {
   }
   for (const [index,actor] of state.combat.heroes.entries()) {
     recordUnusedEnergy(state,index,supply(actor));
+    for (const source of actor.energy) {
+      if (source.ready) recordCardEffect(state,energyCardSource(source,index),'readyAtCleanup');
+    }
     cleanupHeroCards(state,index);
   }
   if(state.combat.exhaustedHits||!finishIfNeeded(state))enemyTurn(state);

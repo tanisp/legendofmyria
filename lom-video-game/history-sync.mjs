@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSyn
 import { resolve } from 'node:path';
 import { readReplayExport } from './public/run-replay.js';
 import { parseSeed, seedKey } from './public/seed.js';
-import { isRunDevice } from './public/run-history.js';
+import { isRunDevice, keepRunHistory } from './public/run-history.js';
 import { backfillRedDraws, needsRedDrawBackfill } from './public/red-draw-history.js';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -23,7 +23,7 @@ const cardRef = value => object(value) && ['card','energy','heroic'].includes(va
 const deck = value => object(value) && fields(value,['cards','energy','heroic'],ids);
 const use = value => object(value) && identifier(value.id) &&
   fields(value,['seat','played','replayed','activated','energy','drawn','leftInHand','damage','kills','dealt','triggered','lost'],number) &&
-  fields(value,['dotDamage','hpSaved','healed','drawnOutsideRed','removedUnplayed','cardsDrawn','cardsDrawnOutsideRed','pushRanks','enemiesPushed','tokensGenerated',
+  fields(value,['dotDamage','hpSaved','healed','overhealing','readyAtCleanup','drawnOutsideRed','removedUnplayed','cardsDrawn','cardsDrawnOutsideRed','pushRanks','enemiesPushed','tokensGenerated',
     'energyRefreshed','energyRefreshedOutsideRed','energyPlayedOutsideRed','cardsLost','cardsDiscarded','breakpointsMet','tokensSpent','tokensConsumed','energyGenerated','refreshed','downgraded'],amount=>number(amount)&&amount>=0) &&
   fields(value,['damageByType','mitigationByType','playsByRank','tokensCreated'],counts) &&
   optional(value.extraPlays,amount=>Number.isInteger(amount)&&amount>=0) &&
@@ -47,7 +47,7 @@ const fight = value => object(value) && identifier(value.encounter) && identifie
     fields(hero,['endHp','damageDealt','kills','healingGiven','overhealing'],number) &&
     fields(hero,['defenseProvided'],amount=>number(amount)&&amount>=0) &&
     fields(hero,['unusedEnergy','energyCleanupRounds'],amount=>Number.isInteger(amount)&&amount>=0) &&
-    fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks',
+    fields(hero,['damageByType','tokenDamage','tokenGains','tokensApplied','tokensConsumed','tokenPeaks','appliedTokenPeaks','prevented','wardBlocks','attackChecks','attackCheckDraws',
       'heroTokenGains','heroTokenPeaks','heroTokenUses','tokensUsed','tokensSpent','marksConsumed','tokenBreakpoints','control'],counts) &&
     fields(hero,['actionTotals','tokenImpactByType','heroTokenImpact','indirectTokenImpact'],namedTotals) &&
     optional(hero.biggestHit,hit) && optional(hero.biggestAreaHit,hit)) &&
@@ -129,6 +129,7 @@ const atomic = (path,value) => {
 export function storeOfflineRecap(directory,user,name,run) {
   const folder=accountFolder(directory,user);
   if (existsSync(resolve(folder,run.id+'.erased'))) return false;
+  if (!keepRunHistory(run)) return true;
   mkdirSync(folder,{recursive:true,mode:0o700});
   const path=resolve(folder,run.id+'.json');
   const {replay,replayAvailable,...summary}=run;
@@ -170,6 +171,7 @@ export function offlineHistory(directory,user,id) {
     const path=resolve(folder,file);
     if (!existsSync(path)||existsSync(resolve(folder,file.slice(0,-5)+'.erased'))) return [];
     const summary=json(path);
+    if (!keepRunHistory(summary)) return [];
     const needsBackfill=needsRedDrawBackfill(summary);
     if (!needsBackfill&&(!id||!summary.replayAvailable)) return [summary];
     const pathToReplay=resolve(folder,file.slice(0,-5)+'.replay');
