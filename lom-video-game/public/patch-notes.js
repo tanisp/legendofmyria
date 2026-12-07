@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v510', tags:['bugfix','ux'], notes:[
+    'Card choice markers stay visible when you switch Max Card View on or off.'
+  ]},
   {version:'Beta v509', tags:['bugfix','visual'], notes:[
     'The Party Region Bonus appears once the act transition has finished and Rewards is visible.'
   ]},

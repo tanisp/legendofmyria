@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v509';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v510';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -5113,7 +5113,10 @@ function resourceActivation(control) {
 function toggleMaxHand() {
   settings.maxHandSize=!settings.maxHandSize;
   persistSettings();
-  render({immediateHandLayout:true,animateMaxHandLayout:true});
+  // The strip animation copies card artwork without the live choice controls.
+  const choosingCards=Boolean(root.querySelector('.hand-choice,.resource-choice'));
+  if (choosingCards) clearCardHover();
+  render({immediateHandLayout:true,animateMaxHandLayout:!choosingCards});
   document.querySelector('#announcement').textContent=settings.maxHandSize?'Max Card View enabled.':'Max Card View disabled.';
 }
 
