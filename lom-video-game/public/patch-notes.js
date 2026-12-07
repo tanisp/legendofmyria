@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v499', tags:['visual','ux'], notes:[
+    'Auto-Activate Energy waits until the RED draw animation finishes and all cards are in hand.'
+  ]},
   {version:'Beta v498', tags:['rules','visual'], notes:[
     'Enemy Bleed and Poison show their full damage, carry overkill into negative HP, and both resolve before defeat.'
   ]},

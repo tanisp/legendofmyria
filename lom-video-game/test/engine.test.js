@@ -672,7 +672,7 @@ test('Lightbringer’s Zeal only asks when several living heroes in range need h
   assert.deepEqual(healed.party.map(hero=>hero.hp),[9,9,7]);
 });
 
-test('RED refreshes and deals Energy before turn-start auto-activation',()=>{
+test('RED refreshes, deals Energy and draws before turn-start auto-activation',()=>{
   const map=draft(createRun(solo,242));
   const node=map.route[0][0];
   node.encounter='thetwins';
@@ -694,8 +694,9 @@ test('RED refreshes and deals Energy before turn-start auto-activation',()=>{
     const banner=events.findLastIndex(event=>event.mode==='turn-banner'&&event.art[0].team==='hero');
     const red=events.findLastIndex(event=>event.mode==='red-start');
     const energy=events.findLastIndex(event=>event.from==='energyDeck:0'&&event.mode==='deal');
+    const draw=events.findLastIndex(event=>event.mode==='deal'&&event.partyMotion?.phase==='draw');
     const auto=events.findLastIndex(event=>event.mode==='auto-energy');
-    assert.ok(banner<red&&red<energy&&energy<auto);
+    assert.ok(banner<red&&red<energy&&energy<draw&&draw<auto);
   };
   check(fight,3);
   fight.combat.heroes[0].energyDeck=['basic'];

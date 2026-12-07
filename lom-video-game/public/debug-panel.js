@@ -1,6 +1,6 @@
 import { encounters, enemies, heroes, locations, ranks, ranges, regions } from './content.js?v=v449';
 import { abilityArt, energyArt } from './visual-events.js?v=v449';
-import { debugCatalog, debugPile, debugTokens, debugZones } from './debug-rules.js?v=v498';
+import { debugCatalog, debugPile, debugTokens, debugZones } from './debug-rules.js?v=v499';
 
 const option = (value,label,selected,escape) =>
   `<option value="${escape(value)}"${String(value)===String(selected)?' selected':''}>${escape(label)}</option>`;

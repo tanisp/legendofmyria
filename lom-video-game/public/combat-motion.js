@@ -1597,6 +1597,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
 
   let redAt=0;
   const dealtAt=new Map();
+  const autoEnergySlots=new Set();
   const handDealEnd=new Map();
   const transientDraws=new Map();
   let deathEnd=0;
@@ -1696,7 +1697,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       continue;
     }
     if (mode==='auto-energy') {
-      delay=Math.max(delay,endsAt);
+      delay=Math.max(delay,endsAt,...handDealEnd.values());
+      for (const key of token.keys) autoEnergySlots.add(`energy:${token.seat}:${key}`);
       continue;
     }
     if (mode==='energy-spend') {
@@ -1875,7 +1877,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const source=redAt&&base.resourceCard?{...base,resourceCard:{...base.resourceCard,angle:0}}:base;
       energyBatch??={start:Math.max(delay,endsAt),count:0,end:0};
       const at=energyBatch.start+energyBatch.count++*95;
-      const shownAt=heldStrips&&!redAt?at:Math.min(at,Math.max(redAt,dealtAt.get(from)??0));
+      const showOnActivation=autoEnergySlots.delete(from)||heldStrips&&!redAt;
+      const shownAt=showOnActivation?at:Math.min(at,Math.max(redAt,dealtAt.get(from)??0));
       const {updateAt,endAt}=energyGain(from,source,tracker,destination,token,at,shownAt);
       onBoardTokens?.({anchor:to,before:token.before,after:token.after},updateAt);
       energyBatch.end=Math.max(energyBatch.end,endAt);

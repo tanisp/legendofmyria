@@ -1,4 +1,4 @@
-import { dispatchDebug } from './debug-rules.js?v=v498';
+import { dispatchDebug } from './debug-rules.js?v=v499';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
