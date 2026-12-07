@@ -5,25 +5,25 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v518';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v519';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
-import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v518';
+import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v519';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
-import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v450';
+import { playback, readReplayExport, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v519';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v518';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v519';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
-import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v518';
+import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v519';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
-import { nearbyHeroes } from './effect-runtime.js?v=v518';
+import { nearbyHeroes } from './effect-runtime.js?v=v519';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v518';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v519';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -87,7 +87,11 @@ function writeOfflineSave(owner,run,history,phases) {
       else actions=0;
     }
   }
-  storage.setItem(key,JSON.stringify(run));
+  try { storage.setItem(key,JSON.stringify(run)); }
+  catch (error) {
+    if (error.name!=='QuotaExceededError'||!run.replay?.frames.some(frame=>frame.evidence)) throw error;
+    storage.setItem(key,JSON.stringify({...run,replay:withoutReplayEvidence(run.replay)}));
+  }
 }
 function clearSandboxSave() {
   try { sessionStorage.removeItem(sandboxSaveKey(offlineOwner)); } catch {}

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v519', tags:['stats'], notes:[
+    'Future replays store structured gameplay events for stats backfills, including exact healing attempts, Energy left ready, and attack-check draws.'
+  ]},
   {version:'Beta v518', tags:['stats'], notes:[
     'Per Act in Stats averages Offense, Defense, Control, rounds, HP, and other combat stats separately for all four acts.',
     'Abandoned runs appear in Stats & History only after at least one combat win.',

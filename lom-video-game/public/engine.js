@@ -1,13 +1,14 @@
+import { beginReplayEvidence } from './replay-evidence.js?v=v519';
 import { dispatchDebug } from './debug-rules.js?v=v500';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v518';
-import { createEnemyRules } from './enemy-rules.js?v=v518';
+import { createEffects } from './effect-runtime.js?v=v519';
+import { createEnemyRules } from './enemy-rules.js?v=v519';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v518';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v519';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v449';
 
@@ -934,7 +935,7 @@ function curse(state,zone='discard',count=1,source) {
     }
   });
 }
-function draw(state,index,count,showBadge=true,redPhase,performer=index) {
+function draw(state,index,count,showBadge=true,redPhase,performer=index,source) {
   const actor=state.combat.heroes[index], keys=[], drawn=[];
   if (count>0 && (actor.draw?.length || actor.discard?.length || actor.infiniteDraw || !actor.draw)) {
     stopForecast(state,`Draw up to ${count} ${count===1?'card':'cards'}`);
@@ -960,7 +961,7 @@ function draw(state,index,count,showBadge=true,redPhase,performer=index) {
     if (entry) {
       actor.hand.push(entry);
       recordCardPresence(state,{type:'cards',id:entry.id,seat:index});
-      recordCardDraw(state,{type:'cards',id:entry.id,seat:index},redPhase);
+      recordCardDraw(state,{type:'cards',id:entry.id,seat:index},redPhase,source);
       keys.push(entry.key);
       const art=abilityArt(entry.id);
       drawn.push(art);
@@ -1425,7 +1426,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const checked=results.filter(result=>result.checked);
     const checkResult=check.hit==='Crit'?'crit':checked.every(result=>result.hit)?'hit':
       checked.every(result=>!result.hit)?'miss':check.hit.toLowerCase();
-    if (!attacker.kind&&attacker.id!=='location') recordAttackCheck(state,statsSource?.seat,check.hit.toLowerCase());
+    recordAttackCheck(state,!attacker.kind&&attacker.id!=='location'?statsSource?.seat:undefined,check.hit.toLowerCase(),check.id,statsSource);
     combatMotion(state,'check','main:draw','main:discard',[{...abilityArt(check.id),verdict,checkResult,results,playKey:flags.playKey,group:flags.group}]);
     state.mainDiscard.push(check);
     note(state,`Hit check: ${check.name??cards[check.id].name} · ${check.hit}.`);
@@ -2546,6 +2547,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     restored.shortIntentionDeck=previous.shortIntentionDeck===true;
     restoreBattleState(restored);
     restored.revision=previous.revision+1;
+    if (previous.replay) beginReplayEvidence(restored,phaseCheckpoint.revision);
     restored.elapsedMs=elapsedMs??previous.elapsedMs;
     trackPhaseTiming(previous,restored);
     if (restored.stats?.detail) restored.stats.detail.assisted=true;
@@ -2558,12 +2560,14 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     // Discard the canceled action's events without rewinding the combat animation clock.
     restored.combat.motionSerial=previous.combat.motionSerial;
     restored.revision=previous.revision+1;
+    if (previous.replay) beginReplayEvidence(restored,previous.cardCheckpoint.revision);
     restored.elapsedMs=elapsedMs??previous.elapsedMs;
     trackPhaseTiming(previous,restored);
     return restored;
   }
   const gameplay = withoutReplay(previous);
   const state = structuredClone(gameplay);
+  if (previous.replay) beginReplayEvidence(state);
   if (autoActivateEnergy) autoEnergyPreferences.set(state,autoActivateEnergy);
   if (!state.combat?.prompt?.cancelable) delete state.cardCheckpoint;
   if (elapsedMs!==undefined) state.elapsedMs=elapsedMs;

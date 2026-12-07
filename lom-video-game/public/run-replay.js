@@ -1,4 +1,5 @@
-import { availableNodes } from './engine.js?v=v450';
+import { takeReplayEvidence, validReplayEvidence } from './replay-evidence.js?v=v519';
+import { availableNodes } from './engine.js?v=v519';
 import { cards, encounters, encounterName, enemies, heroes, heroSlot, locations, relics } from './content.js?v=v449';
 
 const outcomeLabel={victory:'Victory!',defeat:'Defeat',abandoned:'Adventure abandoned'};
@@ -101,7 +102,8 @@ function describeDecision(state,command,seat) {
 }
 
 export function startReplay(state) {
-  state.replay={version:1,frames:[{...snapshot(state),title:'Opening draft'}]};
+  state.replay={version:1,frames:[{...snapshot(state),title:'Opening draft',
+    evidence:{version:1,revision:state.revision,events:[]}}]};
 }
 
 export function recordDecision(previous,next,command,seat,votes) {
@@ -109,14 +111,24 @@ export function recordDecision(previous,next,command,seat,votes) {
   const replay=previous.replay??{version:1,partial:true,frames:[{...snapshot(previous),title:'Recording resumed here'}]};
   const notes=command.type==='undo'||command.type==='cancel-card'?[]
     :next.log.slice(0,Math.max(0,next.log.length-previous.log.length)).reverse();
+  const recorded=takeReplayEvidence(next);
+  const restoresRevision=command.type==='undo'?next.revision:recorded?.restoresRevision;
+  const evidence=recorded||restoresRevision!==undefined||previous===next&&replay.frames.at(-1)?.evidence
+    ?{version:1,revision:next.revision,restoresRevision,events:recorded?.events??[]}:undefined;
   next.replay={...replay,frames:[...replay.frames,{
-    ...snapshot(next,votes),...describeDecision(previous,command,owner),seat:owner,notes
+    ...snapshot(next,votes),...describeDecision(previous,command,owner),seat:owner,notes,...(evidence?{evidence}:{})
   }]};
+}
+
+export function withoutReplayEvidence(replay) {
+  return {...replay,frames:replay.frames.map(({evidence,...frame})=>frame)};
 }
 
 export function replayForSeat(replay,seat) {
   if (!replay||seat===null) return replay;
-  return {...replay,frames:replay.frames.map(frame=>({
+  // The server retains the full journal. Account exports must not reveal
+  // another seat's draws, sources, or resource use through evidence fields.
+  return {...replay,frames:replay.frames.map(({evidence,...frame})=>({
     ...frame,title:frame.seat!==seat?frame.publicTitle??frame.title:frame.title,
     notes:frame.seat===seat?frame.notes:[],
     ...(frame.seat!==seat&&frame.publicTitle?{card:undefined}:{}),
@@ -184,6 +196,7 @@ export function readReplayExport(text) {
   }
   const replay=playback(run);
   if (replay.frames.length>10000||!replay.frames.every(frame=>isObject(frame)&&typeof frame.title==='string'&&
+      (frame.evidence===undefined||validReplayEvidence(frame.evidence))&&
       objectList(frame.party)&&(frame.foes===undefined||objectList(frame.foes))&&
       (frame.destinations===undefined||objectList(frame.destinations))&&
       (frame.rewards===undefined||isObject(frame.rewards)&&Array.isArray(frame.rewards.rows)&&frame.rewards.rows.every(objectList))&&

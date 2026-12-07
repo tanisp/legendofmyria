@@ -1,3 +1,5 @@
+import { recordReplayEvidence, replaySource, replayTarget } from './replay-evidence.js?v=v519';
+
 export function freshRunStats() {
   return {schema:5, deckChanges:[], assisted:false, decks:[], drafts:[], virtues:[], fights:[], campfires:[],
     phaseTiming:{startMs:0,entries:[]}};
@@ -100,6 +102,8 @@ export function recordVirtue(state,seat,index,name,{before=null,after=null,addIn
   if (!current) return;
   const [origin]=current.origins[seat]?.splice(index,1)??[];
   if (name==='Add' && current.adds[addIndex]) current.adds[addIndex].seat=seat;
+  recordReplayEvidence(state,{kind:'virtue',field:name,category:origin??'unknown',target:replayTarget(state,state.party[seat]),
+    before:before??undefined,after:after??undefined});
   data(state).virtues.push({draft:data(state).drafts.length-1,seat,name,origin:origin??'unknown',before,after});
 }
 
@@ -112,6 +116,7 @@ export function discardDraftStats(state, rerolled=false) {
 export function openFightStats(state,alternatives=[]) {
   if (!data(state)) return;
   const {id,encounter,location,depth}=state.node;
+  recordReplayEvidence(state,{kind:'fight',field:'opened'});
   data(state).fights.push({
     id, encounter, location, depth, alternatives:alternatives.map(node=>({
       id:node.id,encounter:node.encounter,location:node.location
@@ -135,6 +140,7 @@ export function openFightStats(state,alternatives=[]) {
 export function closeFightStats(state,result) {
   const current=ongoingFight(state);
   if (!current) return;
+  recordReplayEvidence(state,{kind:'fight',field:'closed',outcome:result});
   current.result=result;
   current.rounds=state.combat.round;
   current.durationMs=current.startMs===null||state.elapsedMs===undefined?null:Math.max(0,state.elapsedMs-current.startMs);
@@ -165,6 +171,9 @@ function useRow(current,type,id,seat) {
 export function recordUse(state,type,id,seat,field,amount=1) {
   const row=useRow(fight(state),type,id,seat);
   if (!row) return;
+  if (field==='triggered'||field==='activated') {
+    recordReplayEvidence(state,{kind:'card-stat',source:{type,id,seat},field,amount});
+  }
   row[field]=(row[field]??0)+amount;
 }
 
@@ -178,6 +187,8 @@ export function recordControl(state,field,amount,seat) {
 export function recordUnusedEnergy(state,seat,amount) {
   const member=fight(state)?.party[seat];
   if (!member) return;
+  recordReplayEvidence(state,{kind:'energy-cleanup',target:replayTarget(state,state.party[seat]),amount,
+    floating:state.combat.heroes[seat].floating});
   member.unusedEnergy=(member.unusedEnergy??0)+amount;
   member.energyCleanupRounds=(member.energyCleanupRounds??0)+1;
 }
@@ -222,6 +233,7 @@ export function recordCardEffect(state,source,field,amount=1,category,redPhase=f
   current[type]??=[];
   const row=useRow(current,type,source.id,source.seat);
   if (!row) return;
+  recordReplayEvidence(state,{kind:'card-stat',source:replaySource(source),field,amount,category,red:Boolean(redPhase)});
   if (category) addCount(row,field,category,amount);
   else {
     row[field]=(row[field]??0)+amount;
@@ -237,6 +249,7 @@ export function recordAbilityPlay(state,seat,id,energy=0) {
   recordUse(state,'cards',id,seat,'energy',energy);
   const row=useRow(fight(state),'cards',id,seat);
   const rank=['front','middle','back'][state.party[seat]?.rank];
+  if (row) recordReplayEvidence(state,{kind:'card-play',source:{type:'cards',id,seat},amount:energy,rank});
   if (rank) addCount(row,'playsByRank',rank,1);
   recordActionValue(state,'Play Ability',1,seat);
 }
@@ -245,6 +258,8 @@ export function recordHealing(state,seat,amount,performer=seat,attempted=amount,
   const current=fight(state);
   const hero=current?.party[seat], healer=current?.party[performer];
   const unused=Math.max(0,attempted-amount);
+  if (current) recordReplayEvidence(state,{kind:'healing',source:replaySource(source)??replayTarget(state,state.party[performer]),
+    target:replayTarget(state,state.party[seat]),amount,attempted,count});
   if (hero) hero.healed+=amount;
   if (current?.supportTracking&&healer) {
     healer.healingGiven+=amount;
@@ -256,19 +271,22 @@ export function recordHealing(state,seat,amount,performer=seat,attempted=amount,
   recordActionValue(state,'Heal',amount,performer,count);
 }
 
-export function recordCardDraw(state,{type,id,seat},redPhase) {
+export function recordCardDraw(state,{type,id,seat},redPhase,source) {
   // Every draw into hand counts toward the card's usage, including automatic draws.
   const current=ongoingFight(state);
   if (!current?.cardFlow) return;
   if (!type||!id) return;
   current[type]??=[];
   const row=useRow(current,type,id,seat);
+  recordReplayEvidence(state,{kind:'card-draw',source:replaySource(source),target:{type,id,seat},amount:1,red:Boolean(redPhase)});
   row.drawn=(row.drawn??0)+1;
   if (type==='cards'&&!redPhase&&!combatStatsPaused(state)) row.drawnOutsideRed=(row.drawnOutsideRed??0)+1;
 }
 
 export function recordCardFlow(state,seat,id,field) {
-  if (fight(state)?.cardFlow) recordUse(state,'cards',id,seat,field);
+  if (!fight(state)?.cardFlow) return;
+  recordReplayEvidence(state,{kind:'card-stat',target:{type:'cards',id,seat},field,amount:1});
+  recordUse(state,'cards',id,seat,field);
 }
 
 export function recordWardBlock(state,actor,id,amount=1) {
@@ -276,10 +294,13 @@ export function recordWardBlock(state,actor,id,amount=1) {
   if (current?.supportTracking) addCount(current.party[state.combat.heroes.indexOf(actor)],'wardBlocks',id,amount);
 }
 
-export function recordAttackCheck(state,seat,result) {
+export function recordAttackCheck(state,seat,result,id,source) {
   const current=fight(state);
-  const hero=current?.party[seat];
-  if (current?.supportTracking&&hero) addCount(hero,'attackCheckDraws',result,1);
+  if (!current) return;
+  recordReplayEvidence(state,{kind:'attack-check',source:replaySource(source)??replayTarget(state,state.party[seat]),
+    target:{type:'main-deck',id},result});
+  const hero=current.party[seat];
+  if (current.supportTracking&&hero) addCount(hero,'attackCheckDraws',result,1);
 }
 
 function addCount(row,field,id,amount) {
@@ -299,6 +320,8 @@ function fightSource(current,{type,id},seat) {
 export function recordOpponentEffect(state,source,seat,field,amount) {
   const current=fight(state);
   if (!current||!['enemy','location'].includes(source?.type)||amount<=0) return;
+  recordReplayEvidence(state,{kind:'opponent-effect',source:replaySource(source),
+    target:replayTarget(state,state.party[seat]),field,amount});
   const row=fightSource(current,source,seat);
   row[field]=(row[field]??0)+amount;
   const member=current.party[seat];
@@ -315,6 +338,8 @@ const spentTokens=new Set(['move','power','focus','mana']);
 export function recordToken(state,actor,id,amount,applied,source) {
   const current=fight(state);
   if (!current||!state.combat||amount<=0) return;
+  recordReplayEvidence(state,{kind:'token-created',source:replaySource(source),target:replayTarget(state,actor),
+    token:id,amount,applied:Boolean(applied)});
   const recipient=state.combat.heroes.indexOf(actor);
   if (source?.type==='location'&&source.id===current.location&&current.locationStats) {
     const location=current.locationStats;
@@ -360,6 +385,9 @@ export function recordConsumed(state,actor,id,consumed=false,performer,usage='us
   const current=fight(state);
   const holder=state.combat?.heroes.indexOf(actor)??-1;
   const seat=performer??holder;
+  if (current) recordReplayEvidence(state,{kind:'token-used',source:replayTarget(state,state.party[seat]),
+    target:replayTarget(state,actor),token:id,amount,usage,consumed:Boolean(consumed),
+    credits:origins.filter(Boolean).map(replaySource)});
   const sources=origins.length?origins:[null];
   if (current?.heroTokenUses&&(!spentTokens.has(id)||usage==='spent')) {
     for (const source of sources) {
@@ -407,6 +435,8 @@ export const cardLossActions=['Lose Ability','Lose Energy'];
 export function recordActionValue(state,name,value,seat,count=1,redPhase=false) {
   const current=fight(state);
   if (!current||(!count&&!value)) return;
+  recordReplayEvidence(state,{kind:'action',source:replayTarget(state,state.party[seat]),field:name,
+    amount:value,count,red:Boolean(redPhase)});
   if (redPhase&&cardLossActions.includes(name)) recordControl(state,'cardsLostInRed',value,seat);
   for (const scope of [current,current.party[seat]]) {
     if (!scope) continue;
@@ -445,6 +475,9 @@ export function recordIndirectTokenImpact(state,credits,field,amount,excluded=[]
 export function recordTokenImpact(state,target,token,value,prevented=false,performer,origin='attack',sources=[],covered=[]) {
   const current=fight(state);
   if (!current||!(value>0)) return;
+  recordReplayEvidence(state,{kind:'token-impact',source:replayTarget(state,state.party[performer]),
+    target:replayTarget(state,target),token,amount:value,category:origin,prevented:Boolean(prevented),
+    credits:sources.filter(Boolean).map(replaySource)});
   const recipient=state.party.indexOf(target);
   const hero=recipient>=0;
   const key=prevented?(hero?'preventedForHeroes':'preventedForEnemies'):(hero?'taken':'dealt');
@@ -538,6 +571,8 @@ export function recordHit(state,results,source) {
 
 export function recordDeckChange(state,seat,id,source) {
   const detail=data(state);
+  if (detail) recordReplayEvidence(state,{kind:'deck-change',source:{type:'cards',id:source,seat},
+    target:{type:'cards',id,seat},field:'added'});
   if (detail) (detail.deckChanges??=[]).push({seat,id,source,encounter:state.node.encounter,depth:state.node.depth});
 }
 
@@ -545,6 +580,7 @@ export function recordOverkill(state,source,amount) {
   if (!(amount>0)||!['cards','relics','status','hero'].includes(source?.type)) return;
   const current=fight(state);
   if (!current) return;
+  recordReplayEvidence(state,{kind:'overkill',source:replaySource(source),amount});
   current.overkillDamage=(current.overkillDamage??0)+amount;
   const hero=current.party[source.seat];
   if (hero) hero.overkillDamage=(hero.overkillDamage??0)+amount;
@@ -555,6 +591,8 @@ export function recordDamage(state,target,amount,source,defeated=false,{
 }={}) {
   const current=fight(state);
   if (!current||!amount) return;
+  recordReplayEvidence(state,{kind:'damage',source:replaySource(source),target:replayTarget(state,target),amount,
+    category:abilityBonus?'ability':token?'dot':attack?'attack':'true',token,bonus:tokenBonus,defeated:Boolean(defeated)});
   if (token&&!abilityBonus) recordTokenImpact(state,target,token,amount,false,source?.seat,'dot');
   const seat=state.party.indexOf(target);
   if (seat===-1) recordIndirectTokenImpact(state,source?.tokenCredits,'damage',amount,token?[token]:[]);
@@ -633,6 +671,8 @@ export function recordDamage(state,target,amount,source,defeated=false,{
 }
 
 export function recordCampfire(state,before) {
+  state.party.forEach((hero,seat)=>recordReplayEvidence(state,{kind:'campfire',target:replayTarget(state,hero),
+    amount:hero.hp-before[seat]}));
   data(state)?.campfires.push({
     depth:state.depth, encounter:state.node?.encounter??null, phase:state.phase, elapsedMs:state.elapsedMs??null,
     before, after:state.party.map(hero=>hero.hp)

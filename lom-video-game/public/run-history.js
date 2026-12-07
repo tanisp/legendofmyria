@@ -1,8 +1,8 @@
 import { cards, encounterName, encounters, heroes, negativeTokens, relics } from './content.js?v=v449';
 import { abilitiesOnActivate, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { replayForSeat } from './run-replay.js?v=v450';
+import { replayForSeat } from './run-replay.js?v=v519';
 import { runId } from './seed.js';
-import { summarizePhaseTiming } from './run-stats.js?v=v518';
+import { summarizePhaseTiming } from './run-stats.js?v=v519';
 
 export const runDevices={computer:'Computer',mobile:'Mobile'};
 export const isRunDevice=value=>typeof value==='string'&&Object.hasOwn(runDevices,value);

@@ -81,3 +81,114 @@ test('historical RED draw backfill uses confirmed opening hands and remains idem
     assert.equal(backfillRedDraws({...recap,detail:{...recap.detail,build}},replay).eligible,false);
   }
 });
+
+test('replay stats audit matches physical check flips to a completed combat and earlier totals',async()=>{
+  const {auditReplayStats}=await import('../tools/replay-stats-backfill.mjs');
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],25,'Beta v517'),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const foe=run.combat.enemies[0];
+  foe.tokens.stealth=1;
+  run.combat.heroes[0].tokens.blind=1;
+  run.combat.heroes[0].floating=2;
+  const strike={id:'strike',key:run.nextKey++};
+  run.combat.heroes[0].hand.push(strike);
+  run.main=[{id:'TC04',hit:'Hit'}];
+  startReplay(run);
+  run.replay.frames[0].notes=[];
+  const command={type:'play',hero:0,key:strike.key,target:foe.id};
+  const played=dispatch(run,command);
+  recordDecision(run,played,command,0);
+  assert.ok(played.replay.frames.at(-1).notes.some(note=>note.startsWith('Reaver missed ')));
+  const recap=summarizeRun(played,'offline','defeat');
+  const [fight]=recap.detail.fights;
+  fight.result='lost';
+  const [member]=fight.party;
+  delete member.attackCheckDraws;
+  member.attackChecks={miss:1};
+  recap.replay.frames.push({phase:'defeat',title:'Ended the Hero Turn',notes:[
+    'Hit check: Strike · Crit.','Hit check · Crit.','Angry Twin hit Reaver for 3 damage.'
+  ]});
+  const audited=auditReplayStats(recap);
+  assert.deepEqual(audited.run.detail.fights[0].party[0].attackCheckDraws,{hit:1});
+  assert.equal(member.attackCheckDraws,undefined);
+  assert.deepEqual(audited.results.find(({key})=>key==='attack-check-draws'),
+    {key:'attack-check-draws',eligible:true,complete:true,recovered:1,fights:1});
+  assert.equal(auditReplayStats(audited.run).run,audited.run);
+  for (const mutate of [
+    entry=>{entry.replay.partial=true;},
+    entry=>{entry.replay.frames[1].title='Undid the previous action';},
+    entry=>{entry.replay.frames[1].notes.length=0;},
+    entry=>{entry.replay.frames.pop();},
+    entry=>{entry.detail.fights[0].party[0].attackChecks.miss=2;}
+  ]) {
+    const uncertain=structuredClone(recap);
+    mutate(uncertain);
+    assert.equal(auditReplayStats(uncertain).run,uncertain);
+  }
+});
+
+test('structured replay evidence captures causes, survives export, and follows the retained branch',async()=>{
+  const {committedReplayEvidence}=await import('../public/replay-evidence.js');
+  const {replayForSeat}=await import('../public/run-replay.js');
+  const {validOfflineRecap}=await import('../history-sync.mjs');
+  const opening=createRun([{id:'reaver',mentor:'adept',rank:0}],25,'Beta v519');
+  startReplay(opening);
+  const enter={type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'};
+  const combat=dispatch(opening,enter,{allowDebug:true});
+  recordDecision(opening,combat,enter,0);
+  const [enemy]=combat.combat.enemies;
+  enemy.tokens={};
+  combat.combat.heroes[0].floating=3;
+  const entry={id:'strike',key:combat.nextKey++};
+  combat.combat.heroes[0].hand.push(entry);
+  const play={type:'play',hero:0,key:entry.key,target:enemy.id};
+  const attacked=dispatch(combat,play);
+  recordDecision(combat,attacked,play,0);
+  const hit=committedReplayEvidence(attacked.replay).find(event=>event.kind==='damage'&&event.source?.id==='strike');
+  assert.equal(hit.amount,1);
+  assert.equal(hit.source.seat,0);
+  assert.equal(hit.target.instance,enemy.id);
+  assert.equal(hit.round,1);
+
+  const rewound={...combat};
+  recordDecision(attacked,rewound,{type:'undo'},0);
+  const active=committedReplayEvidence(rewound.replay);
+  assert.ok(active.some(event=>event.kind==='fight'&&event.field==='opened'));
+  assert.equal(active.some(event=>event.kind==='damage'&&event.source?.id==='strike'),false);
+  assert.ok(rewound.replay.frames.at(-2).evidence.events.some(event=>event.kind==='damage'));
+
+  const mend={id:'mend',key:rewound.nextKey++};
+  rewound.combat.heroes[0].hand.push(mend);
+  const heal={type:'play',hero:0,key:mend.key,target:null};
+  const healed=dispatch(rewound,heal);
+  recordDecision(rewound,healed,heal,0);
+  healed.combat.heroes[0].hand=[];
+  for (const foe of healed.combat.enemies) foe.intentions=[];
+  const next=dispatch(healed,{type:'end'});
+  recordDecision(healed,next,{type:'end'},0);
+  const events=committedReplayEvidence(next.replay);
+  assert.ok(events.some(event=>event.kind==='healing'&&event.source?.id==='mend'&&event.amount===0&&event.attempted===1));
+  assert.ok(events.some(event=>event.kind==='card-stat'&&event.field==='readyAtCleanup'&&event.source?.id==='basic'));
+  assert.ok(events.some(event=>event.kind==='card-draw'&&event.red&&event.target.seat===0));
+  const finish={type:'debug',hero:0,action:'lose'};
+  const ended=dispatch(next,finish,{allowDebug:true});
+  recordDecision(next,ended,finish,0);
+  const summary=JSON.parse(JSON.stringify(summarizeRun(ended,'offline','defeat')));
+  assert.equal(validOfflineRecap(summary),true);
+  assert.ok(replayForSeat(summary.replay,0).frames.every(frame=>!Object.hasOwn(frame,'evidence')));
+
+  const {auditReplayStats}=await import('../tools/replay-stats-backfill.mjs');
+  const [fight]=summary.detail.fights;
+  const mendRow=fight.cards.find(row=>row.id==='mend');
+  const basic=fight.basicEnergyUses.find(row=>row.id==='basic');
+  const ready=basic.readyAtCleanup;
+  delete mendRow.overhealing;
+  delete basic.readyAtCleanup;
+  const restored=auditReplayStats(summary).run;
+  assert.equal(restored.detail.fights[0].cards.find(row=>row.id==='mend').overhealing,1);
+  assert.equal(restored.detail.fights[0].basicEnergyUses.find(row=>row.id==='basic').readyAtCleanup,ready);
+  assert.equal(auditReplayStats(restored).run,restored);
+
+  summary.replay.frames.at(-1).evidence.events[0].amount='bad amount';
+  assert.equal(validOfflineRecap(summary),false);
+});

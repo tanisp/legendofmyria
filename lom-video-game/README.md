@@ -69,6 +69,27 @@ Run `node tools/import-2027.mjs` to regenerate the catalog and `node tools/build
 - Run `node --test` from this folder. Tests exercise each ability program through its play entry point, all 18 Relics, all 13 mashes, the Twins and Planning Tent, the Heart flip, Corrupted Hero summons, campaign transitions, and combat-choice resume.
 
 
+## Backfill run stats from saved replays
+
+Use **Export Run JSON** on each Run Recap to include its replay. **Export Filtered JSON** is useful for the run list. It may omit replays, so include the individual exports for any runs you want to audit. The tool accepts multiple files and prefers the copy with a replay when it sees the same run and account seat twice.
+
+```sh
+node tools/backfill-run-stats.mjs first-run.json second-run.json
+node tools/backfill-run-stats.mjs --output corrected-runs.json first-run.json second-run.json
+```
+
+For an administrator with access to the history server, pass `--offline-history /path/to/offline-history` to audit that directory and its replay files in one step. This mode only reports counts and run IDs.
+
+The first command reports what can be recovered. The second writes a new Stats export and refuses to overwrite a file. Neither changes saved runs or hosted data. In the report, each metric has a recovered count and a completion status. A metric can be complete with zero recovered events.
+
+- **RED draws** reuse the verified opening-hand reconstruction for Beta v472–v511. The tool can recover part of a run when only some opening hands are confirmed.
+- **Blind and Stealth check draws** use the printed Hit, Miss, or Crit from the replay and cross-check the number of flips against the earlier per-hero counters. This rule needs a complete offline recording and skips ambiguous combats.
+- **Unused healing by card** and **unused ready Energy by card** need source or cleanup evidence that the older snapshots do not reliably capture. Their existing totals remain available where the game recorded them. Replays recorded starting with Beta v519 can recover these two per-card stats for a fully recorded combat from its structured events.
+
+Beta v519 records structured events by decision. The visual replay still shows undone decisions, while the backfill uses only the surviving branch. Offline recap exports retain the event journal. The online server retains its own journal and omits it from account replay exports to protect other seats' card and resource information.
+
+To add a metric, add a rule to `tools/replay-stats-backfill.mjs` and test it against both a recoverable replay and one with missing or ambiguous evidence. Preserve metrics that the game already recorded and make the rule safe to run on its own output.
+
 ## Online co-op
 
 Open **Start Adventure** on the main menu. Choose **Offline** and select how many heroes will share the device, or choose **Online** to sign in and open the hero selection lobby. Guests can open the reusable invite link or enter the room code under **Join Adventure**. A guest seat can be resumed in the same browser. The lobby grows up to six players and the host can start solo. Everyone confirms their hero with **Ready**, then the host chooses **Begin Adventure**. Use **Continue Offline** for the account’s save in this browser and **Continue Online** for online runs or lobbies. The host can close the lobby before a run starts. Reopening it clears the previous seats. Each player signs in and chooses their own hero. A two-player room also uses a second Heroic Energy for each hero. The host starts the adventure and advances the party between phases. During combat, the hero tabs show Ready status. The party turn ends when every living hero is ready, and any resulting choice goes to the affected player.
