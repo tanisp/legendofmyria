@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v543';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v544';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v538';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -17,8 +17,8 @@ import { heroArt } from './hero-art.js?v=v533';
 import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v533';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
-import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v543';
-import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v538';
+import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v544';
+import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v544';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -787,11 +787,40 @@ function syncMenuBackdrop() {
 }
 menuMotionPreference.addEventListener('change',syncMenuBackdrop);
 const portraitHeroBackground=()=>portraitMenuLayout.matches||mobileRewards.matches;
+function heroArtURL({preferred,base,shipped}) {
+  return localMods.assetURL(gamePath(preferred),gamePath(base),gamePath(shipped));
+}
+
+// Load the likely next preview while the current hero remains visible.
+let warmedHeroArt=new Map();
+for (const type of ['pointerover','focusin']) root.addEventListener(type,event=>{
+  const tile=event.target.closest('.setup .hero-tile:not(:disabled)[aria-pressed="false"]');
+  if (!tile||tile.contains(event.relatedTarget)||type==='focusin'&&!tile.matches(':focus-visible')) return;
+  const id=tile.dataset.val;
+  const sources=new Set([
+    heroArtURL(heroArt(id)),
+    heroArtURL(heroArt(id,portraitHeroBackground()?'portrait':'wide'))
+  ]);
+  const next=new Map();
+  for (const source of sources) {
+    const existing=warmedHeroArt.get(source);
+    const image=existing??new Image();
+    next.set(source,image);
+    if (existing) continue;
+    image.src=source;
+    void image.decode().catch(()=>{});
+  }
+  warmedHeroArt=next;
+});
+
 function syncHeroBackdrop() {
   const id=root.dataset.heroTheme;
+  if (screen==='setup'&&!id) {
+    root.style.removeProperty('--scene');
+    return;
+  }
   const source=id?heroArt(id,portraitHeroBackground()?'portrait':'wide'):null;
-  const backdrop=source?localMods.assetURL(gamePath(source.preferred),gamePath(source.base),gamePath(source.shipped)):
-    modImage('/art/zenith.jpg');
+  const backdrop=source?heroArtURL(source):modImage('/art/zenith.jpg');
   root.style.setProperty('--scene',`url(${backdrop})`);
 }
 portraitMenuLayout.addEventListener('change',()=>{
@@ -1090,9 +1119,9 @@ function playerCountScreen() {
 }
 
 const difficultyRules = [
-  ['Standard','Start with 3 Basic Energy and play 2 Energy cards on the first turn of each combat. After a fight in which you exhausted, recover to 5 HP. The campfire heals you to full HP.'],
+  ['Standard','Play 2 Energy cards on the first turn of each combat. After a fight in which you exhausted, recover to 5 HP. The campfire heals you to full HP.'],
   ['Heroic','After a fight in which you exhausted, recover to 1 HP. The campfire heals 5 HP.'],
-  ['Legendary','Start with 3 Basic Energy and play 1 Energy card on the first turn of each combat. While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one, then draw five cards.'],
+  ['Legendary','Play 1 Energy card on the first turn of each combat. While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one, then draw five cards.'],
   ['Corrupted','Add one Corruption to your starting ability deck. After a fight in which you exhausted, clear Curses from that fight, then gain a Curse for the next combat.']
 ];
 const difficultyAbbreviations={Heroic:'HC',Legendary:'LG',Corrupted:'CR'};
@@ -3791,9 +3820,10 @@ function syncRecapNavigation() {
     active=links.find(link=>link.dataset.val===recapJump.id)??active;
   } else {
     recapJump=null;
+    const stickyBottom=(parseFloat(getComputedStyle(nav).top)||0)+navHeight;
     for (const link of links) {
       const heading=document.getElementById('recap-'+link.dataset.val);
-      if (heading.getBoundingClientRect().top>navHeight+12) break;
+      if (heading.getBoundingClientRect().top>stickyBottom+12) break;
       active=link;
     }
     const page=document.scrollingElement;
@@ -8028,7 +8058,7 @@ root.addEventListener('click', event => {
     }
     if (act==='recap-hero-tab'||act==='combat-aspect-tab'||act==='region-tab') return selectRecapTab(control);
     if (act==='recap-jump') return jumpToRecapSection(val);
-    if (act==='stats-scroll-top') {
+    if (act==='page-scroll-top') {
       recapJump=null;
       window.scrollTo({top:0,left:0,behavior:settings.reduceAnimations||menuMotionPreference.matches?'instant':'smooth'});
       return;
@@ -8298,15 +8328,14 @@ root.addEventListener('click', event => {
       const heroIds=unreserved.length?unreserved:available;
       const id = random?heroIds[Math.floor(Math.random()*heroIds.length)]:val;
       const previous = setup[setupSeat];
-      if (random || previous?.id!==id) {
-        const modifiers=localMultiHeroSetup()&&syncSetupDifficulty?sharedSetupModifiers():previous?.modifiers??[];
-        setup[setupSeat]={id,mentor:null,modifiers:[...modifiers]};
-        if (playerCount<=2) {
-          for (const entry of setup) if (entry?.mentor===id) entry.mentor=null;
-          const mentors=mentorChoices(setupSeat);
-          setup[setupSeat].mentor=random?mentors[Math.floor(Math.random()*mentors.length)]:
-            mentors.includes(previous?.mentor)?previous.mentor:mentors[0];
-        }
+      if (!random&&previous?.id===id) return;
+      const modifiers=localMultiHeroSetup()&&syncSetupDifficulty?sharedSetupModifiers():previous?.modifiers??[];
+      setup[setupSeat]={id,mentor:null,modifiers:[...modifiers]};
+      if (playerCount<=2) {
+        for (const entry of setup) if (entry?.mentor===id) entry.mentor=null;
+        const mentors=mentorChoices(setupSeat);
+        setup[setupSeat].mentor=random?mentors[Math.floor(Math.random()*mentors.length)]:
+          mentors.includes(previous?.mentor)?previous.mentor:mentors[0];
       }
       return render();
     }

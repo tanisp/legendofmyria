@@ -1,5 +1,6 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, mainDeck, regions, relics, virtues, virtueFace } from './content.js?v=v449';
 import { abilityArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
+import { pageControls } from './page-controls.js?v=v544';
 
 export const glossaryTabs = {
   all:'All Assets', heroes:'Heroes', main:'Hero Cards', starter:'Starter Cards', relics:'Relics',
@@ -99,7 +100,7 @@ export function glossaryView(tab,query,options) {
   const {button,escape}=options;
   const {count,markup}=glossaryResults(tab,query,options);
   return `<main class="stats-screen glossary-screen">
-    ${button('← Back','menu',{css:'quiet stats-back',label:'Back to main menu'})}
+    ${pageControls(button)}
     <div class="stats-heading"><h1 tabindex="-1">Glossary</h1></div>
     <div class="glossary-tabs" role="tablist" aria-label="Asset categories">${Object.entries(glossaryTabs).map(([id,label])=>
       `<button type="button" class="btn" role="tab" id="glossary-tab-${id}" aria-selected="${id===tab}"

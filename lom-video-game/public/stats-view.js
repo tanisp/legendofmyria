@@ -5,6 +5,7 @@ import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redA
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v469';
 import { isRunDevice, keepRunHistory, onlineAccountSeat, runDevices, secondHeroicEnergyHero } from './run-history.js?v=v523';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
+import { pageControls } from './page-controls.js?v=v544';
 
 export const statsTabs = {stats:'Stats',history:'History'};
 export const allOnlineMode='online-all';
@@ -2463,19 +2464,17 @@ function statsOverviewSections(runs,options) {
 
 export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap,loading,error,historyAccount,historyAccounts,canErase,resultOutcome,historyTransfer,historyTransferNotice,...options}) {
   const {button,escape}=options;
-  const scrollTop=button('<span aria-hidden="true">↑</span>','stats-scroll-top',{
-    css:'stats-scroll-top',label:'Back to top'
-  });
   const transferStatus=historyTransferNotice?`<p class="stats-note" role="status">${escape(historyTransferNotice)}</p>`:'';
   const accountName=historyAccounts?.find(account=>account.id===historyAccount)?.name;
   if (selected) {
     const sections=recapSections(selected,options,options.recapSeat);
     const actionLabel=(full,short)=>`<span class="recap-action-full">${full}</span><span class="recap-action-short">${short}</span>`;
     return `<main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
-    <div class="recap-top-menu">
-    ${button('← Back',resultOutcome?'result-recap-back':'stats-all',{
-      css:'quiet stats-back',label:resultOutcome?'Back to '+resultOutcome:'Back to run history'
+    ${pageControls(button,{
+      back:resultOutcome?'result-recap-back':'stats-all',
+      backLabel:resultOutcome?'Back to '+resultOutcome:'Back to run history'
     })}
+    <div class="recap-top-menu">
     <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run Recap</h1><div class="stats-heading-actions">
       ${button(actionLabel('Replay run','Replay'),'run-replay',{label:'Replay run'})}
       ${button(actionLabel('Export Run JSON','Export'),'stats-export',{css:'quiet',label:'Export Run JSON',disabled:loading||historyTransfer})}
@@ -2485,7 +2484,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
     ${transferStatus}
     ${recapNavigation(sections,button)}
     ${recap(selected,options.recapSeat)}
-    ${renderRecapSections(sections)}${scrollTop}</main>`;
+    ${renderRecapSections(sections)}</main>`;
   }
   const matching=filterRuns(runs,filter);
   const groups=[['sample','Run sample',[['standard','No debug actions'],['assisted','Debug used'],['all','All samples']]],
@@ -2506,7 +2505,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   const sections=tab==='stats'?statsOverviewSections(matching.map(run=>statsRunForFilter(run,filter)),surface):null;
   const body=sections?recapNavigation(sections,button,'Stats sections')+renderRecapSections(sections):runHistoryList(matching,surface);
   return `<main class="stats-screen">
-    ${button('← Back','menu',{css:'quiet stats-back',label:'Back to main menu'})}
+    ${pageControls(button)}
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
       ${historyAccount?'':button('Import Runs','stats-import',{css:'quiet',disabled:loading||historyTransfer})}
       ${button('Export Filtered Runs','stats-export',{css:'quiet',disabled:loading||historyTransfer||!matching.length})}</div>
@@ -2526,5 +2525,5 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
     </div>
     ${loading?'<p role="status">Loading run history…</p>':''}${error?`<p role="status">${escape(error)}</p>`:''}
     ${Object.keys(statsTabs).map(id=>`<div class="stats-view-panel" id="stats-panel-${id}" role="tabpanel"
-      aria-labelledby="stats-tab-${id}"${tab===id?'':' hidden'}>${tab===id?body:''}</div>`).join('')}${scrollTop}</main>`;
+      aria-labelledby="stats-tab-${id}"${tab===id?'':' hidden'}>${tab===id?body:''}</div>`).join('')}</main>`;
 }

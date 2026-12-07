@@ -15,6 +15,14 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v544', tags:['ux'], notes:[
+    'Stats, History, Run Recaps, and the Glossary share floating Back and scroll-to-top controls.',
+    'Desktop Hero Select crops the large portrait as needed to fit the setup controls in view.',
+    'Hero Select prepares preview art on hover and skips redraws when clicking the selected hero.',
+    'Standard and Legendary descriptions start with the Energy cards played on the first turn.',
+    'Hero Select uses the Stats & History background before selection and as a fallback.',
+    'Glossary assets are left-aligned again.'
+  ]},
   {version:'Beta v543', tags:['visual','ux'], notes:[
     'Glossary artwork is centered, with larger half-hexes and the revealed Zenith combat art.',
     'Token spotlights show their rules in a help box.'
