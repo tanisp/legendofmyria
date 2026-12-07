@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v548', tags:['visual'], notes:[
+    'Most desktop spotlights can grow to 650 px tall, with hero mats capped at 750 px and compact components capped at 500 px.'
+  ]},
   {version:'Beta v547', tags:['ux'], notes:[
     'Removed the Upgrades button from Hero Select.'
   ]},

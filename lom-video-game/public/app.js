@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v547';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v548';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v538';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -6227,6 +6227,17 @@ function placeCardForecasts(entries) {
   repositionPlayedAbilities();
 }
 
+const locationSpotlightFaces=new Set(Object.values(locations).map(({face})=>faceURL(face).split('?')[0]));
+
+function spotlightHeightLimit(path) {
+  const asset=new URL(gamePath(path),document.baseURI).pathname.slice(gameBase.length);
+  if (asset.startsWith('/assets/hero-mat/')) return 750;
+  if (asset==='/art/boards/battlefield.jpg'||asset==='/art/boards/battlefield-battlegrounds.webp'||
+    asset==='/assets/back/intention'||/^\/assets\/(intention|token|virtue|hex-back)\//.test(asset)||
+    asset.startsWith('/art/hexes/')||locationSpotlightFaces.has(asset)) return 500;
+  return 650;
+}
+
 function positionCardPreview() {
   const preview=cardSpotlight;
   const image=preview.querySelector(':scope > img');
@@ -6235,7 +6246,7 @@ function positionCardPreview() {
   const mobile=mobileRewards.matches;
   const sideSpace=preview.hasAttribute('data-spotlight-navigation')?104:20;
   const fit=mobile?Math.min(innerWidth*2/(3*ratio),innerHeight-20):
-    Math.min(cardInspection.enemy?750:500,innerHeight-20,(innerWidth-sideSpace)/ratio);
+    Math.min(cardInspection.heightLimit,innerHeight-20,(innerWidth-sideSpace)/ratio);
   preview.style.width=fit*ratio+'px';
   const space=cardDetailSpace(preview.querySelector(':scope > .hover-card-upgrade'));
   const upgrades=preview.querySelector('.spotlight-upgrades,.spotlight-confirm');
@@ -7101,7 +7112,8 @@ function showCardPreview(control,path,{browsing=false}={}) {
   const slot=source?.closest('[data-motion-slot]')?.dataset.motionSlot;
   const confirm=mobileVirtueConfirmation(control);
   const upgrade=confirm&&control.closest('.virtue-option')?.querySelector('.virtue-upgrade-face');
-  const scene={enemy,aspect,subject,source,home,slot,motion,path:source?.getAttribute('src'),control,confirm};
+  const scene={enemy,aspect,subject,source,home,slot,motion,path:source?.getAttribute('src'),control,confirm,
+    heightLimit:spotlightHeightLimit(path)};
   cardInspection=scene;
   const cards=confirm?[]:spotlightCards(control);
   const index=cards.indexOf(control);
