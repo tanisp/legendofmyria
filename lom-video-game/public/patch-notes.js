@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v554', tags:['ux'], notes:[
+    'Hide Spent and Focus Play keep activated Heroic Energy in the scrollable spent stack.',
+    'Adrenaline Rush spells out Gain Move, Draw 3, and Lose 1 on its Replay option.',
+    'Boss cards and their trays land together, even when the combat board redraws during the entrance.',
+    'Enemy cards keep their token and damage reactions when the combat board redraws or the hover preview changes.'
+  ]},
   {version:'Beta v553', tags:['ux'], notes:[
     'Nerves of Steel glows gold when you can choose to lose it from your hand.'
   ]},

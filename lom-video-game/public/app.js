@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v482';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v552';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v554';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v553';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v554';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v538';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1911,9 +1911,8 @@ function combatStripStyle({width,gaps,pixels,resources}) {
 
 function resourceStripSize(cards,packSpent=hideSpentActive()) {
   const spent=cards.filter(card=>card.spent).length;
-  const priority=packSpent?cards.filter(card=>card.priority).length:0;
   return packSpent&&cards.length
-    ?combatStripSize(Math.max(1,cards.length-spent+priority),priority,true)
+    ?combatStripSize(Math.max(1,cards.length-spent),0,true)
     :combatStripSize(cards.length,spent,true);
 }
 
@@ -1947,6 +1946,8 @@ function measureCombatStrip(section,height,measure) {
   return width;
 }
 
+const hasSpentEnergyToKeep=section=>Boolean(section?.querySelector('.resource-card.spent:is([data-heroic-face],.condition-ready)'));
+
 function packHideSpentStrips(tray,hand,play,energy) {
   const strips=[
     ...(!portraitCombatLayout.matches?[[hand,'hand']]:[]),
@@ -1958,12 +1959,11 @@ function packHideSpentStrips(tray,hand,play,energy) {
     const full=combatStripWidth(section);
     const spent=section.querySelector('.spent-stack');
     if (!spent) return {zone,full,preferred:full,reserved:0};
-    const priority=section.querySelectorAll('[data-priority-energy]').length;
-    const visible=section.querySelectorAll('.resource-stack:not(.spent-stack)').length+priority;
+    const upright=section.querySelectorAll('.resource-stack:not(.spent-stack)').length;
     const cardGap=parseFloat(getComputedStyle(spent.parentElement).columnGap)||0;
     const peek=Math.min(44,spent.offsetWidth*.22);
-    const preferred=visible?combatStripWidth(section,visible)+(visible<section.querySelectorAll('.resource-stack').length?cardGap+peek:0):combatStripWidth(section,1);
-    const reserved=priority?Math.min(combatStripWidth(section,priority),room*.55):0;
+    const preferred=upright?combatStripWidth(section,upright)+cardGap+peek:combatStripWidth(section,1);
+    const reserved=section===energy&&hasSpentEnergyToKeep(section)?Math.min(combatStripWidth(section,1),room*.55):0;
     return {zone,full,preferred:Math.min(preferred,full),reserved};
   });
   const preferredTotal=widths.reduce((sum,{preferred})=>sum+preferred,0);
@@ -2014,18 +2014,18 @@ function fitCombatResources() {
   delete tray.dataset.fitLayout;
   secondary.forEach(card=>{card.hidden=true;});
   const hasPrimaryPlay=Boolean(play?.querySelector('[data-motion-slot]:not([hidden])'));
-  const priorityEnergy=energy?.querySelectorAll('[data-priority-energy]').length??0;
+  const keepEnergy=hasSpentEnergyToKeep(energy);
   if (play) play.hidden=!hasPrimaryPlay;
   if (energy) energy.hidden=true;
-  const splitRows=portraitCombatLayout.matches&&(hasPrimaryPlay||priorityEnergy>0);
+  const splitRows=portraitCombatLayout.matches&&(hasPrimaryPlay||keepEnergy);
   let handWidth=combatStripWidth(hand);
   const priorityPlayWidth=hasPrimaryPlay?combatStripWidth(play):0;
   const height=splitRows&&hasPrimaryPlay?play.clientHeight:hand.clientHeight;
   const gap=parseFloat(getComputedStyle(tray).columnGap)||0;
-  const minimumEnergy=measureCombatStrip(energy,height,section=>combatStripWidth(section,Math.max(1,priorityEnergy)));
-  // Keep actionable Energy in view even when the hand and In-Play strips fill the row.
-  const reservedEnergy=priorityEnergy?Math.min(minimumEnergy,tray.clientWidth*(hasPrimaryPlay?.45:.55)):minimumEnergy;
-  if (priorityEnergy&&!splitRows) {
+  const minimumEnergy=measureCombatStrip(energy,height,section=>combatStripWidth(section,1));
+  // Leave room for the Energy strip so its spent stack can be scrolled into view.
+  const reservedEnergy=keepEnergy?Math.min(minimumEnergy,tray.clientWidth*(hasPrimaryPlay?.45:.55)):minimumEnergy;
+  if (keepEnergy&&!splitRows) {
     const reservedPlay=hasPrimaryPlay?Math.min(priorityPlayWidth,tray.clientWidth*.25)+gap:0;
     handWidth=Math.min(handWidth,Math.max(0,tray.clientWidth-reservedEnergy-reservedPlay-gap));
   }
@@ -2042,10 +2042,10 @@ function fitCombatResources() {
   let addSecondary=fullFits;
 
   if (!fullFits) {
-    addEnergy=Boolean(energy)&&(priorityEnergy>0||minimumEnergy+priorityPlayWidth+(hasPrimaryPlay?gap:0)<=room);
+    addEnergy=Boolean(energy)&&(keepEnergy||minimumEnergy+priorityPlayWidth+(hasPrimaryPlay?gap:0)<=room);
     const roomForPlay=Math.max(0,room-(addEnergy?reservedEnergy+gap:0));
     addSecondary=Boolean(firstExtraWidth)&&firstExtraWidth<=roomForPlay;
-    playWidth=addSecondary?Math.min(fullPlayWidth,roomForPlay):priorityEnergy?Math.min(priorityPlayWidth,roomForPlay):priorityPlayWidth;
+    playWidth=addSecondary?Math.min(fullPlayWidth,roomForPlay):keepEnergy?Math.min(priorityPlayWidth,roomForPlay):priorityPlayWidth;
   }
 
   secondary.forEach(card=>{card.hidden=!addSecondary;});
@@ -3168,6 +3168,13 @@ function choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHand
       });
     }
     const item=promptArt(battle,steps);
+    if (label==='Replay'&&question==='Replay Adrenaline Rush and lose it?') {
+      const payoff=steps.flatMap(([op,value,amount])=>op==='gain'&&value==='move'?['Gain Move']:
+        op==='draw'&&Number.isInteger(value)?[`Draw ${value}`]:
+          op==='hand'&&value==='loss'&&Number.isInteger(amount)?[`Lose ${amount}`]:[]).join(', ');
+      return button(`${item?artImage(item):''}<span>Replay</span><span class="choice-cost-payoff">${escape(payoff)}</span>`,
+        'effect',{value:index,css:'primary choice-action choice-token'});
+    }
     if (relicActivation&&steps[0]?.[0]==='add-energy') {
       return button(`${artImage({image:'/art/reference/Combat_Energy_Gem.png',name:''})}<span>${escape(label)}</span>`,
         'effect',{value:index,css:'primary choice-action choice-token'});
@@ -3415,12 +3422,8 @@ function battlefield() {
   const focusedPlay=focusPlay?inPlay.filter(primaryPlay):inPlay;
   if (focusPlay) inPlay.sort((a,b)=>Number(Boolean(primaryPlay(b)))-Number(Boolean(primaryPlay(a))));
   const pendingEnergy=autoEnergyPresentation?.readyKeys.get(handIndex);
-  const energy = resourceOrder(actor.energy,source=>!(source.ready||pendingEnergy?.has(source.key)),energyPriority)
-    .map(card=>{
-      const condition=!choosingResources&&(canDowngradeHeroicEnergy(card.entry)||energyConditionReady(state,handIndex,card.entry));
-      return {...card,condition,priority:card.spent&&condition};
-    });
-  if (focusPlay||hideSpent) energy.sort((a,b)=>Number(b.priority)-Number(a.priority));
+  const energy = resourceOrder(actor.energy,source=>!(source.ready||pendingEnergy?.has(source.key)),energyPriority);
+  const scrollSpentEnergy=(focusPlay||hideSpent)&&energy.some(card=>card.spent);
   const handSize=combatStripSize(handCards.length);
   const energySize=resourceStripSize(energy,hideSpent);
   const playSize=resourceStripSize(focusedPlay.length?focusedPlay:inPlay,hideSpent);
@@ -3457,8 +3460,8 @@ function battlefield() {
     choosingAttackTarget?battlefieldChoice(cardTargetPrompt(state,activeHero,active),'',true):
     (choosingBoardDestination||choosingOnlyResources)?battlefieldChoice(cardChoiceQuestion(battle.prompt),choiceSourceMarkup(battle),canCancelCard()):
     battle.prompt&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHandPrompt):'';
-  const energyStrip=showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${hideSpent&&energy.some(card=>card.spent)?'tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
-        ${energy.map(({entry:source,index,spent,condition,priority},position) => {
+  const energyStrip=showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${scrollSpentEnergy?'data-scroll-spent-energy tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
+        ${energy.map(({entry:source,index,spent},position) => {
           const relic = relics[source.id];
           const item = energyArt(source.id,source.upgraded);
           const ready = source.ready&&!actionsBlocked&&!readOnly;
@@ -3467,10 +3470,10 @@ function battlefield() {
             : canDowngradeHeroicEnergy(source)&&!actionsBlocked
               ? {action:'downgrade',label:'Downgrade',index}
               : null;
-          return `<div class="resource-stack ${spent?'spent-stack':''}" ${priority&&(focusPlay||hideSpent)?'data-priority-energy':''} style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
+          return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
             spent,activation:ready?{type:'activate',index}:null,bottomAction,
             choice:resourceOptions.energy.get(index),
-            condition,
+            condition:!choosingResources&&(canDowngradeHeroicEnergy(source)||energyConditionReady(state,handIndex,source)),
             heroicFace:source.type==='heroic'?(source.upgraded?'upgraded':'base'):null
           })}</div>`;
         }).join('') || '<p class="sub">No Energy in play.</p>'}</div>`,focusPlay):'';
@@ -5134,6 +5137,7 @@ function render(options = {}) {
   }
   pendingBattleIntro=false;
   combatIntro?.play();
+  syncBossEntrance(root);
   scheduleCombatPresentation();
   if (!popupEvent&&visualQueue.length) advanceVisual();
   const deal=pendingRewardDeal;
@@ -6901,6 +6905,15 @@ function bindCardHover(surface) {
   },{capture:true,passive:false});
 }
 bindCardHover(root);
+root.addEventListener('wheel',event=>{
+  if (event.ctrlKey||event.defaultPrevented||!event.cancelable||event.deltaX||!event.deltaY) return;
+  const strip=event.target.closest('[data-scroll-spent-energy]');
+  if (!strip||strip.scrollWidth<=strip.clientWidth) return;
+  const before=strip.scrollLeft;
+  const unit=event.deltaMode===1?16:event.deltaMode===2?strip.clientWidth:1;
+  strip.scrollBy({left:event.deltaY*unit,behavior:'instant'});
+  if (strip.scrollLeft!==before) event.preventDefault();
+},{passive:false});
 root.addEventListener('wheel',event=>{
   if (screen!=='run'||state.phase!=='rewards'||!state.reward.locked||panel||root.inert||
       event.ctrlKey||event.defaultPrevented||!event.deltaY||event.target.closest('.reward-deck-list')) return;
