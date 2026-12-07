@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v508', tags:['bugfix','visual'], notes:[
+    'The card that activates to win combat clears before the next screen appears.'
+  ]},
   {version:'Beta v507', tags:['visual','ux','bugfix'], notes:[
     'When an activation ends combat, the card turns sideways before the finishing effect plays.',
     'Settings supports two keybinds per action. X zooms, Z remains Undo, and Enter or E can Proceed.',

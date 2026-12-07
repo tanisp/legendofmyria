@@ -539,6 +539,12 @@ const stagedFlips=new Map();
 const hiddenFlips=new Set();
 const boardAnimations=new Set();
 const enemyDeathAnimations=new Set();
+const combatOutroCards=new Set();
+
+function clearCombatOutroCards() {
+  for (const remove of combatOutroCards) remove();
+  combatOutroCards.clear();
+}
 const boardMovement=new Set();
 const boardMovementModes=new Set(['hero-move','push-move','summon-shift','death-advance','enemy-advance']);
 
@@ -631,6 +637,7 @@ export function stopCombatMotion() {
   for (const animation of boardAnimations) animation.cancel();
   boardAnimations.clear();
   enemyDeathAnimations.clear();
+  clearCombatOutroCards();
   layer?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   outro?.remove();
@@ -1167,7 +1174,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
     const original=destination?.element?.querySelector('img');
     // The ending board keeps its original layout, so hold the rotated card over it.
-    const keepTurned=combatEnding&&turn&&destination?.element===source.element;
+    const keepTurned=combatEnding&&turn&&original&&destination.element===source.element;
     const endOpacity=original&&kind==='in-play'?Number(getComputedStyle(original).opacity):1;
     original?.classList.add('motion-resource-covered');
     const strip=!keepTurned&&kind==='in-play'&&destination?.element?.closest('.resource-cards');
@@ -1185,17 +1192,18 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       animateBoard(flight,[{clipPath:'inset(0px)'},{clipPath:landingMask}],
         {duration:slide,delay:slideAt,fill:'both',easing:'ease-in-out'});
     }
+    const removeFlight=()=>{
+      flight.remove();
+      original?.classList.remove('motion-resource-covered');
+    };
+    if (keepTurned) combatOutroCards.add(removeFlight);
     layer.append(flight);
     animateBoard(lifted,[{transform:pose(angle),opacity:1},
       ...(turn?[{transform:pose(angle),opacity:1,offset:offset(turnAt+flip),easing:'ease-in-out'}]:[]),
       ...(turn&&turnEnd<slideAt?[{transform:pose(finalAngle),opacity:1,offset:offset(turnEnd)}]:[]),
       {transform:pose(finalAngle),opacity:1,offset:offset(slideAt),easing:'ease-in-out'},
-      {transform:endPose,opacity:endOpacity}],{duration,delay:shownAt,fill:keepTurned?'both':'forwards'},()=>{
-        if (!keepTurned) {
-          flight.remove();
-          original?.classList.remove('motion-resource-covered');
-        }
-      });
+      {transform:endPose,opacity:endOpacity}],{duration,delay:shownAt,fill:keepTurned?'both':'forwards'},
+      keepTurned?undefined:removeFlight);
     const held=heldStrips?.querySelector(`[data-held-slot="${CSS.escape(from)}"]`);
     if (held) animateBoard(held,[{opacity:0},{opacity:0}],{duration:1,delay:shownAt},()=>held.remove());
     if (turn||kind==='in-play') onResourceSlide?.(slideAt,slide);
@@ -3015,11 +3023,15 @@ export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
     }
     await animateMotion(cover,[{backgroundColor:'#15121b'},{backgroundColor:'#000'}],
       {duration:220,fill:'forwards'}).finished;
+    clearCombatOutroCards();
     reveal();
     if (final) await revealCombatResult(root,scene,artReady);
   } finally {
     root.querySelector('.motion-victory-hidden')?.classList.remove('motion-victory-hidden');
     scene.remove();
-    if (resultVeil===scene) resultVeil=null;
+    if (resultVeil===scene) {
+      clearCombatOutroCards();
+      resultVeil=null;
+    }
   }
 }
