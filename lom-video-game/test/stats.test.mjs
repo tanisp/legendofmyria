@@ -100,15 +100,14 @@ test('stats highlights sum recorded card and hero token effects across runs',()=
   assert.match(award('Most Gained or Applied Token'),/<strong>Poison<\/strong>.*Applied to enemies<\/dt><dd>8<\/dd>/s);
 });
 
-test('Structured Events Tracking starts at Beta v519 and respects the version filter',()=>{
+test('saved settings from the removed tracking toggle do not filter history',()=>{
   const runs=['Beta v446','Beta v518','Beta v519','Beta v523',undefined].map(build=>({
     mode:'offline',outcome:'victory',party:[],detail:build?{build}:undefined
   }));
   const filter={sample:'all',fullTracking:true};
-  assert.deepEqual(filterRuns(runs,filter),runs.slice(2,4));
-  assert.deepEqual(filterRuns(runs,{...filter,build:'Beta v446'}),runs.slice(2,4));
+  assert.deepEqual(filterRuns(runs,filter),runs);
+  assert.deepEqual(filterRuns(runs,{...filter,build:'Beta v519'}),runs.slice(2,4));
   assert.deepEqual(filterRuns(runs,{...filter,build:'Beta v523'}),runs.slice(3,4));
-  assert.deepEqual(filterRuns(runs,{...filter,fullTracking:false}),runs);
 });
 
 test('the second encounter keeps its plus label in run history and both recap views',()=>{
@@ -669,7 +668,7 @@ test('version filters include the selected build and newer, including recognized
   assert.deepEqual(matching('legacy'),[legacy]);
   const view=statsView({runs,tab:'history',filter:{sample:'all',build:'Beta v445'},escape:String,button:label=>label,runDeviceMark:()=>''});
   assert.match(view,/<optgroup label="Structured Events Tracking"><option value="Beta v519">Beta v519 and newer<\/option><\/optgroup>/);
-  assert.match(view,/Structured Events Tracking Only/);
+  assert.doesNotMatch(view,/Structured Events Tracking Only/);
   assert.match(view,/<optgroup label="Detailed Tracking">.*Beta v447 and newer.*Beta v446 and newer<\/option><\/optgroup>/s);
   assert.match(view,/<optgroup label="Earlier Versions"><option value="Beta v445" selected>Beta v445 and newer/);
   assert.match(view,/<label class="stats-filter-chip stats-filter-active"><span aria-hidden="true">Beta v445 and newer<\/span><select data-stats-filter="build"/);

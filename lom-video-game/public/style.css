@@ -2135,10 +2135,6 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-filter-heading .btn { min-height:36px; padding:.15rem .35rem; }
 .stats-filter-heading .btn[aria-expanded]::before { content:"▸"; }
 .stats-filter-heading .btn[aria-expanded="true"]::before { transform:rotate(90deg); }
-.stats-filter-heading .stats-full-tracking { margin-inline-start:auto; white-space:nowrap; }
-.stats-full-tracking[aria-pressed="true"] { color:var(--accent-light); border-color:var(--accent); background:var(--surface-dark); }
-.stats-full-tracking::before { content:""; width:.85em; height:.85em; border:1px solid currentColor; border-radius:3px; }
-.stats-full-tracking[aria-pressed="true"]::before { background:currentColor; box-shadow:inset 0 0 0 2px var(--surface-dark); }
 #stats-filter-controls { margin-top:.65rem; }
 #stats-filter-controls[hidden] { display:none; }
 .stats-filter-preview {

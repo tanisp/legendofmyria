@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v536';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v537';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -17,7 +17,7 @@ import { heroArt } from './hero-art.js?v=v533';
 import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v533';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
 import { readRunHistoryExport } from './history-validation.js?v=v527';
-import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v527';
+import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v537';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -5249,6 +5249,7 @@ function restoreView() {
     const position=view.historyListPosition;
     historyListPosition=Number.isFinite(position?.scroll)&&Number.isFinite(position?.top)?position:null;
     statsFilter={...statsFilter,...view.statsFilter};
+    delete statsFilter.fullTracking;
     if (!view.excludeAbandonedByDefault) delete statsFilter.abandoned;
     if (!view.sequentialBuildFilter&&statsFilter.build) statsFilter.build=formatGameVersion(statsFilter.build);
     statsOrder=view.statsOrder??statsOrder;
@@ -7990,12 +7991,6 @@ root.addEventListener('click', event => {
       const controls=root.querySelector('#stats-filter-controls');
       controls.hidden=!controls.hidden;
       control.setAttribute('aria-expanded',String(!controls.hidden));
-      return;
-    }
-    if (act==='stats-full-tracking') {
-      statsFilter.fullTracking=!statsFilter.fullTracking;
-      render();
-      root.querySelector('[data-act="stats-full-tracking"]')?.focus({preventScroll:true});
       return;
     }
     if (act==='stats-sort') {

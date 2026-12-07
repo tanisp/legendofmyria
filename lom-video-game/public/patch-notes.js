@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v537', tags:['stats','ux'], notes:[
+    'Removed the Structured Events Tracking Only toggle from Stats and History.'
+  ]},
   {version:'Beta v536', tags:['visual'], notes:[
     'The hero select tiles use wide art, and the large hero preview uses the base hero image.'
   ]},

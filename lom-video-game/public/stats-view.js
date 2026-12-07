@@ -166,8 +166,7 @@ export function filterRuns(runs,filters) {
     (!filters.hero||filteredParty(run,filters).some(hero=>hero.id===filters.hero||hero.name===heroes[filters.hero]?.name))&&
     (!filters.secondHeroic||run.party.length<=2&&filteredParty(run,filters).some(hero=>secondHeroicEnergyHero(hero)===filters.secondHeroic))&&
     (!filters.difficulty||filteredParty(run,filters).some(hero=>difficulty(hero)===filters.difficulty))&&
-    matchesBuild(run.detail?.build,filters.build)&&
-    (!filters.fullTracking||matchesBuild(run.detail?.build,structuredEventsStart)));
+    matchesBuild(run.detail?.build,filters.build));
   return filters.runOrder==='device'?matching.sort((a,b)=>runDevice(a).localeCompare(runDevice(b))||
     b.finishedAt-a.finishedAt):matching;
 }
@@ -2518,7 +2517,6 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
       <div class="stats-filter-heading">
         ${button('Filter runs','stats-filter-toggle',{css:'quiet',expanded:Boolean(options.filtersOpen),controls:'stats-filter-controls'})}
         <div class="stats-filter-preview">${groups.map(([key,label,values])=>filterSelect(label,key,values,filters,escape,true)).join('')}</div>
-        ${button('Structured Events Tracking Only','stats-full-tracking',{css:'stats-full-tracking',pressed:Boolean(filter.fullTracking)})}
       </div>
       <div class="stats-filters" id="stats-filter-controls" aria-label="Filter runs"${options.filtersOpen?'':' hidden'}>
         ${groups.map(([key,label,values])=>filterSelect(label,key,values,filters,escape)).join('')}
