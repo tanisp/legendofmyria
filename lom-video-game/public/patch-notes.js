@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v530', tags:['visual','bugfix'], notes:[
+    'The main-menu subtitle now sits below the title image with both default and modded art.'
+  ]},
   {version:'Beta v529', tags:['tools'], notes:[
     'Choose an individual mod folder directly and map replacement images from their original filenames.',
     'Mods can supply a rotating set of main-menu backgrounds.'
