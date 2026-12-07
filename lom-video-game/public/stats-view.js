@@ -360,14 +360,14 @@ function aggregates(runs) {
 
       for (const use of fight.cards) {
         const entry=row('cards',use.id);
-        for (const field of ['played','replayed','activated','energy','damage','kills']) add(entry,field,use[field]??0);
+        for (const field of ['played','replayed','extraPlays','activated','energy','damage','kills']) add(entry,field,use[field]??0);
         addCardImpact(entry,use,fight);
         ownedCards.add(use.id);
       }
       for (const use of fight.relics) {
         const entry=row('relics',use.id);
         const tracked=withCardActionStats(use,fight,true);
-        for (const field of ['dealt','triggered','activated','lost','damage','kills']) add(entry,field,tracked[field]??0);
+        for (const field of ['dealt','triggered','activated','lost','extraPlays','damage','kills']) add(entry,field,tracked[field]??0);
         addCardImpact(entry,use,fight);
         if (use.triggered||use.activated||use.lost) usedRelics.add(use.id);
         ownedRelics.add(use.id);
@@ -443,7 +443,7 @@ const cardImpactColumns=[['dotDamage','Poison and Bleed HP'],['hpSaved','HP save
 }));
 const tables = {
   cards:[field('offered','Offered'),field('picked','Picked'),field('passed','Passed'),rate('pickRate','Pick rate','picked','offered'),
-    ...cardFlowColumns,field('replayed','Replayed'),field('activated','Activated'),field('damage','HP dealt'),...cardImpactColumns,
+    ...cardFlowColumns,field('replayed','Replayed'),field('extraPlays','Extra plays'),field('activated','Activated'),field('damage','HP dealt'),...cardImpactColumns,
     field('kills','Kills'),field('runs','Runs owned'),wins('Win rate owned')],
   paths:[...pathChoiceColumns,rate('pickRate','Choice rate','picked','offered'),...fightColumns],
   fights:[...pathChoiceColumns,...fightColumns],
@@ -452,7 +452,7 @@ const tables = {
   virtues:[field('offered','Offered'),field('picked','Picked'),field('passed','Passed'),rate('pickRate','Pick rate','picked','offered'),
     field('bonus','Region resolves'),field('resolved','Resolved'),field('used','Applied'),field('runs','Runs applied'),wins('Win rate applied')],
   relics:[field('dealt','Dealt'),field('triggered','On-deal effects'),field('activated','Activated'),field('lost','Lost for effect'),
-    field('damage','HP dealt'),...cardImpactColumns,field('kills','Kills'),
+    field('extraPlays','Extra plays'),field('damage','HP dealt'),...cardImpactColumns,field('kills','Kills'),
     field('runs','Runs owned'),wins('Win rate owned'),field('usedRuns','Runs used'),rate('usedWinRate','Win rate used','usedWins','usedDecided')],
   heroes:[field('runs','Runs'),field('wins','Wins'),wins('Run win rate')],
   difficulty:[field('runs','Runs'),field('wins','Wins'),wins('Run win rate')],
@@ -750,6 +750,7 @@ function cardEffectValues(rows) {
   return [
     ...combined('Damage dealt',dealt,damageBreakdown),
     ...combined('Damage mitigated',saved+healed,mitigationBreakdown),
+    ['Extra plays',total(rows,'extraPlays')],
     ['Cards drawn',total(rows,'cardsDrawn')],['Push ranks',total(rows,'pushRanks')],
     ['Tokens created',cardTokenTotal(rows,'tokensCreated','tokensGenerated')],
     ...abilityUsageFields.map(([key,label])=>[label,total(rows,key)]),
@@ -964,7 +965,7 @@ function sourceHighlightAwards(fights,options,seat=null) {
     damageCard:cardAward('Top Damage Card','damage',[['Damage dealt','damage']],row=>[
       ...positive(splitDamage(row.uses.map(use=>use.damageByType?use:{
         ...use,damageByType:{dotToken:use.dotDamage??0}
-      }),row.damage)),['Plays',row.plays]
+      }),row.damage)),['Plays',row.plays],...positive([['Extra plays',total(row.uses,'extraPlays')]])
     ]),
     defenseCard:cardAward('Top Defensive Card','mitigated',[['Damage mitigated','mitigated']]),
     healingCard:cardAward('Top Healing Card','healed',[['HP healed','healed']]),

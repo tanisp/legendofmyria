@@ -3541,6 +3541,45 @@ test('Dash can choose a different token when replayed or played twice',()=>{
     assert.equal(resolved.combat.prompt,null);
     assert.equal(resolved.combat.heroes[0].focus,double?1:2);
     assert.equal(resolved.combat.heroes[0].mana,1);
+    const fight=resolved.stats.detail.fights.at(-1);
+    const dash=fight.cards.find(row=>row.id==='dash');
+    const source=fight.cards.find(row=>row.id===(double?'SS01':'PF14'));
+    assert.equal(dash.played,1);
+    assert.equal(dash.replayed,1);
+    assert.equal(dash.tokensCreated.focus,1);
+    assert.equal(dash.tokensCreated.mana,undefined);
+    assert.equal(source.tokensCreated.mana,1);
+    assert.equal(source.extraPlays,1);
+    assert.equal(fight.heroTokenGains.mana,1);
+  }
+});
+
+test('extra attack damage belongs to the card that caused the copy or replay',()=>{
+  for (const [driver,attack] of [['SS01','strike'],['PF15','PF15']]) {
+    const run=encounterFixture('thetwins','BGL2');
+    run.party[0].rank=cards[attack].positions[0];
+    const [first,second]=run.combat.enemies;
+    for (const [foe,slot] of [[first,0],[second,2]]) Object.assign(foe,{slot,hp:30,max:30, tokens:{}});
+    if (driver==='PF15') first.tokens.mark=1;
+    if (driver==='SS01') run.combat.heroes[0].played=[{id:driver,key:run.nextKey++,ready:true}];
+    let result=play(run,attack,{target:first.id});
+    if (driver==='PF15'&&result.combat.prompt) {
+      assert.match(result.combat.prompt?.label??'',/replay/i,driver);
+      const option=result.combat.prompt.choices.findIndex(([,step])=>step[2]===second.id);
+      assert.ok(option>=0);
+      result=dispatch(JSON.parse(JSON.stringify(result)),{type:'choose-effect',option});
+    }
+    const fight=result.stats.detail.fights.at(-1);
+    const primary=fight.cards.find(row=>row.id===attack);
+    const enabling=fight.cards.find(row=>row.id===driver);
+    assert.equal(primary.played,1);
+    assert.equal(primary.replayed,1);
+    assert.equal(enabling.extraPlays,1);
+    assert.ok(enabling.damage>0);
+    if (driver==='PF15') assert.ok(result.combat.enemies[1].hp<30);
+    assert.equal(fight.damageDealt,fight.cards.reduce((sum,row)=>sum+(row.damage??0),0));
+    assert.equal(fight.party[0].damageDealt,fight.damageDealt);
+    if (driver!==attack) assert.equal(primary.damage,enabling.damage);
   }
 });
 

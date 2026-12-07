@@ -252,7 +252,10 @@ export function createEffects(api) {
   function start(state, raw, steps, before=false) {
     const battle=state.combat, id=String(state.nextKey++);
     if (combatStatsPaused(state)) raw={...raw,untrackedStats:true};
-    if (raw.replayDepth||raw.repeatedPlay) recordUse(state,'cards',raw.card,raw.hero,'replayed');
+    if (raw.replayDepth||raw.repeatedPlay) {
+      recordUse(state,'cards',raw.card,raw.hero,'replayed');
+      recordCardEffect(state,raw.cardSource,'extraPlays');
+    }
     battle.contexts[id]=raw;
     (before?prepend:append)(state,id,steps);
     return id;
@@ -346,7 +349,7 @@ export function createEffects(api) {
   function run(state,id,[op,a,b,c,d],pumpStart,credits=[]) {
     const battle=state.combat, context=battle.contexts[id], actor=actorFor(state,context), hero=state.party[context.hero];
     const cardSource=context.cardSource??(context.relic?{type:'relics',id:context.relic,seat:context.hero}:
-      context.card?{type:'cards',id:context.card,seat:context.hero}:
+      context.card?{type:'cards',id:context.repeatedPlay&&context.choiceCard||context.card,seat:context.hero}:
       context.heroic?{type:'hero',id:context.heroic,seat:context.hero}:undefined);
     const sourceFor=(extra=[])=>{
       const tokenCredits=extra.length?mergeTokenCredits(credits,extra):credits;
@@ -884,7 +887,9 @@ export function createEffects(api) {
         break;
       }
       case 'replay-at': {
-        const replay=start(state,{hero:context.hero,card:a,target:b,x:c??context.x??0,replayedKey:d,replayDepth:(context.replayDepth??0)+1},[]);
+        // Resolve the original card's rules while crediting the card that caused the replay.
+        const replay=start(state,{hero:context.hero,card:a,cardSource,target:b,x:c??context.x??0,
+          replayedKey:d,replayDepth:(context.replayDepth??0)+1,redPhase:context.redPhase},[]);
         prepend(state,replay,[...programs[a],['finish']],credits);
         break;
       }
@@ -1091,7 +1096,7 @@ export function createEffects(api) {
           delete context.brillianceCopy;
           // Replay the copy after the first card and its effects finish, using a fresh effect context.
           start(state,{hero,card,key,target:playedTarget,x,cost,choiceCard:brilliance.id,choiceCardKey:brilliance.key,
-            stagedTrigger:copy,repeatedPlay:true},
+            cardSource:{type:'cards',id:brilliance.id,seat:hero},stagedTrigger:copy,repeatedPlay:true},
             [['trigger-card'],['focus-staged-card'],['resolve-brilliance-copy'],['after-play'],['finish']]);
         }
         break;

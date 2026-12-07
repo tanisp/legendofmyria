@@ -25,6 +25,7 @@ const use = value => object(value) && identifier(value.id) &&
   fields(value,['dotDamage','hpSaved','healed','drawnOutsideRed','removedUnplayed','cardsDrawn','cardsDrawnOutsideRed','pushRanks','enemiesPushed','tokensGenerated',
     'energyRefreshed','energyRefreshedOutsideRed','cardsLost','cardsDiscarded','breakpointsMet','tokensSpent','tokensConsumed','energyGenerated','refreshed','downgraded'],amount=>number(amount)&&amount>=0) &&
   fields(value,['damageByType','mitigationByType','playsByRank','tokensCreated'],counts) &&
+  optional(value.extraPlays,amount=>Number.isInteger(amount)&&amount>=0) &&
   optional(value.presentRounds,rounds=>list(rounds,round=>Number.isInteger(round)&&round>0)) &&
   fields(value,['tokensSpentByType','tokensConsumedByType'],map=>
     counts(map)&&Object.values(map).every(amount=>Number.isInteger(amount)&&amount>=0));

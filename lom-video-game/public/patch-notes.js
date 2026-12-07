@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v511', tags:['stats'], notes:[
+    'Arcane Brilliance, Resourceful, and other replay effects get credit for the extra plays they create and what those plays do.'
+  ]},
   {version:'Beta v510', tags:['bugfix','ux'], notes:[
     'Card choice markers stay visible when you switch Max Card View on or off.'
   ]},
