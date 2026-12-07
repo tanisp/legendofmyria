@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v551', tags:['ux'], notes:[
+    'Patch Notes now summarizes Beta v501–v550 as The Myria Compendium.'
+  ]},
   {version:'Beta v550', tags:['ux'], notes:[
     'Shortened Settings, Preview, and Keybind descriptions.',
     'Enhance Immersion triples how much swords grow with attack value and keeps their base size.'
@@ -1779,6 +1782,21 @@ const milestones = {
       ['Sharper stats','Filter by second Heroic Energy and compare efficiency against Total Energy.'],
       ['Nine Intentions in solo and duo','Small parties use the full deck, with a Debug toggle for six.'],
       ['Finish the whole attack','Bleed and Poison carry through overkill. Winning attacks spotlight every defeated enemy.']
+    ]
+  },
+  550: {
+    name: 'The Myria Compendium',
+    icon: 'decks',
+    highlights: [
+      ['Search the Glossary','Browse heroes, cards, locations, enemies, and core components. Spotlight tokens to read their rules.'],
+      ['Compare the Regions','See which routes the party picks, how hard their fights hit, and how often heroes exhaust.'],
+      ['Follow the run act by act','Compare Offense, Defense, and Control by act, with averages for rounds and combat pressure.'],
+      ['See which cards pay off','Track how often cards and Relics appear, how they enter decks, and how often those runs win.'],
+      ['Take your run history with you','Import and export runs in bulk, with saved replays where available and duplicates skipped.'],
+      ['Credit the card that started it','Arcane Brilliance, Resourceful, and similar effects now get credit for the extra plays they create.'],
+      ['Swap art and text with Mods','Dev accounts can link a local Mods folder and enable replacements for cards, hero art, trays, and backgrounds.'],
+      ['Give big hits more weight','Enhance Immersion makes stronger attacks grow their swords and land with bigger shakes and finales.'],
+      ['Tune more of your controls','Set two keys per action. X zooms, Z undoes, and either Enter or E proceeds by default.']
     ]
   }
 };

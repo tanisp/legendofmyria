@@ -697,11 +697,13 @@ test('the archive preserves historical build aliases and numbers every patch fro
 test('patch notes keep each entry in its numbered milestone', () => {
   const groups=groupPatchNotes();
   assert.deepEqual(groups.flatMap(group=>group.patches),patchNotes);
-  const completed=groups.filter(group=>group.end<=500);
-  assert.equal(completed.length,10);
-  assert.equal(groups[0].recent,true);
+  const latest=Number(patchNotes[0].version.slice('Beta v'.length));
+  const completedCount=Math.floor(latest/50);
+  const completed=groups.filter(group=>group.end<=completedCount*50);
+  assert.equal(completed.length,completedCount);
+  assert.equal(groups[0].recent,latest%50!==0);
   assert.ok(completed.every(group=>!group.recent));
-  assert.equal(new Set(completed.map(group=>group.name)).size,10);
+  assert.equal(new Set(completed.map(group=>group.name)).size,completedCount);
   for (const {end,range,highlights,patches} of completed) {
     assert.equal(patches.length,50);
     assert.equal(patches[0].version,`Beta v${end}`);
