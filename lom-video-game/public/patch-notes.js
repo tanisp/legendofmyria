@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v531', tags:['ux','tools'], notes:[
+    'Enabled mods load before the initial game screen to prevent a flash of default art.',
+    'The Mods button matches the account button. Browse the linked folder or reload it with the new icon.'
+  ]},
   {version:'Beta v530', tags:['visual','bugfix'], notes:[
     'The main-menu subtitle now sits below the title image with both default and modded art.'
   ]},

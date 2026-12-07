@@ -85,16 +85,24 @@ export async function readModFolder(handle) {
     const backgrounds=Array.isArray(info?.menuBackgrounds)?info.menuBackgrounds:[];
     const paths=new Set([info?.icon,...Object.values(info?.replacements??{}),...backgrounds]
       .filter(path=>relativePath(path)&&imageTypes.test(path)));
-    for (const path of paths) {
-      try {
-        const parts=path.split('/');
-        const name=parts.pop();
-        let parent=folder;
-        for (const part of parts) parent=await parent.getDirectoryHandle(part);
-        const entry=await parent.getFileHandle(name);
-        files.push([prefix+path,await entry.getFile()]);
-      } catch { /* Missing files are reported by the shared manifest parser. */ }
+    const directories=new Map([['',Promise.resolve(folder)]]);
+    function directory(path) {
+      if (!directories.has(path)) {
+        const split=path.lastIndexOf('/');
+        directories.set(path,directory(path.slice(0,Math.max(0,split))).then(parent=>
+          parent.getDirectoryHandle(path.slice(split+1))));
+      }
+      return directories.get(path);
     }
+    const referenced=await Promise.all([...paths].map(async path=>{
+      try {
+        const split=path.lastIndexOf('/');
+        const parent=await directory(path.slice(0,Math.max(0,split)));
+        const entry=await parent.getFileHandle(path.slice(split+1));
+        return [prefix+path,await entry.getFile()];
+      } catch { return null; } // The manifest parser reports missing files.
+    }));
+    files.push(...referenced.filter(Boolean));
     for await (const entry of folder.values()) {
       if (entry.kind==='file'&&entry.name==='text.json') files.push([prefix+entry.name,await entry.getFile()]);
       else if (entry.kind==='directory'&&['art','assets'].includes(entry.name)) await walk(entry,prefix+entry.name+'/');

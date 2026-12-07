@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v530';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v531';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -13,7 +13,7 @@ import { parseSeed } from './seed.js';
 import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v523';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
-import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v529';
+import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v531';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
 import { readRunHistoryExport } from './history-validation.js?v=v527';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v527';
@@ -127,29 +127,35 @@ function applyLocalMods() {
   if (menuBackdrop) delete menuBackdrop.dataset.source;
 }
 
+async function restoreModLibrary(library,preference) {
+  if (!preference) return;
+  library.enabled=new Set(preference.enabled);
+  library.handle=preference.handle;
+  library.name=preference.name;
+  if (library.handle&&await library.handle.queryPermission({mode:'read'})==='granted') {
+    Object.assign(library,await readModFolder(library.handle));
+  } else if (library.name) {
+    library.notice=library.handle?'Allow folder access to reload your mods.':'Choose the folder again to reload your mods.';
+  }
+}
+
+function emptyModLibrary() {
+  return {mods:[],errors:[],enabled:new Set(),busy:true};
+}
+
 function syncModsAccount() {
   const owner=modsAccount();
   if (owner===modOwner) return;
   modOwner=owner;
   localMods.release();
-  modLibrary=owner?{mods:[],errors:[],enabled:new Set(),busy:true}:null;
+  modLibrary=owner?emptyModLibrary():null;
   applyLocalMods();
   if (!owner) {
     if (panel==='mods') panel=null;
     return;
   }
   const library=modLibrary;
-  void modLibraryPreference(owner).then(async preference=>{
-    if (!preference||library!==modLibrary) return;
-    library.enabled=new Set(preference.enabled);
-    library.handle=preference.handle;
-    library.name=preference.name;
-    if (library.handle&&await library.handle.queryPermission({mode:'read'})==='granted') {
-      Object.assign(library,await readModFolder(library.handle));
-    } else if (library.name) {
-      library.notice=library.handle?'Allow folder access to reload your mods.':'Choose the folder again to reload your mods.';
-    }
-  }).catch(()=>{
+  void modLibraryPreference(owner).then(preference=>restoreModLibrary(library,preference)).catch(()=>{
     library.notice='Could not reload the mods folder. Choose it again to reconnect.';
   }).finally(()=>{
     if (library!==modLibrary||modsAccount()!==owner) return;
@@ -157,6 +163,29 @@ function syncModsAccount() {
     applyLocalMods();
     render();
   });
+}
+
+async function restoreStartupMods(owner,session,preference) {
+  const library=emptyModLibrary();
+  // Read the folder while the account session is resolving. Apply only for the confirmed Dev account.
+  await Promise.all([session,restoreModLibrary(library,preference).catch(()=>{
+    library.notice='Could not reload the mods folder. Choose it again to reconnect.';
+  })]);
+  if (modsAccount()!==owner) return;
+  modOwner=owner;
+  modLibrary=library;
+  library.busy=false;
+  applyLocalMods();
+  if (screen!=='menu') return;
+  const defaultTitle='./art/logo.png';
+  const title=modImage(defaultTitle);
+  const backdrop=localMods.menuBackgrounds()[0];
+  const sources=[...(title===defaultTitle?[]:[title]),...(backdrop?[backdrop]:[])];
+  await Promise.allSettled(sources.map(source=>{
+    const image=new Image();
+    image.src=source;
+    return image.decode();
+  }));
 }
 
 async function updateModLibrary(load) {
@@ -211,6 +240,20 @@ function reloadModsFolder() {
     if (await handle.requestPermission({mode:'read'})!=='granted') throw Error('Permission denied.');
     return readModFolder(handle);
   });
+}
+
+async function openModsFolder() {
+  if (!canUseMods()||panel!=='mods'||modLibrary?.busy||!modLibrary?.name) return;
+  const library=modLibrary;
+  const {handle}=library;
+  if (!handle||!window.showDirectoryPicker) return root.querySelector('[data-mod-browse]').click();
+  try {
+    await window.showDirectoryPicker({id:'myria-mods-browse',startIn:handle,mode:'read'});
+  } catch (error) {
+    if (error.name==='AbortError'||library!==modLibrary) return;
+    library.notice='Could not open the folder browser. Use Choose Folder to reconnect.';
+    if (panel==='mods') render();
+  }
 }
 
 let onlineSessionRequest;
@@ -1346,6 +1389,7 @@ const toolbarPaths = {
   mods:'<path d="M4 4h6a2.5 2.5 0 1 1 4 0h6v6a2.5 2.5 0 1 0 0 4v6h-6a2.5 2.5 0 1 0-4 0H4v-6a2.5 2.5 0 1 0 0-4z"/>',
   undo:'<path d="M9 8l-5 5 5 5M4 13h11a5 5 0 0 0 0-10"/>',
   debug:'<rect x="7" y="6" width="10" height="14" rx="5"/><path d="M12 11v9M7 11h10M2 10h5m10 0h5M3 17h4m10 0h4M8 3l2 3m6-3-2 3"/>',
+  reload:'<path d="M20 4v6h-6m6 0a8 8 0 1 0 .2 4"/>',
   zoom:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/>',
   discard:'<path d="M12 3v10m-4-4 4 4 4-4M4 14v6h16v-6"/>'
 };
@@ -4132,7 +4176,7 @@ function dialog(openPatchUpdates) {
         ${accountMode==='login'?button('Create Account','online-register',{css:'quiet'}):button('Sign In','online-account',{css:'quiet'})}`:
       onlineConnection({...online,button,escape});
   } else if (panel === 'mods'&&canUseMods()) {
-    const {mods,enabled,errors,name,handle,busy,notice}=modLibrary;
+    const {mods,enabled,errors,name,busy,notice}=modLibrary;
     title='Mods';
     panelClass='mods-panel';
     body=`<div class="mods-folder"><div>
@@ -4140,9 +4184,13 @@ function dialog(openPatchUpdates) {
       <div class="sub">${name?escape(name):'Choose a folder to load your mods.'}</div>
       </div><div class="dialog-actions">
         ${button('Choose Folder','mods-choose',{disabled:busy})}
-        ${handle?button('Reload Mods','mods-reload',{css:'quiet',disabled:busy}):''}
+        ${button('Open Folder','mods-open',{css:'quiet',disabled:busy||!name})}
+        ${name?button(toolbarIcon('reload'),'mods-reload',{
+          css:'quiet mods-reload',label:'Reload Mods',nativeTitle:'Reload Mods',disabled:busy
+        }):''}
       </div></div>
       <input type="file" webkitdirectory multiple data-mod-folder hidden>
+      <input type="file" webkitdirectory multiple data-mod-browse hidden>
       ${notice?`<p role="status">${escape(notice)}</p>`:''}
       ${errors.length?`<ul class="mods-errors">${errors.map(message=>`<li>${escape(message)}</li>`).join('')}</ul>`:''}
       ${mods.length?`<ul class="mods-list" aria-label="Local mods">${mods.map(mod=>`<li>
@@ -8125,6 +8173,7 @@ root.addEventListener('click', event => {
     }
     if (act==='mods'&&screen==='menu'&&canUseMods()) { panel=act; return render(); }
     if (act==='mods-choose') return chooseModsFolder();
+    if (act==='mods-open') return openModsFolder();
     if (act==='mods-reload') return reloadModsFolder();
     if (act==='mods-toggle'&&panel==='mods'&&canUseMods()&&!modLibrary.busy&&modLibrary.mods.some(mod=>mod.id===val)) {
       if (modLibrary.enabled.has(val)) modLibrary.enabled.delete(val);
@@ -9412,8 +9461,8 @@ root.addEventListener('submit',event=>{
   },{preserve:true});
 });
 
-async function initializeOnline(restoreRoom) {
-  await refreshOnlineSession();
+async function initializeOnline(restoreRoom,session) {
+  await session;
   const id=online.invite||restoreRoom;
   if (id && (screen==='menu'||screen==='online')) {
     screen='online';
@@ -9431,9 +9480,19 @@ if (!offlineDownload&&(online.invite||online.hosting||onlineQuery.get('online')=
   screen='online';
   panel=null;
 }
-render();
-if (!restoreRoom) void playMenuOpening();
-if (!offlineDownload) initializeOnline(restoreRoom).finally(()=>{
-  if (screen==='stats') openStatsHistory({keepSelection:true});
-});
-else if (screen==='stats') openStatsHistory({keepSelection:true});
+async function startGame() {
+  const session=offlineDownload?null:refreshOnlineSession();
+  const owner=offlineOwner;
+  if (owner&&!offlineDownload) {
+    const preference=await modLibraryPreference(owner).catch(()=>null);
+    if (preference?.enabled?.length) await restoreStartupMods(owner,session,preference);
+  }
+  render();
+  if (!restoreRoom) void playMenuOpening();
+  try {
+    if (!offlineDownload) await initializeOnline(restoreRoom,session);
+  } finally {
+    if (screen==='stats') openStatsHistory({keepSelection:true});
+  }
+}
+void startGame();

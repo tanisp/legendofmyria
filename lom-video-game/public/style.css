@@ -112,9 +112,9 @@ small { font-size: .77rem; }
   padding:clamp(.5rem,1.5vw,1rem) clamp(.55rem,2vw,1.2rem) 0;
 }
 .title-toolbar > .version-entry { white-space:nowrap; }
-.title-account-tools { display:flex; justify-content:end; align-items:start; gap:.4rem; min-width:0; }
+.title-account-tools { display:flex; justify-content:end; align-items:stretch; gap:.4rem; min-width:0; }
 .title-toolbar .title-account { min-width:0; overflow-wrap:anywhere; }
-.title-toolbar .title-mods { flex:none; }
+.main-menu .title-toolbar .title-mods { flex:none; min-height:0; width:40px; padding:.35rem; }
 .title-prose { width: min(380px, 96%); font-size: clamp(.9rem, 1.6vw, 1.17rem); line-height: 1.5; color:var(--ink); margin: 2rem 0 1rem; }
 .title-actions { display: grid; gap: .55rem; width: min(285px, 100%); padding-top: .55rem; }
 .title-actions .btn { min-height: 47px; justify-content: space-between; text-align: left; }
@@ -4104,6 +4104,8 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .mods-folder { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.65rem 1rem; }
 .mods-folder > div:first-child { min-width:0; overflow-wrap:anywhere; }
 .mods-folder .sub { margin:.25rem 0 0; }
+.mods-reload { width:40px; padding:.35rem; }
+.mods-reload svg { width:1.25rem; height:1.25rem; }
 .mods-list { list-style:none; padding:0; display:grid; gap:.4rem; margin:.8rem 0 0; }
 .mods-list li { display:grid; grid-template-columns:3.5rem minmax(0,1fr) auto; gap:.65rem; align-items:center;
   border:1px solid var(--line); border-radius:.5rem; padding:.4rem; }
