@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v553', tags:['ux'], notes:[
+    'Nerves of Steel glows gold when you can choose to lose it from your hand.'
+  ]},
   {version:'Beta v552', tags:['bugfix','ux'], notes:[
     'Auto-activating Energy no longer flies to the hero when its card slot is hidden.',
     'Focus Play and Hide Spent give glowing spent Energy room for actions such as Downgrade.',

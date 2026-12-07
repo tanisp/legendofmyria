@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v552';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v553';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v538';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -3022,6 +3022,7 @@ const handChoiceActions={
   loss:{label:'Lose',kind:'lose',mark:'lost'},
   top:{label:'Put on top of deck',kind:'topdeck',mark:'topdecked'}
 };
+const handChoiceTriggerZones={TC06:'discard',RV06:'loss'};
 
 const handChoiceAction=control=>handChoiceActions[control.closest('[data-hand-choice]')?.dataset.handChoice];
 const handChoiceMark=(mark,className)=>`<span class="motion-hand-mark motion-hand-${mark} ${className}" aria-hidden="true"></span>`;
@@ -3566,7 +3567,7 @@ function battlefield() {
           if (effectChoice) return `<div class="card-stack" ${handSlot} data-hand-choice="${effectChoice.zone}">${artButton(item,'effect',{
             value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.kind,
             label:effectChoice.zone==='top'?`Put ${name} on top of your deck`:`${effectChoice.label} ${name}`,...costFace,
-            faceCss:entry.id==='TC06'&&effectChoice.zone==='discard'?'card-glow-ready':costFace.faceCss,
+            faceCss:handChoiceTriggerZones[entry.id]===effectChoice.zone?'card-glow-ready':costFace.faceCss,
             overlay:handChoiceMark(effectChoice.mark,'hand-choice-mark'),
             pressed:battle.prompt.handCount||battle.prompt.handLimit?effectSelections.has(effectChoice.index):undefined,
             disabled:battle.prompt.handLimit&&effectSelections.size>=battle.prompt.handLimit&&!effectSelections.has(effectChoice.index)
