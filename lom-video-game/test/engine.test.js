@@ -298,7 +298,7 @@ function resolveChoices(state, pick=choices=>choices.findIndex(([label])=>label=
   for(let i=0;state.combat?.prompt;i++) {
     assert.ok(i<100,'Effect choices must terminate');
     const option=Math.max(0,pick(state.combat.prompt.choices));
-    const count=state.combat.prompt.effectCount??state.combat.prompt.handCount;
+    const count=state.combat.prompt.effectCount??state.combat.prompt.handCount??state.combat.prompt.handLimit;
     state=dispatch(state,count?{type:'choose-effect',options:Array.from({length:count},(_,index)=>index)}:{type:'choose-effect',option});
   }
   return state;
@@ -834,6 +834,11 @@ test('Wild Evocation collects exactly X choices and resolves all five in card or
       assert.ok(option>=0);
       all=dispatch(all,{type:'choose-effect',option});
     }
+    assert.equal(all.combat.prompt.handLimit,x);
+    const kept=dispatch(all,{type:'choose-effect',options:[]});
+    assert.equal(kept.combat.heroes[0].hand.length,x);
+    assert.equal(kept.combat.heroes[0].loss.filter(entry=>entry.id==='strike').length,0);
+    all=dispatch(all,{type:'choose-effect',options:Array.from({length:x},(_,i)=>i)});
     assert.equal(all.combat.prompt,null);
     assert.equal(all.combat.heroes[0].mana,x);
     assert.equal(all.party[0].hp,3+x);
@@ -845,6 +850,42 @@ test('Wild Evocation collects exactly X choices and resolves all five in card or
     const loss=events.findIndex(event=>event.mode==='hand-to-pile'&&event.to==='loss:0');
     assert.ok(mana>=0&&mana<heal&&heal<draw&&draw<loss);
   }
+});
+
+test('Wild Evocation allows zero, partial, and maximum hand loss',()=>{
+  const initial=encounterFixture('thetwins','BGL2');
+  const actor=initial.combat.heroes[0];
+  initial.party[0].rank=2;
+  actor.floating=3;
+  actor.hand=['SS14','strike','defend','dash'].map(id=>({id,key:initial.nextKey++}));
+  const enemy=initial.combat.enemies[0];
+  enemy.hp=enemy.max=40;
+  enemy.tokens={};
+  const play=x=>dispatch(initial,{type:'play',hero:0,key:actor.hand[0].key,target:enemy.id,x});
+  const select=(run,options)=>dispatch(run,{type:'choose-effect',options});
+  const one=dispatch(play(1),{type:'choose-effect',option:4});
+  assert.equal(one.combat.prompt.handLimit,1);
+  assert.equal(select(one,[]).combat.heroes[0].hand.length,3);
+
+  const two=select(play(2),[4,1]);
+  assert.equal(two.combat.prompt.label,'Choose up to 2 cards to lose');
+  assert.equal(two.combat.prompt.choices.length,3);
+  for (const options of [[],[0],[0,2]]) {
+    const resolved=select(two,options);
+    assert.equal(resolved.combat.prompt,null);
+    assert.equal(resolved.combat.heroes[0].loss.filter(entry=>entry.id!=='SS14').length,options.length);
+    assert.equal(resolved.combat.heroes[0].mana,2);
+  }
+  for (const invalid of [[0,1,2],[0,0],[3]]) assert.throws(()=>select(two,invalid),/Choose up to 2/);
+
+  const resumed=JSON.parse(JSON.stringify(two));
+  const prompt=resumed.combat.prompt;
+  delete prompt.handLimit;
+  prompt.handCount=2;
+  prompt.label='Choose 2 cards to lose';
+  const canceledLoss=select(resumed,[]);
+  assert.equal(canceledLoss.combat.heroes[0].hand.length,3);
+  assert.equal(canceledLoss.combat.heroes[0].mana,2);
 });
 
 test('Gift of the Wavetox only asks which cards to discard when there is a choice',()=>{

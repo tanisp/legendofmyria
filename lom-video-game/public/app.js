@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v502';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v503';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,7 +13,7 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v491';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v502';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v503';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -21,7 +21,7 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v478';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v500';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v503';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -2687,7 +2687,7 @@ let submittingEffectSelection=false;
 let committedCardPose=null;
 const effectSelections=new Set();
 function syncEffectSelection(prompt) {
-  const key=prompt?.handCount||prompt?.effectCount?JSON.stringify([state.combat.planId,prompt.context,prompt.label,prompt.choices]):null;
+  const key=prompt?.handCount||prompt?.handLimit||prompt?.effectCount?JSON.stringify([state.combat.planId,prompt.context,prompt.label,prompt.choices]):null;
   if (key!==effectSelectionContext) {
     effectSelections.clear();
     submittingEffectSelection=false;
@@ -2716,17 +2716,23 @@ function playWithCardPose(resolve,control,draggedBox,draggedUpgrade) {
 function selectEffectOption(index,control,draggedBox) {
   const prompt=localEndChoice?.prompt??state.combat.prompt;
   const count=prompt.effectCount??prompt.handCount??1;
-  if (count===1) return playWithCardPose(()=>apply({type:'choose-effect',option:index}),control,draggedBox);
+  const limit=prompt.handLimit;
   if (submittingEffectSelection) return;
+  if (count===1&&limit===undefined) return playWithCardPose(()=>apply({type:'choose-effect',option:index}),control,draggedBox);
   if (effectSelections.has(index)) effectSelections.delete(index);
-  else effectSelections.add(index);
-  if (effectSelections.size<count) {
+  else if (limit===undefined||effectSelections.size<limit) effectSelections.add(index);
+  if (limit!==undefined||effectSelections.size<count) {
     const keyboard=control.matches(':focus-visible');
     render();
-    if (keyboard) root.querySelector(`.choice-cards [data-act="effect"][data-val="${index}"]`)?.focus({preventScroll:true});
+    if (keyboard) root.querySelector(`:is(.choice-cards .choice-action,.hand-choice)[data-act="effect"][data-val="${index}"]`)
+      ?.focus({preventScroll:true});
     return;
   }
+  return submitEffectSelection(control,draggedBox);
+}
 
+function submitEffectSelection(control,draggedBox) {
+  if (submittingEffectSelection) return;
   const context=effectSelectionContext;
   submittingEffectSelection=true;
   const reset=()=>{
@@ -2858,7 +2864,7 @@ function choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHand
     ...boardOptions.heroes.values(),...boardOptions.enemies.values(),
     ...boardOptions.ranks.values(),...boardOptions.slots.values()].map(option=>option.index));
   const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
-  const {choices,label:question,context,handCount,effectCount}=battle.prompt;
+  const {choices,label:question,context,handCount,handLimit,effectCount}=battle.prompt;
   const count=handCount??effectCount??1;
   const relicActivation=question==='Choose an activation effect'&&battle.contexts[context]?.relic;
   let cardOptions=0;
@@ -2886,7 +2892,7 @@ function choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHand
         gain:[`Gain ${amount} Mana`],
         heal:[`Heal ${value}`,'$','#72cc70'],
         draw:[`Draw ${value}`,'&','#23c6eb'],
-        hand:[`Lose ${amount}`,'*','#ff735b']
+        hand:[`Lose up to ${amount}`,'*','#ff735b']
       }[op];
       const icon=glyph?`<span class="choice-effect-glyph choice-cost-glyph" style="--symbol-color:${color}" aria-hidden="true">${escape(glyph)}</span>`:artImage(tokenArt(value));
       return button(`${icon}<span>${escape(text)}</span>`,'effect',{
@@ -2919,8 +2925,10 @@ function choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHand
   return `<section class="combat-choice" ${effectCount?'data-effect-options':''} ${cardOptions?`data-card-options style="--choice-card-count:${cardOptions}"`:''} role="dialog" aria-labelledby="combat-choice-question">
     <h3 id="combat-choice-question">${choiceSourceMarkup(battle)}${escape(optional?optional.label+'?':targetLabel?choiceQuestion(targetLabel):cardChoiceQuestion(battle.prompt))}</h3>
     ${battle.planId?`<p class="sub">${battle.prompt.context==='ready'?'Your choice resolves when the party ends the turn.':'Choose before committing this effect.'}</p>`:''}
-    ${count>1?`<p class="sub" role="status">${effectSelections.size} of ${count} selected</p>`:''}
-    ${options?`<div class="choice-cards" data-combat-scroll="choices">${options}</div>`:''}</section>`;
+    ${handLimit!==undefined?`<p class="sub" role="status">${effectSelections.size} selected</p>`:
+      count>1?`<p class="sub" role="status">${effectSelections.size} of ${count} selected</p>`:''}
+    ${options?`<div class="choice-cards" data-combat-scroll="choices">${options}</div>`:''}
+    ${handLimit!==undefined?button('Done','confirm-hand-choice',{css:'primary',disabled:submittingEffectSelection}):''}</section>`;
 }
 
 function choiceSourceMarkup(battle) {
@@ -3275,7 +3283,8 @@ function battlefield() {
             value:effectChoice.index,css:'hand-choice hand-choice-'+effectChoice.kind,
             label:effectChoice.zone==='top'?`Put ${name} on top of your deck`:`${effectChoice.label} ${name}`,...costFace,
             overlay:handChoiceMark(effectChoice.mark,'hand-choice-mark'),
-            pressed:battle.prompt.handCount?effectSelections.has(effectChoice.index):undefined
+            pressed:battle.prompt.handCount||battle.prompt.handLimit?effectSelections.has(effectChoice.index):undefined,
+            disabled:battle.prompt.handLimit&&effectSelections.size>=battle.prompt.handLimit&&!effectSelections.has(effectChoice.index)
           })}${curseNotice}</div>`;
           if (cardPlayBlocked) return `<div class="card-stack" ${handSlot}>${artButton(item,'card-face',{label:cardLabel,...costFace})}${curseNotice}</div>`;
           const warning=Boolean(why&&why!=='Curse');
@@ -7981,6 +7990,7 @@ root.addEventListener('click', event => {
     if (act==='activate-energy') return apply({type:act,hero:activeHero});
     if (['lose-relic','downgrade'].includes(act)) return apply({type:act,hero:activeHero,index:Number(val)});
     if (act === 'hallway') return apply({type:act,hero:activeHero});
+    if (act==='confirm-hand-choice'&&state.combat.prompt?.handLimit) return submitEffectSelection(control);
     if (act === 'effect') return (state.combat.prompt?.effectCount||control.matches('.hand-choice,.resource-choice'))?
       selectEffectOption(Number(val),control):apply({type:'choose-effect',option:Number(val)});
     if (act === 'end') { selectedCard = null; return apply({type:'end'}); }
@@ -8475,7 +8485,7 @@ document.addEventListener('keydown',event=>{
   }
   if (key===settings.proceedKey.toLowerCase()) {
     if (key==='enter'&&event.target.closest('.hand-view-toggle,.energy-count,[data-act="effect"]')) return;
-    if (!panel&&state?.combat?.prompt?.handCount) return;
+    if (!panel&&(state?.combat?.prompt?.handCount||state?.combat?.prompt?.handLimit)) return;
     const surface=panel?root.querySelector('#panel'):root;
     const focusedCount=screen==='players'&&!panel?event.target.closest('[data-act="player-count"]'):null;
     const next=(focusedCount?.getAttribute('aria-pressed')==='false'?focusedCount:null)??surface?.querySelector('[data-proceed]:not(:disabled)');

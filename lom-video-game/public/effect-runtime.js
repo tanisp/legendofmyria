@@ -279,9 +279,11 @@ export function createEffects(api) {
     const prompt=state.combat.prompt;
     const chosen=Array.isArray(selection)?selection:[selection];
     const count=prompt?.effectCount??prompt?.handCount??1;
-    if (!prompt||chosen.length!==count||new Set(chosen).size!==count||
+    const validCount=prompt?.handLimit===undefined?chosen.length===count:chosen.length<=prompt.handLimit;
+    if (!prompt||!validCount||new Set(chosen).size!==chosen.length||
         chosen.some(index=>!Number.isInteger(index)||!prompt.choices[index])) {
-      throw Error(count>1?`Choose ${count} different ${prompt.effectCount?'effects':'cards'}.`:'Choose an available option.');
+      throw Error(prompt?.handLimit!==undefined?`Choose up to ${prompt.handLimit} different cards.`:
+        count>1?`Choose ${count} different ${prompt.effectCount?'effects':'cards'}.`:'Choose an available option.');
     }
     state.combat.prompt=null;
     prepend(state,prompt.context,chosen.flatMap(index=>prompt.choices[index].slice(1)),prompt.credits);
@@ -594,6 +596,13 @@ export function createEffects(api) {
         }
         if(!c) context.lastCount=0;
         const count=Math.min(which,actor.hand.length);
+        if (context.card==='SS14'&&a==='loss') {
+          // Wild Evocation lets the player stop at any number, including zero.
+          prompt(`Choose up to ${count} ${count===1?'card':'cards'} to lose`,
+            actor.hand.map(entry=>[cardName(entry),['remove-hand',a,entry.key,true]]));
+          battle.prompt.handLimit=count;
+          break;
+        }
         const multi=a!=='top'&&count>1;
         if (multi&&count===actor.hand.length) {
           more(actor.hand.map(entry=>['remove-hand',a,entry.key,true]));

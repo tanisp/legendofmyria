@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v503', tags:['rules','bugfix'], notes:[
+    'Wild Evocation lets you lose anywhere from zero to X cards when its Lose effect resolves.'
+  ]},
   {version:'Beta v502', tags:['visual','bugfix','ux'], notes:[
     'Auto-Activate Energy shows refreshed and newly played Energy upright in its slots until RED finishes, then activates each card from that position.',
     'Milestone updates have larger text, visual markers, and more highlights for each 50-patch span.'

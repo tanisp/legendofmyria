@@ -3,7 +3,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v500';
+import { createEffects } from './effect-runtime.js?v=v503';
 import { createEnemyRules } from './enemy-rules.js?v=v478';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -49,6 +49,14 @@ export function restoreBattleState(state) {
   const prompt=battle?.prompt;
   const oldMarkChoice=prompt?.choices?.find(([name,,next])=>name==='mark'&&next?.[0]==='crystal-pick');
   if (oldMarkChoice) prompt.choices=prompt.choices.filter(choice=>choice!==oldMarkChoice);
+  if (prompt?.handLimit===undefined&&prompt?.choices.length&&battle.contexts?.[prompt.context]?.card==='SS14'&&
+      prompt.choices.every(([,step])=>step?.[0]==='remove-hand'&&step[1]==='loss')) {
+    const limit=prompt.handCount??1;
+    prompt.label=`Choose up to ${limit} ${limit===1?'card':'cards'} to lose`;
+    prompt.handLimit=limit;
+    delete prompt.handCount;
+    prompt.choices=prompt.choices.map(([name,step])=>[name,step]);
+  }
   if (state?.phase!=='combat'||!battle) return;
   syncIntentionDeck(state);
   if (state.node?.depth!==1||battle.eliteFacesReady) return;
