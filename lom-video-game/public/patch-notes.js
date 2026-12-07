@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v515', tags:['stats','ux'], notes:[
+    'Ability Cards and Energy entries in multiplayer Run Recap show which heroes had each card.'
+  ]},
   {version:'Beta v514', tags:['stats','ux'], notes:[
     'Sort the Ability Cards and Tokens galleries by name or tracked stats in Run Recap and Stats & History.'
   ]},

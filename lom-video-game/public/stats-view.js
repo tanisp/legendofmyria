@@ -513,11 +513,14 @@ function statsGallery(items,{escape,preview},size) {
   const opponent=['enemy','location','combat-enemy'].includes(size);
   const heading=size==='combat-enemy'?'h5':['enemy','token','action'].includes(size)?'h4':'h3';
   const artSize=size==='card-usage'?'card':size==='action'?'token':size==='combat-enemy'?'enemy':size;
-  return `<div class="stats-gallery stats-gallery-${size}${opponent?' stats-gallery-opponents':''}">${items.map(({name,assets=[],symbol,values,count=1})=>
+  return `<div class="stats-gallery stats-gallery-${size}${opponent?' stats-gallery-opponents':''}">${items.map(({name,assets=[],symbol,values,count=1,owners=[]})=>
     `<article class="stats-gallery-item">
       ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${artSize}`,count)??'').join('')}</div>`:''}
       ${symbol?`<span class="stats-asset stats-asset-symbol stats-action-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`:''}
-      <${heading}>${escape(name)}</${heading}>
+      ${owners.length?`<div class="stats-card-label"><${heading}>${escape(name)}</${heading}>
+        <ul class="stats-card-owners" aria-label="Heroes who had this card">
+          ${owners.map(owner=>`<li>${escape(owner)}</li>`).join('')}
+        </ul></div>`:`<${heading}>${escape(name)}</${heading}>`}
       <dl class="stats-gallery-values">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
     </article>`).join('')}</div>`;
 }
@@ -712,6 +715,44 @@ for (const root of coreCardIds.filter(id=>!coreUpgradeIds.has(id))) {
   }
 }
 
+const abilityLineage = id => coreCardLineages.get(id)?.root??id;
+
+function recapCardOwners(run,seat) {
+  if (run.party.length<2) return {};
+  const abilities=new Map(), energy=new Map();
+  const record=(owners,id,index)=>{
+    if (!id||!run.party[index]||seat!==null&&index!==seat) return;
+    if (!owners.has(id)) owners.set(id,new Set());
+    owners.get(id).add(index);
+  };
+  const recordAbility=(id,index)=>record(abilities,abilityLineage(id),index);
+  const recordEnergy=(id,index)=>record(energy,id,index);
+  const recordDeck=(deck,index)=>{
+    for (const id of deck.cards??[]) recordAbility(id,index);
+    for (const id of [...(deck.energy??[]),...(deck.heroic??[])]) recordEnergy(id,index);
+  };
+  run.detail.decks?.forEach(recordDeck);
+  run.party.forEach((hero,index)=>recordDeck({
+    cards:hero.deckIds,energy:hero.energyIds,heroic:hero.heroicIds?.map(({id})=>id)
+  },index));
+  for (const fight of run.detail.fights) {
+    fight.party.forEach(recordDeck);
+    for (const use of fight.cards) recordAbility(use.id,use.seat);
+    for (const use of [...fight.relics,...(fight.heroicUses??[]),...(fight.basicEnergyUses??[])]) recordEnergy(use.id,use.seat);
+  }
+  for (const draft of run.detail.drafts) if (draft.status==='claimed') {
+    for (const pick of [...draft.pairs.flat(),...(draft.adds??[])]) recordAbility(pick.id,pick.seat);
+  }
+  for (const use of run.detail.virtues) {
+    for (const card of [use.before,use.after]) if (card) {
+      (card.type==='card'?recordAbility:recordEnergy)(card.id,use.seat);
+    }
+  }
+  for (const change of run.detail.deckChanges??[]) recordAbility(change.id,change.seat);
+  const names=owners=>id=>run.party.flatMap(({name},index)=>owners.get(id)?.has(index)?[name]:[]);
+  return {abilities:names(abilities),energy:names(energy)};
+}
+
 const cardUsageSorts=[
   ['played','Played'],['name','Name'],['drawn','Drawn'],['energy','Energy spent'],['damage','Damage dealt'],
   ['mitigated','Damage mitigated'],['tokens','Tokens generated'],['extraPlays','Extra plays']
@@ -744,7 +785,7 @@ function usageSort(kind,choices,options) {
   };
 }
 
-function runCardUsage(fights,options,seat=null) {
+function runCardUsage(fights,options,seat=null,owners) {
   const uses=fights.flatMap(fight=>rowsForSeat(fight.cards,seat).map(use=>withCardActionStats(use,fight)));
   const rankTracked=fights.some(fight=>fight.abilityUsageTracking)||uses.some(use=>use.playsByRank);
   const totals=recapMetrics([
@@ -756,7 +797,7 @@ function runCardUsage(fights,options,seat=null) {
   ]);
   const groups=new Map();
   for (const use of uses) {
-    const id=coreCardLineages.get(use.id)?.root??use.id;
+    const id=abilityLineage(use.id);
     if (!groups.has(id)) groups.set(id,{rows:[],face:use.id});
     const group=groups.get(id);
     group.rows.push(use);
@@ -771,7 +812,7 @@ function runCardUsage(fights,options,seat=null) {
       ['Unplayed',total(rows,'removedUnplayed')],
       ['Energy generated',total(rows,'energyGenerated')],...cardEffectValues(rows)
     ]);
-    if (values.length) items.push({name,assets:[art],values,category:abilityUsageCategory(id),sortValues:{
+    if (values.length) items.push({name,assets:[art],values,owners:owners?.(id),category:abilityUsageCategory(id),sortValues:{
       played:total(rows,'played'),drawn:cardDrawTotal(rows),energy:total(rows,'energy'),damage:total(rows,'damage'),
       mitigated:total(rows,'hpSaved')+total(rows,'healed'),tokens:cardTokenTotal(rows,'tokensCreated','tokensGenerated'),
       extraPlays:total(rows,'extraPlays')
@@ -854,7 +895,7 @@ function energyBudget(fights,seat) {
   return {spending,unused,spentTotal,unusedTotal,available};
 }
 
-function runEnergyUsage(fights,options,seat=null) {
+function runEnergyUsage(fights,options,seat=null,owners) {
   const uses=fights.flatMap(fight=>fightEnergyRows(fight,seat));
   const {spending,unused,spentTotal,unusedTotal,available}=energyBudget(fights,seat);
   const totals=recapMetrics([
@@ -880,7 +921,7 @@ function runEnergyUsage(fights,options,seat=null) {
       ['Effects triggered',total(rows,'triggered')],['Times lost',total(rows,'lost')],
       ['Times downgraded',total(rows,'downgraded')],...cardEffectValues(rows)
     ]);
-    if (values.length) items.push({name:art.name,assets:[art],values,generated:total(rows,'energyGenerated')});
+    if (values.length) items.push({name:art.name,assets:[art],values,owners:owners?.(id),generated:total(rows,'energyGenerated')});
   }
   items.sort((a,b)=>b.generated-a.generated||a.name.localeCompare(b.name));
   return totals+(items.length?statsGallery(items,options,'card-usage'):'<p>No Energy card stats recorded.</p>');
@@ -1612,6 +1653,7 @@ function recapSections(run,options,seat=null) {
   const totalDealt=personal?(personal.damage??0):fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
   const rounds=total(fights,'rounds');
   const highlights=recapHighlights(run,fights,options,seat);
+  const owners=recapCardOwners(run,seat);
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
   const exhaustion=defeats.length?
     `<div class="recap-chips">${defeats.map(row=>chip(sourceArt(row),hero(row.seat)+' · '+row.kills+' KO'+(row.kills===1?'':'s'))).join('')}</div>`:
@@ -1629,9 +1671,9 @@ function recapSections(run,options,seat=null) {
       ${recapRunTotals(fights,rounds,seat)}
       ${legacy?'<p class="stats-note">Older fights include recorded Ability and Relic damage. Other damage sources may be missing.</p>':''}`,'aspects'],
     ['Combats',combatList,'combats'],
-    ['Ability Cards',runCardUsage(fights,options,seat),'cards'],
+    ['Ability Cards',runCardUsage(fights,options,seat,owners.abilities),'cards'],
     ['Card Types',recapCardTypes(run,fights,options,seat),'card-types'],
-    ['Energy',runEnergyUsage(fights,options,seat),'energy'],
+    ['Energy',runEnergyUsage(fights,options,seat,owners.energy),'energy'],
     ['Tokens',tokenStats(personal?personal.fights.map(({fight,member})=>({...member,rounds:fight.rounds})):fights,options,Boolean(personal)),'tokens'],
     ['Actions',actionTotals(fights,options,seat),'actions'],
     ['Virtues',virtueTotals(run.detail,options,seat),'virtues'],

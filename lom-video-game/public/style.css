@@ -2255,7 +2255,12 @@ html.no-motion .shared-cursor { transition:none; }
   grid-template-rows:auto 1fr; grid-template-areas:'art name' 'art values'; align-items:start; column-gap:.75rem;
 }
 .stats-gallery-card-usage .stats-gallery-art { grid-area:art; min-width:0; }
-.stats-gallery-card-usage .stats-gallery-item:has(.stats-gallery-art) h3 { grid-area:name; }
+.stats-gallery-card-usage .stats-gallery-item:has(.stats-gallery-art) :is(h3,.stats-card-label) { grid-area:name; }
+.stats-card-owners { display:flex; flex-wrap:wrap; gap:.2rem .3rem; margin:.3rem 0 0; padding:0; list-style:none; }
+.stats-card-owners li {
+  padding:.1rem .4rem; border:1px solid var(--line); border-radius:6px;
+  background:var(--panel); color:var(--muted); font-size:.75rem; overflow-wrap:anywhere;
+}
 .stats-gallery-card-usage .stats-gallery-item:has(.stats-gallery-art) .stats-gallery-values { grid-area:values; }
 .stats-gallery-card-usage h3 { margin:0; }
 .stats-screen :is(.stats-gallery-card-usage,.recap-highlight-group) .stats-asset-card.art-button { width:100%; height:auto; aspect-ratio:5 / 7; }
