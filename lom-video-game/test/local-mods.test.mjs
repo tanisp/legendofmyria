@@ -35,3 +35,16 @@ test('malformed local mods are skipped independently',async()=>{
   assert.deepEqual(mods.map(({id})=>id),['valid']);
   assert.equal(errors.length,2);
 });
+
+test('an individual mod folder can map named images to exact game paths',async()=>{
+  const {mods,errors}=await readModLibrary([
+    file('mod.json','{"name":"Alternate Art","icon":"Hero Art/Reaver.png","replacements":{"art/logo.png":"LOM_Title.png","assets/face/123":"Card Art/face-123.png"}}'),
+    file('Hero Art/Reaver.png','icon'),
+    file('LOM_Title.png','logo'),
+    file('Card Art/face-123.png','card')
+  ]);
+  assert.deepEqual(errors,[]);
+  assert.equal(mods[0].name,'Alternate Art');
+  assert.equal(await mods[0].art.get('art/logo.png').text(),'logo');
+  assert.equal(await mods[0].art.get('assets/face/123').text(),'card');
+});

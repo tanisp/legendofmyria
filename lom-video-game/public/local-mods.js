@@ -2,9 +2,15 @@ const imageTypes=/\.(?:png|jpe?g|webp|gif|avif|svg|ico)$/i;
 const exactTextAttributes=['alt','title','aria-label','aria-description','data-tooltip'];
 const excluded='script,style,textarea,[contenteditable],.mods-panel,[data-act="mods"]';
 
+const relativePath=path=>typeof path==='string'&&!path.includes('\\')&&
+  path.split('/').every(part=>part&&part!=='.'&&part!=='..');
+const rootModId='$folder';
+
 export async function readModLibrary(entries) {
+  const rootMod=entries.some(([path])=>path==='mod.json');
   const folders=new Map();
-  for (const [path,file] of entries) {
+  if (rootMod) folders.set(rootModId,new Map(entries));
+  for (const [path,file] of rootMod?[]:entries) {
     const slash=path.indexOf('/');
     if (slash<1) continue;
     const id=path.slice(0,slash);
@@ -18,7 +24,7 @@ export async function readModLibrary(entries) {
       const info=JSON.parse(await files.get('mod.json').text());
       const name=typeof info?.name==='string'?info.name.trim():'';
       const icon=info?.icon;
-      if (!name||name.length>100||typeof icon!=='string'||icon.includes('/')||!imageTypes.test(icon)||!files.has(icon)) {
+      if (!name||name.length>100||!relativePath(icon)||!imageTypes.test(icon)||!files.has(icon)) {
         throw Error('mod.json needs a name and an image filename that exists.');
       }
       const text=files.has('text.json')?JSON.parse(await files.get('text.json').text()):{};
@@ -36,7 +42,24 @@ export async function readModLibrary(entries) {
           art.set(route,file);
         }
       }
-      mods.push({id,name,icon:files.get(icon),text:new Map(Object.entries(text)),art});
+      if (info.replacements!==undefined) {
+        if (!info.replacements||typeof info.replacements!=='object'||Array.isArray(info.replacements)) {
+          throw Error('replacements must map game image paths to local images.');
+        }
+        for (const [route,source] of Object.entries(info.replacements)) {
+          if (!relativePath(route)||!(/^(art|assets)\//.test(route))||/[?#]/.test(route)||
+              !relativePath(source)||!imageTypes.test(source)||!files.has(source)) {
+            throw Error('Invalid image replacement for '+route+'.');
+          }
+          art.set(route,files.get(source));
+        }
+      }
+      const menuBackgrounds=info.menuBackgrounds??[];
+      if (!Array.isArray(menuBackgrounds)||!menuBackgrounds.every(path=>relativePath(path)&&imageTypes.test(path)&&files.has(path))) {
+        throw Error('menuBackgrounds must be a list of local image paths.');
+      }
+      mods.push({id,name,icon:files.get(icon),text:new Map(Object.entries(text)),art,
+        menuBackgrounds:menuBackgrounds.map(path=>files.get(path))});
     } catch (error) {
       errors.push(id+' · '+(error instanceof SyntaxError?'Invalid JSON.':error.message));
     }
@@ -53,16 +76,34 @@ export async function readModFolder(handle) {
       else if (entry.kind==='file'&&imageTypes.test(entry.name)) files.push([path,await entry.getFile()]);
     }
   }
-  for await (const folder of handle.values()) {
-    if (folder.kind!=='directory'||folder.name.startsWith('.')) continue;
-    const entries=new Map();
-    for await (const entry of folder.values()) entries.set(entry.name,entry);
-    if (entries.get('mod.json')?.kind!=='file') continue;
-    const prefix=folder.name+'/';
-    for (const entry of entries.values()) {
-      if (entry.kind==='file'&&(entry.name==='mod.json'||entry.name==='text.json'||imageTypes.test(entry.name))) {
-        files.push([prefix+entry.name,await entry.getFile()]);
-      } else if (entry.kind==='directory'&&['art','assets'].includes(entry.name)) await walk(entry,prefix+entry.name+'/');
+  async function readMod(folder,prefix) {
+    const manifest=await folder.getFileHandle('mod.json').catch(()=>null);
+    if (!manifest) return false;
+    const file=await manifest.getFile();
+    files.push([prefix+'mod.json',file]);
+    const info=await file.text().then(JSON.parse).catch(()=>null);
+    const backgrounds=Array.isArray(info?.menuBackgrounds)?info.menuBackgrounds:[];
+    const paths=new Set([info?.icon,...Object.values(info?.replacements??{}),...backgrounds]
+      .filter(path=>relativePath(path)&&imageTypes.test(path)));
+    for (const path of paths) {
+      try {
+        const parts=path.split('/');
+        const name=parts.pop();
+        let parent=folder;
+        for (const part of parts) parent=await parent.getDirectoryHandle(part);
+        const entry=await parent.getFileHandle(name);
+        files.push([prefix+path,await entry.getFile()]);
+      } catch { /* Missing files are reported by the shared manifest parser. */ }
+    }
+    for await (const entry of folder.values()) {
+      if (entry.kind==='file'&&entry.name==='text.json') files.push([prefix+entry.name,await entry.getFile()]);
+      else if (entry.kind==='directory'&&['art','assets'].includes(entry.name)) await walk(entry,prefix+entry.name+'/');
+    }
+    return true;
+  }
+  if (!await readMod(handle,'')) {
+    for await (const folder of handle.values()) {
+      if (folder.kind==='directory'&&!folder.name.startsWith('.')) await readMod(folder,folder.name+'/');
     }
   }
   return readModLibrary(files);
@@ -91,7 +132,7 @@ export async function modLibraryPreference(owner,preference) {
 }
 
 export function localModPresentation(gameBase) {
-  let art=new Map(),text=new Map(),urls=new Map();
+  let art=new Map(),text=new Map(),urls=new Map(),menuBackgrounds=[];
   const originals=new WeakMap();
   const area=document.body;
   function fileURL(file) {
@@ -160,6 +201,7 @@ export function localModPresentation(gameBase) {
   function apply(mods) {
     observer.disconnect();
     art=new Map(mods.flatMap(mod=>[...mod.art]));
+    menuBackgrounds=mods.findLast(mod=>mod.menuBackgrounds.length)?.menuBackgrounds??[];
     text=new Map(mods.flatMap(mod=>[...mod.text]));
     replaceTree(area);
     if (art.size||text.size) observer.observe(area,{subtree:true,childList:true,characterData:true,
@@ -170,5 +212,5 @@ export function localModPresentation(gameBase) {
     for (const url of urls.values()) URL.revokeObjectURL(url);
     urls=new Map();
   }
-  return {apply,release,assetURL,fileURL};
+  return {apply,release,assetURL,fileURL,menuBackgrounds:()=>menuBackgrounds.map(fileURL)};
 }

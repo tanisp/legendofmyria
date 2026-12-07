@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v528';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v529';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -13,7 +13,7 @@ import { parseSeed } from './seed.js';
 import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v523';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
-import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v528';
+import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v529';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
 import { readRunHistoryExport } from './history-validation.js?v=v527';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v527';
@@ -688,7 +688,8 @@ function syncMenuBackdrop() {
   }
   const animated=!settings.reduceAnimations&&!menuMotionPreference.matches;
   const animationFile=portraitMenuLayout.matches?'title-screen-mobile-animated.webp':'title-screen-animated.webp';
-  const source=animated?animationFile:'still';
+  const modSlides=localMods.menuBackgrounds();
+  const source=modSlides.length?`mod-slides:${animated}`:animated?animationFile:'still';
   if (menuBackdrop?.dataset.source===source) return;
   clearInterval(menuBackdropTimer);
   if (!menuBackdrop) {
@@ -699,18 +700,18 @@ function syncMenuBackdrop() {
   }
   const backdrop=menuBackdrop;
   backdrop.dataset.source=source;
-  const order=['zenith',...Object.keys(regions).filter(region=>region!=='zenith')];
+  const order=modSlides.length?modSlides:['zenith',...Object.keys(regions).filter(region=>region!=='zenith')];
   const art=index=>{
     const image=new Image();
     image.alt='';
-    image.src=modImage(`/art/${order[index]}.jpg`);
+    image.src=modSlides.length?order[index]:modImage(`/art/${order[index]}.jpg`);
     return image;
   };
   let current=art(0);
   backdrop.replaceChildren(current);
   const active=()=>backdrop.isConnected&&current.parentElement===backdrop;
   const rotateStills=()=>{
-    if (!active()) return;
+    if (!active()||order.length<2) return;
     let index=0, upcoming=art(1);
     menuBackdropTimer=setInterval(async()=>{
       const incoming=upcoming;
@@ -719,12 +720,12 @@ function syncMenuBackdrop() {
       try { await incoming.decode(); } catch { return; }
       if (!active()) return;
       backdrop.append(incoming);
-      if (animated) await incoming.animate([{opacity:0},{opacity:1}],{duration:5000}).finished.catch(()=>{});
+      if (animated) await incoming.animate([{opacity:0},{opacity:1}],{duration:modSlides.length?1500:5000}).finished.catch(()=>{});
       current.remove();
       current=incoming;
-    },60000);
+    },modSlides.length?12000:60000);
   };
-  if (!animated) return rotateStills();
+  if (!animated||modSlides.length) return rotateStills();
   const animation=new Image();
   animation.alt='';
   animation.src=modImage(`/art/${animationFile}`);

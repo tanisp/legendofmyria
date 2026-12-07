@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v529', tags:['tools'], notes:[
+    'Choose an individual mod folder directly and map replacement images from their original filenames.',
+    'Mods can supply a rotating set of main-menu backgrounds.'
+  ]},
   {version:'Beta v528', tags:['feature','tools'], notes:[
     'Dev accounts can choose a local Mods folder and toggle individual asset and text replacements.',
     'Mods carry their own name and thumbnail, and reload on page refresh when folder access is available.'

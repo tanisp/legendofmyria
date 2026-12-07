@@ -23,3 +23,18 @@ Add an optional `text.json` to the mod folder with exact displayed text as keys 
 ```
 
 Text replacements affect on-screen text, labels, and titles. For lettering printed into a card or board image, replace the image. Local mod files are kept on your device.
+
+You can also choose an individual mod folder if its `mod.json` is at the top. Use optional `replacements` in the manifest to keep your original image names and folder layout:
+
+```json
+{
+  "name": "Alternate Art",
+  "icon": "Hero Art/Reaver.png",
+  "replacements": {
+    "art/logo.png": "LOM_Title.png",
+    "assets/face/123": "Card Art/face-123.png"
+  }
+}
+```
+
+Add a `menuBackgrounds` array of relative image paths to rotate custom main-menu backgrounds in that order while the mod is enabled. For example, `"menuBackgrounds": ["Main Menu Background Art/Reaver_Action.png"]` displays a single background.
