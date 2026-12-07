@@ -247,7 +247,7 @@ export function statsRunForFilter(run,filter) {
 
 function aggregates(runs) {
   const result=Object.fromEntries(['cards','virtues','fights','locations','paths','pathAlternatives',
-    'heroes','difficulty','campfires','regions'].map(type=>[type,new Map()]));
+    'heroes','difficulty','campfires','regions','regionMatchups'].map(type=>[type,new Map()]));
   const row=(type,id,extra={})=>{
     const rows=result[type];
     if (!rows.has(id)) rows.set(id,{id,...extra});
@@ -274,8 +274,7 @@ function aggregates(runs) {
   };
   const pathKey=node=>node.encounter+'@'+node.location;
   const pathStats=({encounter,location,depth})=>{
-    const elite=depth===1;
-    return row('paths',pathKey({encounter,location})+(elite?'+':''),{encounter,location,depth:elite?1:0});
+    return row('paths',`${depth}:${pathKey({encounter,location})}`,{encounter,location,depth});
   };
   const regionStats=({encounter})=>{
     const region=encounters[encounter]?.region;
@@ -298,8 +297,8 @@ function aggregates(runs) {
     if (!run.detail) continue;
     const reveals=new Map(), regionsSeen=new Set(), regionsVisited=new Set(), regionalPicks=new Map();
     const hexKey=node=>`${node.depth}:${pathKey(node)}`;
-    for (const fight of run.detail.fights) for (const alternative of [fight,...(fight.alternatives??[])]) {
-      const node={...alternative,depth:fight.depth};
+    for (const [index,fight] of run.detail.fights.entries()) for (const alternative of [fight,...(fight.alternatives??[])]) {
+      const node={...alternative,depth:fight.depth??index};
       reveals.set(hexKey(node),node);
     }
     for (const node of run.detail.mapReveals??[]) reveals.set(hexKey(node),node);
@@ -316,7 +315,7 @@ function aggregates(runs) {
     for (const region of regionsSeen) add(region,'runsSeen');
     for (const fire of run.detail.campfires) {
       const timing=fire.depth<0?'At Start':`After fight ${fire.depth+1}`;
-      const entry=row('campfires',timing,{art:{name:timing,image:'/assets/campfire'}});
+      const entry=row('campfires',timing,{depth:fire.depth,art:{name:timing,image:'/assets/campfire'}});
       score(entry,run);
       add(entry,'healed',fire.after.reduce((sum,hp,seat)=>sum+hp-fire.before[seat],0));
     }
@@ -354,7 +353,8 @@ function aggregates(runs) {
         if (ref?.type==='card') ownedCards.add(ref.id);
       }
     }
-    for (const fight of run.detail.fights) {
+    for (const [index,record] of run.detail.fights.entries()) {
+      const fight=record.depth==null?{...record,depth:index}:record;
       const combat=combatStats(fight);
       const region=regionStats(fight);
       if (region) {
@@ -370,6 +370,10 @@ function aggregates(runs) {
         if (region) {
           if (!regionalPicks.has(region)) regionalPicks.set(region,new Set());
           regionalPicks.get(region).add(hexKey(fight));
+          const passedRegions=new Set(choices.map(option=>encounters[option.encounter]?.region));
+          for (const passed of passedRegions) if (passed&&passed!==region.id) {
+            add(row('regionMatchups',`${region.id}:${passed}`),'picked');
+          }
         }
         for (const option of choices) {
           if (option===chosen) continue;
@@ -510,10 +514,12 @@ function table(type,entries,options,columns=tables[type]) {
   const {button=label=>label,escape,preview,sort,sortKind,ascending}=options;
   const rows=[...entries.values()].map(row=>({...row,art:row.art??artFor(type,row.id)}));
   const opponent=type==='enemies'||type==='locations';
-  const customSort=!opponent&&type===sortKind;
+  const chronological=type==='campfires';
+  const customSort=!opponent&&!chronological&&type===sortKind;
   const sortKey=customSort?sort:type==='virtues'?'picked':null;
   const order=columns.find(column=>column.key===sortKey)??columns[0];
   rows.sort((a,b)=>{
+    if (chronological) return (a.depth??Infinity)-(b.depth??Infinity);
     const left=order.get(a),right=order.get(b);
     if (left===null||right===null) return Number(left===null)-Number(right===null);
     return (customSort&&ascending?left-right:right-left)||
@@ -538,8 +544,8 @@ function table(type,entries,options,columns=tables[type]) {
     return sort+statsGallery(items,options,type==='locations'?'location':type==='virtues'?'action':'card-usage');
   }
   return `<div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Name</th>
-    ${columns.map(column=>`<th scope="col"${column===order?` aria-sort="${type===sortKind&&ascending?'ascending':'descending'}"`:''}>
-      ${button?button(column.label+(column===order?(type===sortKind&&ascending?' ↑':' ↓'):''),'stats-sort',{
+    ${columns.map(column=>`<th scope="col"${!chronological&&column===order?` aria-sort="${type===sortKind&&ascending?'ascending':'descending'}"`:''}>
+      ${!chronological&&button?button(column.label+(column===order?(type===sortKind&&ascending?' ↑':' ↓'):''),'stats-sort',{
         value:type+':'+column.key,css:'quiet'
       }):column.label}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(row=>`<tr><th scope="row"><span class="stats-entity">${row.art.image?preview(row.art,'stats-thumb'):''}
@@ -1574,50 +1580,104 @@ function combatStatsRow(entry,options) {
     (fights.length?combatRoundAverages(fights):'')+(enemies.length?statsGallery(enemies,options,'combat-enemy'):''));
 }
 
+const regionRate=(successes,attempts)=>attempts?`${number(100*successes/attempts)}% (${successes}/${attempts})`:null;
+
+function regionThreat(entry) {
+  const fights=entry.fights.filter(fight=>fight.result==='won'||fight.result==='lost');
+  const won=fights.filter(fight=>fight.result==='won');
+  const taken=fights.flatMap(fight=>fight.party.length&&fight.party.every(member=>Number.isFinite(member.damage))
+    ?[total(fight.party,'damage')]:[]);
+  const exhaustions=entry.fights.flatMap(fight=>{
+    const measured=fight.party.filter(member=>member.startHp>0&&Number.isFinite(member.endHp));
+    const recorded=(fight.sources??[]).filter(source=>Number.isFinite(source.kills));
+    if (!measured.length&&!recorded.length) return [];
+    return [Math.max(total(recorded,'kills'),measured.filter(member=>member.endHp<=0).length)];
+  });
+  return {
+    fights,won,
+    pickRate:regionRate(entry.picked??0,entry.offered??0),
+    runWinRate:regionRate(entry.wins??0,entry.decided??0),
+    combatWinRate:regionRate(won.length,fights.length),
+    damage:mean(taken),
+    exhaustions:exhaustions.length?exhaustions.reduce((sum,count)=>sum+count,0):null,
+    avgExhaustions:mean(exhaustions)
+  };
+}
+
+function regionOverview(samples,matchups,{artImage},hidden) {
+  const metrics=[
+    ['Pick rate','pickRate'],['Run win rate after visiting','runWinRate'],['Combat win rate','combatWinRate'],
+    ['Avg damage taken per combat','damage'],['Hero exhaustions','exhaustions'],['Avg exhaustions per combat','avgExhaustions']
+  ];
+  return `<div id="stats-region-panel-overview" class="stats-region-overview" role="tabpanel" aria-labelledby="stats-region-tab-overview"
+    ${hidden?'hidden':''}>
+    <div class="stats-table-wrap stats-region-table-wrap" tabindex="0" role="region" aria-label="Region comparison">
+      <table class="stats-table stats-region-overview-table"><thead><tr><th scope="col">Stat</th>
+        ${samples.map(([id,region])=>`<th scope="col">${artImage?.({name:region.name,image:`/art/${id}.jpg`},'stats-region-overview-art',true)??''}
+          <span>${region.name}</span></th>`).join('')}</tr></thead><tbody>
+        ${metrics.map(([label,key])=>`<tr><th scope="row">${label}</th>
+          ${samples.map(([, , ,threat])=>`<td>${typeof threat[key]==='string'?threat[key]:formatNumber(threat[key],2)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table>
+    </div>
+    <h3>Region Selection</h3>
+    <div class="stats-table-wrap stats-region-table-wrap" tabindex="0" role="region" aria-label="Region Selection">
+      <table class="stats-table stats-region-matchups"><thead><tr><th scope="col">Picked over →</th>
+        ${samples.map(([,region])=>`<th scope="col">${region.name}</th>`).join('')}</tr></thead><tbody>
+        ${samples.map(([picked,region])=>`<tr><th scope="row">${region.name}</th>
+          ${samples.map(([passed])=>`<td>${picked===passed?'—':number(matchups.get(`${picked}:${passed}`)?.picked??0)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table>
+    </div>
+  </div>`;
+}
+
+function regionPairings(id,pairs,pickedAgainst,options) {
+  return (id==='zenith'?[3]:[0,1,2]).map(depth=>{
+    const actPairs=pairs.filter(entry=>entry.depth===depth);
+    const alternatives=new Map([...pickedAgainst].filter(([,entry])=>entry.chosen.depth===depth));
+    return `<section class="stats-pairing-act" data-pairing-act="${depth+1}"><h5>Act ${actNames[depth]}</h5>
+      ${actPairs.length?`<div class="stats-pairing-grid">${actPairs.map(entry=>statsCombatRow(entry,tables.paths,options)).join('')}</div>`
+        :'<p class="stats-empty">No pairings recorded.</p>'}
+      ${alternatives.size?`<h6>Picked Against</h6>${pathAlternativeStats(alternatives,options)}`:''}
+    </section>`;
+  }).join('');
+}
+
 function regionSummaries(data,options) {
-  const columns=Object.entries(regions);
-  const selected=Object.hasOwn(regions,options.region)?options.region:columns[0][0];
+  const columns=Object.entries(regions).map(([id,region])=>{
+    const entry=data.regions.get(id)??{fights:[]};
+    return [id,region,entry,regionThreat(entry)];
+  });
+  const choices=[['overview',{name:'Overview'}],...columns];
+  const selected=Object.hasOwn(regions,options.region)?options.region:'overview';
   const name=entry=>encounters[entry.encounter]?.name??entry.encounter;
   const compare=(a,b)=>name(a).localeCompare(name(b))||a.depth-b.depth||
     (locationName(a.location)??'').localeCompare(locationName(b.location)??'');
   const inRegion=(entry,id)=>encounters[entry.encounter]?.region===id;
-  const rate=(wins,decided)=>decided?`${number(100*wins/decided)}% (${wins}/${decided})`:null;
   const group=(label,body)=>`<section class="stats-region-group"><h4>${label}</h4>
     ${body||'<p class="stats-empty">No matching records yet.</p>'}</section>`;
   const tabs=`<div class="recap-roster stats-region-tabs" data-recap-tab-group="regions" role="tablist" aria-label="Regions">
-    ${columns.map(([id,region])=>`<button type="button" class="btn" id="stats-region-tab-${id}" role="tab" data-act="region-tab"
+    ${choices.map(([id,region])=>`<button type="button" class="btn" id="stats-region-tab-${id}" role="tab" data-act="region-tab"
       data-val="${id}" aria-controls="stats-region-panel-${id}" aria-selected="${id===selected}" tabindex="${id===selected?0:-1}">${region.name}</button>`).join('')}
   </div>`;
-  return tabs+columns.map(([id,region])=>{
-    const entry=data.regions.get(id)??{fights:[]};
+  const panels=columns.map(([id,region,entry,threat])=>{
     const combats=[...data.fights.values()].filter(entry=>inRegion(entry,id)).sort(compare);
     const places=new Map([...data.locations].filter(([place])=>region.locations.includes(place)));
     const pairs=[...data.paths.values()].filter(entry=>inRegion(entry,id)).sort(compare);
     const pickedAgainst=new Map([...data.pathAlternatives].filter(([,entry])=>inRegion(entry.chosen,id)));
     const enemies=opponentStats(entry.fights).enemies;
-    const fights=entry.fights.filter(fight=>fight.result==='won'||fight.result==='lost');
-    const won=fights.filter(fight=>fight.result==='won');
-    const taken=fights.flatMap(fight=>fight.party.length&&fight.party.every(member=>Number.isFinite(member.damage))
-      ?[total(fight.party,'damage')]:[]);
-    const curses=fights.filter(fight=>fight.enemyEffectsTracking&&fight.locationEffectsTracking)
+    const curses=threat.fights.filter(fight=>fight.enemyEffectsTracking&&fight.locationEffectsTracking)
       .map(fight=>total((fight.sources??[]).filter(source=>['enemy','location'].includes(source.type)),'cursesGiven'));
-    const exhaustions=entry.fights.flatMap(fight=>{
-      const measured=fight.party.filter(member=>member.startHp>0&&Number.isFinite(member.endHp));
-      const recorded=(fight.sources??[]).filter(source=>Number.isFinite(source.kills));
-      if (!measured.length&&!recorded.length) return [];
-      return [Math.max(total(recorded,'kills'),measured.filter(member=>member.endHp<=0).length)];
-    });
     const metrics=[
       ['Hexes seen',entry.offered??0],['Hexes picked',entry.picked??0],
       ['Runs seen',entry.runsSeen??0],['Runs visited',entry.runs??0],
       ['Runs picking 1 hex',entry.picked1??0],['Runs picking 2 hexes',entry.picked2??0],
       ['Runs picking 3 hexes',entry.picked3??0],
-      ['Run win rate after visiting',rate(entry.wins??0,entry.decided??0)],
-      ['Combats played',entry.fights.length],['Combat win rate',rate(won.length,fights.length)],
-      ['Hero exhaustions',exhaustions.length?exhaustions.reduce((sum,count)=>sum+count,0):null],
-      ['Avg exhaustions per combat',mean(exhaustions),2],
-      ['Avg damage taken per combat',mean(taken),2],
-      ['Avg rounds to win',mean(won.map(fight=>fight.rounds).filter(rounds=>rounds>0)),2],
+      ['Run win rate after visiting',threat.runWinRate],
+      ['Combats played',entry.fights.length],['Combat win rate',threat.combatWinRate],
+      ['Hero exhaustions',threat.exhaustions],
+      ['Avg exhaustions per combat',threat.avgExhaustions,2],
+      ['Avg damage taken per combat',threat.damage,2],
+      ['Avg rounds to win',mean(threat.won.map(fight=>fight.rounds).filter(rounds=>rounds>0)),2],
       ['Avg curses per combat',mean(curses),2]
     ];
     const art=options.artImage?.({name:region.name,image:`/art/${id}.jpg`},'stats-region-art',true)??'';
@@ -1628,13 +1688,11 @@ function regionSummaries(data,options) {
       </div>
       ${group('Combats',combats.length?`<div class="recap-fight-list">${combats.map(entry=>combatStatsRow(entry,options)).join('')}</div>`:'')}
       ${group('Locations',table('locations',places,options))}
-      ${group('Pairings',[
-        pairs.length?`<div class="recap-fight-list">${pairs.map(entry=>statsCombatRow(entry,tables.paths,options)).join('')}</div>`:'',
-        pickedAgainst.size?`<div><h5>Picked Against</h5>${pathAlternativeStats(pickedAgainst,options)}</div>`:''
-      ].join(''))}
+      ${group('Pairings',regionPairings(id,pairs,pickedAgainst,options))}
       ${group('Enemies',table('enemies',enemies,options))}
     </div>`;
   }).join('');
+  return tabs+regionOverview(columns,data.regionMatchups,options,selected!=='overview')+panels;
 }
 
 function recapMapPath({fights,mapReveals=[]},options) {
@@ -2200,7 +2258,7 @@ function runHistoryList(runs,{button,escape,artImage,runDeviceMark},filter) {
   }).join('')||'<p class="stats-empty">No matching runs. Finish an adventure or change the filters.</p>';
 }
 
-function statsCombatSupport(fights,options) {
+function detailedActionStats(fights,options) {
   const members=fights.flatMap(fight=>fight.party);
   const values=(label,key)=>[label,members.some(member=>Number.isFinite(member[key]))?total(members,key):null];
   const sums=key=>{
@@ -2233,17 +2291,20 @@ function statsCombatSupport(fights,options) {
     }
     totals.set(name,action);
   }
-  const breakdown=totals.size?`<details class="stats-detail-group"><summary>Recorded Action Totals</summary>
+  const breakdown=totals.size?`<div><h3>Recorded Action Totals</h3>
     <div class="stats-table-wrap"><table class="stats-table">
       <thead><tr><th scope="col">Action</th><th scope="col">Times recorded</th><th scope="col">Total value</th></tr></thead>
       <tbody>${[...totals].sort(([a],[b])=>a.localeCompare(b)).map(([name,row])=>`<tr><th scope="row">${options.escape(name)}</th>
         ${['count','value'].map(key=>`<td>${number(row[key])}</td>`).join('')}</tr>`).join('')}</tbody>
-    </table></div></details>`:'';
+    </table></div></div>`:'';
   const metrics=(label,rows)=>rows.length?`<div><h3>${label}</h3>${recapMetrics(rows)}</div>`:'';
-  return recapMetrics([
+  if (!members.length&&!totals.size) return '';
+  return `<details class="stats-detail-group stats-action-details"${options.actionDetailsOpen?' open':''}>
+    <summary>More Detailed Actions</summary><div class="stats-action-detail-body">${recapMetrics([
     values('Healing given','healingGiven'),values('Healing received','healed'),values('Unused healing','overhealing')
   ])+metrics('Blind and Stealth Checks',checks)+metrics('Damage Prevented by Token',mitigation)+metrics('Effects Blocked by Ward',ward)+
-    metrics('Combat Activity',[...usedActions].sort(([a],[b])=>a.localeCompare(b)).map(([name,count])=>[options.escape(name),count]))+breakdown;
+    metrics('Combat Activity',[...usedActions].sort(([a],[b])=>a.localeCompare(b)).map(([name,count])=>[options.escape(name),count]))+breakdown}
+    </div></details>`;
 }
 
 function combatAspectTabs(selection,total,average) {
@@ -2348,12 +2409,11 @@ function statsOverviewSections(runs,options) {
     ['Card Types',recapCardTypes(combinedRewards,fights,options),'card-types'],
     ['Energy',runEnergyUsage(fights,cardOptions),'energy'],
     ['Tokens',tokenStats(fights,options),'tokens'],
-    ['Actions',actionTotals(fights,options),'actions'],
-    ['Support and Combat Checks',statsCombatSupport(fights,options),'support'],
-    ['Virtues',breakdown('virtues'),'virtues'],
-    ['Virtues by Phase',virtuePhaseStats(runs,options),'virtue-phases'],
+    ['Actions',actionTotals(fights,options)+detailedActionStats(fights,options),'actions'],
+    ['Virtues',breakdown('virtues')+`<div class="stats-virtue-phase-group"><h3>Virtues by Phase</h3>
+      ${virtuePhaseStats(runs,options)}</div>`,'virtues'],
     ['Regions',regionSummaries(data,options),'regions'],
-    ['Campfire Timing',breakdown('campfires'),'campfire'],
+    ['Campfire',breakdown('campfires'),'campfire'],
     ['Game Time',phaseTimingTable(runs,true),'time']
   ];
 }

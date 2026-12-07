@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v521', tags:['stats'], notes:[
+    'The Regions Overview compares pick rates, win rates, damage, exhaustions, and head-to-head region picks.',
+    'Region Pairings are grouped by act. Virtues by Phase moved under Virtues, and Campfire is ordered by act.',
+    'Support, combat checks, and recorded action totals are now under More Detailed Actions.'
+  ]},
   {version:'Beta v520', tags:['stats'], notes:[
     'Regions in Stats compare map picks, stays, win rates, and combat threat, with tabs for each region’s combats, locations, pairings, and enemies.'
   ]},

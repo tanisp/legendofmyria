@@ -2570,6 +2570,29 @@ html.no-motion .shared-cursor { transition:none; }
 .stats-region-tabs > .btn { flex:1; justify-content:center; white-space:nowrap; }
 .stats-region-tabs > .btn[aria-selected="true"] { color:var(--accent-light); border-color:var(--accent); background:var(--surface-dark); }
 .stats-region-group { display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; min-width:0; }
+.stats-region-overview:not([hidden]),.stats-virtue-phase-group,.stats-action-detail-body,.stats-pairing-act {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:.65rem; min-width:0;
+}
+.stats-region-overview h3,.stats-virtue-phase-group h3,.stats-action-detail-body h3 { margin:0; }
+.stats-virtue-phase-group,.stats-action-details { margin-top:.75rem; }
+.stats-region-table-wrap { border:1px solid var(--line); border-radius:6px; background:var(--surface-dark); }
+.stats-region-overview-table,.stats-region-matchups { min-width:46rem; }
+.stats-region-table-wrap .stats-table th:first-child {
+  position:sticky; inset-inline-start:0; z-index:1; background:var(--surface-dark);
+}
+.stats-region-table-wrap .stats-table :is(th:not(:first-child),td) {
+  text-align:center; inline-size:15%;
+}
+.stats-region-overview-art {
+  display:block; width:100%; max-width:9rem; aspect-ratio:16 / 9; object-fit:cover;
+  margin:0 auto .3rem; border-radius:4px;
+}
+.stats-pairing-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; }
+.stats-pairing-act h5,.stats-pairing-act h6 { margin:.2rem 0 0; font-size:1rem; }
+.stats-pairing-grid .stats-combat-row:has(.recap-hex) { grid-template-columns:minmax(0,1fr); gap:.5rem; }
+.stats-pairing-grid .recap-hex.btn { justify-self:center; width:min(100%,9rem); }
+@media (max-width:1000px) { .stats-pairing-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:620px) { .stats-pairing-grid { grid-template-columns:minmax(0,1fr); } }
 .stats-region-group > h4 { margin:.25rem 0 0; }
 .stats-region-summary {
   display:grid; grid-template-columns:minmax(11rem,24%) minmax(0,1fr); align-items:start;
