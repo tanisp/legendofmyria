@@ -1419,7 +1419,7 @@ body:has(.combat-viewport) { overflow:hidden; }
 .combat-board-cell .enemy-uses-tray .enemy-face { position:absolute; inset:0; height:100%; }
 .enemy-uses-tray .enemy-tray-art { display:block; width:100%; height:100%; object-fit:fill; }
 .enemy-uses-tray .enemy-card-art, .enemy-uses-tray .enemy-card-hp { display:none; }
-.enemy-uses-tray.tray-has-intentions .enemy-face { background:linear-gradient(#161116 72%,#28191d 100%); }
+.enemy-uses-tray.tray-has-intentions .enemy-face, #card-preview.enemy-preview.tray-has-intentions { background:linear-gradient(#161116 72%,#28191d 100%); }
 .tray-has-intentions .enemy-tray-art { clip-path:inset(0 0 26% 0); }
 .enemy-uses-tray .tray-hp {
   display:block; position:absolute; z-index:1; left:50%; top:6.1%; translate:-50% -50%;

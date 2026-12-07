@@ -1,17 +1,17 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v482';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v505';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v507';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v506';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v507';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
 import { playback, readReplayExport, recordDecision, startReplay } from './run-replay.js?v=v450';
 import { replayView } from './replay-view.js?v=v449';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v491';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
 import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v506';
 import { debugPile } from './debug-rules.js?v=v500';
@@ -126,13 +126,22 @@ const spectating = () => inRoom()&&spectatedHero!==null;
 
 const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'openSettingsKey',log:'logKey',deck:'decksKey'};
 const defaultKeys = {
-  maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',pingKey:'Tab',handFocusKey:'H',
+  maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'Y',zoomKey:'X',pingKey:'Tab',handFocusKey:'H',
   mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',
-  playCardKey:'C',activateEnergyKey:'E',focusPlayKey:'F'
+  playCardKey:'C',activateCardKey:'A',activateEnergyKey:'B',focusPlayKey:'F'
 };
-const validKeybind = (name,key) => typeof key==='string'&&(/^(?:[B-Z0-9]|Enter)$/.test(key)||
-  name==='pingKey'&&key==='Tab'||name==='openSettingsKey'&&key==='Escape');
-const freeKeybind = (name,used) => [defaultKeys[name],...'BCEGJKNOQRSTUVWY1234567890'].find(key=>!used.has(key));
+const alternateKeys = {proceedKeyAlt:'E'};
+const keybindNames = Object.keys(defaultKeys);
+const keybindSlots = [...keybindNames,...keybindNames.map(name=>name+'Alt')];
+const keybindAction = slot => slot.replace(/Alt$/,'');
+const defaultKey = slot => defaultKeys[slot]??alternateKeys[slot]??'';
+const keybindsFor = name => [settings[name],settings[name+'Alt']].filter(Boolean);
+const keyShortcut = name => name?keybindsFor(name).join(' '):undefined;
+const keyHint = name => keybindsFor(name).join(' / ');
+const matchesKey = (name,key) => Boolean(name&&keybindsFor(name).some(binding=>binding.toLowerCase()===key));
+const validKeybind = (slot,key) => typeof key==='string'&&(/^(?:[A-Z0-9]|Enter)$/.test(key)||
+  keybindAction(slot)==='pingKey'&&key==='Tab'||keybindAction(slot)==='openSettingsKey'&&key==='Escape');
+const freeKeybind = (slot,used) => [defaultKey(slot),...'BCEGJKNOQRSTUVWY1234567890ADFHILMPXZ'].find(key=>key&&!used.has(key));
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,
   mobileRewardsZoom,desktopRewardsZoom,mobileBattlefieldZoom:oldBattlefieldZoom,
@@ -152,15 +161,24 @@ if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin
 // F was the default for playing the focused card before the combat view toggle was added.
 if (!validKeybind('focusPlayKey',settings.focusPlayKey)&&settings.playCardKey==='F') delete settings.playCardKey;
 if (!validKeybind('maxHandKey',settings.maxHandKey)) settings.maxHandKey=defaultKeys.maxHandKey;
-const boundKeys=new Set();
-for (const name of Object.keys(defaultKeys)) {
-  if (validKeybind(name,settings[name])&&!boundKeys.has(settings[name])) boundKeys.add(settings[name]);
-  else delete settings[name];
+// Release the former defaults for Zoom and the alternate Proceed key on existing installs.
+if (!Object.hasOwn(savedSettings,'zoomKey')) {
+  if (settings.cycleHeroKey==='X') delete settings.cycleHeroKey;
+  if (settings.activateEnergyKey==='E') delete settings.activateEnergyKey;
 }
-for (const name of Object.keys(defaultKeys)) {
-  if (settings[name]) continue;
-  settings[name]=freeKeybind(name,boundKeys);
-  boundKeys.add(settings[name]);
+const boundKeys=new Set();
+for (const slot of keybindSlots) {
+  const key=settings[slot];
+  if (validKeybind(slot,key)&&!boundKeys.has(key)) boundKeys.add(key);
+  else if (key!=='') delete settings[slot];
+}
+for (const slot of keybindSlots) {
+  if (settings[slot]) continue;
+  const alternate=slot.endsWith('Alt');
+  const key=alternate?defaultKey(slot):freeKeybind(slot,boundKeys);
+  if (alternate&&(settings[slot]===''||!key||boundKeys.has(key))) continue;
+  settings[slot]=key;
+  boundKeys.add(key);
 }
 const focusPlayActive=()=>settings.focusPlay&&!settings.maxHandSize;
 const hideSpentActive=()=>settings.hideSpent&&!settings.maxHandSize;
@@ -287,7 +305,7 @@ function escape(text) {
 }
 const heroPortrait = id => `<img src="${gamePath(`/assets/hero/${id}`)}" alt="">`;
 const button = (text, action, options = {}) => {
-  const { value, css = '', disabled = false, pressed, expanded, controls, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, rewardCard, motionSlot, keyshortcuts=proceed?settings.proceedKey:settings[menuKeybinds[action]] } = options;
+  const { value, css = '', disabled = false, pressed, expanded, controls, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, rewardCard, motionSlot, keyshortcuts=keyShortcut(proceed?'proceedKey':menuKeybinds[action]) } = options;
   return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
     ${expanded===undefined?'':`aria-expanded="${expanded}"`} ${controls?`aria-controls="${escape(controls)}"`:''}
     ${rewardCard?`data-reward-card="${escape(rewardCard)}"`:''} ${motionSlot?`data-motion-slot="${escape(motionSlot)}"`:''}
@@ -1208,7 +1226,7 @@ function runDeviceMark(device) {
   return `<span class="stats-device" role="img" aria-label="${name}" title="${name}">${isRunDevice(device)?toolbarIcon(device):'?'}</span>`;
 }
 const toolbarButton = (icon,action,label,options={}) => button(toolbarIcon(icon),action,{
-  ...options,css:'quiet toolbar-button',label,tooltip:menuKeybinds[action]?`${label} (${settings[menuKeybinds[action]]})`:label
+  ...options,css:'quiet toolbar-button',label,tooltip:menuKeybinds[action]?`${label} (${keyHint(menuKeybinds[action])})`:label
 });
 
 function sharedDeckCards(deck,zone='draw') {
@@ -1375,7 +1393,7 @@ function top() {
         ${screen==='run'?toolbarButton('log','log','Adventure Log',{pressed:panel==='log'||showingLogDock()}):''}
         ${toolbarButton('settings','settings','Settings')}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{
-          keyshortcuts:state.phase==='rewards'&&!state.reward.locked&&settings.undoKey==='Z'?undefined:settings.undoKey,
+          keyshortcuts:keyShortcut('undoKey'),
           disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length
         }):''}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
@@ -1639,7 +1657,7 @@ function resourceFace(item,identity,{spent,activating,activation,bottomAction,co
     ${button(artImage(item,glow)+(choice?.mark?handChoiceMark(choice.mark,'hand-choice-mark'):''),choice?'effect':'card-face',{
       value:choice?.index??item.image,css:'art-button resource-inspect'+(choice?' resource-choice':'')+(choice?.action==='Lose'?' energy-loss-choice':''),
       label:choice?choice.action+' '+item.name:item.name+(triggerReady?' · Effect pending':bottomAction?.action==='downgrade'?' · Can downgrade':spent?' · Spent':condition?' · Condition met':''),
-      keyshortcuts:activation?'A':undefined
+      keyshortcuts:activation?keyShortcut('activateCardKey'):undefined
     })}
     ${activation||bottomAction?button('Activate','activate-resource',{
       css:'resource-action activation-zone',label:'Activate '+item.name,disabled:!activation
@@ -2140,7 +2158,7 @@ function rewardScreen() {
     <div class="reward-draft-layout">${rewardsBoard(draft)}</div>
     <div class="phase-footer">
       <div class="reward-progress">${button(`${toolbarIcon('zoom')}<small aria-hidden="true">${zoom}×</small>`,'rewards-zoom',{
-        css:'rewards-zoom',controls:'rewards-tabletop',keyshortcuts:'Z',
+        css:'rewards-zoom',controls:'rewards-tabletop',keyshortcuts:keyShortcut('zoomKey'),
         label:`Rewards board zoom, ${zoom} times. Activate to cycle.`
       })}${partyBonus}<span class="sub">${draft.picks.flat().filter(index=>index!==null).length} / ${draft.picks.flat().length} pairs selected</span></div>
       ${advanceButton}
@@ -2278,7 +2296,7 @@ function mapTable(preview = false) {
           <img src="${gamePath('/assets/campfire')}" alt=""><span class="campfire-label" aria-hidden="true">Campfire</span></button>
       </div></div>
       ${mobile?button(`${toolbarIcon('zoom')}<small aria-hidden="true">${mobileMapZoom}×</small>`,'map-zoom',{
-        css:'map-zoom',label:`Map zoom, ${mobileMapZoom} times. Activate to cycle.`,controls:mapId
+        css:'map-zoom',label:`Map zoom, ${mobileMapZoom} times. Activate to cycle.`,controls:mapId,keyshortcuts:keyShortcut('zoomKey')
       }):''}
     </div>`;
 }
@@ -3226,8 +3244,8 @@ function battlefield() {
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
           <div class="hand-status"><h2>${button(escape(heroes[state.party[handIndex].id].name+'’s Hand'),'max-hand',{
-            css:`quiet hand-view-toggle${hideSpent?' is-hiding-spent':''}`,pressed:maxHand,keyshortcuts:settings.maxHandKey,
-            nativeTitle:`${maxHand?'Exit':'Enable'} Max Card View (${settings.maxHandKey})`,
+            css:`quiet hand-view-toggle${hideSpent?' is-hiding-spent':''}`,pressed:maxHand,keyshortcuts:keyShortcut('maxHandKey'),
+            nativeTitle:`${maxHand?'Exit':'Enable'} Max Card View (${keyHint('maxHandKey')})`,
             describedBy:maxHand||focusPlay||hideSpent?'hand-view-status':undefined
           })}</h2>${maxHand||focusPlay||hideSpent?`<span id="hand-view-status" hidden>${[
             maxHand?'Max Card View is on.':'',focusPlay?'Focus Play is on.':'',hideSpent?'Hide Spent is on.':''
@@ -3242,8 +3260,8 @@ function battlefield() {
             }).join('')}</span>
             ${readOnly?`<span class="energy-count" data-motion-slot="energy-meter:${handIndex}" role="img" aria-label="${energyLabel}">${energyMeter}</span>`:button(energyMeter,'activate-energy',{
               css:'energy-count',motionSlot:`energy-meter:${handIndex}`,label:`Activate ready Energy without activation effects. ${energyLabel}`,
-              nativeTitle:`${energyLabel}. Activate all ready Energy without activation effects (${settings.activateEnergyKey}).`,
-              keyshortcuts:settings.activateEnergyKey,disabled:batchDisabled
+              nativeTitle:`${energyLabel}. Activate all ready Energy without activation effects (${keyHint('activateEnergyKey')}).`,
+              keyshortcuts:keyShortcut('activateEnergyKey'),disabled:batchDisabled
             })}
           </div>
             ${[...Object.entries(combatPiles),['played',{label:'In-Play'}]].map(([id,pile])=>{
@@ -3266,7 +3284,7 @@ function battlefield() {
             `${online.room.queuedActions} queued`:`${heroes[state.party[battle.waitingFor].id].name} is choosing`}</span>`:''}</div>
           <div class="hand-turn-actions">
           ${button(`${toolbarIcon('zoom')}<small aria-hidden="true">${zoom}×</small>`,'battlefield-zoom',{
-            css:'battlefield-zoom',label:`Battlefield zoom, ${zoom} times. Activate to cycle.`,controls:'combat-tabletop'
+            css:'battlefield-zoom',label:`Battlefield zoom, ${zoom} times. Activate to cycle.`,controls:'combat-tabletop',keyshortcuts:keyShortcut('zoomKey')
           })}
           ${!readOnly?proceedButton(mobileRewards.matches?'End Turn':'End Hero Turn','end',
             {type:'end'},actionsBlocked||battle.prompt?.context==='ready'||Boolean(online.room?.readyQueued)):''}
@@ -3307,7 +3325,7 @@ function battlefield() {
           const warning=Boolean(why&&why!=='Curse');
           const playableGlow=!curseWarning&&!readyToEnd&&!why&&!costGlow&&!glow?'card-glow-playable':'';
           const faceCss=`${costFace.faceCss} ${playableGlow}`;
-          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${cardLabel}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:settings.playCardKey,discountedCost,faceCss})}
+          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${cardLabel}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:keyShortcut('playCardKey'),discountedCost,faceCss})}
             ${curseNotice||(why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:'')}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div></div>
         ${settings.energyBeforeInPlay?energyStrip+playStrip:playStrip+energyStrip}
@@ -3940,6 +3958,7 @@ function dialog(openPatchUpdates) {
       ['proceedKey','Proceed','Confirms the current step or ends your turn.'],
       ['pingKey','Ping','Marks the card or board piece you point at for the party.'],
       ...(canDevelop()?[['undoKey','Undo','Reverts the last action.']]:[]),
+      ['zoomKey','Zoom','Cycles through the available zoom levels on the current board.'],
       ['cycleHeroKey','Cycle Heroes','Switches to the next hero’s view.'],
       ['handFocusKey','Hide Spent','Makes room for upright cards when the play area is crowded.'],
       ['mapKey','Open Map','Opens or closes the minimap.'],
@@ -3948,6 +3967,7 @@ function dialog(openPatchUpdates) {
       ['logKey','Adventure Log','Opens or closes the log of recent actions.'],
       ['decksKey','Decks','Opens or closes the party’s decks.'],
       ['playCardKey','Play Focused Card','Plays the focused card in your hand.'],
+      ['activateCardKey','Activate Focused Card','Activates a focused, ready Energy or In-Play card.'],
       ['activateEnergyKey','Activate All Energy','Activates ready Energy with no activation effect.'],
       ['focusPlayKey','Focus Play','Gives your hand and ready In-Play effects priority when space is tight.'],
       ['maxHandKey','Max Card View','Shows full-size cards in one horizontally scrollable row.']
@@ -3976,11 +3996,13 @@ function dialog(openPatchUpdates) {
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
         ${keybinds.map(([name,label,description])=>`<div class="setting">${settingCopy(name,label,description)}
-          <div class="keybind-actions">${button(rebindingKey===name?'Press a key…':`<kbd>${escape(settings[name])}</kbd>`,
-            'rebind-key',{value:name,label:`Change ${label} keybind`,describedBy:descriptionId(name)})}
-            ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybind`,disabled:settings[name]===defaultKeys[name]&&rebindingKey!==name})}</div>
+          <div class="keybind-actions">${[name,name+'Alt'].map((slot,index)=>button(
+            rebindingKey===slot?'Press a key…':settings[slot]?`<kbd>${escape(settings[slot])}</kbd>`:'Add',
+            'rebind-key',{value:slot,label:`Change ${label} ${index?'alternate':'primary'} keybind`,describedBy:descriptionId(name)})).join('')}
+            ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybinds`,
+              disabled:[name,name+'Alt'].every(slot=>(settings[slot]??'')===defaultKey(slot)&&rebindingKey!==slot)})}</div>
         </div>`).join('')}
-        ${rebindingKey?`<p class="sub" role="status">Press ${rebindingKey==='pingKey'?'Tab, ':''}Enter, a letter, or a number. Esc cancels. A activates a ready card.</p>`:''}
+        ${rebindingKey?`<p class="sub" role="status">Press a key to assign it. ${rebindingKey.endsWith('Alt')?'Delete clears the alternate key. ':''}Esc cancels.</p>`:''}
       </section>${screen==='run'&&state.seed!==undefined?`<p>${state.sandbox?'Sandbox seed':'Adventure seed'} · <strong>${escape(state.seed)}</strong></p>`:''}${versionButton()}
       ${screen==='run'&&!terminalRun(state)?`<footer class="settings-run-actions">${button('Abandon Run','abandon-run',{css:'quiet',disabled:!canLead(),describedBy:'abandon-run-description'})}
         <p class="sub" id="abandon-run-description">Ends the current adventure.</p>
@@ -5108,17 +5130,24 @@ function persistSettings() {
   try { localStorage.setItem(settingsKey,JSON.stringify(settings)); } catch { saveIssue = true; }
 }
 
-function updateKeybind(name,key) {
-  if (key) {
-    const other=Object.keys(defaultKeys).find(binding=>binding!==name&&settings[binding]===key);
-    if (other) settings[other]=validKeybind(other,settings[name])?settings[name]:
-      freeKeybind(other,new Set(Object.keys(defaultKeys).filter(binding=>binding!==name).map(binding=>settings[binding])));
-    settings[name] = key;
+function assignKeybind(slot,key) {
+  const other=key&&keybindSlots.find(binding=>binding!==slot&&settings[binding]===key);
+  if (other) {
+    const previous=settings[slot];
+    settings[other]=validKeybind(other,previous)?previous:other.endsWith('Alt')?'':
+      freeKeybind(other,new Set([key,...keybindSlots.filter(binding=>binding!==slot).map(binding=>settings[binding])]));
+  }
+  settings[slot]=key;
+}
+
+function finishKeybind(slot,key) {
+  if (key!==undefined) {
+    assignKeybind(slot,key);
     persistSettings();
   }
-  rebindingKey = null;
+  rebindingKey=null;
   render();
-  root.querySelector(`[data-act="rebind-key"][data-val="${name}"]`)?.focus();
+  root.querySelector(`[data-act="rebind-key"][data-val="${slot}"]`)?.focus();
 }
 
 function selectActiveHero(index) {
@@ -7756,7 +7785,10 @@ root.addEventListener('click', event => {
       root.querySelector(`[data-act="rebind-key"][data-val="${val}"]`)?.focus();
       return;
     }
-    if (act==='reset-key') return updateKeybind(val,defaultKeys[val]);
+    if (act==='reset-key') {
+      assignKeybind(val,defaultKey(val));
+      return finishKeybind(val+'Alt',defaultKey(val+'Alt'));
+    }
     if (act === 'resume') {
       screen='run'; activeHero=0; selectedTask=null; selectedCard=null;
       replaceAdventurePending=false;
@@ -8269,8 +8301,7 @@ document.addEventListener('keydown',event=>{
       if (!event.repeat) browseSpotlight(event.key==='ArrowLeft'?-1:1);
       return;
     }
-    const menuKey=settings[menuKeybinds[panel]];
-    const closesMenu=menuKey?.toLowerCase()===event.key.toLowerCase()&&
+    const closesMenu=matchesKey(menuKeybinds[panel],event.key.toLowerCase())&&
       !event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey;
     if (event.key==='Escape'||closesMenu) {
       event.preventDefault();
@@ -8355,13 +8386,13 @@ document.addEventListener('keydown',event=>{
     return;
   }
   if (panel==='settings' && rebindingKey) {
-    if (key==='tab'&&(rebindingKey!=='pingKey'||event.shiftKey)) return;
+    if (key==='tab'&&(keybindAction(rebindingKey)!=='pingKey'||event.shiftKey)) return;
     event.preventDefault();
-    if (key==='escape') updateKeybind(rebindingKey);
-    else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-      if (key==='tab') updateKeybind(rebindingKey,'Tab');
-      else if (key==='enter') updateKeybind(rebindingKey,defaultKeys.proceedKey);
-      else if (validKeybind(rebindingKey,key.toUpperCase())) updateKeybind(rebindingKey,key.toUpperCase());
+    if (key==='escape') finishKeybind(rebindingKey);
+    else if (!event.ctrlKey&&!event.metaKey&&!event.altKey) {
+      const binding={tab:'Tab',enter:'Enter'}[key]??key.toUpperCase();
+      if (validKeybind(rebindingKey,binding)) finishKeybind(rebindingKey,binding);
+      else if (rebindingKey.endsWith('Alt')&&['backspace','delete'].includes(key)) finishKeybind(rebindingKey,'');
     }
     return;
   }
@@ -8377,8 +8408,9 @@ document.addEventListener('keydown',event=>{
   }
   if (activeDrag || event.target.closest('input, textarea, select, [contenteditable]') ||
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-  if (key==='z'&&!panel&&!keyboardReward&&!pingMode&&!root.inert) {
-    const zoom=root.querySelector('main.rewards:not(.reward-draft-outgoing) [data-act="rewards-zoom"]:not(:disabled)');
+  if (matchesKey('zoomKey',key)&&(!panel||panel==='map-view')&&!keyboardReward&&!pingMode&&!root.inert) {
+    const surface=panel?root.querySelector('#panel'):root.querySelector('main:not(.reward-draft-outgoing)');
+    const zoom=surface?.querySelector(':is([data-act="rewards-zoom"],[data-act="battlefield-zoom"],[data-act="map-zoom"]):not(:disabled)');
     if (zoom) {
       event.preventDefault();
       if (!event.repeat) zoom.click();
@@ -8397,7 +8429,7 @@ document.addEventListener('keydown',event=>{
     root.querySelector(`.hero-tile[data-val="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
     return;
   }
-  const menuAction=Object.keys(menuKeybinds).find(action=>settings[menuKeybinds[action]].toLowerCase()===key);
+  const menuAction=Object.keys(menuKeybinds).find(action=>matchesKey(menuKeybinds[action],key));
   if (panel&&menuAction===panel) {
     event.preventDefault();
     if (!event.repeat) closePanel();
@@ -8426,23 +8458,23 @@ document.addEventListener('keydown',event=>{
       return;
     }
   }
-  if (!panel&&screen==='run'&&key===settings.cycleHeroKey.toLowerCase()&&state.party.length>1&&
+  if (!panel&&screen==='run'&&matchesKey('cycleHeroKey',key)&&state.party.length>1&&
       (inRoom()||!state.combat?.prompt)) {
     event.preventDefault();
     if (!event.repeat) cycleHeroView((displayedHero()+1)%state.party.length);
     return;
   }
-  if (!panel&&screen==='run'&&state.phase==='combat'&&key===settings.maxHandKey.toLowerCase()) {
+  if (!panel&&screen==='run'&&state.phase==='combat'&&matchesKey('maxHandKey',key)) {
     event.preventDefault();
     if (!event.repeat) toggleMaxHand();
     return;
   }
-  if (!panel&&screen==='run'&&state.phase==='combat'&&key===settings.handFocusKey.toLowerCase()) {
+  if (!panel&&screen==='run'&&state.phase==='combat'&&matchesKey('handFocusKey',key)) {
     event.preventDefault();
     if (!event.repeat) toggleHideSpent();
     return;
   }
-  if (!panel&&screen==='run'&&state.phase==='combat'&&key===settings.focusPlayKey.toLowerCase()) {
+  if (!panel&&screen==='run'&&state.phase==='combat'&&matchesKey('focusPlayKey',key)) {
     event.preventDefault();
     if (!event.repeat&&!settings.maxHandSize) {
       settings.focusPlay=!settings.focusPlay;
@@ -8459,7 +8491,7 @@ document.addEventListener('keydown',event=>{
     }
     return;
   }
-  if (!panel&&key===settings.pingKey.toLowerCase()&&screen==='run'&&
+  if (!panel&&matchesKey('pingKey',key)&&screen==='run'&&
       (state.phase==='combat'||state.phase==='rewards'&&!state.reward.locked)) {
     event.preventDefault();
     if (!event.repeat) {
@@ -8502,7 +8534,7 @@ document.addEventListener('keydown',event=>{
       return;
     }
   }
-  if (key===settings.proceedKey.toLowerCase()) {
+  if (matchesKey('proceedKey',key)) {
     if (key==='enter'&&event.target.closest('.hand-view-toggle,.energy-count,[data-act="effect"]')) return;
     if (!panel&&(state?.combat?.prompt?.handCount||state?.combat?.prompt?.handLimit)) return;
     const surface=panel?root.querySelector('#panel'):root;
@@ -8522,13 +8554,13 @@ document.addEventListener('keydown',event=>{
     if (!event.repeat) showCardPreview(pair,pair.querySelector('.pair-ability').getAttribute('src'));
     return;
   }
-  if (canDevelop() && key===settings.undoKey.toLowerCase() && (inRoom()?online.room.undoAvailable:undoHistory.length)) {
+  if (canDevelop() && matchesKey('undoKey',key) && (inRoom()?online.room.undoAvailable:undoHistory.length)) {
     event.preventDefault();
     if (!event.repeat) undo();
     return;
   }
   if (!state.combat||combatCardPlayBlocked()) return;
-  if (key===settings.activateEnergyKey.toLowerCase()&&!combatActionsBlocked()) {
+  if (matchesKey('activateEnergyKey',key)&&!combatActionsBlocked()) {
     const energy=root.querySelector('[data-act="activate-energy"]:not(:disabled)');
     if (!energy) return;
     event.preventDefault();
@@ -8536,8 +8568,8 @@ document.addEventListener('keydown',event=>{
     return;
   }
   const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-activate]');
-  const playing = key===settings.playCardKey.toLowerCase() && control?.classList.contains('hand-card');
-  const activating = key==='a' && !combatActionsBlocked() && control?.hasAttribute('data-drag-activate');
+  const playing = matchesKey('playCardKey',key) && control?.classList.contains('hand-card');
+  const activating = matchesKey('activateCardKey',key) && !combatActionsBlocked() && control?.hasAttribute('data-drag-activate');
   if (!playing && !activating) return;
   event.preventDefault();
   if (event.repeat) return;

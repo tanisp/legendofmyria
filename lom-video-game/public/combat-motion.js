@@ -1166,9 +1166,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {duration:half,delay:delay+half,fill:'backwards',easing:'ease-out'});
     }
     const original=destination?.element?.querySelector('img');
+    // The ending board keeps its original layout, so hold the rotated card over it.
+    const keepTurned=combatEnding&&turn&&destination?.element===source.element;
     const endOpacity=original&&kind==='in-play'?Number(getComputedStyle(original).opacity):1;
     original?.classList.add('motion-resource-covered');
-    const strip=kind==='in-play'&&destination?.element?.closest('.resource-cards');
+    const strip=!keepTurned&&kind==='in-play'&&destination?.element?.closest('.resource-cards');
     let flight=lifted;
     if (strip) {
       const clip=strip.getBoundingClientRect();
@@ -1188,9 +1190,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       ...(turn?[{transform:pose(angle),opacity:1,offset:offset(turnAt+flip),easing:'ease-in-out'}]:[]),
       ...(turn&&turnEnd<slideAt?[{transform:pose(finalAngle),opacity:1,offset:offset(turnEnd)}]:[]),
       {transform:pose(finalAngle),opacity:1,offset:offset(slideAt),easing:'ease-in-out'},
-      {transform:endPose,opacity:endOpacity}],{duration,delay:shownAt,fill:'forwards'},()=>{
-        flight.remove();
-        original?.classList.remove('motion-resource-covered');
+      {transform:endPose,opacity:endOpacity}],{duration,delay:shownAt,fill:keepTurned?'both':'forwards'},()=>{
+        if (!keepTurned) {
+          flight.remove();
+          original?.classList.remove('motion-resource-covered');
+        }
       });
     const held=heldStrips?.querySelector(`[data-held-slot="${CSS.escape(from)}"]`);
     if (held) animateBoard(held,[{opacity:0},{opacity:0}],{duration:1,delay:shownAt},()=>held.remove());
@@ -1898,7 +1902,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (!start?.resourceCard||start.resourceCard.angle===90) continue;
       delay=Math.max(delay,endsAt);
       if (stackingAbilities.has(from)) activationTurns.set(from,delay);
-      else {
+      else if (combatEnding&&start.element&&art[0].image) {
+        stackResource(from,start,start,art[0],{
+          delay,shownAt:delay,turn:resourceTurnDuration,kind:'in-play'
+        });
+      } else {
         const live=end?.element?.querySelector('.activating img');
         const held=heldStrips?.querySelector(`img[data-held-slot="${CSS.escape(from)}"]`);
         for (const image of [live,held].filter(Boolean)) {

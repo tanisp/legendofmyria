@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v507', tags:['visual','ux','bugfix'], notes:[
+    'When an activation ends combat, the card turns sideways before the finishing effect plays.',
+    'Settings supports two keybinds per action. X zooms, Z remains Undo, and Enter or E can Proceed.',
+    'Spotlighted enemies keep the background behind their Intention cards.'
+  ]},
   {version:'Beta v506', tags:['ux'], notes:[
     'Inner Strength starts at no more than the number of eligible heroes and shows how many will gain Strength as you adjust the Energy.'
   ]},
