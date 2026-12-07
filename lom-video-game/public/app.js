@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v531';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v532';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -13,7 +13,7 @@ import { parseSeed } from './seed.js';
 import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v523';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
-import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v531';
+import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v532';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
 import { readRunHistoryExport } from './history-validation.js?v=v527';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v527';
@@ -42,7 +42,7 @@ const {developerTools,offlineDownload=false}=access;
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
 const gamePath = path => /^\/(assets|art|rulebook)(\/|$)/.test(path) ? gameBase+path : path;
 const localMods=localModPresentation(gameBase);
-const modImage=path=>localMods.assetURL(gamePath(path));
+const modImage=(path,fallback=path)=>localMods.assetURL(gamePath(path),gamePath(fallback));
 const modStyles={
   victory:'art/victory-screen.webp',defeat:'art/defeat-screen.webp',zenith:'art/hexes/zenith-top.png',
   'energy-gem':'art/reference/Combat_Energy_Gem.png',recap:'art/run-recap-arc.jpg',
@@ -179,7 +179,7 @@ async function restoreStartupMods(owner,session,preference) {
   if (screen!=='menu') return;
   const defaultTitle='./art/logo.png';
   const title=modImage(defaultTitle);
-  const backdrop=localMods.menuBackgrounds()[0];
+  const backdrop=localMods.menuBackgrounds(portraitHeroBackground())[0];
   const sources=[...(title===defaultTitle?[]:[title]),...(backdrop?[backdrop]:[])];
   await Promise.allSettled(sources.map(source=>{
     const image=new Image();
@@ -472,7 +472,8 @@ function escape(text) {
   return String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
-const heroPortrait = id => `<img src="${gamePath(`/assets/hero/${id}`)}" alt="">`;
+const heroPortrait = (id,variant) => `<img src="${gamePath(`/assets/hero/${id}`)}"${variant==='wide'?
+  ` data-mod-image="${gamePath(`/assets/hero-wide/${id}`)}"`:''} alt="">`;
 const button = (text, action, options = {}) => {
   const { value, css = '', disabled = false, pressed, expanded, controls, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, rewardCard, motionSlot, keyshortcuts=keyShortcut(proceed?'proceedKey':menuKeybinds[action]) } = options;
   return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
@@ -731,8 +732,9 @@ function syncMenuBackdrop() {
   }
   const animated=!settings.reduceAnimations&&!menuMotionPreference.matches;
   const animationFile=portraitMenuLayout.matches?'title-screen-mobile-animated.webp':'title-screen-animated.webp';
-  const modSlides=localMods.menuBackgrounds();
-  const source=modSlides.length?`mod-slides:${animated}`:animated?animationFile:'still';
+  const mobile=portraitHeroBackground();
+  const modSlides=localMods.menuBackgrounds(mobile);
+  const source=modSlides.length?`mod-slides:${mobile}:${animated}`:animated?animationFile:'still';
   if (menuBackdrop?.dataset.source===source) return;
   clearInterval(menuBackdropTimer);
   if (!menuBackdrop) {
@@ -777,7 +779,17 @@ function syncMenuBackdrop() {
   },rotateStills);
 }
 menuMotionPreference.addEventListener('change',syncMenuBackdrop);
-portraitMenuLayout.addEventListener('change',syncMenuBackdrop);
+const portraitHeroBackground=()=>portraitMenuLayout.matches||mobileRewards.matches;
+function syncHeroBackdrop() {
+  const id=root.dataset.heroTheme;
+  const base=id?`/assets/hero/${id}`:'/art/zenith.jpg';
+  const variant=id?`/assets/hero-${portraitHeroBackground()?'portrait':'wide'}/${id}`:base;
+  root.style.setProperty('--scene',`url(${modImage(variant,base)})`);
+}
+portraitMenuLayout.addEventListener('change',()=>{
+  syncHeroBackdrop();
+  syncMenuBackdrop();
+});
 
 async function playMenuOpening(ending=null) {
   if (screen!=='menu'||settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1303,14 +1315,14 @@ function setupScreen() {
     }).join('')}</div>`:''}
     ${lobby?lobbyRoster(lobby):''}
     <div class="hero-line" aria-label="Eight heroes">${Object.entries(heroes).map(([id,profile])=>
-      button(`${heroPortrait(id)}<strong>${profile.name}</strong>`,
+      button(`${heroPortrait(id,'wide')}<strong>${profile.name}</strong>`,
         'hero',{value:id,pressed:entry?.id===id,css:'hero-tile',
           disabled:confirmed||setup.some((choice,seat)=>seat!==setupSeat&&choice?.id===id),label:`Choose ${profile.name}`})
     ).join('')}</div>
     ${hero?`<div class="hero-preview">
       <div class="hero-loadout setup-frame submenu-surface" data-setup-section="${entry.id}:profile">
         <section class="hero-profile">
-          ${heroPortrait(entry.id)}
+          ${heroPortrait(entry.id,'wide')}
           <h2>${hero.name}</h2>
         </section>
         <div class="hero-settings">
@@ -4780,8 +4792,6 @@ function render(options = {}) {
   document.documentElement.classList.toggle('slow-mode', !settings.fastMode);
   setSlowMotion(!settings.fastMode);
   const heroId=screen==='run'?state.party[displayedHero()]?.id:screen==='setup'?setup[setupSeat]?.id:null;
-  const backdrop=heroId?`/assets/hero/${heroId}`:'/art/zenith.jpg';
-  root.style.setProperty('--scene', `url(${modImage(backdrop)})`);
   if (heroId) {
     root.dataset.heroTheme=heroId;
     root.style.setProperty('--hero-color',heroColors[heroId]);
@@ -4789,6 +4799,7 @@ function render(options = {}) {
     root.removeAttribute('data-hero-theme');
     root.style.removeProperty('--hero-color');
   }
+  syncHeroBackdrop();
   root.classList.toggle('title-backdrop',screen==='menu');
   syncMenuBackdrop();
   const statsRuns=screen==='stats'?historyRuns():null;
@@ -6157,6 +6168,8 @@ const desktopCards=matchMedia('(min-width:900px) and (pointer:fine)');
 const desktopResourceActions=matchMedia('(hover:hover) and (pointer:fine)');
 const mobileRewards=matchMedia('(pointer:coarse)');
 mobileRewards.addEventListener('change',()=>{
+  syncHeroBackdrop();
+  syncMenuBackdrop();
   rewardsZoom=1;
   mobileMapZoom=defaultMobileMapZoom;
   if (screen==='run'&&(state.phase==='map'||panel==='map-view'||state.phase==='rewards'&&!state.reward.locked)) render();

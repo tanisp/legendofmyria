@@ -48,3 +48,17 @@ test('an individual mod folder can map named images to exact game paths',async()
   assert.equal(await mods[0].art.get('art/logo.png').text(),'logo');
   assert.equal(await mods[0].art.get('assets/face/123').text(),'card');
 });
+
+test('missing optional hero variants leave base hero art and slideshow fallbacks available',async()=>{
+  const {mods,errors}=await readModLibrary([
+    file('mod.json',JSON.stringify({
+      name:'Hero variants',icon:'hero.png',
+      replacements:{'assets/hero/reaver':'hero.png','assets/hero-wide/reaver':'missing.png'},
+      menuBackgroundsMobile:[{image:'missing-portrait.png',fallback:'hero.png'}]
+    })),
+    file('hero.png','base art')
+  ]);
+  assert.deepEqual(errors,[]);
+  assert.equal(mods[0].art.has('assets/hero-wide/reaver'),false);
+  assert.equal(mods[0].menuBackgroundsMobile[0],mods[0].art.get('assets/hero/reaver'));
+});

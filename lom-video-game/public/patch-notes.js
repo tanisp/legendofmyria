@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v532', tags:['visual','tools','bugfix'], notes:[
+    'Hero art mods can use wide art in hero selection and desktop backgrounds, portrait art in mobile backgrounds, and the base hero image elsewhere.',
+    'Missing hero art variants fall back to the base hero image.'
+  ]},
   {version:'Beta v531', tags:['ux','tools'], notes:[
     'Enabled mods load before the initial game screen to prevent a flash of default art.',
     'The Mods button matches the account button. Browse the linked folder or reload it with the new icon.'

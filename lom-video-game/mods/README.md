@@ -38,3 +38,5 @@ You can also choose an individual mod folder if its `mod.json` is at the top. Us
 ```
 
 Add a `menuBackgrounds` array of relative image paths to rotate custom main-menu backgrounds in that order while the mod is enabled. For example, `"menuBackgrounds": ["Main Menu Background Art/Reaver_Action.png"]` displays a single background.
+
+For each hero, `assets/hero/<id>` replaces the base hero image. Use `assets/hero-wide/<id>` for desktop backgrounds and hero selection, and `assets/hero-portrait/<id>` for mobile backgrounds. Unspecified variants use the base hero image. To use a separate slideshow on mobile, add a `menuBackgroundsMobile` array alongside `menuBackgrounds`.
