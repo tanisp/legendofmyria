@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v549', tags:['feature','visual'], notes:[
+    'Enable Enhance Immersion for larger swords and combat finales, board shake on 5-damage attacks, and screen shake on 10-damage attacks and enemy flips.'
+  ]},
   {version:'Beta v548', tags:['visual'], notes:[
     'Most desktop spotlights can grow to 650 px tall, with hero mats capped at 750 px and compact components capped at 500 px.'
   ]},

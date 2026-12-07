@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v482';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v508';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v549';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v548';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v549';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v538';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -313,7 +313,7 @@ const boardZoomScales = [1,1.5,2];
 const defaultMobileMapZoom = boardZoomScales[0];
 const desktopRewardsScales = [1,1.25,1.5];
 let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:false, disableBattlefieldHover:false,
-  instantHoverSpent:slowPreviewSpent===false, fastMode:slowMode===false, reduceAnimations:motion===false,
+  instantHoverSpent:slowPreviewSpent===false, fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
   energyBeforeInPlay:inPlayBeforeEnergy===false, combatPilesRight:false, hideSpent:false, focusPlay:focusHand===true,
   maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
@@ -4344,6 +4344,7 @@ function dialog(openPatchUpdates) {
       ${checkbox('combatPilesRight','Pile buttons beside End Turn','Moves combat pile buttons beside End Turn.')}
       ${checkbox('autoActivateEnergy','Auto-Activate Energy',"Activates all Energy cards without an activation effect at start of turn, after the RED draw.")}
       ${checkbox('reduceAnimations','Reduce Animations','Uses a still title background and skips most gameplay animations and screen transitions.')}
+      ${checkbox('enhanceImmersion','Enhance Immersion','Triples the intensity of swords, big hits, and combat finales. Attacks shake the board at 5 damage and the screen at 10. Enemy flips shake both.')}
       <section class="settings-previews" aria-labelledby="preview-settings-heading">
         <h3 id="preview-settings-heading">Previews</h3>
         <label class="setting hover-setting">${settingCopy('hoverGrowth','Hover Growth','Sets how large cards grow when hovered.')}
@@ -4721,6 +4722,7 @@ function render(options = {}) {
     return;
   }
   if (screen!=='run'||settings.reduceAnimations) stopRunCombatMotion();
+  const combatIntensity=motion&&settings.enhanceImmersion?3:1;
   closePartyPreview();
   if (activeDrag) endBoardDrag();
   keyboardReward=null;
@@ -4741,14 +4743,14 @@ function render(options = {}) {
       deaths=events.filter(event=>event.mode==='death'&&event.from?.startsWith('target:enemy-'));
       playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn,undefined,undefined,stageBoardTokens,
         {flipPiece,combatEnding:true,combatWon:state.phase!=='defeat',bossEncounter:encounters[state.node.encounter].boss,
-          finisherSeat:activeHero,hoverGrowth:settings.hoverGrowth});
+          finisherSeat:activeHero,hoverGrowth:settings.hoverGrowth,intensity:combatIntensity});
     }
     const reveal=()=>{
       if (resultTransition!==transition) return;
       render({revealResult:true,focusHeading:true});
     };
     const defeat=state.phase==='defeat';
-    const transition=playCombatEnd(root,reveal,{deaths,final:terminal,defeat,onOutro:clearCombatResultOverlays});
+    const transition=playCombatEnd(root,reveal,{deaths,final:terminal,defeat,onOutro:clearCombatResultOverlays,intensity:combatIntensity});
     resultTransition=transition;
     transition.catch(()=>{}).finally(()=>{
       if (resultTransition!==transition) return;
@@ -5025,7 +5027,7 @@ function render(options = {}) {
         onPileTransfer:(pile,delta,delay,card,sourcePile)=>stagePileTransfer(pile,delta,delay,card,previousPiles?.get(pile),sourcePile),
         onIntentionArrival:refreshThreatBadges,onTrapTrigger:refreshTrapMarkers,flipPiece,
         onTransientHandDone:()=>{ if (root.querySelector('[data-transient-hand]')) render(); },
-        bossEncounter:encounters[state.node.encounter].boss,hoverGrowth:settings.hoverGrowth});
+        bossEncounter:encounters[state.node.encounter].boss,hoverGrowth:settings.hoverGrowth,intensity:combatIntensity});
     if (stagedAutoEnergy) stagedAutoEnergy.timer=setTimeout(()=>{
       if (autoEnergyPresentation!==stagedAutoEnergy) return;
       const {events}=stagedAutoEnergy;

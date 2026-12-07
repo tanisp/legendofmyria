@@ -3877,6 +3877,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   position:absolute; z-index:1; top:50%; left:50%; translate:-50% -50%; width:max-content; max-width:calc(100% - 2rem);
   padding:.2em .65em .28em; text-align:center; color:#ffe4ab;
   font:800 clamp(2.1rem,7vw,5rem)/1.08 var(--serif); text-shadow:0 .08em .19em #120806;
+  font-size:min(calc(clamp(2.1rem,7vw,5rem) * var(--combat-intensity,1)),13vw);
   background:linear-gradient(#3b2830,#20151d); border:1px solid #d6a65f; border-radius:8px;
   box-shadow:inset 0 0 0 3px #1b1119,0 6px 18px #0009;
 }

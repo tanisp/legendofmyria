@@ -168,6 +168,7 @@ const resourceTurnDuration = 170;
 const resourceSlideDuration = 235;
 const inPlaySlideDuration = 290;
 const impactMultiplier = (damage,step) => 1+Math.max(0,damage-1)*step;
+const heavyHitThreshold=10;
 function finishingPace(from,to) {
   const stretch=2/(from+to);
   return {stretch,easing:`cubic-bezier(.333333,${from*stretch/3},.666667,${1-to*stretch/3})`};
@@ -664,8 +665,10 @@ export function stopCombatMotion() {
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onBoardTokens,
-  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false}={}) {
+  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false,intensity=1}={}) {
   ensureCombatLayer();
+  const enhanced=intensity>1;
+  const screen=enhanced?board?.closest('.combat-viewport'):null;
   const now=performance.now();
   const timelineStart=document.timeline.currentTime;
   let delay=rewardDeal?minimumDelay:Math.max(minimumDelay,(timelineEndAt-now)/motionScale);
@@ -677,6 +680,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const center = [innerWidth*.5,innerHeight*.45];
   const pileHighlights=new Map();
   const boardShakes=new Map();
+  const screenShakes=new Map();
   const defeatedImpacts=new Map();
   const defeatedHealth=new Map();
   const flipEnds=new Map();
@@ -1015,8 +1019,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     motionBadge('hero:'+action.seat,icon,action.count,delay,action.name);
   }
 
-  function damageImpact(anchor,piece,{amount,duration,delay,statuses,attack,box,easing}) {
-    shake(piece,{amount,duration,delay,easing},5);
+  function damageImpact(anchor,piece,{amount,duration,delay,statuses,attack,box,easing,hitIntensity}) {
+    shake(piece,{amount,duration,delay,easing},5*hitIntensity);
     if (attack&&anchor.startsWith('target:')) {
       if (box) {
         const flash=document.createElement('span');
@@ -1051,13 +1055,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (breath) {
       const width=Math.hypot(dx,dy);
       projectile.style.width=`${width}px`;
-      projectile.style.setProperty('--breath-width',`${Math.max(34,Math.min(width*.25,104))}px`);
+      const spread=(attackValue>=heavyHitThreshold||combatEnding&&pace)?intensity:1;
+      projectile.style.setProperty('--breath-width',`${Math.max(34,Math.min(width*.25,104))*spread}px`);
       const position=`${translate(source)} translateY(-50%) rotate(${angle}deg)`;
       animateBoard(projectile,[{transform:`${position} scaleX(.015)`,opacity:0},
         {opacity:1,offset:.20},{transform:`${position} scaleX(1)`,opacity:1,offset:.66},
         {transform:`${position} scaleX(1)`,opacity:0}],{duration,delay,easing:'ease-out'},remove);
     } else {
-      projectile.style.setProperty('--sword-scale',impactMultiplier(attackValue,.05));
+      projectile.style.setProperty('--sword-scale',impactMultiplier(attackValue,.05)*intensity);
       const arc=[source[0]+dx*.52,source[1]+dy*.52-(miss?0:Math.min(44,Math.hypot(dx,dy)*.14))];
       animateBoard(projectile,[frame(source,`rotate(${angle-105}deg) scale(.66)`,0,0),
         frame(source,`rotate(${angle-35}deg)`,1,.12),
@@ -1441,13 +1446,18 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     return at+2*half;
   }
 
-  function impactBadge(text,type,amount,x,top,duration,delay,{large=true,offset=0,anchor,pace}={}) {
+  function impactBadge(text,type,amount,x,top,duration,delay,{large=true,offset=0,anchor,pace,hitIntensity=1}={}) {
     const label=document.createElement('span');
     label.className=`motion-hp${large?' motion-hp-impact':''}${type?' motion-hp-'+type:''}`;
     if (pace) label.classList.add('motion-finisher-focus');
     label.textContent=text;
-    label.style.setProperty('--hit-size',impactMultiplier(amount,type==='healed'?.05:.025));
+    const size=impactMultiplier(amount,type==='healed'?.05:.025)*hitIntensity;
+    label.style.setProperty('--hit-size',size);
     const remove=attachBattlefieldEffect(label,anchor,boardPosition(anchor)?.box,{badge:true});
+    const maxWidth=(innerWidth-16)/1.17;
+    if (hitIntensity>1&&label.offsetWidth>maxWidth) {
+      label.style.setProperty('--hit-size',size*maxWidth/label.offsetWidth);
+    }
     const height=label.offsetHeight;
     const margin=large?Math.min(innerWidth/2,Math.max(65,label.offsetWidth*.59+8)):24;
     Object.assign(label.style,{left:Math.max(margin,Math.min(x,innerWidth-margin))+'px',
@@ -2066,13 +2076,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const landed=delay+duration;
       flipEnds.set(from,landed);
       delay=landed;
-      if (bossLanding&&board) {
+      if ((bossLanding||enhanced)&&board) {
         const impact={amount:1,duration:320,delay};
-        shake(board,impact,8);
+        shake(board,impact,(bossLanding?8:3.2)*intensity);
+        if (screen) shake(screen,impact,5*intensity);
         for (const actor of board.querySelectorAll('.enemy-piece, .board-hero:has(.hero-mat)')) {
           const anchor=actor.dataset.eventAnchor;
           if (anchor!==from&&(!summons.has(anchor)||(summonEnds.get(anchor)??Infinity)<=delay)) {
-            shake(actor,{...impact,delay:delay+25,duration:impact.duration-25},5);
+            shake(actor,{...impact,delay:delay+25,duration:impact.duration-25},5*intensity);
           }
         }
         delay+=impact.duration;
@@ -2151,6 +2162,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       let hitDelay=healing||statusHit?Math.max(delay,hpEndAt.get(from)??0):arrivalFor(from)??delay;
       const rapidSequence=!pace&&!healing&&!statusHit&&!serialEnemy&&hitCounts.get(from)>1;
       const damage=change.amount??Math.max(0,change.previous-change.hp);
+      const boardThreshold=enhanced&&change.hit?5:heavyHitThreshold;
+      const hitIntensity=damage>=boardThreshold||combatEnding&&pace?intensity:1;
       const large=change.hit||damage>0||healing>0;
       const baseDuration=healing?680:rapidSequence?rapidHitDuration:large?560:360;
       const duration=baseDuration*impactMultiplier(healing||damage,.02)*(pace?.stretch??1);
@@ -2185,7 +2198,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const top=healing?box.top-3:pace||statusHit?box.top-6:rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
         const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02)*(pace?.stretch??1);
         const height=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,position.point[0],top,badgeDuration,hitDelay,
-          {large,offset:verticalOffset,anchor:rank?undefined:from,pace});
+          {large,offset:verticalOffset,anchor:rank?undefined:from,pace,hitIntensity:badge.amount>0&&!healing?hitIntensity:1});
         verticalOffset+=height*1.2+6;
       }
       const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
@@ -2197,14 +2210,17 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const piece=exhaustionActor||reactionPiece(from);
       if (healing) tokenReaction(from,'heal',hitDelay,duration);
       else if (damage>0) {
-        const impact={amount:damage,duration,delay:hitDelay,endAt,statuses,attack:change.hit,easing:pace?.easing,
+        const impact={amount:damage,duration,delay:hitDelay,endAt,statuses,attack:change.hit,easing:pace?.easing,hitIntensity,
           box:position.face?.width?position.face:box};
         if (piece&&!defeatedAnchors.has(from)) damageImpact(from,piece,impact);
         else if (start) {
           if (!defeatedImpacts.has(from)) defeatedImpacts.set(from,[]);
           defeatedImpacts.get(from).push(impact);
         }
-        if (damage>=10&&damage>(boardShakes.get(hitDelay)?.amount??0)) boardShakes.set(hitDelay,impact);
+        if (damage>=boardThreshold&&damage>(boardShakes.get(hitDelay)?.amount??0)) boardShakes.set(hitDelay,impact);
+        if (screen&&change.hit&&damage>=heavyHitThreshold&&damage>(screenShakes.get(hitDelay)?.amount??0)) {
+          screenShakes.set(hitDelay,impact);
+        }
       } else if (piece&&change.blocked) glint(piece,tokenMotionDuration,hitDelay);
       const flashKey=rank?change.impact.id:from;
       if (change.hit&&damage>0&&from.startsWith('hero:')&&!flashed.has(flashKey)) {
@@ -2549,7 +2565,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   syncBoardMovement();
   endsAt=Math.max(endsAt,...gainEnds.values());
   centerMotionBadges();
-  if (board) for (const impact of boardShakes.values()) shake(board,impact,3.2);
+  if (board) for (const impact of boardShakes.values()) shake(board,impact,3.2*intensity);
+  if (screen) for (const impact of screenShakes.values()) shake(screen,impact,5*intensity);
   finishEnemyFocus();
   paintPileHighlights();
   if (!rewardDeal) {
@@ -2932,7 +2949,7 @@ export async function waitForCombatOutro(battlefield,holdAfterDeath=false) {
   await Promise.all([motion,hold]);
 }
 
-async function revealCombatResult(root,scene,artReady) {
+async function revealCombatResult(root,scene,artReady,intensity) {
   const heading=root.querySelector('.result h1');
   if (!heading) return;
   const box=heading.getBoundingClientRect();
@@ -2946,7 +2963,7 @@ async function revealCombatResult(root,scene,artReady) {
   black.className='motion-result-black';
   scene.replaceChildren(black,title);
   root.setAttribute('data-result-intro','');
-  const centered=`translate(${(innerWidth-box.width)/2-box.left}px,${(innerHeight-box.height)/2-box.top}px) scale(1.12)`;
+  const centered=`translate(${(innerWidth-box.width)/2-box.left}px,${(innerHeight-box.height)/2-box.top}px) scale(${1+.12*intensity})`;
   const animations=[];
   const animate=(element,frames,timing)=>{
     const animation=animateMotion(element,frames,{fill:'both',...timing});
@@ -2973,7 +2990,7 @@ async function revealCombatResult(root,scene,artReady) {
   }
 }
 
-export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
+export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro,intensity=1}) {
   const scene=document.createElement('div');
   scene.className='motion-victory-sweep';
   scene.setAttribute('aria-hidden','true');
@@ -2992,6 +3009,7 @@ export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
     if (!final&&!defeat) {
       const banner=document.createElement('strong');
       banner.className='motion-combat-won';
+      banner.style.setProperty('--combat-intensity',intensity);
       banner.textContent='Combat Won!';
       scene.append(banner);
       await animateMotion(banner,[{opacity:0,scale:'.93'},{opacity:1,scale:'1',offset:.21},
@@ -3013,7 +3031,7 @@ export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
       scene.append(sweep);
       original.classList.add('motion-victory-hidden');
       const cx=window.innerWidth/2-(box.left+box.width/2);
-      const scale=Math.max(1,window.innerWidth/box.width);
+      const scale=Math.max(1,window.innerWidth/box.width)*intensity;
       animateMotion(container,[{transform:'none'},{transform:`translateX(${cx}px) scale(${scale})`}],
         {...timing,duration:timing.duration*.22});
       await animateMotion(sweep,[{translate:'0 0'},{translate:`0 ${window.innerHeight-box.top+1}px`}],timing).finished;
@@ -3025,7 +3043,7 @@ export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
       {duration:220,fill:'forwards'}).finished;
     clearCombatOutroCards();
     reveal();
-    if (final) await revealCombatResult(root,scene,artReady);
+    if (final) await revealCombatResult(root,scene,artReady,intensity);
   } finally {
     root.querySelector('.motion-victory-hidden')?.classList.remove('motion-victory-hidden');
     scene.remove();
