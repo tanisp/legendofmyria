@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v526', tags:['ux'], notes:[
+    'The browser tab title is now Legend of Myria.'
+  ]},
   {version:'Beta v525', tags:['ux'], notes:[
     'Recent Patches opens automatically when viewing Patch Notes.'
   ]},
