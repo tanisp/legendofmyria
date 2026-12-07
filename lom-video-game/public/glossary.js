@@ -99,8 +99,8 @@ export function glossaryResults(tab,query,{escape,artButton,tokenNames,zenithEnc
 export function glossaryView(tab,query,options) {
   const {button,escape}=options;
   const {count,markup}=glossaryResults(tab,query,options);
-  return `<main class="stats-screen glossary-screen">
-    ${pageControls(button)}
+  return `${pageControls(button)}
+    <main class="stats-screen glossary-screen">
     <div class="stats-heading"><h1 tabindex="-1">Glossary</h1></div>
     <div class="glossary-tabs" role="tablist" aria-label="Asset categories">${Object.entries(glossaryTabs).map(([id,label])=>
       `<button type="button" class="btn" role="tab" id="glossary-tab-${id}" aria-selected="${id===tab}"

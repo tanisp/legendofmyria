@@ -2084,6 +2084,10 @@ html.no-motion .shared-cursor { transition:none; }
 .recap-details .btn { min-height:24px; padding:.08rem .3rem; font-size:.875rem; }
 
 #app:has(> .stats-screen) {
+  --page-control-size:44px;
+  --page-control-top:max(.45rem,env(safe-area-inset-top));
+  --page-control-left:max(.45rem,env(safe-area-inset-left));
+  --page-nav-top:env(safe-area-inset-top);
   position:relative; isolation:isolate; background:#101114;
 }
 #app:has(> .stats-screen)::before {
@@ -2109,17 +2113,16 @@ html.no-motion .shared-cursor { transition:none; }
   width:var(--page-control-size); height:var(--page-control-size); padding:0;
   border-radius:50%; box-shadow:0 2px 8px #0009; font-size:1.35rem;
 }
-.btn.page-float-back { top:var(--page-control-top); left:max(.45rem,env(safe-area-inset-left)); }
+.btn.page-float-back { top:var(--page-control-top); left:var(--page-control-left); }
 .btn.page-float-up { right:calc(1.25rem + env(safe-area-inset-right)); bottom:max(.45rem,env(safe-area-inset-bottom)); }
 .stats-screen {
-  --page-control-size:44px;
-  --page-control-top:max(.45rem,env(safe-area-inset-top));
-  --page-nav-top:calc(var(--page-control-top) + var(--page-control-size) + .45rem);
+  --stats-screen-width:min(1480px,100vw);
+  --stats-screen-padding:clamp(.7rem,2vw,1.6rem);
   --stats-card-height:300px; --stats-enemy-height:300px; --stats-location-height:200px; --stats-symbol-height:200px;
   --stats-card-width:calc(var(--stats-card-height) * 5 / 7); --stats-token-size:100px;
   --stats-card-tile-width:27rem;
-  width:min(1480px,100%); margin-inline:auto; padding:clamp(.7rem,2vw,1.6rem);
-  padding-top:var(--page-nav-top);
+  width:min(1480px,100%); margin-inline:auto; padding:var(--stats-screen-padding);
+  padding-top:calc(var(--page-control-top) + var(--page-control-size) + .45rem);
   display:grid; gap:.8rem; align-content:start; font-size:1rem;
 }
 .stats-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.55rem; }
@@ -2508,6 +2511,9 @@ html.no-motion .shared-cursor { transition:none; }
 
 .recap-section-nav,.glossary-tabs {
   position:sticky; top:var(--page-nav-top); z-index:10; display:flex; gap:.25rem; min-width:0;
+  /* Leave space for the floating Back button where it shares the top edge. */
+  margin-left:max(0px,calc(var(--page-control-left) + var(--page-control-size) + .45rem
+    - (100vw - var(--stats-screen-width)) / 2 - var(--stats-screen-padding)));
   overflow-x:auto; scrollbar-width:thin; padding:.28rem; border:1px solid var(--control-edge);
   border-radius:7px; background:var(--surface-dark);
 }

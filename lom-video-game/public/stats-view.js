@@ -2469,11 +2469,11 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   if (selected) {
     const sections=recapSections(selected,options,options.recapSeat);
     const actionLabel=(full,short)=>`<span class="recap-action-full">${full}</span><span class="recap-action-short">${short}</span>`;
-    return `<main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
-    ${pageControls(button,{
+    return `${pageControls(button,{
       back:resultOutcome?'result-recap-back':'stats-all',
       backLabel:resultOutcome?'Back to '+resultOutcome:'Back to run history'
     })}
+    <main class="stats-screen" ${resultOutcome?`data-result-outcome="${resultOutcome}"`:''}>
     <div class="recap-top-menu">
     <div class="stats-heading"><h1 ${jumpTarget('overview')}>Run Recap</h1><div class="stats-heading-actions">
       ${button(actionLabel('Replay run','Replay'),'run-replay',{label:'Replay run'})}
@@ -2504,8 +2504,8 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   const surface={...options,button,escape};
   const sections=tab==='stats'?statsOverviewSections(matching.map(run=>statsRunForFilter(run,filter)),surface):null;
   const body=sections?recapNavigation(sections,button,'Stats sections')+renderRecapSections(sections):runHistoryList(matching,surface);
-  return `<main class="stats-screen">
-    ${pageControls(button)}
+  return `${pageControls(button)}
+    <main class="stats-screen">
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
       ${historyAccount?'':button('Import Runs','stats-import',{css:'quiet',disabled:loading||historyTransfer})}
       ${button('Export Filtered Runs','stats-export',{css:'quiet',disabled:loading||historyTransfer||!matching.length})}</div>

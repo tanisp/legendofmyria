@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v546', tags:['ux'], notes:[
+    'Stats and Glossary navigation sticks to the top edge beside the floating Back button.'
+  ]},
   {version:'Beta v545', tags:['visual'], notes:[
     'Glossary asset rows and section headings are centered.'
   ]},
