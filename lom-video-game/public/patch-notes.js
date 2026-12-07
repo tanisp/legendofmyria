@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v538', tags:['stats','ux'], notes:[
+    'Run History shows the full party side by side and lists participating accounts for online runs.'
+  ]},
   {version:'Beta v537', tags:['stats','ux'], notes:[
     'Removed the Structured Events Tracking Only toggle from Stats and History.'
   ]},

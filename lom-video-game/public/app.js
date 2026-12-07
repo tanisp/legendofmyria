@@ -5,9 +5,9 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v537';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v538';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
-import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v523';
+import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v538';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
 import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v523';
@@ -16,8 +16,8 @@ import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
 import { heroArt } from './hero-art.js?v=v533';
 import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v533';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
-import { readRunHistoryExport } from './history-validation.js?v=v527';
-import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v537';
+import { readRunHistoryExport } from './history-validation.js?v=v538';
+import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v538';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -3814,7 +3814,8 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   if (fromResult&&completed) {
     resultRecapOrigin={run:completed,room:online.room,activeHero,spectatedHero};
     currentRunRecap=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?online.room.seat:null,
-      {device:onlineRun?online.room.device:completed.device});
+      {device:onlineRun?online.room.device:completed.device,
+        accountNames:onlineRun?online.room.players.map(player=>player.accountName??player.name):[]});
     selectedRun=currentRunRecap.mode+':'+currentRunRecap.id;
     if (onlineRun) leaveRoomView();
     else void recordOfflineRun(completed);

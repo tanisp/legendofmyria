@@ -446,6 +446,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
   }
   const isClosed = room => Boolean(room.closedAt || !room.run && hostLobby(room.seats[0].user)?.id!==room.id);
   const playerName=player=>playerAccount(player.user)?.displayName||player.name||player.user;
+  const playerAccountName=(player,login)=>player.user.startsWith('guest:')?null:player.user.startsWith('studio:')?
+    (player.user===login?.user?login.name:player.username??player.name):player.user;
   function lobbySeatReady(room,player) {
     if (!player.id||player.unready) return false;
     if (room.seats.length>2) return true;
@@ -522,8 +524,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         teammateViews:teammateViews(room.run,seat,room.actionQueue),
         players:room.seats.map(player=>{
           const {user:owner,username,device,...visible}=player;
-          const accountName=owner.startsWith('guest:')?null:owner.startsWith('studio:')?
-            (owner===user?login.name:username??player.name):owner;
+          const accountName=playerAccountName(player,login);
           return {...visible,user:playerName(player),accountName,confirmed:lobbySeatReady(room,player)};
         }),run:project(room.run,seat,developer,currentSelection(room,seat),room.actionQueue)
       }
@@ -535,7 +536,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const seat=seats.findIndex(player=>player.user===user);
       const outcome=runOutcome(run);
       if (seat!==-1 && outcome && keepRunHistory(run,outcome) && (!id||id===runId(run))) {
-        const summary=summarizeRun(run,'online',outcome,seat,{includeReplay:Boolean(id),device:seats[seat].device});
+        const accountNames=seats.map(player=>playerAccountName(player)??(player.user.startsWith('guest:')?player.name||'Guest':null));
+        const summary=summarizeRun(run,'online',outcome,seat,{includeReplay:Boolean(id),device:seats[seat].device,accountNames});
         results.push(backfillRedDraws(summary,run.replay,seat).run);
       }
     };

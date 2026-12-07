@@ -102,7 +102,7 @@ function validRunRecap(run) {
       !Number.isSafeInteger(run.finishedAt)||run.finishedAt<=0||
       !fields(run,['turns','durationMs'],number)||!optional(run.device,isRunDevice)||!words(run.route)||!words(run.rewards)||
       !list(run.party,hero=>object(hero)&&identifier(hero.id)&&text(hero.name)&&number(hero.hp)&&ids(hero.modifiers)&&
-        fields(hero,['abilities','energy','heroic'],words)&&fields(hero,['deckIds','energyIds'],ids)&&
+        optional(hero.accountName,text)&&fields(hero,['abilities','energy','heroic'],words)&&fields(hero,['deckIds','energyIds'],ids)&&
         optional(hero.secondHeroicEnergyHeroId,identifier)&&
         optional(hero.heroicIds,sources=>list(sources,source=>object(source)&&identifier(source.id)))&&
         (!hero.deckIds||ids(hero.energyIds)))||run.party.length<1||run.party.length>6||!optional(run.detail,detail)) return false;

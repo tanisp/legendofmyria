@@ -195,7 +195,7 @@ export function keepRunHistory(run,outcome=run.outcome??run.phase) {
     Boolean((run.detail??run.stats?.detail)?.fights?.some(fight=>fight.result==='won'));
 }
 
-export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeReplay=true,device=run.device}={}) {
+export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeReplay=true,device=run.device,accountNames=[]}={}) {
   const route = new Map(run.route.flat().map(node=>[node.id,node]));
   const finishedAt = run.finishedAt ?? Date.now();
   return {
@@ -209,6 +209,7 @@ export function summarizeRun(run, mode, outcome=run.phase, seat=null, {includeRe
     lastEncounter:encounterName(run.node),
     party:run.party.map((hero,index)=>({
       id:hero.id, name:heroes[hero.id].name, hp:hero.hp, modifiers:hero.modifiers,
+      ...(mode==='online'&&accountNames[index]?{accountName:accountNames[index]}:{}),
       ...(run.party.length<=2&&hero.heroic[1]?{secondHeroicEnergyHeroId:hero.heroic[1].id}:{}),
       ...(seat===null||seat===index?{
         abilities:hero.deck.map(card=>cards[card.id].name),

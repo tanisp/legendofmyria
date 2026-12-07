@@ -2188,9 +2188,13 @@ html.no-motion .shared-cursor { transition:none; }
   .btn.stats-run-row { align-items:flex-start; gap:.5rem; }
   .stats-run-row .stats-portraits { max-width:min(32%,92px); gap:.2rem; }
 }
-.stats-portraits { flex:none; max-width:45%; }
+.stats-portraits { flex:0 1 auto; min-width:0; max-width:45%; flex-wrap:nowrap; }
 .stats-portraits img { display:block; width:43px; max-width:100%; border-radius:var(--card-radius); }
-.stats-run-row .stats-portraits img { height:auto; aspect-ratio:1; object-fit:cover; }
+.stats-run-row .stats-portraits img { min-width:0; height:auto; aspect-ratio:1; object-fit:cover; }
+@media (max-width:600px) {
+  .stats-run-row:has(.stats-portraits img:nth-child(3)) { flex-direction:column; align-items:flex-start; }
+  .stats-run-row:has(.stats-portraits img:nth-child(3)) .stats-portraits { max-width:100%; }
+}
 .stats-run-copy { display:grid; min-width:0; gap:.22rem; }
 .stats-device { display:inline-grid; place-items:center; vertical-align:-.17em; width:1.25em; height:1em; color:var(--muted); }
 .stats-device svg { width:1.06em; height:1.06em; }

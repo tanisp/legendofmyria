@@ -490,6 +490,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(completed[0].device,'mobile');
     assert.equal((await developer('/history')).runs.find(run=>run.id===completed[0].id).device,'computer');
     assert.equal(completed[0].outcome,'victory');
+    assert.deepEqual(completed[0].party.map(hero=>hero.accountName),['test-guest','test-dev']);
     assert.ok(completed[0].party[0].abilities.length);
     assert.equal(completed[0].party[1].abilities,undefined);
     assert.equal(completed[0].replayAvailable,true);

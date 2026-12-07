@@ -2263,9 +2263,10 @@ function filterSelect(label,key,values,filter,escape,preview=false) {
   return `<label class="stats-filter-chip${active?' stats-filter-active':''}"><span aria-hidden="true">${escape(text)}</span>${select}</label>`;
 }
 
-function runHistoryList(runs,{button,escape,artImage,runDeviceMark},filter) {
+function runHistoryList(runs,{button,escape,artImage,runDeviceMark}) {
   return runs.map(run=>{
-    const party=filteredParty(run,filter);
+    const party=run.party;
+    const accountNames=run.mode==='online'?party.map(hero=>hero.accountName).filter(Boolean):[];
     const secondHeroics=run.party.length<=2?party.flatMap(hero=>{
       const energyHero=heroes[secondHeroicEnergyHero(hero)];
       return energyHero?[`${hero.name} → ${energyHero.name}`]:[];
@@ -2291,6 +2292,7 @@ function runHistoryList(runs,{button,escape,artImage,runDeviceMark},filter) {
           <span>${escape(party.map(hero=>hero.name).join(', '))}</span></span>
         <small>${runDeviceMark(run.device)} ${escape(status.join(' · '))}</small>
         <small>${escape(details.join(' · '))}</small>
+        ${accountNames.length?`<small>Accounts · ${escape(accountNames.join(' · '))}</small>`:''}
         ${secondHeroics.length?`<small>Second Heroic Energy · ${escape(secondHeroics.join(' · '))}</small>`:''}
       </span>`,
       'stats-run',{value:run.mode+':'+run.id,css:'stats-run-row'+(outcome?' run-outcome-'+run.outcome:'')});
@@ -2502,7 +2504,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   const filters={...filter,account:historyAccount};
   const surface={...options,button,escape};
   const sections=tab==='stats'?statsOverviewSections(matching.map(run=>statsRunForFilter(run,filter)),surface):null;
-  const body=sections?recapNavigation(sections,button,'Stats sections')+renderRecapSections(sections):runHistoryList(matching,surface,filter);
+  const body=sections?recapNavigation(sections,button,'Stats sections')+renderRecapSections(sections):runHistoryList(matching,surface);
   return `<main class="stats-screen">
     ${button('← Back','menu',{css:'quiet stats-back',label:'Back to main menu'})}
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">

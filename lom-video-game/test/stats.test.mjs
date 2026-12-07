@@ -11,7 +11,7 @@ test('online modes use the same runs and distinguish account stats from party st
   const setup=[{id:'reaver',mentor:'crow',rank:0},{id:'adept',mentor:'lightbringer',rank:1}];
   const run=dispatch(createRun(setup,252),{type:'debug',hero:0,action:'jump-encounter',encounter:'hobgoblin'},
     {allowDebug:true});
-  const online=summarizeRun(run,'online','victory',1);
+  const online=summarizeRun(run,'online','victory',1,{accountNames:['example-reaver','example-adept']});
   const offline=summarizeRun(run,'offline','victory');
   const fight=online.detail.fights[0];
   Object.assign(fight,{damageDealt:55,enemiesPushed:8,rounds:4,cards:[
@@ -36,7 +36,10 @@ test('online modes use the same runs and distinguish account stats from party st
   assert.equal(onlineAccountSeat({...online,accountSeat:undefined}),1);
   assert.equal(onlineAccountSeat({...online,accountSeat:undefined,party:offline.party}),null);
   const options={runs:[online],filter,button:label=>label,escape:String,runDeviceMark:()=>'',preview:()=>'',artImage:()=>''};
-  assert.match(statsView({...options,tab:'history'}),/<span>Adept<\/span>/);
+  const history=statsView({...options,tab:'history',artImage:art=>`<img src="${art.image}">`});
+  assert.match(history,/<span>Reaver, Adept<\/span>/);
+  assert.match(history,/Accounts · example-reaver · example-adept/);
+  assert.match(history,/<img src="\/assets\/hero\/reaver"><img src="\/assets\/hero\/adept">/);
   assert.match(statsView({...options,tab:'history',filter:allAccounts}),/<span>Reaver, Adept<\/span>/);
   assert.match(statsView(options),/<strong>7<\/strong><span>Damage dealt<\/span>/i);
   assert.match(statsView({...options,filter:allAccounts}),/<strong>55<\/strong><span>Damage dealt<\/span>/i);
