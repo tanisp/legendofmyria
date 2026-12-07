@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v505';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v506';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,13 +13,14 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v491';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v505';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v506';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v478';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
+import { nearbyHeroes } from './effect-runtime.js?v=v503';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
 import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v505';
 
@@ -2944,9 +2945,15 @@ function battlefieldChoice(question,source,canCancel,action='') {
   </section>`;
 }
 
+function innerStrengthTargetCount(run,hero,key) {
+  const entry=run.combat.heroes[hero].hand.find(card=>card.key===key);
+  return entry?.id==='LB09'?nearbyHeroes(run,hero,true).length:null;
+}
+
 function xPaymentForecast({type,hero,key,target},x) {
+  const planning=combatPlanningState();
   let forecast;
-  try { forecast=forecastCard(combatPlanningState(),{type,hero,key,target,x}); }
+  try { forecast=forecastCard(planning,{type,hero,key,target,x}); }
   catch { return ''; }
   const summary=forecast.changes.flatMap(change=>{
     const effects=[change.damage===undefined?'':`${damageRange(change)} damage`,
@@ -2956,7 +2963,15 @@ function xPaymentForecast({type,hero,key,target},x) {
       ...change.tokens.filter(token=>token.amount>0).map(token=>forecastToken(token))].filter(Boolean);
     return effects.length?[`<span><b>${escape(change.name)}</b> · ${effects.join(' · ')}</span>`]:[];
   });
-  if (forecast.followUp) summary.push(`<span>${escape(forecast.followUp)}</span>`);
+  const eligible=innerStrengthTargetCount(planning,hero,key);
+  let strengthChoice;
+  if (eligible!==null) {
+    const count=Math.min(x,eligible);
+    const noun=count===1?'hero':'heroes';
+    summary.push(`<span>Targets ${count} ${noun} for Strength</span>`);
+    strengthChoice=`Choose ${count} ${noun} to gain Strength`;
+  }
+  if (forecast.followUp&&forecast.followUp!==strengthChoice) summary.push(`<span>${escape(forecast.followUp)}</span>`);
   return summary.join('')||'No immediate effect.';
 }
 
@@ -5052,7 +5067,9 @@ function playPreparedCard(card,target,keyboard=false) {
   const actor=state.combat.heroes[card.hero];
   const command={type:'play',hero:card.hero,key:card.key,target,...(card.xCost?{x:0}:{})};
   if (card.xCost&&maximumX(actor)>0) {
-    pendingXPlay={...command,amount:actor.floating};
+    const eligible=innerStrengthTargetCount(combatPlanningState(),card.hero,card.key);
+    const amount=eligible===null?actor.floating:Math.min(actor.floating,eligible);
+    pendingXPlay={...command,amount};
     selectedCard=null;
     render();
     if (keyboard) root.querySelector('[data-x-payment] [data-proceed]')?.focus({preventScroll:true});

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v506', tags:['ux'], notes:[
+    'Inner Strength starts at no more than the number of eligible heroes and shows how many will gain Strength as you adjust the Energy.'
+  ]},
   {version:'Beta v505', tags:['visual','bugfix'], notes:[
     'A Color’s Intention stays visible until its attack begins, even if Fallen Star will defeat that Color later in the turn.',
     'Swords that miss a target without Stealth fly 30–60 degrees off target in a random direction.',
