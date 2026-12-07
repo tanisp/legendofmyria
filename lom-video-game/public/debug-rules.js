@@ -32,7 +32,7 @@ export function dispatchDebug(state,command,api) {
   const checkSlot = (slot, enemyKind, ignore) => {
     const width = id => enemies[id].large ? 2 : 1;
     valid(slot+width(enemyKind)<=6 && !battle.enemies.some(enemy=>
-      enemy!==ignore && enemy.hp!==0 && slot<enemy.slot+width(enemy.kind) && enemy.slot<slot+width(enemyKind)),
+      enemy!==ignore && (enemy.hp===null||enemy.hp>0) && slot<enemy.slot+width(enemy.kind) && enemy.slot<slot+width(enemyKind)),
     'This enemy needs an open slot. Large enemies need two consecutive slots.');
   };
 
@@ -148,7 +148,7 @@ export function dispatchDebug(state,command,api) {
     if (unit.max!==null) unit.hp = number(command.hp,0,unit.max);
     if (foe) {
       const slot = number(command.slot,0,5);
-      if (foe.hp!==0) checkSlot(slot,foe.kind,foe);
+      if (foe.hp===null||foe.hp>0) checkSlot(slot,foe.kind,foe);
       foe.slot = slot;
       foe.dead = foe.hp===0;
     }

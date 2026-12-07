@@ -3695,8 +3695,8 @@ test('attack motion distinguishes Stealth dodges, full blocks, and damage throug
 test('Bleed ticks before Poison and each updates HP separately',()=>{
   for (const [hp,expected] of [
     [8,[[8,4,'bleed',4],[4,2,'poison',2]]],
-    [5,[[5,1,'bleed',4],[1,0,'poison',1]]],
-    [4,[[4,0,'bleed',4]]]
+    [5,[[5,1,'bleed',4],[1,-1,'poison',2]]],
+    [4,[[4,0,'bleed',4],[0,-2,'poison',2]]]
   ]) {
     const state=encounterFixture('thetwins','BGL2');
     const target=state.combat.enemies[0];
@@ -3712,6 +3712,30 @@ test('Bleed ticks before Poison and each updates HP separately',()=>{
     assert.deepEqual(changes.map(change=>[change.previous,change.hp,change.damageParts[0].type,change.damageParts[0].amount]),expected);
     assert.equal(next.combat.enemies.find(foe=>foe.id===target.id).hp,expected.at(-1)[1]);
   }
+});
+
+test('lethal Bleed still allows Poison to tick and credits only the excess of each tick as overkill',()=>{
+  const state=encounterFixture('thetwins','BGL2',duo);
+  const target=state.combat.enemies[0];
+  const bleed={type:'cards',id:'RV17',seat:0};
+  const poison={type:'cards',id:'SH01',seat:1};
+  Object.assign(target,{hp:1,tokens:{bleed:1,poison:2},bleedOrigins:[bleed],poisonOrigins:[poison,poison]});
+  for (const foe of state.combat.enemies) foe.intentions=[];
+  const after=resolveChoices(dispatch(state,{type:'end'}));
+  const foe=after.combat.enemies.find(foe=>foe.id===target.id);
+  assert.equal(foe.hp,-3);
+  assert.equal(foe.dead,true);
+  const events=after.combat.motionEvents.filter(event=>event.from===`target:${foe.id}`&&['hp','death'].includes(event.mode));
+  assert.deepEqual(events.map(event=>event.mode),['hp','hp','death']);
+  assert.deepEqual(events.slice(0,2).map(({art:[change]})=>[change.previous,change.hp,change.amount,change.damageParts]),[
+    [1,-1,2,[{type:'bleed',amount:2}]],
+    [-1,-3,2,[{type:'poison',amount:2}]]
+  ]);
+  const fight=after.stats.detail.fights.at(-1);
+  assert.equal(fight.damageDealt,1);
+  assert.equal(fight.overkillDamage,3);
+  assert.deepEqual(fight.party.map(hero=>hero.overkillDamage),[1,2]);
+  assert.deepEqual(fight.party.map(hero=>hero.kills),[1,0]);
 });
 
 test('the winning Cross Cuts groups both strikes for the final-hit presentation',()=>{

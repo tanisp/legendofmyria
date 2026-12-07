@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v498', tags:['rules','visual'], notes:[
+    'Enemy Bleed and Poison show their full damage, carry overkill into negative HP, and both resolve before defeat.'
+  ]},
   {version:'Beta v497', tags:['stats','visual'], notes:[
     'Combats shows the top half of each map hex.'
   ]},

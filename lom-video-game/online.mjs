@@ -576,7 +576,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const rank=/^rank:([0-5])$/.exec(destination);
     const reward=/^reward:([01]),([0-5])$/.exec(destination);
     const combat=run?.phase==='combat';
-    const enemy=combat&&destination&&run.combat.enemies.some(foe=>foe.hp!==0&&destination==='target:'+foe.id);
+    const enemy=combat&&destination&&run.combat.enemies.some(foe=>(foe.hp===null||foe.hp>0)&&destination==='target:'+foe.id);
     check(enemy || combat&&rank&&Number(rank[1])<Math.max(3,room.seats.length) ||
       run?.phase==='rewards'&&!run.reward.locked&&reward,400,'Choose a visible enemy, rank, or reward pair.');
     room.ping={id:(room.ping?.id??0)+1,seat,target,phase:run.phase,depth:run.depth,round:run.combat?.round,at:Date.now()};

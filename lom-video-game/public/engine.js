@@ -1,4 +1,4 @@
-import { dispatchDebug } from './debug-rules.js?v=v491';
+import { dispatchDebug } from './debug-rules.js?v=v498';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
@@ -478,7 +478,7 @@ function enterCombat(state,node,alternatives) {
   nextRound(state);
   effects.pump(state);
 }
-const live=actor=>!actor.dead&&actor.hp!==0;
+const live=actor=>!actor.dead&&(actor.hp===null||actor.hp>0);
 const active=battle=>battle.enemies.filter(live).sort((a,b)=>a.slot-b.slot);
 function targetsInRange(state,range) {
   const battle=state.combat;
@@ -724,19 +724,20 @@ function damage(state,target,amount,fromAttack=false,source,impact,attackTokens=
   const forecastDamage=forecast?.damage.get(target)??0;
   const previousHP=target.hp;
   const seat=state.party.indexOf(target);
+  const enemyDot=target.kind&&Array.isArray(source);
   if (previousHP===null||!(amount>0)||enemyRules.damageImmune(state,target)||
-      (seat>=0?target.infiniteHealth:previousHP<=0)) return 0;
-  const real=seat>=0?amount:Math.min(previousHP,amount);
+      (seat>=0?target.infiniteHealth:!enemyDot&&previousHP<=0)) return 0;
+  const real=seat>=0?amount:Math.min(Math.max(0,previousHP),amount);
   const portions=damagePortions(source,real);
-  const wasExhausted=previousHP<=0;
-  target.hp=previousHP-real;
-  const defeated=!wasExhausted&&target.hp<=0;
+  const shownPortions=enemyDot?source:portions;
+  target.hp=previousHP-(enemyDot?amount:real);
+  const defeated=previousHP>0&&target.hp<=0;
   const anchor=seat>=0?'hero:'+seat:'target:'+target.id;
-  const reported=fromAttack?amount:real;
+  const reported=fromAttack||enemyDot?amount:real;
   damageMotion(state,anchor,{previous:previousHP,hp:target.hp,label:`−${reported} HP`,hit:fromAttack,amount:reported,
     ...(group===undefined?{}:{group}),
     ...(target.kind&&defeated&&!enemies[target.kind].grey?{finisher:{seat:portions?.at(-1)?.target?.seat??source?.seat}}:{}),
-    ...(fromAttack&&amount>real?{displayHP:previousHP-amount}:{})},impact,portions);
+    ...(fromAttack&&amount>real?{displayHP:previousHP-amount}:{})},impact,shownPortions);
   if (target.kind&&amount>real) {
     if (portions) {
       let hp=real;
@@ -754,9 +755,11 @@ function damage(state,target,amount,fromAttack=false,source,impact,attackTokens=
   const causes=[];
   if (portions) {
     const totals=new Map();
-    for (const [index,part] of portions.entries()) {
+    for (const part of shownPortions) {
       const name=part.token==='poison'?'Poison':'Bleed';
       totals.set(name,(totals.get(name)??0)+part.amount);
+    }
+    for (const [index,part] of portions.entries()) {
       recordDamage(state,target,part.amount,part.target,defeated&&index===portions.length-1,
         {token:part.token,abilityBonus:part.abilityBonus});
     }
@@ -766,7 +769,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,attackTokens=
     if (!fromAttack&&seat<0&&Number.isInteger(source?.seat)) recordActionValue(state,'Deal True Damage',real,source.seat);
     if (source) causes.push(cards[source.id]?.name??relics[source.id]?.name??enemies[source.id]?.name??locations[source.id]?.name??source.id);
   }
-  if (wasExhausted) {
+  if (seat>=0&&previousHP<=0) {
     const name=heroes[target.id].name;
     visual(state,`${name} took ${real} damage while exhausted · each hero loses 1 in-play Energy`,
       [actorArt(state,target)],'exhausted-hit',anchor);
@@ -774,7 +777,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,attackTokens=
   } else if (!fromAttack) {
     const art=actorArt(state,target);
     const cause=causes.length?' from '+causes.join(' + '):'';
-    visual(state,`${art.name} lost ${real} HP${cause} · ${hpChange(previousHP,target.hp)}`,[art],'action',anchor,[art]);
+    visual(state,`${art.name} lost ${reported} HP${cause} · ${hpChange(previousHP,target.hp)}`,[art],'action',anchor,[art]);
   }
   if (defeated&&seat>=0) {
     const actor=state.combat.heroes[seat];
@@ -786,13 +789,13 @@ function damage(state,target,amount,fromAttack=false,source,impact,attackTokens=
   }
   if (target.hp===0&&target.id==='location') combatMotion(state,'death',anchor,null,[actorArt(state,target)]);
   enemyRules.onDamage(state,target,real,fromAttack);
-  return real;
+  return enemyDot?reported:real;
 }
 function resolveDeaths(state) {
   const battle=state.combat;
   let defeated=false;
   for(let count=0;count<40;count++){
-    const dead=battle.enemies.find(foe=>foe.hp===0&&!foe.dead);
+    const dead=battle.enemies.find(foe=>foe.hp!==null&&foe.hp<=0&&!foe.dead);
     if(!dead)break;
     dead.dead=true;
     defeated=true;
@@ -1017,12 +1020,12 @@ function startEffects(state,target,actor,isHero=false) {
       combatMotion(state,'battle-token-update',anchor,null,[{before:{bleed},after:{bleed:actor.tokens.bleed},afterDamage:true}]);
     }
   }
-  if (!poison||(target.hp!==null&&target.hp<=0)) return;
+  if (!poison||(isHero&&target.hp<=0)) return;
   const origins=statusOrigins(actor,'poison',poison);
   const portions=origins.map(source=>({
     token:'poison',amount:1,target:source??{type:'status',id:'Poison'}
   }));
-  if (!isHero&&active(state.combat).length) {
+  if (!isHero) {
     for (const [index,hero] of state.combat.heroes.entries()) {
       for (const source of hero.played.filter(card=>card.id==='SH03'||card.id==='SH08')) {
         pulseCard(state,index,source);
@@ -1606,6 +1609,7 @@ function enemyStage(state,stage,id,offset) {
   const foe=id===undefined?null:battle.enemies.find(enemy=>enemy.id===id);
   if (stage==='start') {
     for(const actor of active(battle)){
+      if (!live(actor)) continue;
       if (actor.tokens.poison || actor.tokens.bleed || actor.tokens.tough) focus(actor,'Status effects');
       startEffects(state,actor,actor);resolveDeaths(state);
       if(finishIfNeeded(state))return;

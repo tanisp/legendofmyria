@@ -1,6 +1,6 @@
 import { encounters, enemies, heroes, locations, ranks, ranges, regions } from './content.js?v=v449';
 import { abilityArt, energyArt } from './visual-events.js?v=v449';
-import { debugCatalog, debugPile, debugTokens, debugZones } from './debug-rules.js?v=v491';
+import { debugCatalog, debugPile, debugTokens, debugZones } from './debug-rules.js?v=v498';
 
 const option = (value,label,selected,escape) =>
   `<option value="${escape(value)}"${String(value)===String(selected)?' selected':''}>${escape(label)}</option>`;
@@ -63,7 +63,7 @@ function battlefield(state,view,escape) {
       ${submit('Apply resources')}`)+form('draw',`${numberField('Cards','count',1,1,99)}${submit('Draw now',null,Boolean(battle.prompt))}`):''}</section>`;
   if (!battle) return heroForm+'<p class="sub">Enter a battlefield to edit enemies, Intentions, and combat resources.</p>';
   const units = [['hero',heroes[hero.id].name,actor],['location',locations[state.node.location].name,battle.location],
-    ...battle.enemies.map(foe=>[foe.id,`${enemies[foe.kind].name} · Slot ${foe.slot+1}${foe.hp===0?' · Defeated':''}`,foe])];
+    ...battle.enemies.map(foe=>[foe.id,`${enemies[foe.kind].name} · Slot ${foe.slot+1}${foe.dead?' · Defeated':''}`,foe])];
   const [id,,unit] = units.find(([key])=>view.target===key) ?? units[0];
   const slotOptions = selected => Array.from({length:6},(_,slot)=>option(slot,`${slot+1} · ${ranges[Math.floor(slot/2)]}`,selected,escape)).join('');
   const enemyOptions = Object.entries(enemies).sort(([,a],[,b])=>a.name.localeCompare(b.name))
@@ -83,7 +83,7 @@ function battlefield(state,view,escape) {
         <label>Intentions in order <input name="intentions" value="${(unit.intentions??[]).map(rank=>ranks[rank]).join(', ')}" placeholder="Front, Middle, Back"></label>
         ${submit('Apply unit')}`)}
       ${unit.kind?`<div class="debug-row-actions">
-        ${form('kill-enemy',hidden('target',id)+submit('Kill enemy',null,unit.hp===0))}
+        ${form('kill-enemy',hidden('target',id)+submit('Kill enemy',null,unit.dead))}
         ${form('remove-enemy',hidden('target',id)+submit('Remove enemy'))}</div>`:''}
       <p class="sub">${escape(tokenList || 'No tokens')}</p>
       ${form('token',`${hidden('target',id)}<label>Token <select name="token" data-debug-token>${debugTokens.map(token=>option(token,token,view.token,escape)).join('')}</select></label>
@@ -117,7 +117,7 @@ function runProgress(state, nextNodes, escape, canGoBack) {
   } else if (state.phase==='combat') {
     actions = `<div class="debug-row-actions">
       ${form('win',submit('Win combat'))}
-      ${form('kill-all',submit('Kill all enemies',null,!state.combat.enemies.some(foe=>foe.hp!==0)))}
+      ${form('kill-all',submit('Kill all enemies',null,!state.combat.enemies.some(foe=>foe.hp===null||foe.hp>0)))}
       ${form('lose',submit('Lose combat'))}
     </div><p class="sub">Win combat and Next Phase skip remaining enemy effects. Kill applies defeat effects.</p>`;
   }

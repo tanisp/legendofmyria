@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v482';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, playCombatIntro, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v482';
-import { debugPanel } from './debug-panel.js?v=v491';
+import { debugPanel } from './debug-panel.js?v=v498';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v497';
+import { formatGameVersion, patchNotes, patchTags } from './patch-notes.js?v=v498';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v481';
 import { parseSeed } from './seed.js';
@@ -13,15 +13,15 @@ import { playback, readReplayExport, recordDecision, startReplay } from './run-r
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v491';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v497';
-import { debugPile } from './debug-rules.js?v=v491';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v498';
+import { debugPile } from './debug-rules.js?v=v498';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v478';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v495';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v498';
 
 const root = document.querySelector('#app');
 const cardSpotlight=document.createElement('div');
@@ -1913,7 +1913,7 @@ function presentEvents(previous, reset=false) {
         return shifted.has(anchor)||heroSlot(state.party,hero)===heroSlot(previous.party,previous.party[index])?[]:[anchor];
       });
       const oldSlots=new Map(before.enemies.map(foe=>[foe.id,foe.slot]));
-      const advancing=after.enemies.filter(foe=>foe.hp!==0&&oldSlots.has(foe.id)&&oldSlots.get(foe.id)!==foe.slot&&!shifted.has('target:'+foe.id))
+      const advancing=after.enemies.filter(foe=>(foe.hp===null||foe.hp>0)&&oldSlots.has(foe.id)&&oldSlots.get(foe.id)!==foe.slot&&!shifted.has('target:'+foe.id))
         .map(foe=>'target:'+foe.id);
       let deathIndex=unseen.findIndex(event=>event.mode==='death'&&event.from.startsWith('target:enemy-'));
       if (advancing.length&&deathIndex>=0) {
@@ -2604,7 +2604,7 @@ function refreshTrapMarkers() {
 }
 
 function combatBoard(battle,targets,boardOptions,resolvingEffect,hallwaySpend) {
-  const actors=battle.enemies.filter(enemy=>enemy.hp!==0).sort((a,b)=>a.slot-b.slot);
+  const actors=battle.enemies.filter(enemy=>enemy.hp===null||enemy.hp>0).sort((a,b)=>a.slot-b.slot);
   const foes=actors.map(enemy=>enemyPieceMarkup(enemy,targets,boardOptions.enemies,false,boardOptions.pushes?.get(enemy.id))).join('');
   const location=locations[state.node.location];
   const effect=boardOptions.enemies.get('location');
@@ -2772,7 +2772,7 @@ function resourceEffectOptions(battle,actor) {
 function boardEffectOptions(battle) {
   const result = {heroes:new Map(),enemies:new Map(),ranks:new Map(),slots:new Map(),pushes:new Map()};
   const slots=heroSlots(state.party.length);
-  const placed = new Set(battle.enemies.filter(enemy=>enemy.hp!==0).map(enemy=>enemy.id));
+  const placed = new Set(battle.enemies.filter(enemy=>enemy.hp===null||enemy.hp>0).map(enemy=>enemy.id));
   if (battle.location.hp!==0) placed.add('location');
   const addTarget = (map,key,index) => map.set(key,map.has(key)?null:{index});
   battle.prompt?.choices.forEach(([, first,...rest],index)=>{
