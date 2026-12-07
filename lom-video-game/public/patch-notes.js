@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v542', tags:['visual'], notes:[
+    'Small and large enemy cards display at the same height in the Glossary.'
+  ]},
   {version:'Beta v541', tags:['ux'], notes:[
     'Glossary category tabs stay at the top of the screen while you scroll.'
   ]},

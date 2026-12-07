@@ -4144,3 +4144,14 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .glossary-gallery li { display:grid; gap:.3rem; min-width:0; overflow-wrap:anywhere; }
 .glossary-gallery .btn.glossary-art { width:100%; padding:0; min-height:0; }
 .glossary-gallery img { width:100%; height:auto; aspect-ratio:auto 5 / 7; max-height:calc(var(--glossary-card) * 1.4); object-fit:contain; }
+
+.glossary-enemy-gallery {
+  --glossary-enemy-height:calc(var(--glossary-card) * 7 / 5);
+  display:flex; flex-wrap:wrap;
+}
+.glossary-enemy-gallery li {
+  --enemy-art-ratio:calc(5 / 7);
+  width:min(100%,calc(var(--glossary-enemy-height) * var(--enemy-art-ratio) + 2px));
+}
+.glossary-enemy-gallery .glossary-enemy-wide { --enemy-art-ratio:calc(1425 / 938); }
+.glossary-enemy-gallery img { height:var(--glossary-enemy-height); max-height:none; aspect-ratio:auto; }

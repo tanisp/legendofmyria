@@ -19,7 +19,7 @@ function groupsForRegion(id,region,showEnemies) {
   if (showEnemies) {
     const used=new Set(combats.flatMap(([,encounter])=>[...encounter.foes,...encounter.summons]));
     const kinds=Object.keys(enemies).filter(kind=>used.has(kind)||used.has(kind.replace(/\+$/,'')));
-    return group(region.name,kinds.map(kind=>({...enemyCardArt(kind),terms:kind})));
+    return group(region.name,kinds.map(kind=>({...enemyCardArt(kind),terms:kind,wide:enemies[kind].large})));
   }
   return [
     group('Combats',combats.map(([id,encounter])=>art(encounter.name,encounter.hex,`${id} ${region.name}`))),
@@ -81,7 +81,8 @@ export function glossaryResults(tab,query,{escape,artButton,tokenNames}) {
       ${tab==='all'?`<h2>${glossaryTabs[category]}</h2>`:''}
       ${sections.map(({name,assets})=>`<section class="glossary-group">
         <h${tab==='all'?3:2}>${escape(name)}</h${tab==='all'?3:2}>
-        <ul class="glossary-gallery">${assets.map(item=>`<li>
+        <ul class="glossary-gallery${category==='enemies'?' glossary-enemy-gallery':''}">${assets.map(item=>
+          `<li${item.wide?' class="glossary-enemy-wide"':''}>
           ${artButton(item,'card-face',{css:'glossary-art',lazy:true})}
           <span>${escape(item.name)}</span>
         </li>`).join('')}</ul>
