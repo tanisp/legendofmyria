@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v519';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v520';
 import { cardHoverHelp } from './card-hover-help.js?v=v449';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v519';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -14,7 +14,7 @@ import { playback, readReplayExport, recordDecision, startReplay, withoutReplayE
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
 import { loadStoredRuns, removeStoredRun, storeRun } from './history-storage.js?v=1.60';
-import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v519';
+import { allOnlineMode, filterRuns, heroPerformance, statsRunForFilter, statsTabs, statsView } from './stats-view.js?v=v520';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -226,6 +226,7 @@ let historySync=Promise.resolve();
 const undoneRecaps=new Map();
 let historyTab='stats';
 let statsCombatAspect='total';
+let statsRegion='battlegrounds';
 let selectedRun=null;
 let recapSeat=null;
 let recapDeckSeat=null;
@@ -3513,7 +3514,7 @@ const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selec
 
 function statsScreen(runs,selected) {
   return statsView({runs,filter:statsFilter,tab:historyTab,selected,
-    combatAspect:statsCombatAspect,
+    combatAspect:statsCombatAspect,region:statsRegion,
     recap,recapSeat,recapDeckSeat,recapRewardsSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
     ...statsOrder,statsUsageOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,abilityTypeCounts,
     filtersOpen:Boolean(root.querySelector('#stats-filter-controls:not([hidden])')),
@@ -3534,6 +3535,7 @@ function selectRecapTab(tab) {
   }
   if (list.dataset.recapTabGroup==='deck') recapDeckSeat=Number(tab.dataset.val);
   else if (list.dataset.recapTabGroup==='rewards') recapRewardsSeat=Number(tab.dataset.val);
+  else if (list.dataset.recapTabGroup==='regions') statsRegion=tab.dataset.val;
   else statsCombatAspect=tab.dataset.val;
   tab.focus({preventScroll:true});
 }
@@ -7672,7 +7674,7 @@ root.addEventListener('click', event => {
       root.querySelector('[data-act="recap-seat"][aria-pressed="true"]')?.focus({preventScroll:true});
       return;
     }
-    if (act==='recap-hero-tab'||act==='combat-aspect-tab') return selectRecapTab(control);
+    if (act==='recap-hero-tab'||act==='combat-aspect-tab'||act==='region-tab') return selectRecapTab(control);
     if (act==='recap-jump') return jumpToRecapSection(val);
     if (act==='stats-scroll-top') {
       recapJump=null;

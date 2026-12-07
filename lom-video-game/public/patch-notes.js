@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v520', tags:['stats'], notes:[
+    'Regions in Stats compare map picks, stays, win rates, and combat threat, with tabs for each region’s combats, locations, pairings, and enemies.'
+  ]},
   {version:'Beta v519', tags:['stats'], notes:[
     'Future replays store structured gameplay events for stats backfills, including exact healing attempts, Energy left ready, and attack-check draws.'
   ]},

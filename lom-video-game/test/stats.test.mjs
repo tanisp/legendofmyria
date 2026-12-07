@@ -169,17 +169,20 @@ test('Stats separates Combat variants, combines path metrics, and averages aspec
   const view=statsView({runs:[first,second,{...second,id:'no-combat',campfire:false,detail:undefined}],
     filter:{sample:'all'},button:(body,action,attributes)=>`<button aria-label="${attributes?.label??''}">${body}</button>`,
     escape:String,preview:()=>'',mapHexFaces:(node,visible,topOnly)=>topOnly?'<span>Combat half</span>':`<span>${node.location}</span>`});
-  const combats=view.split('id="recap-combats"')[1].split('id="recap-enemies"')[0];
-  const [normal,plus]=combats.split('<h4>Fallen Star</h4>')[1].split('<h4>Fallen Star+</h4>');
+  const combats=view.split('id="recap-regions"')[1].split('id="recap-campfire"')[0];
+  const crater=combats.split('data-region="crater"')[1].split('data-region="zenith"')[0];
+  const [normal,plus]=crater.split('<h4>Locations</h4>')[0].split('<h4>Fallen Star</h4>')[1].split('<h4>Fallen Star+</h4>');
   assert.match(combats,/<h3>Battlegrounds<\/h3>.*<h3>Crater<\/h3>/s);
   assert.match(combats,/Inspect Fallen Star map hex/);
   assert.equal([...combats.matchAll(/<span>Combat half<\/span>/g)].length,3);
-  assert.doesNotMatch(combats,/Cosmic Stalactite/);
+  assert.match(crater,/<h4>Locations<\/h4>.*Cosmic Stalactite/s);
+  assert.match(crater,/<h4>Pairings<\/h4>.*<h4>Enemies<\/h4>/s);
+  assert.doesNotMatch(view,/id="recap-locations"/);
   assert.match(normal,/<dt>Taken<\/dt><dd>2<\/dd>.*<dt>Damage dealt<\/dt><dd>30<\/dd>/s);
   assert.match(normal,/<h5>Color From Outer Space<\/h5>.*<dt>Damage<\/dt><dd>20<\/dd>.*<dt>Damage per round<\/dt><dd>2<\/dd>.*<dt>Tokens applied<\/dt><dd>2<\/dd>/s);
   assert.match(normal,/<h5>Frozen Meteor<\/h5>.*<dt>Curses given<\/dt><dd>2<\/dd>/s);
   assert.match(plus,/<dt>Taken<\/dt><dd>1<\/dd>.*<dt>Damage dealt<\/dt><dd>50<\/dd>/s);
-  const paths=view.split('id="recap-paths"')[1].split('id="recap-campfire"')[0];
+  const paths=crater.split('<h4>Pairings</h4>')[1].split('<h4>Enemies</h4>')[0];
   assert.match(paths,/<span>CRL1<\/span>/);
   assert.match(paths,/<h4>Fallen Star<\/h4>.*Cosmic Stalactite.*<dt>Times picked<\/dt><dd>2<\/dd>.*<dt>Choice rate<\/dt><dd>100% <small>2\/2<\/small>.*<dt>Avg rounds<\/dt><dd>5<\/dd>/s);
   assert.doesNotMatch(view,/>Encounter and Location<\/h2>/);
@@ -202,7 +205,7 @@ test('abandoned runs enter the stats sample only when included explicitly', () =
   const overview=render(saved);
   assert.match(overview,/50% \(1\/2\)/);
   assert.match(overview,/id="stats-tab-stats" class="btn" role="tab" aria-selected="true"/);
-  assert.equal([...overview.matchAll(/role="tab"/g)].length,2);
+  assert.equal([...overview.matchAll(/id="stats-tab-[^"]+"/g)].length,2);
   assert.doesNotMatch(overview,/class="stats-run-copy"/);
   const history=render(saved,'history');
   assert.equal([...history.matchAll(/class="stats-run-copy"/g)].length,3);
@@ -231,7 +234,7 @@ test('Stats totals combat records across runs and averages only runs with combat
   assert.match(overview,/<dt><i [^>]*><\/i>Attack damage<\/dt><dd>20<\/dd>/);
   assert.match(overview,/<dt>Total rounds played<\/dt><dd>5<\/dd>/);
   assert.match(overview,/Card Drafting and Run Results.*Fights tracked/s);
-  assert.match(overview,/Virtues by Phase.*Combats.*Path Choices.*Campfire Timing.*Game Time/s);
+  assert.match(overview,/Virtues by Phase.*Regions.*Pairings.*Campfire Timing.*Game Time/s);
   assert.equal([...statsView({...options,tab:'history'}).matchAll(/class="stats-run-copy"/g)].length,3);
 });
 
@@ -748,8 +751,8 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   const traveling=summarizeRun(run,'offline','defeat');
   const overall=statsView({...recapOptions,runs:[revealed,traveling],tab:'stats',
     filter:{sample:'all',abandoned:'include'}});
-  assert.match(overall,/<h2[^>]*>Picked Against<\/h2>[\s\S]*Infused Ursine[\s\S]*Moving Glacier[\s\S]*<td>1<\/td>/i);
-  assert.match(overall,/<h2[^>]*>Locations<\/h2>[\s\S]*<dt>Times seen<\/dt><dd>2<\/dd>/);
+  assert.match(overall,/<h5>Picked Against<\/h5>[\s\S]*Infused Ursine[\s\S]*Moving Glacier[\s\S]*<td>1<\/td>/i);
+  assert.match(overall,/<h4>Locations<\/h4>[\s\S]*<dt>Times seen<\/dt><dd>2<\/dd>/);
   assert.doesNotMatch(runDetail(traveling,recapOptions),/<h2[^>]*>Picked Against<\/h2>/);
   expectVirtue(traveling,'Discover',seen('Discover'),picked('Discover')+1,0);
   delete traveling.detail.mapVirtuesSeen;
@@ -1774,7 +1777,7 @@ test('combat threat metrics keep variants separate and average only measured rou
   const plus=sample(5,'won',{1:20,5:10},{5:3},15,1);
   recap.detail.fights=[win,firstLoss,secondLoss,legacy,plus];
   const html=statsView({runs:[recap],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
-  const combats=html.split('id="recap-combats"')[1].split('id="recap-enemies"')[0];
+  const combats=html.split('data-region="battlegrounds"')[1].split('data-region="manor"')[0];
   const normal=combats.split('<h4>The Twins</h4>')[1].split('<h4>The Twins+</h4>')[0];
   assert.match(normal,/<dt>Avg rounds to win<\/dt><dd>2<\/dd>/);
   assert.match(normal,/<dt>Avg round of death<\/dt><dd>3.67<\/dd>/);
@@ -1791,7 +1794,7 @@ test('combat threat metrics keep variants separate and average only measured rou
   const elite=combats.split('<h4>The Twins+</h4>')[1];
   assert.match(elite,/<dt>Avg rounds to win<\/dt><dd>5<\/dd>/);
   assert.match(elite,/<dt>Round 5<\/dt><dd>10 <small class="recap-rate">\(1 fight\)<\/small>/);
-  const location=html.split('id="recap-locations"')[1].split('id="recap-paths"')[0];
+  const location=combats.split('<h4>Locations</h4>')[1].split('<h4>Pairings</h4>')[0];
   assert.match(location,/<dt>Destruction rate<\/dt><dd>100%<\/dd>/);
   assert.match(location,/<dt>Avg rounds to destroy<\/dt><dd>2<\/dd>/);
 });
@@ -1923,4 +1926,38 @@ test('Blind and Stealth percentages use only recorded main-deck flips',()=>{
   assert.match(support,/<dt>Miss<\/dt><dd>1 \(25%\)<\/dd>/);
   assert.match(support,/<dt>Crit<\/dt><dd>1 \(25%\)<\/dd>/);
   assert.doesNotMatch(support,/Hits landed|Hits missed/);
+});
+
+test('Regions count distinct route picks, visiting runs, and their combat results',()=>{
+  const engine=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const seed=summarizeRun(engine,'offline','victory');
+  const base=seed.detail.fights[0];
+  const record=(id,outcome,counts)=>{
+    const run=structuredClone(seed);
+    Object.assign(run,{id,outcome});
+    run.detail.fights=Array.from({length:counts},(_,depth)=>{
+      const fight={...structuredClone(base),id:'hex-'+depth,depth,rounds:2,
+        result:outcome==='defeat'&&depth===counts-1?'lost':'won'};
+      fight.alternatives=[{id:fight.id,encounter:fight.encounter,location:fight.location}];
+      fight.party[0].damage=10;
+      fight.party[0].endHp=fight.result==='lost'?0:2;
+      fight.sources=fight.result==='lost'?[{type:'location',id:'BGL2',seat:0,kills:1,damage:10}]:[];
+      return fight;
+    });
+    run.detail.mapReveals=run.detail.fights.map(({id,depth,encounter,location})=>({id,depth,encounter,location}));
+    run.detail.mapReveals.push({id:'other',depth:0,encounter:'fallenstar',location:'CRL1'});
+    return run;
+  };
+  const view=statsView({runs:[record('a','victory',3),record('b','defeat',2),record('c','abandoned',1)],
+    filter:{sample:'all',abandoned:'include'},button:String,escape:String,preview:()=>''});
+  const region=(id)=>view.split(`data-region="${id}"`)[1].split('<h4>Combats</h4>')[0];
+  const metrics=[
+    ['Hexes seen',6],['Hexes picked',6],['Runs seen',3],['Runs visited',3],['Runs picking 1 hex',1],
+    ['Runs picking 2 hexes',1],['Runs picking 3 hexes',1],['Run win rate after visiting','50% (1/2)'],
+    ['Combat win rate','83.3% (5/6)'],['Hero exhaustions',1],['Avg damage taken per combat',10]
+  ];
+  for (const [label,count] of metrics) assert.ok(region('battlegrounds').includes(`<dt>${label}</dt><dd>${count}</dd>`),label);
+  assert.match(region('crater'),/<dt>Runs seen<\/dt><dd>3<\/dd>/);
+  assert.match(region('crater'),/<dt>Runs visited<\/dt><dd>0<\/dd>/);
 });
