@@ -1,6 +1,6 @@
 import { cards, enemies, encounters, faceURL, heroes, locations, mainDeck, regions, relics, virtues, virtueFace } from './content.js?v=v449';
 import { abilityArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
-import { pageControls } from './page-controls.js?v=v544';
+import { pageControls } from './page-controls.js?v=v556';
 
 export const glossaryTabs = {
   all:'All Assets', heroes:'Heroes', main:'Hero Cards', starter:'Starter Cards', relics:'Relics',
@@ -11,7 +11,8 @@ const group=(name,assets)=>({name,assets});
 const art=(name,image,terms='')=>({name,image,terms});
 const titleCase=name=>name[0].toUpperCase()+name.slice(1);
 const sortedCards=entries=>entries.sort(([,a],[,b])=>a.face-b.face);
-const ability=([id,card])=>({...abilityArt(id),terms:`${id} ${card.type} ${card.family}`});
+const standard=art=>({...art,standard:true});
+const ability=([id,card])=>({...standard(abilityArt(id)),terms:`${id} ${card.type} ${card.family}`});
 const abilities=Object.entries(cards);
 const mainIds=new Set(mainDeck.map(({id})=>id));
 
@@ -36,21 +37,21 @@ function catalog(tokenNames) {
     heroes:Object.entries(heroes).map(([id,hero])=>group(hero.name,[
       art(hero.name,'/assets/hero/'+id,hero.role),
       art(hero.name+' Hero Mat','/assets/hero-mat/'+id),
-      {...energyArt(id),name:hero.energyName,terms:'Heroic Energy'},
-      {...energyArt(id,true),name:hero.energyName+' (Upgraded)',terms:'Heroic Energy'},
+      {...standard(energyArt(id)),name:hero.energyName,terms:'Heroic Energy'},
+      {...standard(energyArt(id,true)),name:hero.energyName+' (Upgraded)',terms:'Heroic Energy'},
       ...sortedCards(abilities.filter(([,card])=>card.core&&card.family===hero.name)).map(ability)
     ])),
     main:Object.values(heroes).map(hero=>group(hero.name,sortedCards(abilities.filter(([id,card])=>
       mainIds.has(id)&&card.family===hero.name)).map(ability))),
     starter:[group('Starter Cards',sortedCards(abilities.filter(([,card])=>card.family==='Colorless')).map(ability)),
-      group('Basic Energy',[energyArt('basic')])],
-    relics:[group('Relics',Object.keys(relics).map(id=>({...energyArt(id),terms:id})))],
+      group('Basic Energy',[standard(energyArt('basic'))])],
+    relics:[group('Relics',Object.keys(relics).map(id=>({...standard(energyArt(id)),terms:id})))],
     enemies:Object.entries(regions).map(([id,region])=>groupsForRegion(id,region,true)),
     encounters:Object.entries(regions).flatMap(([id,region])=>groupsForRegion(id,region,false)),
     components:[
       group('Virtues',Object.keys(virtues).map(name=>art(name,'/assets/virtue/'+virtueFace[name],'Virtue'))),
       group('Intentions',[0,1,2].map(intentionArt)),
-      group('Curses and Corruption',[abilityArt('curse'),abilityArt('corruption')]),
+      group('Curses and Corruption',['curse','corruption'].map(id=>standard(abilityArt(id)))),
       group('Map Cards',[...'ABCDEF'].map(letter=>art('Map '+letter,'/assets/map-card/'+letter))),
       group('Tokens',tokenNames.map(name=>({...tokenArt(name),name:titleCase(name)}))),
       group('Card Backs',[['Main Deck','main'],['Energy Deck','energy'],['Intention Deck','intention']]
@@ -86,7 +87,7 @@ export function glossaryResults(tab,query,{escape,artButton,tokenNames,zenithEnc
       ${sections.map(({name,assets})=>`<section class="glossary-group">
         <h${tab==='all'?3:2}>${escape(name)}</h${tab==='all'?3:2}>
         <ul class="glossary-gallery${category==='enemies'?' glossary-enemy-gallery':category==='encounters'?' glossary-hex-gallery':''}">${assets.map(item=>
-          `<li${item.wide?' class="glossary-enemy-wide"':''}>
+          `<li${item.wide?' class="glossary-enemy-wide"':item.standard?' class="glossary-standard-card"':''}>
           ${artButton(item,'card-face',{css:'glossary-art',lazy:true,
             overlay:item.zenith?zenithEncounterFace?.(item.name,'glossary-zenith-face'):undefined})}
           <span>${escape(item.name)}</span>

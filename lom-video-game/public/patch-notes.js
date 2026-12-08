@@ -15,6 +15,17 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v556', tags:['stats','ux'], notes:[
+    'Stats hides zero and unrecorded values, and stacks wide tables and region locations on mobile.',
+    'Region comparisons show average damage taken by act. Region Selection lists picked regions across the top.',
+    'Virtues show pick rates by act and win rates for runs that picked them zero, two or more, and three or more times.',
+    'Blind and Stealth track Curses and negative tokens avoided. Token stats show damage and mitigation per token.',
+    'Card Types groups damage, mitigation, and control into totals, per-round rates, and per-Energy rates.',
+    'Mobile Glossary displays four standard cards per row.',
+    'Stats and History can filter by All Results, Wins, or Losses.',
+    'Continue Offline uses wide hero art for solo runs when it is available.',
+    'With Enhance Immersion, combat shakes are five times as strong and last twice as long.'
+  ]},
   {version:'Beta v555', tags:['ux'], notes:[
     'The Back button sits at the top left of Stats, History, the Glossary, and Run Recaps and scrolls away with the page.'
   ]},

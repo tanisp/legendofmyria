@@ -1,4 +1,4 @@
-import { recordReplayEvidence, replaySource, replayTarget } from './replay-evidence.js?v=v519';
+import { recordReplayEvidence, replaySource, replayTarget } from './replay-evidence.js?v=v556';
 
 export function freshRunStats() {
   return {schema:5, deckChanges:[], assisted:false, decks:[], drafts:[], virtues:[], fights:[], campfires:[],
@@ -301,6 +301,20 @@ export function recordAttackCheck(state,seat,result,id,source) {
     target:{type:'main-deck',id},result});
   const hero=current.party[seat];
   if (current.supportTracking&&hero) addCount(hero,'attackCheckDraws',result,1);
+}
+
+export function recordAvoidedAttackEffect(state,seat,status,blind,stealth,source) {
+  const hero=fight(state)?.party[seat];
+  if (!hero||combatStatsPaused(state)) return;
+  const causes=[...(blind?['blind']:[]),...(stealth?['stealth']:[])];
+  const amount=1/causes.length;
+  for (const token of causes) {
+    const byToken=(hero.effectsAvoided??={});
+    const effects=(byToken[token]??={});
+    effects[status]=(effects[status]??0)+amount;
+    recordReplayEvidence(state,{kind:'effect-avoided',source:replaySource(source),
+      target:replayTarget(state,state.party[seat]),token,field:status,amount});
+  }
 }
 
 function addCount(row,field,id,amount) {

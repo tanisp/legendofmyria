@@ -1,14 +1,14 @@
-import { beginReplayEvidence } from './replay-evidence.js?v=v519';
+import { beginReplayEvidence } from './replay-evidence.js?v=v556';
 import { dispatchDebug } from './debug-rules.js?v=v500';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v523';
-import { createEnemyRules } from './enemy-rules.js?v=v523';
+import { createEffects } from './effect-runtime.js?v=v556';
+import { createEnemyRules } from './enemy-rules.js?v=v556';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v523';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordAvoidedAttackEffect, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v556';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v449';
 
@@ -1481,6 +1481,9 @@ function attack(state,attacker,from,targets,base,flags={}) {
       visual(state,`${from} missed ${name}${weapon} · ${checkReason} · 0 damage`,
         targetArt,'action',targetAnchor,targetArt);
       if(index!==undefined){
+        if (!forecast&&(flags.status==='curse'?curseCardsRemaining(state)>0:wardBlocksToken(flags.status))) {
+          recordAvoidedAttackEffect(state,index,flags.status,blind,stealth,statsSource);
+        }
         const dodge=actor.played.find(card=>card.id==='LB10'&&!card.done);
         if(dodge) {
           pulseCard(state,index,dodge);

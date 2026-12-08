@@ -1,11 +1,11 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, regions, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v506';
+import { formatGameVersion } from './patch-notes.js?v=v556';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
-import { cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v523';
-import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v469';
-import { isRunDevice, keepRunHistory, onlineAccountSeat, runDevices, secondHeroicEnergyHero } from './run-history.js?v=v523';
+import { adventureActNumber, cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v556';
+import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v556';
+import { isRunDevice, keepRunHistory, onlineAccountSeat, runDevices, secondHeroicEnergyHero } from './run-history.js?v=v556';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
-import { pageControls } from './page-controls.js?v=v544';
+import { pageControls } from './page-controls.js?v=v556';
 
 export const statsTabs = {stats:'Stats',history:'History'};
 export const allOnlineMode='online-all';
@@ -17,6 +17,7 @@ const difficultyLabel = id => id==='normal'?'Standard':title(id);
 const total = (list,field) => list.reduce((sum,value)=>sum+(value[field]??0),0);
 const mean = values => values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
 const percent = (count,base) => base?count/base:null;
+const actNames=['I','II','III','IV'];
 const statsTrackingStart='Beta v446';
 const structuredEventsStart='Beta v519';
 const recordedBuild = build => formatGameVersion(build??'legacy');
@@ -33,6 +34,11 @@ const matchesBuild = (build,minimum) => {
 };
 const formatNumber = (value,digits) => value===null||value===undefined?'—':value.toLocaleString(undefined,{maximumFractionDigits:digits});
 const number = value => formatNumber(value,1);
+// Some metrics already contain a formatted rate or a sample count.
+const hasStat = value => typeof value==='number'?Number.isFinite(value)&&value!==0:
+  typeof value==='string'&&value.trim()!==''&&!/^(?:—$|0(?:$|[% /]))/.test(value.trim());
+const emptyStat = value => hasStat(value)?'':' data-empty-stat';
+const statCell = (value,label,content=number(value)) => `<td data-stat-label="${label}">${hasStat(value)?content:''}</td>`;
 const time = ms => {
   if (!Number.isFinite(ms)) return '—';
   const seconds=Math.floor(ms/1000);
@@ -160,6 +166,7 @@ export function filterRuns(runs,filters) {
   const matching=runs.filter(run=>
     keepRunHistory(run)&&
     (filters.abandoned==='include'||run.outcome!=='abandoned')&&
+    (!filters.outcome||filters.outcome==='all'||run.outcome===filters.outcome)&&
     (filters.sample==='all'||(filters.sample==='assisted'?run.detail?.assisted:!run.detail?.assisted))&&
     (!filters.mode||run.mode===(filters.mode===allOnlineMode?'online':filters.mode))&&
     (!filters.device||runDevice(run)===filters.device)&&
@@ -284,6 +291,7 @@ function aggregates(runs) {
   const combatStats=({encounter,depth})=>{
     return row('fights',`${depth}:${encounter}`,{encounter,depth,fights:[]});
   };
+  const trackedVirtueRuns=[];
   for (const run of runs) {
     for (const hero of run.party) score(row('heroes',hero.id??Object.keys(heroes).find(id=>heroes[id].name===hero.name)??hero.name),run);
     if ((run.partySize??run.party.length)<=2) {
@@ -322,7 +330,8 @@ function aggregates(runs) {
       score(entry,run);
       add(entry,'healed',fire.after.reduce((sum,hp,seat)=>sum+hp-fire.before[seat],0));
     }
-    const ownedCards=new Set(),usedVirtues=new Set();
+    const ownedCards=new Set(),resolvedVirtues=new Set(),virtuePicks=new Map();
+    let recordedVirtueChoices=false;
     const deck=entry=>{
       for (const id of entry.cards??[]) ownedCards.add(id);
     };
@@ -333,8 +342,15 @@ function aggregates(runs) {
       for (const pair of draft.pairs.flat()) {
         const card=row('cards',pair.id), virtue=row('virtues',pair.virtue);
         add(card,'offered'); add(virtue,'offered');
-        if (pair.seat===null) { add(card,'passed'); add(virtue,'passed'); }
-        else { add(card,'picked'); add(virtue,'picked'); ownedCards.add(pair.id); }
+        const act=Number.isInteger(draft.depth)?adventureActNumber({phase:'rewards',depth:draft.depth})-1:null;
+        if (act!==null) add(virtue,'offeredAct'+act);
+        recordedVirtueChoices=true;
+        if (!Number.isInteger(pair.seat)) { add(card,'passed'); add(virtue,'passed'); }
+        else {
+          add(card,'picked'); add(virtue,'picked'); ownedCards.add(pair.id);
+          if (act!==null) add(virtue,'pickedAct'+act);
+          virtuePicks.set(pair.virtue,(virtuePicks.get(pair.virtue)??0)+1);
+        }
       }
       for (const extra of draft.adds??[]) {
         if (extra.seat===null&&!draft.addClosed) continue;
@@ -348,10 +364,7 @@ function aggregates(runs) {
       const entry=row('virtues',use.name);
       add(entry,'resolved');
       if (use.origin==='region') add(entry,'bonus');
-      if (use.before||use.after) {
-        add(entry,'used');
-        usedVirtues.add(use.name);
-      }
+      resolvedVirtues.add(use.name);
       for (const ref of [use.before,use.after]) {
         if (ref?.type==='card') ownedCards.add(ref.id);
       }
@@ -414,7 +427,16 @@ function aggregates(runs) {
       add(region,'picked'+hexes.size);
     }
     for (const id of ownedCards) score(row('cards',id),run);
-    for (const id of usedVirtues) score(row('virtues',id),run);
+    for (const id of resolvedVirtues) score(row('virtues',id),run);
+    if (recordedVirtueChoices&&finished(run)) trackedVirtueRuns.push({run,virtuePicks});
+  }
+  for (const entry of result.virtues.values()) for (const {run,virtuePicks} of trackedVirtueRuns) {
+    const picks=virtuePicks.get(entry.id)??0;
+    for (const [bucket,applies] of [[0,picks===0],[2,picks>=2],[3,picks>=3]]) {
+      if (!applies) continue;
+      add(entry,'decidedPicks'+bucket);
+      if (run.outcome==='victory') add(entry,'winsPicks'+bucket);
+    }
   }
   const opponents=opponentStats(runs.flatMap(run=>run.detail?.fights??[]));
   for (const [id,place] of opponents.locations) Object.assign(row('locations',id),place);
@@ -501,13 +523,17 @@ const tables = {
   locations:[...pathChoiceColumns,...locationColumns,...locationThreatColumns,...fightColumns.slice(1).filter(column=>column.key!=='avgDamage')],
   enemies:[...enemyColumns,...enemyEffectColumns],
   virtues:[field('offered','Offered'),field('picked','Picked'),field('passed','Passed'),rate('pickRate','Pick rate','picked','offered'),
-    field('bonus','Region resolves'),field('resolved','Resolved'),field('used','Applied'),field('runs','Runs applied'),wins('Win rate applied')],
+    ...actNames.map((act,index)=>rate('pickRateAct'+index,`Act ${act} pick rate`,'pickedAct'+index,'offeredAct'+index)),
+    field('bonus','Region resolves'),field('resolved','Resolved'),field('runs','Runs resolved'),wins('Win rate when resolved'),
+    ...[[0,'0'],[2,'2+'],[3,'3+']].map(([bucket,label])=>
+      rate('winRatePicks'+bucket,`Win rate when picked ${label}`,'winsPicks'+bucket,'decidedPicks'+bucket))],
   heroes:[field('runs','Runs'),field('wins','Wins'),wins('Run win rate'),{
     key:'secondHeroic',label:'Second Heroic Energy',get:row=>row.secondHeroic?.runs??0,
     format:(runs,{secondHeroic})=>runs?[
-      `${number(runs)} run${runs===1?'':'s'}`,`${number(secondHeroic.wins??0)} win${secondHeroic.wins===1?'':'s'}`,
-      secondHeroic.decided?`${number(100*(secondHeroic.wins??0)/secondHeroic.decided)}% win rate`:'— win rate'
-    ].join(' · '):'—'
+      `${number(runs)} run${runs===1?'':'s'}`,
+      secondHeroic.wins?`${number(secondHeroic.wins)} win${secondHeroic.wins===1?'':'s'}`:'',
+      secondHeroic.wins&&secondHeroic.decided?`${number(100*secondHeroic.wins/secondHeroic.decided)}% win rate`:''
+    ].filter(Boolean).join(' · '):'—'
   }],
   difficulty:[field('runs','Runs'),field('wins','Wins'),wins('Run win rate')],
   campfires:[field('runs','Runs'),field('healed','HP restored'),
@@ -554,27 +580,31 @@ function table(type,entries,options,columns=tables[type]) {
     }).join('');
     return sort+statsGallery(items,options,type==='locations'?'location':type==='virtues'?'action':'card-usage');
   }
-  return `<div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Name</th>
+  columns=columns.filter(column=>rows.some(row=>hasStat(column.get(row))));
+  return `<div class="stats-table-wrap"><table class="stats-table stats-responsive-table"><thead><tr><th scope="col">Name</th>
     ${columns.map(column=>`<th scope="col"${!chronological&&column===order?` aria-sort="${type===sortKind&&ascending?'ascending':'descending'}"`:''}>
       ${!chronological&&button?button(column.label+(column===order?(type===sortKind&&ascending?' ↑':' ↓'):''),'stats-sort',{
         value:type+':'+column.key,css:'quiet'
       }):column.label}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(row=>`<tr><th scope="row"><span class="stats-entity">${row.art.image?preview(row.art,'stats-thumb'):''}
       ${escape(row.name??row.art.name)}</span></th>
-      ${columns.map(column=>`<td>${column.format(column.get(row),row)}</td>`).join('')}</tr>`).join('')}
+      ${columns.map(column=>{
+        const value=column.get(row);
+        return statCell(value,column.label,column.format(value,row));
+      }).join('')}</tr>`).join('')}
     </tbody></table></div>`;
 }
 
 function statsValueRows(values,css='') {
   return `<dl class="stats-gallery-values${css?' '+css:''}">${values.map(([label,value,digits])=>
-    `<div><dt>${label}</dt><dd>${typeof value==='string'?value:formatNumber(value,digits??1)}</dd></div>`).join('')}</dl>`;
+    `<div${emptyStat(value)}><dt>${label}</dt><dd>${typeof value==='string'?value:formatNumber(value,digits??1)}</dd></div>`).join('')}</dl>`;
 }
 
 function statsGallery(items,{escape,preview},size) {
   const opponent=['enemy','location','combat-enemy'].includes(size);
   const heading=size==='combat-enemy'?'h5':['enemy','token','action'].includes(size)?'h4':'h3';
   const artSize=size==='card-usage'?'card':size==='action'?'token':size==='combat-enemy'?'enemy':size;
-  return `<div class="stats-gallery stats-gallery-${size}${opponent?' stats-gallery-opponents':''}">${items.map(({name,assets=[],symbol,values,count=1,owners=[]})=>
+  return `<div class="stats-gallery stats-gallery-${size}${opponent?' stats-gallery-opponents':''}">${items.map(({name,assets=[],symbol,values,count=1,owners=[],metricGroups})=>
     `<article class="stats-gallery-item">
       ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${artSize}`,count)??'').join('')}</div>`:''}
       ${symbol?`<span class="stats-asset stats-asset-symbol stats-action-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`:''}
@@ -582,7 +612,8 @@ function statsGallery(items,{escape,preview},size) {
         <ul class="stats-card-owners" aria-label="Heroes who had this card">
           ${owners.map(owner=>`<li>${escape(owner)}</li>`).join('')}
         </ul></div>`:`<${heading}>${escape(name)}</${heading}>`}
-      ${statsValueRows(values)}
+      ${metricGroups?`<div class="stats-card-type-values">${values.length?statsValueRows(values):''}
+        ${metricGroups.map(group=>statsValueRows(group,'stats-card-type-metrics')).join('')}</div>`:statsValueRows(values)}
     </article>`).join('')}</div>`;
 }
 
@@ -593,10 +624,11 @@ function pathAlternativeStats(entries,{escape,preview}) {
       ${escape(encounterName(encounter,depth))}</div><div class="stats-entity">
       ${place.image?preview?.(place,'stats-thumb')??'':''}${escape(locationName(location))}</div>`;
   };
-  return `<div class="stats-table-wrap"><table class="stats-table">
+  return `<div class="stats-table-wrap"><table class="stats-table stats-responsive-table">
     <thead><tr><th scope="col">Picked path</th><th scope="col">Passed path</th><th scope="col">Times picked against</th></tr></thead>
     <tbody>${[...entries.values()].sort((a,b)=>b.picked-a.picked).map(({chosen,passed,picked})=>
-      `<tr><td>${path(chosen)}</td><td>${path(passed)}</td><td>${number(picked)}</td></tr>`).join('')}</tbody>
+      `<tr><td data-stat-label="Picked path">${path(chosen)}</td><td data-stat-label="Passed path">${path(passed)}</td>
+        ${statCell(picked,'Times picked against')}</tr>`).join('')}</tbody>
     </table></div>`;
 }
 
@@ -605,12 +637,11 @@ const section = (title,body,id) => `<section class="stats-section"><h2${id?' '+j
 
 function recapMetrics(items) {
   return `<dl class="stats-metrics recap-metrics">${items.map(([name,value,digits=1,rate])=>
-    `<div><dt>${name}</dt><dd>${formatNumber(value,digits)}${rate==null?'':` <span class="recap-rate">(${formatNumber(rate,2)} per round)</span>`}</dd></div>`
+    `<div${emptyStat(value)}><dt>${name}</dt><dd>${formatNumber(value,digits)}${rate==null?'':` <span class="recap-rate">(${formatNumber(rate,2)} per round)</span>`}</dd></div>`
   ).join('')}</dl>`;
 }
 
 
-const actNames=['I','II','III','IV'];
 function phaseTimingTable(runs,aggregate=false) {
   const timings=runs.filter(run=>run.detail?.phaseTimes?.length);
   if (!timings.length) return '<p class="stats-empty">Phase timing is unavailable for these runs.</p>';
@@ -620,15 +651,17 @@ function phaseTimingTable(runs,aggregate=false) {
     act,{...values,total:phases.reduce((sum,[phase])=>sum+(values[phase]??0),0)}
   ])));
   const acts=[...new Set(perRun.flatMap(acts=>[...acts.keys()]))].sort((a,b)=>a-b);
-  const row=(label,values)=>`<tr><th scope="row">${label}</th>${steps.map(([step])=>{
+  const row=(label,values)=>`<tr><th scope="row">${label}</th>${steps.map(([step,heading])=>{
     const samples=values(step).filter(Number.isFinite);
     const sum=samples.reduce((total,value)=>total+value,0);
     const value=samples.length?time(sum):'—';
-    return `<td>${step==='total'?`<strong>${value}</strong>`:value}${aggregate&&samples.length?`<br><small>${time(mean(samples))} avg</small>`:''}</td>`;
+    if (aggregate) return statCell(sum,heading,
+      `${step==='total'?`<strong>${value}</strong>`:value}<br><small>${time(mean(samples))} avg</small>`);
+    return `<td>${step==='total'?`<strong>${value}</strong>`:value}</td>`;
   }).join('')}</tr>`;
   return `${aggregate?`<p class="stats-note">${timings.length} of ${runs.length} filtered runs have phase timing. Averages use runs that reached each phase.</p>`:''}
     ${timings.some(run=>run.detail.phaseTimesPartial)?'<p class="stats-note">Some runs started recording phase time after the adventure began.</p>':''}
-    <div class="stats-table-wrap"><table class="stats-table stats-phase-time"><thead><tr><th scope="col">Act</th>${steps.map(([,label])=>
+    <div class="stats-table-wrap"><table class="stats-table stats-phase-time${aggregate?' stats-responsive-table':''}"><thead><tr><th scope="col">Act</th>${steps.map(([,label])=>
       `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>
     ${acts.map(act=>row(actNames[act-1],step=>perRun.map(run=>run.get(act)?.[step]))).join('')}
     ${row('All acts',step=>perRun.map(run=>{
@@ -740,19 +773,23 @@ function recapCardTypes(run,fights,options,seat=null) {
     for (const use of fight.cards) countUsage(use,cards[use.id]?.type,fight);
     for (const use of energy) countUsage(use,'Energy',fight);
   }
+  const rounds=total(fights,'rounds');
   const items=[...rows].flatMap(([type,row])=>{
     const values=nonzeroCardStats([
       ['Added',row.added],['Drawn',row.drawn],['Played',row.played],['Energy spent',row.energy],['Times activated',row.activated],
-      ['Tokens generated',row.tokens],['Offensive tokens generated',row.offensive],['Defensive tokens generated',row.defensive],
-      ['Damage dealt',row.damage],['Damage dealt per Energy',perEnergy(row.damage,row.energy),2],
-      ['Damage mitigated',row.mitigated],['Damage mitigated per Energy',perEnergy(row.mitigated,row.energy),2],
-      ['Control total',row.control],['Control per Energy',perEnergy(row.control,row.energy),2]
+      ['Tokens generated',row.tokens],['Offensive tokens generated',row.offensive],['Defensive tokens generated',row.defensive]
     ]);
-    if (!values.length) return [];
+    const aspects=[['Damage dealt',row.damage],['Damage mitigated',row.mitigated],['Control',row.control]];
+    const metricGroups=[
+      aspects.map(([label,value])=>[label==='Control'?'Control total':label,value]),
+      aspects.map(([label,value])=>[label+' per round',perRound(value,rounds),2]),
+      aspects.map(([label,value])=>[label+' per Energy',perEnergy(value,row.energy),2])
+    ].map(nonzeroCardStats).filter(group=>group.length);
+    if (!values.length&&!metricGroups.length) return [];
     const source=abilityTypeHelp[type]?.[2];
     const image=type==='Tactical'?'/art/reference/Trait_Tactical.png':
       type==='Energy'?'/assets/back/energy':type==='Curse'?'/assets/curse':source?.image??source;
-    return [{name:type,assets:image?[{name:type,image}]:[],values}];
+    return [{name:type,assets:image?[{name:type,image}]:[],values,metricGroups}];
   });
   return items.length?statsGallery(items,options,'action'):'<p>No card type stats recorded.</p>';
 }
@@ -1103,7 +1140,7 @@ function runEnergyUsage(fights,options,seat=null,owners) {
 
 const coverage=(rows,key,label)=>{
   const count=rows.filter(row=>typeof key==='function'?key(row):Boolean(row[key])).length;
-  return `<p class="stats-note">${count} of ${rows.length} fights have ${label} recorded.</p>`;
+  return `<p class="stats-note"${emptyStat(count)}>${count} of ${rows.length} fights have ${label} recorded.</p>`;
 };
 const cardImpactCoverage=fights=>coverage(fights,'cardImpactTracking','per-card token damage and HP saved')+
   '<p class="stats-note">HP dealt includes Poison and Bleed. HP saved counts incoming attack damage prevented by the card’s tokens.</p>';
@@ -1196,7 +1233,7 @@ function highlightAward({escape,preview,artImage},title,art,values,kind,featured
   return `<article class="recap-award${featured?' recap-award-featured':''}"><h4>${title}</h4><div class="recap-award-body">
     ${picture?`<div class="recap-award-art" data-kind="${kind}">${picture}</div>`:''}
     <div class="recap-award-stats"><strong>${escape(art.name)}</strong>
-    <dl class="stats-gallery-values">${values.map(([label,value])=>`<div${typeof value==='string'?' class="recap-award-text"':''}><dt>${label}</dt><dd>${typeof value==='string'?escape(value):number(value)}</dd></div>`).join('')}</dl></div>
+    <dl class="stats-gallery-values">${values.map(([label,value])=>`<div${emptyStat(value)}${typeof value==='string'?' class="recap-award-text"':''}><dt>${label}</dt><dd>${typeof value==='string'?escape(value):number(value)}</dd></div>`).join('')}</dl></div>
     </div></article>`;
 }
 
@@ -1310,12 +1347,12 @@ function recapPie(label,value,entries,runCount=null) {
     return `${color} ${start}% ${angle}%`;
   });
   const display=amount=>formatNumber(runCount===null?amount:perRound(amount,runCount),runCount===null?1:2);
-  return `<div class="recap-pie">
+  return `<div class="recap-pie"${emptyStat(value)}>
     <div class="recap-pie-ring"${stops.length?` style="--pie-fill:conic-gradient(${stops.join(',')})"`:''}>
       <div class="recap-pie-total"><strong>${display(value)}</strong><span>${label}${runCount===null?'':' per run'}</span></div>
     </div>
     <dl class="recap-pie-legend">${sorted.map(([name,amount,color])=>
-      `<div><dt><i style="--slice-color:${color}" aria-hidden="true"></i>${name}</dt><dd>${display(amount)}</dd></div>`).join('')}</dl>
+      `<div${emptyStat(amount)}><dt><i style="--slice-color:${color}" aria-hidden="true"></i>${name}</dt><dd>${display(amount)}</dd></div>`).join('')}</dl>
   </div>`;
 }
 
@@ -1437,7 +1474,7 @@ function runSummaryCharts(fights,damage,kills,rounds,{energyFights=fights,seat=n
         ['Defense per energy',defensePerEnergy,2]
       ])}
     </div>
-      ${trackedFights<fights.length?`<p class="stats-note">${trackedFights} of ${fights.length} fights have damage prevention recorded. Mitigation per round uses those fights.</p>`:''}
+      ${trackedFights<fights.length?`<p class="stats-note"${emptyStat(trackedFights)}>${trackedFights} of ${fights.length} fights have damage prevention recorded. Mitigation per round uses those fights.</p>`:''}
     </section>
     ${includeControl?runControl(energyFights,seat,energySamples,runCount,runGroups):''}
   </div>`;
@@ -1567,18 +1604,19 @@ function combatRoundAverages(fights) {
   const damage=samplesFor(hero=>hero.combatDamageByRound);
   const curses=samplesFor((hero,fight)=>hero.combatEnemyCursesByRound??
     (fight.locationEffectsTracking&&!locationCurses(fight)?hero.combatCursesByRound:null));
-  const showDamage=damage.some(sample=>sample.rounds>0);
+  const showDamage=damage.some(sample=>sample.maps.some(map=>Object.values(map).some(value=>value>0)));
   const showCurses=curses.some(sample=>sample.maps.some(map=>Object.values(map).some(value=>value>0)));
-  const cell=values=>values.length?`${formatNumber(mean(values),2)} <small class="recap-rate">(${values.length} ${values.length===1?'fight':'fights'})</small>`:'—';
+  const cell=(values,label)=>statCell(mean(values),label,
+    `${formatNumber(mean(values),2)} <small class="recap-rate">(${values.length} ${values.length===1?'fight':'fights'})</small>`);
   const valuesAt=(samples,round)=>samples.filter(sample=>sample.rounds>=round).map(sample=>total(sample.maps,round));
   if (!showDamage&&!showCurses) return '';
   const rows=[1,2,3,4,5].map(round=>{
     const incoming=showDamage?valuesAt(damage,round):[];
     const given=showCurses?valuesAt(curses,round):[];
-    return incoming.length||given.length?`<tr><th scope="row">Round ${round}</th>
-      ${showDamage?`<td>${cell(incoming)}</td>`:''}${showCurses?`<td>${cell(given)}</td>`:''}</tr>`:'';
+    return hasStat(mean(incoming))||hasStat(mean(given))?`<tr><th scope="row">Round ${round}</th>
+      ${showDamage?cell(incoming,'Damage taken'):''}${showCurses?cell(given,'Curses from enemies'):''}</tr>`:'';
   }).join('');
-  return rows?`<div class="stats-table-wrap stats-combat-rounds"><table class="stats-table">
+  return rows?`<div class="stats-table-wrap stats-combat-rounds"><table class="stats-table stats-responsive-table">
     <caption>Averages by Round</caption><thead><tr><th scope="col">Round</th>
       ${showDamage?'<th scope="col">Damage taken</th>':''}${showCurses?'<th scope="col">Curses from enemies</th>':''}</tr></thead>
     <tbody>${rows}</tbody></table></div>`:'';
@@ -1610,8 +1648,8 @@ const regionRate=(successes,attempts)=>attempts?`${number(100*successes/attempts
 function regionThreat(entry) {
   const fights=entry.fights.filter(fight=>fight.result==='won'||fight.result==='lost');
   const won=fights.filter(fight=>fight.result==='won');
-  const taken=fights.flatMap(fight=>fight.party.length&&fight.party.every(member=>Number.isFinite(member.damage))
-    ?[total(fight.party,'damage')]:[]);
+  const damageFights=fights.filter(fight=>fight.party.length&&fight.party.every(member=>Number.isFinite(member.damage)));
+  const averageDamage=sample=>mean(sample.map(fight=>total(fight.party,'damage')));
   const exhaustions=entry.fights.flatMap(fight=>{
     const measured=fight.party.filter(member=>member.startHp>0&&Number.isFinite(member.endHp));
     const recorded=(fight.sources??[]).filter(source=>Number.isFinite(source.kills));
@@ -1623,7 +1661,8 @@ function regionThreat(entry) {
     pickRate:regionRate(entry.picked??0,entry.offered??0),
     runWinRate:regionRate(entry.wins??0,entry.decided??0),
     combatWinRate:regionRate(won.length,fights.length),
-    damage:mean(taken),
+    damage:averageDamage(damageFights),
+    damageByAct:actNames.map((_,depth)=>averageDamage(damageFights.filter(fight=>fight.depth===depth))),
     exhaustions:exhaustions.length?exhaustions.reduce((sum,count)=>sum+count,0):null,
     avgExhaustions:mean(exhaustions)
   };
@@ -1631,32 +1670,42 @@ function regionThreat(entry) {
 
 function regionOverview(samples,matchups,{artImage},hidden) {
   const metrics=[
-    ['Pick rate','pickRate'],['Run win rate after visiting','runWinRate'],['Combat win rate','combatWinRate'],
-    ['Avg damage taken per combat','damage'],['Hero exhaustions','exhaustions'],['Avg exhaustions per combat','avgExhaustions']
-  ];
+    ['Pick rate',threat=>threat.pickRate],['Run win rate after visiting',threat=>threat.runWinRate],
+    ['Combat win rate',threat=>threat.combatWinRate],
+    ['Avg damage taken per combat',threat=>threat.damage],
+    ...actNames.map((act,depth)=>[`Avg damage taken · Act ${act}`,threat=>threat.damageByAct[depth]]),
+    ['Hero exhaustions',threat=>threat.exhaustions],['Avg exhaustions per combat',threat=>threat.avgExhaustions]
+  ].filter(([,read])=>samples.some(([, , ,threat])=>hasStat(read(threat))));
   const selection=(picked,passed)=>{
     const matchup=matchups.get(`${picked}:${passed}`);
-    if (!matchup) return '—';
+    if (!matchup?.offered) return '';
     const count=matchup.picked??0;
+    if (!count) return `${number(matchup.offered)} ${matchup.offered===1?'offer':'offers'}`;
     return `${number(count)} / ${number(matchup.offered)} <small>(${number(100*count/matchup.offered)}%)</small>`;
   };
   return `<div id="stats-region-panel-overview" class="stats-region-overview" role="tabpanel" aria-labelledby="stats-region-tab-overview"
     ${hidden?'hidden':''}>
     <div class="stats-table-wrap stats-region-table-wrap" tabindex="0" role="region" aria-label="Region comparison">
-      <table class="stats-table stats-region-overview-table"><thead><tr><th scope="col">Stat</th>
+      <table class="stats-table stats-region-overview-table stats-responsive-table"><thead><tr><th scope="col">Stat</th>
         ${samples.map(([id,region])=>`<th scope="col">${artImage?.({name:region.name,image:`/art/${id}.jpg`},'stats-region-overview-art',true)??''}
           <span>${region.name}</span></th>`).join('')}</tr></thead><tbody>
-        ${metrics.map(([label,key])=>`<tr><th scope="row">${label}</th>
-          ${samples.map(([, , ,threat])=>`<td>${typeof threat[key]==='string'?threat[key]:formatNumber(threat[key],2)}</td>`).join('')}</tr>`).join('')}
+        ${metrics.map(([label,read])=>`<tr><th scope="row">${label}</th>
+          ${samples.map(([,region, ,threat])=>{
+            const value=read(threat);
+            return statCell(value,region.name,typeof value==='string'?value:formatNumber(value,2));
+          }).join('')}</tr>`).join('')}
       </tbody></table>
     </div>
     <div class="stats-region-selection-heading"><h3>Region Selection</h3>
       <p class="stats-note">Each cell shows picks out of times offered together, followed by the pick rate.</p></div>
     <div class="stats-table-wrap stats-region-table-wrap" tabindex="0" role="region" aria-label="Region Selection">
-      <table class="stats-table stats-region-matchups"><thead><tr><th scope="col">Picked region ↓<br><small>Passed-over region →</small></th>
+      <table class="stats-table stats-region-matchups stats-responsive-table"><thead><tr><th scope="col">Picked region →<br><small>Passed-over region ↓</small></th>
         ${samples.map(([,region])=>`<th scope="col">${region.name}</th>`).join('')}</tr></thead><tbody>
-        ${samples.map(([picked,region])=>`<tr><th scope="row">${region.name}</th>
-          ${samples.map(([passed])=>`<td>${selection(picked,passed)}</td>`).join('')}</tr>`).join('')}
+        ${samples.map(([passed,region])=>`<tr><th scope="row">${region.name}</th>
+          ${samples.map(([picked,pickedRegion])=>{
+            const value=selection(picked,passed);
+            return statCell(value,pickedRegion.name,value);
+          }).join('')}</tr>`).join('')}
       </tbody></table>
     </div>
   </div>`;
@@ -1788,6 +1837,7 @@ const attackBonusTokens=new Set(['strength','keen','vulnerable']);
 const dotTokens=new Set(['poison','bleed']);
 const avoidanceTokens=new Set(['blind','stealth']);
 const blockingTokens=new Set(['block','weak','tough']);
+const indirectRateTokens=new Set(['power','mark','charge','focus']);
 const tokenType=id=>specialTokens.has(id)?'Special':negativeTokens.includes(id)?'Negative':'Positive';
 
 function tokenStats(fights,options,personal=false) {
@@ -1830,7 +1880,22 @@ function tokenStats(fights,options,personal=false) {
     const measured=(personal?[fight]:fight.party).filter(member=>member.wardBlocks);
     return measured.length?measured.flatMap(member=>Object.values(member.wardBlocks)).reduce((sum,count)=>sum+count,0):undefined;
   };
+  const avoidedEffects=(id,fight,curse)=> (personal?[fight]:fight.party).reduce((sum,member)=>
+    sum+Object.entries(member.effectsAvoided?.[id]??{}).reduce((subtotal,[status,count])=>
+      subtotal+((status==='curse')===curse?count:0),0),0);
   const indirect=(id,fight,field)=>fight.indirectTokenImpact?.[id]?.[field]??0;
+  const impactPerToken=(id,readImpact,indirectOnly)=>{
+    let effect=0,tokens=0;
+    for (const fight of fights) {
+      const gained=gainCount(id,fight), applied=read(fight.tokensApplied,id);
+      if (gained===undefined&&applied===undefined) continue;
+      const value=readImpact(fight);
+      if (!Number.isFinite(value)||indirectOnly&&fight.indirectTokenImpact===undefined&&fight.heroTokenImpact===undefined) continue;
+      effect+=value;
+      tokens+=(gained??0)+(applied??0);
+    }
+    return perEnergy(effect,tokens);
+  };
   const ids=[...new Set(fights.flatMap(fight=>[
     ...Object.keys(heroGains(fight)??{}),...Object.keys(fight.tokensApplied??{}),
     ...Object.keys(fight.heroTokenUses??fight.tokensUsed??fight.tokensConsumed??{}),...Object.keys(fight.tokenBreakpoints??{}),
@@ -1840,6 +1905,7 @@ function tokenStats(fights,options,personal=false) {
     read(fight.tokenBreakpoints,id)>0||impact(id,fight,'attack')>0||impact(id,fight,'dot')>0||
     ['damage','prevented','healed'].some(field=>indirect(id,fight,field)>0)||
     ((fight.heroTokenImpact!==undefined||!negativeTokens.includes(id))&&mitigated(id,fight)>0))))];
+  for (const id of avoidanceTokens) if (!ids.includes(id)&&fights.some(fight=>avoidedEffects(id,fight,true)||avoidedEffects(id,fight,false))) ids.push(id);
   if (!ids.includes('ward')&&fights.some(fight=>wardBlocks(fight)>0)) ids.push('ward');
   const peak=(id,get)=>{
     const counts=fights.map(get).filter(Boolean);
@@ -1871,6 +1937,13 @@ function tokenStats(fights,options,personal=false) {
       const label=avoidanceTokens.has(id)?'Damage avoided':'Damage blocked';
       add(label,directMitigation);
     }
+    if (avoidanceTokens.has(id)) {
+      const curses=measure(fight=>avoidedEffects(id,fight,true)).value;
+      const tokens=measure(fight=>avoidedEffects(id,fight,false)).value;
+      add('Negative effects avoided',curses+tokens);
+      add('Curses avoided',curses);
+      add('Negative tokens avoided',tokens);
+    }
     if (id==='ward') add('Effects blocked',measure(wardBlocks).value);
     const indirectDamage=measure(fight=>indirect(id,fight,'damage')).value;
     const indirectMitigation=measure(fight=>indirect(id,fight,'prevented')).value;
@@ -1878,6 +1951,24 @@ function tokenStats(fights,options,personal=false) {
     add('Indirect damage dealt',indirectDamage);
     add('Indirect damage mitigated',indirectMitigation);
     add('Indirect HP healed',indirectHealing);
+    const indirectOnly=indirectRateTokens.has(id);
+    const addRate=(label,readImpact)=>{
+      const rate=impactPerToken(id,readImpact,indirectOnly);
+      if (hasStat(rate)) values.push([label,rate,2]);
+    };
+    if (indirectOnly||attackBonusTokens.has(id)||dotTokens.has(id)) {
+      addRate('Damage dealt per token',fight=>{
+        const attack=impact(id,fight,'attack'), dot=impact(id,fight,'dot');
+        return attack===undefined&&dot===undefined&&!indirectOnly?null:
+          (attack??0)+(dot??0)+indirect(id,fight,'damage');
+      });
+    }
+    if (indirectOnly||avoidanceTokens.has(id)||blockingTokens.has(id)) {
+      addRate('Damage mitigated per token',fight=>{
+        const direct=mitigated(id,fight);
+        return direct==null&&!indirectOnly?null:(direct??0)+indirect(id,fight,'prevented');
+      });
+    }
     const peakApplied=peak(id,fight=>fight.appliedTokenPeaks);
     const peakHeld=peak(id,fight=>fight.heroTokenPeaks??(!negative?fight.tokenPeaks:null));
     if (negative||applied.value>0) add('Peak on an enemy',peakApplied);
@@ -2215,14 +2306,17 @@ function virtuePhaseStats(runs,{escape,preview}) {
   const nameFor=order=>order===0?'Opening Rewards':order%2?
     `Map before Combat ${(order+1)/2}`:`Rewards after Combat ${order/2}`;
   const virtues=Object.keys(virtueFace);
-  return `<div class="stats-table-wrap"><table class="stats-table stats-virtue-phases">
-    <caption>Times seen / times picked</caption>
+  return `<div class="stats-table-wrap"><table class="stats-table stats-virtue-phases stats-responsive-table">
+    <caption>Times seen and picked</caption>
     <thead><tr><th scope="col">Phase</th>${virtues.map(name=>`<th scope="col"><span class="stats-virtue-heading">
       ${preview?.(artFor('virtues',name),'stats-virtue-icon')??''}<span>${escape(name)}</span></span></th>`).join('')}</tr></thead>
     <tbody>${[...phases].sort(([a],[b])=>a-b).map(([order,rows])=>
       `<tr><th scope="row">${nameFor(order)}</th>${virtues.map(name=>{
         const row=rows.get(name);
-        return row?`<td data-virtue="${escape(name)}">${number(row.seen)} / <strong>${number(row.picked)}</strong></td>`:'<td>—</td>';
+        if (!row) return statCell(null,escape(name));
+        return `<td data-virtue="${escape(name)}" data-stat-label="${escape(name)}">${[
+          row.seen?`${number(row.seen)} seen`:'',row.picked?`<strong>${number(row.picked)} picked</strong>`:''
+        ].filter(Boolean).join(' / ')}</td>`;
       }).join('')}</tr>`).join('')}</tbody>
     </table></div>`;
 }
@@ -2314,7 +2408,7 @@ function detailedActionStats(fights,options) {
     label,members.reduce((sum,member)=>sum+(member.attackCheckDraws?.[key]??0),0)
   ]);
   const flips=outcomes.reduce((sum,[,count])=>sum+count,0);
-  const checks=flips?outcomes.map(([label,count])=>[label,`${number(count)} (${number(100*count/flips)}%)`]):[];
+  const checks=outcomes.filter(([,count])=>count>0).map(([label,count])=>[label,`${number(count)} (${number(100*count/flips)}%)`]);
   const ward=sums('wardBlocks');
   const mitigation=sums('prevented');
   const usedActions=new Map();
@@ -2334,10 +2428,10 @@ function detailedActionStats(fights,options) {
     totals.set(name,action);
   }
   const breakdown=totals.size?`<div><h3>Recorded Action Totals</h3>
-    <div class="stats-table-wrap"><table class="stats-table">
+    <div class="stats-table-wrap"><table class="stats-table stats-responsive-table">
       <thead><tr><th scope="col">Action</th><th scope="col">Times recorded</th><th scope="col">Total value</th></tr></thead>
       <tbody>${[...totals].sort(([a],[b])=>a.localeCompare(b)).map(([name,row])=>`<tr><th scope="row">${options.escape(name)}</th>
-        ${['count','value'].map(key=>`<td>${number(row[key])}</td>`).join('')}</tr>`).join('')}</tbody>
+        ${statCell(row.count,'Times recorded')}${statCell(row.value,'Total value')}</tr>`).join('')}</tbody>
     </table></div></div>`:'';
   const metrics=(label,rows)=>rows.length?`<div><h3>${label}</h3>${recapMetrics(rows)}</div>`:'';
   if (!members.length&&!totals.size) return '';
@@ -2488,6 +2582,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   }
   const matching=filterRuns(runs,filter);
   const groups=[['sample','Run sample',[['standard','No debug actions'],['assisted','Debug used'],['all','All samples']]],
+    ['outcome','Result',[['all','All Results'],['victory','Wins'],['defeat','Losses']]],
     ['abandoned','Abandoned runs',[['','Exclude'],['include','Include']]],
     ['mode','Mode',[['','Any mode'],['offline','Offline'],['online','Online'],[allOnlineMode,'Online Only — All Accounts']]],
     ['device','Device',[['','Any device'],...Object.entries(runDevices),['unknown','Unknown device']]],
@@ -2505,7 +2600,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   const sections=tab==='stats'?statsOverviewSections(matching.map(run=>statsRunForFilter(run,filter)),surface):null;
   const body=sections?recapNavigation(sections,button,'Stats sections')+renderRecapSections(sections):runHistoryList(matching,surface);
   return `${pageControls(button)}
-    <main class="stats-screen">
+    <main class="stats-screen"${tab==='stats'?' data-aggregate-stats':''}>
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
       ${historyAccount?'':button('Import Runs','stats-import',{css:'quiet',disabled:loading||historyTransfer})}
       ${button('Export Filtered Runs','stats-export',{css:'quiet',disabled:loading||historyTransfer||!matching.length})}</div>

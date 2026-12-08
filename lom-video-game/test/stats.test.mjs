@@ -188,7 +188,7 @@ test('Stats separates Combat variants, combines path metrics, and averages aspec
   assert.match(paths,/<span>CRL1<\/span>/);
   assert.match(paths,/<h4>Fallen Star<\/h4>.*Cosmic Stalactite.*<dt>Times picked<\/dt><dd>2<\/dd>.*<dt>Choice rate<\/dt><dd>100% <small>2\/2<\/small>.*<dt>Avg rounds<\/dt><dd>5<\/dd>/s);
   assert.doesNotMatch(view,/>Encounter and Location<\/h2>/);
-  assert.match(view.split('id="recap-campfire"')[1],/Not Used.*<td>2<\/td>/s);
+  assert.match(view.split('id="recap-campfire"')[1],/Not Used.*<td data-stat-label="Runs">2<\/td>/s);
   assert.match(view,/id="combat-aspect-tab-average"[^>]*aria-selected="true"[^>]*>Average<\/button>\s*<button[^>]*id="combat-aspect-tab-total"[^>]*aria-selected="false"/s);
   const [averages,totals]=view.split('id="combat-aspect-panel-average"')[1].split('id="combat-aspect-panel-total"');
   assert.match(totals,/<strong>80<\/strong><span>Damage dealt<\/span>/);
@@ -760,7 +760,7 @@ test('run stats preserve draft passes, Virtue targets, fight results, and actual
   const traveling=summarizeRun(run,'offline','defeat');
   const overall=statsView({...recapOptions,runs:[revealed,traveling],tab:'stats',
     filter:{sample:'all',abandoned:'include'}});
-  assert.match(overall,/<h6>Picked Against<\/h6>[\s\S]*Infused Ursine[\s\S]*Moving Glacier[\s\S]*<td>1<\/td>/i);
+  assert.match(overall,/<h6>Picked Against<\/h6>[\s\S]*Infused Ursine[\s\S]*Moving Glacier[\s\S]*<td data-stat-label="Times picked against">1<\/td>/i);
   assert.match(overall,/<h4>Locations<\/h4>[\s\S]*<dt>Times seen<\/dt><dd>2<\/dd>/);
   assert.doesNotMatch(runDetail(traveling,recapOptions),/<h2[^>]*>Picked Against<\/h2>/);
   expectVirtue(traveling,'Discover',seen('Discover'),picked('Discover')+1,0);
@@ -1093,6 +1093,7 @@ test('Card Types shows drawn, combat effects and efficiency based on Energy spen
   const fight=run.stats.detail.fights[0];
   assert.equal(fight.basicEnergyUses.filter(row=>row.seat===0).reduce((sum,row)=>sum+(row.drawn??0),0),2);
   assert.equal(fight.actionTotals['Play Energy'],undefined);
+  run.combat.round=2;
   fight.cards=[
     {id:'strike',seat:0,drawn:3,drawnOutsideRed:1,played:2,energy:4,damage:9,hpSaved:3,healed:2,
       cardsDrawn:10,cardsDrawnOutsideRed:2,energyRefreshed:9,energyRefreshedOutsideRed:1,
@@ -1108,7 +1109,8 @@ test('Card Types shows drawn, combat effects and efficiency based on Energy spen
   const personal=aggressive(0);
   for (const [label,value] of [
     ['Drawn','3'],['Offensive tokens generated','3'],['Defensive tokens generated','3'],['Tokens generated','11'],
-    ['Damage dealt per Energy','2.25'],['Damage mitigated per Energy','1.25'],['Control total','9'],['Control per Energy','2.25']
+    ['Damage dealt per Energy','2.25'],['Damage mitigated per Energy','1.25'],['Control total','9'],['Control per Energy','2.25'],
+    ['Damage dealt per round','4.5'],['Damage mitigated per round','2.5'],['Control per round','4.5']
   ]) assert.ok(personal.includes(`<dt>${label}</dt><dd>${value}</dd>`),label);
   assert.match(aggressive(null),/<dt>Drawn<\/dt><dd>5<\/dd>/);
   assert.match(aggressive(null),/<dt>Damage dealt per Energy<\/dt><dd>2<\/dd>/);
@@ -1563,11 +1565,11 @@ test('Rewards shows drafted pairs and each change by hero, and overall Virtue st
     ...options,artImage:()=>''});
   const phases=overall.split('>Virtues by Phase</h3>')[1];
   const phaseCells=label=>phases.split(`<th scope="row">${label}</th>`)[1].split('</tr>')[0];
-  assert.equal([...phases.matchAll(/<caption>Times seen \/ times picked<\/caption>/g)].length,1);
-  assert.match(phaseCells('Opening Rewards'),/<td data-virtue="Alter">1 \/ <strong>1<\/strong><\/td>/);
-  assert.match(phaseCells('Rewards after Combat 1'),/<td data-virtue="Alter">1 \/ <strong>0<\/strong><\/td>/);
-  assert.match(phaseCells('Map before Combat 2'),/<td data-virtue="Discover">1 \/ <strong>0<\/strong><\/td>/);
-  assert.match(phaseCells('Map before Combat 2'),/<td data-virtue="Refine">1 \/ <strong>1<\/strong><\/td>/);
+  assert.equal([...phases.matchAll(/<caption>Times seen and picked<\/caption>/g)].length,1);
+  assert.match(phaseCells('Opening Rewards'),/<td data-virtue="Alter" data-stat-label="Alter">1 seen \/ <strong>1 picked<\/strong><\/td>/);
+  assert.match(phaseCells('Rewards after Combat 1'),/<td data-virtue="Alter" data-stat-label="Alter">1 seen<\/td>/);
+  assert.match(phaseCells('Map before Combat 2'),/<td data-virtue="Discover" data-stat-label="Discover">1 seen<\/td>/);
+  assert.match(phaseCells('Map before Combat 2'),/<td data-virtue="Refine" data-stat-label="Refine">1 seen \/ <strong>1 picked<\/strong><\/td>/);
   assert.doesNotMatch(view,/Virtues by phase/);
 
   recap.detail.drafts[0].pairs[0].push({id:'TC09',seat:1,virtue:'Alter'},
@@ -1798,12 +1800,12 @@ test('combat threat metrics keep variants separate and average only measured rou
   assert.match(normal,/<dt>Curses given to heroes<\/dt><dd>16<\/dd>/);
   const averages=normal.split('<caption>Averages by Round</caption>')[1].split('</table>')[0];
   assert.match(averages,/<th scope="col">Damage taken<\/th><th scope="col">Curses from enemies<\/th>/);
-  assert.match(averages,/<th scope="row">Round 1<\/th>\s*<td>4 <small class="recap-rate">\(3 fights\)<\/small><\/td><td>1.33 <small class="recap-rate">\(3 fights\)<\/small>/);
-  assert.match(averages,/<th scope="row">Round 3<\/th>\s*<td>9 <small class="recap-rate">\(2 fights\)<\/small>/);
+  assert.match(averages,/<th scope="row">Round 1<\/th>\s*<td data-stat-label="Damage taken">4 <small class="recap-rate">\(3 fights\)<\/small><\/td><td data-stat-label="Curses from enemies">1.33 <small class="recap-rate">\(3 fights\)<\/small>/);
+  assert.match(averages,/<th scope="row">Round 3<\/th>\s*<td data-stat-label="Damage taken">9 <small class="recap-rate">\(2 fights\)<\/small>/);
   assert.doesNotMatch(averages,/Round 4/);
   const elite=combats.split('<h4>The Twins+</h4>')[1];
   assert.match(elite,/<dt>Avg rounds to win<\/dt><dd>5<\/dd>/);
-  assert.match(elite,/<th scope="row">Round 5<\/th>\s*<td>10 <small class="recap-rate">\(1 fight\)<\/small>/);
+  assert.match(elite,/<th scope="row">Round 5<\/th>\s*<td data-stat-label="Damage taken">10 <small class="recap-rate">\(1 fight\)<\/small>/);
   const location=combats.split('<h4>Locations</h4>')[1].split('<h4>Pairings</h4>')[0];
   assert.match(location,/<dt>Destruction rate<\/dt><dd>100%<\/dd>/);
   assert.match(location,/<dt>Avg rounds to destroy<\/dt><dd>2<\/dd>/);
@@ -1903,7 +1905,7 @@ test('Stats counts card acquisitions and appearances once per combat and run',()
   ]) assert.ok(ability.includes(`<dt>${label}</dt><dd>${count}</dd>`),label);
   const core=gallery.split('<h3>Stance of Fury</h3>')[1].split('</article>')[0];
   assert.match(core,/<dt>Upgraded<\/dt><dd>1<\/dd>/);
-  assert.match(markup,/<th scope="row">.*Crow<\/span><\/th>\s*<td>0<\/td>\s*<td>0<\/td>\s*<td>—<\/td>\s*<td>2 runs · 1 win · 50% win rate<\/td>/s);
+  assert.match(markup,/<th scope="row">.*Crow<\/span><\/th>\s*(?:<td[^>]*><\/td>\s*)*<td data-stat-label="Second Heroic Energy">2 runs · 1 win · 50% win rate<\/td>/s);
 });
 
 test('card healing records unused HP and top healing shows the recorded amount',()=>{
@@ -1979,8 +1981,10 @@ test('Regions count distinct route picks, visiting runs, and their combat result
   assert.match(region('crater'),/<dt>Runs seen<\/dt><dd>3<\/dd>/);
   assert.match(region('crater'),/<dt>Runs visited<\/dt><dd>0<\/dd>/);
   const overview=view.split('id="stats-region-panel-overview"')[1].split('id="stats-region-panel-battlegrounds"')[0];
-  assert.match(overview,/<th scope="row">Pick rate<\/th>\s*<td>100% \(6\/6\)<\/td><td>—<\/td><td>—<\/td><td>0% \(0\/6\)<\/td>/);
-  assert.match(overview,/<th scope="row">Battlegrounds<\/th>\s*<td>—<\/td><td>—<\/td><td>—<\/td><td>3 \/ 3 <small>\(100%\)<\/small><\/td>/);
+  assert.match(overview,/<th scope="row">Avg damage taken · Act III<\/th>\s*<td data-stat-label="Battlegrounds">10<\/td>/);
+  assert.doesNotMatch(overview,/Avg damage taken · Act IV/);
+  assert.match(overview,/<th scope="row">Pick rate<\/th>\s*<td data-stat-label="Battlegrounds">100% \(6\/6\)<\/td>(?:<td[^>]*><\/td>){3}/);
+  assert.match(overview,/<th scope="row">Crater<\/th>\s*<td data-stat-label="Battlegrounds">3 \/ 3 <small>\(100%\)<\/small><\/td>/);
   const battlegrounds=view.split('data-region="battlegrounds"')[1].split('data-region="manor"')[0];
   assert.deepEqual([...battlegrounds.matchAll(/data-combat-act="(\d+)"/g)].map(match=>match[1]),['1','2','3']);
   assert.deepEqual([...battlegrounds.matchAll(/data-pairing-act="(\d+)"/g)].map(match=>match[1]),['1','2','3']);
@@ -2020,10 +2024,10 @@ test('Region Selection counts joint offers independently of which region was pic
     return run;
   });
   const html=statsView({runs,filter:{sample:'all',abandoned:'include'},button:String,escape:String,preview:()=>''});
-  const matrix=html.split('class="stats-table stats-region-matchups"')[1].split('</table>')[0];
-  assert.match(matrix,/Picked region ↓<br><small>Passed-over region →<\/small>/);
-  assert.match(matrix,/<th scope="row">Battlegrounds<\/th>\s*<td>—<\/td><td>1 \/ 4 <small>\(25%\)<\/small><\/td><td>—<\/td><td>1 \/ 4 <small>\(25%\)<\/small><\/td>/);
-  assert.match(matrix,/<th scope="row">Crater<\/th>\s*<td>1 \/ 4 <small>\(25%\)<\/small><\/td>/);
+  const matrix=html.split('class="stats-table stats-region-matchups stats-responsive-table"')[1].split('</table>')[0];
+  assert.match(matrix,/Picked region →<br><small>Passed-over region ↓<\/small>/);
+  assert.match(matrix,/<th scope="row">Battlegrounds<\/th>\s*<td data-stat-label="Battlegrounds"><\/td><td data-stat-label="The Manor">1 \/ 4 <small>\(25%\)<\/small><\/td><td data-stat-label="Underworld"><\/td><td data-stat-label="Crater">1 \/ 4 <small>\(25%\)<\/small><\/td>/);
+  assert.match(matrix,/<th scope="row">Crater<\/th>\s*<td data-stat-label="Battlegrounds">1 \/ 4 <small>\(25%\)<\/small><\/td>/);
 });
 
 test('curses from a location stay out of the combat metrics and compact round table',()=>{
@@ -2039,6 +2043,82 @@ test('curses from a location stay out of the combat metrics and compact round ta
   const region=markup.split('data-region="battlegrounds"')[1].split('data-region="manor"')[0];
   const [combat,location]=region.split('<h4>Locations</h4>');
   assert.doesNotMatch(combat,/Curses given to heroes|Curses from enemies/);
-  assert.match(combat,/<caption>Averages by Round<\/caption>/);
+  assert.doesNotMatch(combat,/<caption>Averages by Round<\/caption>/);
   assert.match(location,/<dt>Curses given<\/dt><dd>3<\/dd>/);
+});
+
+
+test('Stats filters and exports the same matching results',()=>{
+  const run=summarizeRun(createRun([{id:'reaver',mentor:'adept',rank:0}],242),'offline','victory');
+  const runs=['victory','defeat','abandoned'].map(outcome=>({...run,outcome,route:['The Twins']}));
+  const filters={sample:'all',abandoned:'include'};
+  for (const outcome of ['victory','defeat']) {
+    assert.deepEqual(filterRuns(runs,{...filters,outcome}).map(run=>run.outcome),[outcome]);
+  }
+  assert.deepEqual(filterRuns(runs,{...filters,outcome:'all'}),runs);
+  assert.equal(filterRuns(runs,{sample:'all',outcome:'all'}).length,2);
+});
+
+test('A missed attack credits avoided on-hit effects once across Blind and Stealth',()=>{
+  for (const [kind,blind,stealth,expected] of [
+    ['CR05',1,1,{blind:{curse:.5},stealth:{curse:.5}}],
+    ['BG01',0,1,{stealth:{weak:1}}],
+    ['BG07',1,0,{blind:{blind:1}}]
+  ]) {
+    let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+      {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+    const [attacker,...others]=run.combat.enemies;
+    Object.assign(attacker,{kind,tokens:{blind},intentions:[run.party[0].rank]});
+    others.forEach(enemy=>{enemy.intentions=[];});
+    run.combat.heroes[0].tokens.stealth=stealth;
+    run.main.at(-1).hit='Miss';
+    run=dispatch(run,{type:'end'});
+    const skip=run.combat.prompt.choices.findIndex(choice=>choice[0]==='Skip');
+    run=dispatch(run,{type:'choose-effect',option:skip});
+    const recap=summarizeRun(run,'offline','victory');
+    assert.deepEqual(recap.detail.fights[0].party[0].effectsAvoided,expected);
+    const view=statsView({runs:[recap],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
+    assert.match(view,/<dt>Negative effects avoided<\/dt><dd>(?:0.5|1)<\/dd>/);
+  }
+});
+
+test('Token efficiency uses the recorded impacts and includes tokens that go unused',()=>{
+  const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const recap=summarizeRun(run,'offline','victory');
+  const [fight]=recap.detail.fights;
+  Object.assign(fight,{
+    heroTokenGains:{block:4,power:3},tokensApplied:{poison:2},
+    heroTokenImpact:{block:{prevented:6},poison:{dotdealt:5}},
+    indirectTokenImpact:{power:{damage:9,prevented:3}}
+  });
+  recap.detail.fights.push({...fight,heroTokenGains:{power:3},tokensApplied:{},heroTokenImpact:{},indirectTokenImpact:undefined});
+  const html=statsView({runs:[recap],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
+  const token=name=>html.split(`<h4>${name}</h4>`)[1].split('</article>')[0];
+  assert.match(token('Block'),/<dt>Damage mitigated per token<\/dt><dd>1.5<\/dd>/);
+  assert.match(token('Poison'),/<dt>Damage dealt per token<\/dt><dd>2.5<\/dd>/);
+  assert.match(token('Power'),/<dt>Damage dealt per token<\/dt><dd>1.5<\/dd>/);
+  assert.match(token('Power'),/<dt>Damage mitigated per token<\/dt><dd>0.5<\/dd>/);
+});
+
+test('Virtue rates use recorded draft choices and count overlapping pick thresholds',()=>{
+  const seed=summarizeRun(createRun([{id:'reaver',mentor:'adept',rank:0}],242),'offline','victory');
+  const runs=[[0,'victory'],[0,'defeat'],[2,'defeat'],[3,'victory']].map(([picks,outcome],index)=>{
+    const run={...structuredClone(seed),id:'virtue-'+index,outcome};
+    run.detail.drafts=[-1,1,2].map((depth,draft)=>({
+      depth,status:'claimed',pairs:[[
+        {id:'strike',virtue:'Alter',seat:draft<picks?0:null},
+        {id:'defend',virtue:'Refine',seat:draft<picks?null:0}
+      ]]
+    }));
+    return run;
+  });
+  const html=statsView({runs,filter:{sample:'all'},button:String,escape:String,preview:()=>''});
+  const alter=html.split('<h4>Alter</h4>')[1].split('</article>')[0];
+  assert.match(alter,/<dt>Act I pick rate<\/dt><dd>50% <small>2\/4<\/small><\/dd>/);
+  assert.match(alter,/<dt>Act IV pick rate<\/dt><dd>25% <small>1\/4<\/small><\/dd>/);
+  assert.match(alter,/<dt>Win rate when picked 0<\/dt><dd>50% <small>1\/2<\/small><\/dd>/);
+  assert.match(alter,/<dt>Win rate when picked 2\+<\/dt><dd>50% <small>1\/2<\/small><\/dd>/);
+  assert.match(alter,/<dt>Win rate when picked 3\+<\/dt><dd>100% <small>1\/1<\/small><\/dd>/);
+  assert.doesNotMatch(alter,/<dt>Applied<\/dt>/);
 });

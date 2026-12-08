@@ -2119,20 +2119,24 @@ html.no-motion .shared-cursor { transition:none; }
   border-radius:50%; box-shadow:0 2px 8px #0009; font-size:1.35rem;
 }
 .btn.page-float-back { position:absolute; top:var(--page-control-top); left:var(--page-control-left); }
+.page-float-controls {
+  position:fixed; inset:0 auto auto 0; width:min(100vw,100%); height:100dvh; z-index:90; pointer-events:none;
+}
 .btn.page-float-up {
-  position:fixed; z-index:90;
+  position:absolute; pointer-events:auto;
   right:calc(1.25rem + env(safe-area-inset-right)); bottom:max(.45rem,env(safe-area-inset-bottom));
 }
 .stats-screen {
-  --stats-screen-width:min(1480px,100vw);
   --stats-screen-padding:clamp(.7rem,2vw,1.6rem);
   --stats-card-height:300px; --stats-enemy-height:300px; --stats-location-height:200px; --stats-symbol-height:200px;
   --stats-card-width:calc(var(--stats-card-height) * 5 / 7); --stats-token-size:100px;
   --stats-card-tile-width:27rem;
   width:min(1480px,100%); margin-inline:auto; padding:var(--stats-screen-padding);
   padding-top:calc(var(--page-control-top) + var(--page-control-size) + .45rem);
-  display:grid; gap:.8rem; align-content:start; font-size:1rem;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:.8rem; align-content:start; font-size:1rem;
 }
+[data-aggregate-stats] [data-empty-stat] { display:none; }
+[data-aggregate-stats] dl:not(:has(> :not([data-empty-stat]))) { display:none; }
 .stats-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.55rem; }
 .stats-heading h1 { margin:0; font-size:clamp(1.6rem,3vw,2.6rem); }
 .recap-top-menu { display:grid; gap:.8rem; }
@@ -2319,6 +2323,14 @@ html.no-motion .shared-cursor { transition:none; }
   width:min(100%,var(--stats-art-width)); height:min(var(--stats-art-height),calc(100vw - 4rem)); min-height:0; padding:0;
 }
 .stats-screen .stats-asset.art-button img { height:100%; width:auto; max-width:100%; object-fit:contain; }
+#recap-card-types + .stats-gallery .stats-gallery-item {
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr); grid-template-rows:auto 1fr;
+  grid-template-areas:'art name' 'values values';
+}
+#recap-card-types + .stats-gallery .stats-card-type-values { grid-area:values; display:grid; gap:.45rem; min-width:0; }
+#recap-card-types + .stats-gallery .stats-card-type-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#recap-card-types + .stats-gallery .stats-card-type-metrics > div { display:block; }
+#recap-card-types + .stats-gallery .stats-card-type-metrics dd { text-align:left; }
 #recap-card-types + .stats-gallery .stats-asset img[src$="/Trait_Tactical.png"] {
   width:100%; height:22px; object-fit:cover; object-position:left center; border-radius:0;
 }
@@ -2519,9 +2531,6 @@ html.no-motion .shared-cursor { transition:none; }
 
 .recap-section-nav,.glossary-tabs {
   position:sticky; top:var(--page-nav-top); z-index:10; display:flex; gap:.25rem; min-width:0;
-  /* Leave space for the floating Back button where it shares the top edge. */
-  margin-left:max(0px,calc(var(--page-control-left) + var(--page-control-size) + .45rem
-    - (100vw - var(--stats-screen-width)) / 2 - var(--stats-screen-padding)));
   overflow-x:auto; scrollbar-width:thin; padding:.28rem; border:1px solid var(--control-edge);
   border-radius:7px; background:var(--surface-dark);
 }
@@ -2676,6 +2685,29 @@ html.no-motion .shared-cursor { transition:none; }
 @media (max-width:680px) {
   .stats-region-summary { grid-template-columns:minmax(0,1fr); }
   .stats-region-art { aspect-ratio:2 / 1; }
+  #app:has(> [data-aggregate-stats]) { overflow-x:clip; }
+  [data-aggregate-stats] :is(.stats-view-panel,.recap-summary-chart-body) { grid-template-columns:minmax(0,1fr); }
+  [data-aggregate-stats] .stats-region-tabs { flex-wrap:wrap; }
+  [data-aggregate-stats] .stats-region-locations .stats-gallery-location { grid-auto-flow:row; }
+  [data-aggregate-stats] .stats-region-lines dd { white-space:normal; }
+  .stats-responsive-table { display:block; min-width:0; }
+  .stats-responsive-table thead {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  .stats-responsive-table tbody,.stats-responsive-table tr { display:block; }
+  .stats-responsive-table tr { padding:.25rem .42rem; border-bottom:1px solid var(--line); }
+  .stats-responsive-table tr:last-child { border-bottom:0; }
+  .stats-responsive-table :is(th,td) { border-bottom:0; }
+  .stats-responsive-table th[scope="row"] { display:block; position:static; text-align:left; }
+  .stats-table.stats-responsive-table td[data-stat-label] {
+    display:flex; justify-content:space-between; gap:.65rem; inline-size:auto; text-align:right; white-space:normal;
+  }
+  .stats-responsive-table td[data-stat-label]::before {
+    content:attr(data-stat-label); text-align:left; color:var(--muted); margin-inline-end:auto;
+  }
+  .stats-region-matchups th[scope="row"]::before { content:'Passed over · '; }
+  .stats-region-matchups td[data-stat-label]::before { content:'Picked · ' attr(data-stat-label); }
+  .stats-responsive-table td:empty { display:none; }
 }
 
 .stats-combat-rounds caption { text-align:left; font-weight:700; margin-bottom:.15rem; }
@@ -4188,6 +4220,9 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 .glossary-gallery li { display:grid; gap:.3rem; width:min(var(--glossary-card),100%); text-align:center; min-width:0; overflow-wrap:anywhere; }
 .glossary-gallery .btn.glossary-art { position:relative; width:100%; padding:0; min-height:0; }
 .glossary-gallery img { width:100%; height:auto; aspect-ratio:auto 5 / 7; max-height:calc(var(--glossary-card) * 1.4); object-fit:contain; }
+@media (max-width:680px), (pointer:coarse) {
+  .glossary-gallery .glossary-standard-card { width:calc((100% - 3 * .6rem) / 4); font-size:.78rem; }
+}
 
 .glossary-enemy-gallery {
   --glossary-enemy-height:calc(var(--glossary-card) * 7 / 5);

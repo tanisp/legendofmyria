@@ -38,7 +38,7 @@ const basicRef=value=>object(value)&&optional(value.type,string)&&optional(value
   optional(value.seat,seat);
 const ref=value=>basicRef(value)&&optional(value.credits,credits=>Array.isArray(credits)&&credits.every(basicRef));
 const eventKinds=new Set(['fight','damage','healing','overkill','attack-check','card-draw','card-play','card-stat',
-  'token-created','token-used','token-impact','opponent-effect','action','energy-cleanup','virtue','deck-change','campfire']);
+  'token-created','token-used','token-impact','opponent-effect','effect-avoided','action','energy-cleanup','virtue','deck-change','campfire']);
 
 function validEvent(event) {
   return object(event)&&eventKinds.has(event.kind)&&
