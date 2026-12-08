@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v557', tags:['visual'], notes:[
+    'Enhance Immersion boosts damage numbers for every damage source. Damage of 5 or more shakes the board and damage of 10 or more also shakes the screen.'
+  ]},
   {version:'Beta v556', tags:['stats','ux'], notes:[
     'Stats hides zero and unrecorded values, and stacks wide tables and region locations on mobile.',
     'Region comparisons show average damage taken by act. Region Selection lists picked regions across the top.',

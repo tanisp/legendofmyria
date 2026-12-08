@@ -2216,8 +2216,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       let hitDelay=healing||statusHit?Math.max(delay,hpEndAt.get(from)??0):arrivalFor(from)??delay;
       const rapidSequence=!pace&&!healing&&!statusHit&&!serialEnemy&&hitCounts.get(from)>1;
       const damage=change.amount??Math.max(0,change.previous-change.hp);
-      const boardThreshold=enhanced&&change.hit?5:heavyHitThreshold;
-      const boosted=enhanced&&damage>=boardThreshold;
+      const boardThreshold=enhanced?5:heavyHitThreshold;
+      const boosted=enhanced&&damage>0&&!healing;
       const large=change.hit||damage>0||healing>0;
       const baseDuration=healing?680:rapidSequence?rapidHitDuration:large?560:360;
       const duration=baseDuration*impactMultiplier(healing||damage,.02)*(pace?.stretch??1);
@@ -2252,7 +2252,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const top=healing?box.top-3:pace||statusHit?box.top-6:rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
         const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02)*(pace?.stretch??1);
         const height=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,position.point[0],top,badgeDuration,hitDelay,
-          {large,offset:verticalOffset,anchor:rank?undefined:from,pace,boosted:badge.amount>0&&!healing&&boosted});
+          {large,offset:verticalOffset,anchor:rank?undefined:from,pace,boosted:boosted&&badge.amount>0});
         verticalOffset+=height*1.2+6;
       }
       const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
@@ -2272,7 +2272,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           defeatedImpacts.get(from).push(impact);
         }
         if (damage>=boardThreshold&&damage>(boardShakes.get(hitDelay)?.amount??0)) boardShakes.set(hitDelay,impact);
-        if (screen&&change.hit&&damage>=heavyHitThreshold&&damage>(screenShakes.get(hitDelay)?.amount??0)) {
+        if (screen&&damage>=heavyHitThreshold&&damage>(screenShakes.get(hitDelay)?.amount??0)) {
           screenShakes.set(hitDelay,impact);
         }
       } else if (piece&&change.blocked) glint(from,piece,tokenMotionDuration,hitDelay);
