@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v560', tags:['visual'], notes:[
+    'Enhance Immersion increases shake growth from 10% to 50% of the base per damage after the first.'
+  ]},
   {version:'Beta v559', tags:['feature','ux'], notes:[
     'Creator accounts keep full Debug and Undo access and can press O to enable or disable all local mods.',
     'Developer accounts use Debug and Undo in Sandbox runs. Mods are available to Creator accounts.',

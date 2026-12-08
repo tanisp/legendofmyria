@@ -188,7 +188,7 @@ function shakeDuration(duration,enhanced) {
 }
 
 function shake(element,{amount,duration,delay,easing},strength,enhanced=false) {
-  const distance=strength*(enhanced?5:1)*impactMultiplier(amount,.10);
+  const distance=strength*impactMultiplier(amount,enhanced?.50:.10);
   const frames=shakePattern.map(([x,y],index)=>{
     const progress=index/(shakePattern.length-1);
     const amplitude=distance*(1-progress)**1.45;
