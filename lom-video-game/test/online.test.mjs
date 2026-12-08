@@ -462,6 +462,11 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const undone=await devRoom(developer,'action',{command:{type:'undo'}});
     assert.equal(undone.undoAvailable,false);
     assert.equal(undone.run.log[0],'Opened the opening draft.');
+    const undoNotice={revision:undone.revision,seat:1};
+    assert.deepEqual(undone.undoNotice,undoNotice);
+    const guestUndo=await guest(devPath+'?revision='+edited.revision);
+    assert.deepEqual(guestUndo.room.undoNotice,undoNotice);
+    assert.equal(guestUndo.room.undoAvailable,false);
     const back={type:'debug',hero:1,action:'previous-phase'};
     assert.equal(undone.previousPhaseAvailable,false);
     const advanced=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'next-phase'}});

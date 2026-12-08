@@ -352,6 +352,14 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
 .error-toast .btn { min-height:24px; background:transparent; border:0; box-shadow:none; font-size:.74rem; padding:.12rem .24rem; }
 .error-toast .error-message { text-align:left; overflow-wrap:anywhere; }
 .error-toast .error-dismiss { font-size:.95rem; line-height:1; }
+.undo-toast {
+  position:fixed; inset:calc(max(var(--toolbar-bottom,0px),env(safe-area-inset-top)) + .5rem)
+    max(.65rem,env(safe-area-inset-right)) auto auto;
+  margin:0; padding:.5rem .75rem; max-width:min(22rem,calc(100% - 1.5rem));
+  border:1px solid var(--line); border-radius:7px; background:var(--surface-dark); color:var(--ink);
+  box-shadow:0 4px 16px #0009; font-size:.85rem; font-weight:600; pointer-events:none; overflow-wrap:anywhere;
+}
+.undo-toast::backdrop { display:none; }
 
 
 .hero-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 1.3rem; }

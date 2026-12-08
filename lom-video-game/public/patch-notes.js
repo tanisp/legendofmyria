@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v564', tags:['ux','multiplayer','visual'], notes:[
+    'Undo shows a fading notice at the top right for everyone in the run.',
+    'Stealth and Blind roll results start 100 ms earlier and fade in over 50 ms.'
+  ]},
   {version:'Beta v563', tags:['visual'], notes:[
     'Stealth and Blind roll results appear another 100 ms later and fade out at the end of their display time.'
   ]},

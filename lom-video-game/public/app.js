@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v563';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v564';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v559';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v563';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v564';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -4513,6 +4513,25 @@ function dismissErrorToast() {
   root.querySelector('.error-toast')?.remove();
 }
 
+function showUndoNotice(message) {
+  document.querySelector('#announcement').textContent=message;
+  document.querySelector('.undo-toast')?.remove();
+  const toast=document.createElement('div');
+  toast.className='undo-toast';
+  toast.setAttribute('popover','manual');
+  toast.setAttribute('aria-hidden','true');
+  toast.textContent=message;
+  const toolbarBottom=root.querySelector('.top')?.getBoundingClientRect().bottom??0;
+  toast.style.setProperty('--toolbar-bottom',Math.max(0,toolbarBottom)+'px');
+  document.body.append(toast);
+  toast.showPopover();
+  const fade=toast.animate([{opacity:1},{opacity:0}],{
+    delay:2500,duration:settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches?0:300,
+    fill:'forwards',easing:'ease-out'
+  });
+  fade.finished.then(()=>toast.remove(),()=>toast.remove());
+}
+
 function flipHeroicEnergy(image,previousArt) {
   const holder=image.parentElement;
   const previous=image.cloneNode(false);
@@ -7906,8 +7925,8 @@ function undo() {
   debugError = '';
   if (!debugPile(state,debugView.hero,debugView.zone)) debugView.zone = 'deck';
   persist();
-  document.querySelector('#announcement').textContent = 'Undid the last action.';
   render();
+  showUndoNotice('Undid the last action.');
   root.querySelector('[data-act="undo"]:not(:disabled)')?.focus({preventScroll:true});
 }
 
@@ -9245,6 +9264,7 @@ function leaveRoomView() {
   if (inRoom()) persist();
   clearSharedPointer();
   delete online.room;
+  document.querySelector('.undo-toast')?.remove();
   spectatedHero=null;
   clearTimeout(roomPollTimer);
   state=restoreOfflineSave();
@@ -9369,6 +9389,11 @@ function receiveRoom(snapshot,{force=false}={}) {
   }
   render({focusHeading:jump});
   if (newPing) showPing(room.ping);
+  if (!first&&room.undoNotice?.revision>old.revision) {
+    const seat=room.undoNotice.seat;
+    const name=heroes[state.party[seat]?.id]?.name??'A teammate';
+    showUndoNotice(seat===room.seat?'You undid the last action.':`${name} undid the last action.`);
+  }
 }
 
 function showClosedLobby(message,{mainMenu=false}={}) {

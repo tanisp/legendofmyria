@@ -528,6 +528,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         }))}:null,
         resolvingEffect:resolvingAction(room,true),actionNotice:room.actionNotices?.[seat],undoAvailable:debug&&Boolean(room.previous),
         previousPhaseAvailable:debug&&Boolean(previousPhase(room)),phaseRewindRevision:room.phaseRewindRevision,
+        undoNotice:room.undoNotice,
         teammateViews:teammateViews(room.run,seat,room.actionQueue),
         players:room.seats.map(player=>{
           const {user:owner,username,device,...visible}=player;
@@ -809,6 +810,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       }
     }
     resolvePlanned(room,seat,developer,input,face,answers);
+    if (input.type==='undo') room.undoNotice={revision:room.revision+1,seat};
     if (input.type==='undo'||input.type==='debug') {
       room.actionQueue=[];
       delete room.selectionPlans;
