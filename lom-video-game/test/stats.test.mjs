@@ -4,8 +4,20 @@ import { validOfflineRecap } from '../history-sync.mjs';
 import { availableNodes, combatTargets, createRun, describeCard, dispatch, playability, rewardOptions } from '../public/engine.js';
 import { onlineAccountSeat, restoreHistoricalAttackCredit, summarizeRun } from '../public/run-history.js';
 import { allOnlineMode, filterRuns, heroPerformance, runDetail, statsRunForFilter, statsView } from '../public/stats-view.js';
-import { phaseTimeRows, recordConsumed, recordHealing, recordEnemy, recordOpponentEffect, recordToken, recordTokenImpact } from '../public/run-stats.js';
+import { heroRunAspects, phaseTimeRows, recordConsumed, recordHealing, recordEnemy, recordOpponentEffect, recordToken, recordTokenImpact } from '../public/run-stats.js';
 import { formatGameVersion, nextGameVersion, groupPatchNotes, patchNotes, patchTags } from '../public/patch-notes.js';
+
+test('live hero aspects include prior fights and credit each hero for their own actions and Energy',()=>{
+  const member={damageDealt:9,defenseProvided:4,healingGiven:3,healed:1,unusedEnergy:2,
+    heroTokenGains:{move:2},control:{cardsDrawnOutsideRed:3,enemiesPushed:1,energyOutsideRed:1,cardsLostInRed:4},
+    actionTotals:{'Lose Ability':{value:2}}};
+  const fight={party:[{},member],cards:[{seat:1,energy:3,drawn:10},{seat:0,energy:6}],actionPhaseTracking:true};
+  const run={stats:{detail:{fights:[{...fight,result:'won'},{...fight,result:'ongoing'}]}},
+    combat:{heldCardPayments:{a:{hero:1,floating:1,sources:[{}]},b:{hero:0,floating:3,sources:[]}}}};
+  assert.deepEqual(heroRunAspects(run,1,2),{offense:18,defense:14,control:18,energy:14});
+  assert.deepEqual(heroRunAspects(run,0,0),{offense:0,defense:0,control:0,energy:15});
+  assert.deepEqual(heroRunAspects(run,1),{offense:18,defense:14,control:18,energy:10});
+});
 
 test('online modes use the same runs and distinguish account stats from party stats',()=>{
   const setup=[{id:'reaver',mentor:'crow',rank:0},{id:'adept',mentor:'lightbringer',rank:1}];

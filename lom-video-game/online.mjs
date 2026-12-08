@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
+import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, supply, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
 import { encounters, encounterName, heroes } from './public/content.js';
 import { backfillRedDraws } from './public/red-draw-history.js';
 import { historyDetail, isRunDevice, keepRunHistory, summarizeRun } from './public/run-history.js';
@@ -9,7 +9,7 @@ import { parseSeed, runId } from './public/seed.js';
 import { recordDecision, startReplay } from './public/run-replay.js';
 import { abilityArt, effectSource, energyArt } from './public/visual-events.js';
 import { patchNotes } from './public/patch-notes.js';
-import { adventureActNumber, trackPhaseTiming } from './public/run-stats.js';
+import { adventureActNumber, heroRunAspects, trackPhaseTiming } from './public/run-stats.js';
 import { eraseOfflineRecap, erasedOfflineRecaps, offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
 
 const cookieName = 'myria_session';
@@ -180,6 +180,8 @@ function project(run,seat,developer,plan,queue) {
   const view=structuredClone(gameplay);
   restoreBattleState(view);
   if (!terminal.has(run.phase)) delete view.seed;
+  const activeTurn=heroTurnOpen(run);
+  view.heroAspects=run.party.map((_,index)=>heroRunAspects(run,index,activeTurn?supply(run.combat.heroes[index]):null));
   if (run.stats?.detail?.phaseTiming) view.phaseTiming=structuredClone(run.stats.detail.phaseTiming);
   if (view.stats?.detail) {
     if (terminal.has(run.phase)) view.stats.detail=historyDetail(run,seat);

@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v559';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v565';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v566';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -23,7 +23,7 @@ import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
-import { adventureActNumber, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v556';
+import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v566';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 import { nearbyHeroes } from './effect-runtime.js?v=v556';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
@@ -5274,6 +5274,10 @@ function render(options = {}) {
     }
   }
   paintSharedHovers();
+  if (cardInspection?.heroStatsSeat!=null&&cardSpotlightOpen()) {
+    paintHeroAspectHelp(cardSpotlight,cardInspection.heroStatsSeat);
+    if (!cardInspection.animation||cardSpotlight.hasAttribute('data-inspection-ready')) positionCardPreview();
+  }
   positionStackTab();
   positionSharedEffect();
   syncCombatChoicePosition();
@@ -6308,13 +6312,16 @@ function positionCardPreview() {
     Math.min(cardInspection.heightLimit,innerHeight-20,(innerWidth-sideSpace)/ratio);
   preview.style.width=fit*ratio+'px';
   const space=cardDetailSpace(preview.querySelector(':scope > .hover-card-upgrade'));
+  const heroStats=preview.querySelector('.hero-aspect-help');
+  const above=heroStats?heroStats.offsetHeight+10:0;
   const upgrades=preview.querySelector('.spotlight-upgrades,.spotlight-confirm');
   const tokenBox=preview.hasAttribute('data-token-help')?preview.querySelector('.hover-card-below'):null;
   const below=upgrades?upgrades.offsetHeight+10+(!mobile&&innerWidth<720?74:0):tokenBox?tokenBox.offsetHeight+10:0;
-  const height=Math.min(fit,innerHeight-20-space-below);
-  const top=below?Math.max(10+space,Math.min((innerHeight-height)/2,innerHeight-height-below-10)):space;
+  const height=Math.min(fit,innerHeight-20-space-above-below);
+  const reserved=above||below;
+  const top=reserved?Math.max(10+space+above,Math.min((innerHeight-height)/2,innerHeight-height-below-10)):space;
   Object.assign(preview.style,{width:height*ratio+'px',height:height+'px',top:top?top+'px':'',
-    bottom:below?'auto':'',marginTop:below?'0':''});
+    bottom:reserved?'auto':'',marginTop:reserved?'0':''});
   if (preview.hasAttribute('data-inspection-ready')) positionSpotlightHelp();
 }
 
@@ -6425,6 +6432,29 @@ function shrinkCardHover() {
   };
   shrink.finished.then(finish,finish);
 }
+const heroAspectNumber=new Intl.NumberFormat('en',{maximumFractionDigits:2});
+
+function heroStatsSeat(control) {
+  if (screen!=='run'||!control?.matches('.hero-mat')) return null;
+  const anchor=control.closest('[data-event-anchor]')?.dataset.eventAnchor;
+  return anchor?.startsWith('hero:')?Number(anchor.slice(5)):null;
+}
+
+function paintHeroAspectHelp(preview,seat) {
+  const existing=preview.querySelector('.hero-aspect-help');
+  const aspects=screen==='run'&&seat!==null&&state.party[seat]?
+    (inRoom()?state.heroAspects?.[seat]:heroRunAspects(state,seat,heroTurnOpen(state)?supply(state.combat.heroes[seat]):null)):null;
+  if (!aspects) return existing?.remove();
+  const markup=[['Offense',aspects.offense],['Defense',aspects.defense],['Control',aspects.control]].map(([label,value])=>
+    `<div><strong>${label}:</strong> ${heroAspectNumber.format(value)} <span class="hero-aspect-rate" title="Per energy">${aspects.energy>0?`(${heroAspectNumber.format(value/aspects.energy)})`:'(—)'}</span></div>`).join('');
+  const box=existing??document.createElement('div');
+  box.className='hover-help-box hero-aspect-help';
+  box.style.setProperty('--hover-help-color',heroColors[state.party[seat].id]);
+  box.innerHTML=markup;
+  if (!existing) preview.append(box);
+  return box;
+}
+
 function hoverHelpMarkup(help) {
   const boxes=(items,placement)=>items?.length?`<div class="hover-card-help hover-card-${placement}">
     ${items.map(({title,rule,art})=>`<div class="hover-help-box">
@@ -6742,11 +6772,12 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const comparisons=upgrade?1+Number(Boolean(following)):0;
   const comparisonLimit=(innerWidth-2*inset-comparisons*gap)/(1+comparisons*.8);
   const desiredWidth=Math.min(widthLimit,baseWidth*growth,comparisonLimit);
+  const heroStats=heroTray?paintHeroAspectHelp(face,heroStatsSeat(control)):null;
   face.style.width=desiredWidth+'px';
   (control?.closest('.motion-campfire-rest')??root).append(face);
   face.showPopover();
   if (boardAnchor) syncBattlefieldHoverMotion();
-  const warningSpace=cardDetailSpace(details);
+  const warningSpace=cardDetailSpace(details)+(heroStats?heroStats.offsetHeight+gap:0);
   const sizeX=retainedBox?.width??Math.min(desiredWidth,(innerHeight-2*inset-warningSpace)*ratio);
   const sizeY=retainedBox?.height??sizeX/ratio;
   const sides={left:upgrade?sizeX*.8+gap:0,right:following?sizeX*.8+gap:0};
@@ -7181,7 +7212,7 @@ function showCardPreview(control,path,{browsing=false}={}) {
   const confirm=mobileVirtueConfirmation(control);
   const upgrade=confirm&&control.closest('.virtue-option')?.querySelector('.virtue-upgrade-face');
   const scene={enemy,aspect,subject,source,home,slot,motion,path:source?.getAttribute('src'),control,confirm,
-    heightLimit:spotlightHeightLimit(path)};
+    heightLimit:spotlightHeightLimit(path),heroStatsSeat:heroStatsSeat(control)};
   cardInspection=scene;
   const cards=confirm?[]:spotlightCards(control);
   const index=cards.indexOf(control);
@@ -7231,6 +7262,7 @@ function showCardPreview(control,path,{browsing=false}={}) {
     token:true,below:[{title:token[0].toUpperCase()+token.slice(1),rule:tokenRules[token],art:[]}]
   }:helpForCard(control,control.querySelector('.enemy-card-art')?.getAttribute('src')??path,enemy);
   showSpotlightHelp(help);
+  paintHeroAspectHelp(preview,scene.heroStatsSeat);
   const tiers=confirm?[]:spotlightUpgradeSeries(path);
   if (tiers.length) {
     preview.insertAdjacentHTML('beforeend',`<div class="spotlight-upgrades" role="group" aria-label="Card upgrades" style="--tier-count:${tiers.length}">${tiers.map(tier=>
@@ -7245,6 +7277,7 @@ function showCardPreview(control,path,{browsing=false}={}) {
   positionCardPreview();
   document.getSelection()?.removeAllRanges();
   if (!browsing) promoteSpotlight(preview);
+  if (scene.heroStatsSeat!==null) positionCardPreview();
   subject?.classList.add('spotlight-source-hidden');
   const reveal=()=>{
     if (cardInspection!==scene||scene.closing) return;

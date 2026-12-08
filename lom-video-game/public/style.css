@@ -3657,6 +3657,14 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   border-radius:8px; box-shadow:0 4px 12px #04081080;
   font-size:.85rem; line-height:1.28;
 }
+.hero-aspect-help {
+  position:absolute; inset:auto auto calc(100% + 10px) 50%; translate:-50% 0;
+  display:grid; gap:2px; width:max-content; max-width:calc(100vw - 16px);
+  pointer-events:none; color:#eef4f9; font-variant-numeric:tabular-nums;
+}
+.hero-aspect-rate { color:#8de5a7; }
+.hover-card-face:not([data-hover-ready]) .hero-aspect-help,
+#card-preview:not([data-inspection-ready]) .hero-aspect-help { visibility:hidden; }
 .hover-help-box p { margin:.2rem 0 0; color:#dbe6f0; overflow-wrap:anywhere; }
 [data-reaver-theme] .hover-help-box {
   background:color-mix(in srgb,var(--help-accent) 32%,#151515);

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v566', tags:['feature','stats'], notes:[
+    'Hover or spotlight a hero to see their live Offense, Defense, and Control totals and per-energy rates.'
+  ]},
   {version:'Beta v565', tags:['ux','multiplayer'], notes:[
     'The Undo notice shows the player’s account display name followed by the Undo icon.'
   ]},

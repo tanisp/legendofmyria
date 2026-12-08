@@ -184,6 +184,9 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.ok(room.run.combat.heroes[0].hand.length);
     assert.equal(room.run.combat.heroes[1].hand,undefined);
     const fromGuest=await guest(path);
+    assert.deepEqual(room.run.heroAspects,fromGuest.room.run.heroAspects);
+    assert.equal(fromGuest.room.run.stats.detail,undefined);
+    assert.ok(room.run.heroAspects.every(hero=>hero.energy>0));
     assert.deepEqual(room.teammateViews[1].hand,fromGuest.room.run.combat.heroes[1].hand.map(({id})=>({id})));
     assert.equal(room.teammateViews[0],null);
     assert.equal(room.teammateViews[1].piles.draw,fromGuest.room.run.combat.heroes[1].draw.length);

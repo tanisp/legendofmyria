@@ -193,6 +193,31 @@ export function recordUnusedEnergy(state,seat,amount) {
   member.energyCleanupRounds=(member.energyCleanupRounds??0)+1;
 }
 
+export function heroRunAspects(run,seat,availableEnergy=null) {
+  const totals={offense:0,defense:0,control:0,energy:0};
+  for (const fight of data(run)?.fights??[]) {
+    const member=fight.party[seat];
+    if (!member) continue;
+    const sumCards=(rows,key)=>rows.reduce((sum,row)=>sum+(row.seat===seat?row[key]??0:0),0);
+    const {control,actionTotals}=member;
+    const losses=cardLossActions.reduce((sum,name)=>sum+(actionTotals?.[name]?.value??0),0);
+    totals.offense+=member.damageDealt??(sumCards(fight.cards,'damage')+sumCards(fight.relics??[],'damage'));
+    totals.defense+=(member.defenseProvided??Object.values(member.prevented??{}).reduce((sum,value)=>sum+value,0))+
+      (member.healingGiven??actionTotals?.Heal?.value??0);
+    totals.control+=(control?.cardsDrawnOutsideRed??(fight.nonRedActionTracking?0:sumCards(fight.cards,'drawnOutsideRed')))+
+      (control?.enemiesPushed??0)+(control?.energyOutsideRed??0)+(member.heroTokenGains?.move??member.tokenGains?.move??0)+
+      Math.max(0,losses-(fight.actionPhaseTracking?0:control?.cardsLostInRed??0));
+    totals.energy+=sumCards(fight.cards,'energy')+(member.unusedEnergy??0);
+  }
+  if (availableEnergy!==null) {
+    totals.energy+=availableEnergy;
+    for (const payment of Object.values(run.combat?.heldCardPayments??{})) {
+      if (payment.hero===seat) totals.energy+=payment.floating+payment.sources.length;
+    }
+  }
+  return totals;
+}
+
 export function energyCardSource(card,seat) {
   const type=card.type==='heroic'?'hero':card.type==='relic'?'relics':'basicEnergyUses';
   return {type,id:card.id,seat};
