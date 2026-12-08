@@ -359,6 +359,8 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
   border:1px solid var(--line); border-radius:7px; background:var(--surface-dark); color:var(--ink);
   box-shadow:0 4px 16px #0009; font-size:.85rem; font-weight:600; pointer-events:none; overflow-wrap:anywhere;
 }
+.undo-toast:popover-open { display:flex; align-items:center; gap:.4rem; }
+.undo-toast svg { width:1rem; height:1rem; flex:none; }
 .undo-toast::backdrop { display:none; }
 
 

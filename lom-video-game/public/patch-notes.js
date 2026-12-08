@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v565', tags:['ux','multiplayer'], notes:[
+    'The Undo notice shows the player’s account display name followed by the Undo icon.'
+  ]},
   {version:'Beta v564', tags:['ux','multiplayer','visual'], notes:[
     'Undo shows a fading notice at the top right for everyone in the run.',
     'Stealth and Blind roll results start 100 ms earlier and fade in over 50 ms.'

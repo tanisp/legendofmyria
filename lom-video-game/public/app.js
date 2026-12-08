@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v559';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v564';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v565';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -4513,14 +4513,14 @@ function dismissErrorToast() {
   root.querySelector('.error-toast')?.remove();
 }
 
-function showUndoNotice(message) {
-  document.querySelector('#announcement').textContent=message;
+function showUndoNotice(name) {
+  document.querySelector('#announcement').textContent=`${name} undid the last action.`;
   document.querySelector('.undo-toast')?.remove();
   const toast=document.createElement('div');
   toast.className='undo-toast';
   toast.setAttribute('popover','manual');
   toast.setAttribute('aria-hidden','true');
-  toast.textContent=message;
+  toast.innerHTML=`<span>${escape(name)}</span>${toolbarIcon('undo')}`;
   const toolbarBottom=root.querySelector('.top')?.getBoundingClientRect().bottom??0;
   toast.style.setProperty('--toolbar-bottom',Math.max(0,toolbarBottom)+'px');
   document.body.append(toast);
@@ -7926,7 +7926,7 @@ function undo() {
   if (!debugPile(state,debugView.hero,debugView.zone)) debugView.zone = 'deck';
   persist();
   render();
-  showUndoNotice('Undid the last action.');
+  showUndoNotice(online.user?.displayName||online.user?.name||'Local player');
   root.querySelector('[data-act="undo"]:not(:disabled)')?.focus({preventScroll:true});
 }
 
@@ -9390,9 +9390,8 @@ function receiveRoom(snapshot,{force=false}={}) {
   render({focusHeading:jump});
   if (newPing) showPing(room.ping);
   if (!first&&room.undoNotice?.revision>old.revision) {
-    const seat=room.undoNotice.seat;
-    const name=heroes[state.party[seat]?.id]?.name??'A teammate';
-    showUndoNotice(seat===room.seat?'You undid the last action.':`${name} undid the last action.`);
+    const player=room.players[room.undoNotice.seat];
+    showUndoNotice(player?.user||player?.accountName||'A teammate');
   }
 }
 
