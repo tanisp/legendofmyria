@@ -5,14 +5,14 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v559';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v570';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v571';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
 import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v556';
 import { replayView } from './replay-view.js?v=v449';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v507';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v571';
 import { heroArt } from './hero-art.js?v=v533';
 import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v533';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
@@ -296,15 +296,14 @@ const spectating = () => inRoom()&&spectatedHero!==null;
 
 const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'openSettingsKey',log:'logKey',deck:'decksKey'};
 const defaultKeys = {
-  maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'Y',zoomKey:'X',pingKey:'Tab',handFocusKey:'H',
+  maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',zoomKey:'C',pingKey:'Tab',handFocusKey:'H',
   mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',
-  playCardKey:'C',activateCardKey:'A',activateEnergyKey:'B',focusPlayKey:'F',toggleModsKey:'U',heroStatsKey:'O'
+  activateCardKey:'A',activateEnergyKey:'E',focusPlayKey:'F',toggleModsKey:'U',heroStatsKey:'O'
 };
-const alternateKeys = {proceedKeyAlt:'E'};
 const keybindNames = Object.keys(defaultKeys);
 const keybindSlots = [...keybindNames,...keybindNames.map(name=>name+'Alt')];
 const keybindAction = slot => slot.replace(/Alt$/,'');
-const defaultKey = slot => defaultKeys[slot]??alternateKeys[slot]??'';
+const defaultKey = slot => defaultKeys[slot]??'';
 const keybindsFor = name => [settings[name],settings[name+'Alt']].filter(Boolean);
 const keyShortcut = name => name?keybindsFor(name).join(' '):undefined;
 const keyHint = name => keybindsFor(name).join(' / ');
@@ -315,7 +314,7 @@ const freeKeybind = (slot,used) => [defaultKey(slot),...'BCEGJKNOQRSTUVWY1234567
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,
   mobileRewardsZoom,desktopRewardsZoom,mobileBattlefieldZoom:oldBattlefieldZoom,
-  slowMode,motion,inPlayBeforeEnergy,slowPreviewSpent,...preferences} = savedSettings;
+  slowMode,motion,inPlayBeforeEnergy,slowPreviewSpent,playCardKey,playCardKeyAlt,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
@@ -328,17 +327,17 @@ let settings = { scale:100, previewHelp:false, heroStats:false, hoverPiles:false
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
-// F was the default for playing the focused card before the combat view toggle was added.
-if (!validKeybind('focusPlayKey',settings.focusPlayKey)&&settings.playCardKey==='F') delete settings.playCardKey;
 if (!validKeybind('maxHandKey',settings.maxHandKey)) settings.maxHandKey=defaultKeys.maxHandKey;
-// Release the former defaults for Zoom and the alternate Proceed key on existing installs.
-if (!Object.hasOwn(savedSettings,'zoomKey')) {
-  if (settings.cycleHeroKey==='X') delete settings.cycleHeroKey;
-  if (settings.activateEnergyKey==='E') delete settings.activateEnergyKey;
-}
 if (!Object.hasOwn(savedSettings,'heroStatsKey')) {
   if (settings.toggleModsKey==='O') delete settings.toggleModsKey;
   if (settings.toggleModsKeyAlt==='O') delete settings.toggleModsKeyAlt;
+}
+if (!savedSettings.keybindDefaultsVersion) {
+  if (settings.cycleHeroKey==='Y') delete settings.cycleHeroKey;
+  if (settings.zoomKey==='X') delete settings.zoomKey;
+  if (settings.activateEnergyKey==='B') delete settings.activateEnergyKey;
+  if (settings.proceedKeyAlt==='E') delete settings.proceedKeyAlt;
+  settings.keybindDefaultsVersion=1;
 }
 const boundKeys=new Set();
 for (const slot of keybindSlots) {
@@ -3593,7 +3592,7 @@ function battlefield() {
           const warning=Boolean(why&&why!=='Curse');
           const playableGlow=!curseWarning&&!readyToEnd&&!why&&!costGlow&&!glow?'card-glow-playable':'';
           const faceCss=`${costFace.faceCss} ${playableGlow}`;
-          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${cardLabel}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key, keyshortcuts:why?undefined:keyShortcut('playCardKey'),discountedCost,faceCss})}
+          return `<div class="card-stack" ${handSlot}>${artButton(item, 'card', {value:entry.key, css:`hand-card ${why?'unplayable':''} ${condition?'condition-ready':''}`, label:`${cardLabel}${condition?' · Condition met':''}${why?' · '+why:''}`, pressed:selectedCard === entry.key,discountedCost,faceCss})}
             ${curseNotice||(why?`<span class="play-block-reason ${warning?'card-warning-text':''}" aria-hidden="true">${escape(why)}</span>`:'')}</div>`;
         }).join('') || '<p class="sub">No cards in hand.</p>'}</div></div>
         ${settings.energyBeforeInPlay?energyStrip+playStrip:playStrip+energyStrip}
@@ -4373,7 +4372,6 @@ function dialog(openPatchUpdates) {
       ['openSettingsKey','Settings','Toggles this menu.'],
       ['logKey','Adventure Log','Toggles the adventure log.'],
       ['decksKey','Decks','Toggles the party decks.'],
-      ['playCardKey','Play Focused Card','Plays the focused hand card.'],
       ['activateCardKey','Activate Focused Card','Activates the focused ready card.'],
       ['activateEnergyKey','Activate All Energy','Activates Energy with no effect.'],
       ['focusPlayKey','Focus Play','Hand and ready In-Play first.'],
@@ -9111,22 +9109,13 @@ document.addEventListener('keydown',event=>{
     if (!event.repeat) energy.click();
     return;
   }
-  const control = event.target.closest('.hand-card:not(.unplayable),[data-drag-activate]');
-  const playing = matchesKey('playCardKey',key) && control?.classList.contains('hand-card');
-  const activating = matchesKey('activateCardKey',key) && !combatActionsBlocked() && control?.hasAttribute('data-drag-activate');
-  if (!playing && !activating) return;
+  const control=event.target.closest('[data-drag-activate]');
+  if (!control||!matchesKey('activateCardKey',key)||combatActionsBlocked()) return;
   event.preventDefault();
   if (event.repeat) return;
-  error = '';
-  try {
-    if (activating) return apply(resourceActivation(control));
-    const card = prepareCard(Number(control.dataset.val));
-    if (!card) return;
-    if (card.untargeted) return playPreparedCard(card,null,true);
-    selectedCard = card.key;
-    render();
-    root.querySelector('[data-act="target"]')?.focus();
-  } catch (problem) { error = problem.message; render(); }
+  error='';
+  try { apply(resourceActivation(control)); }
+  catch (problem) { error=problem.message; render(); }
 });
 function commitXPayment() {
   if (!pendingXPlay) return;

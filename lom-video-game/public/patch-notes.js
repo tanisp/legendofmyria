@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v571', tags:['ux'], notes:[
+    'Cycle Heroes defaults to X and Zoom defaults to C.',
+    'Activate All Energy defaults to E. Proceed uses Enter by default.',
+    'Removed the Play Focused Card shortcut.'
+  ]},
   {version:'Beta v570', tags:['bugfix','stats'], notes:[
     'Card Types totals, per-round stats, and per-Energy stats display in separate rows without overlap.'
   ]},

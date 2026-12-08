@@ -108,7 +108,7 @@ export function playerReference({escape,gamePath,button,tokenRules,virtues,virtu
     ['controls','Keybinds and controls',[
       ['Proceed',`Press ${keys('proceedKey')} to advance. In co-op, Ready when the game shows a Ready button.`],
       ['Card previews','Hover over cards to enlarge them. In the Rewards draft, focus a pair and press I to preview its ability card. Press Escape to close that preview.'],
-      ['Play and activate',`Drag to play or activate. On a focused ability, press ${keys('playCardKey')} to play or select a target. Press ${keys('activateCardKey')} on a ready resource to activate it.`],
+      ['Play and activate',`Drag to play or activate. Press ${keys('activateCardKey')} on a ready resource to activate it.`],
       ['Activate All Energy',`Press ${keys('activateEnergyKey')} to activate all ready Energy without activation effects.`],
       ['Open menus',`${keys('mapKey')} opens the Map, ${keys('referenceKey')} opens Player Reference, ${keys('logKey')} opens the Adventure Log, and ${keys('decksKey')} opens Decks. ${keys('openSettingsKey')} opens Settings from the game screen. Escape closes an open menu.`],
       ['Cycle Heroes',`Press ${keys('cycleHeroKey')} to cycle heroes. Online teammate views are read-only.`],
