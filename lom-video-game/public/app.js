@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v559';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v566';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v567';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -298,7 +298,7 @@ const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'ope
 const defaultKeys = {
   maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'Y',zoomKey:'X',pingKey:'Tab',handFocusKey:'H',
   mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',
-  playCardKey:'C',activateCardKey:'A',activateEnergyKey:'B',focusPlayKey:'F',toggleModsKey:'O'
+  playCardKey:'C',activateCardKey:'A',activateEnergyKey:'B',focusPlayKey:'F',toggleModsKey:'U',heroStatsKey:'O'
 };
 const alternateKeys = {proceedKeyAlt:'E'};
 const keybindNames = Object.keys(defaultKeys);
@@ -321,7 +321,7 @@ const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
 const desktopMapZoomScales = [1,1.25,1.5];
 const desktopRewardsScales = [1,1.25,1.5];
-let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:false, disableBattlefieldHover:false,
+let settings = { scale:100, previewHelp:false, heroStats:false, hoverPiles:false, cardEffectPreviews:false, disableBattlefieldHover:false,
   instantHoverSpent:slowPreviewSpent===false, fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
   energyBeforeInPlay:inPlayBeforeEnergy===false, combatPilesRight:false, hideSpent:false, focusPlay:focusHand===true,
   maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
@@ -335,6 +335,10 @@ if (!validKeybind('maxHandKey',settings.maxHandKey)) settings.maxHandKey=default
 if (!Object.hasOwn(savedSettings,'zoomKey')) {
   if (settings.cycleHeroKey==='X') delete settings.cycleHeroKey;
   if (settings.activateEnergyKey==='E') delete settings.activateEnergyKey;
+}
+if (!Object.hasOwn(savedSettings,'heroStatsKey')) {
+  if (settings.toggleModsKey==='O') delete settings.toggleModsKey;
+  if (settings.toggleModsKeyAlt==='O') delete settings.toggleModsKeyAlt;
 }
 const boundKeys=new Set();
 for (const slot of keybindSlots) {
@@ -4359,6 +4363,7 @@ function dialog(openPatchUpdates) {
       ['proceedKey','Proceed','Confirms or ends your turn.'],
       ['pingKey','Ping','Marks a card or board piece.'],
       ...(canDevelop()?[['undoKey','Undo','Reverts the last action.']]:[]),
+      ...(online.user?.creator?[['heroStatsKey','Hero Stats','Toggles the run stats above heroes.']]:[]),
       ...(canUseMods()?[['toggleModsKey','Toggle All Mods','Enables or disables all local mods.']]:[]),
       ['zoomKey','Zoom','Cycles through board zoom levels.'],
       ['cycleHeroKey','Cycle Heroes','Shows the next hero’s view.'],
@@ -4391,6 +4396,7 @@ function dialog(openPatchUpdates) {
           </span>
         </label>
         ${checkbox('previewHelp','Preview help boxes','Rules and keywords on hover.')}
+        ${online.user?.creator?checkbox('heroStats','Hero Stats','Run totals on hero hover and spotlight.'):''}
         ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons.',true)}
         ${checkbox('cardEffectPreviews','Hover Card Effect Previews','Previews card effects on hover.',true)}
         ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces full size on hover.',true)}
@@ -6442,7 +6448,7 @@ function heroStatsSeat(control) {
 
 function paintHeroAspectHelp(preview,seat) {
   const existing=preview.querySelector('.hero-aspect-help');
-  const aspects=screen==='run'&&seat!==null&&state.party[seat]?
+  const aspects=online.user?.creator===true&&settings.heroStats&&screen==='run'&&seat!==null&&state.party[seat]?
     (inRoom()?state.heroAspects?.[seat]:heroRunAspects(state,seat,heroTurnOpen(state)?supply(state.combat.heroes[seat]):null)):null;
   if (!aspects) return existing?.remove();
   const markup=[['Offense',aspects.offense],['Defense',aspects.defense],['Control',aspects.control]].map(([label,value])=>
@@ -8812,6 +8818,18 @@ document.addEventListener('keydown',event=>{
   }
   const clock=event.target.closest('.run-clock[open]');
   if (clock&&event.key==='Escape') { event.preventDefault(); clock.open=false; return; }
+  if (online.user?.creator===true&&screen==='run'&&!panel&&!activeDrag&&!root.inert&&
+      matchesKey('heroStatsKey',event.key.toLowerCase())&&!event.target.closest('input, textarea, select, [contenteditable]')&&
+      !event.metaKey&&!event.ctrlKey&&!event.altKey&&!event.shiftKey) {
+    event.preventDefault();
+    if (!event.repeat) {
+      settings.heroStats=!settings.heroStats;
+      persistSettings();
+      render();
+      document.querySelector('#announcement').textContent=settings.heroStats?'Hero Stats enabled.':'Hero Stats disabled.';
+    }
+    return;
+  }
   if (cardSpotlightOpen()) {
     if (!mobileRewards.matches&&cardSpotlight.hasAttribute('data-spotlight-navigation')&&
         ['ArrowLeft','ArrowRight'].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey) {

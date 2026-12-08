@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v567', tags:['ux','stats'], notes:[
+    'Hero Stats is a Creator setting, off by default. Press O during a run to toggle it.',
+    'Toggle All Mods now defaults to U.'
+  ]},
   {version:'Beta v566', tags:['feature','stats'], notes:[
     'Hover or spotlight a hero to see their live Offense, Defense, and Control totals and per-energy rates.'
   ]},
