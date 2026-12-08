@@ -1,11 +1,11 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v564';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v568';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v559';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v567';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v568';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';

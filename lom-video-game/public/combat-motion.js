@@ -292,9 +292,12 @@ function placeBattlefieldEffects() {
   const enemyTargets=new Map();
   for (const [animation,{anchor,face,decoration}] of enemyReactions) {
     if (!enemyTargets.has(anchor)) {
-      const hover=battlefieldHoverArt(anchor);
-      const piece=mat?.querySelector(`[data-event-anchor="${CSS.escape(anchor)}"]`);
-      enemyTargets.set(anchor,{piece:hover??piece,face:hover??piece?.querySelector('.enemy-face')});
+      // The live tray is hidden as soon as a flip is staged, while the outgoing tray still takes hits.
+      const flip=stagedFlips.get(anchor);
+      const hover=flip?null:battlefieldHoverArt(anchor);
+      const piece=flip?(flip.animation.currentTime<flip.edgeAt?flip.front:flip.back):
+        hover??mat?.querySelector(`[data-event-anchor="${CSS.escape(anchor)}"]`);
+      enemyTargets.set(anchor,{piece,face:hover??piece?.querySelector('.enemy-face')});
     }
     const targets=enemyTargets.get(anchor);
     const target=face?targets.face:targets.piece;
@@ -2128,11 +2131,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {transform:pose(0),opacity:1,offset:flipped/duration},
         {transform:pose(0),opacity:1,offset:release/duration,easing:bossLanding?'cubic-bezier(.55,0,.88,.5)':'linear'},
         {transform:'none',opacity:1}],{duration,delay,fill:'both'});
-      stagedFlips.set(from,backMotion);
+      const stage={front,back,animation:backMotion,edgeAt:motionTime(delay+middle)};
+      stagedFlips.set(from,stage);
       const finish=()=>{
         remove();
         frontMotion.cancel();
-        if (stagedFlips.get(from)===backMotion) stagedFlips.delete(from);
+        if (stagedFlips.get(from)===stage) stagedFlips.delete(from);
         syncFlipPresentation();
       };
       backMotion.finished.then(finish,finish);

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v568', tags:['bugfix','visual'], notes:[
+    'Bosses visibly shake from damage taken before flipping, including Bleed and Poison on their turn.'
+  ]},
   {version:'Beta v567', tags:['ux','stats'], notes:[
     'Hero Stats is a Creator setting, off by default. Press O during a run to toggle it.',
     'Toggle All Mods now defaults to U.'
