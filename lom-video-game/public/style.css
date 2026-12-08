@@ -2315,7 +2315,7 @@ html.no-motion .shared-cursor { transition:none; }
 }
 :is(.stats-gallery-token,.stats-gallery-action) .stats-gallery-art { grid-area:art; }
 :is(.stats-gallery-token,.stats-gallery-action) h4 { grid-area:name; margin:0; font-size:1rem; }
-:is(.stats-gallery-token,.stats-gallery-action) .stats-gallery-values { grid-area:values; }
+:is(.stats-gallery-token,.stats-gallery-action) .stats-gallery-item > .stats-gallery-values { grid-area:values; }
 .stats-asset-token { --stats-art-height:var(--stats-token-size); --stats-art-width:var(--stats-token-size); }
 :is(.stats-gallery-opponents,.stats-gallery-token,.stats-gallery-action,.stats-gallery-card-usage) .stats-gallery-values { grid-template-columns:minmax(0,1fr); }
 :is(.stats-gallery-opponents,.stats-gallery-token,.stats-gallery-action,.stats-gallery-card-usage) .stats-gallery-values > div { display:flex; justify-content:space-between; gap:.4rem; }
@@ -2347,7 +2347,7 @@ html.no-motion .shared-cursor { transition:none; }
 }
 #recap-card-types + .stats-gallery .stats-card-type-values { grid-area:values; display:grid; gap:.45rem; min-width:0; }
 #recap-card-types + .stats-gallery .stats-card-type-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
-#recap-card-types + .stats-gallery .stats-card-type-metrics > div { display:block; }
+#recap-card-types + .stats-gallery .stats-card-type-metrics > div { display:block; overflow-wrap:anywhere; }
 #recap-card-types + .stats-gallery .stats-card-type-metrics dd { text-align:left; }
 #recap-card-types + .stats-gallery .stats-asset img[src$="/Trait_Tactical.png"] {
   width:100%; height:22px; object-fit:cover; object-position:left center; border-radius:0;

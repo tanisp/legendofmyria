@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v570', tags:['bugfix','stats'], notes:[
+    'Card Types totals, per-round stats, and per-Energy stats display in separate rows without overlap.'
+  ]},
   {version:'Beta v569', tags:['stats'], notes:[
     'Solo run recaps hide the Most Damage Taken highlight.'
   ]},
