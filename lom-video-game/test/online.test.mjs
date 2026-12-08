@@ -610,11 +610,12 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await developer('/history',{...eraseOnline,id:terminalRun.id});
     assert.deepEqual((await guest('/history?mode=online')).runs,[]);
     assert.equal((await guest('/rooms',{capacity:2})).room.id,fresh.id);
-    const managed=client(), newPassword='new-fixture-password';
+    const managed=client(), newPassword='wxyz', resetPassword='rstu';
     await host('/accounts',undefined,403);
     await host('/accounts',{action:'create',kind:'player',username:'managed',displayName:'',password},403);
     await developer('/accounts',{action:'create',kind:'player',username:'managed',displayName:'Player',password:'abcd'});
     await managed('/session',{mode:'login',username:'managed',password:'abcd'});
+    await managed('/account',{displayName:'New Name',password:'abc',currentPassword:'abcd'},400);
     const account=(await managed('/account',{displayName:'New Name',password:newPassword,currentPassword:'abcd'})).user;
     assert.equal(account.displayName,'New Name');
     const accountList=(await developer('/accounts')).accounts;
@@ -623,11 +624,16 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     });
     await developer('/accounts',{action:'update',kind:'player',id:'managed',displayName:'Edited Name',password:''});
     assert.equal((await managed('/session')).user.displayName,'Edited Name');
-    await developer('/accounts',{action:'delete',kind:'player',id:'managed'});
+    await developer('/accounts',{action:'update',kind:'player',id:'managed',displayName:'Edited Name',password:'abc'},400);
+    await developer('/accounts',{action:'update',kind:'player',id:'managed',displayName:'Edited Name',password:resetPassword});
     assert.equal((await managed('/session')).user,null);
     await managed('/session',{mode:'login',username:'managed',password:newPassword},401);
+    await managed('/session',{mode:'login',username:'managed',password:resetPassword});
+    await developer('/accounts',{action:'delete',kind:'player',id:'managed'});
+    assert.equal((await managed('/session')).user,null);
+    await managed('/session',{mode:'login',username:'managed',password:resetPassword},401);
     await developer('/accounts',{action:'restore',kind:'player',id:'managed'});
-    assert.equal((await managed('/session',{mode:'login',username:'managed',password:newPassword})).user.displayName,'Edited Name');
+    assert.equal((await managed('/session',{mode:'login',username:'managed',password:resetPassword})).user.displayName,'Edited Name');
     const solo=(await managed('/rooms',{},201)).room;
     const soloPath='/rooms/'+solo.id;
     const soloAction=async (operation,values={},code=200)=>{

@@ -155,7 +155,7 @@ const accountName = value => typeof value==='string' ? value.trim().toLowerCase(
 const validUsername = value => /^[a-z0-9][a-z0-9_-]{2,23}$/.test(value);
 const validHistoryAccount = value => typeof value==='string'&&/^(?:studio:\d+|player:[a-z0-9][a-z0-9_-]{2,23})$/.test(value);
 const historyUser = account => account.replace(/^player:/,'');
-const validPassword = (value,minimum=10) => typeof value==='string'&&value.length>=minimum&&value.length<=128;
+const validPassword = (value,minimum=4) => typeof value==='string'&&value.length>=minimum&&value.length<=128;
 const obj = value => value && typeof value==='object' && !Array.isArray(value);
 
 async function readBody(request,limit=16384) {
@@ -408,7 +408,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const record=playerAccount(login.user);
     const name=displayName(payload.displayName);
     if (payload.password) {
-      check(validPassword(payload.password),400,'Use a password of 10–128 characters.');
+      check(validPassword(payload.password),400,'Use a password of 4–128 characters.');
       check(typeof payload.currentPassword==='string'&&payload.currentPassword.length<=128
         &&checksPassword(record,payload.currentPassword),403,'Your current password is incorrect.');
       Object.assign(record,makePassword(payload.password));
@@ -424,7 +424,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const record=playerAccount(username);
     if (payload.action==='create') {
       check(!record&&!developerNames.has(username)&&!studio?.reserved,409,'That username is unavailable.');
-      check(validPassword(payload.password,4),400,'Use a password of 4–128 characters.');
+      check(validPassword(payload.password),400,'Use a password of 4–128 characters.');
       data.users[username]={...makePassword(payload.password),displayName:displayName(payload.displayName)};
       return commit();
     }
@@ -433,7 +433,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const name=displayName(payload.displayName);
       if (payload.password) {
         check(username!==login.user,400,'Use your own Account Settings to change your password.');
-        check(validPassword(payload.password),400,'Use a password of 10–128 characters.');
+        check(validPassword(payload.password),400,'Use a password of 4–128 characters.');
         Object.assign(record,makePassword(payload.password));
         revoke(username);
       }

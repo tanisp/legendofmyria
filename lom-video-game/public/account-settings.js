@@ -6,7 +6,7 @@ const field = (label,name,type='text',options='') =>
   `<label>${label}<input name="${name}" type="${type}" ${options}></label>`;
 const submit = (label,value='update',css='primary') =>
   `<button class="btn ${css}" type="submit" value="${value}">${label}</button>`;
-const newPassword = (required=false,minimum=10) => field(required?'Password':'New password (optional)','password','password',
+const newPassword = (required=false,minimum=4) => field(required?'Password':'New password (optional)','password','password',
   `autocomplete="new-password" minlength="${minimum}" maxlength="128" ${required?'required':''}`);
 const currentPassword = (required=false) => field('Your current password','currentPassword','password',
   `autocomplete="current-password" maxlength="1024" ${required?'required':''}`);
@@ -19,7 +19,7 @@ export function accountSettingsMarkup(user) {
       <p class="sub">Username · <strong>${escape(user.name)}</strong> · ${accountRole(user)}</p>
       ${nameField(user.displayName)}
       <details><summary>Change password</summary>
-        ${currentPassword()}${newPassword()}
+        ${currentPassword()}${newPassword(false,user.studio?10:4)}
       </details>
       <div>${submit('Save Changes')}</div>
     </form>
@@ -37,7 +37,7 @@ function accountDirectoryMarkup(accounts, user) {
     <summary>Add Account</summary>
     <form data-account-form="create">
       ${user.studio?`<label>Account type <select name="kind"><option value="player">Player</option><option value="studio">Studio administrator</option></select></label>`:''}
-      ${field('Username','username','text','autocomplete="off" maxlength="100" required')}${nameField()}${newPassword(true,4)}
+      ${field('Username','username','text','autocomplete="off" maxlength="100" required')}${nameField()}${newPassword(true)}
       <div data-studio-password hidden>${currentPassword()}</div>
       <div>${submit('Add Account','create')}</div>
     </form>
@@ -48,7 +48,7 @@ function accountDirectoryMarkup(accounts, user) {
       return `<li><details>
         <summary>${escape(entry.username)} <small>${accountRole(entry)}${entry.active?'':' · Deleted'}</small></summary>
         <form data-account-form="edit" data-id="${escape(entry.id)}" data-kind="${escape(entry.kind)}" data-username="${escape(entry.username)}">
-          ${nameField(entry.displayName)}${own?'':newPassword()}${entry.kind==='studio'?currentPassword(true):''}
+          ${nameField(entry.displayName)}${own?'':newPassword(false,entry.kind==='studio'?10:4)}${entry.kind==='studio'?currentPassword(true):''}
           <div class="account-actions">${submit('Save Changes')}${own?'':entry.active
             ?submit('Delete Account','delete','quiet'):submit('Restore Account','restore','quiet')}</div>
         </form>

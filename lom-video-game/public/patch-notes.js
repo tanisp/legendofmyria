@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v575', tags:['ux'], notes:[
+    'Game account password changes and resets accept 4–128 characters, matching account creation.'
+  ]},
   {version:'Beta v574', tags:['stats'], notes:[
     'Defense shows negative tokens and Curses negated by Ward, Stealth and Blind.'
   ]},
