@@ -2460,7 +2460,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     } else if (mode==='check') {
       const {verdict,checkResult,results=[]}=art[0]??{};
       const flip=Boolean(art[0]?.image);
-      const draw=flip?340:85, hold=1000, release=draw+hold, duration=release+260;
+      const draw=flip?340:85, hold=1000;
+      const showResultAt=draw+200/motionScale, release=showResultAt+hold, duration=release+260;
       const width=Math.min(230,innerWidth*.55,innerHeight*.48*5/7),height=width*7/5;
       const middle=[innerWidth*.5,innerHeight*.48];
       const shown=art[0]??cardBack;
@@ -2503,7 +2504,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         scene.append(label);
         const transform=`${translate(point)} translate(-50%,${target?'-50%':'0'})`;
         const result=animateMotion(label,[{transform,opacity:1},{transform,opacity:1}],
-          {duration:hold,delay:delay+draw});
+          {duration:hold,delay:delay+showResultAt});
         result.finished.then(()=>label.remove(),()=>label.remove());
       };
       const result=checkResult??(verdict==='mixed'?'hit':verdict);

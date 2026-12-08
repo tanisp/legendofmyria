@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v562', tags:['visual'], notes:[
+    'Stealth and Blind hit, miss, and crit results appear 200 ms later and stay visible for the same amount of time.'
+  ]},
   {version:'Beta v561', tags:['visual'], notes:[
     'Enhance Immersion adds 2% shake duration for each point of damage after the first, on top of its 1.5× timing.',
     'Boss entrances and flips shake at 5× strength with Enhance Immersion.',
