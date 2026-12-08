@@ -2105,6 +2105,10 @@ test('A missed attack credits avoided on-hit effects once across Blind and Steal
     assert.deepEqual(recap.detail.fights[0].party[0].effectsAvoided,expected);
     const view=statsView({runs:[recap],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
     assert.match(view,/<dt>Negative effects avoided<\/dt><dd>(?:0.5|1)<\/dd>/);
+    assert.match(view,/<h3>Defense<\/h3>.*?--slice-color:#f299c4[^>]*><\/i>Negative effects negated<\/dt><dd>1<\/dd>/s);
+    recap.detail.fights[0].party[0].wardBlocks={curse:1,weak:2};
+    const combined=statsView({runs:[recap],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
+    assert.match(combined,/Negative effects negated<\/dt><dd>4<\/dd>/);
   }
 });
 

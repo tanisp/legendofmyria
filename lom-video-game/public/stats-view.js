@@ -1336,7 +1336,7 @@ const offenseColors={
   'DoT token damage':'#f7a873', 'Ability damage':'#ffffff', 'Unsplit token damage':'#c89be8', 'Unclassified damage':'#a4adbf'
 };
 
-function recapPie(label,value,entries,runCount=null) {
+function recapPie(label,value,entries,runCount=null,extraEntry=null) {
   const sorted=[...entries].sort(([,a],[,b])=>(b??-Infinity)-(a??-Infinity));
   const sum=sorted.reduce((total,[,amount])=>total+Math.max(0,amount??0),0);
   let angle=0;
@@ -1347,8 +1347,9 @@ function recapPie(label,value,entries,runCount=null) {
     return `${color} ${start}% ${angle}%`;
   });
   const display=amount=>formatNumber(runCount===null?amount:perRound(amount,runCount),runCount===null?1:2);
-  return `<div class="recap-pie"${emptyStat(value)}>
-    <div class="recap-pie-ring"${stops.length?` style="--pie-fill:conic-gradient(${stops.join(',')})"`:''}>
+  if (extraEntry&&hasStat(extraEntry[1])) sorted.push(extraEntry);
+  return `<div class="recap-pie"${emptyStat(hasStat(value)?value:extraEntry?.[1])}>
+    <div class="recap-pie-ring"${emptyStat(value)}${stops.length?` style="--pie-fill:conic-gradient(${stops.join(',')})"`:''}>
       <div class="recap-pie-total"><strong>${display(value)}</strong><span>${label}${runCount===null?'':' per run'}</span></div>
     </div>
     <dl class="recap-pie-legend">${sorted.map(([name,amount,color])=>
@@ -1374,6 +1375,18 @@ function defenseTotals(fights) {
     trackedFights++;
   }
   return {avoided:trackedFights?avoided:null,blocked:trackedFights?blocked:null,healed,rounds,trackedFights};
+}
+
+function negativeEffectsNegated(fights) {
+  let count=null;
+  for (const fight of fights) for (const member of fight.party) {
+    if (!member.wardBlocks&&!member.effectsAvoided) continue;
+    const avoided=Object.values(member.effectsAvoided??{});
+    const effects=[member.wardBlocks??{},...avoided];
+    count=(count??0)+effects.reduce((sum,byStatus)=>
+      sum+Object.values(byStatus).reduce((subtotal,amount)=>subtotal+amount,0),0);
+  }
+  return count;
 }
 
 function recordedEnergyRatio(samples,read) {
@@ -1455,10 +1468,11 @@ function runSummaryCharts(fights,damage,kills,rounds,{energyFights=fights,seat=n
   const recordedDefense=runGroups?.map(defenseTotals).filter(sample=>sample.trackedFights);
   const defenseValues=recordedDefense?['avoided','blocked','healed'].map(key=>mean(recordedDefense.map(row=>row[key]))):[avoided,blocked,healed];
   const defenseTotal=recordedDefense?(recordedDefense.length?defenseValues.reduce((sum,value)=>sum+value,0):null):mitigated;
+  const negated=runGroups?mean(runGroups.map(negativeEffectsNegated).filter(Number.isFinite)):negativeEffectsNegated(fights);
   const defense=recapPie('Damage mitigated',defenseTotal,[
     ['Damage avoided',defenseValues[0],'#c89be8'],['Damage blocked',defenseValues[1],'#76b8ef'],
     ['HP healed',defenseValues[2],'#79ce9c']
-  ],recordedDefense?1:runCount);
+  ],recordedDefense?1:runCount,['Negative effects negated',negated,'#f299c4']);
   return `<div class="recap-summary-charts">
     <section class="recap-summary-chart"><h3>Offense</h3><div class="recap-summary-chart-body">
       ${offense}${recapMetrics([

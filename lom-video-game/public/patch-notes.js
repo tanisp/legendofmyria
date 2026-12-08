@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v574', tags:['stats'], notes:[
+    'Defense shows negative tokens and Curses negated by Ward, Stealth and Blind.'
+  ]},
   {version:'Beta v573', tags:['visual'], notes:[
     'The solo hero tab no longer has a yellow selection outline.'
   ]},
