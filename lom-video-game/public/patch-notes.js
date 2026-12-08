@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v563', tags:['visual'], notes:[
+    'Stealth and Blind roll results appear another 100 ms later and fade out at the end of their display time.'
+  ]},
   {version:'Beta v562', tags:['visual'], notes:[
     'Stealth and Blind hit, miss, and crit results appear 200 ms later and stay visible for the same amount of time.'
   ]},
