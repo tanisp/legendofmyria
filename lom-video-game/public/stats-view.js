@@ -1319,7 +1319,7 @@ function recapHighlights(run,fights,options,seat=null) {
       defenseCard,
       healingCard,
       defenseToken,
-      heroAward('Most Damage Taken','taken',[['Damage taken','taken']])
+      run.party.length>1?heroAward('Most Damage Taken','taken',[['Damage taken','taken']]):''
     ])+group('Control Highlights',[
       cardAward('Deck Control','deckControl',[['Cards drawn','drawn'],['Energy refreshed','refreshed']]),
       cardAward('Battlefield Control','pushed',[['Enemies pushed','pushed']])

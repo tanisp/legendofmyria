@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v569', tags:['stats'], notes:[
+    'Solo run recaps hide the Most Damage Taken highlight.'
+  ]},
   {version:'Beta v568', tags:['bugfix','visual'], notes:[
     'Bosses visibly shake from damage taken before flipping, including Bleed and Poison on their turn.'
   ]},

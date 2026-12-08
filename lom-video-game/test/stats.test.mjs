@@ -1435,7 +1435,7 @@ test('Control counts older ability losses and excludes cleanup and unclassified 
   }
 });
 
-test('solo recaps keep Highlights without the three party trophies',()=>{
+test('solo recaps keep Highlights without party awards',()=>{
   const run=dispatch(createRun([{id:'adept',mentor:'crow',rank:0}],25),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','victory');
@@ -1445,7 +1445,7 @@ test('solo recaps keep Highlights without the three party trophies',()=>{
   const markup=runDetail(recap,{button:String,escape:String,preview:art=>art.name});
   assert.doesNotMatch(markup,/Damage Leader|The Tank|CC King|recap-featured-awards/);
   assert.match(markup,/<h4>Top Damage Card<\/h4>/);
-  assert.match(markup,/<h4>Most Damage Taken<\/h4>/);
+  assert.doesNotMatch(markup,/<h4>Most Damage Taken<\/h4>/);
   assert.match(markup,/<h4>Battlefield Control<\/h4>/);
 });
 
