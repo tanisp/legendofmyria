@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v558', tags:['visual','stats'], notes:[
+    'With Enhance Immersion, damage numbers from every source and combat shakes last 1.5 times as long.',
+    'Solo Run Recaps keep their other Highlights and hide the Damage Leader, The Tank, and CC King party trophies.'
+  ]},
   {version:'Beta v557', tags:['visual'], notes:[
     'Enhance Immersion boosts damage numbers for every damage source. Damage of 5 or more shakes the board and damage of 10 or more also shakes the screen.'
   ]},

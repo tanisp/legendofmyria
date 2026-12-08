@@ -184,7 +184,7 @@ function animateBoard(element,frames,timing,cleanup) {
 }
 
 function shakeDuration(duration,enhanced) {
-  return enhanced?duration*2:duration;
+  return enhanced?duration*1.5:duration;
 }
 
 function shake(element,{amount,duration,delay,easing},strength,enhanced=false) {
@@ -2250,9 +2250,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       let verticalOffset=0;
       for (const badge of badges) {
         const top=healing?box.top-3:pace||statusHit?box.top-6:rank?rank.point[1]+18:Math.max(large?85:36,box.top+23);
-        const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02)*(pace?.stretch??1);
+        const boostBadge=boosted&&badge.amount>0;
+        const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02)*(pace?.stretch??1)*(boostBadge?1.5:1);
         const height=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,position.point[0],top,badgeDuration,hitDelay,
-          {large,offset:verticalOffset,anchor:rank?undefined:from,pace,boosted:boosted&&badge.amount>0});
+          {large,offset:verticalOffset,anchor:rank?undefined:from,pace,boosted:boostBadge});
         verticalOffset+=height*1.2+6;
       }
       const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);

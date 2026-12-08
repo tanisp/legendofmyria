@@ -1306,11 +1306,11 @@ function recapHighlights(run,fights,options,seat=null) {
     const awards=items.join('');
     return awards?`<div class="recap-highlight-group"><h3>${name}</h3><div class="recap-highlight-grid">${awards}</div></div>`:'';
   };
-  const leaders=[
+  const leaders=run.party.length>1?[
     heroAward('Damage Leader','damage',[['Damage Dealt','damage']],true),
     heroAward('The Tank','tank',[['Damage Mitigated','tank']],true),
     heroAward('CC King','control',[['Total Control','control']],true)
-  ].join('');
+  ].join(''):'';
   return (leaders?`<div class="recap-highlight-grid recap-featured-awards">${leaders}</div>`:'')+
     group('Offensive Highlights',[
       hitAward(options,'Biggest Single-Hit',single),hitAward(options,'Biggest AOE-Hit',area,true),
