@@ -106,12 +106,12 @@ export function playerReference({escape,gamePath,button,tokenRules,virtues,virtu
   const sections = [
     ['guide','How to Play',guide],
     ['controls','Keybinds and controls',[
-      ['Proceed',`Press ${keys('proceedKey')} to advance. In co-op, Ready when the game shows a Ready button.`],
+      ['Proceed',`Press ${keys('proceedKey')} to advance. In Hero Select, Enter picks a random hero if none is selected. In co-op, Ready when the game shows a Ready button.`],
       ['Card previews','Hover over cards to enlarge them. In the Rewards draft, focus a pair and press I to preview its ability card. Press Escape to close that preview.'],
       ['Play and activate',`Drag to play or activate. Press ${keys('activateCardKey')} on a ready resource to activate it.`],
       ['Activate All Energy',`Press ${keys('activateEnergyKey')} to activate all ready Energy without activation effects.`],
       ['Open menus',`${keys('mapKey')} opens the Map, ${keys('referenceKey')} opens Player Reference, ${keys('logKey')} opens the Adventure Log, and ${keys('decksKey')} opens Decks. ${keys('openSettingsKey')} opens Settings from the game screen. Escape closes an open menu.`],
-      ['Cycle Heroes',`Press ${keys('cycleHeroKey')} to cycle heroes. Online teammate views are read-only.`],
+      ['Cycle Heroes',`Press ${keys('cycleHeroKey')} to select the next available hero in Hero Select or view the next hero during a run. Online teammate views are read-only.`],
       ['Ping',`Press ${keys('pingKey')}, then select a rank, enemy, or reward pair to ping.`],
       ['Hide Spent',`Press ${keys('handFocusKey')} to tuck away sideways cards when the row fills. Scroll the Energy or In-Play row to see them.`],
       ['Focus Play',`Press ${keys('focusPlayKey')} to focus on your hand and In-Play cards you can activate. Card choices still appear when needed.`],

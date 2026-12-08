@@ -5,14 +5,14 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v559';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v571';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v572';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
 import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v556';
 import { replayView } from './replay-view.js?v=v449';
-import { abilityTypeHelp, playerReference } from './player-reference.js?v=v571';
+import { abilityTypeHelp, playerReference } from './player-reference.js?v=v572';
 import { heroArt } from './hero-art.js?v=v533';
 import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v533';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
@@ -298,12 +298,13 @@ const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'ope
 const defaultKeys = {
   maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',zoomKey:'C',pingKey:'Tab',handFocusKey:'H',
   mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',
-  activateCardKey:'A',activateEnergyKey:'E',focusPlayKey:'F',toggleModsKey:'U',heroStatsKey:'O'
+  activateCardKey:'A',activateEnergyKey:'B',focusPlayKey:'F',toggleModsKey:'U',heroStatsKey:'O'
 };
+const alternateKeys = {proceedKeyAlt:'E'};
 const keybindNames = Object.keys(defaultKeys);
 const keybindSlots = [...keybindNames,...keybindNames.map(name=>name+'Alt')];
 const keybindAction = slot => slot.replace(/Alt$/,'');
-const defaultKey = slot => defaultKeys[slot]??'';
+const defaultKey = slot => defaultKeys[slot]??alternateKeys[slot]??'';
 const keybindsFor = name => [settings[name],settings[name+'Alt']].filter(Boolean);
 const keyShortcut = name => name?keybindsFor(name).join(' '):undefined;
 const keyHint = name => keybindsFor(name).join(' / ');
@@ -335,9 +336,10 @@ if (!Object.hasOwn(savedSettings,'heroStatsKey')) {
 if (!savedSettings.keybindDefaultsVersion) {
   if (settings.cycleHeroKey==='Y') delete settings.cycleHeroKey;
   if (settings.zoomKey==='X') delete settings.zoomKey;
-  if (settings.activateEnergyKey==='B') delete settings.activateEnergyKey;
-  if (settings.proceedKeyAlt==='E') delete settings.proceedKeyAlt;
-  settings.keybindDefaultsVersion=1;
+}
+if ((savedSettings.keybindDefaultsVersion??0)<2) {
+  if (settings.activateEnergyKey==='E') delete settings.activateEnergyKey;
+  settings.keybindDefaultsVersion=2;
 }
 const boundKeys=new Set();
 for (const slot of keybindSlots) {
@@ -1426,7 +1428,7 @@ function setupScreen() {
         placeholder="Random" autocomplete="off" spellcheck="false" value="${escape(adventureSeed)}" aria-label="Adventure seed, 1 to 12 characters (optional)"></label>`:''}
       <div class="setup-start-actions">
       ${lobby&&confirmed?button('Unready','online-unready',{css:'quiet'}):''}
-      ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed})}
+      ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed,keyshortcuts:entry?undefined:'Enter'})}
       ${sharedDifficulty?button('Random Heroes','random-heroes',{css:'quiet'}):''}
       ${lobby?`${canBegin?button('Begin Adventure','online-start',{css:'primary',proceed:true}):
           button(confirmed?'Ready ✓':'Ready','online-confirm-hero',{css:'primary',disabled:confirmed||!entry||playerCount<=2&&!mentor,proceed:true})}`:incomplete!==-1&&incomplete!==setupSeat&&entry&&(playerCount>2||mentor)
@@ -4365,7 +4367,7 @@ function dialog(openPatchUpdates) {
       ...(online.user?.creator?[['heroStatsKey','Hero Stats','Toggles the run stats above heroes.']]:[]),
       ...(canUseMods()?[['toggleModsKey','Toggle All Mods','Enables or disables all local mods.']]:[]),
       ['zoomKey','Zoom','Cycles through board zoom levels.'],
-      ['cycleHeroKey','Cycle Heroes','Shows the next hero’s view.'],
+      ['cycleHeroKey','Cycle Heroes','Selects or views the next hero.'],
       ['handFocusKey','Hide Spent','Hides spent cards to make room.'],
       ['mapKey','Open Map','Toggles the minimap.'],
       ['referenceKey','Player Reference','Toggles the rules reference.'],
@@ -8959,16 +8961,20 @@ document.addEventListener('keydown',event=>{
       return;
     }
   }
-  if (!panel && screen==='setup' && ['arrowleft','arrowright'].includes(key)) {
+  const cycleHero=matchesKey('cycleHeroKey',key);
+  if (!panel&&screen==='setup'&&(cycleHero||key==='arrowleft'||key==='arrowright')) {
     const tiles=[...root.querySelectorAll('.hero-tile:not(:disabled)')];
     if (!tiles.length) return;
     event.preventDefault();
+    if (cycleHero&&event.repeat) return;
     const selected=tiles.findIndex(tile=>tile.getAttribute('aria-pressed')==='true');
     const direction=key==='arrowleft'?-1:1;
     const index=selected<0?(direction===1?0:tiles.length-1):(selected+direction+tiles.length)%tiles.length;
     const id=tiles[index].dataset.val;
     tiles[index].click();
-    root.querySelector(`.hero-tile[data-val="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+    const tile=root.querySelector(`.hero-tile[data-val="${CSS.escape(id)}"]`);
+    tile?.focus({preventScroll:true});
+    if (cycleHero) tile?.scrollIntoView({block:'nearest',inline:'nearest'});
     return;
   }
   const menuAction=Object.keys(menuKeybinds).find(action=>matchesKey(menuKeybinds[action],key));
@@ -9000,7 +9006,7 @@ document.addEventListener('keydown',event=>{
       return;
     }
   }
-  if (!panel&&screen==='run'&&matchesKey('cycleHeroKey',key)&&state.party.length>1&&
+  if (!panel&&screen==='run'&&cycleHero&&state.party.length>1&&
       (inRoom()||!state.combat?.prompt)) {
     event.preventDefault();
     if (!event.repeat) cycleHeroView((displayedHero()+1)%state.party.length);
@@ -9067,6 +9073,14 @@ document.addEventListener('keydown',event=>{
     event.preventDefault();
     if (!event.repeat) keyboardReward.zone.click();
     return;
+  }
+  if (key==='enter'&&!panel&&screen==='setup'&&!setup[setupSeat]) {
+    const random=root.querySelector('[data-act="random-hero"]:not(:disabled)');
+    if (random) {
+      event.preventDefault();
+      if (!event.repeat) random.click();
+      return;
+    }
   }
   if (key==='enter'&&!panel) {
     const skip=root.querySelector('.combat-choice-popup [aria-keyshortcuts="Enter"]');

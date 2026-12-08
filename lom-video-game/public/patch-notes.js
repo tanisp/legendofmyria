@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v572', tags:['ux'], notes:[
+    'Activate All Energy defaults to B, and Proceed defaults to Enter or E.',
+    'The Cycle Heroes shortcut also selects the next available hero in Hero Select.',
+    'Press Enter to pick a random hero when none is selected.'
+  ]},
   {version:'Beta v571', tags:['ux'], notes:[
     'Cycle Heroes defaults to X and Zoom defaults to C.',
     'Activate All Energy defaults to E. Proceed uses Enter by default.',
