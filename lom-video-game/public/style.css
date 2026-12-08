@@ -420,7 +420,7 @@ select { color:var(--ink); background:var(--control); border:1px solid var(--con
 .party-pill[aria-pressed=true] { color:var(--accent-light); opacity:1; }
 .party-member { display:flex; flex:none; gap:.2rem; border-radius:6px; }
 .party-member.party-ready { outline:2px solid #8ee3a5; outline-offset:-1px; }
-.top-party .party-member:has(.party-pill[aria-pressed=true]) { outline:2px solid #edca70; outline-offset:-1px; }
+.top-party .party-member:not(:only-child):has(.party-pill[aria-pressed=true]) { outline:2px solid #edca70; outline-offset:-1px; }
 .party-pill .ready-label { color:#a8efb9; font-weight:800; }
 .party-themed {
   gap:0; border:1px solid color-mix(in srgb,var(--party-hero-color) 35%,var(--party-edge-base,#545a65));

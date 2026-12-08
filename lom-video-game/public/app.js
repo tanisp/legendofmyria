@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v559';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v572';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v573';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -41,6 +41,7 @@ cardSpotlight.innerHTML=`<img alt="" draggable="false"><span class="discounted-c
 document.body.append(cardSpotlight);
 const cardSpotlightOpen=()=>cardSpotlight.matches(':popover-open');
 const {developerTools,offlineDownload=false}=access;
+const playtestHistoryView=document.querySelector('meta[name="myria-playtest-history"]')!==null;
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
 const gamePath = path => /^\/(assets|art|rulebook)(\/|$)/.test(path) ? gameBase+path : path;
 const localMods=localModPresentation(gameBase);
@@ -3754,8 +3755,9 @@ function recap(entry,seat=null) {
 
 function historyRuns() {
   const erased=erasedBrowserRuns(offlineOwner);
-  const available=historyAccount?remoteRuns:[...importedRuns,...(currentRunRecap?[currentRunRecap]:[]),...remoteRuns,...savedRuns(),...localRuns]
-    .filter(run=>run.imported||run.mode!=='offline'||!erased.has(run.id));
+  const available=playtestHistoryView?[...importedRuns,...localRuns]:
+    historyAccount?remoteRuns:[...importedRuns,...(currentRunRecap?[currentRunRecap]:[]),...remoteRuns,...savedRuns(),...localRuns]
+      .filter(run=>run.imported||run.mode!=='offline'||!erased.has(run.id));
   const records=new Map();
   for (const record of available) {
     if (!keepRunHistory(record)) continue;
@@ -3772,6 +3774,7 @@ const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selec
 
 function statsScreen(runs,selected) {
   return statsView({runs,filter:statsFilter,tab:historyTab,selected,
+    playtestHistoryView,
     combatAspect:statsCombatAspect,region:statsRegion,
     recap,recapSeat,recapDeckSeat,recapRewardsSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
     ...statsOrder,statsUsageOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,abilityTypeCounts,
@@ -4022,6 +4025,14 @@ async function eraseSelectedHistoryRun() {
 }
 
 async function onlineReplay(run) {
+  if (playtestHistoryView) {
+    if (run.replayAvailable&&!run.replay) {
+      const query=new URLSearchParams({run:run.id,mode:run.mode});
+      const {run:record}=await playtestHistoryRequest(query);
+      return restoreHistoricalAttackCredit(restoreHistoricalRedDraws(record));
+    }
+    return run;
+  }
   if (!run.imported&&run.replayAvailable&&!run.replay&&!offlineDownload) {
     const query=new URLSearchParams({run:run.id,mode:run.mode,...(historyAccount?{account:historyAccount}:{})});
     const record=(await onlineRequest('history?'+query)).run;
@@ -5357,6 +5368,7 @@ function advanceCompletedRewards() {
 }
 
 function rememberView() {
+  if (playtestHistoryView) return;
   try {
     sessionStorage.setItem(viewKey,JSON.stringify({
       screen:screen==='replay'?'stats':screen,glossaryTab,glossaryQuery,sandbox:screen==='run'&&state.sandbox===true,sandboxSetup:screen==='setup'&&sandboxSetup,room:online.room?.id,hosting:online.hosting,resuming:online.resuming,adventureMode,adventureSeed,setup,playerCount,setupSeat,panel,patchNotesFromSettings,seed:state?.seed,revision:state?.revision,activeHero,selectedTask,
@@ -8057,6 +8069,7 @@ root.addEventListener('click', event => {
     if (act==='party-preview') return openPartyPreview(control.closest('[data-party-hero]'),true,event.detail===0);
     if (act.startsWith('online-')) return onlineClick(act,val);
     if (act === 'menu') {
+      if (playtestHistoryView) return location.assign('/');
       const outcome=screen==='run'?state?.phase:screen==='stats'?currentRunRecap?.outcome:null;
       const ending=['victory','defeat'].includes(outcome)?outcome:null;
       resultRecapOrigin=null;
@@ -9737,8 +9750,8 @@ async function initializeOnline(restoreRoom,session) {
 }
 
 const restoreRoom=read(viewKey,'sessionStorage')?.room;
-restoreView();
-if (!offlineDownload&&(online.invite||online.hosting||onlineQuery.get('online')==='1')) {
+if (!playtestHistoryView) restoreView();
+if (!playtestHistoryView&&!offlineDownload&&(online.invite||online.hosting||onlineQuery.get('online')==='1')) {
   screen='online';
   panel=null;
 }
@@ -9757,4 +9770,45 @@ async function startGame() {
     if (screen==='stats') openStatsHistory({keepSelection:true});
   }
 }
-void startGame();
+async function playtestHistoryRequest(query) {
+  const response=await fetch('/api/playtest-history?'+query);
+  if (!response.ok) throw new Error('Local playtest history is unavailable.');
+  return response.json();
+}
+
+async function startPlaytestHistory() {
+  screen='stats';
+  historyTab=onlineQuery.get('tab')==='history'?'history':'stats';
+  historyLoading=true;
+  render({focusHeading:true});
+  let revision=null;
+  const refresh=async()=>{
+    if (screen!=='stats'||selectedRun||panel||historyTransfer||document.hidden&&!historyLoading) return;
+    let changed=false;
+    try {
+      const update=await playtestHistoryRequest(new URLSearchParams(revision===null?{}:{revision}));
+      if (update.runs) {
+        localRuns=update.runs;
+        revision=update.revision;
+        changed=true;
+      }
+      changed||=Boolean(historyError);
+      historyError='';
+    } catch {
+      changed||=!historyError;
+      historyError='Local playtest history is unavailable. Retrying…';
+    }
+    historyLoading=false;
+    if (changed&&screen==='stats'&&!selectedRun&&!historyTransfer) render();
+  };
+  const poll=async()=>{
+    await refresh();
+    setTimeout(poll,2000);
+  };
+  try { importedRuns=await loadImportedRuns(offlineOwner); }
+  catch { historyTransferNotice='Imported runs could not be loaded.'; }
+  void poll();
+}
+
+if (playtestHistoryView) void startPlaytestHistory();
+else void startGame();

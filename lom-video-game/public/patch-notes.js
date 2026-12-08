@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v573', tags:['visual'], notes:[
+    'The solo hero tab no longer has a yellow selection outline.'
+  ]},
   {version:'Beta v572', tags:['ux'], notes:[
     'Activate All Energy defaults to B, and Proceed defaults to Enter or E.',
     'The Cycle Heroes shortcut also selects the next available hero in Hero Select.',
