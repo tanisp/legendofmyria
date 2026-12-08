@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v555', tags:['ux'], notes:[
+    'The Back button sits at the top left of Stats, History, the Glossary, and Run Recaps and scrolls away with the page.'
+  ]},
   {version:'Beta v554', tags:['ux'], notes:[
     'Hide Spent and Focus Play keep activated Heroic Energy in the scrollable spent stack.',
     'Adrenaline Rush spells out Gain Move, Draw 3, and Lose 1 on its Replay option.',
