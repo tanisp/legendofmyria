@@ -183,8 +183,8 @@ function animateBoard(element,frames,timing,cleanup) {
   return animation;
 }
 
-function shakeDuration(duration,enhanced) {
-  return enhanced?duration*1.5:duration;
+function shakeDuration(duration,enhanced,amount=1) {
+  return enhanced?duration*1.5*impactMultiplier(amount,.02):duration;
 }
 
 function shake(element,{amount,duration,delay,easing},strength,enhanced=false) {
@@ -194,20 +194,21 @@ function shake(element,{amount,duration,delay,easing},strength,enhanced=false) {
     const amplitude=distance*(1-progress)**1.45;
     return {translate:`${x*amplitude}px ${y*amplitude}px`};
   });
-  return animateBoard(element,frames,{duration:shakeDuration(duration,enhanced),delay,easing,composite:'add'});
+  return animateBoard(element,frames,{duration:shakeDuration(duration,enhanced,amount),delay,easing,composite:'add'});
 }
 
-function shakeBossLanding(board,anchor,delay,intensity,strength=8,actorReady=()=>true) {
+function shakeLanding(board,anchor,delay,enhanced,{boss=true,actorReady=()=>true}={}) {
   if (!board) return;
-  const enhanced=intensity>1;
+  const strength=boss?8:3.2;
+  const boost=enhanced&&boss?5:1;
   const impact={amount:1,duration:landingShakeDuration,delay};
-  shake(board,impact,strength,enhanced);
+  shake(board,impact,strength*boost,enhanced);
   const screen=enhanced?board.closest('.combat-viewport'):null;
-  if (screen) shake(screen,impact,5,enhanced);
+  if (screen) shake(screen,impact,5*boost,enhanced);
   for (const actor of board.querySelectorAll('.enemy-piece, .board-hero:has(.hero-mat)')) {
     const other=actor.dataset.eventAnchor;
     if (other!==anchor&&actorReady(other)) {
-      shake(actor,{...impact,delay:delay+25,duration:landingShakeDuration-25},5,enhanced);
+      shake(actor,{...impact,delay:delay+25,duration:landingShakeDuration-25},5*boost,enhanced);
     }
   }
 }
@@ -731,14 +732,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false,intensity=1}={}) {
   ensureCombatLayer();
   const enhanced=intensity>1;
-  const screen=enhanced?board?.closest('.combat-viewport'):null;
+  const screen=board?.closest('.combat-viewport');
+  const screenThreshold=enhanced?heavyHitThreshold:20;
   const now=performance.now();
   const timelineStart=document.timeline.currentTime;
   let delay=rewardDeal?minimumDelay:Math.max(minimumDelay,(timelineEndAt-now)/motionScale);
   let endsAt=delay;
   let shakeEndsAt=delay;
   const shakeDuringCombat=(element,impact,strength)=>{
-    if (enhanced) shakeEndsAt=Math.max(shakeEndsAt,impact.delay+shakeDuration(impact.duration,true));
+    if (enhanced) shakeEndsAt=Math.max(shakeEndsAt,impact.delay+shakeDuration(impact.duration,true,impact.amount));
     return shake(element,impact,strength,enhanced);
   };
   let enemyFocus;
@@ -2138,8 +2140,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       flipEnds.set(from,landed);
       delay=landed;
       if ((bossLanding||enhanced)&&board) {
-        shakeBossLanding(board,from,delay,intensity,bossLanding?8:3.2,anchor=>
-          !summons.has(anchor)||(summonEnds.get(anchor)??Infinity)<=delay);
+        shakeLanding(board,from,delay,enhanced,{boss:bossLanding,
+          actorReady:anchor=>!summons.has(anchor)||(summonEnds.get(anchor)??Infinity)<=delay});
         delay+=shakeDuration(landingShakeDuration,enhanced);
       }
       endsAt=Math.max(endsAt,delay);
@@ -2273,7 +2275,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           defeatedImpacts.get(from).push(impact);
         }
         if (damage>=boardThreshold&&damage>(boardShakes.get(hitDelay)?.amount??0)) boardShakes.set(hitDelay,impact);
-        if (screen&&damage>=heavyHitThreshold&&damage>(screenShakes.get(hitDelay)?.amount??0)) {
+        if (screen&&damage>=screenThreshold&&damage>(screenShakes.get(hitDelay)?.amount??0)) {
           screenShakes.set(hitDelay,impact);
         }
       } else if (piece&&change.blocked) glint(from,piece,tokenMotionDuration,hitDelay);
@@ -2959,7 +2961,7 @@ export function planCombatIntro(root,delay=0,intensity=1) {
       timing:{duration:dropDuration,delay:bossStart,fill:'backwards',easing:'cubic-bezier(.4,0,.86,.55)'}
     };
     syncBossEntrance(root);
-    shakeBossLanding(board,boss.dataset.eventAnchor,landingAt,intensity);
+    shakeLanding(board,boss.dataset.eventAnchor,landingAt,intensity>1);
     const finishes=performance.now()+motionTime(readyAt);
     timelineEndAt=Math.max(timelineEndAt,finishes);
     turnSequenceUntil=Math.max(turnSequenceUntil,finishes);

@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v561', tags:['visual'], notes:[
+    'Enhance Immersion adds 2% shake duration for each point of damage after the first, on top of its 1.5× timing.',
+    'Boss entrances and flips shake at 5× strength with Enhance Immersion.',
+    'In normal mode, damage of 20 or more shakes the screen.'
+  ]},
   {version:'Beta v560', tags:['visual'], notes:[
     'Enhance Immersion increases shake growth from 10% to 50% of the base per damage after the first.'
   ]},
