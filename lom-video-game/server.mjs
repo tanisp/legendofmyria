@@ -10,7 +10,8 @@ const directory = fileURLToPath(new URL('public/', import.meta.url));
 const host = process.env.MYRIA_BIND ?? '127.0.0.1';
 const online = process.env.MYRIA_DATA_DIR ? createOnlineService({
   directory:process.env.MYRIA_DATA_DIR,origin:process.env.MYRIA_ORIGIN,
-  developers:process.env.MYRIA_DEVELOPERS,developerPassword:process.env.MYRIA_DEVELOPER_PASSWORD
+  developers:process.env.MYRIA_DEVELOPERS,developerPassword:process.env.MYRIA_DEVELOPER_PASSWORD,
+  creators:process.env.MYRIA_CREATORS
 }) : null;
 const port = Number(process.argv[2] ?? 8787);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.otf':'font/otf' };

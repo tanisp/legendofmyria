@@ -3,9 +3,9 @@ import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMoti
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v558';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v23.78';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v559';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v558';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v559';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -113,7 +113,7 @@ const onlineQuery = new URLSearchParams(location.search);
 
 let accountMode='login';
 const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',joining:false,busy:false};
-const canUseMods=()=>!offlineDownload&&online.user?.developer===true;
+const canUseMods=()=>!offlineDownload&&online.user?.creator===true;
 const modsAccount=()=>canUseMods()?(online.user.studio?'studio:':'player:')+online.user.name:null;
 let modOwner=null;
 let modLibrary;
@@ -169,7 +169,7 @@ function syncModsAccount() {
 
 async function restoreStartupMods(owner,session,preference) {
   const library=emptyModLibrary();
-  // Read the folder while the account session is resolving. Apply only for the confirmed Dev account.
+  // Read the folder while the account session is resolving. Apply only for the confirmed Creator.
   await Promise.all([session,restoreModLibrary(library,preference).catch(()=>{
     library.notice='Could not reload the mods folder. Choose it again to reconnect.';
   })]);
@@ -222,6 +222,12 @@ async function saveModLibrary() {
   }
 }
 
+function refreshEnabledMods() {
+  applyLocalMods();
+  void saveModLibrary();
+  render();
+}
+
 function chooseModsFolder() {
   if (!canUseMods()||panel!=='mods'||modLibrary?.busy) return;
   if (!window.showDirectoryPicker) return root.querySelector('[data-mod-folder]').click();
@@ -260,7 +266,10 @@ async function openModsFolder() {
 
 let onlineSessionRequest;
 const inRoom = () => Boolean(online.room?.run);
-const canDevelop = () => online.user?.developer===true || (!inRoom()&&developerTools);
+const mayStartSandbox=()=>online.user?.creator===true||online.user?.developer===true;
+const canDevelop=()=>online.user
+  ? online.user.creator===true||online.user.developer===true&&(inRoom()?online.room.run:state)?.sandbox===true
+  : !inRoom()&&developerTools&&!offlineOwner;
 const canLead = () => !inRoom() || online.room.seat===0;
 let localVotes={ready:[],travel:null};
 let localEndChoice=null;
@@ -289,7 +298,7 @@ const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'ope
 const defaultKeys = {
   maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'Y',zoomKey:'X',pingKey:'Tab',handFocusKey:'H',
   mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',
-  playCardKey:'C',activateCardKey:'A',activateEnergyKey:'B',focusPlayKey:'F'
+  playCardKey:'C',activateCardKey:'A',activateEnergyKey:'B',focusPlayKey:'F',toggleModsKey:'O'
 };
 const alternateKeys = {proceedKeyAlt:'E'};
 const keybindNames = Object.keys(defaultKeys);
@@ -310,7 +319,7 @@ const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrow
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
-const defaultMobileMapZoom = boardZoomScales[0];
+const desktopMapZoomScales = [1,1.25,1.5];
 const desktopRewardsScales = [1,1.25,1.5];
 let settings = { scale:100, previewHelp:false, hoverPiles:false, cardEffectPreviews:false, disableBattlefieldHover:false,
   instantHoverSpent:slowPreviewSpent===false, fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
@@ -350,7 +359,7 @@ let desktopBattlefieldZoom = boardZoomScales[0];
 let mobileBattlefieldZoom = boardZoomScales[0];
 const battlefieldZoom = () => mobileRewards.matches?mobileBattlefieldZoom:desktopBattlefieldZoom;
 let rewardsZoom=1;
-let mobileMapZoom=defaultMobileMapZoom;
+let mapZoom=1;
 let rebindingKey = null;
 let screen = 'menu';
 let setup = [];
@@ -1009,7 +1018,7 @@ function replaceAdventurePrompt() {
 }
 
 function offlineStartPrompt() {
-  if (!sandboxChoicePending||online.user?.developer!==true) return replaceAdventurePrompt();
+  if (!sandboxChoicePending||!mayStartSandbox()) return replaceAdventurePrompt();
   return `<div class="replace-adventure" id="sandbox-choice" role="group" aria-label="Adventure type" tabindex="-1">
     <div>${button('Standard','choose-standard',{css:'primary'})}${button('Sandbox','choose-sandbox')}</div>
   </div>`;
@@ -1419,7 +1428,7 @@ function setupScreen() {
       ${lobby?`${canBegin?button('Begin Adventure','online-start',{css:'primary',proceed:true}):
           button(confirmed?'Ready ✓':'Ready','online-confirm-hero',{css:'primary',disabled:confirmed||!entry||playerCount<=2&&!mentor,proceed:true})}`:incomplete!==-1&&incomplete!==setupSeat&&entry&&(playerCount>2||mentor)
         ?button(`Set Up Player ${incomplete+1} `+more,'setup-seat',{value:incomplete,css:'primary',proceed:true})
-        :button((sandboxSetup?'Begin Sandbox ':'Begin Adventure ')+more,'begin',{css:'primary',disabled:incomplete!==-1||sandboxSetup&&online.user?.developer!==true,proceed:true})}</div></div>
+        :button((sandboxSetup?'Begin Sandbox ':'Begin Adventure ')+more,'begin',{css:'primary',disabled:incomplete!==-1||sandboxSetup&&!mayStartSandbox(),proceed:true})}</div></div>
   </main>`;
 }
 
@@ -2524,7 +2533,7 @@ function mapTable(preview = false) {
   return `<div class="map-board-layout">
       <div id="${mapId}" class="map-board-window" role="region" aria-label="Myria hex map" tabindex="0"
         data-map-scroll="${preview?'preview':'route'}" data-map-focus="${(nextHex.top+nextHex.height/2)/100}"
-        ${mobile?`data-map-focus-x="${focusX}" style="--map-zoom:${mobileMapZoom}"`:''}>
+        ${mobile?`data-map-focus-x="${focusX}"`:''} style="--map-zoom:${mapZoom}">
       <div class="tabletop-mat map-mat" style="--mat:url(${modImage('./art/boards/map.png')})">
         <div class="map-cover map-cover-left" aria-hidden="true"></div><div class="map-cover map-cover-right" aria-hidden="true"></div>
         <div class="map-cover map-cover-upgrade-left" aria-hidden="true"></div><div class="map-cover map-cover-upgrade-right" aria-hidden="true"></div>
@@ -2535,9 +2544,9 @@ function mapTable(preview = false) {
           aria-label="${state.campfire?'Campfire, already used':'Campfire'}" aria-disabled="${!canRest}">
           <img src="${gamePath('/assets/campfire')}" alt=""><span class="campfire-label" aria-hidden="true">Campfire</span></button>
       </div></div>
-      ${mobile?button(`${toolbarIcon('zoom')}<small aria-hidden="true">${mobileMapZoom}×</small>`,'map-zoom',{
-        css:'map-zoom',label:`Map zoom, ${mobileMapZoom} times. Activate to cycle.`,controls:mapId,keyshortcuts:keyShortcut('zoomKey')
-      }):''}
+      ${button(`${toolbarIcon('zoom')}<small aria-hidden="true">${mapZoom}×</small>`,'map-zoom',{
+        css:'map-zoom',label:`Map zoom, ${mapZoom} times. Activate to cycle.`,controls:mapId,keyshortcuts:keyShortcut('zoomKey')
+      })}
     </div>`;
 }
 
@@ -4350,6 +4359,7 @@ function dialog(openPatchUpdates) {
       ['proceedKey','Proceed','Confirms or ends your turn.'],
       ['pingKey','Ping','Marks a card or board piece.'],
       ...(canDevelop()?[['undoKey','Undo','Reverts the last action.']]:[]),
+      ...(canUseMods()?[['toggleModsKey','Toggle All Mods','Enables or disables all local mods.']]:[]),
       ['zoomKey','Zoom','Cycles through board zoom levels.'],
       ['cycleHeroKey','Cycle Heroes','Shows the next hero’s view.'],
       ['handFocusKey','Hide Spent','Hides spent cards to make room.'],
@@ -4683,6 +4693,7 @@ function startCampfireUse(healing,options) {
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
   syncModsAccount();
+  if (panel==='debug'&&!canDevelop()) panel=null;
   if (activeCampfireUse&&(screen!=='run'||state.phase!==activeCampfireUse.phase)) {
     if (cardSpotlight.closest('.motion-campfire-rest')) dismissCardPreview({immediate:true});
     activeCampfireUse.cancel();
@@ -4690,7 +4701,7 @@ function render(options = {}) {
   if (screen!=='run'||state?.phase!=='rewards'||!state.reward?.locked) rewardTypeFilters.clear();
   if (screen!=='run'||state?.phase!=='rewards'||state.reward?.locked) rewardsZoom=1;
   if (screen!=='run'||state?.phase!=='combat') mobileBattlefieldZoom=boardZoomScales[0];
-  if (screen!=='run'||state?.phase!=='map'&&panel!=='map-view') mobileMapZoom=defaultMobileMapZoom;
+  if (screen!=='run'||state?.phase!=='map'&&panel!=='map-view') mapZoom=1;
   spentReflow?.();
   const previousHover=cardHoverPreview&&{
     identity:cardHoverPreview.dataset.hoverIdentity,
@@ -6295,7 +6306,7 @@ mobileRewards.addEventListener('change',()=>{
   syncHeroBackdrop();
   syncMenuBackdrop();
   rewardsZoom=1;
-  mobileMapZoom=defaultMobileMapZoom;
+  mapZoom=1;
   if (screen==='run'&&(state.phase==='map'||panel==='map-view'||state.phase==='rewards'&&!state.reward.locked)) render();
 });
 const previewGrowthTime=75;
@@ -7939,7 +7950,8 @@ root.addEventListener('click', event => {
       const x=(map.scrollLeft+map.clientWidth/2-mat.offsetLeft)/mat.offsetWidth;
       const y=(map.scrollTop+map.clientHeight/2-mat.offsetTop)/mat.offsetHeight;
       closeMapPreview();
-      const zoom=mobileMapZoom=boardZoomScales[(boardZoomScales.indexOf(mobileMapZoom)+1)%boardZoomScales.length];
+      const scales=mobileRewards.matches?boardZoomScales:desktopMapZoomScales;
+      const zoom=mapZoom=scales[(scales.indexOf(mapZoom)+1)%scales.length];
       map.style.setProperty('--map-zoom',zoom);
       map.scrollTo(mat.offsetLeft+x*mat.offsetWidth-map.clientWidth/2,mat.offsetTop+y*mat.offsetHeight-map.clientHeight/2);
       control.querySelector('small').textContent=`${zoom}×`;
@@ -8181,13 +8193,13 @@ root.addEventListener('click', event => {
     }
     if (['confirm-adventure','menu-player-count','new-confirm','choose-sandbox','choose-standard'].includes(act)) {
       const choseType=act==='choose-sandbox'||act==='choose-standard';
-      if (choseType&&(!sandboxChoicePending||online.user?.developer!==true)) return;
+      if (choseType&&(!sandboxChoicePending||!mayStartSandbox())) return;
       if (act==='new-confirm'&&!replaceAdventurePending) return;
       if (act==='menu-player-count') {
         playerCount=Number(val);
         if (setup.length!==playerCount) { setup=[]; setupSeat=0; }
       }
-      if (!choseType&&act!=='new-confirm'&&online.user?.developer===true) {
+      if (!choseType&&act!=='new-confirm'&&mayStartSandbox()) {
         replaceAdventurePending=false;
         sandboxChoicePending=true;
         render();
@@ -8340,9 +8352,7 @@ root.addEventListener('click', event => {
     if (act==='mods-toggle'&&panel==='mods'&&canUseMods()&&!modLibrary.busy&&modLibrary.mods.some(mod=>mod.id===val)) {
       if (modLibrary.enabled.has(val)) modLibrary.enabled.delete(val);
       else modLibrary.enabled.add(val);
-      applyLocalMods();
-      void saveModLibrary();
-      return render();
+      return refreshEnabledMods();
     }
     if (act==='patch-notes') {
       patchNotesFromSettings = panel==='settings';
@@ -8395,7 +8405,7 @@ root.addEventListener('click', event => {
       return render();
     }
     if (act === 'begin') {
-      if (sandboxSetup&&online.user?.developer!==true) return;
+      if (sandboxSetup&&!mayStartSandbox()) return;
       const seed=parseSeed(adventureSeed);
       const next=createRun(setup,seed??crypto.getRandomValues(new Uint32Array(1))[0],gameVersion);
       if (sandboxSetup) next.sandbox=true;
@@ -8864,6 +8874,14 @@ document.addEventListener('keydown',event=>{
   }
   if (activeDrag || event.target.closest('input, textarea, select, [contenteditable]') ||
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (canUseMods()&&matchesKey('toggleModsKey',key)&&!root.inert&&!modLibrary?.busy&&modLibrary?.mods.length) {
+    event.preventDefault();
+    if (!event.repeat) {
+      modLibrary.enabled=new Set(modLibrary.enabled.size?[]:modLibrary.mods.map(mod=>mod.id));
+      refreshEnabledMods();
+    }
+    return;
+  }
   if (matchesKey('zoomKey',key)&&(!panel||panel==='map-view')&&!keyboardReward&&!pingMode&&!root.inert) {
     const surface=panel?root.querySelector('#panel'):root.querySelector('main:not(.reward-draft-outgoing)');
     const zoom=surface?.querySelector(':is([data-act="rewards-zoom"],[data-act="battlefield-zoom"],[data-act="map-zoom"]):not(:disabled)');
@@ -9064,7 +9082,7 @@ root.addEventListener('submit', event => {
   const form = event.target.closest('[data-debug-command]');
   if (!form) return;
   event.preventDefault();
-  if (panel!=='debug') return;
+  if (panel!=='debug'||!canDevelop()) return;
   const command = Object.fromEntries(new FormData(form,event.submitter));
   debugError = '';
   try {

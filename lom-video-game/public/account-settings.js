@@ -11,11 +11,12 @@ const newPassword = (required=false,minimum=10) => field(required?'Password':'Ne
 const currentPassword = (required=false) => field('Your current password','currentPassword','password',
   `autocomplete="current-password" maxlength="1024" ${required?'required':''}`);
 const nameField = (name='') => field('Display name','displayName','text',`maxlength="100" value="${escape(name)}"`);
+const accountRole=user=>user.creator?'Creator':user.developer?'Developer':'Player';
 
 export function accountSettingsMarkup(user) {
   return `<div class="account-settings">
     <form data-account-form="profile">
-      <p class="sub">Username · <strong>${escape(user.name)}</strong></p>
+      <p class="sub">Username · <strong>${escape(user.name)}</strong> · ${accountRole(user)}</p>
       ${nameField(user.displayName)}
       <details><summary>Change password</summary>
         ${currentPassword()}${newPassword()}
@@ -45,7 +46,7 @@ function accountDirectoryMarkup(accounts, user) {
     ${sorted.map(entry=>{
       const own=entry.username===user.name&&entry.kind===(user.studio?'studio':'player');
       return `<li><details>
-        <summary>${escape(entry.username)} <small>${entry.kind==='studio'?'Studio administrator':'Player'}${entry.active?'':' · Deleted'}</small></summary>
+        <summary>${escape(entry.username)} <small>${accountRole(entry)}${entry.active?'':' · Deleted'}</small></summary>
         <form data-account-form="edit" data-id="${escape(entry.id)}" data-kind="${escape(entry.kind)}" data-username="${escape(entry.username)}">
           ${nameField(entry.displayName)}${own?'':newPassword()}${entry.kind==='studio'?currentPassword(true):''}
           <div class="account-actions">${submit('Save Changes')}${own?'':entry.active

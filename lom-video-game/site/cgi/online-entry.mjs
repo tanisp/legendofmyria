@@ -6,7 +6,8 @@ for await (const chunk of process.stdin) chunks.push(chunk);
 const {method,path,query,headers,address,body,studio}=JSON.parse(Buffer.concat(chunks).toString());
 const request=Object.assign(Readable.from([body]),{method,headers,studio,socket:{remoteAddress:address}});
 const origin=process.env.MYRIA_ORIGIN;
-const handle=createOnlineService({directory:process.env.MYRIA_DATA_DIR,origin,developers:process.env.MYRIA_DEVELOPERS});
+const handle=createOnlineService({directory:process.env.MYRIA_DATA_DIR,origin,
+  developers:process.env.MYRIA_DEVELOPERS,creators:process.env.MYRIA_CREATORS});
 const response={
   headers:{},
   setHeader(name,value) { this.headers[name]=value; },

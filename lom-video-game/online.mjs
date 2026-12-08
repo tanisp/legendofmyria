@@ -262,13 +262,14 @@ function teammateViews(run,seat,queue) {
   });
 }
 
-export function createOnlineService({directory,origin,developers='',developerPassword}) {
+export function createOnlineService({directory,origin,developers='',developerPassword,creators=''}) {
   mkdirSync(directory,{recursive:true,mode:0o700});
   const location=resolve(directory,'rooms.json');
   let data={users:{},sessions:{},rooms:{}};
   try { data=JSON.parse(readFileSync(location,'utf8')); }
   catch (error) { if (error.code!=='ENOENT') throw error; }
   const developerNames=new Set(developers.split(',').map(accountName).filter(Boolean));
+  const creatorNames=new Set(creators.split(',').map(accountName).filter(Boolean));
   data.attempts??={};
   data.hostLobbies??={};
   data.guestSessions??={};
@@ -306,7 +307,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
   }
   function session(request) {
     const studio=request.studio?.identity;
-    if (studio) return {user:'studio:'+studio.id,name:studio.name,displayName:studio.displayName,developer:studio.developer,studio:true};
+    if (studio) return {user:'studio:'+studio.id,name:studio.name,displayName:studio.displayName,
+      developer:studio.developer,creator:studio.creator,studio:true};
     return playerSession(request);
   }
   function guestSession(request) {
@@ -348,6 +350,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
   function isDeveloper(login) {
     return login.studio ? login.developer===true : !login.guest&&developerNames.has(login.user)&&data.users[login.user]?.developer===true;
   }
+  const isCreator=login=>login.studio?login.creator===true:
+    creatorNames.has(login.user)&&isDeveloper(login);
+  const canDebugRun=(login,run)=>isCreator(login)||isDeveloper(login)&&run?.sandbox===true;
   function playerAccount(username) {
     return Object.hasOwn(data.users,username)?data.users[username]:null;
   }
@@ -368,7 +373,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
   }
   function playerDirectory() {
     return Object.entries(data.users).map(([username,record])=>({
-      id:username,kind:'player',username,displayName:record.displayName??'',active:record.active!==false
+      id:username,kind:'player',username,displayName:record.displayName??'',active:record.active!==false,
+      developer:isDeveloper({user:username}),creator:isCreator({user:username})
     }));
   }
   function historyAccount(user) {
@@ -494,11 +500,12 @@ export function createOnlineService({directory,origin,developers='',developerPas
   }
   function answer(login,room=null,hovers=room?roomHovers(room):[]) {
     const {user}=login, developer=isDeveloper(login);
+    const creator=isCreator(login), debug=canDebugRun(login,room?.run);
     const seat=room?.seats.findIndex(player=>player.user===user);
     const hosted=login.guest?null:hostLobby(user);
     const stackOpen=heroTurnOpen(room?.run);
     return {
-      user:login.guest?null:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',developer,studio:Boolean(login.studio)},
+      user:login.guest?null:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',developer,creator,studio:Boolean(login.studio)},
       hostLobby:hosted ? {
         id:hosted.id,open:!isClosed(hosted)&&!terminal.has(hosted.run?.phase),
         running:Boolean(hosted.run&&!isClosed(hosted)&&!runOutcome(hosted.run))
@@ -519,14 +526,14 @@ export function createOnlineService({directory,origin,developers='',developerPas
           forecast:stackCardForecast(room.run,job.seat,job.input,job.answers,job.payment),
           ...(job.seat===seat&&job.input.type==='play'?{cardKey:job.input.key}:{})
         }))}:null,
-        resolvingEffect:resolvingAction(room,true),actionNotice:room.actionNotices?.[seat],undoAvailable:developer&&Boolean(room.previous),
-        previousPhaseAvailable:developer&&Boolean(previousPhase(room)),phaseRewindRevision:room.phaseRewindRevision,
+        resolvingEffect:resolvingAction(room,true),actionNotice:room.actionNotices?.[seat],undoAvailable:debug&&Boolean(room.previous),
+        previousPhaseAvailable:debug&&Boolean(previousPhase(room)),phaseRewindRevision:room.phaseRewindRevision,
         teammateViews:teammateViews(room.run,seat,room.actionQueue),
         players:room.seats.map(player=>{
           const {user:owner,username,device,...visible}=player;
           const accountName=playerAccountName(player,login);
           return {...visible,user:playerName(player),accountName,confirmed:lobbySeatReady(room,player)};
-        }),run:project(room.run,seat,developer,currentSelection(room,seat),room.actionQueue)
+        }),run:project(room.run,seat,debug,currentSelection(room,seat),room.actionQueue)
       }
     };
   }
@@ -1102,7 +1109,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
               candidate.run.concurrentChoices=true;
               if (replay) candidate.run.replay=replay;
             }
-            try { submitAction(candidate,seat,isDeveloper(member),payload.command,payload.defer===true); }
+            try { submitAction(candidate,seat,canDebugRun(member,candidate.run),payload.command,payload.defer===true); }
             catch (error) { if (error.status) throw error; fail(400,error.message); }
             Object.assign(room,candidate);
           }

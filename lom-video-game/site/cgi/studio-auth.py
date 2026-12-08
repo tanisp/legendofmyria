@@ -23,7 +23,7 @@ from django.contrib.auth import get_user, get_user_model
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 from team_studio.views import sign_in, sign_out
-from account_admin import AccountError, User, manage_studio, studio_directory, update_profile
+from account_admin import AccountError, CREATOR_GROUP, User, manage_studio, studio_directory, update_profile
 
 
 def auth(packet):
@@ -101,6 +101,7 @@ def auth(packet):
             'name': incoming.user.username,
             'displayName': incoming.user.first_name,
             'developer': incoming.user.is_superuser,
+            'creator': incoming.user.groups.filter(name=CREATOR_GROUP).exists(),
         }
     result = {'identity': identity, **extra}
     if response is not None:

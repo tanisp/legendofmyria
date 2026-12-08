@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v559', tags:['feature','ux'], notes:[
+    'Creator accounts keep full Debug and Undo access and can press O to enable or disable all local mods.',
+    'Developer accounts use Debug and Undo in Sandbox runs. Mods are available to Creator accounts.',
+    'Desktop maps can zoom to 1.25× and 1.5×.'
+  ]},
   {version:'Beta v558', tags:['visual','stats'], notes:[
     'With Enhance Immersion, damage numbers from every source and combat shakes last 1.5 times as long.',
     'Solo Run Recaps keep their other Highlights and hide the Damage Leader, The Tank, and CC King party trophies.'

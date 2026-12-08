@@ -13,7 +13,7 @@ import { startReplay } from '../public/run-replay.js';
 test('online seats keep separate decks and share rewards, travel and Ready', async () => {
   const directory=await mkdtemp(join(tmpdir(),'myria-room-test-'));
   const password='fixture-password-only';
-  let service=createOnlineService({directory,developers:'test-dev',developerPassword:password});
+  let service=createOnlineService({directory,developers:'test-dev',developerPassword:password,creators:'test-dev'});
   const server=createServer((request,response)=>{
     const url=new URL(request.url,origin);
     return service(request,response,url,url.pathname);
@@ -41,7 +41,9 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal((await client()('/session',{username:'test-host',password:'abcd'})).user.name,'test-host');
     await guest('/session',{mode:'register',username:'test-guest',password});
     await outsider('/session',{mode:'register',username:'outsider',password});
-    assert.equal((await developer('/session',{username:'test-dev',password})).user.developer,true);
+    const creator=(await developer('/session',{username:'test-dev',password})).user;
+    assert.equal(creator.developer,true);
+    assert.equal(creator.creator,true);
     let {room}=await host('/rooms',{capacity:2},201);
     const path='/rooms/'+room.id;
     const reused=await host('/rooms',{capacity:6});
@@ -220,7 +222,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.deepEqual(room.ready,[]);
     room=(await host(path)).room;
     assert.ok(room.run.combat.heroes[0].loss.some(card=>card.key===lostByFervor.key));
-    service=createOnlineService({directory,developers:'test-dev'});
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
     const restored=(await guest(path)).room;
     assert.equal(restored.run.combat.round,room.run.combat.round);
     assert.ok(restored.run.combat.heroes[1].hand.length);
@@ -250,7 +252,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     foe.hp=1;
     foe.tokens={};
     await writeFile(storage,JSON.stringify(stored));
-    service=createOnlineService({directory,developers:'test-dev'});
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
     const turn={startedAt:run.startedAt,node:run.node.id,round:run.combat.round};
     const submit=(player,revision,command,combat=turn,code=200)=>
       player(path+'/action',{revision,command,combat},code);
@@ -361,7 +363,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const transitionStorage=JSON.parse(await readFile(storage,'utf8'));
     Object.assign(transitionStorage.rooms[room.id],{run:transition,ready:[],readyChoices:{},actionQueue:[],selectionPlans:{}});
     await writeFile(storage,JSON.stringify(transitionStorage));
-    service=createOnlineService({directory,developers:'test-dev'});
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
     await outsider(path+'/energy-preference',{enabled:true},403);
     await guest(path+'/energy-preference',{enabled:'true'},400);
     await guest(path+'/energy-preference',{enabled:true},204);
@@ -432,6 +434,26 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await devRoom(guest,'hero',{id:'adept',mentor:'tidecaller',device:'mobile'});
     await devRoom(developer,'hero',{id:'shifter',mentor:'lightbringer',device:'computer'});
     await devRoom(guest,'start',{seed:'0'});
+    service=createOnlineService({directory,developers:'test-dev'});
+    const restricted=await developer(devPath);
+    assert.equal(restricted.user.creator,false);
+    assert.equal(restricted.user.developer,true);
+    assert.equal(restricted.room.undoAvailable,false);
+    for (const command of [{type:'debug',hero:1,action:'reroll-rewards'},{type:'undo'}]) {
+      await developer(devPath+'/action',{revision:restricted.room.revision,command},403);
+    }
+    const sandboxStore=JSON.parse(await readFile(join(directory,'rooms.json'),'utf8'));
+    sandboxStore.rooms[elevated.id].run.sandbox=true;
+    await writeFile(join(directory,'rooms.json'),JSON.stringify(sandboxStore));
+    service=createOnlineService({directory,developers:'test-dev'});
+    const sandbox=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'reroll-rewards'}});
+    assert.equal(sandbox.undoAvailable,true);
+    const sandboxUndo=await devRoom(developer,'action',{command:{type:'undo'}});
+    assert.equal(sandboxUndo.run.sandbox,true);
+    const standard=JSON.parse(await readFile(join(directory,'rooms.json'),'utf8'));
+    delete standard.rooms[elevated.id].run.sandbox;
+    await writeFile(join(directory,'rooms.json'),JSON.stringify(standard));
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
     const edited=await devRoom(developer,'action',{command:{type:'debug',hero:1,action:'reroll-rewards'}});
     assert.equal(edited.undoAvailable,true);
     assert.equal(edited.run.log[0],'Rerolled Rewards.');
@@ -538,7 +560,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await guest('/history',{owner,run:{...offlineRun,turns:'<markup>'}},400);
     await guest('/history',{owner,run:offlineRun});
     await guest('/history',{owner,run:offlineRun});
-    service=createOnlineService({directory,developers:'test-dev'});
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
     const discarded={...offlineRun,id:offlineRun.id+'1',outcome:'abandoned'};
     await guest('/history',{owner,run:discarded});
     const offlineList='/history?mode=offline';
@@ -561,7 +583,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const eraseOffline={action:'erase',mode:'offline',id:offlineRun.id,account:owner};
     await guest('/history',eraseOffline,403);
     assert.equal((await developer('/history',eraseOffline)).erased,true);
-    service=createOnlineService({directory,developers:'test-dev'});
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
     assert.deepEqual((await guest(offlineList)).erased,[offlineRun.id]);
     assert.equal((await guest(offlineDetail)).run,null);
     assert.deepEqual((await host(offlineDetail)).run,JSON.parse(JSON.stringify(offlineRun)));
@@ -589,7 +611,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(account.displayName,'New Name');
     const accountList=(await developer('/accounts')).accounts;
     assert.deepEqual(accountList.find(record=>record.username==='managed'),{
-      id:'managed',kind:'player',username:'managed',displayName:'New Name',active:true
+      id:'managed',kind:'player',username:'managed',displayName:'New Name',active:true,developer:false,creator:false
     });
     await developer('/accounts',{action:'update',kind:'player',id:'managed',displayName:'Edited Name',password:''});
     assert.equal((await managed('/session')).user.displayName,'Edited Name');
@@ -658,7 +680,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const paymentStore=JSON.parse(await readFile(storage,'utf8'));
     Object.assign(paymentStore.rooms[room.id],{run:paymentFight,ready:[],readyChoices:{},actionQueue:[],selectionPlans:{}});
     await writeFile(storage,JSON.stringify(paymentStore));
-    service=createOnlineService({directory,developers:'test-dev'});
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
     const paying=await act(host,{type:'play',key:paymentCard.key,target:null});
     assert.equal(paying.run.combat.prompt.source,'Charged Thread');
     assert.equal(paying.run.combat.planId,undefined);

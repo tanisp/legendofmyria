@@ -13,6 +13,7 @@ from team_studio.models import LoginThrottle, UserPreference
 from team_studio.views import user_fields
 
 User = get_user_model()
+CREATOR_GROUP = 'Creator'
 
 
 class AccountError(Exception):
@@ -22,9 +23,11 @@ class AccountError(Exception):
 
 
 def studio_directory():
+    creators = set(User.objects.filter(groups__name=CREATOR_GROUP).values_list('pk', flat=True))
     return [
         {'id': user.pk, 'kind': 'studio', 'username': user.username,
-         'displayName': user.first_name, 'active': user.is_active}
+         'displayName': user.first_name, 'active': user.is_active,
+         'creator': user.pk in creators, 'developer': user.is_superuser}
         for user in User.objects.order_by('username')
     ]
 
