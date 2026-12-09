@@ -370,3 +370,44 @@ test('Account cutover preserves the run seat, archive and erased history while a
     ]);
   }));
 });
+
+test('A signed backup restores game data into an empty database without browser sessions', {skip:!dbUrl},async()=>{
+  const {backupPath,createBackupEndpoint,openBackup,restoreBackup}=await import('../online-backup.mjs');
+  const signer=generateKeyPairSync('ed25519');
+  const recipient=generateKeyPairSync('rsa',{modulusLength:3072});
+  const publicDER=pair=>pair.publicKey.export({format:'der',type:'spki'}).toString('base64');
+  await withDatabase(async source=>{
+    await source.query("INSERT INTO myria_accounts VALUES ('fixture', '{\"active\":true}')");
+    await source.query("INSERT INTO myria_sessions VALUES ('fixture-session','fixture',123,false,NULL)");
+    await source.query("INSERT INTO myria_offline VALUES ('fixture','recap','Fixture','{}','{}',false)");
+    const now=Date.now();
+    const endpoint=createBackupEndpoint({pool:source,signer:publicDER(signer),recipient:publicDER(recipient),log:()=>{},now:()=>now});
+    const request=async (seconds,signed)=>{
+      const headers={};
+      if (signed) {
+        headers['X-Myria-Backup-Time']=String(seconds);
+        headers['X-Myria-Backup-Signature']=sign(null,Buffer.from('GET '+backupPath+'\n'+seconds),signer.privateKey).toString('base64');
+      }
+      const server=createServer((req,res)=>endpoint(req,res,new URL(req.url,'http://localhost')));
+      await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+      try { return await fetch('http://127.0.0.1:'+server.address().port+backupPath,{headers}); }
+      finally { server.close(); }
+    };
+    const seconds=Math.floor(now/1000);
+    assert.equal((await request(seconds,false)).status,404);
+    assert.equal((await request(seconds-100,true)).status,404);
+    const response=await request(seconds,true);
+    assert.equal(response.status,200);
+    const sealed=await response.text();
+    assert.doesNotMatch(sealed,/fixture/);
+    const payload=await openBackup(sealed,recipient.privateKey);
+    await withDatabase(async target=>{
+      const {counts}=await restoreBackup(target,payload);
+      assert.equal(counts.myria_accounts,1);
+      assert.equal(counts.myria_offline,1);
+      assert.deepEqual((await target.query('SELECT username,id FROM myria_offline')).rows,[{username:'fixture',id:'recap'}]);
+      assert.equal((await target.query('SELECT * FROM myria_sessions')).rowCount,0);
+      await assert.rejects(restoreBackup(target,payload),/empty game database/);
+    });
+  });
+});

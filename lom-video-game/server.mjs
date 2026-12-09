@@ -38,6 +38,11 @@ if (process.env.MYRIA_TRANSFER_LEGACY_ACCOUNT) {
   const {transferGameAccount}=await import('./game-account-transfer.mjs');
   log({event:'multiplayer.account_transfer',...await transferGameAccount(pool,{from,to,developer})});
 }
+const backup=pool&&process.env.MYRIA_BACKUP_SIGNER&&process.env.MYRIA_BACKUP_RECIPIENT
+  ?(await import('./online-backup.mjs')).createBackupEndpoint({
+    pool,signer:process.env.MYRIA_BACKUP_SIGNER,recipient:process.env.MYRIA_BACKUP_RECIPIENT,
+    roles:{developers:options.developers,creators:options.creators},log
+  }):null;
 const clientAddress=request=>{
   const forwarded=request.headers['cf-connecting-ip'];
   return process.env.MYRIA_TRUST_RENDER_EDGE==='1'&&typeof forwarded==='string'&&isIP(forwarded)
@@ -58,6 +63,7 @@ const server = createServer(async (request, response) => {
       }
     }
     const url = new URL(request.url, 'http://localhost');
+    if (url.pathname==='/internal/myria-backup'&&backup) return backup(request,response,url);
     if (url.pathname==='/lom' || url.pathname==='/lom/game') {
       response.writeHead(308,{Location:url.pathname+'/'+url.search}).end();
       return;

@@ -33,3 +33,17 @@ The importer accepts a local copy of the DreamHost data directory. Run `node too
 Render paid PostgreSQL provides continuous point-in-time recovery. Perform a staging restore to a new instance and validate accounts, open rooms, replay frames and receipts before launch. For a separately retained logical copy, schedule `tools/backup-multiplayer.sh` with PostgreSQL client tools and an encrypted destination. It verifies the archive catalog and writes a checksum. Transfer the dump out of the service region under the retention policy. Restore with `pg_restore` into a **new** staging database and check both the checksum and restored application state. Provider recovery, scheduled uploads and an actual PostgreSQL dump restore require hosted staging or the client utilities. [Render recovery and backups](https://render.com/docs/postgresql-backups)
 
 At eventual approved cutover, pause new online starts and drain or preserve active rooms before taking the final locked consistent snapshot. Preserve the CGI store read-only. Apply an explicitly reviewed cutover import to a fresh target, verify content and host scope, then switch frontend API routing. Keep one writable backend. If the new backend has accepted writes, reconcile them before switching back.
+
+## Nightly backup for the free Render database
+
+The backup job runs on DreamHost and stores an encrypted snapshot outside the web root. It wakes the Render service with its health check before signing a fresh HTTPS request. The Render endpoint accepts an Ed25519-signed request within 90 seconds and seals the database snapshot with AES-256-GCM and the RSA recovery public key. Only the public keys are configured on Render. PostgreSQL inbound access stays private.
+
+Snapshots include game accounts, host lobbies, rooms, completed games, offline recaps and erasure records, replay frames, action receipts and the developer/creator configuration. Restore uses the schema migrations and requires an empty target schema. Browser sessions are recreated through normal sign-in.
+
+Run the following from `lom-video-game` with `DATABASE_URL` provided privately and a fresh, explicitly named `MYRIA_DATABASE_SCHEMA`.
+
+```sh
+node tools/restore-online-backup.mjs /private/path/snapshot.json /private/path/recovery-key.pem
+```
+
+Restore in isolation first. Compare the reported record counts and restore the recorded developer and creator allowlists in the deployment configuration. Test returning account sign-in and an existing saved room before switching the API. Keep the recovery key in a separate secure copy. Restore failures and duplicate targets leave the target data unchanged.
