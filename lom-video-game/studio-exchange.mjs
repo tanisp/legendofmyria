@@ -1,18 +1,23 @@
-import { createHmac,randomBytes,timingSafeEqual } from 'node:crypto';
+import { createHmac,createPublicKey,randomBytes,timingSafeEqual,verify } from 'node:crypto';
 import { digest,playerCookieName } from './online.mjs';
 const maxLifetimeMs=60_000;
 const proof=/^[A-Za-z0-9_-]+$/;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
-export function parseStudioTicket(ticket,{key,audience,now=Date.now()}={}) {
-  if (typeof key!=='string'||key.length<32||!audience||typeof ticket!=='string'||ticket.length>4096) return null;
+export function parseStudioTicket(ticket,{key,publicKey,audience,now=Date.now()}={}) {
+  if ((!publicKey&&(typeof key!=='string'||key.length<32))||!audience||typeof ticket!=='string'||ticket.length>4096) return null;
   const parts=ticket.split('.');
   if (parts.length!==2||!parts.every(part=>proof.test(part))) return null;
-  const [message,mac]=parts;
-  const actual=Buffer.from(mac,'base64url');
-  const expected=createHmac('sha256',key).update(message).digest();
-  if (actual.length!==expected.length||!timingSafeEqual(actual,expected)) return null;
+  const [message,signature]=parts;
+  const actual=Buffer.from(signature,'base64url');
   try {
+    if (publicKey) {
+      const verifier=createPublicKey({key:Buffer.from(publicKey,'base64'),format:'der',type:'spki'});
+      if (verifier.asymmetricKeyType!=='ed25519'||!verify(null,Buffer.from(message),verifier,actual)) return null;
+    } else {
+      const expected=createHmac('sha256',key).update(message).digest();
+      if (actual.length!==expected.length||!timingSafeEqual(actual,expected)) return null;
+    }
     const {aud,exp,jti,identity}=JSON.parse(Buffer.from(message,'base64url').toString('utf8'));
     if (aud!==audience||!Number.isSafeInteger(exp)||exp<=now||exp>now+maxLifetimeMs||
       !uuid.test(jti)||!Number.isSafeInteger(identity?.id)||identity.id<1||

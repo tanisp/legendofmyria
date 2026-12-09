@@ -9804,7 +9804,13 @@ root.addEventListener('submit',event=>{
   const values=new FormData(event.target);
   onlineOperation(async()=>{
     if (kind==='session') {
-      const result=await onlineRequest('session',{username:values.get('username'),password:values.get('password'),mode:event.submitter?.value??'login'});
+      const credentials={username:values.get('username'),password:values.get('password'),mode:event.submitter?.value??'login'};
+      const result=await onlineRequest('session',credentials).catch(async error=>{
+        if (credentials.mode!=='login'||error.status!==401) throw error;
+        const studioSession=await reconnectStudioIdentity(credentials);
+        if (!studioSession) throw error;
+        return studioSession;
+      });
       receiveRoom(result);
       if (panel==='account') {
         closePanel();

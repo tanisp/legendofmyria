@@ -92,12 +92,12 @@ export async function submitOnlineAction(path,data,request=onlineRequest) {
   }
 }
 
-export async function reconnectStudioIdentity() {
+export async function reconnectStudioIdentity(credentials) {
   const endpoint=document.querySelector('meta[name="myria-studio-exchange"]')?.content;
   if (!endpoint) return null;
   const url=new URL(endpoint,location.href);
   if (url.origin!==location.origin) throw Error('Invalid Studio sign-in route.');
-  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',
+  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(credentials??{}),
     credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(6000)});
   if (response.status===401||response.status===503) return null;
   if (!response.ok) throw Error('Could not refresh Studio sign-in.');

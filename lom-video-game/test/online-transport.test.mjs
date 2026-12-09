@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createServer } from 'node:http';
-import { createHmac,randomUUID } from 'node:crypto';
+import { createHmac,generateKeyPairSync,randomUUID,sign } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { spawn,spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -174,15 +174,18 @@ test('DreamHost wrapper recognises all three presence and preference routes',()=
   }
 });
 
-test('Studio exchange preserves identity and can be redeemed once', {skip:!dbUrl},async()=>{
+for (const algorithm of ['hmac','ed25519']) test('Studio '+algorithm+' exchange preserves identity and can be redeemed once', {skip:!dbUrl},async()=>{
   const key='isolated-fixture-signing-key-with-32-characters';
   const audience='http://api.example.test';
+  const pair=algorithm==='ed25519'?generateKeyPairSync('ed25519'):null;
+  const publicKey=pair?.publicKey.export({format:'der',type:'spki'}).toString('base64');
   const ticket=exp=>{
     const message=Buffer.from(JSON.stringify({aud:audience,jti:randomUUID(),exp,
       identity:{id:42,name:'fixture-studio',displayName:'Studio Fixture',developer:true,creator:true}})).toString('base64url');
-    return message+'.'+createHmac('sha256',key).update(message).digest('base64url');
+    const signature=pair?sign(null,Buffer.from(message),pair.privateKey):createHmac('sha256',key).update(message).digest();
+    return message+'.'+signature.toString('base64url');
   };
-  await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin,studioExchange:{key,audience}}),async client=>{
+  await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin,studioExchange:{key,publicKey,audience}}),async client=>{
     const member=client();
     const proof=ticket(Date.now()+30000);
     await member('/studio-exchange',{ticket:proof});

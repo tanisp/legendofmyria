@@ -33,7 +33,7 @@ const clientAddress=request=>{
     ?forwarded:request.socket.remoteAddress;
 };
 const online=pool?(await import('./online-postgres.mjs')).createPostgresOnline({...options,pool,log,clientAddress,studioExchange:{key:process.env.MYRIA_STUDIO_EXCHANGE_KEY,
-    audience:process.env.MYRIA_STUDIO_AUDIENCE}}):
+    publicKey:process.env.MYRIA_STUDIO_EXCHANGE_PUBLIC_KEY,audience:process.env.MYRIA_STUDIO_AUDIENCE}}):
   options.directory?createOnlineService(options):null;
 const port = Number(process.argv[2] ?? process.env.PORT ?? 8787);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.otf':'font/otf' };

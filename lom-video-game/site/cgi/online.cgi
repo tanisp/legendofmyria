@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -42,18 +43,35 @@ def encode_url(value):
 def studio_exchange(packet, config):
     if packet['method'] != 'POST':
         return error(405, 'That method is unavailable.')
-    identity = packet.get('studio', {}).get('identity')
+    session = packet.get('studio', {})
+    if session.get('status', 200) >= 400:
+        return error(session['status'], session.get('error', 'Could not sign in to Studio.'))
+    identity = session.get('identity')
     if not identity:
         return error(401, 'Sign in to Studio first.')
     key = config.get('studioExchangeKey', '')
+    signing_key = private / 'render-studio-signing.pem'
+    use_signing_key = signing_key.is_file()
     audience = config.get('studioExchangeAudience')
-    if not isinstance(key, str) or len(key) < 32 or not isinstance(audience, str) or not audience.startswith('https://'):
+    if (not use_signing_key and (not isinstance(key, str) or len(key) < 32)
+            or not isinstance(audience, str) or not audience.startswith('https://')):
         return error(503, 'Studio online sign-in is unavailable.')
     claims = {'aud': audience, 'exp': int(time.time() * 1000) + 45000, 'jti': str(uuid.uuid4()), 'identity': identity}
     body = encode_url(json.dumps(claims, separators=(',', ':')).encode())
-    signature = encode_url(hmac.new(key.encode(), body.encode('ascii'), hashlib.sha256).digest())
-    return emit(200, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'},
-                json.dumps({'ticket': body + '.' + signature}))
+    message = body.encode('ascii')
+    if use_signing_key:
+        with tempfile.TemporaryFile() as source:
+            source.write(message)
+            source.seek(0)
+            signed = subprocess.run(['/usr/bin/openssl', 'pkeyutl', '-sign', '-rawin', '-inkey', str(signing_key)],
+                                    stdin=source, capture_output=True, check=True, timeout=3).stdout
+    else:
+        signed = hmac.new(key.encode(), message, hashlib.sha256).digest()
+    signature = encode_url(signed)
+    response_headers = {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'}
+    if session.get('cookie'):
+        response_headers['Set-Cookie'] = session['cookie']
+    return emit(200, response_headers, json.dumps({'ticket': body + '.' + signature}))
 
 
 def handle():
@@ -84,14 +102,19 @@ def handle():
     with (private / 'request.lock').open('a') as lock:
         mode = fcntl.LOCK_SH if packet['method'] == 'GET' else fcntl.LOCK_EX
         fcntl.flock(lock, mode)
-        if 'lom_studio_account=' in headers['cookie'] or (packet['method'] == 'POST' and packet['path'] == '/session'):
+        auth_packet = packet
+        if packet['method'] == 'POST' and packet['path'] == '/studio-exchange':
+            credentials = json.loads(packet['body'])
+            if isinstance(credentials, dict) and credentials.get('mode') == 'login':
+                auth_packet = {**packet, 'path': '/session'}
+        if 'lom_studio_account=' in headers['cookie'] or (auth_packet['method'] == 'POST' and auth_packet['path'] == '/session'):
             if packet['method'] == 'POST' and packet['path'] == '/accounts':
                 store = private / 'data/rooms.json'
                 if store.is_file():
                     packet['playerNames'] = list(json.loads(store.read_text()).get('users', {}))
             result = subprocess.run(
                 [str(studio / '.venv/bin/python'), str(private / 'current/studio-auth.py')],
-                input=json.dumps({**packet, 'body': ''} if packet['path'] == '/history' else packet),
+                input=json.dumps({**auth_packet, 'body': ''} if packet['path'] == '/history' else auth_packet),
                 text=True, capture_output=True, check=True, timeout=15,
                 env={'MYRIA_STUDIO_ROOT': str(studio), 'MYRIA_STUDIO_DATA': str(studio / '.team-data')}
             )
