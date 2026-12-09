@@ -110,3 +110,20 @@ test('enemy art stays with a spawn and prefers unused art across fights and unoc
   assert.equal(assignEnemyArt([first,second],noVariants,()=>[],random),false);
   assert.equal(chosenEnemyArt(noVariants,first),'');
 });
+
+test('nested enemy packs belong to the parent mod from either directory entry point',async()=>{
+  const card='assets/face/296';
+  const manifest=(name,source)=>JSON.stringify({name,icon:'icon.png',replacements:{[card]:source}});
+  const entries=[
+    file('mod.json',manifest('Base','Grunt.png')),file('icon.png','base icon'),file('Grunt.png','base art'),
+    file('EnemyArtVariant134/mod.json',manifest('Nested art','Grunt.png')),
+    file('EnemyArtVariant134/icon.png','pack icon'),file('EnemyArtVariant134/Grunt.png','variant art')
+  ];
+  for (const paths of [entries,entries.map(([path,content])=>['Base/'+path,content])]) {
+    const {mods,errors}=await readModLibrary(paths);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(mods.map(mod=>mod.name),['Base']);
+    assert.equal(await mods[0].art.get(card).text(),'base art');
+    assert.equal(await mods[0].enemyVariants.get('pack:134').get(card).text(),'variant art');
+  }
+});

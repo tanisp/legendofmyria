@@ -43,7 +43,7 @@ For each hero, `assets/hero/<id>` replaces the base hero image. Use `assets/hero
 
 ### Enemy art variants
 
-Place numbered packs such as `EnemyArtVariant01` and `EnemyArtVariant02` beside your main mod. Enable the packs you want in Mods. Each pack uses the usual enemy card and tray routes in `replacements`. Give a card and its tray the same pack number.
+Place numbered packs such as `EnemyArtVariant01` and `EnemyArtVariant02` inside your main mod to enable them together. Packs beside your main mod can still be enabled separately in Mods. Each pack uses the usual enemy card and tray routes in `replacements`. Give a card and its tray the same pack number.
 
 You can also add numbered files beside a mapped enemy image in one mod. For example, if the mapped card is `Grunt.png`, the loader finds `Grunt1.png` and `Grunt2.webp`. Use the same numbers for the corresponding tray files. For numeric base filenames, a separator keeps the name clear, as in `face-296-1.png`.
 

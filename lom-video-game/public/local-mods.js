@@ -13,6 +13,10 @@ const backgroundImages=slide=>typeof slide==='string'?[slide]:[slide?.image,slid
 const enemyRoute=path=>path.replace(/^\//,'').split('?')[0];
 const enemyRoutes=new Set(Object.values(enemies).flatMap(({face})=>[enemyRoute(faceURL(face)),enemyRoute(enemyTrayURL(face))]));
 const enemyPackNumber=name=>/^enemy[ _-]*art[ _-]*variant[ _-]*0*([1-9]\d*)$/i.exec(name)?.[1];
+const nestedEnemyPack=path=>{
+  const slash=path.indexOf('/');
+  return slash>0&&enemyPackNumber(path.slice(0,slash));
+};
 
 function numberedSibling(base,path) {
   if (!imageTypes.test(path)) return null;
@@ -141,6 +145,9 @@ export async function readModLibrary(entries) {
         enemyVariants.get(key).set(route,file);
       }
     }
+    const bundled=await readModLibrary([...files].filter(([path])=>nestedEnemyPack(path)));
+    for (const pack of bundled.mods) for (const [key,art] of pack.enemyVariants) enemyVariants.set(key,art);
+    errors.push(...bundled.errors.map(error=>id+' / '+error));
     mods.push({id,name:name&&name.length<=100?name:id===rootModId?'Local Mod':id,icon,text,art,enemyVariants,
       menuBackgrounds:backgrounds('menuBackgrounds'),menuBackgroundsMobile:backgrounds('menuBackgroundsMobile')});
   }
@@ -214,6 +221,7 @@ export async function readModFolder(handle) {
     }
     for await (const entry of folder.values()) {
       if (entry.kind==='file'&&['text.json','mod_icon.png','mod_icon.webp','mod_icon.jpg'].includes(entry.name.toLowerCase())) await readFile(entry,prefix+entry.name);
+      else if (entry.kind==='directory'&&enemyPackNumber(entry.name)) await readMod(entry,prefix+entry.name+'/');
       else if (entry.kind==='directory'&&['art','assets'].includes(entry.name)) {
         const path=prefix+entry.name+'/';
         await walk(entry,path).catch(()=>{ errors.push(path+' could not be opened.'); });

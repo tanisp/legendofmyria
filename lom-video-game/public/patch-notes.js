@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v587', tags:['tools','visual'], notes:[
+    'Numbered enemy art packs inside a mod load when that mod is enabled.'
+  ]},
   {version:'Beta v586', tags:['visual','tools'], notes:[
     'Enemies can spawn with numbered alternate art from enabled mod packs or numbered files alongside the main image.'
   ]},
