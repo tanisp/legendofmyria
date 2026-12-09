@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v585', tags:['multiplayer','ux'], notes:[
+    'Continue Online capitalizes the host’s table name.'
+  ]},
   {version:'Beta v584', tags:['multiplayer','ux'], notes:[
     'Continue Online shows the host’s table, hero count, your difficulty, and the current phase.',
     'Press P over a hero, card, or board piece to ping it immediately with a larger pulse and a lingering crosshair.',
