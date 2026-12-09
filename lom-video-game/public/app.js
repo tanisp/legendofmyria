@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v589';
+import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v591';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v590';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v591';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -119,7 +119,7 @@ const onlineQuery = new URLSearchParams(location.search);
 
 let accountMode='login';
 let activeLobbyToClose=null;
-const online = {connection:'checking',user:null,rooms:[],lobbies:[],lobbyStatus:'',hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',joining:false,busy:false};
+const online = {connection:'checking',user:null,rooms:[],lobbies:[],lobbyStatus:'',hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',joining:false,joinChoice:null,busy:false};
 const canUseMods=()=>!offlineDownload&&online.user?.creator===true;
 const modsAccount=()=>canUseMods()?(online.user.studio?'studio:':'player:')+online.user.name:null;
 let modOwner=null;
@@ -1461,7 +1461,8 @@ function setupScreen() {
     </div>`:''}
     <div class="setup-footer"><div class="setup-navigation">${button(lobby?'Main Menu':'Back',lobby?'menu':'choose-players',{css:'quiet'})}
       ${lobby?lobby.seat===0?button('Close Lobby','online-confirm-close',{css:'quiet'}):
-        button('Leave Lobby','online-leave',{css:'quiet'}):''}
+        `${button('Leave Lobby','online-leave',{css:'quiet'})}
+          ${online.user?'':button('Sign In to Rejoin','online-guest-sign-in',{css:'quiet'})}`:''}
       </div>
       ${sharedDifficulty?`<label class="setup-difficulty-sync">
         <input type="checkbox" data-sync-setup-difficulty ${syncSetupDifficulty?'checked':''}> Sync hero difficulty
@@ -8216,6 +8217,7 @@ root.addEventListener('click', event => {
     if (act==='party-preview') return openPartyPreview(control.closest('[data-party-hero]'),true,event.detail===0);
     if (act.startsWith('online-')) return onlineClick(act,val);
     if (act === 'menu') {
+      online.joinChoice=null;
       if (playtestHistoryView) return location.assign('/');
       const outcome=screen==='run'?state?.phase:screen==='stats'?currentRunRecap?.outcome:null;
       const ending=['victory','defeat'].includes(outcome)?outcome:null;
@@ -9455,6 +9457,7 @@ function multiplayerDiagnosticRows() {
 }
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden&&online.room) scheduleRoomPoll(true); });
 function leaveRoomView() {
+  online.joinChoice=null;
   submittingCards.clear();
   pauseRunClock();
   if (inRoom()) persist();
@@ -9662,6 +9665,7 @@ function scheduleRoomPoll(immediate=false) {
         setOfflineAccount(null);
         online.user=null;
         online.invite=id;
+        online.joinChoice={code:id,listed:false};
         screen='online';
         error='Your session expired. Sign in to reconnect.';
         render();
@@ -9792,18 +9796,36 @@ async function refreshListedLobbies() {
   paint();
 }
 
-async function enterInvite(code,{listed=false}={}) {
+function chooseInviteAccount(code,listed=false) {
+  online.invite=code;
+  online.joinChoice={code,listed};
+  screen='online';
+  panel=null;
+  render({focusHeading:true});
+}
+
+async function enterInvite(code,{listed=false,guest=false}={}) {
   if (!/^[\w-]{12}$/.test(code)) throw Error('Enter a valid 12-character invite code.');
+  const known=online.rooms.some(item=>item.id===code);
+  if (!known&&!guest&&!online.user) return chooseInviteAccount(code,listed);
   const inline=screen==='menu'&&menuSection==='join';
   online.invite=code;
   online.joining=true;
   if (!inline) render({focusHeading:true});
   try {
     const path='rooms/'+code;
-    const room=await (online.rooms.some(item=>item.id===code)?onlineRequest(path):onlineRequest(path+'/join',listed?{listed:true}:{}));
+    const signedIn=Boolean(online.user);
+    const snapshot=await (known?onlineRequest(path):onlineRequest(path+'/join',listed?{listed:true}:{}));
     if ((screen==='online'||inline&&screen==='menu'&&menuSection==='join')&&online.invite===code) {
+      if (signedIn&&!snapshot.user) {
+        const session=await onlineRequest('session');
+        if (session.user) throw Error('Could not join with your account. Open the invite again.');
+        receiveRoom(session);
+        return chooseInviteAccount(code,listed);
+      }
       menuRoomCode='';
-      receiveRoom(room,{force:true});
+      online.joinChoice=null;
+      receiveRoom(snapshot,{force:true});
     }
   } finally {
     online.joining=false;
@@ -9902,6 +9924,18 @@ function onlineClick(action,id) {
     return showOnlineConnection();
   }
   if (action==='online-open') return onlineOperation(async()=>receiveRoom(await onlineRequest('rooms/'+id),{force:true}));
+  if (action==='online-join-guest') return onlineOperation(async()=>{
+    const choice=online.joinChoice;
+    if (choice) await enterInvite(choice.code,{...choice,guest:true});
+  },{preserve:true});
+  if (action==='online-guest-sign-in') return onlineOperation(async()=>{
+    const room=online.room;
+    if (online.user||!room||room.run||room.seat===0) return;
+    const snapshot=await onlineRequest('rooms/'+room.id+'/leave',{revision:room.revision});
+    receiveRoom(snapshot);
+    leaveRoomView();
+    chooseInviteAccount(room.id);
+  },{preserve:true});
   if (action==='online-refresh-lobbies') return refreshListedLobbies();
   if (action==='online-join-listed') return onlineOperation(async()=>{
     try { await enterInvite(id,{listed:true}); }
@@ -9961,7 +9995,15 @@ root.addEventListener('submit',event=>{
   onlineOperation(async()=>{
     if (kind==='session') {
       const credentials={username:values.get('username'),password:values.get('password'),mode:event.submitter?.value??'login'};
+      const choice=screen==='online'&&online.joinChoice;
       const result=await onlineRequest('session',credentials);
+      if (choice&&online.joinChoice===choice&&screen==='online') {
+        const session=await onlineRequest('session');
+        if (!session.user) throw Error('Sign-in did not stay active. Open the invite in your regular browser, or join as a guest.');
+        receiveRoom(session);
+        menuRoomCode='';
+        return enterInvite(choice.code,choice);
+      }
       receiveRoom(result);
       if (panel==='account') {
         closePanel();

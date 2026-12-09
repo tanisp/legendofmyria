@@ -143,7 +143,7 @@ export function openLobbiesMarkup({lobbies,lobbyStatus,button,escape}) {
 
 export const canCloseHostedLobby=lobby=>Boolean(lobby?.open&&!lobby.running);
 
-export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes,lobbies,lobbyStatus,continueRoom}) {
+export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes,lobbies,lobbyStatus,continueRoom,joinChoice}) {
   const title=hosting?'Start Online Adventure':resuming?'Continue Online':'Join Adventure';
   const header=`<h1 tabindex="-1">${title}</h1>`;
   const back=button('Back','menu',{css:'quiet'});
@@ -153,6 +153,10 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
   </section></main>`;
   if (joining) return `<main class="shell online-lobby"><section class="online-panel">${header}
     <p class="sub" role="status">Opening the lobby…</p>${back}
+  </section></main>`;
+  if (joinChoice) return `<main class="shell online-lobby"><section class="online-panel">${header}
+    <p class="sub">Sign in to join with your account.</p>
+    ${signInForm(true)}<div class="online-actions">${button('Join as Guest','online-join-guest')}${back}</div>
   </section></main>`;
   if (!user&&hosting) return `<main class="shell online-lobby"><section class="online-panel">${header}
     <p class="sub">Sign in to host an online adventure.</p>

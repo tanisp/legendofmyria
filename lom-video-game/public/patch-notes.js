@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v591', tags:['multiplayer','bugfix'], notes:[
+    'Invite links let players sign in before joining, and guests can sign in to rejoin during Hero Select.'
+  ]},
   {version:'Beta v590', tags:['multiplayer','ux'], notes:[
     'Start Adventure → Online asks hosts to close the lobby when they already have an active run.'
   ]},
