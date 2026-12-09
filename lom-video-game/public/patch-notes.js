@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v599', tags:['multiplayer'], notes:[
+    'Online cards resolve as soon as the stack is clear. Cards still queue in order when another effect is waiting for a choice.'
+  ]},
   {version:'Beta v598', tags:['multiplayer'], notes:[
     'Online moves save small, durable updates between full room snapshots to shorten the wait after each move.'
   ]},

@@ -15,7 +15,6 @@ import { onlineProtocol } from './public/online-protocol.js';
 
 const cookieName = 'myria_session';
 const guestCookie = 'myria_guest';
-const stackDelayMs = 300;
 const sessionLife = 30 * 24 * 60 * 60 * 1000;
 const terminal = new Set(['victory','defeat']);
 const runOutcome = run => run?.abandoned ? 'abandoned' : terminal.has(run?.phase)?run.phase:null;
@@ -170,7 +169,7 @@ function queueAutomaticEase(room) {
     }
     if (targets.length===1) {
       const input={type:easeType,key,target:targets[0][1][2]};
-      (room.actionQueue??=[]).push({seat:hero,input,face:actionFace(state,hero,input),context:actionStage(state),eligibleAt:Date.now()+stackDelayMs});
+      (room.actionQueue??=[]).push({seat:hero,input,face:actionFace(state,hero,input),context:actionStage(state)});
     }
     return targets.length>0;
   });
@@ -624,7 +623,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
         readyQueued:(room.actionQueue??[]).some(job=>job.seat===seat&&job.input.type==='end'),
         stackWaiting,
-        ...(stackWaiting&&nextAction.seat===seat?{stackWaitMs:Math.max(0,nextAction.eligibleAt-Date.now())}:{}),
+        ...(stackWaiting&&nextAction.seat===seat?{stackWaitMs:0}:{}),
         stack:room.run?{active:stackOpen?resolvingAction(room):null,queued:(stackOpen?room.actionQueue??[]:[]).filter(job=>job.face!==false).map(job=>({
           ...(job.face??actionFace(room.run,job.seat,job.input)),
           forecast:stackCardForecast(room.run,job.seat,job.input,job.answers,job.payment),
@@ -826,7 +825,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     for (const command of matched) resolveAction(room,seat,developer,command);
   }
 
-  function submitAction(room,seat,developer,input,defer=false) {
+  function submitAction(room,seat,developer,input) {
     const state=room.run;
     check(input?.type!==easeType,400,'Choose a target for Tidecaller’s Ease first.');
     let answers=[];
@@ -840,7 +839,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       if (plan.input.type===easeType) {
         check(Number.isInteger(option)&&plan.prompt.choices[option],400,'Choose an available target.');
         input={...plan.input,target:plan.prompt.choices[option][1][2]};
-        (room.actionQueue??=[]).push({seat,input,context:actionStage(state),face:actionFace(state,seat,input),eligibleAt:Date.now()+stackDelayMs});
+        (room.actionQueue??=[]).push({seat,input,context:actionStage(state),face:actionFace(state,seat,input)});
+        drainStack(room);
         return;
       } else if (plan.input.type==='end') {
         check(Number.isInteger(option)&&Object.hasOwn(plan.values,option),400,'Choose an available option.');
@@ -871,7 +871,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       }
     }
     let face=state&&gameActions.has(input?.type)?actionFace(state,seat,input):null;
-    let stackPlay=false, independentAction=false;
+    let independentAction=false;
     if (state?.phase==='combat'&&plannedTypes.has(input?.type)) {
       check(!room.ready.includes(seat),409,'Unready your hero before acting.');
       if (energyIndexActions.has(input.type)&&!Object.hasOwn(input,'sourceKey')) {
@@ -902,7 +902,6 @@ export function createOnlineService({directory,origin,developers='',developerPas
 
       const touchesBoard=pushChoice||boardState(state)!==boardState(simulated);
       if (!touchesBoard) face=false;
-      stackPlay=defer&&(pushChoice||forecastActions.has(input.type)&&touchesBoard&&!choice);
       independentAction=!touchesBoard&&isIndependent(state,simulated,seat);
       if (state.combat.prompt&&independentAction) {
         const checkpoint=state.cardCheckpoint;
@@ -925,7 +924,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     }
     if (input?.type==='end'||input?.type==='resolve-reward'&&state.reward?.tasks[seat]?.[input.task]!=='Add') face=false;
     const hasBlockingStack=state?.combat?.prompt||room.actionQueue?.length&&!independentAction;
-    if ((hasBlockingStack||stackPlay)&&combatActions.has(input?.type)) {
+    if (hasBlockingStack&&combatActions.has(input?.type)) {
       check(!room.ready.includes(seat)||input.type==='end',409,'Unready your hero before acting.');
       const queue=room.actionQueue??=[];
       const owned=queue.filter(job=>job.seat===seat);
@@ -936,8 +935,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
       }
       check(!owned.some(job=>job.input.type==='end'),409,'Your Ready action is already queued.');
       const payment=input.type==='play'?reserveCardPayment(state,ownedCommand(state,seat,input)):null;
-      queue.push({seat,input,context:actionStage(state),face,answers,payment,
-        eligibleAt:stackPlay&&!hasBlockingStack?Date.now()+stackDelayMs:0});
+      queue.push({seat,input,context:actionStage(state),face,answers,payment});
+      drainStack(room);
       return;
     }
     if (input.type==='undo'||input.type==='debug') {
@@ -970,7 +969,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     while (queue.length) {
       const job=queue[0];
       const sameTurn=job.context.phase?sameStage(room.run,job.context):sameCombat(room.run,job.context);
-      if (sameTurn&&(!heroTurnOpen(room.run)||room.run.combat.prompt||job.eligibleAt>Date.now())) break;
+      if (sameTurn&&(!heroTurnOpen(room.run)||room.run.combat.prompt)) break;
       queue.shift();
       processed=true;
       try {
@@ -1331,7 +1330,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
               candidate.run.concurrentChoices=true;
               if (replay) candidate.run.replay=replay;
             }
-            try { submitAction(candidate,seat,canDebugRun(member,candidate.run),payload.command,payload.defer===true); }
+            try { submitAction(candidate,seat,canDebugRun(member,candidate.run),payload.command); }
             catch (error) { if (error.status) throw error; fail(400,error.message); }
             discardUnavailableSelections(candidate,room.selectionPlans);
             Object.assign(room,candidate);

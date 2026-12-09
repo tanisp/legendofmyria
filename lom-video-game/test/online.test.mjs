@@ -4,7 +4,6 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { setTimeout as delay } from 'node:timers/promises';
 import { createOnlineService, roomConnections } from '../online.mjs';
 import { rewardOptions, availableNodes, createRun, combatTargets, describeCard, dispatch } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
@@ -339,18 +338,14 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.ok(dashPlan.run.combat.planId);
     assert.equal(dashPlan.run.combat.heroes[0].floating,prepared.run.combat.heroes[0].floating);
     assert.deepEqual(dashPlan.stack,{active:null,queued:[]});
-    const dashQueued=(await host(path+'/action',{revision:dashPlan.revision,
+    const dashCommit=(await host(path+'/action',{revision:dashPlan.revision,
       command:{type:'choose-effect',plan:dashPlan.run.combat.planId,option:0},
       combat:{...turn,revision:dashPlan.run.revision},defer:true})).room;
-    assert.equal(dashQueued.stackWaiting,true);
-    assert.equal(dashQueued.stack.queued[0].name,'Dash');
-    assert.equal(dashQueued.run.combat.heroes[0].floating,dashPlan.run.combat.heroes[0].floating-1);
-    assert.equal(dashQueued.run.combat.heroes[0].tokens.move,dashPlan.run.combat.heroes[0].tokens.move);
-    await delay(320);
-    const dashCommit=(await guest(path+'/action',{command:{type:'resolve-stack'}})).room;
     assert.equal(dashCommit.stackWaiting,false);
     assert.equal(dashCommit.run.combat.prompt,null);
-    assert.equal(dashCommit.run.combat.heroes[0].floating,dashQueued.run.combat.heroes[0].floating);
+    assert.deepEqual(dashCommit.stack.queued,[]);
+    assert.equal(dashCommit.run.combat.heroes[0].floating,dashPlan.run.combat.heroes[0].floating-1);
+    assert.ok(!dashCommit.run.combat.heroes[0].hand.some(card=>card.key===dash.key));
     assert.ok(dashCommit.run.combat.heroes[0].played.some(card=>card.key===dash.key));
     let choosing=(await host(path+'/action',{revision:dashCommit.revision,command:{type:'play',key,target:null},
       combat:turn,defer:true})).room;
@@ -384,6 +379,11 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.ok(sharedQueue.stack.queued.every(({forecast})=>forecast.target==='target:'+foe.id&&
       forecast.changes.some(change=>change.id===forecast.target&&change.damage===1)));
     assert.deepEqual((await guest(path)).room.stack.queued.map(entry=>entry.cardKey),strikes.map(entry=>entry.key));
+    // Old saves can contain a visibility timer. The pending choice alone should block these cards.
+    const legacyQueue=JSON.parse(await readFile(storage,'utf8'));
+    for (const job of legacyQueue.rooms[room.id].actionQueue) job.eligibleAt=Date.now()+60_000;
+    await writeFile(storage,JSON.stringify(legacyQueue));
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
     const ending=(await submit(guest,initial.revision,{type:'end'})).room;
     assert.equal(ending.run.combat.prompt,null);
     assert.equal(ending.run.combat.planId,undefined);
@@ -444,11 +444,9 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(newTurn.run.combat.heroes[1].energy.find(source=>source.id==='R001').ready,true);
     assert.equal(newTurn.run.combat.prompt.source,'Tidecaller’s Ease');
     assert.deepEqual(newTurn.stack,{active:null,queued:[]});
-    const queued=await act(host,{type:'choose-effect',plan:newTurn.run.combat.planId,option:0});
-    assert.equal(queued.stack.queued[0].name,'Tidecaller’s Ease');
-    assert.equal(queued.run.combat.heroes[1].energy.find(source=>source.id==='R001').ready,true);
-    await delay(320);
-    const afterEase=(await guest(path+'/action',{command:{type:'resolve-stack'}})).room;
+    const afterEase=await act(host,{type:'choose-effect',plan:newTurn.run.combat.planId,option:0});
+    assert.equal(afterEase.stackWaiting,false);
+    assert.deepEqual(afterEase.stack.queued,[]);
     let settled=afterEase;
     for (let choice=0;choice<4;choice++) {
       const chooser=(await host(path)).room.run.combat.prompt;
@@ -516,12 +514,9 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
       combat:{startedAt:choiceFight.startedAt,node:choiceFight.node.id,round:choiceFight.combat.round}};
     const savedPlan=JSON.parse(await readFile(storage,'utf8')).rooms[room.id].selectionPlans[0];
     const beforeFinisher=(await guest(path)).room;
-    const queuedFinisher=(await guest(path+'/action',{revision:beforeFinisher.revision,defer:true,
+    const afterFinisher=(await guest(path+'/action',{revision:beforeFinisher.revision,defer:true,
       command:{type:'play',key:finisher.key,target:sourceEnemy.id}})).room;
-    assert.equal(queuedFinisher.stackWaiting,true);
-    assert.equal((await host(path)).room.run.combat.planId,plaguePlan.run.combat.planId);
-    await delay(320);
-    const afterFinisher=(await guest(path+'/action',{command:{type:'resolve-stack'}})).room;
+    assert.equal(afterFinisher.stackWaiting,false);
     assert.equal(afterFinisher.run.combat.enemies.find(foe=>foe.id===sourceEnemy.id).dead,true);
     const resumed=(await host(path)).room;
     assert.equal(resumed.run.combat.prompt,null);
