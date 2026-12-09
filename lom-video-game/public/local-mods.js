@@ -130,7 +130,7 @@ export async function readModFolder(handle) {
 let database;
 function openModLibrary() {
   if (!database) database=new Promise((resolve,reject)=>{
-    const request=indexedDB.open('myria-local-mods',1);
+    const request=indexedDB.open(new URLSearchParams(location.search).get('server')==='lom'?'lom-host:myria-local-mods':'myria-local-mods',1);
     request.onupgradeneeded=()=>request.result.createObjectStore('libraries');
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);

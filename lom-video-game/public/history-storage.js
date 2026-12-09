@@ -2,7 +2,7 @@ let database;
 
 function openHistory() {
   if (!database) database=new Promise((resolve,reject)=>{
-    const request=indexedDB.open('myria-run-history',1);
+    const request=indexedDB.open(new URLSearchParams(location.search).get('server')==='lom'?'lom-host:myria-run-history':'myria-run-history',1);
     request.onupgradeneeded=()=>request.result.createObjectStore('runs',{keyPath:['owner','id']});
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);

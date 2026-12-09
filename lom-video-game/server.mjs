@@ -117,4 +117,4 @@ server.on('error', error => {
   console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. Start the server with a different port.` : error.message);
   process.exitCode = 1;
 });
-if (pool) process.once('SIGTERM',()=>server.close(async()=>{ await pool.end(); }));
+process.once('SIGTERM',()=>server.close(async()=>{ await pool?.end(); }));

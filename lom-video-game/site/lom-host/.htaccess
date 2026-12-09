@@ -1,0 +1,4 @@
+Options +ExecCGI -Indexes
+AddHandler cgi-script .cgi
+RewriteEngine On
+RewriteRule ^api/online/(.+)$ bridge.cgi [END]

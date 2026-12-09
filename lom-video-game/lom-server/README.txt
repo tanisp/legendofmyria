@@ -47,3 +47,25 @@ Accounts, adventures and replays live outside the extracted package.
 The dashboard shows the save folder. To make a portable backup, stop
 the server and copy that entire folder. Keep only one LOM Server
 process running against each save folder.
+
+WEBSITE RELAY AND LIVE UPDATES
+
+With an approved same-origin website relay, set "websiteRelay": true
+and "publicUrl" to the HTTPS origin that forwards to your game port.
+The dashboard sends hosts to tanisperez.com and players stay on the
+website. Rotating the upstream tunnel address requires updating the
+relay and its configured origin together.
+
+Check for Updates offers Install Update when a release explicitly lists
+the running build as a compatible predecessor. The new ZIP downloads
+and passes checksum validation first. The launcher drains and restarts
+the game process while keeping the dashboard, external tunnel, room
+store and action receipts. Players may see a brief reconnect. The game
+page reloads when it observes a newer server build.
+
+For each compatible release, verify that a saved room from every
+allowed previous build can resume, publish that website frontend and
+versioned ZIP, then generate and publish release.json last using
+tools/server-release-manifest.mjs <archive> --resume-from <version>.
+Omit --resume-from if compatibility is unknown or a migration needs
+a completed adventure. Do not reuse a versioned ZIP filename.

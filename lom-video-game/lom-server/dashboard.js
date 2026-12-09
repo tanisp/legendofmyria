@@ -5,7 +5,7 @@ async function refresh() {
     const response=await fetch('/status',{cache:'no-store',signal:AbortSignal.timeout(2500)});
     if (!response.ok) throw Error('Server status unavailable.');
     const info=await response.json();
-    get('status').textContent='Running · '+info.access;
+    get('status').textContent=info.updating?'Updating LOM Server…':'Running · '+info.access;
     address.value=info.gameURL;
     get('host').href=info.hostURL;
     get('version').textContent=info.version;
@@ -39,7 +39,22 @@ get('updates').addEventListener('click',async()=>{
       link.target='_blank';
       link.rel='noopener';
       link.textContent='Download '+update.latest;
-      status.replaceChildren(link);
+      if (update.live) {
+        const apply=document.createElement('button');
+        apply.textContent='Install Update';
+        apply.addEventListener('click',async()=>{
+          apply.disabled=true;
+          status.textContent='Downloading and checking the update…';
+          try {
+            const response=await fetch('/apply-update',{method:'POST'});
+            const result=await response.json();
+            if (!response.ok) throw Error(result.error);
+            status.textContent='Installed '+result.version;
+            void refresh();
+          } catch (problem) { status.textContent=problem.message; }
+        });
+        status.replaceChildren(apply);
+      } else status.replaceChildren(link);
     } else {
       status.textContent=update.latest?'You have the latest server build.':'No published LOM Server updates yet.';
     }

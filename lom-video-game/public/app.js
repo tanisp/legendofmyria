@@ -4,7 +4,7 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, reconnectStudioIdentity, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v580';
+import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, reconnectStudioIdentity, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=host-580';
 import { onlineProtocol } from './online-protocol.js';
 import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v580';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
@@ -15,8 +15,8 @@ import { playback, recordDecision, startReplay, withoutReplayEvidence } from './
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v572';
 import { heroArt } from './hero-art.js?v=v533';
-import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v533';
-import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v527';
+import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=host-580';
+import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=host-580';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v577';
@@ -53,14 +53,16 @@ const modStyles={
   curse:'assets/curse',campfire:'art/campfire-screen.jpg'
 };
 const gameVersion = patchNotes[0].version;
-const saveKey = 'myria-beta-save-v2';
-const settingsKey = 'myria-beta-settings';
-const viewKey = 'myria-beta-view';
+const websiteHost = new URLSearchParams(location.search).get('server')==='lom';
+const storageKey = key => websiteHost?'lom-host:'+key:key;
+const saveKey = storageKey('myria-beta-save-v2');
+const settingsKey = storageKey('myria-beta-settings');
+const viewKey = storageKey('myria-beta-view');
 function read(key, storage = 'localStorage') {
   try { return JSON.parse(window[storage].getItem(key)); } catch { return null; }
 }
-const offlineOwnerKey='myria-offline-owner';
-const legacySaveOwnerKey='myria-legacy-save-owner';
+const offlineOwnerKey=storageKey('myria-offline-owner');
+const legacySaveOwnerKey=storageKey('myria-legacy-save-owner');
 const undoLimit=40;
 let undoHistory=[];
 let phaseHistory=[];
@@ -846,7 +848,7 @@ portraitMenuLayout.addEventListener('change',()=>{
 
 async function playMenuOpening(ending=null) {
   if (screen!=='menu'||settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const openingKey='myria-menu-opening-seen';
+  const openingKey=storageKey('myria-menu-opening-seen');
   try {
     if (!ending&&sessionStorage.getItem(openingKey)) return;
     sessionStorage.setItem(openingKey,'1');
@@ -7772,7 +7774,7 @@ function apply(command) {
       if (combat.planId) command={...command,plan:combat.planId};
       else stage.choice=JSON.stringify([label,source,choices]);
     }
-    if (isProceed(command)&&!['claim','continue'].includes(command.type)) {
+    if (online.protocol===onlineProtocol&&isProceed(command)&&!['claim','continue'].includes(command.type)) {
       const ready=online.room.ready.includes(activeHero)&&
         (command.type!=='travel'||online.room.travelProposal===command.id);
       command={...command,ready:!ready};
@@ -9395,7 +9397,7 @@ function setOfflineAccount(user) {
   if (viewingOfflineRun&&(!adopt||!state)) { screen='menu'; panel=null; }
 }
 
-const onlineClockKey=room=>`myria-clock-${room.id}${room.run?.startedAt?`:${room.run.startedAt}`:''}`;
+const onlineClockKey=room=>`${storageKey('myria-clock')}-${room.id}${room.run?.startedAt?`:${room.run.startedAt}`:''}`;
 
 function syncEnergyPreference(id) {
   const enabled=settings.autoActivateEnergy===true;
@@ -9531,7 +9533,7 @@ function scheduleRoomPoll(immediate=false) {
       if (!online.busy&&document.visibilityState==='visible') {
         const hover=hoverAvailable()?'&presence=1&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
         const advanced=online.room.stackWaiting&&!activeDrag?
-          await onlineRequest(`rooms/${id}/action`,{protocol:onlineProtocol,revision,runId:online.room.runId,command:{type:'resolve-stack'}}):null;
+          await onlineRequest(`rooms/${id}/action`,{...(online.protocol===onlineProtocol?{protocol:onlineProtocol,revision,runId:online.room.runId}:{}),command:{type:'resolve-stack'}}):null;
         const snapshot=advanced??await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}`);
         if (online.room?.id===id) roomPollFailures=0;
         if (snapshot&&online.room?.id===id&&!online.busy) {
@@ -9591,8 +9593,8 @@ function changeRoom(operation,payload={},submission=null) {
     const previous=online.room;
     const {id,revision}=previous;
     const path=`rooms/${id}/${operation}`;
-    if (operation==='action'&&online.protocol!==onlineProtocol) throw Error('Reload to update the online game.');
-    const action=operation==='action'?{protocol:onlineProtocol,actionId:onlineActionId(),
+    if (operation==='action'&&websiteHost&&online.protocol!==onlineProtocol) throw Error('This LOM Server needs a compatible version.');
+    const action=operation==='action'&&online.protocol===onlineProtocol?{protocol:onlineProtocol,actionId:onlineActionId(),
       runId:payload.stage?.startedAt??previous.runId}:null;
     const submit=rev=>action?submitOnlineAction(path,{revision:rev,...payload,...action}):
       onlineRequest(path,{revision:rev,...payload});

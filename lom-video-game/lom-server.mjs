@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir, networkInterfaces } from 'node:os';
 import { resolve, join } from 'node:path';
@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import { patchNotes } from './public/patch-notes.js';
 import { onlineProtocol } from './public/online-protocol.js';
 import { startInternetTunnel } from './lom-server/tunnel.mjs';
+import { findRelease, readInstalledVersion, stageRelease, startRuntime, waitForRuntime } from './lom-server/runtime-update.mjs';
 
 const {values}=parseArgs({options:{lan:{type:'boolean'},local:{type:'boolean'},open:{type:'boolean'},port:{type:'string'},
   'dashboard-port':{type:'string'},'data-dir':{type:'string'},'public-url':{type:'string'}}});
@@ -72,40 +73,98 @@ const origin=new URL(publicUrl??`http://${bind}:${gamePort}`);
 if (origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash||publicUrl&&origin.protocol!=='https:') {
   throw Error('Use a bare HTTPS origin for the public game address.');
 }
-const gameURL=new URL('/lom/game/',origin).href;
-const hostURL=gameURL+'?host=1';
+const upstreamURL=new URL('/lom/game/',origin).href;
+const gameURL=config.websiteRelay?'https://tanisperez.com/lom/game/?server=lom':upstreamURL;
+const hostURL=gameURL+(config.websiteRelay?'&':'?')+'host=1';
+const builtIn=Number(patchNotes[0].version.replace('Beta v',''));
+const selection=join(dataDir,'active-version.json');
+const selected=await readFile(selection,'utf8').then(JSON.parse).catch(()=>null);
+let currentVersion=builtIn,runtimeRoot=root,updating=false,game,stopPending=false;
+if (Number.isSafeInteger(selected?.version)&&selected.version>builtIn) {
+  const next=join(dataDir,'releases','v'+selected.version);
+  if (await readInstalledVersion(next).catch(()=>0)===selected.version) {
+    currentVersion=selected.version;
+    runtimeRoot=next;
+  }
+}
+async function roomState() {
+  return JSON.parse(await readFile(join(dataDir,'rooms.json'),'utf8').catch(error=>{
+    if (error.code==='ENOENT') return '{}';
+    throw error;
+  }));
+}
+const gameEnvironment={...process.env,DATABASE_URL:'',MYRIA_DATA_DIR:dataDir,MYRIA_BIND:bind,MYRIA_ORIGIN:origin.origin,
+  MYRIA_EXPECTED_HOST:origin.host,MYRIA_DEVELOPERS:'',MYRIA_CREATORS:'',MYRIA_DEVELOPER_PASSWORD:''};
+const boot=directory=>startRuntime(directory,gamePort,gameEnvironment,()=>{
+  if (!updating) finish();
+});
+function finish() {
+  connectedTunnel?.tunnel.kill('SIGTERM');
+  dashboard.close();
+}
+async function stop() {
+  if (game?.exitCode!==null||game?.signalCode!==null) return;
+  const ended=once(game,'exit');
+  game.kill('SIGTERM');
+  await ended;
+}
+
 const dashboard=createServer(async(request,response)=>{
-  if (request.headers.host!==dashboardHost||request.method!=='GET') return response.writeHead(403).end();
+  if (request.headers.host!==dashboardHost) return response.writeHead(403).end();
+  if (request.method==='POST'&&request.url==='/apply-update') {
+    if (request.headers.origin!==new URL(dashboardURL).origin) return response.writeHead(403).end();
+    if (updating) return json(response,409,{error:'An update is already in progress.'});
+    updating=true;
+    let restarting=false;
+    try {
+      const release=await findRelease();
+      if (release.version<=currentVersion) return json(response,200,{version:'Beta v'+currentVersion});
+      if (release.protocol!==onlineProtocol||!Array.isArray(release.resumeFrom)||!release.resumeFrom.includes(currentVersion)) {
+        return json(response,409,{error:'This release is not marked safe for live updates. Use its upgrade instructions.'});
+      }
+      const staged=await stageRelease(dataDir,release);
+      restarting=true;
+      await stop();
+      game=boot(staged);
+      await waitForRuntime(game,bind,gamePort,origin.host);
+      const pointer=selection+'.new';
+      await writeFile(pointer,JSON.stringify({version:release.version}),{mode:0o600});
+      await rename(pointer,selection);
+      runtimeRoot=staged;
+      currentVersion=release.version;
+      return json(response,200,{version:'Beta v'+currentVersion});
+    } catch (error) {
+      if (restarting) {
+        await stop();
+        game=boot(runtimeRoot);
+        await waitForRuntime(game,bind,gamePort,origin.host).catch(problem=>console.error(problem.message));
+      }
+      return json(response,503,{error:error.message});
+    } finally {
+      updating=false;
+      if (stopPending) void stop().then(finish);
+    }
+  }
+  if (request.method!=='GET') return response.writeHead(405).end();
   if (request.url==='/') return send(response,200,'text/html; charset=utf-8',html);
   if (request.url==='/dashboard.js') return send(response,200,'text/javascript; charset=utf-8',app);
   if (request.url==='/lom-server.css') return send(response,200,'text/css; charset=utf-8',style);
   if (request.url==='/status') {
     try {
-      const state=JSON.parse(await readFile(join(dataDir,'rooms.json'),'utf8').catch(error=>{
-        if (error.code==='ENOENT') return '{}';
-        throw error;
-      }));
+      const state=await roomState();
       const rooms=Object.values(state.rooms??{}).filter(room=>!room.closedAt&&!['victory','defeat'].includes(room.run?.phase))
         .filter(room=>/^[\w-]{12}$/.test(room.id)).map(room=>({
           id:room.id,phase:room.run?.phase??'Lobby',players:room.seats.length
         }));
-      return json(response,200,{version:patchNotes[0].version,protocol:onlineProtocol,gameURL,hostURL,dataDir,rooms,
+      return json(response,200,{version:'Beta v'+currentVersion,protocol:onlineProtocol,gameURL,hostURL,updating,dataDir,rooms,
         access:internet?'Internet':publicUrl?'HTTPS address':lan?'Local network':'This device'});
     } catch { return json(response,503,{error:'Could not read saved rooms.'}); }
   }
   if (request.url==='/updates') {
     try {
-      const release=await fetch('https://tanisperez.com/lom/game/lom-server/release.json',{
-        redirect:'error',cache:'no-store',signal:AbortSignal.timeout(7000)
-      });
-      if (!release.ok) throw Error('Update service unavailable.');
-      const {version,sha256}=await release.json();
-      if (!Number.isSafeInteger(version)||version<1||!/^[a-f0-9]{64}$/.test(sha256)) {
-        throw Error('Invalid server release.');
-      }
-      return json(response,200,{latest:'Beta v'+version,
-        available:version>Number(patchNotes[0].version.replace('Beta v','')),
-        url:'https://tanisperez.com/lom/game/lom-server/LOM-Server-v'+version+'.zip',sha256});
+      const release=await findRelease();
+      return json(response,200,{latest:'Beta v'+release.version,available:release.version>currentVersion,
+        live:release.protocol===onlineProtocol&&release.resumeFrom?.includes(currentVersion)===true,url:release.url});
     } catch { return json(response,503,{error:'Update check unavailable. Try again later.'}); }
   }
   response.writeHead(404).end();
@@ -114,22 +173,14 @@ const dashboard=createServer(async(request,response)=>{
 dashboard.listen(dashboardPort,'127.0.0.1');
 try { await once(dashboard,'listening'); }
 catch (error) { connectedTunnel?.tunnel.kill('SIGTERM'); throw error; }
-const game=spawn(process.execPath,[join(root,'server.mjs'),String(gamePort)],{cwd:root,stdio:'inherit',
-  env:{...process.env,DATABASE_URL:'',MYRIA_DATA_DIR:dataDir,MYRIA_BIND:bind,MYRIA_ORIGIN:origin.origin,
-    MYRIA_EXPECTED_HOST:origin.host,MYRIA_DEVELOPERS:'',MYRIA_CREATORS:'',MYRIA_DEVELOPER_PASSWORD:''}});
-const ended=once(game,'exit');
-process.once('SIGINT',()=>game.kill('SIGTERM'));
-process.once('SIGTERM',()=>game.kill('SIGTERM'));
-game.once('exit',()=>{
-  connectedTunnel?.tunnel.kill('SIGTERM');
-  dashboard.close();
-});
-connectedTunnel?.tunnel.once('exit',()=>{
-  if (!game.killed&&game.exitCode===null&&game.signalCode===null) {
-    console.error('The Internet link closed. Restart LOM Server to create a new address.');
-    game.kill('SIGTERM');
-  }
-});
+game=boot(runtimeRoot);
+const shutdown=()=>{
+  if (updating) stopPending=true;
+  else void stop().then(finish);
+};
+process.once('SIGINT',shutdown);
+process.once('SIGTERM',shutdown);
+connectedTunnel?.tunnel.once('exit',shutdown);
 console.log(`LOM Server · ${patchNotes[0].version}\nDashboard: ${dashboardURL}\nGame: ${gameURL}\nData: ${dataDir}`);
 if (values.open) {
   const [command,args]=process.platform==='win32'?['explorer.exe',[dashboardURL]]:
@@ -138,5 +189,3 @@ if (values.open) {
   browser.on('error',()=>console.log('Open the dashboard address in your browser.'));
   browser.unref();
 }
-const [exit]=await ended;
-process.exitCode=exit??0;

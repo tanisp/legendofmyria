@@ -1,3 +1,5 @@
+import { patchNotes } from './patch-notes.js?v=v580';
+
 export function onlineActionId() {
   const bytes=crypto.getRandomValues(new Uint8Array(16));
   bytes[6]=(bytes[6]&15)|64;
@@ -46,7 +48,8 @@ export async function onlineRequest(path,data) {
 
 async function requestOnline(path, data) {
   const configured=document.querySelector('meta[name="myria-online-api"]')?.content;
-  const base=configured?new URL(configured,location.href):new URL('./api/online/',import.meta.url);
+  const websiteHost=new URLSearchParams(location.search).get('server')==='lom';
+  const base=websiteHost?new URL('./lom-host/api/online/',import.meta.url):configured?new URL(configured,location.href):new URL('./api/online/',import.meta.url);
   const url=new URL(path,base);
   const options={cache:'no-store',credentials:'include'};
   if (data!==undefined) Object.assign(options,{
@@ -54,6 +57,16 @@ async function requestOnline(path, data) {
   });
   options.signal=AbortSignal.timeout(path.endsWith('/hover')?4000:12000);
   const response=await fetch(url,options);
+  const remoteBuild=response.headers.get('X-Myria-Build');
+  if (websiteHost&&/^Beta v[0-9]+$/.test(remoteBuild??'')&&
+      Number(remoteBuild.slice(6))>Number(patchNotes[0].version.slice(6))) {
+    const key='lom-host:reload:'+remoteBuild;
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key,'1');
+      location.reload();
+    }
+    throw Error('LOM Server updated. Reload to reconnect.');
+  }
   if (response.status===204) return null;
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw Object.assign(new Error('Online rooms are unavailable on this server.'),{status:response.status});

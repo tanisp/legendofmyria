@@ -909,6 +909,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
   }
   return async function handle(request,response,url,path) {
     response.setHeader('Cache-Control','no-store');
+    response.setHeader('X-Myria-Build',patchNotes[0].version);
     response.setHeader('Content-Type','application/json; charset=utf-8');
     response.setHeader('X-Content-Type-Options','nosniff');
     const send=(status,value)=>{ response.writeHead(status).end(JSON.stringify(value)); };
