@@ -8,7 +8,6 @@ if (!target) throw Error('Supply a new output directory for the staged web build
 
 const frontendOnly=process.argv.includes('--frontend-only');
 const remoteAPI=process.env.MYRIA_STAGED_ONLINE_API;
-const studioRoute=process.env.MYRIA_STAGED_STUDIO_EXCHANGE;
 if (remoteAPI) {
   const api=new URL(remoteAPI);
   if (api.protocol!=='https:'||api.username||api.password||api.search||api.hash||
@@ -16,10 +15,6 @@ if (remoteAPI) {
     throw Error('Use an HTTPS staging API base ending in /lom/game/api/online/.');
   }
 }
-if (studioRoute&&(!remoteAPI||!/^\/(?!\/)[a-z0-9/_-]+$/i.test(studioRoute))) {
-  throw Error('Use a same-origin Studio exchange path with a staging API.');
-}
-
 if (frontendOnly&&!remoteAPI) throw Error('A staging API is required for a frontend-only overlay.');
 
 const output = resolve(target);
@@ -32,7 +27,6 @@ await cp(new URL('../public/',import.meta.url),game,{recursive:true});
 if (remoteAPI) {
   const file=resolve(game,'index.html');
   const tags=[`<meta name="myria-online-api" content="${new URL(remoteAPI).href}">`];
-  if (studioRoute) tags.push(`<meta name="myria-studio-exchange" content="${studioRoute}">`);
   await writeFile(file,(await readFile(file,'utf8')).replace('</head>',tags.join('\n  ')+'\n</head>'));
 }
 if (process.argv.includes('--public')) {

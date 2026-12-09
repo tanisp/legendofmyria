@@ -32,8 +32,7 @@ const clientAddress=request=>{
   return process.env.MYRIA_TRUST_RENDER_EDGE==='1'&&typeof forwarded==='string'&&isIP(forwarded)
     ?forwarded:request.socket.remoteAddress;
 };
-const online=pool?(await import('./online-postgres.mjs')).createPostgresOnline({...options,pool,log,clientAddress,studioExchange:{key:process.env.MYRIA_STUDIO_EXCHANGE_KEY,
-    publicKey:process.env.MYRIA_STUDIO_EXCHANGE_PUBLIC_KEY,audience:process.env.MYRIA_STUDIO_AUDIENCE}}):
+const online=pool?(await import('./online-postgres.mjs')).createPostgresOnline({...options,pool,log,clientAddress}):
   options.directory?createOnlineService(options):null;
 const port = Number(process.argv[2] ?? process.env.PORT ?? 8787);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.otf':'font/otf' };
@@ -66,6 +65,10 @@ const server = createServer(async (request, response) => {
         response.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});
         return response.end(JSON.stringify({status:'unavailable'}));
       }
+    }
+    if (pathname==='/api/online/studio-exchange'&&pool) {
+      response.writeHead(404,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      return response.end(JSON.stringify({error:'Sign in with a Legend of Myria game account.'}));
     }
     if (pathname.startsWith('/api/online/')&&online) {
       if (process.env.MYRIA_UPDATE_GATE&&!existsSync(process.env.MYRIA_UPDATE_GATE)) {

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v582', tags:['multiplayer'], notes:[
+    'Online play signs in with a separate Legend of Myria game account.'
+  ]},
   {version:'Beta v581', tags:['multiplayer'], notes:[
     'Open lobbies are visible in Join Adventure and guests can join without an account.'
   ]},

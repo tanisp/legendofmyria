@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, reconnectStudioIdentity, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v581';
+import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v582';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v581';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v582';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -9652,7 +9652,7 @@ function refreshOnlineSession() {
   online.connection='checking';
   onlineSessionRequest=onlineRequest('session').then(async snapshot=>{
     online.connection='ready';
-    receiveRoom(snapshot.user?snapshot:(await reconnectStudioIdentity().catch(()=>null))??snapshot);
+    receiveRoom(snapshot);
   }).catch(()=>{
     online.connection='unavailable';
   }).finally(()=>{ onlineSessionRequest=null; });
@@ -9805,12 +9805,7 @@ root.addEventListener('submit',event=>{
   onlineOperation(async()=>{
     if (kind==='session') {
       const credentials={username:values.get('username'),password:values.get('password'),mode:event.submitter?.value??'login'};
-      const result=await onlineRequest('session',credentials).catch(async error=>{
-        if (credentials.mode!=='login'||error.status!==401) throw error;
-        const studioSession=await reconnectStudioIdentity(credentials);
-        if (!studioSession) throw error;
-        return studioSession;
-      });
+      const result=await onlineRequest('session',credentials);
       receiveRoom(result);
       if (panel==='account') {
         closePanel();
