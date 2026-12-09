@@ -488,6 +488,59 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.deepEqual(stillChoosing.run.combat.prompt,beforeTeammate.run.combat.prompt);
     await act(host,{type:'choose-effect',plan:stillChoosing.run.combat.planId,option:0});
 
+    // A teammate can defeat the source of Spreading Plague while its token picker is open.
+    const choiceFight=dispatch(createRun([
+      {id:'adept',mentor:'tidecaller'},{id:'shifter',mentor:'lightbringer'}
+    ],125),{type:'debug',action:'jump-encounter',hero:0,encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+    choiceFight.concurrentChoices=true;
+    const [chooser,finishingHero]=choiceFight.combat.heroes;
+    const [sourceEnemy]=choiceFight.combat.enemies;
+    sourceEnemy.hp=1;
+    sourceEnemy.tokens={poison:1,weak:1};
+    finishingHero.tokens={};
+    const plague={id:'CW10',key:choiceFight.nextKey++};
+    const finisher={id:'strike',key:choiceFight.nextKey++};
+    const shield={id:'defend',key:choiceFight.nextKey++};
+    chooser.hand.push(plague,shield);
+    finishingHero.hand.push(finisher);
+    chooser.floating=3;
+    finishingHero.floating=3;
+    const choiceStorage=JSON.parse(await readFile(storage,'utf8'));
+    Object.assign(choiceStorage.rooms[room.id],{run:choiceFight,ready:[],readyChoices:{},actionQueue:[],selectionPlans:{}});
+    await writeFile(storage,JSON.stringify(choiceStorage));
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
+    const plaguePlan=await act(host,{type:'play',key:plague.key,target:sourceEnemy.id});
+    assert.ok(plaguePlan.run.combat.planId);
+    assert.equal(plaguePlan.run.combat.prompt.choices.length,2);
+    const staleChoice={command:{type:'choose-effect',plan:plaguePlan.run.combat.planId,option:0},
+      combat:{startedAt:choiceFight.startedAt,node:choiceFight.node.id,round:choiceFight.combat.round}};
+    const savedPlan=JSON.parse(await readFile(storage,'utf8')).rooms[room.id].selectionPlans[0];
+    const beforeFinisher=(await guest(path)).room;
+    const queuedFinisher=(await guest(path+'/action',{revision:beforeFinisher.revision,defer:true,
+      command:{type:'play',key:finisher.key,target:sourceEnemy.id}})).room;
+    assert.equal(queuedFinisher.stackWaiting,true);
+    assert.equal((await host(path)).room.run.combat.planId,plaguePlan.run.combat.planId);
+    await delay(620);
+    const afterFinisher=(await guest(path+'/action',{command:{type:'resolve-stack'}})).room;
+    assert.equal(afterFinisher.run.combat.enemies.find(foe=>foe.id===sourceEnemy.id).dead,true);
+    const resumed=(await host(path)).room;
+    assert.equal(resumed.run.combat.prompt,null);
+    assert.equal(resumed.run.combat.planId,undefined);
+    assert.ok(resumed.run.combat.heroes[0].hand.some(card=>card.key===plague.key));
+    assert.equal(resumed.run.combat.heroes[0].floating,chooser.floating);
+    await post(host,'action',staleChoice,409);
+
+    // Also recover on click if the stale prompt was already saved by an older server.
+    const staleRoom=JSON.parse(await readFile(storage,'utf8'));
+    staleRoom.rooms[room.id].selectionPlans={0:savedPlan};
+    await writeFile(storage,JSON.stringify(staleRoom));
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
+    assert.equal((await host(path)).room.run.combat.planId,plaguePlan.run.combat.planId);
+    assert.equal((await post(host,'action',staleChoice)).run.combat.prompt,null);
+    assert.equal((await host(path)).room.run.combat.planId,undefined);
+    assert.ok((await act(host,{type:'play',key:shield.key,target:null})).run.combat.heroes[0].played
+      .some(card=>card.key===shield.key));
+
     await post(host,'close',{},409);
     assert.equal((await host('/rooms',{capacity:3})).room.run.phase,'combat');
 

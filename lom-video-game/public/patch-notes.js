@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v594', tags:['multiplayer','bugfix'], notes:[
+    'Outdated multiplayer card choices close automatically. Unplayed cards return to hand with their Energy available.'
+  ]},
   {version:'Beta v593', tags:['bugfix'], notes:[
     'Skull Scavenger has no range and can be played without targeting an enemy.',
     'Ancient Sigil spends one Power total to apply Weak on every successful hit.'

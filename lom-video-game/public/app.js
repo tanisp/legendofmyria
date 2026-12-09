@@ -6,7 +6,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v591';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v593';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v594';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -28,7 +28,7 @@ import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, sum
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 import { nearbyHeroes } from './effect-runtime.js?v=v556';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v556';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v556';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -7899,9 +7899,8 @@ function apply(command) {
     }
     if (['resolve-reward','reveal-add'].includes(command.type)) stage.tasks=reward?.tasks[activeHero]?.join('/');
     if (['choose-effect','cancel-card'].includes(command.type)&&combat?.prompt) {
-      const {label,source,choices}=combat.prompt;
       if (combat.planId) command={...command,plan:combat.planId};
-      else stage.choice=JSON.stringify([label,source,choices]);
+      else stage.choice=effectChoiceSignature(combat.prompt);
     }
     if (online.protocol===onlineProtocol&&isProceed(command)&&!['claim','continue'].includes(command.type)) {
       const ready=online.room.ready.includes(activeHero)&&
@@ -9719,7 +9718,12 @@ function changeRoom(operation,payload={},submission=null) {
       if (online.room?.id!==id) return;
       receiveRoom(latest);
       const current=latest.room;
-      const kind=payload.command?.type;
+      const {type:kind,plan}=payload.command??{};
+      if (kind==='choose-effect'||kind==='cancel-card') {
+        const battle=current.run?.combat;
+        if (plan?battle?.planId!==plan:
+            payload.stage?.choice&&effectChoiceSignature(battle?.prompt)!==payload.stage.choice) return;
+      }
       const samePhase=previous.run?.phase===current.run?.phase&&previous.run?.depth===current.run?.depth;
       const picksUnchanged=kind==='pick'&&!current.run?.reward?.locked&&
         String(previous.run?.reward?.picks[previous.seat])===String(current.run?.reward?.picks[current.seat]);

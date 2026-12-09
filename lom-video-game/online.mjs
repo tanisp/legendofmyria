@@ -83,6 +83,32 @@ function simulateAction(state,seat,input,answers=[],payment,matched) {
   }
   return next;
 }
+function selectionIsAvailable(room,seat,plan) {
+  const state=room.run;
+  if (!heroTurnOpen(state)||!sameStage(state,plan.stage)||room.ready.includes(seat)) return false;
+  try {
+    if (plan.input.type==='end') {
+      const current=planEndTurn(state,seat,plan.choices);
+      return current.heroic===plan.heroic&&promptSignature(current.prompt)===promptSignature(plan.prompt);
+    }
+    const simulated=simulateAction(state,seat,plan.input,plan.answers);
+    const prompt=simulated.combat?.prompt;
+    return Boolean(prompt&&simulated.combat.contexts[prompt.context]?.hero===seat&&
+      promptSignature(prompt)===promptSignature(plan.prompt)&&
+      ['effectCount','handCount','handLimit'].every(key=>prompt[key]===plan.prompt[key]));
+  } catch {
+    return false;
+  }
+}
+
+function discardUnavailableSelections(room,previous=room.selectionPlans) {
+  for (const [owner,plan] of Object.entries(previous??{})) {
+    if (room.selectionPlans?.[owner]?.id===plan.id&&!selectionIsAvailable(room,Number(owner),plan)) {
+      delete room.selectionPlans[owner];
+    }
+  }
+}
+
 const forecastActions=new Set(['play','enhancement','activate','lose-relic',easeType]);
 function stackCardForecast(state,seat,input,answers=[],payment) {
   if (state?.phase!=='combat'||!forecastActions.has(input.type)) return null;
@@ -910,9 +936,6 @@ export function createOnlineService({directory,origin,developers='',developerPas
       return;
     }
     drainStack(room);
-    for (const [owner,plan] of Object.entries(room.selectionPlans??{})) {
-      if (!sameStage(room.run,plan.stage)) delete room.selectionPlans[owner];
-    }
   }
 
   function drainStack(room) {
@@ -1158,6 +1181,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
               if (payload.runId!==room.run?.startedAt||payload.revision!==room.revision) return response.writeHead(204).end();
             }
             if (!drainStack(room)) return response.writeHead(204).end();
+            discardUnavailableSelections(room);
             room.revision++;
             commit();
             return send(200,answer(member,room));
@@ -1193,6 +1217,16 @@ export function createOnlineService({directory,origin,developers='',developerPas
               return receiptResponse(room.revision,false);
             }
             return send(200,answer(member,room));
+          }
+          const savedPlan=room.selectionPlans?.[seat];
+          if (operation==='action'&&promptActions.has(type)&&savedPlan&&savedPlan.id===input.plan&&
+              !selectionIsAvailable(room,seat,savedPlan)) {
+            // A preselection has not committed its effects or reserved its payment.
+            delete room.selectionPlans[seat];
+            room.revision++;
+            if (actionKey) (room.actionReceipts??={})[actionKey]={fingerprint,revision:room.revision};
+            commit();
+            return actionKey?receiptResponse(room.revision,false):send(200,answer(member,room));
           }
           const liveChoice=sameStep&&promptActions.has(type)&&(
             input.plan?currentSelection(room,seat)?.id===input.plan:
@@ -1287,6 +1321,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
             }
             try { submitAction(candidate,seat,canDebugRun(member,candidate.run),payload.command,payload.defer===true); }
             catch (error) { if (error.status) throw error; fail(400,error.message); }
+            discardUnavailableSelections(candidate,room.selectionPlans);
             Object.assign(room,candidate);
             if (legacyVote) {
               if (room.legacyVotes?.stage!==voteStage) room.legacyVotes={stage:voteStage,keys:[]};
