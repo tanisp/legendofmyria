@@ -34,9 +34,9 @@ Render paid PostgreSQL provides continuous point-in-time recovery. Perform a sta
 
 At eventual approved cutover, pause new online starts and drain or preserve active rooms before taking the final locked consistent snapshot. Preserve the CGI store read-only. Apply an explicitly reviewed cutover import to a fresh target, verify content and host scope, then switch frontend API routing. Keep one writable backend. If the new backend has accepted writes, reconcile them before switching back.
 
-## Nightly backup for the free Render database
+## Scheduled backup for the free Render database
 
-The backup job runs on DreamHost and stores an encrypted snapshot outside the web root. It wakes the Render service with its health check before signing a fresh HTTPS request. The Render endpoint accepts an Ed25519-signed request within 90 seconds and seals the database snapshot with AES-256-GCM and the RSA recovery public key. Only the public keys are configured on Render. PostgreSQL inbound access stays private.
+The backup job runs on DreamHost every Wednesday at 1:15 a.m. Pacific (4:15 a.m. Eastern) and stores an encrypted snapshot outside the web root. It wakes the Render service with its health check before signing a fresh HTTPS request. The Render endpoint accepts an Ed25519-signed request within 90 seconds and seals the database snapshot with AES-256-GCM and the RSA recovery public key. Only the public keys are configured on Render. PostgreSQL inbound access stays private.
 
 Snapshots include game accounts, host lobbies, rooms, completed games, offline recaps and erasure records, replay frames, action receipts and the developer/creator configuration. Restore uses the schema migrations and requires an empty target schema. Browser sessions are recreated through normal sign-in.
 
