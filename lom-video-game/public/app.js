@@ -6,7 +6,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v591';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v591';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v592';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -46,7 +46,7 @@ const cardSpotlightOpen=()=>cardSpotlight.matches(':popover-open');
 const {developerTools,offlineDownload=false}=access;
 const playtestHistoryView=document.querySelector('meta[name="myria-playtest-history"]')!==null;
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
-const gamePath = path => /^\/(assets|art|rulebook)(\/|$)/.test(path) ? gameBase+path : path;
+const gamePath = path => /^\/(assets|art)(\/|$)/.test(path) ? gameBase+path : path;
 const localMods=localModPresentation(gameBase);
 const modImage=(path,fallback=path)=>localMods.assetURL(gamePath(path),gamePath(fallback));
 const modStyles={
@@ -1184,6 +1184,7 @@ function lobbyRoster(room) {
     <ul aria-label="Lobby players">${room.players.map((player,index)=>`<li data-hover-player="${index}">
       <b>${escape(player.user)}${index===0?' · Host':''}</b>
       <small>${player.id?escape(heroes[player.id].name)+' · ':''}${player.confirmed?'Ready':'Choosing'}</small>
+      ${room.canKickPlayers&&index>0?button('Kick','online-kick',{value:index,css:'quiet',label:'Kick '+player.user}):''}
     </li>`).join('')}</ul>
     <div class="lobby-invite">
       <span>Room code <code>${escape(room.id)}</code></span>
@@ -4457,7 +4458,7 @@ function dialog(openPatchUpdates) {
   } else if (panel === 'rulebook') {
     title = '2027 Rulebook';
     panelClass = 'large-dialog rulebook-panel';
-    body = `<iframe class="rulebook-frame" src="${gamePath('/rulebook')}?v=${encodeURIComponent(gameVersion)}" title="Legend of Myria 2027 Rulebook"></iframe>`;
+    body = `<iframe class="rulebook-frame" src="./rulebook?v=${encodeURIComponent(gameVersion)}" title="Legend of Myria 2027 Rulebook"></iframe>`;
   } else if (panel === 'reference') {
     title = 'Player Reference';
     panelClass = 'large-dialog reference-panel';
@@ -9659,7 +9660,8 @@ function scheduleRoomPoll(immediate=false) {
     } catch (problem) {
       if (online.room?.id===id) roomPollFailures++;
       if ([403,410].includes(problem.status)&&online.room?.id===id) {
-        showClosedLobby(problem.status===410?problem.message:'This lobby was reset. Join again to play.',{mainMenu:problem.status===410});
+        const message=problem.status===410||!online.room.run?problem.message:'This lobby was reset. Join again to play.';
+        showClosedLobby(message,{mainMenu:problem.status===410});
       } else if (problem.status===401 && online.room?.id===id) {
         leaveRoomView();
         setOfflineAccount(null);
@@ -9973,6 +9975,7 @@ function onlineClick(action,id) {
   if (action==='online-unready') return changeRoom('unready');
   if (action==='online-start') return changeRoom('start',{seed:parseSeed(adventureSeed)});
   if (action==='online-leave') return changeRoom('leave');
+  if (action==='online-kick'&&online.room?.canKickPlayers) return changeRoom('kick',{seat:Number(id)});
   if (action==='online-confirm-close') { panel='lobby-close'; return render(); }
   if (action==='online-close') return closeHostedLobby();
   if (action==='online-invite') return onlineOperation(async()=>{

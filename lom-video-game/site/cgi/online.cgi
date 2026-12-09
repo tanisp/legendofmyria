@@ -20,7 +20,7 @@ private = Path('/home/tanis_perez/.myria-online')
 public_path = '/lom/game/api/online/'
 origin = 'https://tanisperez.com'
 studio = Path('/home/tanis_perez/lom-studio')
-allowed = re.compile(r'^(?:session|studio-exchange|logout|history|accounts?|rooms(?:/[\w-]{12}(?:/(?:join|hero|unready|start|leave|close|action|ping|hover|energy-preference|relic-preference))?)?)$', re.ASCII)
+allowed = re.compile(r'^(?:session|studio-exchange|logout|history|accounts?|rooms(?:/[\w-]{12}(?:/(?:join|hero|unready|start|leave|kick|close|action|ping|hover|energy-preference|relic-preference))?)?)$', re.ASCII)
 
 
 def emit(status, headers, body):

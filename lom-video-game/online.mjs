@@ -577,7 +577,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,device:room.seats[seat]?.device,
         runId:room.run?.startedAt??null,
-        listed:room.listed===true,
+        listed:room.listed===true,canKickPlayers:seat===0&&!room.run,
         autoActivateEnergy:autoEnergyEnabled(room.seats[seat]),
         ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
@@ -1101,7 +1101,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           commit();
           return send(hosted?200:201,answer(login,room));
         }
-        const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|close|action|ping|hover|energy-preference|relic-preference)$/.exec(path);
+        const match=/^\/rooms\/([\w-]{12})\/(join|hero|unready|start|leave|kick|close|action|ping|hover|energy-preference|relic-preference)$/.exec(path);
         check(match,404,'Room endpoint not found.');
         const [,id,operation]=match;
         let member=login??guestSession(request);
@@ -1235,14 +1235,20 @@ export function createOnlineService({directory,origin,developers='',developerPas
             commit();
             return send(200,answer(member));
           }
-          if (operation==='leave') {
-            check(seat!==0,403,'The host can close the lobby.');
+          if (operation==='leave'||operation==='kick') {
+            const kicking=operation==='kick';
+            if (kicking) check(seat===0,403,'Only the host can kick a player.');
+            else check(seat!==0,403,'The host can close the lobby.');
             check(!room.run,409,'This adventure has already started.');
-            writeHover(room,member.user,null);
-            room.seats.splice(seat,1);
+            const removedSeat=kicking?payload.seat:seat;
+            check(Number.isInteger(removedSeat)&&removedSeat>0&&removedSeat<room.seats.length,400,'Choose a player to kick.');
+            const removed=room.seats[removedSeat];
+            writeHover(room,removed.user,null);
+            room.seats.splice(removedSeat,1);
+            room.ping=null;
             room.revision++;
             commit();
-            return send(200,answer(member));
+            return send(200,answer(member,kicking?room:null));
           } else if (operation==='hero') {
             check(!room.run&&typeof payload.id==='string'&&Object.hasOwn(heroes,payload.id),400,'Choose an available hero.');
             const others=room.seats.filter((_,index)=>index!==seat);
@@ -1336,7 +1342,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const match=/^\/rooms\/([\w-]{12})$/.exec(path);
       const room=match&&data.rooms[match[1]];
       check(room,404,'That invite room could not be found.');
-      check(room.seats.some(player=>player.user===member.user),403,'Join the room first.');
+      check(room.seats.some(player=>player.user===member.user),403,'You are no longer in this lobby.');
       check(!isClosed(room),410,room.run?.abandoned?'The host abandoned this run.':'The host closed this lobby.');
       const hovers=roomHovers(room);
       const connections=roomConnections(room.id,room.seats.map(player=>player.user),member.user);

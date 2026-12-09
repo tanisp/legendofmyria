@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v592', tags:['multiplayer','bugfix'], notes:[
+    'Fixed the Rulebook link in the main menu.',
+    'Lobby hosts can kick players before the adventure begins.'
+  ]},
   {version:'Beta v591', tags:['multiplayer','bugfix'], notes:[
     'Invite links let players sign in before joining, and guests can sign in to rejoin during Hero Select.'
   ]},

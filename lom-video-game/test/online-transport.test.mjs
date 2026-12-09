@@ -87,6 +87,16 @@ async function runScenarios(client,restart,seedFormation) {
       const {room}=await players[index](path);
       return players[index](path+'/'+operation,{revision:room.revision,...body});
     };
+    if (count===3) {
+      const removed=players[2];
+      await removed(path+'/hover',{kind:'hero',target:'reaver'},204);
+      const {room}=await act(0,'kick',{seat:2});
+      assert.deepEqual(room.players.map(player=>player.user),['fixture-0','fixture-1']);
+      assert.ok(room.hovers.every(hover=>hover.seat!==2));
+      await removed(path+'?revision='+room.revision,undefined,403);
+      const rejoined=await removed(path+'/join',{});
+      assert.ok(rejoined.room.hovers.every(hover=>hover.seat!==2));
+    }
     for (const [index] of players.entries()) {
       await act(index,'hero',{id:heroes[index],modifiers:index===0?['heroic']:['legendary'],...(count<3?{mentor:['adept','crow'][index]}:{})});
     }
@@ -170,7 +180,7 @@ test('A lost action response is retried with the same ID', async()=>{
 
 
 test('DreamHost wrapper recognises all three presence and preference routes',()=>{
-  for (const [route,status] of [['hover',413],['energy-preference',413],['relic-preference',413],['unrecognised',404]]) {
+  for (const [route,status] of [['hover',413],['energy-preference',413],['relic-preference',413],['kick',413],['unrecognised',404]]) {
     const result=spawnSync('python3',[decodeURIComponent(new URL('../site/cgi/online.cgi',import.meta.url).pathname)],{encoding:'utf8',
       env:{...process.env,REQUEST_URI:'/lom/game/api/online/rooms/abcdefghijkl/'+route,CONTENT_LENGTH:'16385',REQUEST_METHOD:'POST'}});
     assert.equal(result.status,0,result.stderr);
