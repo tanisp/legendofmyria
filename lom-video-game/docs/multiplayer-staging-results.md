@@ -34,3 +34,12 @@ The direct policy exercised private selections, stack resolution and turn voting
 The data import rehearsal used synthetic accounts and legacy state, verifying login with a preserved password hash, room and archive identity, replay frames and a retained history erasure. The broader hosted rehearsal still needs cross-origin cookies, real Studio account continuity, actual DreamHost and Render measurements, long-duration concurrent play, and a database restore.
 
 See the [full load samples by configuration](multiplayer-load-results.jsonl), the [campaign summaries](multiplayer-campaign-results.jsonl) and the [hosted staging runbook](multiplayer-staging.md).
+
+## Beta v581 Render smoke test
+
+On December 8, 2026, Render deployed commit `b5e9122` to a free Node web service with a separate private PostgreSQL 17 database. The HTTPS health check returned protocol 2 with PostgreSQL storage. The production DreamHost page continued serving Beta v580. [Staging game](https://legend-of-myria-online-smoke.onrender.com/lom/game/)
+
+- The real HTTPS transport passed smoke scenarios for 1, 2, 3 and 6 players. It verified public listings, guest joins, invite-only visibility, full and started room filtering, shared hover, Energy preferences, and an unchanged poll returning HTTP 204.
+- Simultaneous draft picks each received a distinct authoritative revision. A parallel retry with the same action ID produced a single revision advance and one duplicate acknowledgment in each scenario. All 20 sampled action responses succeeded. Median was 224 ms, p95 was 459 ms and p99 was 523 ms. These are small, warm-service samples including network latency and retries.
+- Chrome showed a listed room to a signed-out visitor, joined it as Guest 1, and recovered the same guest seat after refreshing. The host and a guest recovered the same active six-player run after a confirmed Render restart. The saved action receipt still identified a retry after restart.
+- The hosted smoke test used synthetic accounts and one room at a time. Production acceptance still requires comparable hosted workloads, long concurrent adventures, measurement of synchronization delay and server and database resources, DreamHost-to-Render account integration, and a backup restore rehearsal. The free Render instance sleeps when idle, so these timings do not represent an always-on deployment.
