@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir, networkInterfaces } from 'node:os';
 import { resolve, join } from 'node:path';
@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 import { patchNotes } from './public/patch-notes.js';
 import { onlineProtocol } from './public/online-protocol.js';
 import { startInternetTunnel } from './lom-server/tunnel.mjs';
-import { findRelease, readInstalledVersion, stageRelease, startRuntime, waitForRuntime } from './lom-server/runtime-update.mjs';
+import { findRelease, readInstalledVersion, stageRelease, startRuntime, waitForRuntime, websiteReady } from './lom-server/runtime-update.mjs';
 
 const {values}=parseArgs({options:{lan:{type:'boolean'},local:{type:'boolean'},open:{type:'boolean'},port:{type:'string'},
   'dashboard-port':{type:'string'},'data-dir':{type:'string'},'public-url':{type:'string'}}});
@@ -69,7 +69,7 @@ if (internet) {
   }
 }
 const publicUrl=connectedTunnel?.url??customUrl;
-const origin=new URL(publicUrl??`http://${bind}:${gamePort}`);
+const origin=new URL(config.websiteRelay?'https://tanisperez.com':publicUrl??`http://${bind}:${gamePort}`);
 if (origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash||publicUrl&&origin.protocol!=='https:') {
   throw Error('Use a bare HTTPS origin for the public game address.');
 }
@@ -79,7 +79,11 @@ const hostURL=gameURL+(config.websiteRelay?'&':'?')+'host=1';
 const builtIn=Number(patchNotes[0].version.replace('Beta v',''));
 const selection=join(dataDir,'active-version.json');
 const selected=await readFile(selection,'utf8').then(JSON.parse).catch(()=>null);
-let currentVersion=builtIn,runtimeRoot=root,updating=false,game,stopPending=false;
+const automaticUpdates=config.automaticUpdates!==false&&process.platform!=='win32';
+const overrideInterval=Number(process.env.LOM_UPDATE_CHECK_MS);
+const checkInterval=Number.isSafeInteger(overrideInterval)&&overrideInterval>=1000?overrideInterval:60_000;
+let currentVersion=builtIn,runtimeRoot=root,updating=false,checking=false,game,stopPending=false;
+let timer,updateStatus='',failedRelease=null;
 if (Number.isSafeInteger(selected?.version)&&selected.version>builtIn) {
   const next=join(dataDir,'releases','v'+selected.version);
   if (await readInstalledVersion(next).catch(()=>0)===selected.version) {
@@ -94,11 +98,13 @@ async function roomState() {
   }));
 }
 const gameEnvironment={...process.env,DATABASE_URL:'',MYRIA_DATA_DIR:dataDir,MYRIA_BIND:bind,MYRIA_ORIGIN:origin.origin,
-  MYRIA_EXPECTED_HOST:origin.host,MYRIA_DEVELOPERS:'',MYRIA_CREATORS:'',MYRIA_DEVELOPER_PASSWORD:''};
-const boot=directory=>startRuntime(directory,gamePort,gameEnvironment,()=>{
+  MYRIA_EXPECTED_HOST:origin.host,MYRIA_RELAY_HOST_FILE:config.websiteRelay?join(dataDir,'website-relay-host'):'',MYRIA_WEBSITE_LOGIN_FILE:config.websiteRelay?join(dataDir,'website-login-key'):'',MYRIA_DEVELOPERS:'',MYRIA_CREATORS:'',MYRIA_DEVELOPER_PASSWORD:''};
+const boot=(directory,gate)=>startRuntime(directory,gamePort,{...gameEnvironment,MYRIA_UPDATE_GATE:gate??''},()=>{
   if (!updating) finish();
 });
 function finish() {
+  stopPending=true;
+  clearTimeout(timer);
   connectedTunnel?.tunnel.kill('SIGTERM');
   dashboard.close();
 }
@@ -109,41 +115,98 @@ async function stop() {
   await ended;
 }
 
+const compatible=release=>release.protocol===onlineProtocol&&
+  Array.isArray(release.resumeFrom)&&release.resumeFrom.includes(currentVersion);
+
+async function applyUpdate(release) {
+  updating=true;
+  updateStatus='Verifying Beta v'+release.version+'…';
+  let gateFolder,restarting=false,pointerChanged=false;
+  const pointer=selection+'.new';
+  const previousPointer=await readFile(selection).catch(error=>{
+    if (error.code==='ENOENT') return null;
+    throw error;
+  }).catch(error=>error);
+  try {
+    if (previousPointer instanceof Error) throw previousPointer;
+    if (config.websiteRelay&&!await websiteReady(release.version)) {
+      updateStatus='Waiting for Beta v'+release.version+' on tanisperez.com.';
+      return false;
+    }
+    const staged=await stageRelease(dataDir,release);
+    if (stopPending||config.websiteRelay&&!await websiteReady(release.version)) return false;
+    gateFolder=await mkdtemp(join(dataDir,'.update-'));
+    const gate=join(gateFolder,'ready');
+    updateStatus='Restarting the game process…';
+    restarting=true;
+    await stop();
+    game=boot(staged,gate);
+    await waitForRuntime(game,bind,gamePort,origin.host);
+    await writeFile(pointer,JSON.stringify({version:release.version}),{mode:0o600});
+    await rename(pointer,selection);
+    pointerChanged=true;
+    await writeFile(gate,'ready',{mode:0o600});
+    // The running process needs this gate for its lifetime.
+    game.once('exit',()=>{ void rm(gateFolder,{recursive:true,force:true}).catch(()=>{}); });
+    runtimeRoot=staged;
+    currentVersion=release.version;
+    updateStatus='Installed Beta v'+currentVersion+'.';
+    failedRelease=null;
+    return true;
+  } catch (error) {
+    if (restarting) {
+      await stop();
+      if (pointerChanged) {
+        if (previousPointer) {
+          await writeFile(pointer,previousPointer,{mode:0o600});
+          await rename(pointer,selection);
+        } else await rm(selection,{force:true});
+      }
+      game=boot(runtimeRoot);
+      await waitForRuntime(game,bind,gamePort,origin.host).catch(problem=>console.error(problem.message));
+    }
+    if (gateFolder) await rm(gateFolder,{recursive:true,force:true});
+    failedRelease={version:release.version,sha256:release.sha256,retryAt:Date.now()+600_000};
+    updateStatus='Update could not be installed. '+error.message;
+    throw error;
+  } finally {
+    updating=false;
+    if (stopPending) void stop().then(finish);
+  }
+}
+
+async function checkAutomatically() {
+  if (!checking&&!updating&&!stopPending) {
+    checking=true;
+    try {
+      const release=await findRelease();
+      const waiting=failedRelease?.version===release.version&&failedRelease.sha256===release.sha256&&
+        failedRelease.retryAt>Date.now();
+      if (release.version>currentVersion&&compatible(release)&&!waiting&&!stopPending) {
+        await applyUpdate(release);
+      } else if (release.version>currentVersion&&!compatible(release)) {
+        updateStatus='Beta v'+release.version+' requires a manual upgrade.';
+      }
+    } catch (error) { console.warn('LOM Server update check: '+error.message); }
+    finally { checking=false; }
+  }
+  if (!stopPending) timer=setTimeout(checkAutomatically,checkInterval);
+}
+
 const dashboard=createServer(async(request,response)=>{
   if (request.headers.host!==dashboardHost) return response.writeHead(403).end();
   if (request.method==='POST'&&request.url==='/apply-update') {
     if (request.headers.origin!==new URL(dashboardURL).origin) return response.writeHead(403).end();
-    if (updating) return json(response,409,{error:'An update is already in progress.'});
-    updating=true;
-    let restarting=false;
+    if (updating||checking) return json(response,409,{error:'An update check is already in progress.'});
+    checking=true;
     try {
       const release=await findRelease();
       if (release.version<=currentVersion) return json(response,200,{version:'Beta v'+currentVersion});
-      if (release.protocol!==onlineProtocol||!Array.isArray(release.resumeFrom)||!release.resumeFrom.includes(currentVersion)) {
-        return json(response,409,{error:'This release is not marked safe for live updates. Use its upgrade instructions.'});
-      }
-      const staged=await stageRelease(dataDir,release);
-      restarting=true;
-      await stop();
-      game=boot(staged);
-      await waitForRuntime(game,bind,gamePort,origin.host);
-      const pointer=selection+'.new';
-      await writeFile(pointer,JSON.stringify({version:release.version}),{mode:0o600});
-      await rename(pointer,selection);
-      runtimeRoot=staged;
-      currentVersion=release.version;
+      if (!compatible(release)) return json(response,409,{error:'This release requires a manual upgrade.'});
+      if (!await applyUpdate(release)) return json(response,409,{error:updateStatus});
       return json(response,200,{version:'Beta v'+currentVersion});
-    } catch (error) {
-      if (restarting) {
-        await stop();
-        game=boot(runtimeRoot);
-        await waitForRuntime(game,bind,gamePort,origin.host).catch(problem=>console.error(problem.message));
-      }
-      return json(response,503,{error:error.message});
-    } finally {
-      updating=false;
-      if (stopPending) void stop().then(finish);
-    }
+    } catch (error) { return json(response,503,{error:error.message}); }
+    finally { checking=false; }
   }
   if (request.method!=='GET') return response.writeHead(405).end();
   if (request.url==='/') return send(response,200,'text/html; charset=utf-8',html);
@@ -156,7 +219,7 @@ const dashboard=createServer(async(request,response)=>{
         .filter(room=>/^[\w-]{12}$/.test(room.id)).map(room=>({
           id:room.id,phase:room.run?.phase??'Lobby',players:room.seats.length
         }));
-      return json(response,200,{version:'Beta v'+currentVersion,protocol:onlineProtocol,gameURL,hostURL,updating,dataDir,rooms,
+      return json(response,200,{version:'Beta v'+currentVersion,protocol:onlineProtocol,gameURL,hostURL,updating,automaticUpdates,updateStatus,dataDir,rooms,
         access:internet?'Internet':publicUrl?'HTTPS address':lan?'Local network':'This device'});
     } catch { return json(response,503,{error:'Could not read saved rooms.'}); }
   }
@@ -164,7 +227,7 @@ const dashboard=createServer(async(request,response)=>{
     try {
       const release=await findRelease();
       return json(response,200,{latest:'Beta v'+release.version,available:release.version>currentVersion,
-        live:release.protocol===onlineProtocol&&release.resumeFrom?.includes(currentVersion)===true,url:release.url});
+        live:compatible(release),url:release.url});
     } catch { return json(response,503,{error:'Update check unavailable. Try again later.'}); }
   }
   response.writeHead(404).end();
@@ -174,9 +237,11 @@ dashboard.listen(dashboardPort,'127.0.0.1');
 try { await once(dashboard,'listening'); }
 catch (error) { connectedTunnel?.tunnel.kill('SIGTERM'); throw error; }
 game=boot(runtimeRoot);
+if (automaticUpdates) timer=setTimeout(checkAutomatically,checkInterval);
 const shutdown=()=>{
-  if (updating) stopPending=true;
-  else void stop().then(finish);
+  stopPending=true;
+  clearTimeout(timer);
+  if (!updating) void stop().then(finish);
 };
 process.once('SIGINT',shutdown);
 process.once('SIGTERM',shutdown);

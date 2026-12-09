@@ -69,3 +69,17 @@ versioned ZIP, then generate and publish release.json last using
 tools/server-release-manifest.mjs <archive> --resume-from <version>.
 Omit --resume-from if compatibility is unknown or a migration needs
 a completed adventure. Do not reuse a versioned ZIP filename.
+
+Automatic updates are on by default on macOS and Linux. The launcher
+checks the website once a minute. It keeps serving the old game while
+downloading the ZIP, then drains the old process and briefly reconnects
+players after replacement. An update for a website relay waits for the
+matching website build. Set "automaticUpdates": false in lom-server.json
+to check and install manually. Windows keeps the manual ZIP workflow.
+
+For website-relay login, deployments may add a shared private
+website-login-key in the local data directory and the relay's private
+configuration. Website credentials are verified by tanisperez.com.
+LOM Server consumes a signed short-lived identity ticket and stores no
+website password. The localhost.run watcher keeps the relay target in
+sync with authenticated tunnel registrations without restarting rooms.

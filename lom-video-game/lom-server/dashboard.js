@@ -9,6 +9,8 @@ async function refresh() {
     address.value=info.gameURL;
     get('host').href=info.hostURL;
     get('version').textContent=info.version;
+    get('automatic-updates').textContent=info.automaticUpdates?'On':'Off';
+    get('automatic-status').textContent=info.updateStatus;
     get('protocol').textContent=info.protocol;
     get('data-dir').textContent=info.dataDir;
     const rows=info.rooms.map(room=>{

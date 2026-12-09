@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { readFile } from 'node:fs/promises';
@@ -11,7 +12,12 @@ import { onlineProtocol } from './public/online-protocol.js';
 const directory = fileURLToPath(new URL('public/', import.meta.url));
 const host = process.env.MYRIA_BIND ?? (process.env.PORT?'0.0.0.0':'127.0.0.1');
 const origin=process.env.MYRIA_ORIGIN;
-const options={
+const websiteLoginKey=process.env.MYRIA_WEBSITE_LOGIN_FILE?await readFile(process.env.MYRIA_WEBSITE_LOGIN_FILE,'utf8')
+  .then(value=>/^[a-f0-9]{64}$/.test(value.trim())?value.trim():null,error=>{
+    if (error.code==='ENOENT') return null;
+    throw error;
+  }):null;
+const options={websiteLoginKey,
   directory:process.env.MYRIA_DATA_DIR,origin,
   developers:process.env.MYRIA_DEVELOPERS,developerPassword:process.env.MYRIA_DEVELOPER_PASSWORD,
   creators:process.env.MYRIA_CREATORS
@@ -33,7 +39,11 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const server = createServer(async (request, response) => {
   try {
     if (process.env.MYRIA_EXPECTED_HOST && request.headers.host!==process.env.MYRIA_EXPECTED_HOST) {
-      return response.writeHead(421).end('Open the game address shown in LOM Server.');
+      const relayHost=process.env.MYRIA_RELAY_HOST_FILE&&await readFile(process.env.MYRIA_RELAY_HOST_FILE,'utf8')
+        .then(value=>value.trim(),()=>null);
+      if (!relayHost||request.headers.host!==relayHost) {
+        return response.writeHead(421).end('Open the game address shown in LOM Server.');
+      }
     }
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname==='/lom' || url.pathname==='/lom/game') {
@@ -56,6 +66,10 @@ const server = createServer(async (request, response) => {
       }
     }
     if (pathname.startsWith('/api/online/')&&online) {
+      if (process.env.MYRIA_UPDATE_GATE&&!existsSync(process.env.MYRIA_UPDATE_GATE)) {
+        return response.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':'1'})
+          .end(JSON.stringify({error:'LOM Server is finishing an update. Reconnecting…'}));
+      }
       if (origin&&request.headers.origin===origin) {
         response.setHeader('Access-Control-Allow-Origin',origin);
         response.setHeader('Access-Control-Allow-Credentials','true');

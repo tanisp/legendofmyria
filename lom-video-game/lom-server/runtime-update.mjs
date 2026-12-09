@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { get } from 'node:http';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -23,11 +23,22 @@ export async function findRelease() {
   return {...release,url:releases+'LOM-Server-v'+release.version+'.zip'};
 }
 
+export async function websiteReady(version) {
+  const response=await fetch('https://tanisperez.com/lom/game/',{
+    redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)
+  });
+  if (!response.ok) return false;
+  const page=await response.text();
+  return page.includes('./app-v'+version+'.js')||page.includes('./app.js?v=v'+version+'"');
+}
+
 export async function stageRelease(dataDir,release) {
   if (process.platform==='win32') throw Error('Live installation is currently available on macOS and Linux.');
   const parent=join(dataDir,'releases');
   const target=join(parent,'v'+release.version);
   await mkdir(parent,{recursive:true,mode:0o700});
+  const registered=await readFile(join(target,'.release-sha256'),'utf8').catch(()=>null);
+  if (registered===release.sha256&&await readInstalledVersion(target)===release.version) return target;
   const scratch=await mkdtemp(join(parent,'.download-'));
   try {
     const zip=join(scratch,'release.zip');
@@ -51,6 +62,9 @@ export async function stageRelease(dataDir,release) {
     const game=join(scratch,'LOM Server');
     await execute(process.execPath,['--check',join(game,'server.mjs')]);
     if (await readInstalledVersion(game)!==release.version) throw Error('Update archive version mismatch.');
+    const server=await readFile(join(game,'server.mjs'),'utf8');
+    if (!server.includes('MYRIA_UPDATE_GATE')) throw Error('This release does not support gated startup.');
+    await writeFile(join(game,'.release-sha256'),release.sha256,{mode:0o600});
     await rename(game,target);
     return target;
   } finally { await rm(scratch,{recursive:true,force:true}); }

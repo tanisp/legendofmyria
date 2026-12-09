@@ -1,5 +1,8 @@
 #!/usr/bin/python3
 """Relay the canonical game page to the configured LOM Server."""
+import base64
+import hashlib
+import hmac
 import http.client
 import json
 import os
@@ -8,6 +11,8 @@ import re
 from http import HTTPStatus
 from http.cookies import SimpleCookie, CookieError
 import sys
+import time
+from uuid import uuid4
 
 PREFIX = '/lom/game/lom-host/api/online'
 ORIGIN = 'https://tanisperez.com'
@@ -15,6 +20,7 @@ ROOM_PATH = re.compile(r'/rooms/[A-Za-z0-9_-]{12}(?:/(?:join|hero|unready|start|
 COOKIE_NAMES = {'myria_session': 'lom_host_session', 'myria_guest': 'lom_host_guest'}
 TOKEN = re.compile(r'[A-Za-z0-9_-]{30,80}')
 UPSTREAM_CONFIG = Path.home() / '.myria-online' / 'lom-host-relay'
+LOGIN_KEY = Path.home() / '.myria-online' / 'lom-website-login-key'
 
 
 def emit(status, body=b'', cookies=(), build=''):
@@ -41,6 +47,35 @@ def safe_cookies(header):
     return parsed
 
 
+def website_sign_in(body):
+    try:
+        request = json.loads(body)
+    except (ValueError, UnicodeError):
+        return None
+    if not isinstance(request, dict) or request.get('mode') != 'login' or not LOGIN_KEY.is_file():
+        return None
+    link = http.client.HTTPSConnection('tanisperez.com', timeout=5)
+    try:
+        link.request('POST', '/lom/game/api/online/session', body,
+                     {'Origin': ORIGIN, 'Content-Type': 'application/json', 'Accept': 'application/json'})
+        response = link.getresponse()
+        if response.status >= 500:
+            raise OSError('Website login temporarily unavailable.')
+        if response.status != 200 or 'application/json' not in response.getheader('content-type', ''):
+            return None
+        user = json.loads(response.read(65536)).get('user')
+        if not isinstance(user, dict) or not isinstance(user.get('name'), str):
+            return None
+        data = {'aud': ORIGIN, 'realm': 'studio' if user.get('studio') else 'player',
+                'name': user['name'], 'displayName': (user.get('displayName') or '')[:150],
+                'expires': int(time.time() * 1000) + 30000, 'nonce': uuid4().hex}
+        ticket = base64.urlsafe_b64encode(json.dumps(data, separators=(',', ':')).encode()).decode().rstrip('=')
+        signature = hmac.new(bytes.fromhex(LOGIN_KEY.read_text().strip()), ticket.encode(), hashlib.sha256).hexdigest()
+        return json.dumps({'ticket': ticket, 'signature': signature}).encode()
+    finally:
+        link.close()
+
+
 def main():
     uri, _, query = os.environ.get('REQUEST_URI', '').partition('?')
     route = uri[len(PREFIX):] if uri.startswith(PREFIX + '/') else ''
@@ -65,7 +100,7 @@ def main():
         raise ValueError('Invalid configured LOM host.')
     headers = {'Accept': 'application/json', 'Cache-Control': 'no-store'}
     if has_body:
-        headers.update({'Content-Type': 'application/json', 'Origin': 'https://' + host})
+        headers.update({'Content-Type': 'application/json', 'Origin': ORIGIN})
     browser_cookies = safe_cookies(os.environ.get('HTTP_COOKIE', ''))
     translated = []
     for upstream, browser in COOKIE_NAMES.items():
@@ -74,6 +109,10 @@ def main():
             translated.append(upstream + '=' + value.value)
     if translated:
         headers['Cookie'] = '; '.join(translated)
+    if has_body and route == '/session':
+        grant = website_sign_in(body)
+        if grant is not None:
+            route, body = '/website-session', grant
     link = http.client.HTTPSConnection(host, timeout=10)
     try:
         link.request(method, '/lom/game/api/online' + route + ('?' + query if query else ''), body, headers)

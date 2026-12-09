@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, supply, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
@@ -270,7 +270,7 @@ export const guestCookieName=guestCookie;
 export const requestCookie=(request,name)=>request.headers.cookie?.split(/;\s*/)
   .find(field=>field.startsWith(name+'='))?.slice(name.length+1);
 
-export function createOnlineService({directory,origin,developers='',developerPassword,creators='',storage}) {
+export function createOnlineService({directory,origin,developers='',developerPassword,creators='',storage,websiteLoginKey}) {
   const location=directory&&resolve(directory,'rooms.json');
   let data=storage?.data??{users:{},sessions:{},rooms:{}};
   if (!storage) {
@@ -312,7 +312,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const token=requestCookie(request,cookieName);
     const key=token&&digest(token);
     const record=key&&data.sessions[key];
-    return record?.expires>Date.now()&&Object.hasOwn(data.users,record.user)&&data.users[record.user].active!==false ? {user:record.user,key} : null;
+    if (!(record?.expires>Date.now()&&Object.hasOwn(data.users,record.user)&&data.users[record.user].active!==false)) return null;
+    const account=data.users[record.user];
+    return {user:record.user,key,...(account.websiteName?{name:account.websiteName,linked:true}:{})};
   }
   function session(request) {
     const studio=request.studio?.identity;
@@ -539,7 +541,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     return {
       protocol:onlineProtocol,
       user:login.guest?null:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',
-        developer,creator,studio:Boolean(login.studio),...(login.linked?{linkedStudio:true}:{})},
+        developer,creator,studio:Boolean(login.studio),...(login.linked?login.studio?{linkedStudio:true}:{linkedWebsite:true}:{})},
       hostLobby:hosted ? {
         id:hosted.id,open:!isClosed(hosted)&&!terminal.has(hosted.run?.phase),
         running:Boolean(hosted.run&&!isClosed(hosted)&&!runOutcome(hosted.run))
@@ -942,6 +944,29 @@ export function createOnlineService({directory,origin,developers='',developerPas
           return send(200,{synced:true});
         }
         const payload=request.onlinePayload??await readOnlineBody(request);
+        if (path==='/website-session') {
+          check(!storage&&websiteLoginKey?.length===64,404,'Website sign-in is unavailable.');
+          const {ticket,signature}=payload;
+          check(typeof ticket==='string'&&/^[A-Za-z0-9_-]{1,1000}$/.test(ticket)&&
+            typeof signature==='string'&&/^[a-f0-9]{64}$/.test(signature),401,'Invalid website sign-in.');
+          const expected=createHmac('sha256',Buffer.from(websiteLoginKey,'hex')).update(ticket).digest();
+          check(timingSafeEqual(expected,Buffer.from(signature,'hex')),401,'Invalid website sign-in.');
+          const {aud,realm,name,displayName,expires,nonce}=JSON.parse(Buffer.from(ticket,'base64url').toString());
+          const now=Date.now();
+          check(aud===origin&&['studio','player'].includes(realm)&&typeof name==='string'&&name.length>0&&name.length<=150&&
+            typeof displayName==='string'&&displayName.length<=150&&Number.isSafeInteger(expires)&&expires>now&&expires<=now+45000&&
+            typeof nonce==='string'&&/^[a-f0-9]{32}$/.test(nonce),401,'Website sign-in expired.');
+          const seen=data.websiteClaims??={};
+          for (const [id,until] of Object.entries(seen)) if (until<=now) delete seen[id];
+          check(!Object.hasOwn(seen,nonce),401,'Website sign-in already used.');
+          seen[nonce]=expires;
+          const user='website:'+digest(realm+':'+name).slice(0,32);
+          data.users[user]={websiteName:name,displayName:displayName||name};
+          if (login?.key) delete data.sessions[login.key];
+          setSession(response,user);
+          commit();
+          return send(200,answer({user,name,linked:true}));
+        }
         if (path==='/session') {
           const studio=request.studio;
           if (studio?.status) fail(studio.status,studio.error);
@@ -981,6 +1006,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           const studio=request.studio;
           if (studio?.status) fail(studio.status,studio.error);
           if (path==='/account') {
+            if (login.linked&&!login.studio) fail(403,'Manage this account on the website.');
             if (login.studio) {
               check(studio?.updated,503,'Studio account settings are unavailable.');
               if (studio.cookie) response.setHeader('Set-Cookie',studio.cookie);

@@ -4318,7 +4318,7 @@ function dialog(openPatchUpdates) {
   } else if (panel === 'account') {
     title = online.user?'Account Settings':accountMode==='register'?'Create Account':'Legend of Myria Account';
     panelClass = 'account-dialog';
-    body = online.user?`${accountSettingsMarkup(online.user)}
+    body = online.user?`${online.user.linkedWebsite?'<p class="sub">Manage your account from the game website.</p>':accountSettingsMarkup(online.user)}
       <div class="account-signout">${button('Log Out','online-logout',{css:'quiet'})}</div>`:
       online.connection==='ready'?`${signInForm(true,accountMode)}
         ${accountMode==='login'?button('Create Account','online-register',{css:'quiet'}):button('Sign In','online-account',{css:'quiet'})}`:
