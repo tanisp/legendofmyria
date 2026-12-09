@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v591';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v601';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v597';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v601';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -9464,14 +9464,28 @@ window.addEventListener('pagehide',()=>{
 window.addEventListener('pageshow',event=>{ if(event.persisted)syncRunClock(); });
 let roomPollTimer;
 let roomPollInFlight=false,roomPollFailures=0;
-let updatesStream=null,updatesRoom=null,pushedRevision=-1,refreshAfterSubscribe=false;
+let updatesStream=null,updatesRoom=null,pushedRevision=-1,pushedRoom=null;
 
 function closeRoomUpdates() {
   updatesStream?.close();
   updatesStream=null;
   updatesRoom=null;
   pushedRevision=-1;
-  refreshAfterSubscribe=false;
+  pushedRoom=null;
+}
+
+function applyPushedRoom() {
+  if (!pushedRoom||online.busy) return;
+  const {room}=pushedRoom;
+  if (room.id!==online.room?.id||room.revision<=online.room.revision) {
+    pushedRoom=null;
+    return;
+  }
+  if (activeDrag&&!room.run?.combat?.prompt&&room.run?.phase===state?.phase) return;
+  const snapshot=pushedRoom;
+  pushedRoom=null;
+  roomPollFailures=0;
+  receiveRoom(snapshot);
 }
 
 function subscribeRoomUpdates(room) {
@@ -9479,11 +9493,18 @@ function subscribeRoomUpdates(room) {
   closeRoomUpdates();
   updatesRoom=room.id;
   const stream=updatesStream=onlineRoomUpdates(room.id);
-  stream.onopen=()=>{
+  stream.addEventListener('snapshot',event=>{
     if (updatesStream!==stream) return;
-    refreshAfterSubscribe=true;
-    scheduleRoomPoll(true);
-  };
+    try {
+      const snapshot=JSON.parse(event.data);
+      if (snapshot.room?.id!==room.id||snapshot.room.revision<=online.room?.revision||
+          pushedRoom?.room.revision>=snapshot.room.revision) return;
+      pushedRoom=snapshot;
+      applyPushedRoom();
+    } catch {
+      scheduleRoomPoll(true);
+    }
+  });
   stream.addEventListener('revision',event=>{
     if (updatesStream!==stream||!/^\d+$/.test(event.data)) return;
     pushedRevision=Math.max(pushedRevision,Number(event.data));
@@ -9681,8 +9702,9 @@ function showClosedLobby(message,{mainMenu=false}={}) {
 function scheduleRoomPoll(immediate=false) {
   clearTimeout(roomPollTimer);
   if (!online.room||roomPollInFlight) return;
+  applyPushedRoom();
   const interval=Math.min(10000,(hoverAvailable()?750:2000)*2**Math.min(roomPollFailures,4));
-  const needsUpdate=refreshAfterSubscribe||pushedRevision>online.room.revision;
+  const needsUpdate=pushedRevision>online.room.revision;
   const stackWait=online.room.stackWaitMs;
   const waitForStack=Number.isFinite(stackWait)&&!roomPollFailures&&document.visibilityState==='visible'&&!activeDrag;
   const pollDelay=waitForStack?Math.min(interval,Math.max(75,stackWait)):interval;
@@ -9692,7 +9714,6 @@ function scheduleRoomPoll(immediate=false) {
     roomPollInFlight=true;
     try {
       if (!online.busy) {
-        refreshAfterSubscribe=false;
         const hover=hoverAvailable()?'&presence=1&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
         const connections='&connections='+encodeURIComponent(JSON.stringify(online.room.connections??[]));
         const advanced=document.visibilityState==='visible'&&online.room.stackWaiting&&!activeDrag?

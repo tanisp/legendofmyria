@@ -54,7 +54,7 @@ function onlineURL(path) {
 }
 
 export function onlineRoomUpdates(room) {
-  return new EventSource(onlineURL(`rooms/${room}/updates`),{withCredentials:true});
+  return new EventSource(onlineURL(`rooms/${room}/updates?snapshot=1`),{withCredentials:true});
 }
 
 async function requestOnline(path, data) {

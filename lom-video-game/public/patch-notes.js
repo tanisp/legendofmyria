@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v601', tags:['multiplayer'], notes:[
+    'Live multiplayer pushes confirmed room state straight to teammates, without waiting for a second request.'
+  ]},
   {version:'Beta v600', tags:['multiplayer','ux'], notes:[
     'Online choices, hands, and available Energy update as soon as a move is confirmed, while combat animations continue.',
     'The server pushes teammate updates as soon as a room changes. Polling still works during reconnects.'

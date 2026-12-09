@@ -464,11 +464,22 @@ async function readContext(db,request,url,path,payload,write,journalWrites) {
 }
 
 export function createPostgresOnline({pool,origin,developers,creators,studioExchange,clientAddress=request=>request.socket.remoteAddress,log=()=>{},journalWrites=process.env.MYRIA_ROOM_JOURNAL!=='0'}) {
-  const updates=roomUpdates(pool,(request,room)=>updatesViewer(pool,request,room),origin);
+  const updates=roomUpdates(pool,(request,room)=>updatesViewer(pool,request,room),origin,readSnapshot);
+  async function readSnapshot(request,room) {
+    const db=await pool.connect();
+    try {
+      const path=`/rooms/${room}`;
+      const url=new URL(path,origin??'http://localhost');
+      const response=bufferedResponse();
+      const context=await readContext(db,request,url,path,{},false,journalWrites);
+      await createOnlineService({storage:context.storage,origin,developers,creators})(request,response,url,path);
+      return response.status===200&&JSON.parse(response.body);
+    } finally { db.release(); }
+  }
   return async function online(request,response,url,path) {
     const stream=/^\/rooms\/([\w-]{12})\/updates$/.exec(path);
     if (request.method==='GET'&&stream) {
-      try { return await updates(request,response,stream[1]); }
+      try { return await updates(request,response,stream[1],url.searchParams.get('snapshot')==='1'); }
       catch { if (!response.headersSent) response.writeHead(503); return response.end(); }
     }
     const since=performance.now();

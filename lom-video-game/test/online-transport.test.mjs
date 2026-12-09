@@ -201,6 +201,65 @@ test('PostgreSQL pushes committed room revisions to members and polling covers r
   }));
 });
 
+test('PostgreSQL push delivers confirmed seat-projected room state and resyncs on reconnect', {skip:!dbUrl},async()=>{
+  await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin}),async client=>{
+    const host=client(),guest=client(),outsider=client();
+    await host('/session',{mode:'register',username:'direct-updates-host',password});
+    const {room:created}=await host('/rooms',{},201);
+    const path='/rooms/'+created.id;
+    const streamPath=path+'/updates?snapshot=1';
+    const signal=AbortSignal.timeout(5000);
+    assert.equal((await outsider.updates(streamPath,signal)).status,403);
+    let {room}=await guest(path+'/join',{});
+    ({room}=await host(path+'/hero',{revision:room.revision,id:'reaver',mentor:'adept'}));
+    ({room}=await guest(path+'/hero',{revision:room.revision,id:'shifter',mentor:'crow'}));
+    ({room}=await host(path+'/start',{revision:room.revision,seed:617}));
+    async function open() {
+      const response=await guest.updates(streamPath,signal);
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get('content-type'),'text/event-stream');
+      const reader=response.body.getReader();
+      const decoder=new TextDecoder();
+      let pending='';
+      return {close:()=>reader.cancel(),next:async()=>{
+        for (;;) {
+          const end=pending.indexOf('\n\n');
+          if (end>=0) {
+            const event=pending.slice(0,end);
+            pending=pending.slice(end+2);
+            if (event.startsWith('event: snapshot\n')) return JSON.parse(event.slice('event: snapshot\ndata: '.length)).room;
+          } else {
+            const {done,value}=await reader.read();
+            assert.equal(done,false,'Stream closed before the latest room arrived');
+            pending+=decoder.decode(value,{stream:true});
+          }
+        }
+      }};
+    }
+    let stream=await open();
+    try {
+      const initial=await stream.next();
+      assert.equal(initial.seat,1);
+      assert.equal(initial.run.startedAt,room.run.startedAt);
+      assert.deepEqual(initial.run.party[0].deck,[]);
+      assert.ok(initial.run.party[1].deck.length);
+      const {room:selected}=await host(path+'/action',pick(room,{type:'pick',row:0,col:0}));
+      const next=await stream.next();
+      assert.equal(next.revision,selected.revision);
+      assert.deepEqual(next.run.reward.picks,selected.run.reward.picks);
+      room=selected;
+    } finally { await stream.close(); }
+    const {room:updated}=await host(path+'/action',pick(room,{type:'pick',row:1,col:0}));
+    stream=await open();
+    try {
+      const reconnected=await stream.next();
+      assert.equal(reconnected.revision,updated.revision);
+      assert.equal(reconnected.run.startedAt,room.run.startedAt);
+      assert.deepEqual(reconnected.run.reward.picks,updated.run.reward.picks);
+    } finally { await stream.close(); }
+  }));
+});
+
 test('PostgreSQL cursor updates and polling do not wait on the gameplay lock', {skip:!dbUrl},async()=>{
   await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin}),async client=>{
     const host=client(),guest=client();

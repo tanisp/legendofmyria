@@ -1,13 +1,51 @@
 const channel='myria_room_revision';
 
-export function roomUpdates(pool, authorize,origin) {
+export function roomUpdates(pool, authorize,origin,readSnapshot) {
   const subscriptions=new Map();
   const connections=new Map();
   let listener, starting;
 
+  async function send(response,event,data) {
+    if (response.destroyed||response.writableEnded) return;
+    if (response.write(`event: ${event}\ndata: ${data}\n\n`)) return;
+    await new Promise(resolve=>{
+      const done=()=>{
+        response.off('drain',done);
+        response.off('close',done);
+        resolve();
+      };
+      response.once('drain',done);
+      response.once('close',done);
+    });
+  }
+
+  async function pushSnapshot(client) {
+    if (client.sending) return;
+    client.sending=true;
+    try {
+      while (client.wanted>client.sent&&!client.response.writableEnded&&!client.response.destroyed) {
+        const wanted=client.wanted;
+        const snapshot=await readSnapshot(client.request,client.room);
+        if (!snapshot?.room) break;
+        if (snapshot.room.revision<wanted) break;
+        client.sent=snapshot.room.revision;
+        await send(client.response,'snapshot',JSON.stringify(snapshot));
+      }
+    } catch { /* The next connection or ordinary poll recovers the current revision. */ }
+    finally {
+      client.sending=false;
+      if (client.wanted>client.sent) client.response.end();
+    }
+  }
+
   function publish(room,revision) {
-    for (const response of subscriptions.get(room)??[]) {
-      if (!response.write(`event: revision\ndata: ${revision}\n\n`)) response.end();
+    for (const client of subscriptions.get(room)??[]) {
+      if (!client.direct) {
+        if (!client.response.writableNeedDrain) void send(client.response,'revision',revision);
+      } else {
+        client.wanted=Math.max(client.wanted,Number(revision));
+        void pushSnapshot(client);
+      }
     }
   }
 
@@ -21,7 +59,7 @@ export function roomUpdates(pool, authorize,origin) {
         released=true;
         listener=null;
         db.release(error);
-        for (const responses of subscriptions.values()) for (const response of responses) response.end();
+        for (const clients of subscriptions.values()) for (const client of clients) client.response.end();
       };
       db.on('error',failed);
       try {
@@ -49,7 +87,7 @@ export function roomUpdates(pool, authorize,origin) {
     db.release(true);
   }
 
-  return async (request,response,room)=>{
+  return async (request,response,room,direct)=>{
     if (request.headers.origin&&request.headers.origin!==origin) return response.writeHead(403).end();
     const viewer=await authorize(request,room);
     if (!viewer) return response.writeHead(403).end();
@@ -57,19 +95,21 @@ export function roomUpdates(pool, authorize,origin) {
     await listen();
     if (response.destroyed||!listener) { closeIdleListener(); return response.end(); }
     if ((connections.get(viewer.user)??0)>=4) return response.writeHead(429).end();
+    const client={request:{headers:request.headers,method:'GET'},room,direct,response,wanted:0,sent:-1,sending:false};
     if (!subscriptions.has(room)) subscriptions.set(room,new Set());
-    subscriptions.get(room).add(response);
+    subscriptions.get(room).add(client);
     connections.set(viewer.user,(connections.get(viewer.user)??0)+1);
     response.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
-    // The client fetches the current snapshot on every open to cover the subscribe/read race.
+    // The first snapshot covers changes committed while a client was disconnected.
     response.write('retry: 1500\n\n: connected\n\n');
-    const ping=setInterval(()=>{if (!response.write(': keepalive\n\n')) response.end();},15000);
+    if (direct) void pushSnapshot(client);
+    const ping=setInterval(()=>{if (!response.writableNeedDrain) response.write(': keepalive\n\n');},15000);
     const expiry=setTimeout(()=>response.end(),55000);
     response.once('close',()=>{
       clearInterval(ping);
       clearTimeout(expiry);
       const roomResponses=subscriptions.get(room);
-      roomResponses.delete(response);
+      roomResponses.delete(client);
       if (!roomResponses.size) subscriptions.delete(room);
       const remaining=connections.get(viewer.user)-1;
       if (remaining) connections.set(viewer.user,remaining);
