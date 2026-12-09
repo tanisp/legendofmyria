@@ -88,8 +88,8 @@ export async function restoreBackup(pool,payload) {
 
 export function createBackupEndpoint({pool,signer,recipient,roles,log,now=Date.now}) {
   const readKey=key=>createPublicKey({key:Buffer.from(key,'base64'),type:'spki',format:'der'});
-  const signingKeys=signer.split(',').map(readKey),recipientKey=readKey(recipient);
-  if (signingKeys.some(key=>key.asymmetricKeyType!=='ed25519')||recipientKey.asymmetricKeyType!=='rsa'||
+  const signingKey=readKey(signer),recipientKey=readKey(recipient);
+  if (signingKey.asymmetricKeyType!=='ed25519'||recipientKey.asymmetricKeyType!=='rsa'||
       recipientKey.asymmetricKeyDetails.modulusLength<3072) throw Error('Invalid backup public keys.');
   let inProgress=false;
   return async (request,response,url)=>{
@@ -97,7 +97,7 @@ export function createBackupEndpoint({pool,signer,recipient,roles,log,now=Date.n
     const signature=request.headers['x-myria-backup-signature'];
     const authorized=request.method==='GET'&&!url.search&&/^\d{10}$/.test(timestamp??'')&&
       Math.abs(now()-Number(timestamp)*1000)<90_000&&/^[A-Za-z0-9+/]{86}==$/.test(signature??'')&&
-      signingKeys.some(key=>verify(null,Buffer.from('GET '+backupPath+'\n'+timestamp),key,Buffer.from(signature,'base64')));
+      verify(null,Buffer.from('GET '+backupPath+'\n'+timestamp),signingKey,Buffer.from(signature,'base64'));
     const headers={'Cache-Control':'private, no-store','Content-Type':'application/json','X-Content-Type-Options':'nosniff'};
     if (!authorized) return response.writeHead(404,headers).end();
     if (inProgress) return response.writeHead(503,{...headers,'Retry-After':'10'}).end();
