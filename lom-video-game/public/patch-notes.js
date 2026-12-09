@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v589', tags:['multiplayer','ux'], notes:[
+    'Hosts can close an open lobby from Start Adventure → Online without entering Hero Select.'
+  ]},
   {version:'Beta v588', tags:['visual'], notes:[
     'Hero Select aligns the portrait and difficulty rules at the top of the profile panel.'
   ]},

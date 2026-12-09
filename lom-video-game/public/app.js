@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v585';
+import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v589';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v588';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v589';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1048,7 +1048,8 @@ function menuStartOptions() {
     <div class="menu-hero-count" role="group" aria-labelledby="menu-hero-count">${Array.from({length:6},(_,i)=>
       button(String(i+1),'menu-player-count',{value:i+1,pressed:(replaceAdventurePending||sandboxChoicePending)&&i+1===playerCount,label:i===0?'1 hero':`${i+1} heroes`})).join('')}</div>
     ${offlineStartPrompt()}`:
-    adventureMode==='online'?(online.user?button('Open Lobby','online-host',{css:'primary'}):online.connection==='ready'?
+    adventureMode==='online'?(online.user?`${button(online.hostLobby?.running?'Resume My Run':'Open Lobby','online-host',{css:'primary'})}
+      ${canCloseHostedLobby(online.hostLobby)?button('Close Lobby','online-confirm-close',{css:'quiet'}):''}`:online.connection==='ready'?
       `<p class="sub">Sign in to host an online adventure.</p>${signInForm()}`:
       onlineConnection({...online,hosting:true,button,escape})):''}`;
 }
@@ -8274,7 +8275,7 @@ root.addEventListener('click', event => {
       replaceAdventurePending=false;
       sandboxChoicePending=false;
       adventureMode=val;
-      if (val==='online'&&online.user) return onlineClick('online-host');
+      if (val==='online'&&online.user&&!canCloseHostedLobby(online.hostLobby)) return onlineClick('online-host');
       return render();
     }
     if (act==='glossary') {
@@ -9805,10 +9806,39 @@ async function showOnlineConnection() {
   render({focusHeading:true});
   if (panel||online.connection!=='ready') return;
   if (online.invite&&!online.hosting) return onlineOperation(()=>enterInvite(online.invite));
-  if (online.hosting&&online.user) return onlineOperation(openOnlineLobby);
+  if (online.hosting&&online.user&&!canCloseHostedLobby(online.hostLobby)) return onlineOperation(openOnlineLobby);
   if (!online.hosting&&!online.resuming) void refreshListedLobbies();
   const rooms=activeOnlineRooms();
   if (online.resuming&&rooms.length===1) return onlineClick('online-open',rooms[0].id);
+}
+
+function closeHostedLobby() {
+  if (online.room) return changeRoom('close');
+  const hosted=online.hostLobby;
+  if (!canCloseHostedLobby(hosted)) return;
+  return onlineOperation(async()=>{
+    const path='rooms/'+hosted.id;
+    const close=async()=>{
+      const {room}=await onlineRequest(path);
+      if (room.run||room.seat!==0) throw Error('This lobby is no longer open.');
+      return onlineRequest(path+'/close',{revision:room.revision});
+    };
+    let latest;
+    try { latest=await close(); }
+    catch (problem) {
+      if (problem.status===409) {
+        try { latest=await close(); }
+        catch (retryProblem) {
+          if (retryProblem.status!==410) throw retryProblem;
+        }
+      } else if (problem.status!==410) throw problem;
+    }
+    receiveRoom(latest??await onlineRequest('session'));
+    panel=null;
+    render();
+    document.querySelector('#announcement').textContent='Lobby closed.';
+    root.querySelector('[data-act="online-host"],[data-online-form="rooms"] button')?.focus({preventScroll:true});
+  },{preserve:true});
 }
 
 function onlineClick(action,id) {
@@ -9877,7 +9907,7 @@ function onlineClick(action,id) {
   if (action==='online-start') return changeRoom('start',{seed:parseSeed(adventureSeed)});
   if (action==='online-leave') return changeRoom('leave');
   if (action==='online-confirm-close') { panel='lobby-close'; return render(); }
-  if (action==='online-close') return changeRoom('close');
+  if (action==='online-close') return closeHostedLobby();
   if (action==='online-invite') return onlineOperation(async()=>{
     const url=new URL(location.href);
     url.searchParams.set('room',online.room.id);
@@ -9906,12 +9936,13 @@ root.addEventListener('submit',event=>{
       }
       else if (screen==='menu'&&menuSection==='start'&&adventureMode==='online') {
         render();
-        await openOnlineLobby();
+        if (!canCloseHostedLobby(online.hostLobby)) await openOnlineLobby();
       }
       else {
         render();
-        if (online.hosting) await openOnlineLobby();
-        else if (online.invite) await enterInvite(online.invite);
+        if (online.hosting) {
+          if (!canCloseHostedLobby(online.hostLobby)) await openOnlineLobby();
+        } else if (online.invite) await enterInvite(online.invite);
       }
     } else if (kind==='rooms') {
       await openOnlineLobby();
@@ -9934,7 +9965,7 @@ async function initializeOnline(restoreRoom,session) {
     }
   }
   if (screen==='menu'||screen==='online'||['run','setup'].includes(screen)&&!inRoom()) render();
-  if (screen==='online'&&online.hosting&&online.user&&!id) await onlineOperation(openOnlineLobby);
+  if (screen==='online'&&online.hosting&&online.user&&!id&&!canCloseHostedLobby(online.hostLobby)) await onlineOperation(openOnlineLobby);
 }
 
 const restoreRoom=read(viewKey,'sessionStorage')?.room;

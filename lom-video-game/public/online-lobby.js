@@ -141,6 +141,8 @@ export function openLobbiesMarkup({lobbies,lobbyStatus,button,escape}) {
   </section>`;
 }
 
+export const canCloseHostedLobby=lobby=>Boolean(lobby?.open&&!lobby.running);
+
 export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes,lobbies,lobbyStatus,continueRoom}) {
   const title=hosting?'Start Online Adventure':resuming?'Continue Online':'Join Adventure';
   const header=`<h1 tabindex="-1">${title}</h1>`;
@@ -159,7 +161,7 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
   return `<main class="shell online-lobby"><section class="online-panel">${header}
     ${hosting?`<form data-online-form="rooms">
       <button class="btn primary">${hostLobby?.running?'Resume My Run':'Open My Lobby'}</button>
-    </form>`:resuming?'':joinForm(invite)+openLobbiesMarkup({lobbies,lobbyStatus,button,escape})}
+    </form>${canCloseHostedLobby(hostLobby)?button('Close Lobby','online-confirm-close',{css:'quiet'}):''}`:resuming?'':joinForm(invite)+openLobbiesMarkup({lobbies,lobbyStatus,button,escape})}
     ${choices.length?`<h2>Your Rooms</h2><ul class="online-rooms">${choices.map(item=>{
       if (resuming) return `<li>${continueRoom(item)}</li>`;
       const act=item.act?`Act ${['I','II','III','IV'][item.act-1]}`:null;
