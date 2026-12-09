@@ -207,7 +207,7 @@ test('A new Node process restores the room and its action receipt', {skip:!dbUrl
     const origin='http://127.0.0.1:'+port;
     let processHandle,stopped;
     async function start() {
-      processHandle=spawn(process.execPath,[decodeURIComponent(new URL('../server.mjs',import.meta.url).pathname),String(port)],{stdio:'ignore',env:{...process.env,DATABASE_URL:pool.options.connectionString,MYRIA_ORIGIN:origin,
+      processHandle=spawn(process.execPath,[decodeURIComponent(new URL('../server.mjs',import.meta.url).pathname),String(port)],{stdio:'ignore',env:{...process.env,DATABASE_URL:pool.options.connectionString,MYRIA_ORIGIN:undefined,RENDER_EXTERNAL_URL:origin,MYRIA_DEPLOY_ENV:'staging',
         MYRIA_BIND:'127.0.0.1',MYRIA_DIAGNOSTICS:'0'}});
       stopped=once(processHandle,'exit');
       for (let count=0;count<100;count++) {
@@ -221,30 +221,46 @@ test('A new Node process restores the room and its action receipt', {skip:!dbUrl
       processHandle.kill('SIGTERM');
       await stopped;
     }
-    let cookie='';
-    const request=async(path,data)=>{
-      const response=await fetch(origin+'/lom/game/api/online'+path,{
-        method:data?'POST':'GET',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
-        body:data&&JSON.stringify(data)
-      });
-      for (const header of response.headers.getSetCookie()) if (header.startsWith('myria_session=')) cookie=header.split(';')[0];
-      const result=await response.json();
-      assert.ok(response.ok,result.error);
-      return result;
+    const client=()=>{
+      let cookie='';
+      return async (path,data,status=200)=>{
+        const response=await fetch(origin+'/lom/game/api/online'+path,{
+          method:data===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
+          body:data===undefined?undefined:JSON.stringify(data)
+        });
+        for (const header of response.headers.getSetCookie()) if (/^myria_(?:session|guest)=/.test(header)) cookie=header.split(';')[0];
+        const result=await response.json();
+        assert.equal(response.status,status,JSON.stringify(result.error));
+        return result;
+      };
     };
     try {
       await start();
-      await request('/session',{mode:'register',username:'restart-host',password});
-      const {room:opened}=await request('/rooms',{});
+      const host=client(),guest=client();
+      await host('/session',{mode:'register',username:'restart-host',password});
+      const {room:opened}=await host('/rooms',{},201);
       const path='/rooms/'+opened.id;
-      const chosen=await request(path+'/hero',{revision:opened.revision,id:'reaver',mentor:'adept'});
-      const {room}=await request(path+'/start',{revision:chosen.room.revision,seed:617});
+      const directory='/session?lobbies=1';
+      assert.deepEqual((await guest(directory)).lobbies,[]);
+      await guest(path+'/join',{listed:true},409);
+      await host('/rooms',{id:opened.id,listed:true});
+      assert.deepEqual((await guest(directory)).lobbies,[{id:opened.id,host:'restart-host',players:1,capacity:6}]);
+      const joined=await guest(path+'/join',{listed:true});
+      assert.equal(joined.room.players[1].name,'Guest 1');
+      assert.deepEqual((await guest(directory)).lobbies,[]);
+      const chosen=await host(path+'/hero',{revision:joined.room.revision,id:'reaver',mentor:'adept'});
+      const guestChoice=await guest(path+'/hero',{revision:chosen.room.revision,id:'shifter',mentor:'crow'});
+      const {room}=await host(path+'/start',{revision:guestChoice.room.revision,seed:617});
+      assert.deepEqual((await client()(directory)).lobbies,[]);
       const action=pick(room,{type:'pick',row:0,col:0});
-      const applied=await request(path+'/action',action);
+      const applied=await host(path+'/action',action);
+      const guestView=await guest(path);
+      assert.equal(guestView.room.revision,applied.room.revision);
       await stop();
       await start();
-      assert.deepEqual((await request(path)).room.run,applied.room.run);
-      assert.deepEqual((await request(path+'/action',action)).ack,{...applied.ack,duplicate:true});
+      assert.deepEqual((await host(path)).room.run,applied.room.run);
+      assert.deepEqual((await guest(path)).room.run,guestView.room.run);
+      assert.deepEqual((await host(path+'/action',action)).ack,{...applied.ack,duplicate:true});
     } finally {
       if (processHandle&&processHandle.exitCode===null&&processHandle.signalCode===null) await stop();
     }

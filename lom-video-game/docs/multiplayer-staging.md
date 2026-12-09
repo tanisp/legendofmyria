@@ -1,6 +1,14 @@
 # Legend of Myria multiplayer staging
 
-Beta v579 uses protocol 2. The live v578 game stays on DreamHost. The staging backend and database are separate resources.
+Beta v581 staging uses protocol 2. The live v580 game stays on DreamHost. The staging backend and database are separate resources.
+
+## Free Render smoke test
+
+Connect the Git staging branch with Blueprint path `lom-video-game/render.smoke.yaml`. It provisions one free web service and one private free PostgreSQL database. The service runs migrations at startup and serves the staging game and API on the same origin. Missing catalog art uses the public game art URLs. Use synthetic accounts and rooms. Keep auto-deploy off.
+
+Open `/healthz` and confirm PostgreSQL readiness. Open `/lom/game/` in separate browser profiles and verify that a signed-in host can list a room, a logged-out guest can see it in Join Adventure and join it, and an invite-only room stays hidden from the list. Start a run, refresh the guest page, restart the service and confirm both seats can recover the same room and state.
+
+Free web services sleep when idle and free PostgreSQL expires after 30 days. Use the paid staging configuration below for always-on behavior, the DreamHost frontend integration, and launch acceptance measurements after spending is approved. [Render free plans](https://render.com/docs/free)
 
 ## Run local staging
 

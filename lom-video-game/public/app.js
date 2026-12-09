@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, reconnectStudioIdentity, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=host-580';
+import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, reconnectStudioIdentity, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v581';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v580';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v581';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -9663,8 +9663,8 @@ const activeOnlineRooms = () => online.rooms.filter(room=>!['victory','defeat'].
 const openOnlineLobby = async () => receiveRoom(await onlineRequest('rooms',{}),{force:true});
 
 async function refreshListedLobbies() {
-  if (!online.user||online.lobbyStatus==='loading') return;
-  const account=online.user.name;
+  if (online.lobbyStatus==='loading') return;
+  const account=online.user?.name;
   const paint=()=>{
     const region=root.querySelector('[data-open-lobbies]');
     if (!region) return;

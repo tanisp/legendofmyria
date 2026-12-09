@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: legend-of-myria-online-smoke
+    runtime: node
+    rootDir: lom-video-game
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run migrate:online && npm start
+    plan: free
+    region: oregon
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.3
+      - key: MYRIA_DEPLOY_ENV
+        value: staging
+      - key: MYRIA_STAGING_PUBLIC_ART
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: legend-of-myria-online-smoke-db
+          property: connectionString
+databases:
+  - name: legend-of-myria-online-smoke-db
+    databaseName: myria_smoke
+    plan: free
+    region: oregon
+    postgresMajorVersion: "17"
+    ipAllowList: []

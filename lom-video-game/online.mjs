@@ -1079,10 +1079,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         const seat=room.seats.findIndex(player=>player.user===member?.user);
         if (operation==='join') {
           if (seat!==-1) return send(200,answer(member,room));
-          if (payload.listed===true) {
-            check(login,401,'Sign in to join a listed lobby.');
-            check(isListedLobby(room),409,'This lobby is no longer listed or has no open seats.');
-          }
+          if (payload.listed===true) check(isListedLobby(room),409,'This lobby is no longer listed or has no open seats.');
           check(!room.run,409,'This adventure has already started.');
           check(room.seats.length<6,409,'This lobby has six players.');
           member??=createGuestSession(response);
@@ -1271,8 +1268,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
       const member=login??guestSession(request);
       if (path==='/session') {
         if (url.searchParams.has('lobbies')) {
-          check(login,401,'Sign in to see open lobbies.');
-          return send(200,{lobbies:listedLobbies(login.user)});
+          return send(200,{lobbies:listedLobbies(member?.user)});
         }
         return send(200,member?answer(member):{protocol:onlineProtocol,user:null,rooms:[]});
       }

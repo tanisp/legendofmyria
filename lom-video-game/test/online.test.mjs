@@ -52,7 +52,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(reused.hostLobby.id,room.id);
     await outsider(path,undefined,403);
     const directoryPath='/session?lobbies=1';
-    await client()(directoryPath,undefined,401);
+    assert.deepEqual((await client()(directoryPath)).lobbies,[]);
     assert.equal(room.listed,false);
     assert.deepEqual((await guest(directoryPath)).lobbies,[]);
     await outsider('/rooms',{id:room.id,listed:true},403);
@@ -60,7 +60,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal((await host('/rooms',{id:room.id,listed:true})).room.listed,true);
     assert.deepEqual((await guest(directoryPath)).lobbies,[{id:room.id,host:'test-host',players:1,capacity:6}]);
     assert.deepEqual((await host(directoryPath)).lobbies,[]);
-    await client()(path+'/join',{listed:true},401);
+    assert.equal((await client()(directoryPath)).lobbies[0].id,room.id);
     const joined=await guest(path+'/join',{listed:true});
     assert.equal(joined.room.players.length,2);
     assert.deepEqual((await guest(directoryPath)).lobbies,[]);

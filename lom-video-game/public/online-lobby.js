@@ -1,4 +1,4 @@
-import { patchNotes } from './patch-notes.js?v=v580';
+import { patchNotes } from './patch-notes.js?v=v581';
 
 export function onlineActionId() {
   const bytes=crypto.getRandomValues(new Uint8Array(16));
@@ -142,17 +142,15 @@ export function joinForm(code='',label='Join Adventure') {
   </form>`;
 }
 
-export function openLobbiesMarkup({user,lobbies,lobbyStatus,button,escape}) {
-  const content=!user?'<p class="sub">Sign in to see open lobbies.</p>':
-    lobbyStatus==='loading'?'<p class="sub" role="status">Looking for open lobbies…</p>':
+export function openLobbiesMarkup({lobbies,lobbyStatus,button,escape}) {
+  const content=lobbyStatus==='loading'?'<p class="sub" role="status">Looking for open lobbies…</p>':
     lobbyStatus==='error'?'<p class="sub" role="alert">Could not load open lobbies.</p>':
     (!lobbies.length?'<p class="sub">No open lobbies.</p>':`<ul class="online-rooms">${lobbies.map(lobby=>
       `<li><span>${escape(lobby.host)} <small>${lobby.players} / ${lobby.capacity} seats</small></span>
         ${button('Join','online-join-listed',{value:lobby.id,label:`Join ${lobby.host}’s lobby`})}</li>`
     ).join('')}</ul>`);
   return `<section class="open-lobbies" data-open-lobbies aria-label="Open Lobbies">
-    <header><h2>Open Lobbies</h2>${user?button('Refresh','online-refresh-lobbies',{css:'quiet',label:'Refresh open lobbies'}):
-      button('Sign In','online-account',{css:'quiet'})}</header>
+    <header><h2>Open Lobbies</h2>${button('Refresh','online-refresh-lobbies',{css:'quiet',label:'Refresh open lobbies'})}</header>
     <div data-lobby-results>${content}</div>
   </section>`;
 }
@@ -175,7 +173,7 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
   return `<main class="shell online-lobby"><section class="online-panel">${header}
     ${hosting?`<form data-online-form="rooms">
       <button class="btn primary">${hostLobby?.running?'Resume My Run':'Open My Lobby'}</button>
-    </form>`:resuming?'':joinForm(invite)+openLobbiesMarkup({user,lobbies,lobbyStatus,button,escape})}
+    </form>`:resuming?'':joinForm(invite)+openLobbiesMarkup({lobbies,lobbyStatus,button,escape})}
     ${choices.length?`<h2>Your Rooms</h2><ul class="online-rooms">${choices.map(item=>{
       const act=item.act?`Act ${['I','II','III','IV'][item.act-1]}`:null;
       const details=[item.host,heroes[item.hero]?.name,act,item.phase,item.id].filter(Boolean).map(escape);

@@ -11,7 +11,9 @@ import { onlineProtocol } from './public/online-protocol.js';
 
 const directory = fileURLToPath(new URL('public/', import.meta.url));
 const host = process.env.MYRIA_BIND ?? (process.env.PORT?'0.0.0.0':'127.0.0.1');
-const origin=process.env.MYRIA_ORIGIN;
+const staging=process.env.MYRIA_DEPLOY_ENV==='staging';
+const origin=process.env.MYRIA_ORIGIN??(staging?process.env.RENDER_EXTERNAL_URL:undefined);
+const publicArt=staging&&process.env.MYRIA_STAGING_PUBLIC_ART==='1';
 const websiteLoginKey=process.env.MYRIA_WEBSITE_LOGIN_FILE?await readFile(process.env.MYRIA_WEBSITE_LOGIN_FILE,'utf8')
   .then(value=>/^[a-f0-9]{64}$/.test(value.trim())?value.trim():null,error=>{
     if (error.code==='ENOENT') return null;
@@ -87,7 +89,7 @@ const server = createServer(async (request, response) => {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
-    if (pathname==='/access.js'&&process.env.MYRIA_ORIGIN?.startsWith('https:')) {
+    if (pathname==='/access.js'&&origin?.startsWith('https:')) {
       response.writeHead(200,{'Content-Type':types['.js'],'Cache-Control':'no-cache'}).end('export const developerTools = false;');
       return;
     }
@@ -108,7 +110,14 @@ const server = createServer(async (request, response) => {
       response.writeHead(404).end('Not found');
       return;
     }
-    const data = await readFile(file);
+    const data = await readFile(file).catch(error=>{
+      if (error.code==='ENOENT'&&publicArt&&asset&&pathname.startsWith('/assets/')) return null;
+      throw error;
+    });
+    if (data===null) {
+      response.writeHead(302,{Location:'https://tanisperez.com/lom/game'+pathname,'Cache-Control':'no-store'});
+      return response.end();
+    }
     response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Length': data.byteLength });
     response.end(request.method === 'HEAD' ? undefined : data);
   } catch {
