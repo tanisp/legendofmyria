@@ -270,6 +270,24 @@ export const guestCookieName=guestCookie;
 export const requestCookie=(request,name)=>request.headers.cookie?.split(/;\s*/)
   .find(field=>field.startsWith(name+'='))?.slice(name.length+1);
 
+const connectionTimeout=30000;
+const activeRooms=new Map();
+let lastConnectionSweep=0;
+
+export function roomConnections(id,users,viewer,now=Date.now()) {
+  if (now-lastConnectionSweep>connectionTimeout) {
+    for (const [key,room] of activeRooms) {
+      if (now-room.latest>connectionTimeout*4) activeRooms.delete(key);
+    }
+    lastConnectionSweep=now;
+  }
+  if (!activeRooms.has(id)) activeRooms.set(id,{started:now,latest:now,seen:new Map()});
+  const room=activeRooms.get(id);
+  room.latest=now;
+  room.seen.set(viewer,now);
+  return users.map(user=>now-(room.seen.get(user)??room.started)<connectionTimeout);
+}
+
 export function createOnlineService({directory,origin,developers='',developerPassword,creators='',storage,websiteLoginKey}) {
   const location=directory&&resolve(directory,'rooms.json');
   let data=storage?.data??{users:{},sessions:{},rooms:{}};
@@ -505,9 +523,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
   }
   function hoverScope(room,kind,target) {
     if (room.seats.length<2 || typeof target!=='string') return null;
+    if (!room.run&&kind==='board'&&target==='lobby') return presenceScope(room);
     if (!room.run) return (kind==='hero'||kind==='mentor'&&room.seats.length===2)&&Object.hasOwn(heroes,target)?'lobby':null;
     const {phase,depth,reward}=room.run;
-    if (kind==='board') return target==='map'||target===phase&&['combat','formation'].includes(target)?presenceScope(room):null;
+    if (kind==='board') return (target==='map'||target===phase&&['combat','formation','rewards'].includes(target)||
+      target==='hand'&&phase==='combat')?presenceScope(room):null;
     if (phase!=='rewards') return null;
     const pair=/^([01]),([0-5]),(ability|virtue)$/.exec(target);
     if (kind==='reward'&&!reward.locked&&pair) {
@@ -632,9 +652,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const rank=/^rank:([0-5])$/.exec(destination);
     const reward=/^reward:([01]),([0-5])$/.exec(destination);
     const combat=run?.phase==='combat';
+    const location=combat&&destination==='target:location'&&run.combat.location.hp!==0;
     const enemy=combat&&destination&&run.combat.enemies.some(foe=>(foe.hp===null||foe.hp>0)&&destination==='target:'+foe.id);
-    check(enemy || combat&&rank&&Number(rank[1])<Math.max(3,room.seats.length) ||
-      run?.phase==='rewards'&&!run.reward.locked&&reward,400,'Choose a visible enemy, rank, or reward pair.');
+    check(enemy||location || combat&&rank&&Number(rank[1])<Math.max(3,room.seats.length) ||
+      run?.phase==='rewards'&&!run.reward.locked&&reward,400,'Choose a visible board piece or reward pair.');
     room.ping={id:(room.ping?.id??0)+1,seat,target,phase:run.phase,depth:run.depth,round:run.combat?.round,at:Date.now()};
   }
   function act(room,seat,developer,input,independent,payment) {
@@ -1305,12 +1326,19 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(room.seats.some(player=>player.user===member.user),403,'Join the room first.');
       check(!isClosed(room),410,room.run?.abandoned?'The host abandoned this run.':'The host closed this lobby.');
       const hovers=roomHovers(room);
+      const connections=roomConnections(room.id,room.seats.map(player=>player.user),member.user);
+      const reportConnections=url.searchParams.has('connections')&&
+        url.searchParams.get('connections')!==JSON.stringify(connections);
       if (url.searchParams.get('revision')===String(room.revision)&&
           (!url.searchParams.has('ping')||url.searchParams.get('ping')===String(room.ping?.id??0))) {
-        if (!url.searchParams.has('hover')||url.searchParams.get('hover')===JSON.stringify(hovers)) return response.writeHead(204).end();
-        if (url.searchParams.get('presence')==='1') return send(200,{hovers});
+        if (!url.searchParams.has('hover')||url.searchParams.get('hover')===JSON.stringify(hovers)) {
+          return reportConnections?send(200,{connections}):response.writeHead(204).end();
+        }
+        if (url.searchParams.get('presence')==='1') return send(200,reportConnections?{hovers,connections}:{hovers});
       }
-      return send(200,answer(member,room,hovers));
+      const snapshot=answer(member,room,hovers);
+      snapshot.room.connections=connections;
+      return send(200,snapshot);
     } catch (error) {
       if (error.status) return send(error.status,{error:error.message});
       console.error('Myria online request failed',error);

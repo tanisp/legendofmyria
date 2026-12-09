@@ -6,7 +6,7 @@ const relativePath=path=>typeof path==='string'&&!path.includes('\\')&&
   path.split('/').every(part=>part&&part!=='.'&&part!=='..');
 const rootModId='$folder';
 const heroArtVariant=/^assets\/hero-(?:wide|portrait)\//;
-const backgroundImages=slide=>typeof slide==='string'?[slide]:[slide?.image,slide?.fallback];
+const backgroundImages=slide=>typeof slide==='string'?[slide]:[slide?.image,slide?.fallback].filter(path=>path!==undefined);
 
 export async function readModLibrary(entries) {
   const rootMod=entries.some(([path])=>path==='mod.json');
@@ -22,74 +22,85 @@ export async function readModLibrary(entries) {
   const mods=[],errors=[];
   for (const [id,files] of [...folders].sort(([a],[b])=>a.localeCompare(b))) {
     if (!files.has('mod.json')) continue;
-    try {
-      const info=JSON.parse(await files.get('mod.json').text());
-      const name=typeof info?.name==='string'?info.name.trim():'';
-      const icon=info?.icon;
-      if (!name||name.length>100||!relativePath(icon)||!imageTypes.test(icon)||!files.has(icon)) {
-        throw Error('mod.json needs a name and an image filename that exists.');
-      }
-      const text=files.has('text.json')?JSON.parse(await files.get('text.json').text()):{};
-      if (!text||typeof text!=='object'||Array.isArray(text)||
-          Object.entries(text).some(([key,value])=>!key.trim()||typeof value!=='string')) {
-        throw Error('text.json must map displayed text to replacement text.');
-      }
-      const art=new Map();
-      for (const [path,file] of files) {
-        if (!/^(art|assets)\//.test(path)||!imageTypes.test(path)) continue;
-        art.set(path,file);
-        if (path.startsWith('assets/')) {
-          const route=path.replace(imageTypes,'');
-          if (art.has(route)) throw Error('More than one image replaces '+route+'.');
-          art.set(route,file);
-        }
-      }
-      if (info.replacements!==undefined) {
-        if (!info.replacements||typeof info.replacements!=='object'||Array.isArray(info.replacements)) {
-          throw Error('replacements must map game image paths to local images.');
-        }
-        for (const [route,source] of Object.entries(info.replacements)) {
-          if (!relativePath(route)||!(/^(art|assets)\//.test(route))||/[?#]/.test(route)||
-              !relativePath(source)||!imageTypes.test(source)||!files.has(source)&&!heroArtVariant.test(route)) {
-            throw Error('Invalid image replacement for '+route+'.');
-          }
-          if (files.has(source)) art.set(route,files.get(source));
-        }
-      }
-      const backgrounds=key=>{
-        const slides=info[key]??[];
-        if (!Array.isArray(slides)) throw Error(key+' must be a list of local images.');
-        return slides.map(slide=>{
-          const paths=backgroundImages(slide);
-          if (!paths.every(path=>relativePath(path)&&imageTypes.test(path))) throw Error('Invalid image in '+key+'.');
-          const file=paths.map(path=>files.get(path)).find(Boolean);
-          if (!file) throw Error('Missing image in '+key+'.');
-          return file;
-        });
-      };
-      mods.push({id,name,icon:files.get(icon),text:new Map(Object.entries(text)),art,
-        menuBackgrounds:backgrounds('menuBackgrounds'),menuBackgroundsMobile:backgrounds('menuBackgroundsMobile')});
-    } catch (error) {
-      errors.push(id+' · '+(error instanceof SyntaxError?'Invalid JSON.':error.message));
+    const warn=message=>errors.push(id+' · '+message);
+    const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
+    const image=path=>relativePath(path)&&imageTypes.test(path)&&files.get(path)?.size?files.get(path):undefined;
+    const readObject=async path=>{
+      try {
+        const value=JSON.parse(await files.get(path).text());
+        if (object(value)) return value;
+      } catch { /* Report the file and load the remaining entries. */ }
+      warn(path+' must contain a JSON object.');
+      return {};
+    };
+    const info=await readObject('mod.json');
+    const name=typeof info.name==='string'?info.name.trim():'';
+    const icon=image(info.icon)??[...files.keys()].filter(path=>/^mod_icon\./i.test(path)).map(image).find(Boolean);
+    if (!icon) warn('Missing mod icon'+(typeof info.icon==='string'?': '+info.icon:'.'));
+    const text=new Map();
+    if (files.has('text.json')) for (const [key,value] of Object.entries(await readObject('text.json'))) {
+      if (key.trim()&&typeof value==='string') text.set(key,value);
+      else warn('Invalid text replacement for "'+key+'".');
     }
+    const art=new Map();
+    for (const [path,file] of files) {
+      if (!/^(art|assets)\//.test(path)||!image(path)) continue;
+      art.set(path,file);
+      if (path.startsWith('assets/')) {
+        const route=path.replace(imageTypes,'');
+        if (art.has(route)) warn('More than one image replaces '+route+'.');
+        else art.set(route,file);
+      }
+    }
+    if (object(info.replacements)) for (const [route,source] of Object.entries(info.replacements)) {
+      if (!relativePath(route)||!(/^(art|assets)\//.test(route))||/[?#]/.test(route)||
+          !relativePath(source)||!imageTypes.test(source)) {
+        warn('Invalid image replacement for '+route+'.');
+      } else if (image(source)) art.set(route,image(source));
+      else if (!heroArtVariant.test(route)) warn('Missing image for '+route+': '+source+'.');
+    }
+    else if (info.replacements!==undefined) warn('replacements must map game image paths to local images.');
+    const backgrounds=key=>{
+      const slides=info[key]??[];
+      if (!Array.isArray(slides)) {
+        warn(key+' must be a list of local images.');
+        return [];
+      }
+      return slides.flatMap((slide,index)=>{
+        const file=backgroundImages(slide).map(image).find(Boolean);
+        if (!file) warn('Missing or invalid image in '+key+' at position '+(index+1)+'.');
+        return file?[file]:[];
+      });
+    };
+    mods.push({id,name:name&&name.length<=100?name:id===rootModId?'Local Mod':id,icon,text,art,
+      menuBackgrounds:backgrounds('menuBackgrounds'),menuBackgroundsMobile:backgrounds('menuBackgroundsMobile')});
   }
   return {mods,errors};
 }
 
 export async function readModFolder(handle) {
-  const files=[];
+  const files=[],errors=[];
+  async function readFile(entry,path) {
+    try { files.push([path,await entry.getFile()]); }
+    catch {
+      errors.push(path+' could not be opened.');
+      if (path.endsWith('/mod.json')||path==='mod.json') files.push([path,new Blob()]);
+    }
+  }
   async function walk(folder,prefix) {
     for await (const entry of folder.values()) {
       const path=prefix+entry.name;
-      if (entry.kind==='directory'&&!entry.name.startsWith('.')) await walk(entry,path+'/');
-      else if (entry.kind==='file'&&imageTypes.test(entry.name)) files.push([path,await entry.getFile()]);
+      if (entry.kind==='directory'&&!entry.name.startsWith('.')) {
+        await walk(entry,path+'/').catch(()=>{ errors.push(path+' could not be opened.'); });
+      }
+      else if (entry.kind==='file'&&imageTypes.test(entry.name)) await readFile(entry,path);
     }
   }
   async function readMod(folder,prefix) {
     const manifest=await folder.getFileHandle('mod.json').catch(()=>null);
     if (!manifest) return false;
-    const file=await manifest.getFile();
-    files.push([prefix+'mod.json',file]);
+    await readFile(manifest,prefix+'mod.json');
+    const file=files.at(-1)[1];
     const info=await file.text().then(JSON.parse).catch(()=>null);
     const backgrounds=Array.isArray(info?.menuBackgrounds)?info.menuBackgrounds:[];
     const mobileBackgrounds=Array.isArray(info?.menuBackgroundsMobile)?info.menuBackgroundsMobile:[];
@@ -114,8 +125,11 @@ export async function readModFolder(handle) {
     }));
     files.push(...referenced.filter(Boolean));
     for await (const entry of folder.values()) {
-      if (entry.kind==='file'&&entry.name==='text.json') files.push([prefix+entry.name,await entry.getFile()]);
-      else if (entry.kind==='directory'&&['art','assets'].includes(entry.name)) await walk(entry,prefix+entry.name+'/');
+      if (entry.kind==='file'&&['text.json','mod_icon.png','mod_icon.webp','mod_icon.jpg'].includes(entry.name.toLowerCase())) await readFile(entry,prefix+entry.name);
+      else if (entry.kind==='directory'&&['art','assets'].includes(entry.name)) {
+        const path=prefix+entry.name+'/';
+        await walk(entry,path).catch(()=>{ errors.push(path+' could not be opened.'); });
+      }
     }
     return true;
   }
@@ -124,7 +138,8 @@ export async function readModFolder(handle) {
       if (folder.kind==='directory'&&!folder.name.startsWith('.')) await readMod(folder,folder.name+'/');
     }
   }
-  return readModLibrary(files);
+  const library=await readModLibrary(files);
+  return {...library,errors:[...errors,...library.errors]};
 }
 
 let database;
@@ -151,7 +166,7 @@ export async function modLibraryPreference(owner,preference) {
 
 export function localModPresentation(gameBase) {
   let art=new Map(),text=new Map(),urls=new Map(),menuMod;
-  const originals=new WeakMap();
+  const originals=new WeakMap(),invalidFiles=new WeakSet(),modImages=new WeakMap();
   const area=document.body;
   function fileURL(file) {
     if (!urls.has(file)) urls.set(file,URL.createObjectURL(file));
@@ -165,7 +180,7 @@ export function localModPresentation(gameBase) {
     catch { return undefined; }
   }
   function assetURL(path,fallback=path,shipped=fallback) {
-    const file=assetFile(path)??(fallback!==path?assetFile(fallback):undefined);
+    const file=[assetFile(path),fallback!==path?assetFile(fallback):null].find(candidate=>candidate&&!invalidFiles.has(candidate));
     return file?fileURL(file):shipped;
   }
   function replaceText(node,key,current,write) {
@@ -190,7 +205,11 @@ export function localModPresentation(gameBase) {
     if (node.tagName==='IMG') {
       const previous=node.dataset.localModImage;
       const source=node.getAttribute('src');
-      const candidate=assetURL(node.dataset.modImage??source,node.dataset.modBaseImage??source,source);
+      const path=node.dataset.modImage??source, fallback=node.dataset.modBaseImage??source;
+      const replacement=[assetFile(path),assetFile(fallback)].find(file=>file&&!invalidFiles.has(file));
+      const candidate=replacement?fileURL(replacement):source;
+      if (replacement) modImages.set(node,replacement);
+      else modImages.delete(node);
       // Preserve src as the catalog identity used by spotlight, hover, and animations.
       if (candidate!==source) {
         const override=candidate+' 1x';
@@ -211,6 +230,13 @@ export function localModPresentation(gameBase) {
     const walker=document.createTreeWalker(node,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
     for (let child; (child=walker.nextNode());) replace(child);
   }
+  area.addEventListener('error',event=>{
+    const node=event.target, file=modImages.get(node);
+    if (file&&(!node.currentSrc||node.currentSrc===urls.get(file))) {
+      invalidFiles.add(file);
+      replace(node);
+    }
+  },true);
   const observer=new MutationObserver(records=>{
     for (const record of records) {
       if (record.type==='childList') for (const child of record.addedNodes) replaceTree(child);

@@ -15,6 +15,15 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v583', tags:['multiplayer','ux'], notes:[
+    'Combat choices stay open during other actions and animations while the choice is still valid.',
+    'Teammate cursors follow the board and hand across screen shapes. A black outline and subtler names keep them readable.',
+    'Ping defaults to P and Player Reference defaults to R.',
+    'Players can ping board pieces while viewing a teammate. Pings pulse blue and highlight the piece for three seconds.',
+    'Disconnected players show DC on their hero tabs.',
+    'Creators can toggle Hero Aspects above the combat trays from the toolbar or with O.',
+    'Local mods keep working when an individual replacement is missing or invalid.'
+  ]},
   {version:'Beta v582', tags:['multiplayer'], notes:[
     'Online play signs in with a separate Legend of Myria game account.'
   ]},

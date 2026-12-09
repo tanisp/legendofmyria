@@ -1,4 +1,4 @@
-import { createOnlineService, digest, guestCookieName, playerCookieName, readOnlineBody, requestCookie } from './online.mjs';
+import { createOnlineService, digest, guestCookieName, playerCookieName, readOnlineBody, requestCookie, roomConnections } from './online.mjs';
 import { keepRunHistory, isRunDevice } from './public/run-history.js';
 import { backfillRedDraws, needsRedDrawBackfill } from './public/red-draw-history.js';
 import { onlineProtocol } from './public/online-protocol.js';
@@ -122,7 +122,7 @@ async function readContext(db,request,url,path,payload,write) {
   const target=accountName(payload.action==='create'?payload.username:payload.id);
   if (!write&&routeId&&!operation&&viewer&&url.searchParams.has('revision')) {
     const hasHover=url.searchParams.has('hover');
-    const {rows}=await db.query(`SELECT r.revision,r.directory->>'pingId' AS ping
+    const {rows}=await db.query(`SELECT r.revision,r.members,r.directory->>'pingId' AS ping
       FROM myria_rooms r WHERE r.id=$1 AND NOT r.closed AND r.members @> ARRAY[$2]::text[]
       AND (r.phase IS NOT NULL OR NOT EXISTS(SELECT 1 FROM myria_host_lobbies h
         WHERE h.username=r.host AND h.room_id<>r.id))
@@ -130,7 +130,11 @@ async function readContext(db,request,url,path,payload,write) {
     [routeId,viewer,hasHover,now]);
     if (rows[0]?.revision===url.searchParams.get('revision')&&
         (!url.searchParams.has('ping')||(rows[0].ping??'0')===url.searchParams.get('ping'))&&
-        (!hasHover||url.searchParams.get('hover')==='[]')) return {unchanged:true};
+        (!hasHover||url.searchParams.get('hover')==='[]')) {
+      const connections=roomConnections(routeId,rows[0].members,viewer,now);
+      if (url.searchParams.has('connections')&&url.searchParams.get('connections')!==json(connections)) return {connections};
+      return {unchanged:true};
+    }
   }
   const remote=request.onlineClientAddress;
   const attemptKeys=path==='/session'&&write?['auth:'+remote,'user:'+accountName(payload.username)]:
@@ -298,7 +302,11 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
       } else {
         request.onlineClientAddress=clientAddress(request);
         const context=await readContext(measured,request,url,path,payload,write);
-        if (context.unchanged) {
+        if (context.connections) {
+          responseBuffer.setHeader('Content-Type','application/json');
+          responseBuffer.setHeader('Cache-Control','no-store');
+          responseBuffer.writeHead(200).end(json({connections:context.connections}));
+        } else if (context.unchanged) {
           responseBuffer.setHeader('Cache-Control','no-store');
           responseBuffer.writeHead(204).end();
         } else {

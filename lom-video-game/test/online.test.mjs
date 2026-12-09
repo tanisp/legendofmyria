@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createOnlineService } from '../online.mjs';
+import { createOnlineService, roomConnections } from '../online.mjs';
 import { rewardOptions, availableNodes, createRun, combatTargets, describeCard, dispatch } from '../public/engine.js';
 import { summarizeRun } from '../public/run-history.js';
 import { startReplay } from '../public/run-replay.js';
@@ -193,6 +193,10 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     room=(await host(path)).room;
     assert.equal(room.run.phase,'combat');
     assert.deepEqual(room.hovers,[]);
+    assert.deepEqual((await host(path+`?revision=${room.revision}&connections=%5B%5D`)).connections,[true,true]);
+    const locationPing=await host(path+'/ping',{target:'target:location',revision:room.revision});
+    assert.equal(locationPing.room.ping.target,'target:location');
+    assert.equal((await guest(path)).room.ping.seat,0);
     const combatPointer={...mapPointer,target:'combat',offset:[720,440]};
     await guest(path+'/hover',combatPointer,204);
     assert.deepEqual((await host(path)).room.hovers,[{seat:1,...combatPointer,hero:'shifter'}]);
@@ -427,6 +431,32 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const ease=motion.findLastIndex(event=>event.mode==='play-stage'&&event.art[0]?.name==='Tidecaller’s Ease');
     const auto=motion.findLastIndex(event=>event.mode==='auto-energy');
     assert.ok(ease>=0&&auto>ease);
+
+    const easeFixture=dispatch(createRun([
+      {id:'adept',mentor:'tidecaller'},{id:'shifter',mentor:'lightbringer'}
+    ],125),{type:'debug',action:'jump-encounter',hero:0,encounter:'hobgoblin',location:'BGL2'},{allowDebug:true});
+    easeFixture.concurrentChoices=true;
+    const battle=easeFixture.combat;
+    battle.pendingEase=[{hero:0,key:easeFixture.nextKey++}];
+    const strike={id:'strike',key:easeFixture.nextKey++};
+    battle.heroes[1].hand.push(strike);
+    battle.heroes[1].floating=3;
+    const target=combatTargets(easeFixture,1,describeCard(strike),strike.id)[0];
+    const defender=battle.enemies.find(enemy=>enemy.id===target);
+    if (defender) defender.hp=Math.max(defender.hp,5);
+    const easeStorage=JSON.parse(await readFile(storage,'utf8'));
+    Object.assign(easeStorage.rooms[room.id],{run:easeFixture,ready:[],readyChoices:{},actionQueue:[],selectionPlans:{}});
+    await writeFile(storage,JSON.stringify(easeStorage));
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
+    const beforeTeammate=(await host(path)).room;
+    assert.equal(beforeTeammate.run.combat.prompt.source,'Tidecaller’s Ease');
+    const teammateMove=await act(guest,{type:'play',key:strike.key,target});
+    assert.ok(teammateMove.stack.queued.some(entry=>entry.cardKey===strike.key)||
+      !teammateMove.run.combat.heroes[1].hand.some(entry=>entry.key===strike.key));
+    const stillChoosing=(await host(path)).room;
+    assert.equal(stillChoosing.run.combat.planId,beforeTeammate.run.combat.planId);
+    assert.deepEqual(stillChoosing.run.combat.prompt,beforeTeammate.run.combat.prompt);
+    await act(host,{type:'choose-effect',plan:stillChoosing.run.combat.planId,option:0});
 
     await post(host,'close',{},409);
     assert.equal((await host('/rooms',{capacity:3})).room.run.phase,'combat');
@@ -742,4 +772,13 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await new Promise(resolve=>server.close(resolve));
     await rm(directory,{recursive:true,force:true});
   }
+});
+
+test('room connection state expires independently of readiness and resumes on the next authenticated poll',()=>{
+  const members=['host','guest'];
+  const now=Date.now();
+  assert.deepEqual(roomConnections('presence-test',members,'host',now),[true,true]);
+  assert.deepEqual(roomConnections('presence-test',members,'guest',now+1),[true,true]);
+  assert.deepEqual(roomConnections('presence-test',members,'host',now+30002),[true,false]);
+  assert.deepEqual(roomConnections('presence-test',members,'guest',now+30003),[true,true]);
 });

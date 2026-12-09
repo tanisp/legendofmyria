@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v582';
+import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v583';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v582';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v583';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -15,7 +15,7 @@ import { playback, recordDecision, startReplay, withoutReplayEvidence } from './
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v572';
 import { heroArt } from './hero-art.js?v=v533';
-import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=host-580';
+import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v583';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=host-580';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
@@ -31,6 +31,8 @@ const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
 import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v556';
 
 const root = document.querySelector('#app');
+const combatChoiceLayer=document.createElement('div');
+combatChoiceLayer.className='combat-choice-layer';
 const cardSpotlight=document.createElement('div');
 cardSpotlight.id='card-preview';
 cardSpotlight.popover='manual';
@@ -300,8 +302,8 @@ const spectating = () => inRoom()&&spectatedHero!==null;
 
 const menuKeybinds = {'map-view':'mapKey',reference:'referenceKey',settings:'openSettingsKey',log:'logKey',deck:'decksKey'};
 const defaultKeys = {
-  maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',zoomKey:'C',pingKey:'Tab',handFocusKey:'H',
-  mapKey:'M',referenceKey:'P',openSettingsKey:'Escape',logKey:'L',decksKey:'D',
+  maxHandKey:'G',proceedKey:'Enter',undoKey:'Z',cycleHeroKey:'X',zoomKey:'C',pingKey:'P',handFocusKey:'H',
+  mapKey:'M',referenceKey:'R',openSettingsKey:'Escape',logKey:'L',decksKey:'D',
   activateCardKey:'A',activateEnergyKey:'B',focusPlayKey:'F',toggleModsKey:'U',heroStatsKey:'O'
 };
 const alternateKeys = {proceedKeyAlt:'E'};
@@ -344,6 +346,11 @@ if (!savedSettings.keybindDefaultsVersion) {
 if ((savedSettings.keybindDefaultsVersion??0)<2) {
   if (settings.activateEnergyKey==='E') delete settings.activateEnergyKey;
   settings.keybindDefaultsVersion=2;
+}
+if ((savedSettings.keybindDefaultsVersion??0)<3) {
+  if (settings.pingKey==='Tab') delete settings.pingKey;
+  if (settings.referenceKey==='P') delete settings.referenceKey;
+  settings.keybindDefaultsVersion=3;
 }
 const boundKeys=new Set();
 for (const slot of keybindSlots) {
@@ -1249,7 +1256,10 @@ function sharedHoverTarget(node) {
   return add?{kind:'add',target:add.dataset.val,element:add}:null;
 }
 
-const sharedBoards={map:'.map-mat',combat:'[data-tabletop="battle"] .tabletop-mat',formation:'[data-tabletop="formation"] .tabletop-mat'};
+const sharedBoards={
+  map:'.map-mat',combat:'[data-tabletop="battle"] .tabletop-mat',formation:'[data-tabletop="formation"] .tabletop-mat',
+  hand:'.hand-area',rewards:'.rewards',lobby:'.lobby-setup'
+};
 
 function paintSharedHovers() {
   root.querySelectorAll('.shared-hover-names,.shared-hover-detail').forEach(label=>label.remove());
@@ -1273,7 +1283,7 @@ function paintSharedHovers() {
       const point=anchor&&offset?offset:pointer;
       const x=(anchor&&offset?anchor.left+anchor.width*point[0]/1000:innerWidth*point[0]/1000);
       const y=(anchor&&offset?anchor.top+anchor.height*point[1]/1000:innerHeight*point[1]/1000);
-      const clip=board&&board.parentElement.getBoundingClientRect();
+      const clip=board?.closest('[data-tabletop], [data-map-scroll]')?.getBoundingClientRect();
       if (x>=0&&x<innerWidth&&y>=0&&y<innerHeight&&(!clip||x>=clip.left&&x<clip.right&&y>=clip.top&&y<clip.bottom)) {
         let cursor=cursors.get(seat);
         if (!cursor) {
@@ -1281,11 +1291,13 @@ function paintSharedHovers() {
           cursor.className='shared-cursor';
           cursor.dataset.sharedCursor=seat;
           cursor.setAttribute('aria-hidden','true');
-          cursor.append(document.createElement('span'));
+          const arrow=document.createElement('i');
+          arrow.className='shared-cursor-arrow';
+          cursor.append(arrow,document.createElement('span'));
           (modal??root).append(cursor);
         }
         cursors.delete(seat);
-        cursor.firstElementChild.textContent=name;
+        cursor.lastElementChild.textContent=name;
         cursor.style.setProperty('--cursor-color',heroColors[hero??(kind==='hero'?target:'')]??'var(--accent-light)');
         cursor.classList.toggle('cursor-name-left',x>innerWidth-125);
         cursor.classList.toggle('cursor-name-up',y>innerHeight-34);
@@ -1643,6 +1655,7 @@ function top() {
         ${screen==='run'&&!readOnly?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
         ${screen==='run'?toolbarButton('decks','deck','Decks',{pressed:panel==='deck'}):''}
         ${screen==='run'?toolbarButton('log','log','Adventure Log',{pressed:panel==='log'||showingLogDock()}):''}
+        ${screen==='run'&&state.phase==='combat'&&online.user?.creator===true?button('Hero Aspects','hero-aspects',{css:'quiet',pressed:settings.heroStats,keyshortcuts:keyShortcut('heroStatsKey'),nativeTitle:`Hero Aspects (${keyHint('heroStatsKey')})`}):''}
         ${toolbarButton('settings','settings','Settings')}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{
           keyshortcuts:keyShortcut('undoKey'),
@@ -1690,13 +1703,14 @@ function partyPills(current=activeHero,locked=false) {
     const difficulty=difficultySummary(hero.modifiers);
     const choosing=combatPresentationPending()?null:state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
-    const status=state.phase==='combat'?
+    const disconnected=room?.connections?.[index]===false;
+    const status=disconnected?' · DC':state.phase==='combat'?
       (choosing===index?'':isReady(index)?' · Ready':room&&!exhausted?' · Playing':''):
       isReady(index)?' · Ready':room&&draft?(draft.locked?' · Resolving Virtues':' · Choosing'):'';
     const name=heroes[hero.id].name;
     const health=heroHealthLabel(hero.hp);
-    const ready=isReady(index)||status===' · Ready';
-    const statusMarkup=battle&&ready
+    const ready=!disconnected&&(isReady(index)||status===' · Ready');
+    const statusMarkup=disconnected?' · <b class="dc-label">DC</b>':battle&&ready
       ?(room&&!exhausted?'<span class="party-status-reserve" aria-hidden="true"> · Playing</span>':'')
       :status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small><span data-party-health>${health}</span>${statusMarkup}</small>
@@ -1705,7 +1719,7 @@ function partyPills(current=activeHero,locked=false) {
       label:`${name} · ${health}${status} · ${account} · ${difficulty.full}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
-    return `<div class="party-member${ready?' party-ready':''}${exhausted?' party-exhausted':''}${themed?' party-themed':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-hero-id="${hero.id}" data-party-info="${escape(account)}"
+    return `<div class="party-member${disconnected?' party-disconnected':''}${ready?' party-ready':''}${exhausted?' party-exhausted':''}${themed?' party-themed':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-hero-id="${hero.id}" data-party-info="${escape(account)}"
       ${themed?`style="--party-hero-color:${exhausted?'#898989':heroColors[hero.id]}"`:''}>
       ${tab}${battle?`<button type="button" class="party-counts" data-act="party-preview" data-val="${index}"
         aria-controls="party-preview" aria-expanded="false" aria-label="${name} · ${ready?'Ready':`${count} ${count===1?'card':'cards'} in hand · ${energy} Energy available`} · View cards">
@@ -1714,6 +1728,19 @@ function partyPills(current=activeHero,locked=false) {
         ${ready?'<span class="party-ready-badge" aria-hidden="true">READY</span>':''}
       </button>`:''}</div>`;
   }).join('')}</div>`;
+}
+function paintPartyConnections() {
+  const pills=root.querySelector('.top-party .party-pills');
+  if (!pills) return;
+  const template=document.createElement('template');
+  template.innerHTML=partyPills(displayedHero());
+  for (const [index,tab] of [...pills.children].entries()) {
+    const next=template.content.firstElementChild?.children[index];
+    if (!next||next.classList.contains('party-disconnected')===tab.classList.contains('party-disconnected')) continue;
+    const focused=document.activeElement===tab.querySelector(':focus');
+    tab.replaceWith(next);
+    if (focused) next.querySelector('.party-pill').focus({preventScroll:true});
+  }
 }
 const percentFormat=new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:8});
 const hitPercent=chance=>percentFormat.format(chance);
@@ -1808,6 +1835,7 @@ function heroPieces(battle=null,boardOptions=null,resolvingEffect=null) {
         <img src="${activeTray}"${exhausted?' data-tray-exhausted':''} alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
         ${battle?boardTokens(presentedBoardTokens(`hero:${index}`,battle.heroes[index])):''}
       </button>`:''}
+      ${battle&&hero?heroAspectHelp(index,true):''}
       ${resolvingEffect?.performer===index?sharedEffectPopup(resolvingEffect):''}
       ${incoming?threatBadge(incoming,preview,slot,name,hero?.hp>0?heroes[hero.id].name:null,viewerName):''}
       ${canMove?button(hero?'Swap':'Move','move',{value:slot,css:'board-move',label:`${hero?'Swap into':'Move to'} ${name}`}):''}
@@ -2287,30 +2315,36 @@ function clearPopup() {
 
 function paintPing() {
   root.toggleAttribute('data-pinging',pingMode);
+  for (const target of root.querySelectorAll('[data-ping]')) {
+    if (!(target instanceof HTMLButtonElement)) {
+      if (pingMode) target.tabIndex=0;
+      else target.removeAttribute('tabindex');
+    } else if (spectating()) target.disabled=!pingMode;
+  }
+  const destination=activePing?.target;
   for (const target of root.querySelectorAll('.party-ping')) {
+    if (target.dataset.ping===destination&&target.dataset.pingId===String(activePing.id)) continue;
     target.classList.remove('party-ping');
     target.querySelector('.ping-marker')?.remove();
   }
   if (!activePing) return;
   const target=root.querySelector(`[data-ping="${CSS.escape(activePing.target)}"]`);
   const hero=state.party[activePing.seat];
-  if (!target||!hero) return;
-  const name=heroes[hero.id].name;
-  target.style.setProperty('--ping-color',heroColors[hero.id]);
+  if (!target||!hero||target.classList.contains('party-ping')) return;
   target.classList.add('party-ping');
-  target.insertAdjacentHTML('beforeend',`<span class="ping-marker">◎ ${escape(name)}</span>`);
+  target.dataset.pingId=activePing.id;
+  target.insertAdjacentHTML('beforeend','<span class="ping-marker" aria-hidden="true"></span>');
 }
 
 function showPing(ping) {
   if (!ping||ping.phase!==state.phase||ping.depth!==state.depth||ping.round!==state.combat?.round) return;
   const target=root.querySelector(`[data-ping="${CSS.escape(ping.target)}"]`);
-  if (!target) return;
   activePing=ping;
   paintPing();
-  document.querySelector('#announcement').textContent=
+  if (target) document.querySelector('#announcement').textContent=
     `${heroes[state.party[ping.seat].id].name} pinged ${target.dataset.pingName}.`;
   clearTimeout(pingTimer);
-  pingTimer=setTimeout(()=>{ activePing=null; paintPing(); },4000);
+  pingTimer=setTimeout(()=>{ activePing=null; paintPing(); },3000);
 }
 
 function sendPing(target) {
@@ -2909,7 +2943,7 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect,hallwaySpend) {
   const effect=boardOptions.enemies.get('location');
   const targetable=effect || targets.includes('location')&&!combatCardPlayBlocked();
   const currentLocationRank=battle.location.slot/2;
-  const sceneLocation=battle.location.hp===0?'':`<div data-card-target="location" data-push-slot="${battle.location.slot}" data-event-anchor="target:location" class="board-piece board-location ${targetable?'piece-targetable':''}" style="${point(locationSlot(currentLocationRank))}">
+  const sceneLocation=battle.location.hp===0?'':`<div data-card-target="location" data-push-slot="${battle.location.slot}" data-event-anchor="target:location" data-ping="target:location" data-ping-name="${escape(location.name)}" class="board-piece board-location ${targetable?'piece-targetable':''}" style="${point(locationSlot(currentLocationRank))}">
     <button type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?'location':location.face)}"
       aria-label="${escape((effect?'Choose ':targetable?'Target ':'')+location.name+', '+ranges[currentLocationRank]+' Location')}"><img src="${gamePath(faceURL(location.face))}" alt=""></button>
     ${battle.location.max?health(battle.location.hp,battle.location.max):''}
@@ -3329,6 +3363,8 @@ function positionSharedEffect() {
 
 let choicePopupDrag;
 let visibleChoiceKey=null;
+let nextCombatChoice='';
+let currentCombatChoice='';
 const choicePopupPositions=new Map();
 const defaultChoiceOffset={x:0,y:0};
 
@@ -3359,14 +3395,19 @@ function positionCombatChoice(menu,offset=choicePopupPositions.get(visibleChoice
   return {x,y};
 }
 
+function effectPopupKey(combat,prompt) {
+  const plan=combat?.planId;
+  const trigger=plan?.startsWith('ease:')?plan.split(':').slice(0,2).join(':'):plan;
+  return prompt?JSON.stringify([combatIdentity(),'effect',localEndChoice?null:trigger,prompt.context,prompt.source,prompt.label]):null;
+}
+
 function syncCombatChoicePosition() {
   const combat=screen==='run'&&state?.phase==='combat'?state.combat:null;
   const prompt=combat&&(localEndChoice?.prompt??combat.prompt);
   const scope=combat?combatIdentity():null;
-  const promptKey=prompt?JSON.stringify([scope,'effect',localEndChoice?null:combat.planId,prompt.context,prompt.source,prompt.label]):null;
+  const promptKey=effectPopupKey(combat,prompt);
   const paymentKey=combat&&pendingXPlay?JSON.stringify([scope,'payment',pendingXPlay.hero,pendingXPlay.key]):null;
   const attackKey=combat&&selectedCard!==null?JSON.stringify([scope,'target',activeHero,selectedCard]):null;
-  // Playback can temporarily hide a choice while the underlying prompt remains pending.
   for (const key of choicePopupPositions.keys()) {
     if (key!==promptKey&&key!==paymentKey&&key!==attackKey) choicePopupPositions.delete(key);
   }
@@ -3400,9 +3441,12 @@ function battlefield() {
   const maxHand=settings.maxHandSize;
   const scroll=name=>maxHand?'':`data-combat-scroll="${name}"`;
   const presenting=combatPresentationPending();
-  const battle = readOnly||presenting?{...state.combat,prompt:null}:localEndChoice?
+  const prompt=localEndChoice?.prompt??state.combat.prompt;
+  const keepChoice=Boolean(visibleChoiceKey&&visibleChoiceKey===effectPopupKey(state.combat,prompt));
+  const hideChoice=presenting&&!keepChoice;
+  const battle = readOnly||hideChoice?{...state.combat,prompt:null}:localEndChoice?
     {...state.combat,prompt:localEndChoice.prompt,contexts:{ready:localEndChoice.context},planId:'local-ready'}:state.combat;
-  syncEffectSelection(presenting?localEndChoice?.prompt??state.combat.prompt:battle.prompt);
+  syncEffectSelection(readOnly?null:prompt);
   const handOptions = handEffectOptions(battle);
   const handIndex = displayedHero();
   const actor = {...battle.heroes[handIndex],hand:visibleCombatHand(handIndex,handOptions)};
@@ -3413,7 +3457,7 @@ function battlefield() {
   const focusPlay=focusPlayActive()&&!choosingResources;
   const hideSpent=hideSpentActive()&&!choosingResources;
   const boardOptions = boardEffectOptions(battle);
-  if (presenting&&!readOnly) {
+  if (hideChoice&&!readOnly) {
     const {pushes}=boardEffectOptions(state.combat);
     for (const [id,push] of pushes) boardOptions.pushes.set(id,{...push,busy:true});
   }
@@ -3481,13 +3525,14 @@ function battlefield() {
   const choosingBoardDestination=boardDestinations>0&&boardDestinations===battle.prompt?.choices.length;
   const choosingAttackTarget=Boolean(definition&&targets.length&&targets[0]!==null&&!cardPlayBlocked);
   const pendingPush=boardOptions.pushes.values().next().value;
-  const pushBattle=presenting?state.combat:battle;
+  const pushBattle=hideChoice?state.combat:battle;
   const choice=xEntry?xPaymentMarkup(pendingXPlay,actor,xEntry):
     pendingPush?battlefieldChoice(choiceQuestion(pushBattle.prompt.label),choiceSourceMarkup(pushBattle),false,
       pendingPush.done<0?'':button('Done','effect',{value:pendingPush.done,disabled:pendingPush.busy,css:'primary'})):
     choosingAttackTarget?battlefieldChoice(cardTargetPrompt(state,activeHero,active),'',true):
     (choosingBoardDestination||choosingOnlyResources)?battlefieldChoice(cardChoiceQuestion(battle.prompt),choiceSourceMarkup(battle),canCancelCard()):
     battle.prompt&&selectedCard===null?choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHandPrompt):'';
+  nextCombatChoice=choice?`<div class="target-prompt combat-choice-popup"${!xEntry&&(pendingPush||choosingAttackTarget||choosingBoardDestination||choosingOnlyResources)?' data-battlefield-choice':''}${!xEntry&&pendingPush?' data-push-choice':''}${!xEntry&&choosingAttackTarget?' data-attack-targeting':''}>${choice}</div>`:'';
   const energyStrip=showEnergy?resourceStrip('energy','Energy',energySize,`<div class="resource-cards" ${scroll('resources')} ${scrollSpentEnergy?'data-scroll-spent-energy tabindex="0" aria-label="Energy cards, scroll for spent cards"':''}>
         ${energy.map(({entry:source,index,spent},position) => {
           const relic = relics[source.id];
@@ -3521,7 +3566,6 @@ function battlefield() {
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${focusPlay?'data-focus-play':''} ${maxHand?'data-max-hand':''} ${presentedCombatTurn(battle).enemyTurn?'data-opponent-turn':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect,hallwaySpend)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
-    ${choice?`<div class="target-prompt combat-choice-popup"${!xEntry&&(pendingPush||choosingAttackTarget||choosingBoardDestination||choosingOnlyResources)?' data-battlefield-choice':''}${!xEntry&&pendingPush?' data-push-choice':''}${!xEntry&&choosingAttackTarget?' data-attack-targeting':''}>${choice}</div>`:''}
     <section class="hand-area">
       <div class="hand-head" ${settings.combatPilesRight?'data-piles-right':''}>
         <div class="hand-info">
@@ -4342,7 +4386,7 @@ function dialog(openPatchUpdates) {
       ${notice?`<p role="status">${escape(notice)}</p>`:''}
       ${errors.length?`<ul class="mods-errors">${errors.map(message=>`<li>${escape(message)}</li>`).join('')}</ul>`:''}
       ${mods.length?`<ul class="mods-list" aria-label="Local mods">${mods.map(mod=>`<li>
-        <img src="${localMods.fileURL(mod.icon)}" width="56" height="56" alt="">
+        ${mod.icon?`<img src="${localMods.fileURL(mod.icon)}" width="56" height="56" alt="">`:'<span aria-hidden="true"></span>'}
         <strong>${escape(mod.name)}</strong>
         ${button(enabled.has(mod.id)?'Enabled':'Disabled','mods-toggle',{value:mod.id,pressed:enabled.has(mod.id),
           label:'Enable '+mod.name,disabled:busy,css:'quiet'})}
@@ -4390,7 +4434,7 @@ function dialog(openPatchUpdates) {
       ['proceedKey','Proceed','Confirms or ends your turn.'],
       ['pingKey','Ping','Marks a card or board piece.'],
       ...(canDevelop()?[['undoKey','Undo','Reverts the last action.']]:[]),
-      ...(online.user?.creator?[['heroStatsKey','Hero Stats','Toggles the run stats above heroes.']]:[]),
+      ...(online.user?.creator?[['heroStatsKey','Hero Aspects','Toggles run totals above hero trays.']]:[]),
       ...(canUseMods()?[['toggleModsKey','Toggle All Mods','Enables or disables all local mods.']]:[]),
       ['zoomKey','Zoom','Cycles through board zoom levels.'],
       ['cycleHeroKey','Cycle Heroes','Selects or views the next hero.'],
@@ -4422,7 +4466,7 @@ function dialog(openPatchUpdates) {
           </span>
         </label>
         ${checkbox('previewHelp','Preview help boxes','Rules and keywords on hover.')}
-        ${online.user?.creator?checkbox('heroStats','Hero Stats','Run totals on hero hover and spotlight.'):''}
+        ${online.user?.creator?checkbox('heroStats','Hero Aspects','Show run totals above hero trays.'):''}
         ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons.',true)}
         ${checkbox('cardEffectPreviews','Hover Card Effect Previews','Previews card effects on hover.',true)}
         ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces full size on hover.',true)}
@@ -4973,6 +5017,7 @@ function render(options = {}) {
   const statsRuns=screen==='stats'?historyRuns():null;
   const selectedRecap=statsRuns?.find(run=>run.mode+':'+run.id===selectedRun);
   const showTop=!['menu','stats','glossary'].includes(screen)&&!(screen==='run'&&terminalRun(state));
+  nextCombatChoice='';
   const body = screen === 'menu' ? menu() : screen==='glossary'?glossaryView(glossaryTab,glossaryQuery,glossaryOptions()):screen==='stats'?statsScreen(statsRuns,selectedRecap):screen==='replay'?
     replayView(runReplay.run,runReplay.replay,replayStep,{button,escape,portrait:heroPortrait,preview:(art,css)=>artButton(art,'card-face',{css,lazy:true})}):
     screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
@@ -4983,12 +5028,22 @@ function render(options = {}) {
     (prompt?JSON.stringify([prompt.context,prompt.label,prompt.choices]):pendingXPlay?`x:${pendingXPlay.key}`:
       selectedCard!==null?`target:${selectedCard}`:null);
   if (renderedCombatChoice&&renderedCombatChoice!==selection) hoverResumePoint=mousePoint;
+  const previousChoice=renderedCombatChoice;
   renderedCombatChoice=selection;
-  root.innerHTML = `${showTop?top():''}
+  if (!combatChoiceLayer.isConnected) root.append(combatChoiceLayer);
+  const choiceScroll=combatChoiceLayer.querySelector('.choice-cards')?.scrollLeft;
+  if (currentCombatChoice!==nextCombatChoice) {
+    combatChoiceLayer.innerHTML=nextCombatChoice;
+    currentCombatChoice=nextCombatChoice;
+    const choices=combatChoiceLayer.querySelector('.choice-cards');
+    if (choices&&previousChoice===selection&&choiceScroll!==undefined) choices.scrollLeft=choiceScroll;
+  }
+  for (const child of [...root.childNodes]) if (child!==combatChoiceLayer) child.remove();
+  root.insertAdjacentHTML('afterbegin',`${showTop?top():''}
     ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog(openPatchUpdates)}
-    ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`;
+    ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`);
   recapJump=null;
   scheduleRecapNavigation();
   renderedScreen=screen;
@@ -5300,7 +5355,7 @@ function render(options = {}) {
     const setupPage = root.querySelector('main.setup');
     if (setupPage) setupPage.scrollTop = setupScroll;
     window.scrollTo(0, scrolled);
-    if (lastAct && !panel) {
+    if (lastAct && !panel && !combatChoiceLayer.contains(document.activeElement)) {
       const scope = lastResource?root.querySelector(`[data-resource-card="${CSS.escape(lastResource)}"]`):root;
       const match = scope && [...scope.querySelectorAll('[data-act]')].find(el => el.dataset.act === lastAct && el.dataset.val === lastVal && !el.disabled);
       (match ?? (lastResource ? scope?.querySelector('.resource-inspect') : null))?.focus({preventScroll:true});
@@ -6474,19 +6529,26 @@ function heroStatsSeat(control) {
   return anchor?.startsWith('hero:')?Number(anchor.slice(5)):null;
 }
 
-function paintHeroAspectHelp(preview,seat) {
-  const existing=preview.querySelector('.hero-aspect-help');
+function heroAspectHelp(seat,tray=false) {
   const aspects=online.user?.creator===true&&settings.heroStats&&screen==='run'&&seat!==null&&state.party[seat]?
     (inRoom()?state.heroAspects?.[seat]:heroRunAspects(state,seat,heroTurnOpen(state)?supply(state.combat.heroes[seat]):null)):null;
-  if (!aspects) return existing?.remove();
+  if (!aspects) return '';
   const markup=[['Offense',aspects.offense],['Defense',aspects.defense],['Control',aspects.control]].map(([label,value])=>
     `<div><strong>${label}:</strong> ${heroAspectNumber.format(value)} <span class="hero-aspect-rate" title="Per energy">${aspects.energy>0?`(${heroAspectNumber.format(value/aspects.energy)})`:'(—)'}</span></div>`).join('');
-  const box=existing??document.createElement('div');
-  box.className='hover-help-box hero-aspect-help';
-  box.style.setProperty('--hover-help-color',heroColors[state.party[seat].id]);
-  box.innerHTML=markup;
-  if (!existing) preview.append(box);
-  return box;
+  return `<div class="hover-help-box hero-aspect-help${tray?' hero-tray-aspects':''}" style="--hover-help-color:${heroColors[state.party[seat].id]}">${markup}</div>`;
+}
+
+function paintHeroAspectHelp(preview,seat) {
+  preview.querySelector('.hero-aspect-help')?.remove();
+  preview.insertAdjacentHTML('beforeend',heroAspectHelp(seat));
+  return preview.querySelector('.hero-aspect-help');
+}
+
+function toggleHeroAspects() {
+  settings.heroStats=!settings.heroStats;
+  persistSettings();
+  render();
+  document.querySelector('#announcement').textContent=settings.heroStats?'Hero Aspects enabled.':'Hero Aspects disabled.';
 }
 
 function hoverHelpMarkup(help) {
@@ -8439,6 +8501,7 @@ root.addEventListener('click', event => {
       panel=act;
       return render();
     }
+    if (act==='hero-aspects'&&online.user?.creator===true&&screen==='run'&&state.phase==='combat') return toggleHeroAspects();
     if (act==='mods-choose') return chooseModsFolder();
     if (act==='mods-open') return openModsFolder();
     if (act==='mods-reload') return reloadModsFolder();
@@ -8812,11 +8875,6 @@ root.addEventListener('lostpointercapture',event=>{
   if (event.target===root && activeDrag?.pointer===event.pointerId&&!activeDrag.settling) endBoardDrag();
 });
 root.addEventListener('click',event=>{
-  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.rewards-zoom,.map-zoom')) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    return;
-  }
   if (pingMode && !panel) {
     const target=event.target.closest('[data-ping]');
     if (target) {
@@ -8825,6 +8883,11 @@ root.addEventListener('click',event=>{
       sendPing(target);
       return;
     }
+  }
+  if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.rewards-zoom,.map-zoom')) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
   }
   if (suppressDragClick && event.detail!==0) {
     suppressDragClick = false;
@@ -8854,15 +8917,10 @@ document.addEventListener('keydown',event=>{
   const clock=event.target.closest('.run-clock[open]');
   if (clock&&event.key==='Escape') { event.preventDefault(); clock.open=false; return; }
   if (online.user?.creator===true&&screen==='run'&&!panel&&!activeDrag&&!root.inert&&
-      matchesKey('heroStatsKey',event.key.toLowerCase())&&!event.target.closest('input, textarea, select, [contenteditable]')&&
+      matchesKey('heroStatsKey',event.key?.toLowerCase()??'')&&!event.target.closest('input, textarea, select, [contenteditable]')&&
       !event.metaKey&&!event.ctrlKey&&!event.altKey&&!event.shiftKey) {
     event.preventDefault();
-    if (!event.repeat) {
-      settings.heroStats=!settings.heroStats;
-      persistSettings();
-      render();
-      document.querySelector('#announcement').textContent=settings.heroStats?'Hero Stats enabled.':'Hero Stats disabled.';
-    }
+    if (!event.repeat) toggleHeroAspects();
     return;
   }
   if (cardSpotlightOpen()) {
@@ -9067,33 +9125,33 @@ document.addEventListener('keydown',event=>{
     }
     return;
   }
-  if (spectating()&&!panel) {
-    if (key==='escape') {
-      event.preventDefault();
-      cycleHeroView(activeHero);
-    }
-    return;
-  }
   if (!panel&&matchesKey('pingKey',key)&&screen==='run'&&
       (state.phase==='combat'||state.phase==='rewards'&&!state.reward.locked)) {
     event.preventDefault();
     if (!event.repeat) {
       pingMode=!pingMode;
       paintPing();
-      document.querySelector('#announcement').textContent=pingMode?'Select an enemy, rank, or reward pair to ping.':'Ping canceled.';
+      document.querySelector('#announcement').textContent=pingMode?'Select a board piece or reward pair to ping.':'Ping canceled.';
       if (pingMode&&!event.target.closest('[data-ping]')) {
-        root.querySelector('button[data-ping], [data-ping] button')?.focus({preventScroll:true});
+        root.querySelector('[data-ping]:not(:disabled)')?.focus({preventScroll:true});
       }
     }
     return;
   }
   if (pingMode&&!panel&&['arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
-    const targets=[...root.querySelectorAll('button[data-ping], [data-ping] button.rank-threat, [data-ping] button.enemy-face')];
+    const targets=[...root.querySelectorAll('[data-ping]:not(:disabled)')];
     if (targets.length) {
       event.preventDefault();
       const index=targets.indexOf(document.activeElement);
       const direction=key==='arrowup'||key==='arrowleft'?-1:1;
       targets[(index+direction+targets.length)%targets.length].focus({preventScroll:true});
+    }
+    return;
+  }
+  if (spectating()&&!panel) {
+    if (key==='escape') {
+      event.preventDefault();
+      cycleHeroView(activeHero);
     }
     return;
   }
@@ -9424,9 +9482,11 @@ function receiveRoom(snapshot,{force=false}={}) {
   const phase=old?.run?.phase;
   const room=snapshot.room;
   if (old?.id===room.id && old.revision>room.revision) return;
-  const newPing=room.ping&&room.ping.id!==old?.ping?.id&&Date.now()-room.ping.at<5000;
+  const newPing=room.ping&&room.ping.id!==old?.ping?.id&&Date.now()-room.ping.at<3000;
+  if (old?.id===room.id&&room.connections===undefined) room.connections=old.connections;
   if (!force&&old?.id===room.id&&old.revision===room.revision) {
     online.room=room;
+    if (room.connections!==old.connections) paintPartyConnections();
     if (hoverAvailable()) paintSharedHovers();
     if (newPing&&room.run) showPing(room.ping);
     return;
@@ -9490,6 +9550,14 @@ function receiveRoom(snapshot,{force=false}={}) {
       stopRunCombatMotion();
       clearPopup();
     } else presentEvents(previous,jump);
+    if (pendingXPlay&&state.phase==='combat') {
+      const {hero,key,target}=pendingXPlay;
+      const card=state.combat.heroes[hero]?.hand?.find(entry=>entry.key===key);
+      if (!card||!heroTurnOpen(state)||playability(state,hero,card)||
+          !combatTargets(state,hero,describeCard(card),card.id).includes(target??null)) {
+        pendingXPlay=null;
+      }
+    }
     if (!pendingBattleResult&&!resultTransition&&state.log[0]!==previous.log[0]) announceRunLog(state.log[0]??'');
     if (activeDrag) endBoardDrag();
   }
@@ -9530,19 +9598,23 @@ function scheduleRoomPoll(immediate=false) {
     const {id,revision}=online.room;
     roomPollInFlight=true;
     try {
-      if (!online.busy&&document.visibilityState==='visible') {
+      if (!online.busy) {
         const hover=hoverAvailable()?'&presence=1&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
-        const advanced=online.room.stackWaiting&&!activeDrag?
+        const connections='&connections='+encodeURIComponent(JSON.stringify(online.room.connections??[]));
+        const advanced=document.visibilityState==='visible'&&online.room.stackWaiting&&!activeDrag?
           await onlineRequest(`rooms/${id}/action`,{...(online.protocol===onlineProtocol?{protocol:onlineProtocol,revision,runId:online.room.runId}:{}),command:{type:'resolve-stack'}}):null;
-        const snapshot=advanced??await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}`);
+        const snapshot=advanced??await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}${connections}`);
         if (online.room?.id===id) roomPollFailures=0;
         if (snapshot&&online.room?.id===id&&!online.busy) {
-          if (!snapshot.hovers) {
+          if (snapshot.room) {
             if (!activeDrag) receiveRoom(snapshot);
-          }
-          else if (online.room.revision===revision) {
-            online.room.hovers=snapshot.hovers;
-            paintSharedHovers();
+          } else if (online.room.revision===revision) {
+            if (snapshot.hovers) online.room.hovers=snapshot.hovers;
+            if (snapshot.connections) {
+              online.room.connections=snapshot.connections;
+              paintPartyConnections();
+            }
+            if (snapshot.hovers) paintSharedHovers();
           }
         }
       }
