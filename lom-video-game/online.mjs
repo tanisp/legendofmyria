@@ -630,8 +630,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
           forecast:stackCardForecast(room.run,job.seat,job.input,job.answers,job.payment),
           ...(job.seat===seat&&job.input.type==='play'?{cardKey:job.input.key}:{})
         }))}:null,
-        resolvingEffect:resolvingAction(room,true),actionNotice:room.actionNotices?.[seat],undoAvailable:debug&&Boolean(room.previous),
-        previousPhaseAvailable:debug&&Boolean(previousPhase(room)),phaseRewindRevision:room.phaseRewindRevision,
+        resolvingEffect:resolvingAction(room,true),actionNotice:room.actionNotices?.[seat],undoAvailable:debug&&Boolean(room.previous||room.checkpoints?.canUndo),
+        previousPhaseAvailable:debug&&Boolean(room.checkpoints?.previousPhase||previousPhase(room)),phaseRewindRevision:room.phaseRewindRevision,
         undoNotice:room.undoNotice,
         teammateViews:teammateViews(room.run,seat,room.actionQueue),
         players:room.seats.map(player=>{
@@ -783,10 +783,18 @@ export function createOnlineService({directory,origin,developers='',developerPas
       }
       else {
         const {replay,...gameplay}=state;
-        const olderPhase=previousPhase(room);
-        room.phaseHistory??=olderPhase?[olderPhase]:[];
+        const oldPrevious=room.previous;
         room.previous=structuredClone(gameplay);
-        if (next.phase!==state.phase) room.phaseHistory=room.phaseHistory.slice(-39).concat(room.previous);
+        if (room.checkpoints) {
+          if (next.phase!==state.phase) {
+            room.checkpoints.previousPhase=true;
+            room.checkpoints.added.push(room.previous);
+          }
+        } else {
+          const olderPhase=previousPhase({...room,previous:oldPrevious});
+          room.phaseHistory??=olderPhase?[olderPhase]:[];
+          if (next.phase!==state.phase) room.phaseHistory=room.phaseHistory.slice(-39).concat(room.previous);
+        }
       }
       if (terminal.has(next.phase)&&!next.finishedAt) next.finishedAt=Date.now();
       recordDecision(state,next,input,seat,{ready});

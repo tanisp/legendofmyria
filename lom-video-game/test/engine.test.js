@@ -1151,7 +1151,7 @@ test('Tsunami fills extra targets by HP priority and can include a Location afte
   const hit=(count)=>{
     const run=structuredClone(state);
     run.combat.heroes[0].hand=Array.from({length:count},()=>({id:'strike',key:run.nextKey++}));
-    const result=play(run,'TC17',{target:first.id});
+    const result=resolveChoices(play(run,'TC17',{target:first.id}));
     return [first,second,third,location].filter(foe=>result.visualEvents.some(event=>
       event.label?.includes(' with Tsunami')&&event.anchor==='target:'+foe.id)).map(foe=>foe.id);
   };
@@ -1164,6 +1164,52 @@ test('Tsunami fills extra targets by HP priority and can include a Location afte
   assert.deepEqual(hit(4),[first.id,second.id,third.id,'location']);
   location.slot=4;
   assert.deepEqual(hit(4),[first.id,second.id,third.id]);
+});
+
+test('Consecutive attack hover and play offer every full group around the chosen enemy',()=>{
+  const state=encounterFixture('hobgoblin','BGL2');
+  const foes=state.combat.enemies.filter(foe=>foe.kind==='BG06');
+  const [first,second,third,fourth]=[...foes,{...structuredClone(foes[0]),id:'fourth-grunt'}];
+  state.combat.enemies=[first,second,third,fourth];
+  state.combat.enemies.forEach((foe,index)=>Object.assign(foe,{slot:index,hp:10,max:10,tokens:{}}));
+  state.combat.location.slot=0;
+  const card={id:'AD18',key:state.nextKey++};
+  Object.assign(state.combat.heroes[0],{infiniteEnergy:true,hand:[card]});
+  const command={type:'play',hero:0,key:card.key,target:second.id};
+  const game=dispatch(state,command);
+  const expected=[[first.id,second.id,third.id],[second.id,third.id,fourth.id],[first.id,second.id,'location'],[second.id,third.id,'location']];
+  const key=ids=>ids.toSorted().join();
+  const groups=game.combat.prompt.targetGroups;
+  assert.deepEqual(groups.map(key).sort(),expected.map(key).sort());
+  assert.deepEqual(forecastCard(state,command).targetGroups,groups);
+  for (const [option,targets] of groups.entries()) {
+    const resolved=dispatch(game,{type:'choose-effect',option});
+    for (const foe of resolved.combat.enemies) assert.equal(foe.hp,targets.includes(foe.id)?8:10);
+    assert.equal(resolved.combat.location.hp,targets.includes('location')?2:4);
+  }
+});
+
+test('A lethal Light Ripple keeps its original adjacent choices after the enemies advance',()=>{
+  const state=encounterFixture('hobgoblin','BGL2');
+  state.party[0].rank=2;
+  const [first,target,third]=state.combat.enemies.filter(foe=>foe.kind==='BG06');
+  const fourth={...structuredClone(third),id:'fourth-grunt'};
+  state.combat.enemies=[first,target,third,fourth];
+  state.combat.enemies.forEach((foe,index)=>Object.assign(foe,{slot:index,hp:10,max:10,tokens:{}}));
+  Object.assign(target,{hp:3,tokens:{mark:1}});
+  state.combat.location.slot=0;
+  const actor=state.combat.heroes[0];
+  const card={id:'LB18',key:state.nextKey++};
+  Object.assign(actor,{infiniteEnergy:true,hand:[card],tokens:{power:1}});
+  const command={type:'play',hero:0,key:card.key,target:target.id};
+  const allowed=[first.id,third.id,'location'].sort();
+  assert.deepEqual(forecastCard(state,command).targetOptions.toSorted(),allowed);
+  let run=dispatch(state,command);
+  assert.deepEqual(run.combat.prompt.targetOptions.toSorted(),allowed);
+  run=dispatch(run,{type:'choose-effect',option:run.combat.prompt.targetOptions.indexOf('location')});
+  assert.deepEqual(run.combat.prompt.targetOptions.toSorted(),allowed);
+  run=dispatch(run,{type:'choose-effect',option:run.combat.prompt.targetOptions.indexOf(third.id)});
+  assert.equal(run.combat.enemies.find(foe=>foe.id===third.id).tokens.blind,1);
 });
 
 test('mandatory hand effects automatically choose the only remaining card',()=>{

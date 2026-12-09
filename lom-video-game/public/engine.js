@@ -2528,7 +2528,7 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     prompt.choices.every(([,step,...rest])=>!rest.length&&['gain','heal','add-energy','draw'].includes(step?.[0]))
     ?prompt.choices.map(([label])=>label):undefined;
   const triggers=[...new Map(outcomes.flatMap(({forecast})=>[...forecast.triggers])).values()];
-  return {changes,check:outcomes.some(({forecast})=>forecast.extreme?forecast.checkIndex:forecast.icons.length),followUp,...(maxX?{maxX}:{}),
+  return {changes,targetGroups:prompt?.targetGroups,targetOptions:prompt?.targetOptions,check:outcomes.some(({forecast})=>forecast.extreme?forecast.checkIndex:forecast.icons.length),followUp,...(maxX?{maxX}:{}),
     source:forecast.source??prompt?.source,activations:forecast.activations,triggers,preselectable,...(options?{options}:{})};
 }
 

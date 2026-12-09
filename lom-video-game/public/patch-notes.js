@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v597', tags:['multiplayer','ux','bugfix'], notes:[
+    'Consecutive attacks preview every eligible target and let you choose between legal groups, including groups with Locations.',
+    'Adjacent follow-up attacks keep the neighbors of the enemy you hit when defeating it shifts the board.',
+    'Online actions save the room, replay, and action receipt together and keep older undo checkpoints in the database.'
+  ]},
   {version:'Beta v596', tags:['multiplayer','ux'], notes:[
     'Separated shared cursor updates from gameplay so they no longer hold the room lock.',
     'Reduced multiplayer database requests and halved the combat stack delay to 300 ms.'

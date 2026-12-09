@@ -6,7 +6,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v591';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v596';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v597';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -507,10 +507,10 @@ const heroPortrait = (id,variant) => {
     data-mod-base-image="${gamePath(base)}"`} alt="">`;
 };
 const button = (text, action, options = {}) => {
-  const { value, css = '', disabled = false, pressed, expanded, controls, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, rewardCard, motionSlot, keyshortcuts=keyShortcut(proceed?'proceedKey':menuKeybinds[action]) } = options;
+  const { value, css = '', disabled = false, pressed, expanded, controls, label, describedBy, tooltip, nativeTitle, ariaDisabled, proceed, rewardCard, motionSlot, targetGroup, keyshortcuts=keyShortcut(proceed?'proceedKey':menuKeybinds[action]) } = options;
   return `<button type="button" class="btn ${css}" data-act="${action}" ${value === undefined ? '' : `data-val="${escape(value)}"`}
     ${expanded===undefined?'':`aria-expanded="${expanded}"`} ${controls?`aria-controls="${escape(controls)}"`:''}
-    ${rewardCard?`data-reward-card="${escape(rewardCard)}"`:''} ${motionSlot?`data-motion-slot="${escape(motionSlot)}"`:''}
+    ${targetGroup?`data-target-group="${escape(JSON.stringify(targetGroup))}"`:''} ${rewardCard?`data-reward-card="${escape(rewardCard)}"`:''} ${motionSlot?`data-motion-slot="${escape(motionSlot)}"`:''}
     ${disabled ? 'disabled' : ''} ${ariaDisabled?'aria-disabled="true"':''} ${nativeTitle?`title="${escape(nativeTitle)}"`:''} ${proceed?'data-proceed':''} ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${label ? `aria-label="${escape(label)}"` : ''} ${describedBy?`aria-describedby="${escape(describedBy)}"`:''} ${tooltip?`data-tooltip="${escape(tooltip)}"`:''} ${keyshortcuts?`aria-keyshortcuts="${escape(keyshortcuts)}"`:''}>${text}</button>`;
 };
 function proceedButton(text,action,command,disabled=false) {
@@ -3244,7 +3244,7 @@ function choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHand
     ...boardOptions.heroes.values(),...boardOptions.enemies.values(),
     ...boardOptions.ranks.values(),...boardOptions.slots.values()].map(option=>option.index));
   const choosingTarget = boardOptions.heroes.size || boardOptions.enemies.size;
-  const {choices,label:question,context,handCount,handLimit,effectCount}=battle.prompt;
+  const {choices,label:question,context,handCount,handLimit,effectCount,targetGroups}=battle.prompt;
   const count=handCount??effectCount??1;
   const trinity=question==='Choose a token'&&battle.contexts[context]?.card==='AD08';
   const relicActivation=question==='Choose an activation effect'&&battle.contexts[context]?.relic;
@@ -3306,7 +3306,7 @@ function choiceOverlay(battle,handOptions,boardOptions,resourceOptions,readyHand
       cardOptions++;
       return artButton(item,'effect',{value:index,label,css:'choice-art'});
     }
-    return button(escape(label),'effect',{value:index,css:'primary choice-action',
+    return button(escape(label),'effect',{value:index,css:'primary choice-action',targetGroup:targetGroups?.[index],
       keyshortcuts:readyHandPrompt&&label==='Skip'?'Enter':undefined});
   }).join('');
   const targetLabel=choosingTarget&&!options?enemyPromptLabel(state,battle):null;
@@ -6314,6 +6314,25 @@ for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEv
     root.querySelector(`${selector} :focus-visible`)?.closest(selector):root.querySelector(`${selector}:hover`);
   showEnemyChoiceForecast(entering?piece:retained);
 });
+for (const type of ['pointerover','pointerout','focusin','focusout']) root.addEventListener(type,event=>{
+  const button=event.target.closest('[data-target-group]');
+  if (!button||event.pointerType==='touch'||button.contains(event.relatedTarget)) return;
+  const entering=type==='pointerover'||type==='focusin';
+  const retained=type==='pointerout'?button.matches(':focus-visible'):button.matches(':hover');
+  clearCardForecast(enemyChoicePreview);
+  if (!entering&&!retained) return;
+  enemyChoicePreview.zone=root.querySelector('[data-card-play-zone]');
+  if (!enemyChoicePreview.zone) return;
+  const group=JSON.parse(button.dataset.targetGroup);
+  const option=Number(button.dataset.val);
+  const actual=state.combat?.prompt?.targetGroups?.[option];
+  let forecast={changes:[]};
+  if (actual?.join(',')===group.join(',')) {
+    try { forecast=forecastCard(state,{type:'choose-effect',option}); }
+    catch { /* A simultaneous online action can close the choice. */ }
+  }
+  paintCardForecast(enemyChoicePreview,{...forecast,targetGroups:[group]});
+});
 root.addEventListener('pointerdown',()=>clearCardForecast(enemyChoicePreview),true);
 
 function showStackForecast(row) {
@@ -6344,6 +6363,12 @@ function paintCardForecast(view,forecast,{target,stack=false,initial=false,color
   const {followUp,source,activations=[],triggers=[]}=forecast;
   syncForecastTriggers(view,triggers);
   const changes=[...forecast.changes];
+  const alternatives=new Set((forecast.targetOptions??forecast.targetGroups?.flat())?.map(id=>'target:'+id));
+  for (const id of alternatives) {
+    if (id!==target&&anchors.has(id)&&!changes.some(change=>change.id===id)) {
+      changes.push({id,name:anchors.get(id).dataset.pingName,tokens:[],targetOption:true});
+    }
+  }
   if (!primary&&!changes.some(change=>anchors.has(change.id))&&(triggers.length||activations.length)&&view.card) {
     const hero=view.card.hero;
     changes.push({id:'hero:'+hero,name:heroes[state.party[hero].id].name,tokens:[]});
@@ -6375,7 +6400,8 @@ function paintCardForecast(view,forecast,{target,stack=false,initial=false,color
       transformed?`Flips to ${escape(transformed)}${transformChance<1?` (${hitPercent(transformChance)})`:''}`:''
     ].filter(Boolean);
     if ((push||pushMoves.length)&&!effects.length) continue;
-    const detail=index===0&&followUp&&!/^(Push |Choose a push direction\b)/.test(followUp)&&followUp;
+    const detail=change.targetOption?(forecast.targetGroups?.length===1?'In this group':'Possible target'):
+      (id===target||index===0&&!primary)&&followUp&&!/^(Push |Choose a push direction\b)/.test(followUp)&&followUp;
     const badge = document.createElement('div');
     badge.className = 'card-forecast';
     badge.dataset.forecastFor = id;
@@ -6389,7 +6415,7 @@ function paintCardForecast(view,forecast,{target,stack=false,initial=false,color
       + (index===0 && activations.length?`<small>Energy activations</small>${activations.map(relic=>
         `<small class="forecast-relic"><b>${escape(relic.name)}</b> · ${escape(relic.description??'Resolve its effect.')}</small>`).join('')}`:'');
     root.append(badge);
-    if (stack||id.startsWith('target:')&&effects.length) anchor.classList.add('board-forecast-target');
+    if (stack||id.startsWith('target:')&&(effects.length||change.targetOption||alternatives.has(id))) anchor.classList.add('board-forecast-target');
     if (color) anchor.style.setProperty('--forecast-color',color);
     view.cardForecast.push({badge,anchor});
   }

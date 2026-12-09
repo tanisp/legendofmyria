@@ -21,7 +21,7 @@ function roomDirectory(room) {
 }
 
 function snapshot(room) {
-  const {actionReceipts,run,...state}=room;
+  const {actionReceipts,checkpoints,run,...state}=room;
   if (!run) return {...state,run};
   const {replay,...gameplay}=run;
   return {...state,run:{...gameplay,replay:replay&&{...replay,frames:[]}}};
@@ -41,6 +41,38 @@ export async function appendFrames(db,id,run,frames,offset=0) {
   await db.query(`INSERT INTO myria_replay_frames(room_id,run_id,ordinal,frame)
     SELECT $1,$2,$3+ordinality-1,value FROM jsonb_array_elements($4::jsonb) WITH ORDINALITY`,
   [id,run.startedAt,offset,json(frames)]);
+}
+
+async function saveRoomAction(db,room,changed,frames,offset,receipts) {
+  if (!changed&&!frames.length&&!receipts.length) return;
+  const state=changed?json(snapshot(room)):null;
+  const checkpoints=room.checkpoints;
+  // Keep undo snapshots in PostgreSQL. Normal moves only send the current state and newly created checkpoints.
+  await db.query(`WITH saved AS (
+    UPDATE myria_rooms r SET host=$2,members=$3,revision=$4,phase=$5,closed=$6,listed=$7,directory=$8,
+      state=CASE WHEN NOT $10::boolean THEN $9::jsonb ELSE $9::jsonb
+        || jsonb_build_object('previous',COALESCE($9::jsonb->'previous',r.state->'previous'))
+        || CASE WHEN NOT ($9::jsonb ? 'previous') THEN
+            CASE WHEN r.state ? 'phaseHistory' THEN jsonb_build_object('phaseHistory',r.state->'phaseHistory') ELSE '{}'::jsonb END
+          ELSE jsonb_build_object('phaseHistory',(
+            SELECT COALESCE(jsonb_agg(value ORDER BY ordinality),'[]'::jsonb) FROM (
+              SELECT value,ordinality FROM jsonb_array_elements(
+                CASE WHEN jsonb_typeof(r.state->'phaseHistory')='array' THEN r.state->'phaseHistory'
+                  WHEN r.state#>>'{previous,phase}'<>r.state#>>'{run,phase}' THEN jsonb_build_array(r.state->'previous')
+                  ELSE '[]'::jsonb END || $11::jsonb
+              ) WITH ORDINALITY ORDER BY ordinality DESC LIMIT 40
+            ) recent
+          )) END END
+    WHERE r.id=$1 AND $9::jsonb IS NOT NULL
+  ), replay AS (
+    INSERT INTO myria_replay_frames(room_id,run_id,ordinal,frame)
+    SELECT $1,$12,$13+ordinality-1,value FROM jsonb_array_elements($14::jsonb) WITH ORDINALITY
+  )
+  INSERT INTO myria_action_receipts(room_id,run_id,action_key,receipt)
+    SELECT $1,$12,key,value FROM jsonb_each($15::jsonb)`,
+  [room.id,hostOf(room),membersOf(room),room.revision,room.run?.phase??null,Boolean(room.closedAt),
+    room.listed===true,json(roomDirectory(room)),state,Boolean(checkpoints),json(checkpoints?.added??[]),
+    room.run?.startedAt??null,offset,json(frames),json(Object.fromEntries(receipts))]);
 }
 
 async function loadReplay(db,room) {
@@ -221,10 +253,19 @@ async function readContext(db,request,url,path,payload,write) {
   const sessionDirectory=['/session','/logout','/account','/rooms'].includes(path)||
     Boolean(selected&&!['hover','energy-preference','relic-preference'].includes(operation));
   const listing=path==='/session'&&url.searchParams.has('lobbies');
+  const isAction=write&&operation==='action';
   let roomRows=[];
   if (selected) {
-    const result=await db.query('SELECT state FROM myria_rooms WHERE id=$1'+(write?' FOR NO KEY UPDATE':''),[selected]);
-    roomRows=result.rows.map(row=>row.state);
+    const compactAction=isAction&&!['undo','debug'].includes(payload.command?.type);
+    const columns=compactAction?`state - 'previous' - 'phaseHistory' AS state,
+      jsonb_typeof(state->'previous')='object' AS undo,
+      CASE WHEN jsonb_typeof(state->'phaseHistory')='array' THEN jsonb_array_length(state->'phaseHistory')>0
+        ELSE state#>>'{previous,phase}'<>state#>>'{run,phase}' END AS previous_phase`:'state';
+    const result=await db.query('SELECT '+columns+' FROM myria_rooms WHERE id=$1'+(write?' FOR NO KEY UPDATE':''),[selected]);
+    roomRows=result.rows.map(row=>{
+      if (compactAction) row.state.checkpoints={canUndo:row.undo===true,previousPhase:row.previous_phase===true,added:[]};
+      return row.state;
+    });
   } else if (path==='/rooms'&&viewer&&write) {
     const result=await db.query('SELECT state FROM myria_rooms WHERE host=$1 ORDER BY id FOR UPDATE',[viewer]);
     roomRows=result.rows.map(row=>row.state);
@@ -234,8 +275,9 @@ async function readContext(db,request,url,path,payload,write) {
     roomRows=result.rows.map(row=>row.state);
   }
 
-  const originals=new Map(roomRows.map(room=>[room.id,json(snapshot(room))]));
-  const actionRoom=write&&operation==='action'?roomRows[0]:null;
+  const originals=new Map(isAction?[]:roomRows.map(room=>[room.id,json(snapshot(room))]));
+  const actionRoom=isAction?roomRows[0]:null;
+  const actionRevision=actionRoom?.revision;
   const action=actionRoom?await readActionMetadata(db,actionRoom,viewer,payload,now):null;
   const replayStart=new Map();
   for (const room of roomRows) {
@@ -290,6 +332,14 @@ async function readContext(db,request,url,path,payload,write) {
       ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data`,[key,value]),
     key=>db.query('DELETE FROM myria_attempts WHERE key=$1',[key]));
     if (status>=400) return;
+    if (actionRoom) {
+      const frames=actionRoom.run?.replay?.frames??[];
+      const existingFrames=replayFrameCounts.get(actionRoom.id)??0;
+      const offset=(replayStart.get(actionRoom.id)??0)+existingFrames;
+      const receipts=Object.entries(actionRoom.actionReceipts??{}).filter(([key])=>!before.receipts.has(key));
+      await saveRoomAction(db,actionRoom,actionRoom.revision!==actionRevision,frames.slice(existingFrames),offset,receipts);
+      return;
+    }
     if (studioSession&&path==='/logout') await db.query('DELETE FROM myria_sessions WHERE token_hash=$1',[sessionKey]);
     for (const [group,guest] of [['sessions',false],['guestSessions',true]]) {
       await syncMap(before[group],entries(data[group]),(hash,value)=>db.query(`INSERT INTO myria_sessions(token_hash,username,expires,guest) VALUES($1,$2,$3,$4)
@@ -338,6 +388,7 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
     const label=path.replace(/\/rooms\/[\w-]{12}/,'/rooms/:room');
     let db;
     let databaseMs=0,queryMs=0,queries=0,poolWaitMs=0;
+    let readMs=0,applyMs=0,saveMs=0,commitMs=0;
     try {
       if (write&&request.headers.origin!==origin) {
         response.writeHead(403,{'Content-Type':'application/json','Cache-Control':'no-store'});
@@ -353,8 +404,7 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
         try { return await db.query(...args); }
         finally { queryMs+=performance.now()-started; }
       }};
-      await db.query(write?'BEGIN':'BEGIN READ ONLY');
-      await db.query("SET LOCAL lock_timeout='3s'");
+      await db.query(`${write?'BEGIN':'BEGIN READ ONLY'}; SET LOCAL lock_timeout='3s'`);
       if (write&&path==='/studio-exchange') {
         const cookie=studioExchange&&await redeemStudioTicket(measured,payload.ticket,studioExchange);
         if (cookie) responseBuffer.setHeader('Set-Cookie',cookie);
@@ -364,7 +414,9 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
           {error:'The Studio sign-in expired. Open Studio and sign in again.'}));
       } else {
         request.onlineClientAddress=clientAddress(request);
+        const readStart=performance.now();
         const context=await readContext(measured,request,url,path,payload,write);
+        readMs=performance.now()-readStart;
         if (context.presence) {
           responseBuffer.setHeader('Content-Type','application/json');
           responseBuffer.setHeader('Cache-Control','no-store');
@@ -374,11 +426,19 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
           responseBuffer.writeHead(204).end();
         } else {
           if (write) request.onlinePayload=payload;
+          const applyStart=performance.now();
           await createOnlineService({storage:context.storage,origin,developers,creators})(request,responseBuffer,url,path);
-          if (write) await context.save(responseBuffer.status);
+          applyMs=performance.now()-applyStart;
+          if (write) {
+            const saveStart=performance.now();
+            await context.save(responseBuffer.status);
+            saveMs=performance.now()-saveStart;
+          }
         }
       }
+      const commitStart=performance.now();
       await db.query('COMMIT');
+      commitMs=performance.now()-commitStart;
       databaseMs=performance.now()-began;
       response.writeHead(responseBuffer.status,responseBuffer.headers);
       response.end(responseBuffer.body);
@@ -392,7 +452,9 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
       db?.release();
       log({event:'multiplayer.request',route:label,method:request.method,status:response.statusCode,
         bytes:Buffer.byteLength(responseBuffer.body??''),ms:Math.round(performance.now()-since),
-        databaseMs:Math.round(databaseMs),queryMs:Math.round(queryMs),queries,poolWaitMs:Math.round(poolWaitMs)});
+        databaseMs:Math.round(databaseMs),queryMs:Math.round(queryMs),queries,poolWaitMs:Math.round(poolWaitMs),
+        ...(label.endsWith('/action')?{readMs:Math.round(readMs),applyMs:Math.round(applyMs),
+          saveMs:Math.round(saveMs),commitMs:Math.round(commitMs)}:{})});
     }
   };
 }

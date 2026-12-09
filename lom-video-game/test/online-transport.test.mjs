@@ -194,6 +194,39 @@ test('PostgreSQL cursor updates and polling do not wait on the gameplay lock', {
   }));
 });
 
+test('PostgreSQL compact moves preserve earlier phases for undo and rewind', {skip:!dbUrl},async()=>{
+  let elevated=false;
+  await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin,
+    ...(elevated?{developers:'checkpoint-host',creators:'checkpoint-host'}:{})}),async (client,restart)=>{
+    const host=client();
+    await host('/session',{mode:'register',username:'checkpoint-host',password});
+    await pool.query(`UPDATE myria_accounts SET data=data || '{"developer":true}'::jsonb WHERE username=$1`,['checkpoint-host']);
+    elevated=true;
+    restart();
+    const {room}=await host('/rooms',{},201);
+    const path='/rooms/'+room.id;
+    const {room:chosen}=await host(path+'/hero',{revision:room.revision,id:'reaver',mentor:'adept'});
+    const {room:started}=await host(path+'/start',{revision:chosen.revision,seed:123});
+    const {rows:[{state}]}=await pool.query('SELECT state FROM myria_rooms WHERE id=$1',[room.id]);
+    state.run.reward.locked=true;
+    state.run.reward.tasks=[[]];
+    state.phaseHistory=Array.from({length:40},(_,index)=>({phase:'map',revision:index+1}));
+    await putRoom(pool,state);
+    const {room:moved}=await host(path+'/action',{revision:started.revision,command:{type:'continue'}});
+    assert.equal(moved.run.phase,'formation');
+    assert.equal(moved.undoAvailable,true);
+    assert.equal(moved.previousPhaseAvailable,true);
+    const {rows:[{state:saved}]}=await pool.query('SELECT state FROM myria_rooms WHERE id=$1',[room.id]);
+    assert.deepEqual(saved.phaseHistory.slice(0,-1),state.phaseHistory.slice(1));
+    assert.deepEqual(saved.phaseHistory.at(-1),saved.previous);
+    assert.equal(saved.previous.phase,'rewards');
+    assert.equal(saved.checkpoints,undefined);
+    const {room:rewound}=await host(path+'/action',{revision:moved.revision,command:{type:'debug',action:'previous-phase'}});
+    assert.equal(rewound.run.phase,'rewards');
+    assert.equal(rewound.run.startedAt,started.run.startedAt);
+  }));
+});
+
 test('A lost action response is retried with the same ID', async()=>{
   const payload={actionId:randomUUID(),runId:17};
   let attempts=0;

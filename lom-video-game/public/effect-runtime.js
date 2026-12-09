@@ -58,6 +58,38 @@ function consecutiveEnemyTargets(candidates,target,count) {
   return group;
 }
 
+function consecutiveEnemyGroups(candidates,target,count) {
+  if (!candidates.includes(target)||count<=0) return [];
+  const foes=candidates.filter(foe=>foe.kind);
+  const location=candidates.find(foe=>foe.id==='location');
+  const sameRank=location?foes.filter(foe=>sharesLocationRank(foe,location)):[];
+  if (count===1||target===location&&!sameRank.length) return [[target]];
+  const groups=[];
+  const addWindows=(length,includeLocation)=>{
+    for (let start=0;length>0&&start+length<=foes.length;start++) {
+      const window=foes.slice(start,start+length);
+      if (target!==location&&!window.includes(target)) continue;
+      if (includeLocation) {
+        const inRank=window.filter(foe=>sameRank.includes(foe)).length;
+        if (!inRank||target===location&&inRank<Math.min(sameRank.length,length)) continue;
+      }
+      const members=includeLocation?[...window,location]:window;
+      groups.push([target,...members.filter(foe=>foe!==target)]);
+    }
+  };
+  for (let size=Math.min(count,candidates.length);size>0&&!groups.length;size--) {
+    if (target!==location) addWindows(size,false);
+    if (location) addWindows(size-1,true);
+  }
+  const preferred=consecutiveEnemyTargets(candidates,target,count);
+  const first=groups.findIndex(group=>group.length===preferred.length&&group.every(foe=>preferred.includes(foe)));
+  if (first>=0) {
+    groups.splice(first,1);
+    groups.unshift(preferred);
+  }
+  return groups.length?groups:[[target]];
+}
+
 const hitSpendResource = options => options.spend?.[0]??(options.powerApply?'power':
   options.markApply||options.markSteps||options.markDamage||options.markReplay?'mark':null);
 
@@ -207,7 +239,7 @@ export function createEffects(api) {
     }));
   }
   function enemyScope(state, context, scope) {
-    if (scope==='neighbors'||scope==='neighbor-choice'||scope?.[0]==='consecutive') api.requirePushDirection(state);
+    if (scope==='neighbors'||scope==='neighbor-choice'||['consecutive','target-group'].includes(scope?.[0])) api.requirePushDirection(state);
     const battle=state.combat, foes=active(battle), target=enemyFor(state,context);
     if (scope==='all') return targetsInRange(state,2);
     if (scope==='range') return targetsInRange(state,cards[context.card]?.range ?? 2);
@@ -227,12 +259,16 @@ export function createEffects(api) {
           (target.hp===0&&foe.slot<targetEnd&&target.slot<foeEnd);
       }).sort((left,right)=>targetPriority(left)-targetPriority(right));
     }
-    if (Array.isArray(scope)&&scope[0]==='consecutive') {
+    if (scope?.[0]==='target-group') {
       const candidates=targetsInRange(state,cards[context.card]?.range??2);
-      const count=Math.floor(evaluate(state,context,scope[1]));
-      return consecutiveEnemyTargets(candidates,target,count);
+      return scope[1].map(id=>candidates.find(foe=>foe.id===id)).filter(Boolean);
     }
+    if (scope?.[0]==='consecutive') return consecutiveScope(state,context,scope)[0]??[];
     return target && !target.dead && target.hp!==0?[target]:[];
+  }
+  function consecutiveScope(state,context,scope) {
+    return consecutiveEnemyGroups(targetsInRange(state,cards[context.card]?.range??2),enemyFor(state,context),
+      Math.floor(evaluate(state,context,scope[1])));
   }
   function friendlyScope(state,context,scope) {
     const index=context.hero;
@@ -450,11 +486,32 @@ export function createEffects(api) {
     };
     const canSpend=resource=>resource==='mark'?target?.tokens.mark:tokenCount(actor,resource);
     const namedTarget=foe=>foe.kind?enemies[foe.kind].name:locations[state.node.location].name;
-    const chooseNeighbor=(label,steps,resource)=>{
+    const groupScope=(scope,operation)=>{
+      if (scope?.[0]!=='consecutive') return false;
+      api.requirePushDirection(state);
+      const groups=consecutiveScope(state,context,scope);
+      const targetGroups=groups.map(group=>group.map(foe=>foe.id));
+      const options=groups.map((group,index)=>[group.map(foe=>{
+        const name=namedTarget(foe);
+        const duplicates=active(battle).filter(other=>namedTarget(other)===name);
+        return foe.kind&&duplicates.length>1?`${name} ${duplicates.indexOf(foe)+1}`:name;
+      }).join(' + '),operation(['target-group',targetGroups[index]])]);
+      if (options.length>1) {
+        prompt('Choose a target group',options);
+        battle.prompt.targetGroups=targetGroups;
+      } else if (options.length) more(options[0].slice(1));
+      return true;
+    };
+    const neighbors=()=>enemyScope(state,context,'neighbors');
+    const survivingNeighbors=ids=>ids===undefined?neighbors():ids.map(id=>enemyFor(state,{target:id}))
+      .filter(foe=>foe&&!foe.dead&&(foe.hp===null||foe.hp>0));
+    const chooseNeighbor=(label,steps,resource,ids)=>{
       if (resource&&!canSpend(resource)) return;
-      prompt(label,enemyScope(state,context,'neighbors').map(foe=>[
+      const candidates=survivingNeighbors(ids);
+      prompt(label,candidates.map(foe=>[
         namedTarget(foe),['set','target',foe.id],...(resource?[['pay',resource,steps]]:steps),['set','target',context.target]
       ]));
+      if (candidates.length) battle.prompt.targetOptions=candidates.map(foe=>foe.id);
     };
     const checkDeaths=()=>{resolveDeaths(state);return finishIfNeeded(state);};
     const recoverable=(zone,type)=>actor[zone].filter(entry=>entry.key!==context.key&&available(entry,type));
@@ -473,7 +530,8 @@ export function createEffects(api) {
           const hp=state.party[index].hp;
           return hp>0&&hp<heroHP;
         });
-        case 'apply': return value(second)>0&&enemyScope(state,selection,scope).some(foe=>
+        case 'apply': return value(second)>0&&(scope?.[0]==='consecutive'
+          ?consecutiveScope(state,selection,scope).flat():enemyScope(state,selection,scope)).some(foe=>
           !enemies[foe.kind]?.immunity?.includes(first)&&!(foe.id==='location'&&['poison','bleed'].includes(first)));
         case 'choose-target': return targetsInRange(state,first??cards[context.card]?.range??2)
           .some(foe=>second.some(step=>canResolve(step,{...selection,target:foe.id})));
@@ -515,10 +573,10 @@ export function createEffects(api) {
       case 'gain': friendlyScope(state,context,c).forEach(i=>grant(b,(amount,origins)=>gain(i,a,amount,origins)));break;
       case 'apply': {
         if(c==='neighbor-choice') chooseNeighbor('Choose an adjacent enemy to apply '+a.charAt(0).toUpperCase()+a.slice(1)+' to',[['apply',a,b]]);
-        else for (const foe of enemyScope(state,context,c)) grant(b,(amount,origins)=>applyToken(foe,a,amount,[],origins));
+        else if (!groupScope(c,scope=>['apply',a,b,scope])) for (const foe of enemyScope(state,context,c)) grant(b,(amount,origins)=>applyToken(foe,a,amount,[],origins));
         break;
       }
-      case 'choose-neighbor': chooseNeighbor(a,b,c);break;
+      case 'choose-neighbor': chooseNeighbor(a,b,c,target?.dead?context.defeatedTargetNeighbors:undefined);break;
       case 'any-token': {
         const tokens=['strength','block','stealth','keen','tough','ward','move','power'];
         prompt('Choose a token',tokens.map(token=>[token,['gain',token,a]]));
@@ -921,6 +979,7 @@ export function createEffects(api) {
       }
       case 'hit': {
         const specification=b??{};
+        if (groupScope(specification.scope,scope=>['hit',a,{...specification,scope}])) break;
         const foes=enemyScope(state,context,specification.scope);
         if(!foes.length) break;
         const spendable=hitSpendResource(specification);
@@ -957,15 +1016,19 @@ export function createEffects(api) {
           previous=next;
         }
         if (spentBonus) tokenBonuses.push([specification.spend[0],spentBonus,[specification.paidOrigin]]);
+        const hasAdjacentFollowUp=(specification.paid&&(specification.markDamage||specification.markReplay))||
+          battle.queue.some(queued=>queued.context===id&&queued.step[0]==='choose-neighbor');
+        const adjacent=hasAdjacentFollowUp?neighbors().map(foe=>foe.id):undefined;
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
           card:context.card,playKey:context.stagedTrigger?.key??context.key,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,
           group:context.stagedTrigger?.key??id,targetBonuses:specification.targetBonuses,targetBonusOrigins:specification.targetBonusOrigins,
           tokenBonuses,attackerTokens});
+        if (adjacent&&target?.hp<=0) context.defeatedTargetNeighbors=adjacent;
         const effects=[];
         const funding=specification.paid&&spendable
           ?mergeTokenCredits([{id:spendable,seat:context.hero}],specification.paidOrigin?.tokenCredits):[];
         for(const result of results) {
-          if(result.hit&&specification.paid&&specification.markDamage) effects.push(['credited',funding,[['adjacent-damage',specification.markDamage]]]);
+          if(result.hit&&specification.paid&&specification.markDamage) effects.push(['credited',funding,[['adjacent-damage',specification.markDamage,adjacent]]]);
           if(!result.hit||result.target.hp===0)continue;
           const foe=result.target;
           if(specification.apply?.length) {
@@ -988,7 +1051,7 @@ export function createEffects(api) {
           if(specification.paid) {
             if(specification.powerApply||specification.markApply) applyToken(foe,specification.powerApply??specification.markApply,1,funding);
             if(specification.markSteps) effects.push(['credited',funding,specification.markSteps]);
-            if(specification.markReplay) effects.push(['credited',funding,[['neighbor-replay',context.card]]]);
+            if(specification.markReplay) effects.push(['credited',funding,[['neighbor-replay',context.card,adjacent]]]);
           }
         }
         if(specification.focusOnce&&results.some(result=>result.damage>0)) gain(context.hero,'focus',1);
@@ -997,10 +1060,14 @@ export function createEffects(api) {
         break;
       }
       case 'adjacent-damage':
-        chooseNeighbor('Choose an adjacent enemy to deal '+a+' damage to',[['damage',a]]);break;
-      case 'neighbor-replay':
-        chooseEnemy('Choose an adjacent enemy to replay '+cards[a].name+' against',enemyScope(state,context,'neighbors').map(foe=>[
-          namedTarget(foe),['replay-at',a,foe.id]]));break;
+        chooseNeighbor('Choose an adjacent enemy to deal '+a+' damage to',[['damage',a]],undefined,b);break;
+      case 'neighbor-replay': {
+        const candidates=survivingNeighbors(b);
+        chooseEnemy('Choose an adjacent enemy to replay '+cards[a].name+' against',candidates.map(foe=>[
+          namedTarget(foe),['replay-at',a,foe.id]]));
+        if (battle.prompt) battle.prompt.targetOptions=candidates.map(foe=>foe.id);
+        break;
+      }
       case 'finish':
         if(!checkDeaths()) api.compact(state);
         break;
