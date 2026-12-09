@@ -6,7 +6,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v589';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v589';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v590';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -118,6 +118,7 @@ let state = restoreOfflineSave(savedSandbox??readOfflineSave());
 const onlineQuery = new URLSearchParams(location.search);
 
 let accountMode='login';
+let activeLobbyToClose=null;
 const online = {connection:'checking',user:null,rooms:[],lobbies:[],lobbyStatus:'',hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',joining:false,busy:false};
 const canUseMods=()=>!offlineDownload&&online.user?.creator===true;
 const modsAccount=()=>canUseMods()?(online.user.studio?'studio:':'player:')+online.user.name:null;
@@ -4340,6 +4341,10 @@ function closePanel() {
     root.querySelector(`[data-act="${opener}"]`)?.focus({preventScroll:true});
   }
   if (action==='lobby-close') root.querySelector('[data-act="online-confirm-close"]')?.focus({preventScroll:true});
+  if (action==='active-lobby-close') {
+    activeLobbyToClose=null;
+    root.querySelector('[data-act="menu-mode"][data-val="online"]')?.focus({preventScroll:true});
+  }
   if (action==='abandon-run') root.querySelector('[data-act="abandon-run"]')?.focus();
   if (action==='mods') root.querySelector('[data-act="mods"]')?.focus({preventScroll:panel!=='settings'});
   if (action==='erase-run') root.querySelector('[data-act="erase-run"]')?.focus({preventScroll:true});
@@ -4386,7 +4391,13 @@ function dialog(openPatchUpdates) {
   let panelClass = '';
   let panelStyle = '';
   let panelActions = '';
-  if (panel === 'lobby-close') {
+  if (panel === 'active-lobby-close') {
+    title='Close your active lobby?';
+    panelClass='close-lobby-dialog';
+    body=`<p>Closing this lobby abandons the current run for everyone.</p>
+      <div class="dialog-actions">${button('Cancel','close',{css:'quiet'})}
+      ${button('Close Lobby','online-close',{css:'primary'})}</div>`;
+  } else if (panel === 'lobby-close') {
     title = 'Close this lobby?';
     panelClass = 'close-lobby-dialog';
     body = `<p>Everyone will return to the main menu. Your invite link will work again when you reopen the lobby.</p>
@@ -8275,7 +8286,10 @@ root.addEventListener('click', event => {
       replaceAdventurePending=false;
       sandboxChoicePending=false;
       adventureMode=val;
-      if (val==='online'&&online.user&&!canCloseHostedLobby(online.hostLobby)) return onlineClick('online-host');
+      if (val==='online'&&online.user) return onlineOperation(async()=>{
+        receiveRoom(await onlineRequest('session'));
+        await startOnlineFromMenu();
+      });
       return render();
     }
     if (act==='glossary') {
@@ -9812,16 +9826,34 @@ async function showOnlineConnection() {
   if (online.resuming&&rooms.length===1) return onlineClick('online-open',rooms[0].id);
 }
 
+const startingOnlineFromMenu=()=>screen==='menu'&&menuSection==='start'&&adventureMode==='online';
+
+async function startOnlineFromMenu() {
+  if (!startingOnlineFromMenu()) return;
+  const hosted=online.hostLobby;
+  if (online.user&&hosted?.running) {
+    const {room}=await onlineRequest('rooms/'+hosted.id);
+    if (!startingOnlineFromMenu()) return;
+    if (room.seat===0&&room.run&&!terminalRun(room.run)) {
+      activeLobbyToClose={id:room.id,startedAt:room.run.startedAt};
+      panel='active-lobby-close';
+    }
+  } else if (online.user&&!canCloseHostedLobby(hosted)) return openOnlineLobby();
+  render();
+}
+
 function closeHostedLobby() {
   if (online.room) return changeRoom('close');
+  const active=panel==='active-lobby-close'?activeLobbyToClose:null;
   const hosted=online.hostLobby;
-  if (!canCloseHostedLobby(hosted)) return;
+  if (!active&&!canCloseHostedLobby(hosted)) return;
   return onlineOperation(async()=>{
-    const path='rooms/'+hosted.id;
+    const path='rooms/'+(active?.id??hosted.id);
     const close=async()=>{
       const {room}=await onlineRequest(path);
-      if (room.run||room.seat!==0) throw Error('This lobby is no longer open.');
-      return onlineRequest(path+'/close',{revision:room.revision});
+      const sameRun=room.run&&room.run.startedAt===active?.startedAt&&!terminalRun(room.run);
+      if (room.seat!==0||(active?!sameRun:room.run)) throw Error('This lobby has changed. Open Online again.');
+      return onlineRequest(path+'/close',{revision:room.revision,...(active?{abandon:true}:{})});
     };
     let latest;
     try { latest=await close(); }
@@ -9834,6 +9866,7 @@ function closeHostedLobby() {
       } else if (problem.status!==410) throw problem;
     }
     receiveRoom(latest??await onlineRequest('session'));
+    activeLobbyToClose=null;
     panel=null;
     render();
     document.querySelector('#announcement').textContent='Lobby closed.';
@@ -9934,10 +9967,7 @@ root.addEventListener('submit',event=>{
         closePanel();
         if (root.querySelector('[data-open-lobbies]')) void refreshListedLobbies();
       }
-      else if (screen==='menu'&&menuSection==='start'&&adventureMode==='online') {
-        render();
-        if (!canCloseHostedLobby(online.hostLobby)) await openOnlineLobby();
-      }
+      else if (startingOnlineFromMenu()) await startOnlineFromMenu();
       else {
         render();
         if (online.hosting) {

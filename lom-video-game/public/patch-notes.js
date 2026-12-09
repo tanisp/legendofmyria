@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v590', tags:['multiplayer','ux'], notes:[
+    'Start Adventure → Online asks hosts to close the lobby when they already have an active run.'
+  ]},
   {version:'Beta v589', tags:['multiplayer','ux'], notes:[
     'Hosts can close an open lobby from Start Adventure → Online without entering Hero Select.'
   ]},
