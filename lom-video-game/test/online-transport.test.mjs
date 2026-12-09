@@ -166,6 +166,34 @@ test('PostgreSQL transport isolates seats, rooms and retries', {skip:!dbUrl},asy
     await putRoom(pool,state);
   })));
 });
+test('PostgreSQL cursor updates and polling do not wait on the gameplay lock', {skip:!dbUrl},async()=>{
+  await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin}),async client=>{
+    const host=client(),guest=client();
+    await host('/session',{mode:'register',username:'cursor-host',password});
+    const {room}=await host('/rooms',{},201);
+    const path='/rooms/'+room.id;
+    const {room:joined}=await guest(path+'/join',{});
+    const lock=await pool.connect();
+    try {
+      await lock.query('BEGIN');
+      await lock.query('SELECT id FROM myria_rooms WHERE id=$1 FOR NO KEY UPDATE',[room.id]);
+      const pointer=[300,400];
+      const hover={kind:'hero',target:'crow',pointer};
+      await guest(path+'/hover',hover,204);
+      const poll=path+'?revision='+joined.revision+'&presence=1&hover=';
+      const {hovers}=await host(poll);
+      assert.deepEqual(hovers,[{seat:1,...hover,offset:null,hero:null}]);
+      await host(poll+encodeURIComponent(JSON.stringify(hovers)),undefined,204);
+      await guest(path+'/hover',{target:null},204);
+      assert.deepEqual((await host(poll+encodeURIComponent(JSON.stringify(hovers)))).hovers,[]);
+    } finally {
+      await lock.query('ROLLBACK');
+      lock.release();
+    }
+    assert.equal((await host(path)).room.revision,joined.revision);
+  }));
+});
+
 test('A lost action response is retried with the same ID', async()=>{
   const payload={actionId:randomUUID(),runId:17};
   let attempts=0;

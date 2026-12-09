@@ -346,7 +346,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(dashQueued.stack.queued[0].name,'Dash');
     assert.equal(dashQueued.run.combat.heroes[0].floating,dashPlan.run.combat.heroes[0].floating-1);
     assert.equal(dashQueued.run.combat.heroes[0].tokens.move,dashPlan.run.combat.heroes[0].tokens.move);
-    await delay(620);
+    await delay(320);
     const dashCommit=(await guest(path+'/action',{command:{type:'resolve-stack'}})).room;
     assert.equal(dashCommit.stackWaiting,false);
     assert.equal(dashCommit.run.combat.prompt,null);
@@ -447,7 +447,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const queued=await act(host,{type:'choose-effect',plan:newTurn.run.combat.planId,option:0});
     assert.equal(queued.stack.queued[0].name,'Tidecaller’s Ease');
     assert.equal(queued.run.combat.heroes[1].energy.find(source=>source.id==='R001').ready,true);
-    await delay(620);
+    await delay(320);
     const afterEase=(await guest(path+'/action',{command:{type:'resolve-stack'}})).room;
     let settled=afterEase;
     for (let choice=0;choice<4;choice++) {
@@ -520,7 +520,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
       command:{type:'play',key:finisher.key,target:sourceEnemy.id}})).room;
     assert.equal(queuedFinisher.stackWaiting,true);
     assert.equal((await host(path)).room.run.combat.planId,plaguePlan.run.combat.planId);
-    await delay(620);
+    await delay(320);
     const afterFinisher=(await guest(path+'/action',{command:{type:'resolve-stack'}})).room;
     assert.equal(afterFinisher.run.combat.enemies.find(foe=>foe.id===sourceEnemy.id).dead,true);
     const resumed=(await host(path)).room;

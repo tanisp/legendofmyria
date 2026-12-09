@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v596', tags:['multiplayer','ux'], notes:[
+    'Separated shared cursor updates from gameplay so they no longer hold the room lock.',
+    'Reduced multiplayer database requests and halved the combat stack delay to 300 ms.'
+  ]},
   {version:'Beta v595', tags:['bugfix'], notes:[
     'Skull Scavenger now offers to spend 1 Power to draw 2 cards when an enemy dies during the Hero Turn.'
   ]},

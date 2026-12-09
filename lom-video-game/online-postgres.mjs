@@ -1,4 +1,4 @@
-import { createOnlineService, digest, guestCookieName, playerCookieName, readOnlineBody, requestCookie, roomConnections } from './online.mjs';
+import { createOnlineService, digest, guestCookieName, playerCookieName, readOnlineBody, readRoomHovers, requestCookie, roomConnections, roomHoverEntry } from './online.mjs';
 import { keepRunHistory, isRunDevice } from './public/run-history.js';
 import { backfillRedDraws, needsRedDrawBackfill } from './public/red-draw-history.js';
 import { onlineProtocol } from './public/online-protocol.js';
@@ -43,12 +43,11 @@ export async function appendFrames(db,id,run,frames,offset=0) {
   [id,run.startedAt,offset,json(frames)]);
 }
 
-async function loadReplay(db,room,full) {
+async function loadReplay(db,room) {
   if (!room.run?.replay) return 0;
   const result=await db.query(`SELECT ordinal,frame FROM myria_replay_frames WHERE room_id=$1 AND run_id=$2
-    ORDER BY ordinal ${full?'ASC':'DESC LIMIT 1'}`,[room.id,room.run.startedAt]);
+    ORDER BY ordinal`,[room.id,room.run.startedAt]);
   room.run.replay.frames=result.rows.map(row=>row.frame);
-  return full?0:result.rows[0]?.ordinal??0;
 }
 
 async function lockKeys(db,keys) {
@@ -105,6 +104,72 @@ async function syncMap(previous,current,put,remove) {
 const entries=object=>new Map(Object.entries(object));
 const retained=object=>entries(structuredClone(object));
 
+async function readPresence(db,id,now,includeHovers) {
+  const {rows:[row]}=await db.query(`SELECT r.directory, r.revision, r.members,
+    r.closed OR (r.phase IS NULL AND EXISTS(SELECT 1 FROM myria_host_lobbies h
+      WHERE h.username=r.host AND h.room_id<>r.id)) AS closed,
+    CASE WHEN r.phase='rewards' THEN r.state#>'{run,reward}' END AS reward,
+    CASE WHEN $3 THEN (SELECT jsonb_object_agg(username,data) FROM myria_presence
+      WHERE room_id=r.id AND expires>$2) END AS hovers
+    FROM myria_rooms r WHERE r.id=$1`,[id,now,includeHovers]);
+  if (row?.directory.run) {
+    const {seats,run}=row.directory;
+    run.party=seats;
+    run.reward=row.reward;
+  }
+  return row;
+}
+
+function checkPresenceRequest(condition,status,message) {
+  if (!condition) throw Object.assign(new Error(message),{status});
+}
+
+async function writePresence(db,id,viewer,payload,now) {
+  checkPresenceRequest(viewer,401,'Open the invite link to join as a guest.');
+  const row=await readPresence(db,id,now,false);
+  checkPresenceRequest(row,404,'That invite room could not be found.');
+  checkPresenceRequest(!row.closed,410,row.directory.run?.abandoned?'The host abandoned this run.':'The host closed this lobby.');
+  checkPresenceRequest(row.members.includes(viewer),403,'Join the room first.');
+  const entry=roomHoverEntry(row.directory,payload,now);
+  if (!entry) {
+    await db.query('DELETE FROM myria_presence WHERE room_id=$1 AND username=$2',[id,viewer]);
+  } else {
+    await db.query(`INSERT INTO myria_presence(room_id,username,expires,data)
+      SELECT id,$2,$3,$4 FROM myria_rooms WHERE id=$1 AND NOT closed AND $2=ANY(members)
+      ON CONFLICT(room_id,username) DO UPDATE SET expires=EXCLUDED.expires,data=EXCLUDED.data`,
+    [id,viewer,entry.expires,entry]);
+  }
+  return {unchanged:true};
+}
+
+async function readActionMetadata(db,room,viewer,payload,now) {
+  const seat=room.seats.findIndex(member=>member.user===viewer);
+  const receiptKey=payload.actionId&&Number.isSafeInteger(payload.runId)?seat+':'+payload.actionId:null;
+  const runId=room.run?.replay?room.run.startedAt??null:null;
+  // Read the receipt and replay tail after acquiring the room lock, so a waiting retry sees the previous commit.
+  const {rows:[metadata]}=await db.query(`WITH related AS MATERIALIZED (
+      SELECT CASE WHEN phase='combat' AND NOT (directory->'run' ? 'encounter')
+        THEN jsonb_set(directory,'{run,encounter}',COALESCE(state#>'{run,node,encounter}','null'::jsonb))
+        ELSE directory END AS directory,host,members
+      FROM myria_rooms WHERE members && $2::text[] OR host=ANY($2::text[])
+    ), names AS (
+      SELECT unnest($2::text[] || $3::text[]) AS username
+      UNION SELECT unnest(members) FROM related
+    )
+    SELECT ARRAY(SELECT directory FROM related) AS summaries,
+      COALESCE((SELECT jsonb_object_agg(username,room_id) FROM myria_host_lobbies
+        WHERE username=ANY($2::text[] || $7::text[]) OR username IN (SELECT host FROM related)),'{}') AS hosts,
+      COALESCE((SELECT jsonb_object_agg(username,data) FROM myria_accounts WHERE username IN (SELECT username FROM names)),'{}') AS users,
+      COALESCE((SELECT jsonb_object_agg(username,data) FROM myria_presence WHERE room_id=$1 AND expires>$4),'{}') AS hovers,
+      (SELECT to_jsonb(tail) FROM (
+        SELECT ordinal,frame FROM myria_replay_frames WHERE room_id=$1 AND run_id=$5 ORDER BY ordinal DESC LIMIT 1
+      ) AS tail) AS replay,
+      (SELECT receipt FROM myria_action_receipts WHERE room_id=$1 AND run_id=$6 AND action_key=$8) AS receipt`,
+    [room.id,[viewer,accountName(payload.username)].filter(Boolean),membersOf(room),now,runId,receiptKey?payload.runId:null,[hostOf(room)],receiptKey]);
+  if (metadata.receipt) room.actionReceipts={[receiptKey]:metadata.receipt};
+  return metadata;
+}
+
 async function readContext(db,request,url,path,payload,write) {
   const [,routeId,operation]=roomRoute.exec(path)??[];
   const selected=path==='/rooms'&&/^[\w-]{12}$/.test(payload.id??'')?payload.id:routeId;
@@ -120,20 +185,17 @@ async function readContext(db,request,url,path,payload,write) {
   const viewer=request.studio?.identity?'studio:'+request.studio.identity.id:
     login??sessions.rows.find(row=>row.token_hash===guestKey&&row.guest)?.username;
   const target=accountName(payload.action==='create'?payload.username:payload.id);
+  if (write&&routeId&&operation==='hover') return writePresence(db,routeId,viewer,payload,now);
   if (!write&&routeId&&!operation&&viewer&&url.searchParams.has('revision')) {
-    const hasHover=url.searchParams.has('hover');
-    const {rows}=await db.query(`SELECT r.revision,r.members,r.directory->>'pingId' AS ping
-      FROM myria_rooms r WHERE r.id=$1 AND NOT r.closed AND r.members @> ARRAY[$2]::text[]
-      AND (r.phase IS NOT NULL OR NOT EXISTS(SELECT 1 FROM myria_host_lobbies h
-        WHERE h.username=r.host AND h.room_id<>r.id))
-      AND (NOT $3 OR NOT EXISTS(SELECT 1 FROM myria_presence p WHERE p.room_id=r.id AND p.expires>$4))`,
-    [routeId,viewer,hasHover,now]);
-    if (rows[0]?.revision===url.searchParams.get('revision')&&
-        (!url.searchParams.has('ping')||(rows[0].ping??'0')===url.searchParams.get('ping'))&&
-        (!hasHover||url.searchParams.get('hover')==='[]')) {
-      const connections=roomConnections(routeId,rows[0].members,viewer,now);
-      if (url.searchParams.has('connections')&&url.searchParams.get('connections')!==json(connections)) return {connections};
-      return {unchanged:true};
+    const row=await readPresence(db,routeId,now,url.searchParams.has('hover'));
+    if (row&&!row.closed&&row.members.includes(viewer)&&row.revision===url.searchParams.get('revision')&&
+        (!url.searchParams.has('ping')||String(row.directory.pingId??0)===url.searchParams.get('ping'))) {
+      const connections=roomConnections(routeId,row.members,viewer,now);
+      const connectionUpdate=url.searchParams.has('connections')&&url.searchParams.get('connections')!==json(connections)?{connections}:null;
+      if (!url.searchParams.has('hover')) return connectionUpdate?{presence:connectionUpdate}:{unchanged:true};
+      const hovers=readRoomHovers(row.directory,user=>row.hovers?.[user],now);
+      if (url.searchParams.get('hover')===json(hovers)) return connectionUpdate?{presence:connectionUpdate}:{unchanged:true};
+      if (url.searchParams.get('presence')==='1') return {presence:{hovers,...connectionUpdate}};
     }
   }
   const remote=request.onlineClientAddress;
@@ -161,7 +223,7 @@ async function readContext(db,request,url,path,payload,write) {
   const listing=path==='/session'&&url.searchParams.has('lobbies');
   let roomRows=[];
   if (selected) {
-    const result=await db.query('SELECT state FROM myria_rooms WHERE id=$1'+(write?' FOR UPDATE':''),[selected]);
+    const result=await db.query('SELECT state FROM myria_rooms WHERE id=$1'+(write?' FOR NO KEY UPDATE':''),[selected]);
     roomRows=result.rows.map(row=>row.state);
   } else if (path==='/rooms'&&viewer&&write) {
     const result=await db.query('SELECT state FROM myria_rooms WHERE host=$1 ORDER BY id FOR UPDATE',[viewer]);
@@ -173,13 +235,18 @@ async function readContext(db,request,url,path,payload,write) {
   }
 
   const originals=new Map(roomRows.map(room=>[room.id,json(snapshot(room))]));
+  const actionRoom=write&&operation==='action'?roomRows[0]:null;
+  const action=actionRoom?await readActionMetadata(db,actionRoom,viewer,payload,now):null;
   const replayStart=new Map();
   for (const room of roomRows) {
-    if (onlineHistory||path==='/rooms'&&write&&isEnded(room.run)) await loadReplay(db,room,true);
-    else if (operation==='action'&&write) replayStart.set(room.id,await loadReplay(db,room,false));
+    if (onlineHistory||path==='/rooms'&&write&&isEnded(room.run)) await loadReplay(db,room);
+    else if (action&&room.run?.replay) {
+      room.run.replay.frames=action.replay?[action.replay.frame]:[];
+      replayStart.set(room.id,action.replay?.ordinal??0);
+    }
   }
   const replayFrameCounts=new Map(roomRows.map(room=>[room.id,room.run?.replay?.frames?.length??0]));
-  const summaries=sessionDirectory?await db.query(listing?`SELECT directory FROM myria_rooms
+  const summaries=action?{rows:action.summaries.map(directory=>({directory}))}:sessionDirectory?await db.query(listing?`SELECT directory FROM myria_rooms
     WHERE listed AND NOT closed AND phase IS NULL AND cardinality(members)<6`:
     `SELECT CASE WHEN phase='combat' AND NOT (directory->'run' ? 'encounter')
       THEN jsonb_set(directory,'{run,encounter}',COALESCE(state#>'{run,node,encounter}','null'::jsonb))
@@ -188,20 +255,20 @@ async function readContext(db,request,url,path,payload,write) {
   listing?[]:[[viewer,accountName(payload.username)].filter(Boolean)]):{rows:[]};
   const rooms=Object.fromEntries([...summaries.rows.map(row=>row.directory),...roomRows].map(room=>[room.id,room]));
   const hosts=[...new Set([viewer,accountName(payload.username),...Object.values(rooms).map(hostOf)].filter(Boolean))];
-  const hostLobbies=keyed((await db.query('SELECT username,room_id FROM myria_host_lobbies WHERE username=ANY($1::text[])',[hosts])).rows,'username','room_id');
+  const hostLobbies=action?.hosts??keyed((await db.query('SELECT username,room_id FROM myria_host_lobbies WHERE username=ANY($1::text[])',[hosts])).rows,'username','room_id');
 
   const affected=[viewer,login,accountName(payload.username),target,...Object.values(rooms).flatMap(membersOf)].filter(Boolean);
-  const users=keyed((await db.query(directory||path==='/accounts'?'SELECT username,data FROM myria_accounts':
+  const users=action?.users??keyed((await db.query(directory||path==='/accounts'?'SELECT username,data FROM myria_accounts':
     'SELECT username,data FROM myria_accounts WHERE username=ANY($1::text[])',directory||path==='/accounts'?[]:[affected])).rows,'username');
   if (write&&(path==='/account'||path==='/accounts')) {
     const others=await db.query('SELECT * FROM myria_sessions WHERE username=ANY($1::text[]) AND NOT guest',[[viewer,target].filter(Boolean)]);
     sessions={rows:[...new Map([...sessions.rows,...others.rows].map(row=>[row.token_hash,row])).values()]};
   }
-  const reads=await db.query('SELECT key,data FROM myria_attempts WHERE key=ANY($1::text[])',[attemptKeys]);
+  const attempts=attemptKeys.length?keyed((await db.query('SELECT key,data FROM myria_attempts WHERE key=ANY($1::text[])',[attemptKeys])).rows,'key'):{};
   const accounts=sessions.rows.filter(row=>!row.guest);
   const guests=sessions.rows.filter(row=>row.guest);
   const sessionMap=rows=>Object.fromEntries(rows.map(row=>[row.token_hash,{user:row.username,expires:Number(row.expires)}]));
-  const data={users,rooms,hostLobbies,attempts:keyed(reads.rows,'key'),sessions:sessionMap(accounts),guestSessions:sessionMap(guests)};
+  const data={users,rooms,hostLobbies,attempts,sessions:sessionMap(accounts),guestSessions:sessionMap(guests)};
 
   const archives=new Map((onlineHistory?await db.query('SELECT archive_id,record FROM myria_completed WHERE members @> ARRAY[$1]::text[]',[subject]):{rows:[]})
     .rows.map(({archive_id,record})=>[archive_id,{...record,path:archive_id}]));
@@ -209,17 +276,10 @@ async function readContext(db,request,url,path,payload,write) {
     offlineSubject&&path==='/history'?await db.query(`SELECT * FROM myria_offline WHERE username=$1
       AND ($2::text IS NULL OR id=$2 OR erased)`,[offlineSubject,historyId??null]):{rows:[]})
     .rows.map(row=>[mapKey(row.username,row.id),row]));
-  const hovers=new Map((selected?await db.query('SELECT username,data FROM myria_presence WHERE room_id=$1 AND expires>$2',
-    [selected,now]):{rows:[]}).rows.map(row=>[row.username,row.data]));
-
+  const hovers=action?new Map(Object.entries(action.hovers)):new Map((selected?await db.query(
+    'SELECT username,data FROM myria_presence WHERE room_id=$1 AND expires>$2',[selected,now]):{rows:[]})
+    .rows.map(row=>[row.username,row.data]));
   const room=selected&&rooms[selected];
-  if (room&&operation==='action'&&payload.actionId&&Number.isSafeInteger(payload.runId)) {
-    const seat=room.seats.findIndex(member=>member.user===viewer);
-    const key=seat+':'+payload.actionId;
-    const {rows}=await db.query('SELECT receipt FROM myria_action_receipts WHERE room_id=$1 AND run_id=$2 AND action_key=$3',
-      [selected,payload.runId,key]);
-    if (rows.length) room.actionReceipts={[key]:rows[0].receipt};
-  }
   const before={users:retained(users),sessions:retained(data.sessions),guestSessions:retained(data.guestSessions),
     attempts:retained(data.attempts),hosts:retained(hostLobbies),archives:new Map(archives),offline:new Map(offlineRows),
     hovers:new Map(hovers),receipts:new Map(Object.entries(room?.actionReceipts??{}))};
@@ -305,10 +365,10 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
       } else {
         request.onlineClientAddress=clientAddress(request);
         const context=await readContext(measured,request,url,path,payload,write);
-        if (context.connections) {
+        if (context.presence) {
           responseBuffer.setHeader('Content-Type','application/json');
           responseBuffer.setHeader('Cache-Control','no-store');
-          responseBuffer.writeHead(200).end(json({connections:context.connections}));
+          responseBuffer.writeHead(200).end(json(context.presence));
         } else if (context.unchanged) {
           responseBuffer.setHeader('Cache-Control','no-store');
           responseBuffer.writeHead(204).end();

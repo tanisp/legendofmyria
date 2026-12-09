@@ -6,7 +6,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v591';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v595';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v596';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -9631,6 +9631,10 @@ function showClosedLobby(message,{mainMenu=false}={}) {
 function scheduleRoomPoll(immediate=false) {
   clearTimeout(roomPollTimer);
   if (!online.room||roomPollInFlight) return;
+  const interval=Math.min(10000,(hoverAvailable()?750:2000)*2**Math.min(roomPollFailures,4));
+  const stackWait=online.room.stackWaitMs;
+  const waitForStack=Number.isFinite(stackWait)&&!roomPollFailures&&document.visibilityState==='visible'&&!activeDrag;
+  const pollDelay=waitForStack?Math.min(interval,Math.max(75,stackWait)):interval;
   roomPollTimer=setTimeout(async()=>{
     if (!online.room) return;
     const {id,revision}=online.room;
@@ -9677,8 +9681,7 @@ function scheduleRoomPoll(immediate=false) {
       if (diagnostics) diagnostics.innerHTML=multiplayerDiagnosticRows();
       scheduleRoomPoll();
     }
-  },immediate?0:Math.min(10000,(hoverAvailable()?750:2000)*2**Math.min(roomPollFailures,4))+
-    (roomPollFailures?Math.random()*250:0));
+  },immediate?0:pollDelay+(roomPollFailures?Math.random()*250:0));
 }
 
 async function onlineOperation(task,{preserve=false,onError}={}) {

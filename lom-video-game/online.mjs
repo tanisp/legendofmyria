@@ -15,7 +15,7 @@ import { onlineProtocol } from './public/online-protocol.js';
 
 const cookieName = 'myria_session';
 const guestCookie = 'myria_guest';
-const stackDelayMs = 600;
+const stackDelayMs = 300;
 const sessionLife = 30 * 24 * 60 * 60 * 1000;
 const terminal = new Set(['victory','defeat']);
 const runOutcome = run => run?.abandoned ? 'abandoned' : terminal.has(run?.phase)?run.phase:null;
@@ -178,6 +178,55 @@ function queueAutomaticEase(room) {
 const secret = () => randomBytes(24).toString('base64url');
 const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };
 const check = (condition,status,message) => { if (!condition) fail(status,message); };
+function presenceScope(room) {
+  if (room.seats.length<2) return null;
+  if (!room.run) return 'lobby';
+  const {phase,depth,reward}=room.run;
+  return `${phase}:${depth}:${reward?.locked??false}`;
+}
+function hoverScope(room,kind,target) {
+  if (room.seats.length<2 || typeof target!=='string') return null;
+  if (!room.run&&kind==='board'&&target==='lobby') return presenceScope(room);
+  if (!room.run) return (kind==='hero'||kind==='mentor'&&room.seats.length===2)&&Object.hasOwn(heroes,target)?'lobby':null;
+  const {phase,depth,reward}=room.run;
+  if (kind==='board') return (target==='map'||target===phase&&['combat','formation','rewards'].includes(target)||
+    target==='hand'&&phase==='combat')?presenceScope(room):null;
+  if (phase!=='rewards') return null;
+  const pair=/^([01]),([0-5]),(ability|virtue)$/.exec(target);
+  if (kind==='reward'&&!reward.locked&&pair) {
+    const entry=reward.rows[pair[1]][pair[2]];
+    return `${depth}:${entry.card.id}:${entry.virtue}`;
+  }
+  if (kind==='add'&&reward.locked&&/^[0-5]$/.test(target)&&reward.add?.[target]) {
+    return `${depth}:${reward.add[target].id}`;
+  }
+  return null;
+}
+export function readRoomHovers(room,readHover,now=Date.now()) {
+  const phase=presenceScope(room);
+  if (!phase) return [];
+  return room.seats.flatMap((player,seat)=>{
+    const entry=readHover(player.user);
+    if (entry?.phase!==phase||entry.expires<=now) return [];
+    const hover=hoverScope(room,entry.kind,entry.target)===entry.scope&&entry.scope;
+    const hero=room.run?.party[seat]?.id??entry.hero??player.id;
+    return hover||entry.pointer?[{seat,kind:hover?entry.kind:null,target:hover?entry.target:null,
+      pointer:entry.pointer,offset:hover?entry.offset:null,hero:hero??null}]:[];
+  });
+}
+
+export function roomHoverEntry(room,{target,kind,pointer=null,offset=null,hero=null},now=Date.now()) {
+  if (target===null&&pointer===null) return null;
+  const phase=presenceScope(room);
+  const scope=hoverScope(room,kind,target);
+  check(phase&&(target===null||scope),400,'Choose a visible hero or reward to preview.');
+  const point=value=>value===null||Array.isArray(value)&&value.length===2&&
+    value.every(coordinate=>Number.isInteger(coordinate)&&coordinate>=0&&coordinate<=1000);
+  check(point(pointer)&&point(offset),400,'Invalid cursor position.');
+  check(hero===null||typeof hero==='string'&&Object.hasOwn(heroes,hero),400,'Choose an available hero.');
+  return {kind,target,pointer,offset,hero,phase,scope,expires:now+5500};
+}
+
 const accountName = value => typeof value==='string' ? value.trim().toLowerCase() : '';
 const validUsername = value => /^[a-z0-9][a-z0-9_-]{2,23}$/.test(value);
 const validHistoryAccount = value => typeof value==='string'&&/^(?:studio:\d+|player:[a-z0-9][a-z0-9_-]{2,23})$/.test(value);
@@ -541,49 +590,15 @@ export function createOnlineService({directory,origin,developers='',developerPas
     writeFileSync(file+'.new',JSON.stringify(entry),{mode:0o600});
     renameSync(file+'.new',file);
   }
-  function presenceScope(room) {
-    if (room.seats.length<2) return null;
-    if (!room.run) return 'lobby';
-    const {phase,depth,reward}=room.run;
-    return `${phase}:${depth}:${reward?.locked??false}`;
-  }
-  function hoverScope(room,kind,target) {
-    if (room.seats.length<2 || typeof target!=='string') return null;
-    if (!room.run&&kind==='board'&&target==='lobby') return presenceScope(room);
-    if (!room.run) return (kind==='hero'||kind==='mentor'&&room.seats.length===2)&&Object.hasOwn(heroes,target)?'lobby':null;
-    const {phase,depth,reward}=room.run;
-    if (kind==='board') return (target==='map'||target===phase&&['combat','formation','rewards'].includes(target)||
-      target==='hand'&&phase==='combat')?presenceScope(room):null;
-    if (phase!=='rewards') return null;
-    const pair=/^([01]),([0-5]),(ability|virtue)$/.exec(target);
-    if (kind==='reward'&&!reward.locked&&pair) {
-      const entry=reward.rows[pair[1]][pair[2]];
-      return `${depth}:${entry.card.id}:${entry.virtue}`;
-    }
-    if (kind==='add'&&reward.locked&&/^[0-5]$/.test(target)&&reward.add?.[target]) {
-      return `${depth}:${reward.add[target].id}`;
-    }
-    return null;
-  }
-  function roomHovers(room) {
-    const phase=presenceScope(room);
-    if (!phase) return [];
-    const now=Date.now();
-    return room.seats.flatMap((player,seat)=>{
-      const entry=readHover(room,player.user);
-      if (entry?.phase!==phase||entry.expires<=now) return [];
-      const hover=hoverScope(room,entry.kind,entry.target)===entry.scope&&entry.scope;
-      const hero=room.run?.party[seat]?.id??entry.hero??player.id;
-      return hover||entry.pointer?[{seat,kind:hover?entry.kind:null,target:hover?entry.target:null,
-        pointer:entry.pointer,offset:hover?entry.offset:null,hero:hero??null}]:[];
-    });
-  }
+  const roomHovers=room=>readRoomHovers(room,user=>readHover(room,user));
   function answer(login,room=null,hovers=room?roomHovers(room):[]) {
     const {user}=login, developer=isDeveloper(login);
     const creator=isCreator(login), debug=canDebugRun(login,room?.run);
     const seat=room?.seats.findIndex(player=>player.user===user);
     const hosted=login.guest?null:hostLobby(user);
     const stackOpen=heroTurnOpen(room?.run);
+    const nextAction=room?.actionQueue?.[0];
+    const stackWaiting=Boolean(stackOpen&&nextAction&&!room.run.combat.prompt);
     return {
       protocol:onlineProtocol,
       user:login.guest?null:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',
@@ -608,7 +623,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
         ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
         readyQueued:(room.actionQueue??[]).some(job=>job.seat===seat&&job.input.type==='end'),
-        stackWaiting:Boolean(stackOpen&&room.actionQueue?.length&&!room.run.combat.prompt),
+        stackWaiting,
+        ...(stackWaiting&&nextAction.seat===seat?{stackWaitMs:Math.max(0,nextAction.eligibleAt-Date.now())}:{}),
         stack:room.run?{active:stackOpen?resolvingAction(room):null,queued:(stackOpen?room.actionQueue??[]:[]).filter(job=>job.face!==false).map(job=>({
           ...(job.face??actionFace(room.run,job.seat,job.input)),
           forecast:stackCardForecast(room.run,job.seat,job.input,job.answers,job.payment),
@@ -1158,19 +1174,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
             return response.writeHead(204).end();
           }
           if (operation==='hover') {
-            const {target,kind,pointer=null,offset=null,hero=null}=payload;
-            if (target===null&&pointer===null) {
-              writeHover(room,member.user,null);
-            } else {
-              const phase=presenceScope(room);
-              const scope=hoverScope(room,kind,target);
-              check(phase&&(target===null||scope),400,'Choose a visible hero or reward to preview.');
-              const point=value=>value===null||Array.isArray(value)&&value.length===2&&
-                value.every(coordinate=>Number.isInteger(coordinate)&&coordinate>=0&&coordinate<=1000);
-              check(point(pointer)&&point(offset),400,'Invalid cursor position.');
-              check(hero===null||typeof hero==='string'&&Object.hasOwn(heroes,hero),400,'Choose an available hero.');
-              writeHover(room,member.user,{kind,target,pointer,offset,hero,phase,scope,expires:Date.now()+5500});
-            }
+            writeHover(room,member.user,roomHoverEntry(room,payload));
             return response.writeHead(204).end();
           }
           const input=payload.command;
