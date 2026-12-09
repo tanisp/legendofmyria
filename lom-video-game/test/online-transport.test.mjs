@@ -322,3 +322,48 @@ test('Staging import preserves account login, room, archive and replay records',
     });
   } finally { await rm(source,{recursive:true,force:true}); }
 });
+
+test('Account cutover preserves the run seat, archive and erased history while assigning roles', {skip:!dbUrl},async()=>{
+  const {transferGameAccount}=await import('../game-account-transfer.mjs');
+  const from='studio:73',to='game-owner',developer='game-developer';
+  const id='transferroom';
+  const run=createRun([{id:'reaver',mentor:'adept'}],617,'Beta v578');
+  run.startedAt=1700000000617;
+  const seats=[{user:from,id:'reaver',mentor:'adept'}];
+  const transfer={from,to,developer};
+  await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin,developers:to+','+developer,creators:to}),async client=>{
+    await assert.rejects(transferGameAccount(pool,transfer),/Both active game accounts/);
+    // Register before enabling the privileged-name allowlist, as the cutover does.
+    await transport(origin=>createPostgresOnline({pool,origin}),async register=>{
+      for (const username of [to,developer]) await register()('/session',{mode:'register',username,password});
+    });
+    await putRoom(pool,{id,seats,revision:3,capacity:1,ready:[],run});
+    await pool.query('INSERT INTO myria_host_lobbies VALUES($1,$2)',[from,id]);
+    await pool.query('INSERT INTO myria_completed VALUES($1,$2,$3)',[id+'-1',[from],{players:seats,run}]);
+    await pool.query(`INSERT INTO myria_offline VALUES
+      ($1,'duplicate','Game Owner',NULL,NULL,true),
+      ($2,'duplicate','Old Owner','{}','{}',false),
+      ($2,'legacy','Old Owner','{}','{}',false)`,['player:'+to,from]);
+    assert.deepEqual(await transferGameAccount(pool,transfer),{rooms:1,archives:1,offline:2,roles:2});
+    assert.deepEqual(await transferGameAccount(pool,transfer),{rooms:0,archives:0,offline:0,roles:2});
+    const owner=client();
+    const {user}=await owner('/session',{username:to,password});
+    assert.equal(user.creator,true);
+    assert.equal(user.developer,true);
+    const {room}=await owner('/rooms/'+id);
+    assert.equal(room.revision,4);
+    assert.equal(room.runId,run.startedAt);
+    assert.deepEqual(room.run.party.map(hero=>hero.id),['reaver']);
+    assert.equal(room.run.phase,run.phase);
+    const helper=client();
+    const {user:helperUser}=await helper('/session',{username:developer,password});
+    assert.equal(helperUser.creator,false);
+    assert.equal(helperUser.developer,true);
+    await helper('/rooms/'+id,undefined,403);
+    assert.deepEqual((await pool.query('SELECT members,record FROM myria_completed')).rows[0].members,[to]);
+    assert.deepEqual((await pool.query('SELECT username,id,erased,replay FROM myria_offline ORDER BY id')).rows,[
+      {username:'player:'+to,id:'duplicate',erased:true,replay:null},
+      {username:'player:'+to,id:'legacy',erased:false,replay:{}}
+    ]);
+  }));
+});

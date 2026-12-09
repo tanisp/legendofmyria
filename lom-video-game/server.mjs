@@ -27,6 +27,17 @@ const options={websiteLoginKey,
 const pool=process.env.DATABASE_URL?(await import('./online-migrate.mjs')).onlinePool(process.env.DATABASE_URL):null;
 if (pool&&!origin) throw Error('Set MYRIA_ORIGIN to the staging frontend origin.');
 const log=event=>{ if (process.env.MYRIA_DIAGNOSTICS!=='0') console.log(JSON.stringify({at:new Date().toISOString(),...event})); };
+if (process.env.MYRIA_TRANSFER_LEGACY_ACCOUNT) {
+  if (!staging||!pool||process.env.MYRIA_DATABASE_SCHEMA!=='myria_cutover') {
+    throw Error('The account transfer requires the isolated PostgreSQL cutover schema.');
+  }
+  const [from,to,developer]=process.env.MYRIA_TRANSFER_LEGACY_ACCOUNT.split(',');
+  if (options.creators!==to||options.developers!==[to,developer].join(',')) {
+    throw Error('Confirm the intended creator and developer account configuration.');
+  }
+  const {transferGameAccount}=await import('./game-account-transfer.mjs');
+  log({event:'multiplayer.account_transfer',...await transferGameAccount(pool,{from,to,developer})});
+}
 const clientAddress=request=>{
   const forwarded=request.headers['cf-connecting-ip'];
   return process.env.MYRIA_TRUST_RENDER_EDGE==='1'&&typeof forwarded==='string'&&isIP(forwarded)
