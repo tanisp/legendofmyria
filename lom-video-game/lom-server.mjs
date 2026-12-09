@@ -74,16 +74,17 @@ const dashboard=createServer(async(request,response)=>{
   }
   if (request.url==='/updates') {
     try {
-      const responseFromGitHub=await fetch('https://api.github.com/repos/tanisp/legendofmyria/releases?per_page=50',{
-        headers:{Accept:'application/vnd.github+json','User-Agent':'LOM-Server'},signal:AbortSignal.timeout(7000)
+      const release=await fetch('https://tanisperez.com/lom/game/lom-server/release.json',{
+        redirect:'error',cache:'no-store',signal:AbortSignal.timeout(7000)
       });
-      if (!responseFromGitHub.ok) throw Error('Update service unavailable.');
-      const releases=(await responseFromGitHub.json()).filter(release=>!release.draft&&/^lom-server-v\d+$/.test(release.tag_name))
-        .sort((a,b)=>Number(b.tag_name.slice(12))-Number(a.tag_name.slice(12)));
-      const latest=releases[0]?.tag_name;
-      return json(response,200,{latest:latest??null,
-        available:Boolean(latest&&Number(latest.slice(12))>Number(patchNotes[0].version.replace('Beta v',''))),
-        url:latest?'https://github.com/tanisp/legendofmyria/releases/tag/'+latest:null});
+      if (!release.ok) throw Error('Update service unavailable.');
+      const {version,sha256}=await release.json();
+      if (!Number.isSafeInteger(version)||version<1||!/^[a-f0-9]{64}$/.test(sha256)) {
+        throw Error('Invalid server release.');
+      }
+      return json(response,200,{latest:'Beta v'+version,
+        available:version>Number(patchNotes[0].version.replace('Beta v','')),
+        url:'https://tanisperez.com/lom/game/lom-server/LOM-Server-v'+version+'.zip',sha256});
     } catch { return json(response,503,{error:'Update check unavailable. Try again later.'}); }
   }
   response.writeHead(404).end();

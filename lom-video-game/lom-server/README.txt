@@ -32,7 +32,7 @@ lom-server.json with the private IPv4 address players can reach.
 The default game and dashboard ports can also be changed in this file.
 
 The dashboard shows the installed version, game address and rooms.
-Check for Updates checks GitHub for LOM Server releases. Stop the
+Check for Updates checks the Legend of Myria website for new builds. Stop the
 server and extract the new package to a new folder when updating.
 The versioned game frontend is packaged with the server, so everyone
 who joins uses the same version. There is no unattended installation.
