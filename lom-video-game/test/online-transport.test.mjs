@@ -343,8 +343,8 @@ test('Account cutover preserves the run seat, archive and erased history while a
     await pool.query(`INSERT INTO myria_offline VALUES
       ($1,'duplicate','Game Owner',NULL,NULL,true),
       ($2,'duplicate','Old Owner','{}','{}',false),
-      ($2,'legacy','Old Owner','{}','{}',false)`,['player:'+to,from]);
-    assert.deepEqual(await transferGameAccount(pool,transfer),{rooms:1,archives:1,offline:2,roles:2});
+      ($2,'legacy','Old Owner','{"id":"legacy","outcome":"victory"}','{}',false)`,['player:'+to,from]);
+    assert.deepEqual(await transferGameAccount(pool,transfer),{rooms:1,archives:1,offline:3,roles:2});
     assert.deepEqual(await transferGameAccount(pool,transfer),{rooms:0,archives:0,offline:0,roles:2});
     const owner=client();
     const {user}=await owner('/session',{username:to,password});
@@ -355,6 +355,9 @@ test('Account cutover preserves the run seat, archive and erased history while a
     assert.equal(room.runId,run.startedAt);
     assert.deepEqual(room.run.party.map(hero=>hero.id),['reaver']);
     assert.equal(room.run.phase,run.phase);
+    const history=await owner('/history?mode=offline');
+    assert.ok(history.runs.some(recap=>recap.id==='legacy'));
+    assert.deepEqual(history.erased,['duplicate']);
     const helper=client();
     const {user:helperUser}=await helper('/session',{username:developer,password});
     assert.equal(helperUser.creator,false);
@@ -362,8 +365,8 @@ test('Account cutover preserves the run seat, archive and erased history while a
     await helper('/rooms/'+id,undefined,403);
     assert.deepEqual((await pool.query('SELECT members,record FROM myria_completed')).rows[0].members,[to]);
     assert.deepEqual((await pool.query('SELECT username,id,erased,replay FROM myria_offline ORDER BY id')).rows,[
-      {username:'player:'+to,id:'duplicate',erased:true,replay:null},
-      {username:'player:'+to,id:'legacy',erased:false,replay:{}}
+      {username:to,id:'duplicate',erased:true,replay:null},
+      {username:to,id:'legacy',erased:false,replay:{}}
     ]);
   }));
 });

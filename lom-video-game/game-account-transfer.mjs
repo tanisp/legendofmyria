@@ -38,20 +38,24 @@ export async function transferGameAccount(pool,{from,to,developer}) {
       await client.query('UPDATE myria_completed SET members=$2,record=$3 WHERE archive_id=$1',
         [archive_id,players.map(seat=>seat.user),JSON.stringify({...record,players})]);
     }
-    const offline=await client.query(`INSERT INTO myria_offline (username,id,display,summary,replay,erased)
-      SELECT $2,id,$3,summary,replay,erased FROM myria_offline WHERE username=$1
-      ON CONFLICT (username,id) DO UPDATE SET
-        erased=myria_offline.erased OR excluded.erased,
-        summary=CASE WHEN myria_offline.erased OR excluded.erased THEN NULL
-          ELSE COALESCE(myria_offline.summary,excluded.summary) END,
-        replay=CASE WHEN myria_offline.erased OR excluded.erased THEN NULL
-          ELSE COALESCE(myria_offline.replay,excluded.replay) END`,[from,'player:'+to,seatName]);
-    await client.query('DELETE FROM myria_offline WHERE username=$1',[from]);
+    let offline=0;
+    for (const oldOwner of [from,'player:'+to]) {
+      const moved=await client.query(`INSERT INTO myria_offline (username,id,display,summary,replay,erased)
+        SELECT $2,id,$3,summary,replay,erased FROM myria_offline WHERE username=$1
+        ON CONFLICT (username,id) DO UPDATE SET
+          erased=myria_offline.erased OR excluded.erased,
+          summary=CASE WHEN myria_offline.erased OR excluded.erased THEN NULL
+            ELSE COALESCE(myria_offline.summary,excluded.summary) END,
+          replay=CASE WHEN myria_offline.erased OR excluded.erased THEN NULL
+            ELSE COALESCE(myria_offline.replay,excluded.replay) END`,[oldOwner,to,seatName]);
+      offline+=moved.rowCount;
+      await client.query('DELETE FROM myria_offline WHERE username=$1',[oldOwner]);
+    }
     await client.query('DELETE FROM myria_sessions WHERE username=$1 AND studio IS NOT NULL',[from]);
     await client.query(`UPDATE myria_accounts SET data=jsonb_set(data,'{developer}','true')
       WHERE username=ANY($1::text[])`,[[to,developer]]);
     await client.query('COMMIT');
-    return {rooms:rooms.length,archives:archives.length,offline:offline.rowCount,roles:accounts.rowCount};
+    return {rooms:rooms.length,archives:archives.length,offline,roles:accounts.rowCount};
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
