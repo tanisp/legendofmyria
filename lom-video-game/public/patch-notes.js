@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v588', tags:['visual'], notes:[
+    'Hero Select aligns the portrait and difficulty rules at the top of the profile panel.'
+  ]},
   {version:'Beta v587', tags:['tools','visual'], notes:[
     'Numbered enemy art packs inside a mod load when that mod is enabled.'
   ]},

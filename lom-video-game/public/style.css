@@ -1739,8 +1739,9 @@ html.no-motion .shared-cursor { transition:none; }
   .setup-deck-column:has(.mentor-picker) { grid-template-rows:minmax(0,1fr) auto; }
   .setup-deck-column .mentor-picker { grid-column:auto; }
   .hero-loadout,.starter-deck { min-height:0; overflow:auto; scrollbar-width:thin; }
-  .hero-loadout { display:grid; grid-template-rows:minmax(0,1fr) auto; }
-  .hero-profile { display:grid; grid-template-rows:minmax(0,1fr) auto; align-items:end; }
+  .hero-loadout,.hero-profile {
+    display:grid; grid-template-rows:minmax(0,auto) auto; align-content:start;
+  }
   .hero-profile img { display:block; min-height:0; max-height:100%; aspect-ratio:auto; object-fit:cover; object-position:center 28%; }
   .starter-deck {
     container-type:size; --starter-min-face:40px;
