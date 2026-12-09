@@ -3,9 +3,10 @@ import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMoti
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v568';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
-import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v575';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v576';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v578';
+import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
+import { onlineRequest, submitOnlineAction, reconnectStudioIdentity, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v579';
+import { onlineProtocol } from './online-protocol.js';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v579';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1161,6 +1162,7 @@ function lobbyRoster(room) {
       <span>Room code <code>${escape(room.id)}</code></span>
       ${button('Copy Invite Link','online-invite')}
     </div>
+    ${button('Diagnostics','online-diagnostics',{css:'quiet',label:'Multiplayer diagnostics'})}
     ${room.seat===0?`<div role="group" aria-label="Lobby visibility" class="lobby-visibility">
       ${button('Invite Only','online-lobby-visibility',{value:'private',pressed:!room.listed})}
       ${button('Listed','online-lobby-visibility',{value:'listed',pressed:room.listed})}
@@ -4370,6 +4372,9 @@ function dialog(openPatchUpdates) {
         </section>`).join('')}
       </div>
     </details>`).join('');
+  } else if (panel === 'multiplayer-diagnostics') {
+    title='Multiplayer Diagnostics';
+    body=`<dl class="recap-metrics" data-multiplayer-diagnostics>${multiplayerDiagnosticRows()}</dl>`;
   } else if (panel === 'settings') {
     title = screen==='run'&&state?`Settings · ${state.sandbox?'Sandbox':'Standard'}`:'Settings';
     const descriptionId=name=>`setting-description-${name}`;
@@ -4430,7 +4435,8 @@ function dialog(openPatchUpdates) {
               disabled:[name,name+'Alt'].every(slot=>(settings[slot]??'')===defaultKey(slot)&&rebindingKey!==slot)})}</div>
         </div>`).join('')}
         ${rebindingKey?`<p class="sub" role="status">Press a key to assign it. ${rebindingKey.endsWith('Alt')?'Delete clears the alternate key. ':''}Esc cancels.</p>`:''}
-      </section>${screen==='run'&&state.seed!==undefined?`<p>${state.sandbox?'Sandbox seed':'Adventure seed'} · <strong>${escape(state.seed)}</strong></p>`:''}${versionButton()}
+      </section>${online.room?button('Multiplayer Diagnostics','online-diagnostics',{css:'quiet'}):''}
+      ${screen==='run'&&state.seed!==undefined?`<p>${state.sandbox?'Sandbox seed':'Adventure seed'} · <strong>${escape(state.seed)}</strong></p>`:''}${versionButton()}
       ${screen==='run'&&!terminalRun(state)?`<footer class="settings-run-actions">
         <div class="dialog-actions">
           ${canUseMods()?button(toolbarIcon('mods'),'mods',{css:'menu-icon',label:'Mods',nativeTitle:'Mods'}):''}
@@ -7765,6 +7771,11 @@ function apply(command) {
       if (combat.planId) command={...command,plan:combat.planId};
       else stage.choice=JSON.stringify([label,source,choices]);
     }
+    if (isProceed(command)&&!['claim','continue'].includes(command.type)) {
+      const ready=online.room.ready.includes(activeHero)&&
+        (command.type!=='travel'||online.room.travelProposal===command.id);
+      command={...command,ready:!ready};
+    }
     const payload={command:energy?{...command,sourceKey:energy.key}:command,stage,defer:true};
     if (command.type==='play'&&(submittingCards.has(command.key)||
         online.room.stack?.queued.some(entry=>entry.cardKey===command.key))) return;
@@ -9333,12 +9344,27 @@ window.addEventListener('pagehide',()=>{
 });
 window.addEventListener('pageshow',event=>{ if(event.persisted)syncRunClock(); });
 let roomPollTimer;
+let roomPollInFlight=false,roomPollFailures=0;
+function multiplayerDiagnosticRows() {
+  const stats=multiplayerDiagnostics();
+  return [
+    ['Connection',roomPollFailures?'Reconnecting':online.room?'Connected':'Disconnected'],
+    ['Server protocol',online.protocol],['Room revision',online.room?.revision],['Last action acknowledged',stats.lastAck],
+    ['Recent request median',stats.median===null?null:stats.median+' ms'],
+    ['Recent request p95',stats.p95===null?null:stats.p95+' ms'],
+    ['Recent request p99',stats.p99===null?null:stats.p99+' ms'],
+    ['Requests',stats.requests],['No-content responses',stats.unchanged],['Failed requests',stats.failures],
+    ['Retried actions',stats.retries],['Duplicate acknowledgements',stats.duplicateAcks]
+  ].map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value??'—')}</dd></div>`).join('');
+}
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden&&online.room) scheduleRoomPoll(true); });
 function leaveRoomView() {
   submittingCards.clear();
   pauseRunClock();
   if (inRoom()) persist();
   clearSharedPointer();
   delete online.room;
+  roomPollFailures=0;
   document.querySelector('.undo-toast')?.remove();
   spectatedHero=null;
   clearTimeout(roomPollTimer);
@@ -9385,6 +9411,7 @@ function receiveRoom(snapshot,{force=false}={}) {
   const previousUser=online.user;
   setOfflineAccount(snapshot.user);
   online.user=snapshot.user;
+  if (snapshot.protocol) online.protocol=snapshot.protocol;
   if (previousUser?.name!==online.user?.name||previousUser?.studio!==online.user?.studio) online.lobbies=[];
   if (online.user&&(previousUser?.name!==online.user.name||previousUser?.studio!==online.user.studio)) syncStoredHistory(offlineOwner);
   online.rooms=snapshot.rooms??[];
@@ -9492,17 +9519,20 @@ function showClosedLobby(message,{mainMenu=false}={}) {
   }
 }
 
-function scheduleRoomPoll() {
+function scheduleRoomPoll(immediate=false) {
   clearTimeout(roomPollTimer);
-  if (!online.room) return;
+  if (!online.room||roomPollInFlight) return;
   roomPollTimer=setTimeout(async()=>{
+    if (!online.room) return;
     const {id,revision}=online.room;
+    roomPollInFlight=true;
     try {
       if (!online.busy&&document.visibilityState==='visible') {
         const hover=hoverAvailable()?'&presence=1&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
         const advanced=online.room.stackWaiting&&!activeDrag?
-          await onlineRequest(`rooms/${id}/action`,{command:{type:'resolve-stack'}}):null;
+          await onlineRequest(`rooms/${id}/action`,{protocol:onlineProtocol,revision,runId:online.room.runId,command:{type:'resolve-stack'}}):null;
         const snapshot=advanced??await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}`);
+        if (online.room?.id===id) roomPollFailures=0;
         if (snapshot&&online.room?.id===id&&!online.busy) {
           if (!snapshot.hovers) {
             if (!activeDrag) receiveRoom(snapshot);
@@ -9514,6 +9544,7 @@ function scheduleRoomPoll() {
         }
       }
     } catch (problem) {
+      if (online.room?.id===id) roomPollFailures++;
       if ([403,410].includes(problem.status)&&online.room?.id===id) {
         showClosedLobby(problem.status===410?problem.message:'This lobby was reset. Join again to play.',{mainMenu:problem.status===410});
       } else if (problem.status===401 && online.room?.id===id) {
@@ -9526,9 +9557,13 @@ function scheduleRoomPoll() {
         render();
       }
     } finally {
+      roomPollInFlight=false;
+      const diagnostics=root.querySelector('[data-multiplayer-diagnostics]');
+      if (diagnostics) diagnostics.innerHTML=multiplayerDiagnosticRows();
       scheduleRoomPoll();
     }
-  },hoverAvailable()?750:2000);
+  },immediate?0:Math.min(10000,(hoverAvailable()?750:2000)*2**Math.min(roomPollFailures,4))+
+    (roomPollFailures?Math.random()*250:0));
 }
 
 async function onlineOperation(task,{preserve=false,onError}={}) {
@@ -9554,7 +9589,12 @@ function changeRoom(operation,payload={},submission=null) {
   return onlineOperation(async()=>{
     const previous=online.room;
     const {id,revision}=previous;
-    const submit = rev => onlineRequest(`rooms/${id}/${operation}`,{revision:rev,...payload});
+    const path=`rooms/${id}/${operation}`;
+    if (operation==='action'&&online.protocol!==onlineProtocol) throw Error('Reload to update the online game.');
+    const action=operation==='action'?{protocol:onlineProtocol,actionId:crypto.randomUUID(),
+      runId:payload.stage?.startedAt??previous.runId}:null;
+    const submit=rev=>action?submitOnlineAction(path,{revision:rev,...payload,...action}):
+      onlineRequest(path,{revision:rev,...payload});
     let next;
     try { next=await submit(revision); }
     catch (problem) {
@@ -9607,9 +9647,9 @@ function changeRoom(operation,payload={},submission=null) {
 function refreshOnlineSession() {
   if (onlineSessionRequest) return onlineSessionRequest;
   online.connection='checking';
-  onlineSessionRequest=onlineRequest('session').then(snapshot=>{
+  onlineSessionRequest=onlineRequest('session').then(async snapshot=>{
     online.connection='ready';
-    receiveRoom(snapshot);
+    receiveRoom(snapshot.user?snapshot:(await reconnectStudioIdentity().catch(()=>null))??snapshot);
   }).catch(()=>{
     online.connection='unavailable';
   }).finally(()=>{ onlineSessionRequest=null; });
@@ -9676,6 +9716,7 @@ async function showOnlineConnection() {
 }
 
 function onlineClick(action,id) {
+  if (action==='online-diagnostics') { panel='multiplayer-diagnostics'; return render(); }
   if (['online-account','online-register','online-settings'].includes(action)) {
     accountMode=action==='online-register'?'register':'login';
     panel='account';

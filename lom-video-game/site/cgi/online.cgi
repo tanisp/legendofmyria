@@ -1,6 +1,9 @@
 #!/usr/bin/python3
 """Run one Myria room request under Apache CGI."""
 import fcntl
+import base64
+import hashlib
+import hmac
 import http
 import json
 import os
@@ -8,13 +11,15 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
+import uuid
 
 os.umask(0o077)
 private = Path('/home/tanis_perez/.myria-online')
 public_path = '/lom/game/api/online/'
 origin = 'https://tanisperez.com'
 studio = Path('/home/tanis_perez/lom-studio')
-allowed = re.compile(r'^(?:session|logout|history|accounts?|rooms(?:/[\w-]{12}(?:/(?:join|hero|unready|start|leave|close|action|ping))?)?)$', re.ASCII)
+allowed = re.compile(r'^(?:session|studio-exchange|logout|history|accounts?|rooms(?:/[\w-]{12}(?:/(?:join|hero|unready|start|leave|close|action|ping|hover|energy-preference|relic-preference))?)?)$', re.ASCII)
 
 
 def emit(status, headers, body):
@@ -29,6 +34,26 @@ def emit(status, headers, body):
 def error(status, message):
     emit(status, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'},
          json.dumps({'error': message}))
+
+def encode_url(value):
+    return base64.urlsafe_b64encode(value).decode('ascii').rstrip('=')
+
+
+def studio_exchange(packet, config):
+    if packet['method'] != 'POST':
+        return error(405, 'That method is unavailable.')
+    identity = packet.get('studio', {}).get('identity')
+    if not identity:
+        return error(401, 'Sign in to Studio first.')
+    key = config.get('studioExchangeKey', '')
+    audience = config.get('studioExchangeAudience')
+    if not isinstance(key, str) or len(key) < 32 or not isinstance(audience, str) or not audience.startswith('https://'):
+        return error(503, 'Studio online sign-in is unavailable.')
+    claims = {'aud': audience, 'exp': int(time.time() * 1000) + 45000, 'jti': str(uuid.uuid4()), 'identity': identity}
+    body = encode_url(json.dumps(claims, separators=(',', ':')).encode())
+    signature = encode_url(hmac.new(key.encode(), body.encode('ascii'), hashlib.sha256).digest())
+    return emit(200, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'},
+                json.dumps({'ticket': body + '.' + signature}))
 
 
 def handle():
@@ -72,11 +97,13 @@ def handle():
             )
             packet['studio'] = json.loads(result.stdout)
         config = json.loads((private / 'config.json').read_text())
+        if packet['path'] == '/studio-exchange':
+            return studio_exchange(packet, config)
         result = subprocess.run(
             ['/usr/bin/node', str(private / 'current/online-entry.mjs')],
             input=json.dumps(packet), text=True, capture_output=True, check=True, timeout=8,
             env={'MYRIA_ORIGIN': origin, 'MYRIA_DATA_DIR': str(private / 'data'),
-                 'MYRIA_DEVELOPERS': config.get('developers', '')}
+                 'MYRIA_DEVELOPERS': config.get('developers', ''), 'MYRIA_CREATORS': config.get('creators', '')}
         )
     reply = json.loads(result.stdout)
     emit(reply['status'], reply['headers'], reply['body'])

@@ -1,19 +1,33 @@
 import { createServer } from 'node:http';
+import { isIP } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assetURLs, lomRoot } from './assets.mjs';
 import { renderRulebook } from './rulebook.mjs';
 import { createOnlineService } from './online.mjs';
+import { onlineProtocol } from './public/online-protocol.js';
 
 const directory = fileURLToPath(new URL('public/', import.meta.url));
-const host = process.env.MYRIA_BIND ?? '127.0.0.1';
-const online = process.env.MYRIA_DATA_DIR ? createOnlineService({
-  directory:process.env.MYRIA_DATA_DIR,origin:process.env.MYRIA_ORIGIN,
+const host = process.env.MYRIA_BIND ?? (process.env.PORT?'0.0.0.0':'127.0.0.1');
+const origin=process.env.MYRIA_ORIGIN;
+const options={
+  directory:process.env.MYRIA_DATA_DIR,origin,
   developers:process.env.MYRIA_DEVELOPERS,developerPassword:process.env.MYRIA_DEVELOPER_PASSWORD,
   creators:process.env.MYRIA_CREATORS
-}) : null;
-const port = Number(process.argv[2] ?? 8787);
+};
+const pool=process.env.DATABASE_URL?(await import('./online-migrate.mjs')).onlinePool(process.env.DATABASE_URL):null;
+if (pool&&!origin) throw Error('Set MYRIA_ORIGIN to the staging frontend origin.');
+const log=event=>{ if (process.env.MYRIA_DIAGNOSTICS!=='0') console.log(JSON.stringify({at:new Date().toISOString(),...event})); };
+const clientAddress=request=>{
+  const forwarded=request.headers['cf-connecting-ip'];
+  return process.env.MYRIA_TRUST_RENDER_EDGE==='1'&&typeof forwarded==='string'&&isIP(forwarded)
+    ?forwarded:request.socket.remoteAddress;
+};
+const online=pool?(await import('./online-postgres.mjs')).createPostgresOnline({...options,pool,log,clientAddress,studioExchange:{key:process.env.MYRIA_STUDIO_EXCHANGE_KEY,
+    audience:process.env.MYRIA_STUDIO_AUDIENCE}}):
+  options.directory?createOnlineService(options):null;
+const port = Number(process.argv[2] ?? process.env.PORT ?? 8787);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.otf':'font/otf' };
 
 const server = createServer(async (request, response) => {
@@ -26,7 +40,30 @@ const server = createServer(async (request, response) => {
     const landing = url.pathname==='/lom/';
     const pathname = url.pathname === '/lom/favicon.ico' ? '/favicon.ico'
       : url.pathname.startsWith('/lom/game/') ? url.pathname.slice('/lom/game'.length) : url.pathname;
+    if (pathname==='/healthz') {
+      try {
+        if (pool) await pool.query("SELECT count(*)::integer AS installed FROM myria_migrations WHERE name IN ('001-online.sql','002-studio-exchange.sql')").then(result=>{
+          if (result.rows[0].installed!==2) throw Error('Database migrations required');
+        });
+        response.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+        return response.end(JSON.stringify({status:'ready',protocol:onlineProtocol,storage:pool?'postgres':online?'file':'offline'}));
+      } catch {
+        response.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});
+        return response.end(JSON.stringify({status:'unavailable'}));
+      }
+    }
     if (pathname.startsWith('/api/online/')&&online) {
+      if (origin&&request.headers.origin===origin) {
+        response.setHeader('Access-Control-Allow-Origin',origin);
+        response.setHeader('Access-Control-Allow-Credentials','true');
+        response.setHeader('Vary','Origin');
+      }
+      if (request.method==='OPTIONS') {
+        if (!origin||request.headers.origin!==origin) return response.writeHead(403).end();
+        response.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+        response.setHeader('Access-Control-Allow-Headers','Content-Type');
+        return response.writeHead(204).end();
+      }
       return await online(request,response,url,pathname.slice('/api/online'.length));
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -77,3 +114,4 @@ server.on('error', error => {
   console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. Start the server with a different port.` : error.message);
   process.exitCode = 1;
 });
+if (pool) process.once('SIGTERM',()=>server.close(async()=>{ await pool.end(); }));

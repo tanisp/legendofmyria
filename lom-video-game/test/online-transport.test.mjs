@@ -1,0 +1,305 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createServer } from 'node:http';
+import { createHmac,randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { spawn,spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { createOnlineService,digest } from '../online.mjs';
+import { createRun } from '../public/engine.js';
+import { startReplay } from '../public/run-replay.js';
+import { createPostgresOnline,putRoom } from '../online-postgres.mjs';
+import { migrateOnline, onlinePool } from '../online-migrate.mjs';
+import { onlineProtocol } from '../public/online-protocol.js';
+import { submitOnlineAction } from '../public/online-lobby.js';
+
+const dbUrl=process.env.MYRIA_TEST_DATABASE_URL;
+const heroes=['reaver','shifter','tidecaller','spellslinger','adept','crow'];
+const password='protocol-test-fixture';
+const stageOf=run=>({startedAt:run.startedAt,phase:run.phase,depth:run.depth,node:run.node?.id??null,
+  round:run.combat?.round??null,locked:run.reward?.locked??null,revision:run.revision});
+const envelope=(room,command)=>({protocol:onlineProtocol,actionId:randomUUID(),runId:room.runId,
+  revision:room.revision,command,stage:stageOf(room.run)});
+
+async function transport(makeService,run) {
+  let origin,service;
+  const server=createServer((request,response)=>{
+    const url=new URL(request.url,origin);
+    return service(request,response,url,url.pathname);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  origin='http://127.0.0.1:'+server.address().port;
+  const restart=()=>{service=makeService(origin);};
+  restart();
+  const client=()=>{
+    let cookie='';
+    return async(path,data,status=200)=>{
+      const reply=await fetch(origin+path,{method:data===undefined?'GET':'POST',headers:{
+        Origin:origin,Cookie:cookie,'Content-Type':'application/json'
+      },body:data===undefined?undefined:JSON.stringify(data)});
+      for (const header of reply.headers.getSetCookie()) if (/^myria_(?:session|guest)=/.test(header)) cookie=header.split(';')[0];
+      const result=reply.status===204?null:await reply.json();
+      assert.equal(reply.status,status,JSON.stringify(result?.error??result?.ack));
+      return result;
+    };
+  };
+  try { await run(client,restart); }
+  finally { await new Promise(resolve=>server.close(resolve)); }
+}
+
+async function withDatabase(action) {
+  const control=onlinePool(dbUrl);
+  const schema='transport_test_'+randomUUID().replaceAll('-','');
+  let pool;
+  try {
+    await control.query('CREATE SCHEMA '+schema);
+    const url=new URL(dbUrl);
+    url.searchParams.set('options','-c search_path='+schema);
+    pool=onlinePool(url.href);
+    await migrateOnline(pool);
+    await action(pool);
+  } finally {
+    if (pool) await pool.end();
+    await control.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');
+    await control.end();
+  }
+}
+
+function pick(room,command) {
+  const pair=room.run.reward.rows[command.row][command.col];
+  const data=envelope(room,command);
+  data.stage.pair=[pair.card.id,pair.card.hit,pair.virtue].join('/');
+  return data;
+}
+
+async function runScenarios(client,restart,seedFormation) {
+  const clients=heroes.map(client);
+  await Promise.all(clients.map((member,index)=>member('/session',{mode:'register',username:'fixture-'+index,password})));
+  for (const count of [1,2,3,6]) {
+    const players=clients.slice(0,count),host=players[0];
+    const {room:opened}=await host('/rooms',{},count===1?201:200);
+    const path='/rooms/'+opened.id;
+    for (const guest of players.slice(1)) await guest(path+'/join',{});
+    const act=async(index,operation,body={})=>{
+      const {room}=await players[index](path);
+      return players[index](path+'/'+operation,{revision:room.revision,...body});
+    };
+    for (const [index] of players.entries()) {
+      await act(index,'hero',{id:heroes[index],...(count<3?{mentor:['adept','crow'][index]}:{})});
+    }
+    if (count>1) {
+      await players[1](path+'/hover',{kind:'hero',target:'reaver',pointer:null,offset:null,hero:null},204);
+      assert.equal((await host(path)).room.hovers.length,1);
+    }
+    await host(path+'/energy-preference',{enabled:true},204);
+    const {room:started}=await act(0,'start',{seed:617});
+    assert.equal(started.run.party.length,count);
+    assert.equal(started.autoActivateEnergy,true);
+    assert.ok(started.runId);
+    await host(path+'?revision='+started.revision,undefined,204);
+    await host(path+'/action',{...envelope(started,{type:'pick'}),protocol:999},426);
+    const initial=await Promise.all(players.map((member,index)=>member(path+'/action',
+      pick(started,{type:'pick',row:0,col:index}))));
+    assert.equal(new Set(initial.map(result=>result.ack.revision)).size,count);
+    const action=pick((await host(path)).room,{type:'pick',row:1,col:0});
+    const accepted=await host(path+'/action',action);
+    assert.equal(accepted.ack.duplicate,false);
+    restart();
+    const retry=await host(path+'/action',action);
+    assert.deepEqual(retry.ack,{...accepted.ack,duplicate:true});
+    assert.equal(retry.room.revision,accepted.room.revision);
+    await host(path+'/action',{...action,command:{type:'pick',row:1,col:1}},409);
+    const fresh=client();
+    await fresh('/session',{username:'fixture-0',password});
+    assert.ok((await fresh('/session')).rooms.some(room=>room.id===opened.id));
+    assert.deepEqual((await fresh(path)).room.run,retry.room.run);
+    if (count===2) {
+      await seedFormation(opened.id);
+      restart();
+      const {room:formation}=await host(path);
+      const legacy={revision:formation.revision,stage:stageOf(formation.run),command:{type:'confirm-formation'}};
+      const first=await host(path+'/action',legacy);
+      const repeated=await host(path+'/action',legacy);
+      assert.deepEqual(repeated.room.ready,[0]);
+      assert.equal(first.room.revision,repeated.room.revision);
+      await host(path+'/action',envelope(repeated.room,{type:'confirm-formation',ready:false}));
+      const ready=envelope((await host(path)).room,{type:'confirm-formation',ready:true});
+      const [one,two]=await Promise.all([host(path+'/action',ready),host(path+'/action',ready)]);
+      assert.equal([one,two].filter(result=>result.ack.duplicate).length,1);
+      assert.deepEqual((await host(path)).room.ready,[0]);
+    }
+    await act(0,'close',{abandon:true});
+  }
+}
+
+test('File transport acknowledges commits and deduplicates retries after restart',async()=>{
+  const directory=await mkdtemp(join(tmpdir(),'myria-transport-file-'));
+  try { await transport(origin=>createOnlineService({directory,origin}),(client,restart)=>runScenarios(client,restart,async id=>{
+    const file=join(directory,'rooms.json');
+    const store=JSON.parse(await readFile(file,'utf8'));
+    store.rooms[id].run.phase='formation';
+    await writeFile(file,JSON.stringify(store));
+  })); }
+  finally { await rm(directory,{recursive:true,force:true}); }
+});
+test('PostgreSQL transport isolates seats, rooms and retries', {skip:!dbUrl},async()=>{
+  await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin}),(client,restart)=>runScenarios(client,restart,async id=>{
+    const {rows:[{state}]}=await pool.query('SELECT state FROM myria_rooms WHERE id=$1',[id]);
+    state.run.phase='formation';
+    await putRoom(pool,state);
+  })));
+});
+test('A lost action response is retried with the same ID', async()=>{
+  const payload={actionId:randomUUID(),runId:17};
+  let attempts=0;
+  const result=await submitOnlineAction('fixture',payload,async(_,sent)=>{
+    assert.deepEqual(sent,payload);
+    if (!attempts++) throw Error('Test network interruption after commit');
+    return {ack:{id:payload.actionId,runId:17,revision:2,duplicate:true},room:{revision:2}};
+  });
+  assert.equal(attempts,2);
+  assert.equal(result.ack.duplicate,true);
+});
+
+
+test('DreamHost wrapper recognises all three presence and preference routes',()=>{
+  for (const [route,status] of [['hover',413],['energy-preference',413],['relic-preference',413],['unrecognised',404]]) {
+    const result=spawnSync('python3',[decodeURIComponent(new URL('../site/cgi/online.cgi',import.meta.url).pathname)],{encoding:'utf8',
+      env:{...process.env,REQUEST_URI:'/lom/game/api/online/rooms/abcdefghijkl/'+route,CONTENT_LENGTH:'16385',REQUEST_METHOD:'POST'}});
+    assert.equal(result.status,0,result.stderr);
+    assert.match(result.stdout,new RegExp('^Status: '+status));
+  }
+});
+
+test('Studio exchange preserves identity and can be redeemed once', {skip:!dbUrl},async()=>{
+  const key='isolated-fixture-signing-key-with-32-characters';
+  const audience='http://api.example.test';
+  const ticket=exp=>{
+    const message=Buffer.from(JSON.stringify({aud:audience,jti:randomUUID(),exp,
+      identity:{id:42,name:'fixture-studio',displayName:'Studio Fixture',developer:true,creator:true}})).toString('base64url');
+    return message+'.'+createHmac('sha256',key).update(message).digest('base64url');
+  };
+  await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin,studioExchange:{key,audience}}),async client=>{
+    const member=client();
+    const proof=ticket(Date.now()+30000);
+    await member('/studio-exchange',{ticket:proof});
+    const {user}=await member('/session');
+    assert.equal(user.name,'fixture-studio');
+    assert.equal(user.creator,true);
+    assert.equal(user.linkedStudio,true);
+    await member('/studio-exchange',{ticket:proof},401);
+    await member('/studio-exchange',{ticket:ticket(Date.now()-500)},401);
+    await member('/logout',{});
+    assert.equal((await member('/session')).user,null);
+  }));
+});
+
+
+test('A new Node process restores the room and its action receipt', {skip:!dbUrl},async()=>{
+  await withDatabase(async pool=>{
+    const placeholder=createServer();
+    await new Promise(resolve=>placeholder.listen(0,'127.0.0.1',resolve));
+    const port=placeholder.address().port;
+    await new Promise(resolve=>placeholder.close(resolve));
+    const origin='http://127.0.0.1:'+port;
+    let processHandle,stopped;
+    async function start() {
+      processHandle=spawn(process.execPath,[decodeURIComponent(new URL('../server.mjs',import.meta.url).pathname),String(port)],{stdio:'ignore',env:{...process.env,DATABASE_URL:pool.options.connectionString,MYRIA_ORIGIN:origin,
+        MYRIA_BIND:'127.0.0.1',MYRIA_DIAGNOSTICS:'0'}});
+      stopped=once(processHandle,'exit');
+      for (let count=0;count<100;count++) {
+        const health=await fetch(origin+'/healthz').catch(()=>null);
+        if (health?.ok) return;
+        await delay(25);
+      }
+      throw Error('Staging Node process did not become ready.');
+    }
+    async function stop() {
+      processHandle.kill('SIGTERM');
+      await stopped;
+    }
+    let cookie='';
+    const request=async(path,data)=>{
+      const response=await fetch(origin+'/lom/game/api/online'+path,{
+        method:data?'POST':'GET',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
+        body:data&&JSON.stringify(data)
+      });
+      for (const header of response.headers.getSetCookie()) if (header.startsWith('myria_session=')) cookie=header.split(';')[0];
+      const result=await response.json();
+      assert.ok(response.ok,result.error);
+      return result;
+    };
+    try {
+      await start();
+      await request('/session',{mode:'register',username:'restart-host',password});
+      const {room:opened}=await request('/rooms',{});
+      const path='/rooms/'+opened.id;
+      const chosen=await request(path+'/hero',{revision:opened.revision,id:'reaver',mentor:'adept'});
+      const {room}=await request(path+'/start',{revision:chosen.room.revision,seed:617});
+      const action=pick(room,{type:'pick',row:0,col:0});
+      const applied=await request(path+'/action',action);
+      await stop();
+      await start();
+      assert.deepEqual((await request(path)).room.run,applied.room.run);
+      assert.deepEqual((await request(path+'/action',action)).ack,{...applied.ack,duplicate:true});
+    } finally {
+      if (processHandle&&processHandle.exitCode===null&&processHandle.signalCode===null) await stop();
+    }
+  });
+});
+
+
+test('Staging import preserves account login, room, archive and replay records', {skip:!dbUrl},async()=>{
+  const source=await mkdtemp(join(tmpdir(),'myria-import-test-'));
+  const id='importroom01';
+  const run=createRun([{id:'reaver',mentor:'adept'}],617,'Beta v578');
+  run.startedAt=1700000000617;
+  startReplay(run);
+  const seats=[{id:'reaver',user:'import-owner',mentor:'adept'}];
+  const archive={players:seats,run};
+  try {
+    await transport(origin=>createOnlineService({directory:source,origin}),async client=>{
+      await client()('/session',{mode:'register',username:'import-owner',password});
+    });
+    const file=join(source,'rooms.json');
+    const root=JSON.parse(await readFile(file,'utf8'));
+    root.rooms[id]={id,seats,revision:3,capacity:1,ready:[],run};
+    root.hostLobbies['import-owner']=id;
+    await writeFile(file,JSON.stringify(root));
+    await mkdir(join(source,'completed'));
+    await writeFile(join(source,'completed',id+'-2.json'),JSON.stringify(archive));
+    const offline=join(source,'offline-history',digest('import-owner'));
+    await mkdir(offline,{recursive:true});
+    await writeFile(join(offline,'account.json'),JSON.stringify({user:'import-owner',name:'Imported Owner'}));
+    await writeFile(join(offline,'erased-fixture.erased'),'true');
+    await withDatabase(async pool=>{
+      const execute=async(...args)=>{
+        const child=spawn(process.execPath,[decodeURIComponent(new URL('../tools/import-online-store.mjs',import.meta.url).pathname),
+          '--source',source,...args],{env:{...process.env,DATABASE_URL:pool.options.connectionString,MYRIA_DEPLOY_ENV:'staging'}});
+        child.stderr.resume();
+        const lines=[];
+        child.stdout.on('data',chunk=>lines.push(String(chunk)));
+        const [code]=await once(child,'close');
+        return {code,lines:lines.join('')};
+      };
+      assert.equal((await execute()).code,0);
+      assert.equal((await pool.query('SELECT count(*)::int AS count FROM myria_accounts')).rows[0].count,0);
+      assert.equal((await execute('--apply')).code,0);
+      assert.equal((await execute('--apply')).code,1);
+      assert.deepEqual((await pool.query('SELECT record FROM myria_completed')).rows[0].record,JSON.parse(JSON.stringify(archive)));
+      const records=(await pool.query('SELECT frame FROM myria_replay_frames ORDER BY ordinal')).rows.map(item=>item.frame);
+      assert.deepEqual(records,JSON.parse(JSON.stringify(run.replay.frames)));
+      assert.equal((await pool.query('SELECT erased FROM myria_offline')).rows[0].erased,true);
+      await transport(origin=>createPostgresOnline({pool,origin}),async client=>{
+        const request=client();
+        await request('/session',{username:'import-owner',password});
+        const {room}=await request('/rooms/'+id);
+        assert.equal(room.revision,3);
+        assert.equal(room.runId,run.startedAt);
+      });
+    });
+  } finally { await rm(source,{recursive:true,force:true}); }
+});

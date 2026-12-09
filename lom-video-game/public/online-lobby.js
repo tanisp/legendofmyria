@@ -1,26 +1,87 @@
-export async function onlineRequest(path, data) {
-  const url=new URL('./api/online/'+path,import.meta.url);
-  const options={cache:'no-store'};
+const transport={samples:[],requests:0,failures:0,unchanged:0,retries:0,duplicateAcks:0,lastAck:null,lastResponse:null};
+
+export function multiplayerDiagnostics() {
+  const values=[...transport.samples].sort((a,b)=>a-b);
+  const percentile=p=>values.length?Math.round(values[Math.ceil(values.length*p)-1]):null;
+  return {...transport,median:percentile(.5),p95:percentile(.95),p99:percentile(.99)};
+}
+
+export async function onlineRequest(path,data) {
+  const started=performance.now();
+  transport.requests++;
+  try {
+    const result=await requestOnline(path,data);
+    transport.lastResponse=Date.now();
+    if (result===null) transport.unchanged++;
+    if (result?.ack) {
+      transport.lastAck=result.ack.revision;
+      if (result.ack.duplicate) transport.duplicateAcks++;
+    }
+    return result;
+  } catch (error) {
+    transport.failures++;
+    throw error;
+  } finally {
+    transport.samples.push(performance.now()-started);
+    if (transport.samples.length>120) transport.samples.shift();
+  }
+}
+
+async function requestOnline(path, data) {
+  const configured=document.querySelector('meta[name="myria-online-api"]')?.content;
+  const base=configured?new URL(configured,location.href):new URL('./api/online/',import.meta.url);
+  const url=new URL(path,base);
+  const options={cache:'no-store',credentials:'include'};
   if (data!==undefined) Object.assign(options,{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
   });
-  if (path.endsWith('/hover')) options.signal=AbortSignal.timeout(4000);
-  else if (path==='history'||path.startsWith('history?')||path.startsWith('session?')||path==='session'&&data===undefined) options.signal=AbortSignal.timeout(12000);
+  options.signal=AbortSignal.timeout(path.endsWith('/hover')?4000:12000);
   const response=await fetch(url,options);
   if (response.status===204) return null;
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('Online rooms are unavailable on this server.');
+    throw Object.assign(new Error('Online rooms are unavailable on this server.'),{status:response.status});
   }
   const result=await response.json();
   if (!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
   return result;
 }
 
+export async function submitOnlineAction(path,data,request=onlineRequest) {
+  for (let attempt=0;attempt<2;attempt++) {
+    try {
+      const result=await request(path,data);
+      if (result?.ack?.id!==data.actionId || result.ack.runId!==data.runId ||
+          !Number.isSafeInteger(result.ack.revision) || result.ack.revision>result.room?.revision) {
+        throw Object.assign(new Error('Could not confirm this action. Refresh to check the room state.'),{status:502});
+      }
+      return result;
+    } catch (error) {
+      if (attempt || error.status && ![408,502,503,504].includes(error.status)) throw error;
+      transport.retries++;
+    }
+  }
+}
+
+export async function reconnectStudioIdentity() {
+  const endpoint=document.querySelector('meta[name="myria-studio-exchange"]')?.content;
+  if (!endpoint) return null;
+  const url=new URL(endpoint,location.href);
+  if (url.origin!==location.origin) throw Error('Invalid Studio sign-in route.');
+  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',
+    credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(6000)});
+  if (response.status===401||response.status===503) return null;
+  if (!response.ok) throw Error('Could not refresh Studio sign-in.');
+  const {ticket}=await response.json();
+  await onlineRequest('studio-exchange',{ticket});
+  return onlineRequest('session');
+}
+
 const hostedGame='https://tanisperez.com/lom/game/';
 
 export function onlineConnection({connection,invite,hosting,button,escape}) {
   if (connection==='checking') return '<p class="sub" role="status">Connecting to Online Co-op…</p>';
-  const onHostedGame=location.origin===new URL(hostedGame).origin;
+  const onHostedGame=location.origin===new URL(hostedGame).origin||
+    Boolean(document.querySelector('meta[name="myria-online-api"]'));
   const hostedLobby=new URL(hostedGame);
   if (hosting) hostedLobby.searchParams.set('host','1');
   else if (invite) hostedLobby.searchParams.set('room',invite);

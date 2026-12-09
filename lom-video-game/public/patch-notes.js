@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v579', tags:['multiplayer','bugfix','tools'], notes:[
+    'Online actions acknowledge each command and safely ignore duplicate retries.',
+    'Shared hover and auto-activation preferences use the supported multiplayer routes.',
+    'Multiplayer Diagnostics shows connection status and room updates.'
+  ]},
   {version:'Beta v578', tags:['multiplayer'], notes:[
     'The lobby shows its room code beside Copy Invite Link.'
   ]},

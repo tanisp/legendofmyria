@@ -1,0 +1,327 @@
+import { createOnlineService, digest, guestCookieName, playerCookieName, readOnlineBody, requestCookie } from './online.mjs';
+import { keepRunHistory, isRunDevice } from './public/run-history.js';
+import { backfillRedDraws, needsRedDrawBackfill } from './public/red-draw-history.js';
+import { onlineProtocol } from './public/online-protocol.js';
+import { redeemStudioTicket } from './studio-exchange.mjs';
+
+const json=JSON.stringify;
+const keyed=(rows,key,value='data')=>Object.fromEntries(rows.map(row=>[row[key],row[value]]));
+const mapKey=(user,id)=>user+'\0'+id;
+const hostOf=room=>room.seats[0].user;
+const membersOf=room=>room.seats.map(seat=>seat.user);
+const isEnded=run=>run&&(['victory','defeat'].includes(run.phase)||run.abandoned);
+const accountName=name=>typeof name==='string'?name.trim().toLowerCase():'';
+const cookies=(request,name)=>{ const token=requestCookie(request,name); return token?digest(token):null; };
+const roomRoute=/^\/rooms\/([\w-]{12})(?:\/([\w-]+))?$/;
+
+function roomDirectory(room) {
+  const {id,seats,closedAt,listed,revision}=room;
+  return {id,seats,closedAt,listed,revision,pingId:room.ping?.id??0,
+    run:room.run?{phase:room.run.phase,depth:room.run.depth,abandoned:room.run.abandoned}:null};
+}
+
+function snapshot(room) {
+  const {actionReceipts,run,...state}=room;
+  if (!run) return {...state,run};
+  const {replay,...gameplay}=run;
+  return {...state,run:{...gameplay,replay:replay&&{...replay,frames:[]}}};
+}
+
+export async function putRoom(db,room) {
+  await db.query(`INSERT INTO myria_rooms(id,host,members,revision,phase,closed,listed,directory,state)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(id) DO UPDATE
+    SET host=EXCLUDED.host,members=EXCLUDED.members,revision=EXCLUDED.revision,phase=EXCLUDED.phase,
+      closed=EXCLUDED.closed,listed=EXCLUDED.listed,directory=EXCLUDED.directory,state=EXCLUDED.state`,
+  [room.id,hostOf(room),membersOf(room),room.revision,room.run?.phase??null,Boolean(room.closedAt),
+    room.listed===true, json(roomDirectory(room)),json(snapshot(room))]);
+}
+
+export async function appendFrames(db,id,run,frames,offset=0) {
+  if (!frames.length) return;
+  await db.query(`INSERT INTO myria_replay_frames(room_id,run_id,ordinal,frame)
+    SELECT $1,$2,$3+ordinality-1,value FROM jsonb_array_elements($4::jsonb) WITH ORDINALITY`,
+  [id,run.startedAt,offset,json(frames)]);
+}
+
+async function loadReplay(db,room,full) {
+  if (!room.run?.replay) return 0;
+  const result=await db.query(`SELECT ordinal,frame FROM myria_replay_frames WHERE room_id=$1 AND run_id=$2
+    ORDER BY ordinal ${full?'ASC':'DESC LIMIT 1'}`,[room.id,room.run.startedAt]);
+  room.run.replay.frames=result.rows.map(row=>row.frame);
+  return full?0:result.rows[0]?.ordinal??0;
+}
+
+async function lockKeys(db,keys) {
+  for (const key of [...new Set(keys)].sort()) {
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[key]);
+  }
+}
+
+function bufferedResponse() {
+  return {status:500,headers:{},body:undefined,
+    setHeader(key,value) { this.headers[key]=value; },
+    writeHead(status) { this.status=status; return this; },
+    end(body) { this.body=body; }};
+}
+
+function offlineView(rows) {
+  return {
+    offlineAccounts:[...new Map([...rows.values()].map(row=>[row.username,{user:row.username,name:row.display}])).values()],
+    offlineHistory(user,id) {
+      return [...rows.values()].flatMap(row=>{
+        if (row.username!==user||row.erased||!row.summary||id&&row.id!==id||!keepRunHistory(row.summary)) return [];
+        const summary=needsRedDrawBackfill(row.summary)?backfillRedDraws(row.summary,row.replay).run:row.summary;
+        return [id&&row.replay?{...summary,replay:row.replay}:summary];
+      });
+    },
+    erasedOfflineRecaps(user) { return [...rows.values()].filter(row=>row.username===user&&row.erased).map(row=>row.id); },
+    removeOfflineRecap(user,id) {
+      const key=mapKey(user,id);
+      if (!rows.get(key)?.erased) rows.delete(key);
+    },
+    eraseOfflineRecap(user,id) {
+      const key=mapKey(user,id);
+      rows.set(key,{username:user,id,display:rows.get(key)?.display??user,summary:null,replay:null,erased:true});
+    },
+    storeOfflineRecap(user,display,run) {
+      const key=mapKey(user,run.id), previous=rows.get(key);
+      if (previous?.erased) return false;
+      if (!keepRunHistory(run)) return true;
+      const {replay,replayAvailable,...summary}=run;
+      if (!isRunDevice(summary.device)&&isRunDevice(previous?.summary?.device)) summary.device=previous.summary.device;
+      const recording=replay??previous?.replay??null;
+      rows.set(key,{username:user,id:run.id,display,summary:{...summary,...(recording?{replayAvailable:true}:{})},
+        replay:recording,erased:false});
+      return true;
+    }
+  };
+}
+
+function same(before,after) { return json(before)===json(after); }
+async function syncMap(previous,current,put,remove) {
+  for (const [key,value] of current) if (!same(previous.get(key),value)) await put(key,value);
+  for (const [key,value] of previous) if (!current.has(key)) await remove(key,value);
+}
+const entries=object=>new Map(Object.entries(object));
+const retained=object=>entries(structuredClone(object));
+
+async function readContext(db,request,url,path,payload,write) {
+  const [,routeId,operation]=roomRoute.exec(path)??[];
+  const selected=path==='/rooms'&&/^[\w-]{12}$/.test(payload.id??'')?payload.id:routeId;
+  const sessionKey=cookies(request,playerCookieName), guestKey=cookies(request,guestCookieName);
+  const now=Date.now();
+  let sessions=await db.query(`SELECT s.* FROM myria_sessions s LEFT JOIN myria_accounts a ON a.username=s.username
+    WHERE s.token_hash=ANY($1::text[]) AND s.expires>$2
+      AND (s.guest OR s.studio IS NOT NULL OR a.username IS NOT NULL AND a.data->>'active' IS DISTINCT FROM 'false')`,
+    [[sessionKey,guestKey].filter(Boolean),now]);
+  const studioSession=sessions.rows.find(row=>row.token_hash===sessionKey&&row.studio);
+  if (studioSession) request.studio={identity:studioSession.studio,linked:true};
+  const login=sessions.rows.find(row=>row.token_hash===sessionKey&&!row.guest)?.username;
+  const viewer=request.studio?.identity?'studio:'+request.studio.identity.id:
+    login??sessions.rows.find(row=>row.token_hash===guestKey&&row.guest)?.username;
+  const target=accountName(payload.action==='create'?payload.username:payload.id);
+  if (!write&&routeId&&!operation&&viewer&&url.searchParams.has('revision')) {
+    const hasHover=url.searchParams.has('hover');
+    const {rows}=await db.query(`SELECT r.revision,r.directory->>'pingId' AS ping
+      FROM myria_rooms r WHERE r.id=$1 AND NOT r.closed AND r.members @> ARRAY[$2]::text[]
+      AND (r.phase IS NOT NULL OR NOT EXISTS(SELECT 1 FROM myria_host_lobbies h
+        WHERE h.username=r.host AND h.room_id<>r.id))
+      AND (NOT $3 OR NOT EXISTS(SELECT 1 FROM myria_presence p WHERE p.room_id=r.id AND p.expires>$4))`,
+    [routeId,viewer,hasHover,now]);
+    if (rows[0]?.revision===url.searchParams.get('revision')&&
+        (!url.searchParams.has('ping')||(rows[0].ping??'0')===url.searchParams.get('ping'))&&
+        (!hasHover||url.searchParams.get('hover')==='[]')) return {unchanged:true};
+  }
+  const remote=request.onlineClientAddress;
+  const attemptKeys=path==='/session'&&write?['auth:'+remote,'user:'+accountName(payload.username)]:
+    path==='/account'&&write&&viewer?['profile:'+viewer]:
+    operation==='join'?['join:'+viewer,'guest-join:'+remote]:[];
+  if (write) {
+    const locks=[...attemptKeys];
+    if (path==='/rooms'&&viewer) locks.push('host:'+viewer);
+    if (path==='/account'&&viewer) locks.push('account:'+viewer);
+    if (path==='/accounts'&&target) locks.push('account:'+target);
+    if (path==='/session') locks.push('account:'+accountName(payload.username));
+    if (path==='/history'&&viewer) locks.push('history:'+viewer);
+    await lockKeys(db,locks);
+  }
+  const history=path==='/history'&&(write?payload.action==='erase':true);
+  const directory=history&&url.searchParams.has('accounts');
+  const subject=String((write?payload.account:url.searchParams.get('account'))??viewer??'').replace(/^player:/,'');
+  const historyMode=write?payload.mode:url.searchParams.get('mode');
+  const historyId=write?payload.id??payload.run?.id:url.searchParams.get('run');
+  const onlineHistory=history&&historyMode!=='offline'&&Boolean(subject);
+  const offlineSubject=history?subject:path==='/history'?viewer:'';
+  const sessionDirectory=['/session','/logout','/account','/rooms'].includes(path)||
+    Boolean(selected&&!['hover','energy-preference','relic-preference'].includes(operation));
+  const listing=path==='/session'&&url.searchParams.has('lobbies');
+  let roomRows=[];
+  if (selected) {
+    const result=await db.query('SELECT state FROM myria_rooms WHERE id=$1'+(write?' FOR UPDATE':''),[selected]);
+    roomRows=result.rows.map(row=>row.state);
+  } else if (path==='/rooms'&&viewer&&write) {
+    const result=await db.query('SELECT state FROM myria_rooms WHERE host=$1 ORDER BY id FOR UPDATE',[viewer]);
+    roomRows=result.rows.map(row=>row.state);
+  } else if (onlineHistory) {
+    const result=await db.query(`SELECT state FROM myria_rooms WHERE members @> ARRAY[$1]::text[]
+      AND (phase IN ('victory','defeat') OR (closed AND phase IS NOT NULL)) ORDER BY id`+(write?' FOR UPDATE':''),[subject]);
+    roomRows=result.rows.map(row=>row.state);
+  }
+
+  const originals=new Map(roomRows.map(room=>[room.id,json(snapshot(room))]));
+  const replayStart=new Map();
+  for (const room of roomRows) {
+    if (onlineHistory||path==='/rooms'&&write&&isEnded(room.run)) await loadReplay(db,room,true);
+    else if (operation==='action'&&write) replayStart.set(room.id,await loadReplay(db,room,false));
+  }
+  const replayFrameCounts=new Map(roomRows.map(room=>[room.id,room.run?.replay?.frames?.length??0]));
+  const summaries=sessionDirectory?await db.query(listing?`SELECT directory FROM myria_rooms
+    WHERE listed AND NOT closed AND phase IS NULL AND cardinality(members)<6`:
+    `SELECT directory FROM myria_rooms WHERE members && $1::text[] OR host=ANY($1::text[])`,
+  listing?[]:[[viewer,accountName(payload.username)].filter(Boolean)]):{rows:[]};
+  const rooms=Object.fromEntries([...summaries.rows.map(row=>row.directory),...roomRows].map(room=>[room.id,room]));
+  const hosts=[...new Set([viewer,accountName(payload.username),...Object.values(rooms).map(hostOf)].filter(Boolean))];
+  const hostLobbies=keyed((await db.query('SELECT username,room_id FROM myria_host_lobbies WHERE username=ANY($1::text[])',[hosts])).rows,'username','room_id');
+
+  const affected=[viewer,login,accountName(payload.username),target,...Object.values(rooms).flatMap(membersOf)].filter(Boolean);
+  const users=keyed((await db.query(directory||path==='/accounts'?'SELECT username,data FROM myria_accounts':
+    'SELECT username,data FROM myria_accounts WHERE username=ANY($1::text[])',directory||path==='/accounts'?[]:[affected])).rows,'username');
+  if (write&&(path==='/account'||path==='/accounts')) {
+    const others=await db.query('SELECT * FROM myria_sessions WHERE username=ANY($1::text[]) AND NOT guest',[[viewer,target].filter(Boolean)]);
+    sessions={rows:[...new Map([...sessions.rows,...others.rows].map(row=>[row.token_hash,row])).values()]};
+  }
+  const reads=await db.query('SELECT key,data FROM myria_attempts WHERE key=ANY($1::text[])',[attemptKeys]);
+  const accounts=sessions.rows.filter(row=>!row.guest);
+  const guests=sessions.rows.filter(row=>row.guest);
+  const sessionMap=rows=>Object.fromEntries(rows.map(row=>[row.token_hash,{user:row.username,expires:Number(row.expires)}]));
+  const data={users,rooms,hostLobbies,attempts:keyed(reads.rows,'key'),sessions:sessionMap(accounts),guestSessions:sessionMap(guests)};
+
+  const archives=new Map((onlineHistory?await db.query('SELECT archive_id,record FROM myria_completed WHERE members @> ARRAY[$1]::text[]',[subject]):{rows:[]})
+    .rows.map(({archive_id,record})=>[archive_id,{...record,path:archive_id}]));
+  const offlineRows=new Map((directory?await db.query('SELECT DISTINCT ON(username) username,id,display,erased FROM myria_offline ORDER BY username,id'):
+    offlineSubject&&path==='/history'?await db.query(`SELECT * FROM myria_offline WHERE username=$1
+      AND ($2::text IS NULL OR id=$2 OR erased)`,[offlineSubject,historyId??null]):{rows:[]})
+    .rows.map(row=>[mapKey(row.username,row.id),row]));
+  const hovers=new Map((selected?await db.query('SELECT username,data FROM myria_presence WHERE room_id=$1 AND expires>$2',
+    [selected,now]):{rows:[]}).rows.map(row=>[row.username,row.data]));
+
+  const room=selected&&rooms[selected];
+  if (room&&operation==='action'&&payload.actionId&&Number.isSafeInteger(payload.runId)) {
+    const seat=room.seats.findIndex(member=>member.user===viewer);
+    const key=seat+':'+payload.actionId;
+    const {rows}=await db.query('SELECT receipt FROM myria_action_receipts WHERE room_id=$1 AND run_id=$2 AND action_key=$3',
+      [selected,payload.runId,key]);
+    if (rows.length) room.actionReceipts={[key]:rows[0].receipt};
+  }
+  const before={users:retained(users),sessions:retained(data.sessions),guestSessions:retained(data.guestSessions),
+    attempts:retained(data.attempts),hosts:retained(hostLobbies),archives:new Map(archives),offline:new Map(offlineRows),
+    hovers:new Map(hovers),receipts:new Map(Object.entries(room?.actionReceipts??{}))};
+  const storage={data,archives,hovers,...offlineView(offlineRows),commit() {}};
+
+  async function save(status) {
+    await syncMap(before.attempts,entries(data.attempts),(key,value)=>db.query(`INSERT INTO myria_attempts(key,data) VALUES($1,$2)
+      ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data`,[key,value]),
+    key=>db.query('DELETE FROM myria_attempts WHERE key=$1',[key]));
+    if (status>=400) return;
+    if (studioSession&&path==='/logout') await db.query('DELETE FROM myria_sessions WHERE token_hash=$1',[sessionKey]);
+    for (const [group,guest] of [['sessions',false],['guestSessions',true]]) {
+      await syncMap(before[group],entries(data[group]),(hash,value)=>db.query(`INSERT INTO myria_sessions(token_hash,username,expires,guest) VALUES($1,$2,$3,$4)
+        ON CONFLICT(token_hash) DO UPDATE SET expires=EXCLUDED.expires`,[hash,value.user,value.expires,guest]),
+      hash=>db.query('DELETE FROM myria_sessions WHERE token_hash=$1',[hash]));
+    }
+    await syncMap(before.users,entries(users),(key,value)=>db.query(`INSERT INTO myria_accounts VALUES($1,$2)
+      ON CONFLICT(username) DO UPDATE SET data=EXCLUDED.data`,[key,value]),()=>{});
+    await syncMap(before.hosts,entries(hostLobbies),(key,value)=>db.query(`INSERT INTO myria_host_lobbies VALUES($1,$2)
+      ON CONFLICT(username) DO UPDATE SET room_id=EXCLUDED.room_id`,[key,value]),()=>{});
+    for (const current of Object.values(rooms)) {
+      if (!originals.has(current.id)&&!roomRows.includes(current)&&summaries.rows.some(row=>row.directory===current)) continue;
+      if (originals.get(current.id)!==json(snapshot(current))) await putRoom(db,current);
+      const frames=current.run?.replay?.frames??[];
+      const reused=roomRows.some(row=>row===current)&&originals.has(current.id);
+      const count=reused?(replayFrameCounts.get(current.id)??0):0;
+      if (frames.length>count) {
+        const offset=(replayStart.get(current.id)??0)+count;
+        await appendFrames(db,current.id,current.run,frames.slice(count),offset);
+      }
+    }
+    if (room&&payload.actionId&&Number.isSafeInteger(payload.runId)) {
+      for (const [key,receipt] of Object.entries(room.actionReceipts??{})) if (!before.receipts.has(key)) {
+        await db.query('INSERT INTO myria_action_receipts VALUES($1,$2,$3,$4)',[room.id,payload.runId,key,receipt]);
+      }
+    }
+    await syncMap(before.hovers,hovers,(key,value)=>db.query(`INSERT INTO myria_presence VALUES($1,$2,$3,$4)
+      ON CONFLICT(room_id,username) DO UPDATE SET expires=EXCLUDED.expires,data=EXCLUDED.data`,[selected,key,value.expires,value]),
+    key=>db.query('DELETE FROM myria_presence WHERE room_id=$1 AND username=$2',[selected,key]));
+    await syncMap(before.archives,archives,(key,value)=>db.query(`INSERT INTO myria_completed VALUES($1,$2,$3)
+      ON CONFLICT(archive_id) DO NOTHING`,[key,value.players.map(seat=>seat.user),value]),
+    key=>db.query('DELETE FROM myria_completed WHERE archive_id=$1',[key]));
+    await syncMap(before.offline,offlineRows,(_,row)=>db.query(`INSERT INTO myria_offline VALUES($1,$2,$3,$4,$5,$6)
+      ON CONFLICT(username,id) DO UPDATE SET display=EXCLUDED.display,summary=EXCLUDED.summary,replay=EXCLUDED.replay,erased=EXCLUDED.erased`,
+    [row.username,row.id,row.display,row.summary,row.replay,row.erased]),
+    (_,row)=>db.query('DELETE FROM myria_offline WHERE username=$1 AND id=$2',[row.username,row.id]));
+  }
+  return {storage,save};
+}
+
+export function createPostgresOnline({pool,origin,developers,creators,studioExchange,clientAddress=request=>request.socket.remoteAddress,log=()=>{}}) {
+  return async function online(request,response,url,path) {
+    const since=performance.now();
+    const write=request.method==='POST';
+    const responseBuffer=bufferedResponse();
+    const label=path.replace(/\/rooms\/[\w-]{12}/,'/rooms/:room');
+    let db;
+    let databaseMs=0,queryMs=0,queries=0,poolWaitMs=0;
+    try {
+      if (write&&request.headers.origin!==origin) {
+        response.writeHead(403,{'Content-Type':'application/json','Cache-Control':'no-store'});
+        return response.end(json({error:'This request must come from the game website.'}));
+      }
+      const payload=write?await readOnlineBody(request,path==='/history'?8*1024*1024:16384):{};
+      const began=performance.now();
+      db=await pool.connect();
+      poolWaitMs=performance.now()-began;
+      const measured={async query(...args) {
+        const started=performance.now();
+        queries++;
+        try { return await db.query(...args); }
+        finally { queryMs+=performance.now()-started; }
+      }};
+      await db.query(write?'BEGIN':'BEGIN READ ONLY');
+      await db.query("SET LOCAL lock_timeout='3s'");
+      if (write&&path==='/studio-exchange') {
+        const cookie=studioExchange&&await redeemStudioTicket(measured,payload.ticket,studioExchange);
+        if (cookie) responseBuffer.setHeader('Set-Cookie',cookie);
+        responseBuffer.setHeader('Content-Type','application/json');
+        responseBuffer.setHeader('Cache-Control','no-store');
+        responseBuffer.writeHead(cookie?200:401).end(json(cookie?{linked:true,protocol:onlineProtocol}:
+          {error:'The Studio sign-in expired. Open Studio and sign in again.'}));
+      } else {
+        request.onlineClientAddress=clientAddress(request);
+        const context=await readContext(measured,request,url,path,payload,write);
+        if (context.unchanged) {
+          responseBuffer.setHeader('Cache-Control','no-store');
+          responseBuffer.writeHead(204).end();
+        } else {
+          if (write) request.onlinePayload=payload;
+          await createOnlineService({storage:context.storage,origin,developers,creators})(request,responseBuffer,url,path);
+          if (write) await context.save(responseBuffer.status);
+        }
+      }
+      await db.query('COMMIT');
+      databaseMs=performance.now()-began;
+      response.writeHead(responseBuffer.status,responseBuffer.headers);
+      response.end(responseBuffer.body);
+    } catch (error) {
+      if (db) await db.query('ROLLBACK').catch(()=>{});
+      const status=error.status??503;
+      response.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      response.end(json({error:error.status?error.message:'The room service is temporarily unavailable.',protocol:onlineProtocol}));
+      if (!error.status) log({event:'multiplayer.storage_error',route:label,code:error.code??'unknown'});
+    } finally {
+      db?.release();
+      log({event:'multiplayer.request',route:label,method:request.method,status:response.statusCode,
+        bytes:Buffer.byteLength(responseBuffer.body??''),ms:Math.round(performance.now()-since),
+        databaseMs:Math.round(databaseMs),queryMs:Math.round(queryMs),queries,poolWaitMs:Math.round(poolWaitMs)});
+    }
+  };
+}

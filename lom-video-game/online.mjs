@@ -11,6 +11,7 @@ import { abilityArt, effectSource, energyArt } from './public/visual-events.js';
 import { patchNotes } from './public/patch-notes.js';
 import { adventureActNumber, heroRunAspects, trackPhaseTiming } from './public/run-stats.js';
 import { eraseOfflineRecap, erasedOfflineRecaps, offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
+import { onlineProtocol } from './public/online-protocol.js';
 
 const cookieName = 'myria_session';
 const guestCookie = 'myria_guest';
@@ -118,7 +119,7 @@ function resolvingAction(room,includePrivate=false) {
     ...(forecast?{forecast}:{}),
     ...(origin&&origin.name!==name?{origin:origin.name}:{})};
 }
-const digest = value => createHash('sha256').update(value).digest('hex');
+export const digest = value => createHash('sha256').update(value).digest('hex');
 const easeQueued = (room,key) => room.actionQueue?.some(job=>job.input.type===easeType&&job.input.key===key);
 function currentSelection(room,seat) {
   if (!heroTurnOpen(room.run)) return null;
@@ -158,7 +159,7 @@ const historyUser = account => account.replace(/^player:/,'');
 const validPassword = (value,minimum=4) => typeof value==='string'&&value.length>=minimum&&value.length<=128;
 const obj = value => value && typeof value==='object' && !Array.isArray(value);
 
-async function readBody(request,limit=16384) {
+export async function readOnlineBody(request,limit=16384) {
   check(request.headers['content-type']?.split(';')[0]==='application/json',415,'Use JSON for this request.');
   const chunks=[];
   let size=0;
@@ -264,12 +265,19 @@ function teammateViews(run,seat,queue) {
   });
 }
 
-export function createOnlineService({directory,origin,developers='',developerPassword,creators=''}) {
-  mkdirSync(directory,{recursive:true,mode:0o700});
-  const location=resolve(directory,'rooms.json');
-  let data={users:{},sessions:{},rooms:{}};
-  try { data=JSON.parse(readFileSync(location,'utf8')); }
-  catch (error) { if (error.code!=='ENOENT') throw error; }
+export const playerCookieName=cookieName;
+export const guestCookieName=guestCookie;
+export const requestCookie=(request,name)=>request.headers.cookie?.split(/;\s*/)
+  .find(field=>field.startsWith(name+'='))?.slice(name.length+1);
+
+export function createOnlineService({directory,origin,developers='',developerPassword,creators='',storage}) {
+  const location=directory&&resolve(directory,'rooms.json');
+  let data=storage?.data??{users:{},sessions:{},rooms:{}};
+  if (!storage) {
+    mkdirSync(directory,{recursive:true,mode:0o700});
+    try { data=JSON.parse(readFileSync(location,'utf8')); }
+    catch (error) { if (error.code!=='ENOENT') throw error; }
+  }
   const developerNames=new Set(developers.split(',').map(accountName).filter(Boolean));
   const creatorNames=new Set(creators.split(',').map(accountName).filter(Boolean));
   data.attempts??={};
@@ -285,6 +293,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     commit();
   }
   function commit() {
+    if (storage) return storage.commit();
     writeFileSync(location+'.new',JSON.stringify(data),{mode:0o600});
     renameSync(location+'.new',location);
   }
@@ -299,8 +308,6 @@ export function createOnlineService({directory,origin,developers='',developerPas
       commit();
     }
   }
-  const requestCookie = (request,name) => request.headers.cookie?.split(/;\s*/)
-    .find(field=>field.startsWith(name+'='))?.slice(name.length+1);
   function playerSession(request) {
     const token=requestCookie(request,cookieName);
     const key=token&&digest(token);
@@ -310,7 +317,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
   function session(request) {
     const studio=request.studio?.identity;
     if (studio) return {user:'studio:'+studio.id,name:studio.name,displayName:studio.displayName,
-      developer:studio.developer,creator:studio.creator,studio:true};
+      developer:studio.developer,creator:studio.creator,studio:true,linked:request.studio.linked===true};
     return playerSession(request);
   }
   function guestSession(request) {
@@ -383,6 +390,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     return user.startsWith('studio:')?user:'player:'+user;
   }
   function* completedRooms() {
+    if (storage) return yield* storage.archives.values();
     const folder=resolve(directory,'completed');
     for (const file of existsSync(folder)?readdirSync(folder):[]) {
       if (!/^[\w-]{12}-\d+\.json$/.test(file)) continue;
@@ -401,7 +409,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     } };
     for (const room of Object.values(data.rooms)) addPlayers(room.seats);
     for (const archive of completedRooms()) addPlayers(archive.players);
-    for (const account of offlineHistoryAccounts(directory)) add(historyAccount(account.user),account.name);
+    for (const account of storage?.offlineAccounts??offlineHistoryAccounts(directory)) add(historyAccount(account.user),account.name);
     return [...accounts.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
   }
   function updatePlayer(login,response,payload) {
@@ -468,6 +476,25 @@ export function createOnlineService({directory,origin,developers='',developerPas
       room.seats.every(other=>other.id!==player.mentor&&(other===player||other.mentor!==player.mentor));
   }
   const hoverFile=(room,member)=>resolve(directory,`hover-${room.id}-${digest(member)}.json`);
+  function readHover(room,member) {
+    if (storage) return storage.hovers.get(member);
+    try { return JSON.parse(readFileSync(hoverFile(room,member),'utf8')); }
+    catch { return undefined; }
+  }
+  function writeHover(room,member,entry) {
+    if (storage) {
+      if (entry) storage.hovers.set(member,entry);
+      else storage.hovers.delete(member);
+      return;
+    }
+    const file=hoverFile(room,member);
+    if (!entry) {
+      if (existsSync(file)) unlinkSync(file);
+      return;
+    }
+    writeFileSync(file+'.new',JSON.stringify(entry),{mode:0o600});
+    renameSync(file+'.new',file);
+  }
   function presenceScope(room) {
     if (room.seats.length<2) return null;
     if (!room.run) return 'lobby';
@@ -495,9 +522,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     if (!phase) return [];
     const now=Date.now();
     return room.seats.flatMap((player,seat)=>{
-      let entry;
-      try { entry=JSON.parse(readFileSync(hoverFile(room,player.user),'utf8')); }
-      catch { return []; }
+      const entry=readHover(room,player.user);
       if (entry?.phase!==phase||entry.expires<=now) return [];
       const hover=hoverScope(room,entry.kind,entry.target)===entry.scope&&entry.scope;
       const hero=room.run?.party[seat]?.id??entry.hero??player.id;
@@ -512,7 +537,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const hosted=login.guest?null:hostLobby(user);
     const stackOpen=heroTurnOpen(room?.run);
     return {
-      user:login.guest?null:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',developer,creator,studio:Boolean(login.studio)},
+      protocol:onlineProtocol,
+      user:login.guest?null:{name:login.name??user,displayName:login.displayName??playerAccount(user)?.displayName??'',
+        developer,creator,studio:Boolean(login.studio),...(login.linked?{linkedStudio:true}:{})},
       hostLobby:hosted ? {
         id:hosted.id,open:!isClosed(hosted)&&!terminal.has(hosted.run?.phase),
         running:Boolean(hosted.run&&!isClosed(hosted)&&!runOutcome(hosted.run))
@@ -523,6 +550,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           hero:candidate.seats.find(player=>player.user===user)?.id??null})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,device:room.seats[seat]?.device,
+        runId:room.run?.startedAt??null,
         listed:room.listed===true,
         autoActivateEnergy:autoEnergyEnabled(room.seats[seat]),
         ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):room.ready,travelProposal:room.travelProposal??null,
@@ -547,7 +575,8 @@ export function createOnlineService({directory,origin,developers='',developerPas
     };
   }
   function runHistory(user,offset,id,mode) {
-    const results=user.startsWith('guest:')||mode==='online'?[]:offlineHistory(directory,user,id);
+    const results=user.startsWith('guest:')||mode==='online'?[]:
+      storage?storage.offlineHistory(user,id):offlineHistory(directory,user,id);
     const add=(run,seats)=>{
       const seat=seats.findIndex(player=>player.user===user);
       const outcome=runOutcome(run);
@@ -571,9 +600,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
     check(account==null||validHistoryAccount(account),400,'Invalid history account.');
     const user=account==null?login.user:historyUser(account);
     if (mode==='offline') {
-      check(user===login.user||offlineHistory(directory,user,id).length||erasedOfflineRecaps(directory,user).includes(id),
+      check(user===login.user||(storage?storage.offlineHistory(user,id):offlineHistory(directory,user,id)).length||
+        (storage?storage.erasedOfflineRecaps(user):erasedOfflineRecaps(directory,user)).includes(id),
         404,'This run is no longer available.');
-      eraseOfflineRecap(directory,user,id);
+      if (storage) storage.eraseOfflineRecap(user,id);
+      else eraseOfflineRecap(directory,user,id);
       return user===login.user;
     }
     const matches=(run,seats)=>runOutcome(run)&&id===runId(run)&&seats.some(seat=>seat.user===user);
@@ -587,7 +618,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
       room.revision++;
     }
     if (rooms.length) commit();
-    for (const entry of archives) unlinkSync(entry.path);
+    for (const entry of archives) {
+      if (storage) storage.archives.delete(entry.path);
+      else unlinkSync(entry.path);
+    }
     return user===login.user;
   }
   function ping(room,seat,target) {
@@ -627,7 +661,15 @@ export function createOnlineService({directory,origin,developers='',developerPas
       travel=null;
     } else if (isProceed(input)) {
       check(canReady(state,seat,input),409,'That hero cannot ready for this step yet.');
-      ({ready,travel}=readinessVote({ready,travel},input,seat));
+      if (typeof input.ready==='boolean') {
+        const destination=type==='travel'?input.id:null;
+        if (input.ready || travel===destination) {
+          if (travel!==destination) ready=[];
+          travel=destination;
+          ready=ready.filter(index=>index!==seat);
+          if (input.ready) ready.push(seat);
+        }
+      } else ({ready,travel}=readinessVote({ready,travel},input,seat));
       if (type==='end'&&ready.includes(seat)) readyChoices[seat]=input.readyChoices;
       if (ready.length===state.party.length) {
         const command=type==='end'?{type,endPlans:readyChoices}:input;
@@ -730,15 +772,16 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(heroTurnOpen(state),409,'Wait for the next Hero Turn to start.');
     }
     if (state?.phase==='combat'&&input?.type==='end') {
-      if (room.ready.includes(seat)) input={type:'end'};
-      else {
+      if (room.ready.includes(seat)||input.ready===false) {
+        input={type:'end',ready:input.ready};
+      } else {
         const plan=planEndTurn(state,seat,readyChoices);
         if (plan.prompt) {
           check(!room.selectionPlans?.[seat],409,'Finish your current selection first.');
-          (room.selectionPlans??={})[seat]={...plan,id:secret(),stage:actionStage(state),input:{type:'end'}};
+          (room.selectionPlans??={})[seat]={...plan,id:secret(),stage:actionStage(state),input:{type:'end',ready:input.ready}};
           return;
         }
-        input={type:'end',readyChoices:plan.choices};
+        input={type:'end',ready:input.ready,readyChoices:plan.choices};
       }
     }
     let face=state&&gameActions.has(input?.type)?actionFace(state,seat,input):null;
@@ -876,7 +919,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         const login=session(request);
         if (path==='/history') {
           check(login,401,'Sign in to sync run history.');
-          const payload=await readBody(request,8*1024*1024);
+          const payload=request.onlinePayload??await readOnlineBody(request,8*1024*1024);
           if (payload.action==='erase') {
             return send(200,{erased:true,own:eraseHistory(login,payload)});
           }
@@ -885,15 +928,19 @@ export function createOnlineService({directory,origin,developers='',developerPas
           check(payload.owner===owner,403,'The signed-in account changed.');
           if (payload.action==='delete') {
             check(offlineHistoryId(payload.id),400,'Invalid run ID.');
-            removeOfflineRecap(directory,login.user,payload.id);
+            if (storage) storage.removeOfflineRecap(login.user,payload.id);
+            else removeOfflineRecap(directory,login.user,payload.id);
           } else {
             check(validOfflineRecap(payload.run),400,'Invalid offline recap.');
-            check(storeOfflineRecap(directory,login.user,login.displayName||playerAccount(login.user)?.displayName||name,payload.run),
+            const display=login.displayName||playerAccount(login.user)?.displayName||name;
+            const saved=storage?storage.storeOfflineRecap(login.user,display,payload.run):
+              storeOfflineRecap(directory,login.user,display,payload.run);
+            check(saved,
               410,'This run has been erased.');
           }
           return send(200,{synced:true});
         }
-        const payload=await readBody(request);
+        const payload=request.onlinePayload??await readOnlineBody(request);
         if (path==='/session') {
           const studio=request.studio;
           if (studio?.status) fail(studio.status,studio.error);
@@ -903,7 +950,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           }
           const name=accountName(payload.username), password=payload.password;
           const registering=payload.mode==='register';
-          limit('auth:'+request.socket.remoteAddress,30,15*60*1000);
+          limit('auth:'+(request.onlineClientAddress??request.socket.remoteAddress),30,15*60*1000);
           check(validUsername(name)&&validPassword(password,registering?4:1),
             400,registering?'Use a username of 3–24 letters or numbers and a password of 4–128 characters.':
               'Enter a valid username and password.');
@@ -976,13 +1023,19 @@ export function createOnlineService({directory,origin,developers='',developerPas
             return send(200,answer(login,hosted));
           }
           if (hosted?.run&&keepRunHistory(hosted.run,runOutcome(hosted.run))) {
-            const completed=resolve(directory,'completed');
-            mkdirSync(completed,{recursive:true,mode:0o700});
-            const archive=resolve(completed,`${id}-${hosted.revision}.json`);
-            writeFileSync(archive+'.new',JSON.stringify({players:hosted.seats,run:hosted.run}),{mode:0o600});
-            renameSync(archive+'.new',archive);
+            const key=`${id}-${hosted.revision}.json`;
+            const record={players:hosted.seats,run:hosted.run};
+            if (storage) storage.archives.set(key,{...record,path:key});
+            else {
+              const completed=resolve(directory,'completed');
+              mkdirSync(completed,{recursive:true,mode:0o700});
+              const archive=resolve(completed,key);
+              writeFileSync(archive+'.new',JSON.stringify(record),{mode:0o600});
+              renameSync(archive+'.new',archive);
+            }
           }
-          const room={id,capacity:6,seats:[player],revision:hosted?hosted.revision+1:0,ready:[],run:null};
+          const room={id,capacity:6,seats:[player],revision:hosted?hosted.revision+1:0,ready:[],run:null,
+            lastRunStartedAt:hosted?.run?.startedAt??hosted?.lastRunStartedAt??0};
           data.rooms[id]=room;
           commit();
           return send(hosted?200:201,answer(login,room));
@@ -991,7 +1044,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
         check(match,404,'Room endpoint not found.');
         const [,id,operation]=match;
         let member=login??guestSession(request);
-        if (operation==='join') limit(login?'join:'+user:'guest-join:'+request.socket.remoteAddress,20,60000);
+        if (operation==='join') limit(login?'join:'+user:'guest-join:'+(request.onlineClientAddress??request.socket.remoteAddress),20,60000);
         else check(member,401,'Open the invite link to join as a guest.');
         const room=data.rooms[id];
         check(room,404,'That invite room could not be found.');
@@ -1024,10 +1077,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
             return response.writeHead(204).end();
           }
           if (operation==='hover') {
-            const file=hoverFile(room,member.user);
             const {target,kind,pointer=null,offset=null,hero=null}=payload;
             if (target===null&&pointer===null) {
-              if (existsSync(file)) unlinkSync(file);
+              writeHover(room,member.user,null);
             } else {
               const phase=presenceScope(room);
               const scope=hoverScope(room,kind,target);
@@ -1036,18 +1088,40 @@ export function createOnlineService({directory,origin,developers='',developerPas
                 value.every(coordinate=>Number.isInteger(coordinate)&&coordinate>=0&&coordinate<=1000);
               check(point(pointer)&&point(offset),400,'Invalid cursor position.');
               check(hero===null||typeof hero==='string'&&Object.hasOwn(heroes,hero),400,'Choose an available hero.');
-              writeFileSync(file+'.new',JSON.stringify({kind,target,pointer,offset,hero,phase,scope,expires:Date.now()+5500}),{mode:0o600});
-              renameSync(file+'.new',file);
+              writeHover(room,member.user,{kind,target,pointer,offset,hero,phase,scope,expires:Date.now()+5500});
             }
             return response.writeHead(204).end();
           }
           const input=payload.command;
           const type=input?.type;
           if (operation==='action'&&type==='resolve-stack') {
+            if (Object.hasOwn(payload,'protocol')) {
+              check(payload.protocol===onlineProtocol,426,'Reload to update the online game.');
+              if (payload.runId!==room.run?.startedAt||payload.revision!==room.revision) return response.writeHead(204).end();
+            }
             if (!drainStack(room)) return response.writeHead(204).end();
             room.revision++;
             commit();
             return send(200,answer(member,room));
+          }
+          const wantsAck=operation==='action'&&Object.hasOwn(payload,'protocol');
+          let actionKey, fingerprint;
+          const acknowledge=(revision,duplicate)=>({id:payload.actionId,runId:payload.runId,revision,duplicate,status:'accepted'});
+          const receiptResponse=(revision,duplicate)=>send(200,{...answer(member,room),ack:acknowledge(revision,duplicate)});
+          if (wantsAck) {
+            check(payload.protocol===onlineProtocol,426,'Reload to update the online game.');
+            check(typeof payload.actionId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(payload.actionId),400,'Send a valid action ID.');
+            check(room.run&&payload.runId===room.run.startedAt,409,'This is a different adventure.');
+            if (isProceed(input??{})&&!['claim','continue'].includes(type)) {
+              check(typeof input.ready==='boolean',400,'Choose whether your hero is ready.');
+            }
+            actionKey=seat+':'+payload.actionId;
+            fingerprint=digest(JSON.stringify([input,payload.stage??null,payload.defer===true]));
+            const accepted=room.actionReceipts?.[actionKey];
+            if (accepted) {
+              check(accepted.fingerprint===fingerprint,409,'This action ID already belongs to a different command.');
+              return receiptResponse(accepted.revision,true);
+            }
           }
           const context=payload.stage??payload.combat;
           const sameStep=operation==='action'&&(payload.stage?sameStage(room.run,context):sameCombat(room.run,context));
@@ -1055,6 +1129,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
               context.depth===room.run.depth&&(
                 type==='continue'&&['formation','map'].includes(room.run.phase)||
                 type==='claim'&&room.run.phase==='rewards'&&room.run.reward.locked)) {
+            if (actionKey) {
+              (room.actionReceipts??={})[actionKey]={fingerprint,revision:room.revision};
+              commit();
+              return receiptResponse(room.revision,false);
+            }
             return send(200,answer(member,room));
           }
           const liveChoice=sameStep&&promptActions.has(type)&&(
@@ -1071,6 +1150,13 @@ export function createOnlineService({directory,origin,developers='',developerPas
           const concurrent=sameStep&&Number.isInteger(payload.revision)&&payload.revision<=room.revision&&
             (gameActions.has(type)||liveChoice);
           check(concurrent||payload.revision===room.revision,409,'The room has updated. Try that action again.');
+          const legacyVote=!wantsAck&&operation==='action'&&sameStep&&isProceed(input??{})&&
+            !['claim','continue'].includes(type)&&input.ready===undefined;
+          const voteStage=legacyVote?JSON.stringify(actionStage(room.run)):null;
+          const voteKey=legacyVote?JSON.stringify([seat,payload.revision,type,input.id??null]):null;
+          if (legacyVote&&room.legacyVotes?.stage===voteStage&&room.legacyVotes.keys.includes(voteKey)) {
+            return send(200,answer(member,room));
+          }
           if (operation==='ping') {
             check(!room.ping||room.ping.seat!==seat||Date.now()-room.ping.at>=500,429,'Wait a moment before pinging again.');
             ping(room,seat,payload.target);
@@ -1094,8 +1180,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           if (operation==='leave') {
             check(seat!==0,403,'The host can close the lobby.');
             check(!room.run,409,'This adventure has already started.');
-            const hover=hoverFile(room,member.user);
-            if (existsSync(hover)) unlinkSync(hover);
+            writeHover(room,member.user,null);
             room.seats.splice(seat,1);
             room.revision++;
             commit();
@@ -1125,12 +1210,13 @@ export function createOnlineService({directory,origin,developers='',developerPas
             room.run=createRun(room.seats,seed??randomBytes(4).readUInt32LE(),patchNotes[0].version);
             room.run.concurrentChoices=true;
             room.run.elapsedMs=0;
-            room.run.startedAt=Date.now();
+            room.run.startedAt=Math.max(Date.now(),(room.lastRunStartedAt??0)+1);
             startReplay(room.run);
             room.capacity=room.seats.length;
           } else {
             const {replay,...gameplay}=room.run??{};
-            const candidate=structuredClone({...room,run:room.run?gameplay:room.run});
+            const {actionReceipts,...roomState}=room;
+            const candidate=structuredClone({...roomState,run:room.run?gameplay:room.run});
             if (candidate.run) {
               candidate.run.concurrentChoices=true;
               if (replay) candidate.run.replay=replay;
@@ -1138,10 +1224,19 @@ export function createOnlineService({directory,origin,developers='',developerPas
             try { submitAction(candidate,seat,canDebugRun(member,candidate.run),payload.command,payload.defer===true); }
             catch (error) { if (error.status) throw error; fail(400,error.message); }
             Object.assign(room,candidate);
+            if (legacyVote) {
+              if (room.legacyVotes?.stage!==voteStage) room.legacyVotes={stage:voteStage,keys:[]};
+              room.legacyVotes.keys.push(voteKey);
+            }
+            if (actionKey) (room.actionReceipts??={})[actionKey]={fingerprint,revision:room.revision+1};
           }
         }
         room.revision++;
         commit();
+        if (operation==='action'&&payload.protocol===onlineProtocol) {
+          return send(200,{...answer(member,room),ack:{id:payload.actionId,runId:payload.runId,
+            revision:room.revision,duplicate:false,status:'accepted'}});
+        }
         return send(200,answer(member,room));
       }
       check(request.method==='GET',405,'That method is unavailable.');
@@ -1152,7 +1247,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           check(login,401,'Sign in to see open lobbies.');
           return send(200,{lobbies:listedLobbies(login.user)});
         }
-        return send(200,member?answer(member):{user:null,rooms:[]});
+        return send(200,member?answer(member):{protocol:onlineProtocol,user:null,rooms:[]});
       }
       if (path==='/history') {
         const account=url.searchParams.get('account');
@@ -1170,7 +1265,9 @@ export function createOnlineService({directory,origin,developers='',developerPas
         if (account!==null) check(validHistoryAccount(account),400,'Invalid history account.');
         const user=account===null?member?.user:historyUser(account);
         const records=user?runHistory(user,offset,id,mode):id?{run:null}:{runs:[],next:null};
-        if (login&&user===login.user&&offset===0&&!id&&mode!=='online') records.erased=erasedOfflineRecaps(directory,user);
+        if (login&&user===login.user&&offset===0&&!id&&mode!=='online') {
+          records.erased=storage?storage.erasedOfflineRecaps(user):erasedOfflineRecaps(directory,user);
+        }
         return send(200,records);
       }
       if (path==='/accounts') {

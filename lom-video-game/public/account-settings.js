@@ -15,14 +15,15 @@ const accountRole=user=>user.creator?'Creator':user.developer?'Developer':'Playe
 
 export function accountSettingsMarkup(user) {
   return `<div class="account-settings">
-    <form data-account-form="profile">
+    ${user.linkedStudio?`<p class="sub">Signed in as <strong>${escape(user.displayName||user.name)}</strong> · ${accountRole(user)}</p>
+    <p>Manage your sign-in and password in Legend of Myria Studio.</p>`:`<form data-account-form="profile">
       <p class="sub">Username · <strong>${escape(user.name)}</strong> · ${accountRole(user)}</p>
       ${nameField(user.displayName)}
       <details><summary>Change password</summary>
         ${currentPassword()}${newPassword(false,user.studio?10:4)}
       </details>
       <div>${submit('Save Changes')}</div>
-    </form>
+    </form>`}
     <p data-account-notice role="status"></p>
     ${user.developer?`<section class="account-directory" aria-label="Account management">
       <h3>Manage Accounts</h3>
@@ -36,7 +37,7 @@ function accountDirectoryMarkup(accounts, user) {
   return `<details>
     <summary>Add Account</summary>
     <form data-account-form="create">
-      ${user.studio?`<label>Account type <select name="kind"><option value="player">Player</option><option value="studio">Studio administrator</option></select></label>`:''}
+      ${user.studio&&!user.linkedStudio?`<label>Account type <select name="kind"><option value="player">Player</option><option value="studio">Studio administrator</option></select></label>`:''}
       ${field('Username','username','text','autocomplete="off" maxlength="100" required')}${nameField()}${newPassword(true)}
       <div data-studio-password hidden>${currentPassword()}</div>
       <div>${submit('Add Account','create')}</div>

@@ -6,6 +6,10 @@
   "scripts": {
     "start": "node server.mjs",
     "package:download": "node tools/package-download.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "migrate:online": "node online-migrate.mjs"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
   }
 }

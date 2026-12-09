@@ -1,0 +1,41 @@
+name: Myria multiplayer
+on:
+  push:
+    branches: ['staging/myria-multiplayer-*']
+  pull_request:
+    paths: ['lom-video-game/**', '.github/workflows/myria-multiplayer.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lom-video-game
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: myria_test
+          POSTGRES_PASSWORD: ci-fixture-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U myria_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MYRIA_TEST_DATABASE_URL: postgresql://myria_test:ci-fixture-only@127.0.0.1:5432/myria_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: npm
+          cache-dependency-path: lom-video-game/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: node tools/playtest-multiplayer.mjs
+        env:
+          MYRIA_PLAYTEST_SEED: '4192741714'
