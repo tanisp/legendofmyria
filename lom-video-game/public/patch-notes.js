@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v580', tags:['multiplayer','tools'], notes:[
+    'LOM Server hosts a browser-based multiplayer game on your own device with a private dashboard.',
+    'Join a LOM Server accepts an address or invite link from the host.'
+  ]},
   {version:'Beta v579', tags:['multiplayer','bugfix','tools'], notes:[
     'Online actions acknowledge each command and safely ignore duplicate retries.',
     'Shared hover and auto-activation preferences use the supported multiplayer routes.',

@@ -1,7 +1,7 @@
 name: Myria multiplayer
 on:
   push:
-    branches: ['staging/myria-multiplayer-*']
+    branches: ['staging/myria-multiplayer-*', 'staging/lom-server-*']
   pull_request:
     paths: ['lom-video-game/**', '.github/workflows/myria-multiplayer.yml']
   workflow_dispatch:

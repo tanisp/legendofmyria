@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join a LOM Server</title>
+<link rel="stylesheet" href="./lom-server.css">
+<script type="module" src="./join-server.js"></script>
+</head>
+<body>
+<main>
+  <a href="./">← Back to Legend of Myria</a>
+  <h1>Join a LOM Server</h1>
+  <p>Enter the game address or invite link your host shared. The adventure opens on their server.</p>
+  <form>
+    <label for="address">Server address or invite link</label>
+    <input id="address" type="url" required placeholder="https://your-host.example/lom/game/" autocomplete="off" spellcheck="false">
+    <button>Open Server</button>
+    <p role="alert"></p>
+  </form>
+</main>
+</body>
+</html>

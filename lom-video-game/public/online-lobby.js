@@ -1,3 +1,20 @@
+export function onlineActionId() {
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&15)|64;
+  bytes[8]=(bytes[8]&63)|128;
+  const hex=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+
+export async function copyOnlineLink(value,label) {
+  if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(String(value)); return true; }
+    catch { /* The browser may deny clipboard access. */ }
+  }
+  window.prompt(label,String(value));
+  return false;
+}
+
 const transport={samples:[],requests:0,failures:0,unchanged:0,retries:0,duplicateAcks:0,lastAck:null,lastResponse:null};
 
 export function multiplayerDiagnostics() {

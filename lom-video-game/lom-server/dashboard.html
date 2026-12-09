@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOM Server</title>
+<link rel="stylesheet" href="./lom-server.css">
+<script type="module" src="./dashboard.js"></script>
+</head>
+<body>
+<main>
+  <h1>LOM Server</h1>
+  <p id="status" role="status">Loading server status…</p>
+  <section>
+    <h2>Play</h2>
+    <label for="game-address">Game address</label>
+    <input id="game-address" readonly>
+    <div class="actions">
+      <a id="host" class="button" target="_blank" rel="noopener">Host Adventure</a>
+      <button id="copy">Copy Game Address</button>
+    </div>
+  </section>
+  <section>
+    <h2>Rooms</h2>
+    <div id="rooms"></div>
+  </section>
+  <section>
+    <h2>Server</h2>
+    <dl>
+      <div><dt>Game version</dt><dd id="version"></dd></div>
+      <div><dt>Protocol</dt><dd id="protocol"></dd></div>
+      <div><dt>Save folder</dt><dd id="data-dir"></dd></div>
+    </dl>
+    <p>Keep the server terminal open while playing. Press Ctrl+C there to stop it.</p>
+    <button id="updates">Check for Updates</button>
+    <p id="update-status" role="status"></p>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,50 @@
+const get=id=>document.getElementById(id);
+const address=get('game-address');
+async function refresh() {
+  try {
+    const response=await fetch('/status',{cache:'no-store',signal:AbortSignal.timeout(2500)});
+    if (!response.ok) throw Error('Server status unavailable.');
+    const info=await response.json();
+    get('status').textContent='Running · '+info.access;
+    address.value=info.gameURL;
+    get('host').href=info.hostURL;
+    get('version').textContent=info.version;
+    get('protocol').textContent=info.protocol;
+    get('data-dir').textContent=info.dataDir;
+    const rows=info.rooms.map(room=>{
+      const row=document.createElement('p');
+      row.textContent=`${room.id} · ${room.phase} · ${room.players} ${room.players===1?'player':'players'}`;
+      return row;
+    });
+    get('rooms').replaceChildren(...(rows.length?rows:['No open rooms yet.']));
+  } catch { get('status').textContent='Server status unavailable.'; }
+}
+get('copy').addEventListener('click',async()=>{
+  try {
+    await navigator.clipboard.writeText(address.value);
+    get('copy').textContent='Copied';
+  } catch { address.select(); }
+});
+get('updates').addEventListener('click',async()=>{
+  const button=get('updates'),status=get('update-status');
+  button.disabled=true;
+  status.textContent='Checking…';
+  try {
+    const response=await fetch('/updates');
+    const update=await response.json();
+    if (!response.ok) throw Error(update.error);
+    if (update.available) {
+      const link=document.createElement('a');
+      link.href=update.url;
+      link.target='_blank';
+      link.rel='noopener';
+      link.textContent='Download '+update.latest;
+      status.replaceChildren(link);
+    } else {
+      status.textContent=update.latest?'You have the latest server build.':'No published LOM Server updates yet.';
+    }
+  } catch (error) { status.textContent=error.message; }
+  finally { button.disabled=false; }
+});
+void refresh();
+setInterval(refresh,3000);

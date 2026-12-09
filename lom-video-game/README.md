@@ -97,3 +97,10 @@ Open **Start Adventure** on the main menu. Choose **Offline** and select how man
 For a local room server, set `MYRIA_DATA_DIR` to a private directory and run `node server.mjs`. Keep that directory outside the public files and back it up to retain rooms and accounts. The public route uses a short-lived CGI process and HTTPS polling every two seconds while the game tab is visible. The room service uses the same engine as local play and controls the seats, commands, and save. The production landing page signs into both online play and Studio for existing Studio users. New player accounts can use online play. Host access covers lobby and phase controls. Signed-in developers have Undo and Debug controls in offline and online runs. The online room service checks developer permissions for each command.
 
 Press X to cycle through read-only teammate views during an online run. Press Escape to return to the hero you control. Run `node --test` to exercise the room service through opening Rewards, formation, travel, combat, reconnect, and seat permissions.
+
+
+## LOM Server
+
+Extract the LOM Server ZIP and use its launcher. This hosts a same-version game website for up to six players and opens a local dashboard. See [server setup and updates](lom-server/README.txt). The packaged mode uses the local file-backed room service. Production and managed PostgreSQL deployments use their existing launch paths.
+
+To build the ZIP from an asset workspace, use `node tools/package-download.mjs dist --server`. If an original export has moved and exists on the live site, `--public-asset-fallback` fills that missing route from the currently published art. `--optimize` uses installed Sharp to compress artwork.

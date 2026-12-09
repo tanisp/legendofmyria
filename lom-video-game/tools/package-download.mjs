@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, resolve } from 'node:path';
 import { assetURLs, lomRoot } from '../assets.mjs';
@@ -12,6 +12,9 @@ const flags = process.argv.slice(2);
 const output = resolve(flags.find(flag=>!flag.startsWith('--')) ?? 'dist');
 const optimize = flags.includes('--optimize');
 const publish = flags.includes('--publish');
+const serverBuild = flags.includes('--server');
+const publicFallback = flags.includes('--public-asset-fallback');
+if (serverBuild&&publish) throw Error('Publish LOM Server as its own release.');
 const sharp = optimize ? createRequire(import.meta.url)(process.env.MYRIA_SHARP_MODULE ?? 'sharp') : null;
 const [{version,tags},previous] = patchNotes;
 if (!tags?.length || tags.some(tag=>!Object.hasOwn(patchTags,tag))) throw Error('Choose at least one valid patch tag.');
@@ -19,7 +22,7 @@ if (previous?.version.startsWith('Beta ')) {
   const expectedVersion = nextGameVersion(previous.version);
   if (version!==expectedVersion) throw Error(`Expected ${expectedVersion} for this release.`);
 }
-const filename = 'Legend-of-Myria-Local.zip';
+const filename = serverBuild?'LOM-Server.zip':'Legend-of-Myria-Local.zip';
 const repo = process.env.MYRIA_GITHUB_REPO ?? 'tanisp/legendofmyria';
 const tag = 'video-game-'+version.replace(/^Beta /,'');
 const releaseTitle = 'Legend of Myria · '+version;
@@ -64,12 +67,26 @@ async function packAssets(folder) {
       const target=resolve(folder,file);
       await mkdir(dirname(target),{recursive:true});
       try {
+        const route=routes.find(([,asset])=>asset===file)?.[0];
+        const fallback=async(error)=>{
+          if (!publicFallback||error.code!=='ENOENT'||!route?.startsWith('/assets/')) throw error;
+          const reply=await fetch('https://tanisperez.com/lom/game'+route,{
+            redirect:'error',signal:AbortSignal.timeout(20000)
+          });
+          if (!reply.ok||!reply.headers.get('content-type')?.startsWith('image/')) {
+            throw Error('Published asset is unavailable ('+reply.status+').');
+          }
+          return Buffer.from(await reply.arrayBuffer());
+        };
         if (file.endsWith('.webp')&&sharp) {
+          const bytes=await readFile(source).catch(fallback);
           const board=/\/(map|rewards)\.webp$/.test(file);
           const limit=board?3600:1800;
-          await sharp(source).rotate().resize({
+          await sharp(bytes).rotate().resize({
             width:limit,height:limit,fit:'inside',withoutEnlargement:true
           }).webp({quality:91,alphaQuality:100}).toFile(target);
+        } else if (publicFallback) {
+          await writeFile(target,await readFile(source).catch(fallback));
         } else await copyFile(source,target);
       } catch (problem) {
         throw Error(`Could not bundle ${source} for ${file}: ${problem.message}`,{cause:problem});
@@ -101,7 +118,8 @@ function publishArchive(archive,checksum) {
 await mkdir(output,{recursive:true});
 const scratch=await mkdtemp(resolve(output,'.myria-download-'));
 try {
-  const folder=resolve(scratch,'Legend of Myria');
+  const folderName=serverBuild?'LOM Server':'Legend of Myria';
+  const folder=resolve(scratch,folderName);
   await mkdir(folder);
   for (const name of ['server.mjs','assets.mjs','online.mjs','history-sync.mjs','rulebook.mjs','package.json',
     'Play Legend of Myria.command','public','vendor','content/2027-catalog.json',
@@ -113,13 +131,23 @@ try {
   }
   const rulebook=resolve(folder,'content/Rulebook 2027.md');
   await copyFile(rulebookSource,rulebook);
-  await writeFile(resolve(folder,'README.txt'),launch);
-  await writeFile(resolve(folder,'Play Legend of Myria.cmd'),
-    '@echo off\r\ncd /d "%~dp0"\r\nwhere node >nul 2>nul\r\nif errorlevel 1 (\r\n  echo Install Node.js 22 or newer, then open this launcher again.\r\n  pause\r\n  exit /b 1\r\n)\r\nnode server.mjs 8787 --open\r\nif errorlevel 1 pause\r\n');
-  await writeFile(resolve(folder,'public/access.js'),'export const developerTools = false;\nexport const offlineDownload = true;\n');
+  if (serverBuild) {
+    for (const name of ['lom-server.mjs','lom-server']) {
+      await cp(new URL('../'+name,import.meta.url),resolve(folder,name),{recursive:true});
+    }
+    for (const name of ['README.txt','Start LOM Server.command','Start LOM Server.cmd','lom-server.example.json']) {
+      await cp(resolve(folder,'lom-server',name),resolve(folder,name));
+    }
+    await writeFile(resolve(folder,'public/access.js'),'export const developerTools = false;\n');
+  } else {
+    await writeFile(resolve(folder,'README.txt'),launch);
+    await writeFile(resolve(folder,'Play Legend of Myria.cmd'),
+      '@echo off\r\ncd /d "%~dp0"\r\nwhere node >nul 2>nul\r\nif errorlevel 1 (\r\n  echo Install Node.js 22 or newer, then open this launcher again.\r\n  pause\r\n  exit /b 1\r\n)\r\nnode server.mjs 8787 --open\r\nif errorlevel 1 pause\r\n');
+    await writeFile(resolve(folder,'public/access.js'),'export const developerTools = false;\nexport const offlineDownload = true;\n');
+  }
   const routes=await packAssets(folder);
   const temporaryArchive=resolve(scratch,filename);
-  execFileSync('zip',['-q','-r','-1',temporaryArchive,'Legend of Myria'],{cwd:scratch,stdio:'inherit'});
+  execFileSync('zip',['-q','-r','-1',temporaryArchive,folderName],{cwd:scratch,stdio:'inherit'});
   execFileSync('unzip',['-tq',temporaryArchive],{stdio:'inherit'});
   const hash=createHash('sha256');
   for await (const bytes of createReadStream(temporaryArchive)) hash.update(bytes);

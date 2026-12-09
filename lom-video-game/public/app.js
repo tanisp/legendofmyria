@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, submitOnlineAction, reconnectStudioIdentity, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v579';
+import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, reconnectStudioIdentity, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v580';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v579';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v580';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1048,6 +1048,7 @@ function menuStartOptions() {
 function menuJoinOptions() {
   const code=online.hostLobby?.id;
   return `${openLobbiesMarkup({...online,button,escape})}${joinForm(menuRoomCode,'Join')}
+    <a class="btn quiet" href="./join-server.html">Join a LOM Server</a>
     ${code?`<div class="menu-room-code"><span>Your room code <code>${escape(code)}</code></span>
       ${button(menuCodeCopied?'Copied':'Copy','online-copy-code',{label:'Copy your room code'})}</div>`:''}`;
 }
@@ -9591,7 +9592,7 @@ function changeRoom(operation,payload={},submission=null) {
     const {id,revision}=previous;
     const path=`rooms/${id}/${operation}`;
     if (operation==='action'&&online.protocol!==onlineProtocol) throw Error('Reload to update the online game.');
-    const action=operation==='action'?{protocol:onlineProtocol,actionId:crypto.randomUUID(),
+    const action=operation==='action'?{protocol:onlineProtocol,actionId:onlineActionId(),
       runId:payload.stage?.startedAt??previous.runId}:null;
     const submit=rev=>action?submitOnlineAction(path,{revision:rev,...payload,...action}):
       onlineRequest(path,{revision:rev,...payload});
@@ -9759,7 +9760,7 @@ function onlineClick(action,id) {
   },{preserve:true});
   if (action==='online-copy-code') return onlineOperation(async()=>{
     if (!online.hostLobby) return;
-    await navigator.clipboard.writeText(online.hostLobby.id);
+    if (!await copyOnlineLink(online.hostLobby.id,'Copy room code')) return;
     menuCodeCopied=true;
     render();
     document.querySelector('#announcement').textContent='Room code copied.';
@@ -9785,7 +9786,7 @@ function onlineClick(action,id) {
   if (action==='online-invite') return onlineOperation(async()=>{
     const url=new URL(location.href);
     url.searchParams.set('room',online.room.id);
-    await navigator.clipboard.writeText(url);
+    if (!await copyOnlineLink(url,'Copy invite link')) return;
     document.querySelector('#announcement').textContent='Invite link copied.';
   });
 }

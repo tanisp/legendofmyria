@@ -32,6 +32,9 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 const server = createServer(async (request, response) => {
   try {
+    if (process.env.MYRIA_EXPECTED_HOST && request.headers.host!==process.env.MYRIA_EXPECTED_HOST) {
+      return response.writeHead(421).end('Open the game address shown in LOM Server.');
+    }
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname==='/lom' || url.pathname==='/lom/game') {
       response.writeHead(308,{Location:url.pathname+'/'+url.search}).end();
