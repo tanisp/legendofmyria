@@ -197,6 +197,21 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     const locationPing=await host(path+'/ping',{target:'target:location',revision:room.revision});
     assert.equal(locationPing.room.ping.target,'target:location');
     assert.equal((await guest(path)).room.ping.seat,0);
+    const requestPing=async(client,target,expected=200)=>{
+      const {room}=await client(path);
+      return client(path+'/ping',{target,revision:room.revision},expected);
+    };
+    const targetHand=room.teammateViews[1].hand[0];
+    const handPing=await requestPing(guest,`hand:1:${targetHand.key}`);
+    assert.equal(handPing.room.ping.target,`hand:1:${targetHand.key}`);
+    assert.equal((await host(path)).room.ping.name,describeCard(targetHand).name);
+    await requestPing(host,'hero:1');
+    assert.equal((await guest(path)).room.ping.target,'hero:1');
+    const targetEnergy=room.run.combat.heroes[1].energy[0];
+    await requestPing(guest,`energy:1:${targetEnergy.key}`);
+    assert.equal((await host(path)).room.ping.target,`energy:1:${targetEnergy.key}`);
+    await requestPing(host,'hand:1:999999',400);
+    await requestPing(host,'hero:5',400);
     const combatPointer={...mapPointer,target:'combat',offset:[720,440]};
     await guest(path+'/hover',combatPointer,204);
     assert.deepEqual((await host(path)).room.hovers,[{seat:1,...combatPointer,hero:'shifter'}]);
@@ -209,7 +224,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.deepEqual(room.run.heroAspects,fromGuest.room.run.heroAspects);
     assert.equal(fromGuest.room.run.stats.detail,undefined);
     assert.ok(room.run.heroAspects.every(hero=>hero.energy>0));
-    assert.deepEqual(room.teammateViews[1].hand,fromGuest.room.run.combat.heroes[1].hand.map(({id})=>({id})));
+    assert.deepEqual(room.teammateViews[1].hand,fromGuest.room.run.combat.heroes[1].hand.map(({id,key})=>({id,key})));
     assert.equal(room.teammateViews[0],null);
     assert.equal(room.teammateViews[1].piles.draw,fromGuest.room.run.combat.heroes[1].draw.length);
     assert.equal(room.teammateViews[1].draw,undefined);

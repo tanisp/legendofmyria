@@ -1,4 +1,4 @@
-import { patchNotes } from './patch-notes.js?v=v583';
+import { patchNotes } from './patch-notes.js?v=v584';
 
 export function onlineActionId() {
   const bytes=crypto.getRandomValues(new Uint8Array(16));
@@ -141,7 +141,7 @@ export function openLobbiesMarkup({lobbies,lobbyStatus,button,escape}) {
   </section>`;
 }
 
-export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes,lobbies,lobbyStatus}) {
+export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes,lobbies,lobbyStatus,continueRoom}) {
   const title=hosting?'Start Online Adventure':resuming?'Continue Online':'Join Adventure';
   const header=`<h1 tabindex="-1">${title}</h1>`;
   const back=button('Back','menu',{css:'quiet'});
@@ -161,6 +161,7 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
       <button class="btn primary">${hostLobby?.running?'Resume My Run':'Open My Lobby'}</button>
     </form>`:resuming?'':joinForm(invite)+openLobbiesMarkup({lobbies,lobbyStatus,button,escape})}
     ${choices.length?`<h2>Your Rooms</h2><ul class="online-rooms">${choices.map(item=>{
+      if (resuming) return `<li>${continueRoom(item)}</li>`;
       const act=item.act?`Act ${['I','II','III','IV'][item.act-1]}`:null;
       const details=[item.host,heroes[item.hero]?.name,act,item.phase,item.id].filter(Boolean).map(escape);
       return `<li>${button(details.join(' · '),'online-open',{value:item.id})}</li>`;

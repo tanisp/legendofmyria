@@ -17,7 +17,7 @@ const roomRoute=/^\/rooms\/([\w-]{12})(?:\/([\w-]+))?$/;
 function roomDirectory(room) {
   const {id,seats,closedAt,listed,revision}=room;
   return {id,seats,closedAt,listed,revision,pingId:room.ping?.id??0,
-    run:room.run?{phase:room.run.phase,depth:room.run.depth,abandoned:room.run.abandoned}:null};
+    run:room.run?{phase:room.run.phase,depth:room.run.depth,abandoned:room.run.abandoned,encounter:room.run.node?.encounter??null}:null};
 }
 
 function snapshot(room) {
@@ -181,7 +181,10 @@ async function readContext(db,request,url,path,payload,write) {
   const replayFrameCounts=new Map(roomRows.map(room=>[room.id,room.run?.replay?.frames?.length??0]));
   const summaries=sessionDirectory?await db.query(listing?`SELECT directory FROM myria_rooms
     WHERE listed AND NOT closed AND phase IS NULL AND cardinality(members)<6`:
-    `SELECT directory FROM myria_rooms WHERE members && $1::text[] OR host=ANY($1::text[])`,
+    `SELECT CASE WHEN phase='combat' AND NOT (directory->'run' ? 'encounter')
+      THEN jsonb_set(directory,'{run,encounter}',COALESCE(state#>'{run,node,encounter}','null'::jsonb))
+      ELSE directory END AS directory
+    FROM myria_rooms WHERE members && $1::text[] OR host=ANY($1::text[])`,
   listing?[]:[[viewer,accountName(payload.username)].filter(Boolean)]):{rows:[]};
   const rooms=Object.fromEntries([...summaries.rows.map(row=>row.directory),...roomRows].map(room=>[room.id,room]));
   const hosts=[...new Set([viewer,accountName(payload.username),...Object.values(rooms).map(hostOf)].filter(Boolean))];

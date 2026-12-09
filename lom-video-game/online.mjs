@@ -258,7 +258,7 @@ function teammateViews(run,seat,queue) {
     if (index===seat) return null;
     const actor=run.combat?.heroes[index];
     if (actor) return {
-      hand:actor.hand.filter(entry=>!queue?.some(job=>job.seat===index&&job.input.type==='play'&&job.input.key===entry.key)).map(({id})=>({id})),
+      hand:actor.hand.filter(entry=>!queue?.some(job=>job.seat===index&&job.input.type==='play'&&job.input.key===entry.key)).map(({id,key})=>({id,key})),
       piles:Object.fromEntries(['draw','energyDeck','discard','loss'].map(pile=>[pile,actor[pile].length+(pile==='loss'?(actor.energyLoss?.length??0):0)]))
     };
     return {deck:hero.deck.map(({id})=>({id})),energy:hero.energy,heroic:hero.heroic};
@@ -567,9 +567,13 @@ export function createOnlineService({directory,origin,developers='',developerPas
         running:Boolean(hosted.run&&!isClosed(hosted)&&!runOutcome(hosted.run))
       } : null,
       rooms:Object.values(data.rooms).filter(candidate=>!isClosed(candidate)&&candidate.seats.some(player=>player.user===user))
-        .map(candidate=>({id:candidate.id,host:playerName(candidate.seats[0]),phase:candidate.run?.phase??'Lobby',
-          act:candidate.run?adventureActNumber(candidate.run):null,
-          hero:candidate.seats.find(player=>player.user===user)?.id??null})).reverse(),
+        .map(candidate=>{
+          const {run,seats}=candidate;
+          const player=seats.find(player=>player.user===user);
+          return {id:candidate.id,host:playerName(seats[0]),phase:run?.phase??'Lobby',
+            act:run?adventureActNumber(run):null,hero:player.id??null,heroCount:seats.length,
+            modifiers:player.modifiers??[],encounter:run?.phase==='combat'?encounterName(run.node??run)??null:null};
+        }).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,device:room.seats[seat]?.device,
         runId:room.run?.startedAt??null,
@@ -652,11 +656,20 @@ export function createOnlineService({directory,origin,developers='',developerPas
     const rank=/^rank:([0-5])$/.exec(destination);
     const reward=/^reward:([01]),([0-5])$/.exec(destination);
     const combat=run?.phase==='combat';
+    const hero=/^hero:([0-5])$/.exec(destination);
+    const card=/^(hand|energy|played):([0-5]):([0-9]+)$/.exec(destination);
+    const actor=card&&combat?run.combat.heroes[Number(card[2])]:null;
+    const key=card?Number(card[3]):null;
+    const entry=actor&&Number.isSafeInteger(key)?actor[card[1]].find(item=>item.key===key):null;
+    const queued=card?.[1]==='hand'&&(room.actionQueue??[]).some(job=>
+      job.seat===Number(card[2])&&job.input.type==='play'&&job.input.key===key);
     const location=combat&&destination==='target:location'&&run.combat.location.hp!==0;
     const enemy=combat&&destination&&run.combat.enemies.some(foe=>(foe.hp===null||foe.hp>0)&&destination==='target:'+foe.id);
-    check(enemy||location || combat&&rank&&Number(rank[1])<Math.max(3,room.seats.length) ||
-      run?.phase==='rewards'&&!run.reward.locked&&reward,400,'Choose a visible board piece or reward pair.');
-    room.ping={id:(room.ping?.id??0)+1,seat,target,phase:run.phase,depth:run.depth,round:run.combat?.round,at:Date.now()};
+    check(enemy||location||combat&&hero&&run.party[Number(hero[1])]||
+      combat&&rank&&Number(rank[1])<Math.max(3,room.seats.length)||entry&&!queued||
+      run?.phase==='rewards'&&!run.reward.locked&&reward,400,'Choose a visible card, hero, board piece, or reward pair.');
+    const name=entry?(card[1]==='energy'?energyArt(entry.id,entry.upgraded):abilityArt(entry.id))?.name:undefined;
+    room.ping={id:(room.ping?.id??0)+1,seat,target,name,phase:run.phase,depth:run.depth,round:run.combat?.round,at:Date.now()};
   }
   function act(room,seat,developer,input,independent,payment) {
     check(obj(input)&&typeof input.type==='string',400,'Choose a game action.');

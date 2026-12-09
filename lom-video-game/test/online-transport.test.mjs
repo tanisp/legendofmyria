@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createOnlineService,digest } from '../online.mjs';
-import { createRun } from '../public/engine.js';
+import { createRun, dispatch } from '../public/engine.js';
 import { startReplay } from '../public/run-replay.js';
 import { createPostgresOnline,putRoom } from '../online-postgres.mjs';
 import { migrateOnline, onlinePool } from '../online-migrate.mjs';
@@ -88,7 +88,7 @@ async function runScenarios(client,restart,seedFormation) {
       return players[index](path+'/'+operation,{revision:room.revision,...body});
     };
     for (const [index] of players.entries()) {
-      await act(index,'hero',{id:heroes[index],...(count<3?{mentor:['adept','crow'][index]}:{})});
+      await act(index,'hero',{id:heroes[index],modifiers:index===0?['heroic']:['legendary'],...(count<3?{mentor:['adept','crow'][index]}:{})});
     }
     if (count>1) {
       await players[1](path+'/hover',{kind:'hero',target:'reaver',pointer:null,offset:null,hero:null},204);
@@ -99,6 +99,10 @@ async function runScenarios(client,restart,seedFormation) {
     assert.equal(started.run.party.length,count);
     assert.equal(started.autoActivateEnergy,true);
     assert.ok(started.runId);
+    const viewer=count-1;
+    const save=(await players[viewer]('/session')).rooms.find(room=>room.id===opened.id);
+    assert.deepEqual(save,{id:opened.id,host:'fixture-0',phase:'rewards',act:1,
+      hero:heroes[viewer],heroCount:count,modifiers:viewer===0?['heroic']:['legendary'],encounter:null});
     await host(path+'?revision='+started.revision,undefined,204);
     await host(path+'/action',{...envelope(started,{type:'pick'}),protocol:999},426);
     const initial=await Promise.all(players.map((member,index)=>member(path+'/action',
@@ -318,6 +322,14 @@ test('Staging import preserves account login, room, archive and replay records',
         const {room}=await request('/rooms/'+id);
         assert.equal(room.revision,3);
         assert.equal(room.runId,run.startedAt);
+        const {rows:[{state}]}=await pool.query('SELECT state FROM myria_rooms WHERE id=$1',[id]);
+        state.run=dispatch(state.run,{type:'debug',action:'jump-encounter',hero:0,
+          encounter:'hobgoblin',location:'BGL2'},{allowDebug:true});
+        await putRoom(pool,state);
+        const preview=async()=> (await request('/session')).rooms.find(room=>room.id===id);
+        assert.equal((await preview()).encounter,'Hobgoblin+');
+        await pool.query("UPDATE myria_rooms SET directory=directory #- '{run,encounter}' WHERE id=$1",[id]);
+        assert.equal((await preview()).encounter,'Hobgoblin+');
       });
     });
   } finally { await rm(source,{recursive:true,force:true}); }

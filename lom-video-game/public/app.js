@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v583';
+import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v584';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v583';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v584';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -15,7 +15,7 @@ import { playback, recordDecision, startReplay, withoutReplayEvidence } from './
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v572';
 import { heroArt } from './hero-art.js?v=v533';
-import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v583';
+import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v584';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=host-580';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
@@ -479,7 +479,6 @@ let pendingPhaseIntro=null;
 let activePhaseIntro=null, phaseBlackout=null;
 let pendingBattleResult=false;
 let resultTransition=null;
-let pingMode=false;
 let activePing;
 let pingTimer;
 let runTimer;
@@ -1062,23 +1061,39 @@ function menuJoinOptions() {
       ${button(menuCodeCopied?'Copied':'Copy','online-copy-code',{label:'Copy your room code'})}</div>`:''}`;
 }
 
-function menuContinue(label,action,party,act,detail,primary) {
+function menuContinue(label,action,party,act,detail,primary,{table,count:roomCount,value}={}) {
   const portraits=party.filter(({id})=>heroes[id]);
   const offline=action==='resume';
-  const count=offline?`${party.length} ${party.length===1?'Hero':'Heroes'}`:'';
+  const size=offline?party.length:roomCount;
+  const count=size?`${size} ${size===1?'Hero':'Heroes'}`:'';
   const names=portraits.map(({id})=>heroes[id].name).join(', ');
-  const lineup=offline?portraits.map(({id,modifiers},index)=>{
+  const lineup=offline||size?portraits.map(({id,modifiers},index)=>{
     const difficulty=difficultySummary(modifiers);
-    return `<span class="menu-continue-hero">${escape(heroes[id].name)} · <span title="${escape(difficulty.full)}">${difficulty.short}</span>${index<portraits.length-1?',':''}</span>`;
+    return `<span class="menu-continue-hero">${escape(heroes[id].name)} · <span title="${escape(difficulty.full)}">${offline?difficulty.short:difficulty.full}</span>${index<portraits.length-1?',':''}</span>`;
   }).join(' '):'';
-  const artVariant=offline&&party.length===1?'wide':undefined;
+  const artVariant=size===1?'wide':undefined;
   const portrait=portraits.length?`<span class="menu-continue-art" aria-hidden="true">${portraits.map(({id})=>heroPortrait(id,artVariant)).join('')}</span>`:'';
-  const summary=[offline?count:names,act&&`Act ${act}`].filter(Boolean).join(' · ');
+  const summary=[count||names,act&&`Act ${act}`].filter(Boolean).join(' · ');
   return button(`${portrait}<span class="menu-continue-copy"><strong>${label}</strong>
+    ${table?`<small>${escape(table)}</small>`:''}
     ${summary?`<small>${escape(summary)}</small>`:''}${lineup?`<small>${lineup}</small>`:''}
     ${detail?`<small>${escape(detail)}</small>`:''}</span>`,action,{
-    css:`menu-action menu-continue${portrait?' has-hero-art':''}${portraits.length>1?' has-party-art':''}${primary?' primary':''}`
+    value,css:`menu-action menu-continue${portrait?' has-hero-art':''}${portraits.length>1?' has-party-art':''}${primary?' primary':''}`
   });
+}
+
+function onlineContinue(room,primary=false,select=false) {
+  if (!room) return menuContinue('Continue Online','online-resume',[],null,'',primary);
+  const table=`${room.host}’s Table`;
+  const act=actNumerals[room.act-1];
+  const phase=runContinuationDetail(room.phase,room.encounter);
+  return menuContinue(select?escape(table):'Continue Online',select?'online-open':'online-resume',
+    [{id:room.hero,modifiers:room.modifiers}],act,phase,primary,
+    {table:select?null:table,count:room.heroCount,value:select?room.id:undefined});
+}
+
+function runContinuationDetail(phase,encounter) {
+  return phase==='combat'?['Combat',encounter].filter(Boolean).join(' · '):screenName(phase)??phase;
 }
 
 function menu() {
@@ -1086,11 +1101,10 @@ function menu() {
   const place = encounterName(state?.node)??'';
   const onlineSaves=activeOnlineRooms();
   const onlineSave=onlineSaves.length===1?onlineSaves[0]:null;
-  const onlineAct=onlineSave?actNumerals[onlineSave.act-1]:null;
   const hasOnlineRun=onlineSaves.some(room=>room.act);
   const start=menuExpander('start','Start Adventure',menuStartOptions,!resume&&!hasOnlineRun);
   const join=offlineDownload?'':menuExpander('join','Join Adventure',menuJoinOptions);
-  const continueOnline=onlineSaves.length?menuContinue('Continue Online','online-resume',[{id:onlineSave?.hero}],onlineAct,'',hasOnlineRun&&!resume):'';
+  const continueOnline=onlineSaves.length?onlineContinue(onlineSave,hasOnlineRun&&!resume):'';
   return `<main class="title-screen main-menu${menuSection?' menu-open':''}">
     <div class="title-toolbar" ${menuSection?'inert aria-hidden="true"':''}>
       ${versionButton(true)}
@@ -1107,7 +1121,7 @@ function menu() {
         <div class="title-actions">
           ${menuSection?(menuSection==='start'?start:join):`
           ${resume?menuContinue(offlineDownload?'Continue':'Continue Offline','resume',state.party,runAct(state),
-            state.phase==='combat'?['Combat',place].filter(Boolean).join(' · '):screenName(state.phase),true):''}
+            runContinuationDetail(state.phase,place),true):''}
           ${hasOnlineRun?continueOnline:''}
           ${start}
           ${hasOnlineRun?'':continueOnline}
@@ -1829,7 +1843,7 @@ function heroPieces(battle=null,boardOptions=null,resolvingEffect=null) {
       ${hero?`data-event-anchor="hero:${index}"`:''}
       class="board-piece board-hero ${side!==null?'split-hero-slot':''} ${incoming?.attacks?'board-threat':''}" style="${point(heroRank(rank,side))}" aria-label="${name} hero slot">
       ${canSetRank?button('','formation-rank',{value:slot,css:'formation-slot-target',label:`Move ${heroes[state.party[activeHero].id].name} to ${name}`}):''}
-      ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${canDrag?'data-drag-hero':''}
+      ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${battle?pingAttributes(`hero:${index}`,heroes[hero.id].name):''} ${canDrag?'data-drag-hero':''}
         data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?heroHealthLabel(hero.hp):hero.hp+' HP'}"
         ${viewed?'data-viewed-hero':''} ${effect?'':`aria-pressed="${index===(battle?viewer:activeHero)}"`}>
         <img src="${activeTray}"${exhausted?' data-tray-exhausted':''} alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
@@ -2313,14 +2327,15 @@ function clearPopup() {
   pendingCombatAnnouncement=null;
 }
 
+function pingAttributes(target,name) {
+  return `data-ping="${escape(target)}" data-ping-name="${escape(name)}"`;
+}
+
+function cardPingAttributes(zone,seat,entry,name) {
+  return Number.isSafeInteger(entry.key)?pingAttributes(`${zone}:${seat}:${entry.key}`,name):'';
+}
+
 function paintPing() {
-  root.toggleAttribute('data-pinging',pingMode);
-  for (const target of root.querySelectorAll('[data-ping]')) {
-    if (!(target instanceof HTMLButtonElement)) {
-      if (pingMode) target.tabIndex=0;
-      else target.removeAttribute('tabindex');
-    } else if (spectating()) target.disabled=!pingMode;
-  }
   const destination=activePing?.target;
   for (const target of root.querySelectorAll('.party-ping')) {
     if (target.dataset.ping===destination&&target.dataset.pingId===String(activePing.id)) continue;
@@ -2328,30 +2343,41 @@ function paintPing() {
     target.querySelector('.ping-marker')?.remove();
   }
   if (!activePing) return;
-  const target=root.querySelector(`[data-ping="${CSS.escape(activePing.target)}"]`);
-  const hero=state.party[activePing.seat];
-  if (!target||!hero||target.classList.contains('party-ping')) return;
-  target.classList.add('party-ping');
-  target.dataset.pingId=activePing.id;
-  target.insertAdjacentHTML('beforeend','<span class="ping-marker" aria-hidden="true"></span>');
+  for (const target of root.querySelectorAll(`[data-ping="${CSS.escape(destination)}"]:not(.party-ping)`)) {
+    target.classList.add('party-ping');
+    target.dataset.pingId=activePing.id;
+    target.insertAdjacentHTML('beforeend','<span class="ping-marker" aria-hidden="true"><i></i><b></b></span>');
+  }
 }
 
 function showPing(ping) {
   if (!ping||ping.phase!==state.phase||ping.depth!==state.depth||ping.round!==state.combat?.round) return;
   const target=root.querySelector(`[data-ping="${CSS.escape(ping.target)}"]`);
+  const hero=state.party[ping.seat];
   activePing=ping;
   paintPing();
-  if (target) document.querySelector('#announcement').textContent=
-    `${heroes[state.party[ping.seat].id].name} pinged ${target.dataset.pingName}.`;
+  if (hero) document.querySelector('#announcement').textContent=
+    `${heroes[hero.id].name} pinged ${target?.dataset.pingName??ping.name??'an asset'}.`;
   clearTimeout(pingTimer);
   pingTimer=setTimeout(()=>{ activePing=null; paintPing(); },3000);
 }
 
+function pingTarget(source) {
+  if (!source) return null;
+  const control=hoveredClickTarget(source)??source;
+  const target=control.closest('[data-ping]');
+  if (target?.dataset.ping.startsWith('rank:')&&!control.closest('.rank-threat')) return null;
+  return target?.getClientRects().length?target:null;
+}
+
 function sendPing(target) {
-  pingMode=false;
-  paintPing();
+  if (!target) return;
+  if (cardHoverPreview) {
+    hoverResumePoint=mousePoint;
+    clearCardHover();
+  }
   if (inRoom()) return changeRoom('ping',{target:target.dataset.ping});
-  showPing({seat:activeHero,target:target.dataset.ping,phase:state.phase,depth:state.depth,round:state.combat?.round});
+  showPing({id:Date.now(),seat:activeHero,target:target.dataset.ping,phase:state.phase,depth:state.depth,round:state.combat?.round});
 }
 
 async function goToRewardSection(section,{focus}={}) {
@@ -3543,7 +3569,7 @@ function battlefield() {
             : canDowngradeHeroicEnergy(source)&&!actionsBlocked
               ? {action:'downgrade',label:'Downgrade',index}
               : null;
-          return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}">${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
+          return `<div class="resource-stack ${spent?'spent-stack':''}" style="--stack-layer:${energy.length-position}" data-motion-slot="energy:${handIndex}:${source.key}" ${cardPingAttributes('energy',handIndex,source,item.name)}>${resourceFace(item,`energy-${source.key??handIndex+'-'+source.id+'-'+index}`,{
             spent,activation:ready?{type:'activate',index}:null,bottomAction,
             choice:resourceOptions.energy.get(index),
             condition:!choosingResources&&(canDowngradeHeroicEnergy(source)||energyConditionReady(state,handIndex,source)),
@@ -3556,7 +3582,7 @@ function battlefield() {
           const item=entryArt(entry);
           const ready=activatable&&!actionsBlocked&&!readOnly;
           const secondary=focusPlay&&!primaryPlay(card);
-          return `<div class="resource-stack ${spent?'spent-stack':''}" ${secondary?'data-focus-secondary hidden':''} style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}">${resourceFace(item,`ability-${entry.key}`,{
+          return `<div class="resource-stack ${spent?'spent-stack':''}" ${secondary?'data-focus-secondary hidden':''} style="--stack-layer:${inPlay.length-position}" data-motion-slot="played:${handIndex}:${entry.key}" ${cardPingAttributes('played',handIndex,entry,item.name)}>${resourceFace(item,`ability-${entry.key}`,{
             spent,activating:entry.activating,activation:ready?{type:'enhancement',key:entry.key}:null,
             condition,triggerReady,choice:resourceOptions.played.get(entry.key)
           })}</div>`;
@@ -3619,9 +3645,10 @@ function battlefield() {
       </div>
       <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} ${focusPlay?'data-focus-play':''} ${hideSpent&&!focusPlay?'data-pack-spent':''} ${!settings.energyBeforeInPlay?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
         <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${handCards.map(entry => {
-          const handSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
           const item = entryArt(entry);
-          if (transientDraws.has(entry.key)) return `<div class="card-stack motion-arriving" ${handSlot} data-transient-hand inert>${artButton(item,'card-face')}</div>`;
+          const motionSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
+          if (transientDraws.has(entry.key)) return `<div class="card-stack motion-arriving" ${motionSlot} data-transient-hand inert>${artButton(item,'card-face')}</div>`;
+          const handSlot=motionSlot+' '+cardPingAttributes('hand',handIndex,entry,item.name);
           const definition = describeCard(entry);
           const cost = cardCost(state,handIndex,definition,entry.id);
           const spellFluxTarget = definition.type==='Enhancement' && actor.discounts?.Enhancement;
@@ -4431,23 +4458,23 @@ function dialog(openPatchUpdates) {
     const checkbox=(name,label,description,hover=false)=>`<label class="setting${hover?' hover-setting':''}">
       ${settingCopy(name,label,description)}<input type="checkbox" ${settingAttributes(name)} ${settings[name]?'checked':''}></label>`;
     const keybinds=[
-      ['proceedKey','Proceed','Confirms or ends your turn.'],
-      ['pingKey','Ping','Marks a card or board piece.'],
-      ...(canDevelop()?[['undoKey','Undo','Reverts the last action.']]:[]),
-      ...(online.user?.creator?[['heroStatsKey','Hero Aspects','Toggles run totals above hero trays.']]:[]),
-      ...(canUseMods()?[['toggleModsKey','Toggle All Mods','Enables or disables all local mods.']]:[]),
-      ['zoomKey','Zoom','Cycles through board zoom levels.'],
-      ['cycleHeroKey','Cycle Heroes','Selects or views the next hero.'],
-      ['handFocusKey','Hide Spent','Hides spent cards to make room.'],
-      ['mapKey','Open Map','Toggles the minimap.'],
-      ['referenceKey','Player Reference','Toggles the rules reference.'],
-      ['openSettingsKey','Settings','Toggles this menu.'],
-      ['logKey','Adventure Log','Toggles the adventure log.'],
-      ['decksKey','Decks','Toggles the party decks.'],
-      ['activateCardKey','Activate Focused Card','Activates the focused ready card.'],
-      ['activateEnergyKey','Activate All Energy','Activates Energy with no effect.'],
-      ['focusPlayKey','Focus Play','Hand and ready In-Play first.'],
-      ['maxHandKey','Max Card View','One row of full-size cards.']
+      ['proceedKey','Proceed'],
+      ['pingKey','Ping'],
+      ...(canDevelop()?[['undoKey','Undo']]:[]),
+      ...(online.user?.creator?[['heroStatsKey','Hero Aspects']]:[]),
+      ...(canUseMods()?[['toggleModsKey','Toggle All Mods']]:[]),
+      ['zoomKey','Zoom'],
+      ['cycleHeroKey','Cycle Heroes'],
+      ['handFocusKey','Hide Spent'],
+      ['mapKey','Open Map'],
+      ['referenceKey','Player Reference'],
+      ['openSettingsKey','Settings'],
+      ['logKey','Adventure Log'],
+      ['decksKey','Decks'],
+      ['activateCardKey','Activate Focused Card'],
+      ['activateEnergyKey','Activate All Energy'],
+      ['focusPlayKey','Focus Play'],
+      ['maxHandKey','Max Card View']
     ];
     body = `<label class="setting">${settingCopy('scale','Text size','Scales the game’s interface text.')}
         <select ${settingAttributes('scale')}><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
@@ -4474,10 +4501,10 @@ function dialog(openPatchUpdates) {
       </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
-        ${keybinds.map(([name,label,description])=>`<div class="setting">${settingCopy(name,label,description)}
+        ${keybinds.map(([name,label])=>`<div class="setting"><span>${escape(label)}</span>
           <div class="keybind-actions">${[name,name+'Alt'].map((slot,index)=>button(
             rebindingKey===slot?'Press a key…':settings[slot]?`<kbd>${escape(settings[slot])}</kbd>`:'Add',
-            'rebind-key',{value:slot,label:`Change ${label} ${index?'alternate':'primary'} keybind`,describedBy:descriptionId(name)})).join('')}
+            'rebind-key',{value:slot,label:`Change ${label} ${index?'alternate':'primary'} keybind`})).join('')}
             ${button('Reset','reset-key',{value:name,css:'quiet',label:`Reset ${label} keybinds`,
               disabled:[name,name+'Alt'].every(slot=>(settings[slot]??'')===defaultKey(slot)&&rebindingKey!==slot)})}</div>
         </div>`).join('')}
@@ -5020,7 +5047,7 @@ function render(options = {}) {
   nextCombatChoice='';
   const body = screen === 'menu' ? menu() : screen==='glossary'?glossaryView(glossaryTab,glossaryQuery,glossaryOptions()):screen==='stats'?statsScreen(statsRuns,selectedRecap):screen==='replay'?
     replayView(runReplay.run,runReplay.replay,replayStep,{button,escape,portrait:heroPortrait,preview:(art,css)=>artButton(art,'card-face',{css,lazy:true})}):
-    screen==='online' ? lobbyMarkup({...online,button,escape,heroes,heroPortrait}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
+    screen==='online' ? lobbyMarkup({...online,button,escape,heroes,continueRoom:room=>onlineContinue(room,false,true)}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
     : state.phase === 'rewards' ? rewardScreen() : state.phase === 'map' ? routeScreen() : state.phase === 'formation' ? formationScreen()
     : state.phase === 'combat' ? battlefield() : resultScreen();
   const prompt=localEndChoice?.prompt??state?.combat?.prompt;
@@ -5695,7 +5722,6 @@ function cycleHeroView(index) {
   spectatedHero=index===activeHero?null:index;
   pendingXPlay=null;
   selectedCard=null;
-  pingMode=false;
   render();
 }
 
@@ -6788,7 +6814,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   if (boardAnchor) face.dataset.boardAnchor=boardAnchor;
   if (clickControl) {
     artwork.dataset.hoverHit='';
-    if (clickControl.closest(draggableCards)&&!spectating()&&!pingMode&&!panel) artwork.dataset.hoverDraggable='';
+    if (clickControl.closest(draggableCards)&&!spectating()&&!panel) artwork.dataset.hoverDraggable='';
   }
   let placeholder,style;
   const rewardPair=card.closest('.board-reward');
@@ -7587,6 +7613,7 @@ function openPartyPreview(member,pinned=false,focus=false,{browsing=false,trigge
   preview.dataset.pinned=pinned;
   renderPartyPreview(preview,index,pile,member.dataset.partyInfo);
   preview.showPopover();
+  paintPing();
   positionPartyPreview(preview);
   partyPreviewTrigger=trigger??(pile?member:member.querySelector('.party-counts')??member.querySelector('.party-pill'));
   for (const control of partyPreviewControls(member)) control.setAttribute('aria-expanded','true');
@@ -7603,11 +7630,12 @@ function renderPartyPreview(preview,index,pile,partyInfo) {
   const section=(label,faces,empty,css='')=>`<section class="${css}">${label?`<h3>${label}</h3>`:''}${
     faces.length?`<div class="party-preview-cards">${faces.join('')}</div>`:`<p class="sub">${empty}</p>`
   }</section>`;
-  const card=(item,spent=false)=>`<div class="${spent?'party-preview-spent':''}">
+  const card=(item,spent=false,ping='')=>`<div class="${spent?'party-preview-spent':''}" ${ping}>
     ${artButton(item,'card-face',{label:item.name})}
   </div>`;
+  const zoneCard=(zone,entry,item,spent)=>card(item,spent,cardPingAttributes(zone,index,entry,item.name));
   const playedCards=()=>section(`${inPlayOnly?'':'In Play'}${abilityTypeCounts(inPlay)}`,
-    inPlay.map(entry=>card(entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))),'No cards in play.');
+    inPlay.map(entry=>zoneCard('played',entry,entryArt(entry),!ongoing.has(entry)||abilitySpent(entry))),'No cards in play.');
   preview.dataset.pile=pile;
   preview.dataset.hero=index;
   preview.classList.toggle('party-preview-decks',!actor);
@@ -7617,9 +7645,9 @@ function renderPartyPreview(preview,index,pile,partyInfo) {
       ${pile?'':`<p class="sub">${escape(partyInfo)}</p>`}</div>
   </div>
   ${inPlayOnly?playedCards():pile?section('',sortedPileArt(visiblePileCards(pileTransfers.get(`${pile}:${index}`)?.entries??pileEntries(actor,pile))).map(item=>card(item)),'This pile is empty.')
-    :actor?section('Hand',visibleCombatHand(index).map(entry=>card(entryArt(entry))),'No cards in hand.')
+    :actor?section('Hand',visibleCombatHand(index).map(entry=>zoneCard('hand',entry,entryArt(entry))),'No cards in hand.')
     +section(`Energy · ${energyLeft(actor)} available · ${actor.floating} floating`,
-      resourceOrder(actor.energy,source=>!source.ready,energyPriority).map(({entry:source,spent})=>card(energyArt(source.id,source.upgraded),spent)),'No Energy cards in play.')
+      resourceOrder(actor.energy,source=>!source.ready,energyPriority).map(({entry:source,spent})=>zoneCard('energy',source,energyArt(source.id,source.upgraded),spent)),'No Energy cards in play.')
     +(inPlay.length?playedCards():'')
     :partyDeckPreview(hero,inRoom()?online.room.teammateViews?.[index]:null,section,card)}`;
   const widestRow=Math.max(0,...[...preview.querySelectorAll('.party-preview-cards')].map(row=>row.childElementCount));
@@ -7958,8 +7986,7 @@ function apply(command) {
   } else presentEvents(previous,before!==state.phase||jumping||command.type==='cancel-card');
   if (before!==state.phase||previous.combat?.round!==state.combat?.round||jumping) {
     localEndChoice=null;
-    pingMode=false;
-    activePing=null;
+      activePing=null;
   }
   if (before !== state.phase || jumping) {
     panel = null;
@@ -8175,7 +8202,7 @@ root.addEventListener('click', event => {
         url.searchParams.delete('room');
         history.replaceState(null,'',url);
       }
-      clearPopup(); pingMode=false; activePing=null; screen='menu'; panel=null; menuSection=null; replaceAdventurePending=false;
+      clearPopup(); activePing=null; screen='menu'; panel=null; menuSection=null; replaceAdventurePending=false;
       return render({focusHeading:true,ending});
     }
     if (act==='menu-expand') {
@@ -8699,7 +8726,7 @@ for (const eventName of ['selectstart','dragstart']) root.addEventListener(event
 root.addEventListener('pointerdown',event=>{
   suppressDragClick = false;
   backdropPress = outsideDialog(event,event.target) ? event.target : null;
-  if (activeDrag || keyboardReward || pingMode || panel || cardSpotlightOpen() || event.button!==0 || !event.isPrimary ||
+  if (activeDrag || keyboardReward || panel || cardSpotlightOpen() || event.button!==0 || !event.isPrimary ||
       event.target.closest('.bottom-zone')) return;
   const rewardViewport=event.target.closest('.reward-draft[data-reward-zoomed]');
   const panFrame=event.target.closest('.reward-draft-frame');
@@ -8875,15 +8902,6 @@ root.addEventListener('lostpointercapture',event=>{
   if (event.target===root && activeDrag?.pointer===event.pointerId&&!activeDrag.settling) endBoardDrag();
 });
 root.addEventListener('click',event=>{
-  if (pingMode && !panel) {
-    const target=event.target.closest('[data-ping]');
-    if (target) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      sendPing(target);
-      return;
-    }
-  }
   if (spectating()&&event.target.closest('main')&&!event.target.closest('.in-play-preview-trigger,.hand-view-toggle,.battlefield-zoom,.rewards-zoom,.map-zoom')) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -9003,17 +9021,6 @@ document.addEventListener('keydown',event=>{
     keyboardReward=null;
     return;
   }
-  if (pingMode&&!panel&&key==='escape') {
-    event.preventDefault();
-    pingMode=false;
-    paintPing();
-    return;
-  }
-  if (pingMode&&!panel&&['enter',' '].includes(key)&&event.target.closest('[data-ping]')) {
-    event.preventDefault();
-    if (!event.repeat) sendPing(event.target.closest('[data-ping]'));
-    return;
-  }
   if (panel==='settings' && rebindingKey) {
     if (key==='tab'&&(keybindAction(rebindingKey)!=='pingKey'||event.shiftKey)) return;
     event.preventDefault();
@@ -9045,7 +9052,7 @@ document.addEventListener('keydown',event=>{
     }
     return;
   }
-  if (matchesKey('zoomKey',key)&&(!panel||panel==='map-view')&&!keyboardReward&&!pingMode&&!root.inert) {
+  if (matchesKey('zoomKey',key)&&(!panel||panel==='map-view')&&!keyboardReward&&!root.inert) {
     const surface=panel?root.querySelector('#panel'):root.querySelector('main:not(.reward-draft-outgoing)');
     const zoom=surface?.querySelector(':is([data-act="rewards-zoom"],[data-act="battlefield-zoom"],[data-act="map-zoom"]):not(:disabled)');
     if (zoom) {
@@ -9125,26 +9132,14 @@ document.addEventListener('keydown',event=>{
     }
     return;
   }
-  if (!panel&&matchesKey('pingKey',key)&&screen==='run'&&
+  if (!panel&&!cardSpotlightOpen()&&matchesKey('pingKey',key)&&screen==='run'&&
       (state.phase==='combat'||state.phase==='rewards'&&!state.reward.locked)) {
     event.preventDefault();
     if (!event.repeat) {
-      pingMode=!pingMode;
-      paintPing();
-      document.querySelector('#announcement').textContent=pingMode?'Select a board piece or reward pair to ping.':'Ping canceled.';
-      if (pingMode&&!event.target.closest('[data-ping]')) {
-        root.querySelector('[data-ping]:not(:disabled)')?.focus({preventScroll:true});
-      }
-    }
-    return;
-  }
-  if (pingMode&&!panel&&['arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
-    const targets=[...root.querySelectorAll('[data-ping]:not(:disabled)')];
-    if (targets.length) {
-      event.preventDefault();
-      const index=targets.indexOf(document.activeElement);
-      const direction=key==='arrowup'||key==='arrowleft'?-1:1;
-      targets[(index+direction+targets.length)%targets.length].focus({preventScroll:true});
+      const pointedAt=mousePoint&&document.elementFromPoint(...mousePoint);
+      const target=pingTarget(pointedAt)??pingTarget(event.target.matches(':focus-visible')?event.target:null);
+      if (target) sendPing(target);
+      else document.querySelector('#announcement').textContent='Point to a card, hero, or board piece to ping it.';
     }
     return;
   }
@@ -9536,14 +9531,14 @@ function receiveRoom(snapshot,{force=false}={}) {
   screen='run';
   const jump=first||phase!==state.phase;
   if (jump) {
-    pingMode=false; activePing=null;
+    activePing=null;
     panel=null; selectedTask=null; selectedCard=null;
     pendingXPlay=null;
   }
   if (['victory','defeat'].includes(state.phase)) pauseRunClock();
   if (previous) {
     if (previous.combat?.round!==state.combat?.round) {
-      pingMode=false; activePing=null;
+      activePing=null;
       pendingXPlay=null;
     }
     if (room.phaseRewindRevision>old.revision) {
@@ -9687,8 +9682,9 @@ function changeRoom(operation,payload={},submission=null) {
         (previous.travelProposal===current.travelProposal||current.travelProposal===payload.command.id)&&
         previous.ready.includes(previous.seat)===current.ready.includes(current.seat);
       const lobbyReady=operation==='hero'&&!current.run;
+      const samePing=operation==='ping'&&samePhase&&previous.run?.combat?.round===current.run?.combat?.round&&previous.runId===current.runId;
       const sameAdventure=operation==='close'&&payload.abandon&&previous.run?.startedAt===current.run?.startedAt;
-      if ((!sameAdventure&&(!samePhase||!picksUnchanged&&!sameTurn&&!lobbyReady))||current.revision===revision) throw problem;
+      if ((!sameAdventure&&!samePing&&(!samePhase||!picksUnchanged&&!sameTurn&&!lobbyReady))||current.revision===revision) throw problem;
       next=await submit(current.revision);
     }
     if (online.room?.id!==id) return;

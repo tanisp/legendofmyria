@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v584', tags:['multiplayer','ux'], notes:[
+    'Continue Online shows the host’s table, hero count, your difficulty, and the current phase.',
+    'Press P over a hero, card, or board piece to ping it immediately with a larger pulse and a lingering crosshair.',
+    'Settings lists keybind names and shortcuts in more compact rows.'
+  ]},
   {version:'Beta v583', tags:['multiplayer','ux'], notes:[
     'Combat choices stay open during other actions and animations while the choice is still valid.',
     'Teammate cursors follow the board and hand across screen shapes. A black outline and subtler names keep them readable.',
