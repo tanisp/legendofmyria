@@ -1377,6 +1377,49 @@ test('Skull Scavenger plays without targeting an enemy', () => {
   assert.ok(result.combat.heroes[0].played.some(card=>card.id==='CW02'));
 });
 
+test('Skull Scavenger can spend Power to draw after an enemy dies on the Hero Turn', () => {
+  const state=encounterFixture('thetwins','BGL2',duo);
+  const [owner]=state.combat.heroes;
+  const scavenger={id:'CW02',key:state.nextKey++,ready:true};
+  owner.played.push(scavenger);
+  owner.tokens.power=2;
+  owner.draw=[{id:'defend',key:state.nextKey++},{id:'mend',key:state.nextKey++}];
+  const [first,second]=state.combat.enemies;
+  for (const foe of [first,second]) { foe.hp=1; foe.tokens={}; }
+  const handCount=owner.hand.length;
+  const firstKill=play(state,'strike',{hero:1,target:first.id});
+  assert.equal(firstKill.combat.prompt.label,'Spend 1 Power to draw 2 cards?');
+  assert.equal(firstKill.combat.prompt.source,'Skull Scavenger');
+  assert.equal(firstKill.combat.contexts[firstKill.combat.prompt.context].hero,0);
+  assert.equal(firstKill.combat.heroes[0].tokens.power,2);
+  const drawn=dispatch(firstKill,{type:'choose-effect',option:0});
+  assert.equal(drawn.combat.heroes[0].tokens.power,1);
+  assert.equal(drawn.combat.heroes[0].hand.length,handCount+2);
+  assert.ok(drawn.combat.heroes[0].played.some(card=>card.key===scavenger.key));
+
+  const finalKill=play(drawn,'strike',{hero:1,target:second.id});
+  assert.equal(finalKill.combat.prompt.source,'Skull Scavenger');
+  const skipped=dispatch(finalKill,{type:'choose-effect',option:1});
+  assert.equal(skipped.phase,'rewards');
+  assert.equal(skipped.combat,null);
+});
+
+test('Skull Scavenger does not trigger on the Enemy Turn', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  const actor=state.combat.heroes[0];
+  actor.played.push({id:'CW02',key:state.nextKey++,ready:true});
+  actor.tokens.power=1;
+  const [first,second]=state.combat.enemies;
+  first.hp=1;
+  first.tokens={poison:1};
+  first.intentions=[];
+  second.intentions=[];
+  const result=dispatch(state,{type:'end',endPlans:{0:{reaver:null}}});
+  assert.equal(result.combat.enemies.find(foe=>foe.id===first.id).dead,true);
+  assert.equal(result.combat.heroes[0].tokens.power,1);
+  assert.notEqual(result.combat.prompt?.source,'Skull Scavenger');
+});
+
 test('Ancient Sigil spends one Power for every hit on all its targets', () => {
   for (const power of [0,1,2]) {
     const state=encounterFixture('thetwins','BGL2');

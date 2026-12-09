@@ -803,6 +803,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,attackTokens=
 function resolveDeaths(state) {
   const battle=state.combat;
   let defeated=false;
+  const scavengers=[];
   for(let count=0;count<40;count++){
     const dead=battle.enemies.find(foe=>foe.hp!==null&&foe.hp<=0&&!foe.dead);
     if(!dead)break;
@@ -813,6 +814,15 @@ function resolveDeaths(state) {
     note(state,`${enemies[dead.kind].name} was defeated.`);
     visual(state, `${enemies[dead.kind].name} defeated`, [enemyArt(dead.kind)]);
     enemyRules.onDeath(state,dead);
+    if (heroTurnOpen(state)) for (const [hero,actor] of battle.heroes.entries()) {
+      if (!actor.tokens.power) continue;
+      for (const card of actor.played) {
+        if (card.id==='CW02') scavengers.push({hero,card:card.id,key:card.key,enemyDefeatTrigger:true});
+      }
+    }
+  }
+  for (const context of scavengers.reverse()) {
+    effects.start(state,context,[['optional-spend','power',[['draw',2]],'Spend 1 Power to draw 2 cards?'],['check-combat-end']],true);
   }
   if (defeated) compact(state,true);
 }
@@ -827,6 +837,8 @@ function finishDefeatIfNeeded(state) {
 function finishIfNeeded(state) {
   if (finishDefeatIfNeeded(state)) return true;
   if (active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) return false;
+  // The final enemy's death still triggers Skull Scavenger before the combat closes.
+  if (state.combat.queue.some(({context})=>state.combat.contexts[context]?.enemyDefeatTrigger)) return true;
   stopForecast(state,'Combat won');
   if (state.combat.enemyTurn) {
     cleanupEnemyIntentions(state,true);

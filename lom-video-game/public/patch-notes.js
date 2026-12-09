@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v595', tags:['bugfix'], notes:[
+    'Skull Scavenger now offers to spend 1 Power to draw 2 cards when an enemy dies during the Hero Turn.'
+  ]},
   {version:'Beta v594', tags:['multiplayer','bugfix'], notes:[
     'Outdated multiplayer card choices close automatically. Unplayed cards return to hand with their Energy available.'
   ]},

@@ -496,7 +496,7 @@ export function createEffects(api) {
         if(canSpend(a)) more([['pay',a,b]]);
         break;
       case 'optional-spend':
-        if(canSpend(a)) prompt('Spend '+a+'?', [['Spend '+a,['pay',a,b]],['Skip']]);
+        if(canSpend(a)) prompt(c??'Spend '+a+'?', [['Spend '+a,['pay',a,b]],['Skip']]);
         break;
       case 'pay': {
         const funding=fundedBy(a);
