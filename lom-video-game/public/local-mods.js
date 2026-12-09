@@ -1,3 +1,5 @@
+import { enemies, enemyTrayURL, faceURL } from './content.js?v=v449';
+
 const imageTypes=/\.(?:png|jpe?g|webp|gif|avif|svg|ico)$/i;
 const exactTextAttributes=['alt','title','aria-label','aria-description','data-tooltip'];
 const excluded='script,style,textarea,[contenteditable],.mods-panel,[data-act="mods"]';
@@ -7,6 +9,56 @@ const relativePath=path=>typeof path==='string'&&!path.includes('\\')&&
 const rootModId='$folder';
 const heroArtVariant=/^assets\/hero-(?:wide|portrait)\//;
 const backgroundImages=slide=>typeof slide==='string'?[slide]:[slide?.image,slide?.fallback].filter(path=>path!==undefined);
+
+const enemyRoute=path=>path.replace(/^\//,'').split('?')[0];
+const enemyRoutes=new Set(Object.values(enemies).flatMap(({face})=>[enemyRoute(faceURL(face)),enemyRoute(enemyTrayURL(face))]));
+const enemyPackNumber=name=>/^enemy[ _-]*art[ _-]*variant[ _-]*0*([1-9]\d*)$/i.exec(name)?.[1];
+
+function numberedSibling(base,path) {
+  if (!imageTypes.test(path)) return null;
+  const stem=base.replace(imageTypes,'');
+  if (!path.startsWith(stem)) return null;
+  return /^[-_ ]?0*([1-9]\d*)$/.exec(path.slice(stem.length).replace(imageTypes,''))?.[1];
+}
+
+function enemySources(replacements) {
+  return Object.entries(replacements??{}).filter(([route,path])=>enemyRoutes.has(route)&&relativePath(path));
+}
+
+const enemyFamily=actor=>actor.kind.replace(/\+$/,'');
+const enemyAppearance=actor=>enemyFamily(actor)+':'+actor.id;
+
+export function assignEnemyArt(actors,choices,options,random=Math.random) {
+  const used=new Map(),active=new Map();
+  const add=(groups,family,art)=>{
+    if (!groups.has(family)) groups.set(family,new Set());
+    groups.get(family).add(art);
+  };
+  for (const [key,art] of Object.entries(choices)) add(used,key.split(':',1)[0],art);
+  for (const actor of actors) {
+    const art=choices[enemyAppearance(actor)];
+    if (art!==undefined) add(active,enemyFamily(actor),art);
+  }
+  let changed=false;
+  for (const actor of actors) {
+    const key=enemyAppearance(actor),family=enemyFamily(actor);
+    if (Object.hasOwn(choices,key)) continue;
+    const variants=options(actor);
+    if (!variants.length) continue;
+    const all=['',...variants];
+    const free=all.filter(art=>!active.get(family)?.has(art));
+    const fresh=free.filter(art=>!used.get(family)?.has(art));
+    const pool=fresh.length?fresh:free.length?free:all;
+    const art=pool[Math.floor(random()*pool.length)];
+    choices[key]=art;
+    add(used,family,art);
+    add(active,family,art);
+    changed=true;
+  }
+  return changed;
+}
+
+export const chosenEnemyArt=(choices,actor)=>choices[enemyAppearance(actor)]??'';
 
 export async function readModLibrary(entries) {
   const rootMod=entries.some(([path])=>path==='mod.json');
@@ -72,7 +124,24 @@ export async function readModLibrary(entries) {
         return file?[file]:[];
       });
     };
-    mods.push({id,name:name&&name.length<=100?name:id===rootModId?'Local Mod':id,icon,text,art,
+    const enemyVariants=new Map();
+    const pack=enemyPackNumber(id)??enemyPackNumber(name);
+    if (pack) {
+      enemyVariants.set('pack:'+pack,new Map([...art].filter(([route])=>enemyRoutes.has(route))));
+      for (const route of enemyRoutes) art.delete(route);
+    }
+    const baseSources=new Set(Object.values(info.replacements??{}));
+    for (const [route,source] of enemySources(info.replacements)) {
+      for (const [path,file] of files) {
+        if (baseSources.has(path)||!image(path)) continue;
+        const number=numberedSibling(source,path);
+        if (!number) continue;
+        const key=(pack?'pack:'+pack:id)+':'+number;
+        if (!enemyVariants.has(key)) enemyVariants.set(key,new Map());
+        enemyVariants.get(key).set(route,file);
+      }
+    }
+    mods.push({id,name:name&&name.length<=100?name:id===rootModId?'Local Mod':id,icon,text,art,enemyVariants,
       menuBackgrounds:backgrounds('menuBackgrounds'),menuBackgroundsMobile:backgrounds('menuBackgroundsMobile')});
   }
   return {mods,errors};
@@ -124,6 +193,25 @@ export async function readModFolder(handle) {
       } catch { return null; } // The manifest parser reports missing files.
     }));
     files.push(...referenced.filter(Boolean));
+    const baseSources=new Set(Object.values(info?.replacements??{}));
+    const byDirectory=new Map();
+    for (const [,source] of enemySources(info?.replacements)) {
+      const path=source.slice(0,Math.max(0,source.lastIndexOf('/')));
+      if (!byDirectory.has(path)) byDirectory.set(path,[]);
+      byDirectory.get(path).push(source);
+    }
+    for (const [path,sources] of byDirectory) {
+      const parent=await directory(path).catch(()=>null);
+      if (!parent) continue;
+      try {
+        for await (const entry of parent.values()) {
+          const candidate=path?path+'/'+entry.name:entry.name;
+          if (entry.kind==='file'&&!baseSources.has(candidate)&&sources.some(source=>numberedSibling(source,candidate))) {
+            await readFile(entry,prefix+candidate);
+          }
+        }
+      } catch { errors.push(prefix+path+' could not be opened.'); }
+    }
     for await (const entry of folder.values()) {
       if (entry.kind==='file'&&['text.json','mod_icon.png','mod_icon.webp','mod_icon.jpg'].includes(entry.name.toLowerCase())) await readFile(entry,prefix+entry.name);
       else if (entry.kind==='directory'&&['art','assets'].includes(entry.name)) {
@@ -166,17 +254,18 @@ export async function modLibraryPreference(owner,preference) {
 
 export function localModPresentation(gameBase) {
   let art=new Map(),text=new Map(),urls=new Map(),menuMod;
+  let enemyVariants=new Map();
   const originals=new WeakMap(),invalidFiles=new WeakSet(),modImages=new WeakMap();
   const area=document.body;
   function fileURL(file) {
     if (!urls.has(file)) urls.set(file,URL.createObjectURL(file));
     return urls.get(file);
   }
-  function assetFile(path) {
-    if (!path||!art.size) return undefined;
+  function assetFile(path,files=art) {
+    if (!path||!files?.size) return undefined;
     const url=new URL(path,document.baseURI);
     if (url.origin!==location.origin||!url.pathname.startsWith(gameBase+'/')) return undefined;
-    try { return art.get(decodeURIComponent(url.pathname.slice(gameBase.length+1))); }
+    try { return files.get(decodeURIComponent(url.pathname.slice(gameBase.length+1))); }
     catch { return undefined; }
   }
   function assetURL(path,fallback=path,shipped=fallback) {
@@ -206,7 +295,8 @@ export function localModPresentation(gameBase) {
       const previous=node.dataset.localModImage;
       const source=node.getAttribute('src');
       const path=node.dataset.modImage??source, fallback=node.dataset.modBaseImage??source;
-      const replacement=[assetFile(path),assetFile(fallback)].find(file=>file&&!invalidFiles.has(file));
+      const files=enemyVariants.get(node.dataset.enemyArtVariant);
+      const replacement=[files&&assetFile(source,files),assetFile(path),assetFile(fallback)].find(file=>file&&!invalidFiles.has(file));
       const candidate=replacement?fileURL(replacement):source;
       if (replacement) modImages.set(node,replacement);
       else modImages.delete(node);
@@ -247,11 +337,12 @@ export function localModPresentation(gameBase) {
   function apply(mods) {
     observer.disconnect();
     art=new Map(mods.flatMap(mod=>[...mod.art]));
+    enemyVariants=new Map(mods.flatMap(mod=>[...mod.enemyVariants]));
     menuMod=mods.findLast(mod=>mod.menuBackgrounds.length||mod.menuBackgroundsMobile.length);
     text=new Map(mods.flatMap(mod=>[...mod.text]));
     replaceTree(area);
-    if (art.size||text.size) observer.observe(area,{subtree:true,childList:true,characterData:true,
-      attributes:true,attributeFilter:['src',...exactTextAttributes]});
+    if (art.size||text.size||enemyVariants.size) observer.observe(area,{subtree:true,childList:true,characterData:true,
+      attributes:true,attributeFilter:['src','data-enemy-art-variant',...exactTextAttributes]});
   }
   function release() {
     apply([]);
@@ -263,5 +354,11 @@ export function localModPresentation(gameBase) {
     const slides=mobile&&menuMod.menuBackgroundsMobile.length?menuMod.menuBackgroundsMobile:menuMod.menuBackgrounds;
     return slides.map(fileURL);
   }
-  return {apply,release,assetURL,fileURL,menuBackgrounds};
+  function enemyOptions(face) {
+    const card=enemyRoute(faceURL(face)),tray=enemyRoute(enemyTrayURL(face));
+    return [...enemyVariants].flatMap(([id,files])=>files.has(card)||files.has(tray)?[id]:[]);
+  }
+  const hasEnemyTray=(id,face)=>enemyVariants.get(id)?.has(enemyRoute(enemyTrayURL(face)));
+  const hasEnemyCard=(id,face)=>enemyVariants.get(id)?.has(enemyRoute(faceURL(face)));
+  return {apply,release,assetURL,fileURL,menuBackgrounds,enemyOptions,hasEnemyTray,hasEnemyCard};
 }

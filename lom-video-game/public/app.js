@@ -6,7 +6,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v585';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v585';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v586';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -15,7 +15,7 @@ import { playback, recordDecision, startReplay, withoutReplayEvidence } from './
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v572';
 import { heroArt } from './hero-art.js?v=v533';
-import { localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v585';
+import { assignEnemyArt, chosenEnemyArt, localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v586';
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=host-580';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
@@ -2902,8 +2902,29 @@ const entranceBossKinds={
   theheartofcorruption:'Z18',mazaraklordofthemanor:'MA07'
 };
 
+const enemyArtSaveKey=storageKey('myria-enemy-art');
+let enemyArtRun=null,enemyArtChoices={};
+
+function prepareEnemyArt(actors) {
+  const run=JSON.stringify([state.startedAt,state.seed]);
+  const saved=enemyArtRun===run?null:read(enemyArtSaveKey);
+  if (enemyArtRun!==run) {
+    enemyArtRun=run;
+    enemyArtChoices=saved?.[run]??{};
+  }
+  if (assignEnemyArt(actors,enemyArtChoices,actor=>localMods.enemyOptions(enemies[actor.kind].face))&&state.startedAt) {
+    try {
+      const entries=Object.entries(saved??read(enemyArtSaveKey)??{}).filter(([id])=>id!==run).slice(-15);
+      localStorage.setItem(enemyArtSaveKey,JSON.stringify(Object.fromEntries([...entries,[run,enemyArtChoices]])));
+    } catch { /* Art choices still work in this tab when storage is unavailable. */ }
+  }
+}
+
 function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false,push) {
     const foe=enemies[enemy.kind];
+    const variant=chosenEnemyArt(enemyArtChoices,enemy);
+    const tray=localMods.hasEnemyTray(variant,foe.face)||!localMods.hasEnemyCard(variant,foe.face);
+    const variantAttribute=variant?` data-enemy-art-variant="${escape(variant)}"`:'';
     const effect=enemyOptions.get(enemy.id);
     const targetable=effect || targets.includes(enemy.id)&&!combatCardPlayBlocked();
     const slots=foe.large?2:1;
@@ -2911,11 +2932,11 @@ function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false
     const intentions=state.combat?actorIntentions(enemy):[];
     const emptyWells=hasIntentionWell?'<span class="tray-empty-well" aria-hidden="true"></span>'.repeat(Math.max(0,slots-intentions.length)):'';
     const entranceBoss=entranceBossKinds[state.node.encounter]===enemy.kind.replace(/\+$/,'');
-    return `<div data-card-target="${enemy.id}" data-push-slot="${enemy.slot}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" ${entranceBoss?'data-boss-entrance':''} class="board-piece enemy-piece enemy-uses-tray ${foe.large?'enemy-large':''} ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
+    return `<div data-card-target="${enemy.id}" data-push-slot="${enemy.slot}" data-ping="target:${enemy.id}" data-ping-name="${escape(foe.name)}" data-event-anchor="target:${enemy.id}" ${entranceBoss?'data-boss-entrance':''} class="board-piece enemy-piece ${tray?'enemy-uses-tray':''} ${foe.large?'enemy-large':''} ${hasIntentionWell?'tray-has-intentions':''} ${targetable?'piece-targetable':''}" style="${point(enemySlot(enemy.slot,slots))}">
       <button class="enemy-face" type="button" data-act="${effect?'effect':targetable?'target':'card-face'}" data-val="${effect?.index??(targetable?enemy.id:foe.face)}"
         aria-label="${escape((effect?'Choose ':targetable?'Target ':'')+foe.name)}">
-        <img class="enemy-tray-art" src="${gamePath(enemyTrayURL(foe.face))}" alt="">
-        <img class="enemy-card-art" src="${gamePath(faceURL(foe.face))}" alt="">
+        <img class="enemy-tray-art" src="${gamePath(enemyTrayURL(foe.face))}"${variantAttribute} alt="">
+        <img class="enemy-card-art" src="${gamePath(faceURL(foe.face))}"${variantAttribute} alt="">
       </button>
       ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
       <div class="board-enemy-hud"><div class="enemy-card-hp">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
@@ -2965,6 +2986,7 @@ function refreshTrapMarkers() {
 
 function combatBoard(battle,targets,boardOptions,resolvingEffect,hallwaySpend) {
   const actors=battle.enemies.filter(enemy=>enemy.hp===null||enemy.hp>0).sort((a,b)=>a.slot-b.slot);
+  prepareEnemyArt(actors);
   const foes=actors.map(enemy=>enemyPieceMarkup(enemy,targets,boardOptions.enemies,false,boardOptions.pushes?.get(enemy.id))).join('');
   const location=locations[state.node.location];
   const effect=boardOptions.enemies.get('location');
@@ -7377,6 +7399,8 @@ function showCardPreview(control,path,{browsing=false}={}) {
   image.alt=control.getAttribute('aria-label')||source?.alt||'Card artwork';
   if (cost!==undefined) image.alt+=` · ${cost} Energy`;
   image.onload=positionCardPreview;
+  if (source?.dataset.enemyArtVariant) image.dataset.enemyArtVariant=source.dataset.enemyArtVariant;
+  else delete image.dataset.enemyArtVariant;
   image.src=enemy?source.src:gamePath(path);
   image.classList.toggle('enemy-tray-art',Boolean(enemy));
   image.toggleAttribute('data-tray-exhausted',Boolean(source?.hasAttribute('data-tray-exhausted')));

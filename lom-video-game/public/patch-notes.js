@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v586', tags:['visual','tools'], notes:[
+    'Enemies can spawn with numbered alternate art from enabled mod packs or numbered files alongside the main image.'
+  ]},
   {version:'Beta v585', tags:['multiplayer','ux'], notes:[
     'Continue Online capitalizes the host’s table name.'
   ]},

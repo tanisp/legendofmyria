@@ -40,3 +40,11 @@ You can also choose an individual mod folder if its `mod.json` is at the top. Us
 Add a `menuBackgrounds` array of relative image paths to rotate custom main-menu backgrounds in that order while the mod is enabled. For example, `"menuBackgrounds": ["Main Menu Background Art/Reaver_Action.png"]` displays a single background.
 
 For each hero, `assets/hero/<id>` replaces the base hero image. Use `assets/hero-wide/<id>` for desktop backgrounds and the hero selection tiles, and `assets/hero-portrait/<id>` for mobile backgrounds. Unspecified variants use the base hero image. To use a separate slideshow on mobile, add a `menuBackgroundsMobile` array alongside `menuBackgrounds`.
+
+### Enemy art variants
+
+Place numbered packs such as `EnemyArtVariant01` and `EnemyArtVariant02` beside your main mod. Enable the packs you want in Mods. Each pack uses the usual enemy card and tray routes in `replacements`. Give a card and its tray the same pack number.
+
+You can also add numbered files beside a mapped enemy image in one mod. For example, if the mapped card is `Grunt.png`, the loader finds `Grunt1.png` and `Grunt2.webp`. Use the same numbers for the corresponding tray files. For numeric base filenames, a separator keeps the name clear, as in `face-296-1.png`.
+
+The game chooses from the main image and available alternates at spawn. It uses each eligible image once before reusing it, and avoids an image already on the board when another is available. Choices are stored locally for the run.

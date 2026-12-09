@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readModLibrary } from '../public/local-mods.js';
+import { assignEnemyArt, chosenEnemyArt, readModLibrary } from '../public/local-mods.js';
 
 const file = (name,value) => [name,new File([value],name.split('/').at(-1))];
 
@@ -70,4 +70,43 @@ test('missing optional hero variants leave base hero art and slideshow fallbacks
   assert.equal(mods[0].art.has('assets/hero-wide/reaver'),false);
   assert.equal(mods[0].menuBackgroundsMobile[0],mods[0].art.get('assets/hero/reaver'));
   assert.equal(mods[0].menuBackgrounds[0],mods[0].art.get('assets/hero/reaver'));
+});
+
+test('numbered enemy packs and sibling files keep the base and pair the card with its tray',async()=>{
+  const card='assets/face/296', tray='assets/enemy-tray/296';
+  const replacements={[card]:'Cards/Grunt.png',[tray]:'Trays/Grunt.png'};
+  const manifest=name=>JSON.stringify({name,icon:'icon.png',replacements});
+  const {mods,errors}=await readModLibrary([
+    file('Base/mod.json',manifest('Base')),file('Base/icon.png','icon'),
+    file('Base/Cards/Grunt.png','card'),file('Base/Trays/Grunt.png','tray'),
+    file('Base/Cards/Grunt1.webp','card sibling'),file('Base/Trays/Grunt1.png','tray sibling'),
+    file('EnemyArtVariant127/mod.json',manifest('Enemy Art Variant 127')),file('EnemyArtVariant127/icon.png','icon'),
+    file('EnemyArtVariant127/Cards/Grunt.png','card pack'),file('EnemyArtVariant127/Trays/Grunt.png','tray pack')
+  ]);
+  assert.deepEqual(errors,[]);
+  const [base,pack]=mods;
+  assert.equal(await base.art.get(card).text(),'card');
+  assert.equal(pack.art.has(card),false);
+  for (const [mod,id,label] of [[base,'Base:1','sibling'],[pack,'pack:127','pack']]) {
+    assert.equal(await mod.enemyVariants.get(id).get(card).text(),'card '+label);
+    assert.equal(await mod.enemyVariants.get(id).get(tray).text(),'tray '+label);
+  }
+});
+
+test('enemy art stays with a spawn and prefers unused art across fights and unoccupied art after exhaustion',()=>{
+  const make=(id,kind='Grunt')=>({id:'enemy-'+id,kind});
+  const [first,second,third,fourth,fifth,sixth]=Array.from({length:6},(_,i)=>make(i+1));
+  const choices={},options=()=>['1','2'],random=()=>0;
+  assert.equal(assignEnemyArt([first,second],choices,options,random),true);
+  assert.deepEqual([first,second].map(actor=>chosenEnemyArt(choices,actor)),['','1']);
+  assert.equal(assignEnemyArt([second,first],choices,options,random),false);
+  const restored=JSON.parse(JSON.stringify(choices));
+  assignEnemyArt([third],restored,options,random);
+  assert.equal(chosenEnemyArt(restored,third),'2');
+  assignEnemyArt([third,fourth,fifth,sixth],restored,options,random);
+  assert.deepEqual([third,fourth,fifth,sixth].map(actor=>chosenEnemyArt(restored,actor)),['2','','1','']);
+  assert.equal(chosenEnemyArt(restored,{...second,kind:'Grunt+'}),'1');
+  const noVariants={};
+  assert.equal(assignEnemyArt([first,second],noVariants,()=>[],random),false);
+  assert.equal(chosenEnemyArt(noVariants,first),'');
 });
