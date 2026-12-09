@@ -2363,7 +2363,7 @@
           "Trait": "Tactical",
           "Subtype": "Enhancement",
           "Ranks": "Front, Middle, Back",
-          "Range": "Medium",
+          "Range": "None",
           "Classification": "Main Deck",
           "Tag": "Crit",
           "Card ID": "CW02"

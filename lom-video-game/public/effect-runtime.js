@@ -867,12 +867,16 @@ export function createEffects(api) {
         }
         break;
       }
-      case 'intended-attack':
-        for(const foe of active(battle)) {
-          const count=foe.intentions.filter(i=>i===hero.rank).length;
-          if(count) more([['set','target',foe.id],...Array.from({length:count},()=>['hit',1,{powerApply:'weak'}])]);
-        }
+      case 'intended-attack': {
+        const powered=canSpend('power');
+        const attack=powered?['hit',1,{apply:['weak']}]:['hit',1];
+        const attacks=active(battle).reverse().flatMap(foe=>{
+          const count=foe.intentions.filter(rank=>rank===hero.rank).length;
+          return count?[['set','target',foe.id],...Array(count).fill(attack)]:[];
+        });
+        if (attacks.length) more(powered?[['pay','power',attacks]]:attacks);
         break;
+      }
       case 'replay': {
         const key=context.key??context.replayedKey;
         const entry=(actor.tacticalPlays??actor.played).findLast(entry=>entry.key!==key&&cards[entry.id]?.type==='Tactical');

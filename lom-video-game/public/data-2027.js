@@ -558,7 +558,7 @@ export default {
         "Middle",
         "Back"
       ],
-      "range": "Medium",
+      "range": "None",
       "type": "Enhancement",
       "trait": "None",
       "text": "[[Gain [power]]] [[& 2]]\n---\nAfter an enemy dies during your turn, you may [spend_power]: [[& 2]]",

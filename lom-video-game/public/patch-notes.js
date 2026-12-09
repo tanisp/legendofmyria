@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v593', tags:['bugfix'], notes:[
+    'Skull Scavenger has no range and can be played without targeting an enemy.',
+    'Ancient Sigil spends one Power total to apply Weak on every successful hit.'
+  ]},
   {version:'Beta v592', tags:['multiplayer','bugfix'], notes:[
     'Fixed the Rulebook link in the main menu.',
     'Lobby hosts can kick players before the adventure begins.'

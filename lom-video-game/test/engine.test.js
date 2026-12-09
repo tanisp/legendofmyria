@@ -1367,6 +1367,37 @@ function play(state,id,{hero=0,target,x=3,ready=8}={}) {
   return dispatch(state,{type:'play',hero,key:entry.key,target,x});
 }
 
+test('Skull Scavenger plays without targeting an enemy', () => {
+  const state=encounterFixture('thetwins','BGL2');
+  state.combat.enemies.forEach(foe=>{foe.slot=4;});
+  assert.equal(describeCard({id:'CW02'}).range,null);
+  assert.deepEqual(combatTargets(state,0,cards.CW02,'CW02'),[null]);
+  const result=play(state,'CW02',{target:null});
+  assert.equal(result.combat.heroes[0].tokens.power,1);
+  assert.ok(result.combat.heroes[0].played.some(card=>card.id==='CW02'));
+});
+
+test('Ancient Sigil spends one Power for every hit on all its targets', () => {
+  for (const power of [0,1,2]) {
+    const state=encounterFixture('thetwins','BGL2');
+    const hero=state.combat.heroes[0];
+    state.party[0].rank=1;
+    hero.tokens.power=power;
+    const [first,second]=state.combat.enemies;
+    first.tokens={};
+    second.tokens={};
+    first.intentions=[1,1];
+    second.intentions=[1,0];
+    const result=play(state,'CW14',{target:null});
+    const [firstHit,secondHit]=result.combat.enemies;
+    assert.equal(firstHit.hp,first.hp-2);
+    assert.equal(secondHit.hp,second.hp-1);
+    assert.equal(firstHit.tokens.weak??0,power?2:0);
+    assert.equal(secondHit.tokens.weak??0,power?1:0);
+    assert.equal(result.combat.heroes[0].tokens.power??0,Math.max(0,power-1));
+  }
+});
+
 test('new runs are deterministic and open on a six-column draft with a generated route', () => {
   const state = createRun(solo, 242);
   assert.deepEqual(state, createRun(solo, 242));
