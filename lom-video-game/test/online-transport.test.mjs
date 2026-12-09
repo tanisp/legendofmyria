@@ -380,6 +380,8 @@ test('A signed backup restores game data into an empty database without browser 
     await source.query("INSERT INTO myria_accounts VALUES ('fixture', '{\"active\":true}')");
     await source.query("INSERT INTO myria_sessions VALUES ('fixture-session','fixture',123,false,NULL)");
     await source.query("INSERT INTO myria_offline VALUES ('fixture','recap','Fixture','{}','{}',false)");
+    await source.query('INSERT INTO myria_completed VALUES ($1,$2,$3)',
+      ['fixture-archive',['fixture'],{players:[{user:'fixture'}],run:{phase:'victory'}}]);
     const now=Date.now();
     const endpoint=createBackupEndpoint({pool:source,signer:publicDER(signer),recipient:publicDER(recipient),log:()=>{},now:()=>now});
     const request=async (seconds,signed)=>{
@@ -405,6 +407,8 @@ test('A signed backup restores game data into an empty database without browser 
       const {counts}=await restoreBackup(target,payload);
       assert.equal(counts.myria_accounts,1);
       assert.equal(counts.myria_offline,1);
+      assert.deepEqual((await target.query('SELECT * FROM myria_completed')).rows,
+        [{archive_id:'fixture-archive',members:['fixture'],record:{players:[{user:'fixture'}],run:{phase:'victory'}}}]);
       assert.deepEqual((await target.query('SELECT username,id FROM myria_offline')).rows,[{username:'fixture',id:'recap'}]);
       assert.equal((await target.query('SELECT * FROM myria_sessions')).rowCount,0);
       await assert.rejects(restoreBackup(target,payload),/empty game database/);

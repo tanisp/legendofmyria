@@ -19,8 +19,8 @@ export async function readBackup(pool,{developers='',creators=''}={}) {
     let bytes=0;
     for (const table of tables) {
       const {rows:[{records,count}]}=await db.query(`
-        SELECT COALESCE(json_agg(record),'[]')::text AS records,count(*)::int AS count
-        FROM (SELECT * FROM ${table}) AS record`);
+        SELECT COALESCE(json_agg(row_to_json(snapshot_row)),'[]')::text AS records,count(*)::int AS count
+        FROM ${table} AS snapshot_row`);
       bytes+=Buffer.byteLength(records);
       if (bytes>limit) throw Error('Database snapshot exceeds the backup size limit.');
       chunks.push(JSON.stringify(table)+':'+records);
