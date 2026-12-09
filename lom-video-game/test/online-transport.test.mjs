@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import { createOnlineService,digest } from '../online.mjs';
 import { createRun, dispatch } from '../public/engine.js';
 import { startReplay } from '../public/run-replay.js';
-import { createPostgresOnline,putRoom } from '../online-postgres.mjs';
+import { createPostgresOnline,putRoom,restoreRoom,storedRoomColumns } from '../online-postgres.mjs';
 import { migrateOnline, onlinePool } from '../online-migrate.mjs';
 import { onlineProtocol } from '../public/online-protocol.js';
 import { submitOnlineAction } from '../public/online-lobby.js';
@@ -161,7 +161,8 @@ test('File transport acknowledges commits and deduplicates retries after restart
 });
 test('PostgreSQL transport isolates seats, rooms and retries', {skip:!dbUrl},async()=>{
   await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin}),(client,restart)=>runScenarios(client,restart,async id=>{
-    const {rows:[{state}]}=await pool.query('SELECT state FROM myria_rooms WHERE id=$1',[id]);
+    const {rows:[stored]}=await pool.query(`SELECT ${storedRoomColumns} FROM myria_rooms r WHERE r.id=$1`,[id]);
+    const state=restoreRoom(stored);
     state.run.phase='formation';
     await putRoom(pool,state);
   })));
@@ -286,7 +287,7 @@ test('A new Node process restores the room and its action receipt', {skip:!dbUrl
     let processHandle,stopped;
     async function start() {
       processHandle=spawn(process.execPath,[decodeURIComponent(new URL('../server.mjs',import.meta.url).pathname),String(port)],{stdio:'ignore',env:{...process.env,DATABASE_URL:pool.options.connectionString,MYRIA_ORIGIN:undefined,RENDER_EXTERNAL_URL:origin,MYRIA_DEPLOY_ENV:'staging',
-        MYRIA_BIND:'127.0.0.1',MYRIA_DIAGNOSTICS:'0'}});
+        MYRIA_BIND:'127.0.0.1',MYRIA_DIAGNOSTICS:'0',MYRIA_ROOM_JOURNAL:'1'}});
       stopped=once(processHandle,'exit');
       for (let count=0;count<100;count++) {
         const health=await fetch(origin+'/healthz').catch(()=>null);
@@ -332,13 +333,24 @@ test('A new Node process restores the room and its action receipt', {skip:!dbUrl
       assert.deepEqual((await client()(directory)).lobbies,[]);
       const action=pick(room,{type:'pick',row:0,col:0});
       const applied=await host(path+'/action',action);
+      const second=pick(applied.room,{type:'pick',row:1,col:1});
+      const recorded=await guest(path+'/action',second);
       const guestView=await guest(path);
-      assert.equal(guestView.room.revision,applied.room.revision);
+      const hostView=await host(path);
+      const {rows:[checkpoint]}=await pool.query(`SELECT ${storedRoomColumns} FROM myria_rooms r WHERE r.id=$1`,[room.id]);
+      assert.equal(checkpoint.state.revision,applied.room.revision);
+      assert.equal(checkpoint.updates.length,1);
+      assert.equal(restoreRoom(checkpoint).revision,recorded.room.revision);
       await stop();
       await start();
-      assert.deepEqual((await host(path)).room.run,applied.room.run);
+      assert.deepEqual((await host(path)).room.run,hostView.room.run);
       assert.deepEqual((await guest(path)).room.run,guestView.room.run);
-      assert.deepEqual((await host(path+'/action',action)).ack,{...applied.ack,duplicate:true});
+      assert.deepEqual((await guest(path+'/action',second)).ack,{...recorded.ack,duplicate:true});
+      const ping=await host(path+'/ping',{target:'reward:0,0',revision:recorded.room.revision});
+      const {rows:[materialized]}=await pool.query(`SELECT ${storedRoomColumns} FROM myria_rooms r WHERE r.id=$1`,[room.id]);
+      assert.equal(materialized.updates.length,0);
+      assert.equal(materialized.state.revision,ping.room.revision);
+      assert.deepEqual(ping.room.run,hostView.room.run);
     } finally {
       if (processHandle&&processHandle.exitCode===null&&processHandle.signalCode===null) await stop();
     }
@@ -463,6 +475,9 @@ test('A signed backup restores game data into an empty database without browser 
     await source.query("INSERT INTO myria_accounts VALUES ('fixture', '{\"active\":true}')");
     await source.query("INSERT INTO myria_sessions VALUES ('fixture-session','fixture',123,false,NULL)");
     await source.query("INSERT INTO myria_offline VALUES ('fixture','recap','Fixture','{}','{}',false)");
+    const room={id:'fixture-room',seats:[{user:'fixture'}],revision:1};
+    await putRoom(source,room);
+    await source.query('INSERT INTO myria_room_updates VALUES ($1,2,$2)',[room.id,JSON.stringify([[['revision'],2]])]);
     await source.query('INSERT INTO myria_completed VALUES ($1,$2,$3)',
       ['fixture-archive',['fixture'],{players:[{user:'fixture'}],run:{phase:'victory'}}]);
     const now=Date.now();
@@ -490,6 +505,9 @@ test('A signed backup restores game data into an empty database without browser 
       const {counts}=await restoreBackup(target,payload);
       assert.equal(counts.myria_accounts,1);
       assert.equal(counts.myria_offline,1);
+      assert.equal(counts.myria_room_updates,1);
+      const {rows:[restored]}=await target.query(`SELECT ${storedRoomColumns} FROM myria_rooms r WHERE r.id=$1`,[room.id]);
+      assert.equal(restoreRoom(restored).revision,2);
       assert.deepEqual((await target.query('SELECT * FROM myria_completed')).rows,
         [{archive_id:'fixture-archive',members:['fixture'],record:{players:[{user:'fixture'}],run:{phase:'victory'}}}]);
       assert.deepEqual((await target.query('SELECT username,id FROM myria_offline')).rows,[{username:'fixture',id:'recap'}]);

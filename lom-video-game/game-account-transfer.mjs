@@ -1,4 +1,4 @@
-import { putRoom } from './online-postgres.mjs';
+import { putRoom, restoreRoom, storedRoomColumns } from './online-postgres.mjs';
 
 const gameAccount=/^[a-z0-9][a-z0-9_-]{2,23}$/;
 const oldAccount=/^studio:[1-9][0-9]*$/;
@@ -17,8 +17,9 @@ export async function transferGameAccount(pool,{from,to,developer}) {
     if (accounts.rowCount!==2) throw Error('Both active game accounts must exist before the transfer.');
     const player=accounts.rows.find(entry=>entry.username===to);
     const seatName=player.data.displayName||to;
-    const {rows:rooms}=await client.query('SELECT state FROM myria_rooms WHERE members @> ARRAY[$1]::text[]',[from]);
-    if (rooms.some(({state})=>state.seats.some(seat=>seat.user===to))) {
+    const {rows}=await client.query(`SELECT ${storedRoomColumns} FROM myria_rooms r WHERE members @> ARRAY[$1]::text[]`,[from]);
+    const rooms=rows.map(restoreRoom);
+    if (rooms.some(state=>state.seats.some(seat=>seat.user===to))) {
       throw Error('A room already contains both accounts. Resolve its seats before transfer.');
     }
     const {rows:archives}=await client.query('SELECT archive_id,record FROM myria_completed WHERE members @> ARRAY[$1]::text[]',[from]);
@@ -28,7 +29,7 @@ export async function transferGameAccount(pool,{from,to,developer}) {
     const hosts=await client.query('SELECT username,room_id FROM myria_host_lobbies WHERE username=ANY($1::text[])',[[from,to]]);
     if (hosts.rowCount>1) throw Error('Close the destination account’s new lobby before transferring the old one.');
     const replace=seat=>seat.user===from?{...seat,user:to,name:seatName,username:to}:seat;
-    for (const {state} of rooms) {
+    for (const state of rooms) {
       await putRoom(client,{...state,seats:state.seats.map(replace),revision:state.revision+1});
     }
     await client.query('UPDATE myria_host_lobbies SET username=$2 WHERE username=$1',[from,to]);

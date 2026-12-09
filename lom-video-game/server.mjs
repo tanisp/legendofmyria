@@ -48,7 +48,9 @@ const clientAddress=request=>{
   return process.env.MYRIA_TRUST_RENDER_EDGE==='1'&&typeof forwarded==='string'&&isIP(forwarded)
     ?forwarded:request.socket.remoteAddress;
 };
-const online=pool?(await import('./online-postgres.mjs')).createPostgresOnline({...options,pool,log,clientAddress}):
+// Enable journal writes after every hosted instance can read them.
+const journalWrites=staging?process.env.MYRIA_ROOM_JOURNAL==='1':process.env.MYRIA_ROOM_JOURNAL!=='0';
+const online=pool?(await import('./online-postgres.mjs')).createPostgresOnline({...options,pool,log,clientAddress,journalWrites}):
   options.directory?createOnlineService(options):null;
 const port = Number(process.argv[2] ?? process.env.PORT ?? 8787);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.otf':'font/otf' };
@@ -77,7 +79,7 @@ const server = createServer(async (request, response) => {
           if (result.rows[0].installed!==2) throw Error('Database migrations required');
         });
         response.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
-        return response.end(JSON.stringify({status:'ready',protocol:onlineProtocol,storage:pool?'postgres':online?'file':'offline'}));
+        return response.end(JSON.stringify({status:'ready',protocol:onlineProtocol,storage:pool?'postgres':online?'file':'offline',...(pool?{roomJournal:journalWrites}:{})}));
       } catch {
         response.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});
         return response.end(JSON.stringify({status:'unavailable'}));

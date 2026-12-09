@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createPostgresOnline, appendFrames, putRoom } from '../online-postgres.mjs';
+import { createPostgresOnline, appendFrames, putRoom, restoreRoom, storedRoomColumns } from '../online-postgres.mjs';
 import { migrateOnline, onlinePool } from '../online-migrate.mjs';
 import { digest } from '../online.mjs';
 import { createRun, isProceed, restoreBattleState } from '../public/engine.js';
@@ -51,7 +51,8 @@ async function campaign(pool,count) {
   const start=performance.now();
   let lastRoom;
   const read=async()=>{
-    const {rows:[{state}]}=await pool.query('SELECT state FROM myria_rooms WHERE id=$1',[id]);
+    const {rows:[row]}=await pool.query(`SELECT ${storedRoomColumns} FROM myria_rooms r WHERE r.id=$1`,[id]);
+    const state=restoreRoom(row);
     restoreBattleState(state.run);
     return state;
   };

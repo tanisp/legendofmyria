@@ -34,6 +34,12 @@ Render paid PostgreSQL provides continuous point-in-time recovery. Perform a sta
 
 At eventual approved cutover, pause new online starts and drain or preserve active rooms before taking the final locked consistent snapshot. Preserve the CGI store read-only. Apply an explicitly reviewed cutover import to a fresh target, verify content and host scope, then switch frontend API routing. Keep one writable backend. If the new backend has accepted writes, reconcile them before switching back.
 
+## Room journal rollout
+
+On hosted instances, deploy the journal-capable build with `MYRIA_ROOM_JOURNAL` unset. After the older build is off the service, set `MYRIA_ROOM_JOURNAL=1` and confirm `/healthz` reports `"roomJournal":true`. Each accepted action commits its state changes and receipt in the same transaction. A full snapshot replaces the journal after 16 changes, on phase transitions, and when a room operation writes the full state.
+
+Set `MYRIA_ROOM_JOURNAL=0` to stop new journal writes while continuing to read existing changes. Keep the journal-capable build serving the database until all journal rows are materialized before rolling back to a build without journal support. The managed backup includes both the full snapshots and their pending changes.
+
 ## Scheduled backup for the free Render database
 
 The backup job runs on DreamHost every Wednesday at 1:15 a.m. Pacific (4:15 a.m. Eastern) and stores an encrypted snapshot outside the web root. It wakes the Render service with its health check before signing a fresh HTTPS request. The Render endpoint accepts an Ed25519-signed request within 90 seconds and seals the database snapshot with AES-256-GCM and the RSA recovery public key. Only the public keys are configured on Render. PostgreSQL inbound access stays private.

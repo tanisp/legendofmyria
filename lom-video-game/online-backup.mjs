@@ -7,7 +7,7 @@ const limit=48*1024*1024;
 export const backupPath='/internal/myria-backup';
 const tables=[
   'myria_accounts','myria_rooms','myria_host_lobbies','myria_action_receipts',
-  'myria_replay_frames','myria_completed','myria_offline'
+  'myria_replay_frames','myria_completed','myria_offline','myria_room_updates'
 ];
 
 export async function readBackup(pool,{developers='',creators=''}={}) {
@@ -59,6 +59,11 @@ export async function openBackup(archive,identity) {
 
 export async function restoreBackup(pool,payload) {
   const backup=JSON.parse(payload);
+  if (backup.format===1&&backup.tables&&backup.counts&&
+      !Object.hasOwn(backup.tables,'myria_room_updates')&&!Object.hasOwn(backup.counts,'myria_room_updates')) {
+    backup.tables.myria_room_updates=[];
+    backup.counts.myria_room_updates=0;
+  }
   if (backup.format!==1||!backup.tables||!backup.counts||
       !tables.every(table=>Array.isArray(backup.tables[table])&&backup.tables[table].length===backup.counts[table])) {
     throw Error('Invalid backup format or table counts.');

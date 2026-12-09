@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v598', tags:['multiplayer'], notes:[
+    'Online moves save small, durable updates between full room snapshots to shorten the wait after each move.'
+  ]},
   {version:'Beta v597', tags:['multiplayer','ux','bugfix'], notes:[
     'Consecutive attacks preview every eligible target and let you choose between legal groups, including groups with Locations.',
     'Adjacent follow-up attacks keep the neighbors of the enemy you hit when defeating it shifts the board.',
