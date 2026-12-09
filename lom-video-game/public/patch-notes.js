@@ -16,7 +16,7 @@ export const patchTags = {
 
 export const patchNotes = [
   {version:'Beta v580', tags:['multiplayer','tools'], notes:[
-    'LOM Server hosts a browser-based multiplayer game on your own device with a private dashboard.',
+    'LOM Server hosts a browser-based multiplayer game on your device and creates an HTTPS invite address for Internet play.',
     'Join a LOM Server accepts an address or invite link from the host.'
   ]},
   {version:'Beta v579', tags:['multiplayer','bugfix','tools'], notes:[

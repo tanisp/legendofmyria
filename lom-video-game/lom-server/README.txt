@@ -2,30 +2,35 @@ LOM SERVER
 
 Extract the entire ZIP and install Node.js 22 or newer once. Open
 Start LOM Server.command on macOS or Start LOM Server.cmd on Windows.
-On Linux or from a terminal, run: node lom-server.mjs --lan --open
+On Linux or from a terminal, run: node lom-server.mjs --open
 
-The launcher starts the game server and opens the host-only dashboard at
-http://127.0.0.1:8790/. Use Host Adventure, create a local account or sign
-in, then open a lobby. Copy the invitation from the lobby to invite
-players directly. Players open it in any supported browser and can join
-as guests. They do not need the ZIP or a public Legend of Myria account.
+By default, the server creates an Internet address. On first launch it
+downloads a checksum-verified Cloudflare helper. The dashboard opens at
+http://127.0.0.1:8790/. Click Host Adventure and create a LOM Server
+account or sign in. Open a lobby and copy its invitation. Friends can
+open the link in any supported browser. They do not need the ZIP, a
+VPN, or a Cloudflare account. HTTPS is provided by Cloudflare. Share
+the generated address only with people you want to invite.
 
-The game and artwork are served by this device. For same-network play,
-players need access to the host's private IP and port 8791. Use trusted
-Wi-Fi or your home network. On plain HTTP, create a unique local account
-password and keep traffic on that network. To play only on this device,
-run node lom-server.mjs --open instead. Ctrl+C stops the server.
+The game and artwork are served by this device. Keep the server on
+while playing. Ctrl+C stops the server and closes its Internet link.
+The free temporary address changes when you restart. Sign in with the
+same LOM Server account on the new address to resume saved seats.
+Guests depend on the browser cookie for the original address and
+cannot reclaim that seat after it changes.
 
-For internet play, first arrange an HTTPS reverse proxy or private
-network tunnel that you control. A private Tailscale Serve URL is one
-option if all players can access it. Forward the host at the root to
+For trusted Wi-Fi, run node lom-server.mjs --lan --open. For only
+this device, run node lom-server.mjs --local --open.
+
+For a stable Internet address, arrange an HTTPS reverse proxy or
+tunnel that you control. Forward the host at the root to
 http://127.0.0.1:8791 and preserve the HTTPS hostname in the Host
 header. Run:
   node lom-server.mjs --public-url https://YOUR-HOST --open
 Or copy lom-server.example.json to lom-server.json, add "publicUrl"
 with your bare HTTPS origin, and use the launcher. The public URL mode
 binds the game process to loopback for the proxy. Port 8790 must stay
-private. No tunnel is installed or started by LOM Server.
+private. This mode uses your own HTTPS setup.
 
 On a local network with multiple adapters, add "lanAddress" to your
 lom-server.json with the private IPv4 address players can reach.

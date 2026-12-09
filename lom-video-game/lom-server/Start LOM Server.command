@@ -6,5 +6,5 @@ if ! command -v node >/dev/null 2>&1; then
   read -r unused
   exit 1
 fi
-node lom-server.mjs --lan --open
+node lom-server.mjs --open
 if [ "$?" -ne 0 ]; then read -r unused; fi

@@ -35,7 +35,7 @@ test('LOM Server provides a private dashboard and restores a browser lobby on re
   let child,ended,log='';
   async function start() {
     child=spawn(process.execPath,[fileURLToPath(new URL('../lom-server.mjs',import.meta.url)),
-      '--port',String(gamePort),'--dashboard-port',String(dashboardPort),'--data-dir',data],
+      '--local','--port',String(gamePort),'--dashboard-port',String(dashboardPort),'--data-dir',data],
     {stdio:['ignore','pipe','pipe']});
     for (const stream of [child.stdout,child.stderr]) stream.on('data',chunk=>{log+=chunk;});
     ended=once(child,'exit');

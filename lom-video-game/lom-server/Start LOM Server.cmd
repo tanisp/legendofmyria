@@ -6,5 +6,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node lom-server.mjs --lan --open
+node lom-server.mjs --open
 if errorlevel 1 pause

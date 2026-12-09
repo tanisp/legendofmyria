@@ -1,5 +1,4 @@
 {
   "port": 8791,
-  "dashboardPort": 8790,
-  "lan": true
+  "dashboardPort": 8790
 }
