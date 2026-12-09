@@ -36,7 +36,7 @@ async function transport(makeService,run) {
   restart();
   const client=()=>{
     let cookie='';
-    return async(path,data,status=200)=>{
+    const send=async(path,data,status=200)=>{
       const reply=await fetch(origin+path,{method:data===undefined?'GET':'POST',headers:{
         Origin:origin,Cookie:cookie,'Content-Type':'application/json'
       },body:data===undefined?undefined:JSON.stringify(data)});
@@ -45,6 +45,8 @@ async function transport(makeService,run) {
       assert.equal(reply.status,status,JSON.stringify(result?.error??result?.ack));
       return result;
     };
+    send.updates=(path,signal)=>fetch(origin+path,{headers:{Origin:origin,Cookie:cookie},signal});
+    return send;
   };
   try { await run(client,restart); }
   finally { await new Promise(resolve=>server.close(resolve)); }
@@ -167,6 +169,38 @@ test('PostgreSQL transport isolates seats, rooms and retries', {skip:!dbUrl},asy
     await putRoom(pool,state);
   })));
 });
+test('PostgreSQL pushes committed room revisions to members and polling covers reconnect', {skip:!dbUrl},async()=>{
+  await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin}),async client=>{
+    const host=client(),guest=client(),outsider=client();
+    await host('/session',{mode:'register',username:'updates-host',password});
+    const {room}=await host('/rooms',{},201);
+    const path='/rooms/'+room.id;
+    const signal=AbortSignal.timeout(4000);
+    assert.equal((await outsider.updates(path+'/updates',signal)).status,403);
+    const {room:joined}=await guest(path+'/join',{});
+    const stream=await guest.updates(path+'/updates',signal);
+    assert.equal(stream.status,200);
+    assert.equal(stream.headers.get('content-type'),'text/event-stream');
+    const reader=stream.body.getReader();
+    const decoder=new TextDecoder();
+    try {
+      const startup=await reader.read();
+      assert.match(decoder.decode(startup.value),/: connected/);
+      const {room:selected}=await host(path+'/hero',{revision:joined.revision,id:'reaver',mentor:'adept'});
+      const event=await reader.read();
+      assert.equal(decoder.decode(event.value),`event: revision\ndata: ${selected.revision}\n\n`);
+      assert.equal((await guest(path+'?revision='+joined.revision)).room.revision,selected.revision);
+    } finally {
+      await reader.cancel();
+    }
+    const {room:latest}=await host(path);
+    const {room:changed}=await host(path+'/hero',{revision:latest.revision,id:'crow',mentor:'adept'});
+    const reopened=await guest.updates(path+'/updates',signal);
+    await reopened.body.cancel();
+    assert.equal((await guest(path+'?revision='+latest.revision)).room.revision,changed.revision);
+  }));
+});
+
 test('PostgreSQL cursor updates and polling do not wait on the gameplay lock', {skip:!dbUrl},async()=>{
   await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin}),async client=>{
     const host=client(),guest=client();

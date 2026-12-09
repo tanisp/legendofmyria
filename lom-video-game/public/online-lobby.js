@@ -46,11 +46,20 @@ export async function onlineRequest(path,data) {
   }
 }
 
-async function requestOnline(path, data) {
+function onlineURL(path) {
   const configured=document.querySelector('meta[name="myria-online-api"]')?.content;
   const websiteHost=new URLSearchParams(location.search).get('server')==='lom';
   const base=websiteHost?new URL('./lom-host/api/online/',import.meta.url):configured?new URL(configured,location.href):new URL('./api/online/',import.meta.url);
-  const url=new URL(path,base);
+  return new URL(path,base);
+}
+
+export function onlineRoomUpdates(room) {
+  return new EventSource(onlineURL(`rooms/${room}/updates`),{withCredentials:true});
+}
+
+async function requestOnline(path, data) {
+  const url=onlineURL(path);
+  const websiteHost=new URLSearchParams(location.search).get('server')==='lom';
   const options={cache:'no-store',credentials:'include'};
   if (data!==undefined) Object.assign(options,{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)

@@ -732,7 +732,7 @@ export function stopCombatMotion() {
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onBoardTokens,
-  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false,intensity=1}={}) {
+  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false,intensity=1,interactive=false}={}) {
   ensureCombatLayer();
   const enhanced=intensity>1;
   const screen=board?.closest('.combat-viewport');
@@ -2081,7 +2081,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {opacity:1,scale:'1.025',translate:'0 -2px',offset:.76},
         {opacity:1,scale:'1',translate:'0 0'}
       ],{duration,delay,fill:'both',easing:'ease-out'});
-      stagedSummons.set(to,entrance);
+      if (!interactive) stagedSummons.set(to,entrance);
       summonEnds.set(to,delay+duration);
       const release=()=>{
         removeOverlay();
@@ -2411,7 +2411,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
       const intention=to?.startsWith('intention:');
       if (intention) intentionStages.set(to,now+motionTime(delay+300));
-      else if (destination&&!transient) {
+      else if (destination&&!transient&&!interactive) {
         staged.add(destination);
         destination.classList.add('motion-arriving');
       }

@@ -4,7 +4,7 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v591';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v591';
 import { onlineProtocol } from './online-protocol.js';
 import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v597';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
@@ -291,8 +291,8 @@ const isReady=(index=activeHero)=>{
 const cooperative=()=>state.party.length>1||inRoom();
 const localParty=()=>state.party.length>1&&!inRoom();
 const usesReady=command=>cooperative()&&!['claim','continue'].includes(command.type)&&!(localParty()&&command.type==='travel');
-const waitingOnChoice = () => !combatPresentationPending()&&Number.isInteger(state.combat?.waitingFor);
-const combatCardPlayBlocked = () => turnPresentationPending()||!heroTurnOpen(state)||Boolean(pendingXPlay||localEndChoice);
+const waitingOnChoice = () => (inRoom()||!combatPresentationPending())&&Number.isInteger(state.combat?.waitingFor);
+const combatCardPlayBlocked = () => !inRoom()&&turnPresentationPending()||!heroTurnOpen(state)||Boolean(pendingXPlay||localEndChoice);
 const combatActionsBlocked = () => combatCardPlayBlocked()||Boolean(!inRoom()&&state.combat?.prompt);
 function combatPlanningState() {
   return state.combat?.prompt?{...state,combat:{...state.combat,prompt:null,queue:[],contexts:{}}}:state;
@@ -642,6 +642,7 @@ function refreshCombatPile(pile) {
 }
 
 function shownEnergy(index,actor) {
+  if (inRoom()) return {floating:actor.floating,available:energyLeft(actor)};
   const beforeAuto=autoEnergyPresentation?.meters.get(`energy-meter:${index}`);
   const value=presentedTokenCounts(`energy-meter:${index}`,beforeAuto??{floating:actor.floating,available:supply(actor)});
   return actor.infiniteEnergy?{...value,available:'∞'}:value;
@@ -1554,26 +1555,15 @@ function stageOnlineCard(command) {
   if (command.type!=='play') return null;
   const card=state.combat?.heroes[activeHero].hand.find(entry=>entry.key===command.key);
   if (!card||submittingCards.has(card.key)||online.room.stack?.queued.some(entry=>entry.cardKey===card.key)) return null;
-  let forecast;
-  try {
-    const {changes,followUp,preselectable}=forecastCard(combatPlanningState(),{...command,hero:activeHero},[],undefined,true);
-    forecast={target:command.target?'target:'+command.target:null,changes,followUp:Boolean(followUp)};
-    const affectsBoard=changes.some(change=>change.damage!==undefined||change.healing||change.push||change.pushMoves?.length||change.transformed||
-      change.tokens.some(({id})=>id!=='focus'&&id!=='mana'));
-    if (!affectsBoard||preselectable) return null;
-  } catch {
-    return null;
-  }
-  const staged={...entryArt(card),forecast,cardKey:card.key,seat:activeHero,node:state.node.id,round:state.combat.round};
+  const staged={...entryArt(card),cardKey:card.key,seat:activeHero,node:state.node.id,round:state.combat.round};
   submittingCards.set(card.key,staged);
   selectedCard=null;
   error='';
-  render();
   return staged;
 }
 
 function sharedActionStack() {
-  if (!heroTurnOpen(state)||turnPresentationPending()) return '';
+  if (!heroTurnOpen(state)) return '';
   const {active,queued=[]}=online.room.stack??{};
   const pending=pendingStackCards().filter(entry=>!queued.some(item=>item.cardKey===entry.cardKey));
   if (!active&&!queued.length&&!pending.length) return '';
@@ -1720,7 +1710,7 @@ function partyPills(current=activeHero,locked=false) {
     const account=player?.accountName??player?.user??online.user?.name??
       (state.party.length===1?'Local player':`Local player ${index+1}`);
     const difficulty=difficultySummary(hero.modifiers);
-    const choosing=combatPresentationPending()?null:state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
+    const choosing=!inRoom()&&combatPresentationPending()?null:state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
     const disconnected=room?.connections?.[index]===false;
     const status=disconnected?' · DC':state.phase==='combat'?
@@ -2264,6 +2254,7 @@ function presentEvents(previous, reset=false) {
     if (before&&state.phase==='rewards') pendingPhaseIntro={...actPhaseIntro(state),instantBlack:true};
     pendingBattleResult=Boolean(before&&(terminalRun(state)||state.phase==='rewards')&&root.querySelector('main.battlefield'));
     if (unseen.length) {
+      if (inRoom()&&sameBoard&&combatPlaybackRemaining()>1400) stopRunCombatMotion();
       const previousTurn=sameBoard&&unseen.some(event=>event.mode==='turn-banner')
         ?{round:before.round,enemyTurn:before.enemyTurn}:null;
       const anchors=captureCombatAnchors(unseen);
@@ -3496,7 +3487,7 @@ function battlefield() {
   const presenting=combatPresentationPending();
   const prompt=localEndChoice?.prompt??state.combat.prompt;
   const keepChoice=Boolean(visibleChoiceKey&&visibleChoiceKey===effectPopupKey(state.combat,prompt));
-  const hideChoice=presenting&&!keepChoice;
+  const hideChoice=!inRoom()&&presenting&&!keepChoice;
   const battle = readOnly||hideChoice?{...state.combat,prompt:null}:localEndChoice?
     {...state.combat,prompt:localEndChoice.prompt,contexts:{ready:localEndChoice.context},planId:'local-ready'}:state.combat;
   syncEffectSelection(readOnly?null:prompt);
@@ -3514,7 +3505,7 @@ function battlefield() {
     const {pushes}=boardEffectOptions(state.combat);
     for (const [id,push] of pushes) boardOptions.pushes.set(id,{...push,busy:true});
   }
-  const publicEffect=inRoom()&&!presenting&&!battle.prompt?online.room.resolvingEffect:null;
+  const publicEffect=inRoom()&&!battle.prompt?online.room.resolvingEffect:null;
   const resolvingEffect=publicEffect?{...publicEffect,performer:publicEffect.chooser??publicEffect.seat}:null;
   const anchoredEffect=resolvingEffect&&state.party[resolvingEffect.performer];
   const readyHandPrompt = handOptions.size>0&&battle.contexts[battle.prompt.context]?.heroic==='reaver';
@@ -3659,7 +3650,7 @@ function battlefield() {
           </div>
         </div>
         <div class="hand-actions">
-          <div class="hand-extras">${!readOnly&&!presenting&&(online.room?.queuedActions||waitingOnChoice())?`<span class="queue-status" role="status">${online.room?.queuedActions?
+          <div class="hand-extras">${!readOnly&&(!presenting||inRoom())&&(online.room?.queuedActions||waitingOnChoice())?`<span class="queue-status" role="status">${online.room?.queuedActions?
             `${online.room.queuedActions} queued`:`${heroes[state.party[battle.waitingFor].id].name} is choosing`}</span>`:''}</div>
           <div class="hand-turn-actions">
           ${button(`${toolbarIcon('zoom')}<small aria-hidden="true">${zoom}×</small>`,'battlefield-zoom',{
@@ -4998,7 +4989,7 @@ function render(options = {}) {
     autoEnergyPresentation=null;
   }
   const pendingEvents=pendingCombatMotion?.events??[];
-  const autoStart=animateResources?pendingEvents.findIndex(event=>event.mode==='auto-energy'):-1;
+  const autoStart=animateResources&&!inRoom()?pendingEvents.findIndex(event=>event.mode==='auto-energy'):-1;
   let stagedAutoEnergy;
   if (autoStart>0&&!autoEnergyPresentation) {
     const events=pendingEvents.slice(autoStart);
@@ -5014,8 +5005,8 @@ function render(options = {}) {
   const turningOver=pendingEvents.some(event=>event.mode==='turn-banner');
   const handPrefix=`hand:${displayedHero()}:`;
   const drawingHand=pendingEvents.some(({mode,to})=>mode==='deal'&&to?.startsWith(handPrefix));
-  const heldStrips=animateResources&&!redStripHold&&turningOver?holdCombatStrips(true):null;
-  const layoutLayer=animateResources&&!turningOver&&!redStripHold&&!combatLayoutHold&&
+  const heldStrips=animateResources&&!inRoom()&&!redStripHold&&turningOver?holdCombatStrips(true):null;
+  const layoutLayer=animateResources&&!inRoom()&&!turningOver&&!redStripHold&&!combatLayoutHold&&
     (drawingHand||pendingEvents.some(({mode,from,art})=>art.length&&from?.split(':')[1]===String(displayedHero())&&
       ['energy-gain','energy-activate','ability-stack','cleanup-hand','cleanup-played','hand-to-pile'].includes(mode)))?holdCombatStrips(true):null;
   if (drawingHand&&layoutLayer) {
@@ -5053,6 +5044,7 @@ function render(options = {}) {
   const addPanel=motion&&previousRewardDecks?.querySelector('.reward-add-panel:not([data-closing])');
   const previousAdd=addPanel&&{node:addPanel,box:addPanel.getBoundingClientRect(),viewport:previousRewardDecks.getBoundingClientRect()};
   const mapScroll = new Map([...root.querySelectorAll('[data-map-scroll]')].map(map=>[map.dataset.mapScroll,[map.scrollTop,map.scrollLeft]]));
+  root.toggleAttribute('data-online-combat',inRoom()&&screen==='run'&&state?.phase==='combat');
   root.classList.toggle('adventure-viewport', ['menu','players','setup'].includes(screen) || screen==='run'&&['rewards','formation','map','victory','defeat'].includes(state.phase));
   root.classList.toggle('combat-viewport', screen==='run'&&state.phase==='combat');
   const previousTable=root.querySelector('[data-tabletop]');
@@ -5208,7 +5200,7 @@ function render(options = {}) {
     });
     return timing;
   };
-  const entryIntro=motion&&(phaseIntro?.phase==='combat'||phaseIntro?.resuming)?startPhaseIntro(phaseIntro,introDelay):null;
+  const entryIntro=motion&&(!inRoom()||phaseIntro?.phase!=='combat')&&(phaseIntro?.phase==='combat'||phaseIntro?.resuming)?startPhaseIntro(phaseIntro,introDelay):null;
   const battleDelay=entryIntro?.duration??introDelay;
   const combatIntro=pendingBattleIntro&&motion?planCombatIntro(root,Math.max(introDelay,battleDelay-250),combatIntensity):null;
   const revealAt=phaseIntro?.resuming?entryIntro?.revealAt??0:0;
@@ -5223,7 +5215,7 @@ function render(options = {}) {
       delay=>{redDelay=delay;},
       (slot,at)=>{ if (slot.startsWith(`energy:${displayedHero()}:`)) lastAutoActivation=Math.max(lastAutoActivation,at); },
       stageBoardTokens,
-      {turnSequence:autoEnergy||autoStart===0,heldStrips:heldStrips??redStripHold??layoutLayer??combatLayoutHold?.layer,
+      {interactive:inRoom(),turnSequence:autoEnergy||autoStart===0,heldStrips:heldStrips??redStripHold??layoutLayer??combatLayoutHold?.layer,
         onResourceSlide:(at,duration)=>{
           if (at>=resourceSlide) return;
           resourceSlide=at;
@@ -7949,6 +7941,9 @@ function apply(command) {
         if (settle()&&online.room?.id===id) render();
       }
     });
+    if (staged) queueMicrotask(()=>{
+      if (online.room?.id===id&&submittingCards.get(staged.cardKey)===staged) render();
+    });
     return gameRequests;
   }
   if (command.type==='play'&&state.combat.prompt&&heroTurnOpen(state)&&!localEndChoice) {
@@ -9469,6 +9464,33 @@ window.addEventListener('pagehide',()=>{
 window.addEventListener('pageshow',event=>{ if(event.persisted)syncRunClock(); });
 let roomPollTimer;
 let roomPollInFlight=false,roomPollFailures=0;
+let updatesStream=null,updatesRoom=null,pushedRevision=-1,refreshAfterSubscribe=false;
+
+function closeRoomUpdates() {
+  updatesStream?.close();
+  updatesStream=null;
+  updatesRoom=null;
+  pushedRevision=-1;
+  refreshAfterSubscribe=false;
+}
+
+function subscribeRoomUpdates(room) {
+  if (updatesRoom===room.id||typeof EventSource==='undefined') return;
+  closeRoomUpdates();
+  updatesRoom=room.id;
+  const stream=updatesStream=onlineRoomUpdates(room.id);
+  stream.onopen=()=>{
+    if (updatesStream!==stream) return;
+    refreshAfterSubscribe=true;
+    scheduleRoomPoll(true);
+  };
+  stream.addEventListener('revision',event=>{
+    if (updatesStream!==stream||!/^\d+$/.test(event.data)) return;
+    pushedRevision=Math.max(pushedRevision,Number(event.data));
+    if (pushedRevision>online.room?.revision) scheduleRoomPoll(true);
+  });
+}
+
 function multiplayerDiagnosticRows() {
   const stats=multiplayerDiagnostics();
   return [
@@ -9483,6 +9505,7 @@ function multiplayerDiagnosticRows() {
 }
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden&&online.room) scheduleRoomPoll(true); });
 function leaveRoomView() {
+  closeRoomUpdates();
   online.joinChoice=null;
   submittingCards.clear();
   pauseRunClock();
@@ -9558,6 +9581,7 @@ function receiveRoom(snapshot,{force=false}={}) {
   if (old?.id!==room.id||phase!==room.run?.phase||old?.run?.depth!==room.run?.depth||
       old?.run?.reward?.locked!==room.run?.reward?.locked) setSharedHover(null,null);
   online.room=room;
+  subscribeRoomUpdates(room);
   if (old?.id!==room.id&&room.autoActivateEnergy!==(settings.autoActivateEnergy===true)) syncEnergyPreference(room.id);
   online.invite='';
   const url=new URL(location.href);
@@ -9658,6 +9682,7 @@ function scheduleRoomPoll(immediate=false) {
   clearTimeout(roomPollTimer);
   if (!online.room||roomPollInFlight) return;
   const interval=Math.min(10000,(hoverAvailable()?750:2000)*2**Math.min(roomPollFailures,4));
+  const needsUpdate=refreshAfterSubscribe||pushedRevision>online.room.revision;
   const stackWait=online.room.stackWaitMs;
   const waitForStack=Number.isFinite(stackWait)&&!roomPollFailures&&document.visibilityState==='visible'&&!activeDrag;
   const pollDelay=waitForStack?Math.min(interval,Math.max(75,stackWait)):interval;
@@ -9667,6 +9692,7 @@ function scheduleRoomPoll(immediate=false) {
     roomPollInFlight=true;
     try {
       if (!online.busy) {
+        refreshAfterSubscribe=false;
         const hover=hoverAvailable()?'&presence=1&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
         const connections='&connections='+encodeURIComponent(JSON.stringify(online.room.connections??[]));
         const advanced=document.visibilityState==='visible'&&online.room.stackWaiting&&!activeDrag?
@@ -9675,7 +9701,8 @@ function scheduleRoomPoll(immediate=false) {
         if (online.room?.id===id) roomPollFailures=0;
         if (snapshot&&online.room?.id===id&&!online.busy) {
           if (snapshot.room) {
-            if (!activeDrag) receiveRoom(snapshot);
+            const choice=snapshot.room.run?.combat?.prompt;
+            if (!activeDrag||choice||snapshot.room.run?.phase!==state?.phase) receiveRoom(snapshot);
           } else if (online.room.revision===revision) {
             if (snapshot.hovers) online.room.hovers=snapshot.hovers;
             if (snapshot.connections) {
@@ -9707,7 +9734,7 @@ function scheduleRoomPoll(immediate=false) {
       if (diagnostics) diagnostics.innerHTML=multiplayerDiagnosticRows();
       scheduleRoomPoll();
     }
-  },immediate?0:pollDelay+(roomPollFailures?Math.random()*250:0));
+  },!online.busy&&!roomPollFailures&&(immediate||needsUpdate&&!activeDrag)?0:pollDelay+(roomPollFailures?Math.random()*250:0));
 }
 
 async function onlineOperation(task,{preserve=false,onError}={}) {

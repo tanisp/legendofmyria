@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v600', tags:['multiplayer','ux'], notes:[
+    'Online choices, hands, and available Energy update as soon as a move is confirmed, while combat animations continue.',
+    'The server pushes teammate updates as soon as a room changes. Polling still works during reconnects.'
+  ]},
   {version:'Beta v599', tags:['multiplayer'], notes:[
     'Online cards resolve as soon as the stack is clear. Cards still queue in order when another effect is waiting for a choice.'
   ]},
@@ -1967,6 +1971,21 @@ const milestones = {
       ['Sharper stats','Filter by second Heroic Energy and compare efficiency against Total Energy.'],
       ['Nine Intentions in solo and duo','Small parties use the full deck, with a Debug toggle for six.'],
       ['Finish the whole attack','Bleed and Poison carry through overkill. Winning attacks spotlight every defeated enemy.']
+    ]
+  },
+  600: {
+    name: 'In Good Company',
+    icon: 'decks',
+    highlights: [
+      ['Keep playing through animations','Online choices and controls follow the confirmed move immediately.'],
+      ['See teammates move sooner','Live room updates replace the wait for the next poll when the connection supports them.'],
+      ['Faster saves and card plays','Small, durable saves replace repeated full snapshots. A clear stack resolves right away.'],
+      ['Find a table','Browse listed lobbies, join as a guest, and see the room code beside the invite link.'],
+      ['Keep your place','Reconnect to the same run with safe action retries and clearer notices for undo and outdated choices.'],
+      ['Host from your device','LOM Server creates an HTTPS invite so friends can join a game hosted on your device.'],
+      ['More variety on the battlefield','Numbered enemy art variants can load from the game or enabled mod packs.'],
+      ['Make big hits feel bigger','Enhance Immersion strengthens damage effects and boss shakes.'],
+      ['Read your run at a glance','Creator Hero Stats shows live Offense, Defense, and Control. Recaps track negated effects and token efficiency.']
     ]
   },
   550: {

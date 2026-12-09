@@ -3028,6 +3028,7 @@ img.motion-trigger-source { visibility:hidden; }
 .motion-sprite.placement { max-height:none; }
 .motion-arriving { visibility:hidden; }
 .motion-play-destination { visibility:hidden; }
+#app[data-online-combat] .motion-play-destination { visibility:visible; }
 .motion-played-ability {
   position:absolute; inset:0 auto auto 0; z-index:1; display:block; border-radius:var(--card-radius);
   --stack-card-width:min(75px,var(--hero-tray-width));

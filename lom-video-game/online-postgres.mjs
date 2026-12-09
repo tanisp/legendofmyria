@@ -3,6 +3,7 @@ import { keepRunHistory, isRunDevice } from './public/run-history.js';
 import { backfillRedDraws, needsRedDrawBackfill } from './public/red-draw-history.js';
 import { onlineProtocol } from './public/online-protocol.js';
 import { redeemStudioTicket } from './studio-exchange.mjs';
+import { roomUpdates } from './online-updates.mjs';
 
 const json=JSON.stringify;
 const keyed=(rows,key,value='data')=>Object.fromEntries(rows.map(row=>[row[key],row[value]]));
@@ -259,15 +260,34 @@ async function readActionMetadata(db,room,viewer,payload,now) {
   return metadata;
 }
 
+function readSessions(db,sessionKey,guestKey,now) {
+  return db.query(`SELECT s.* FROM myria_sessions s LEFT JOIN myria_accounts a ON a.username=s.username
+    WHERE s.token_hash=ANY($1::text[]) AND s.expires>$2
+      AND (s.guest OR s.studio IS NOT NULL OR a.username IS NOT NULL AND a.data->>'active' IS DISTINCT FROM 'false')`,
+    [[sessionKey,guestKey].filter(Boolean),now]);
+}
+
+async function updatesViewer(pool,request,room) {
+  const sessionKey=cookies(request,playerCookieName), guestKey=cookies(request,guestCookieName);
+  if (!sessionKey&&!guestKey) return null;
+  const db=await pool.connect();
+  try {
+    const {rows}=await readSessions(db,sessionKey,guestKey,Date.now());
+    const account=rows.find(row=>row.token_hash===sessionKey&&!row.guest);
+    const user=account?.studio?'studio:'+account.studio.id:
+      account?.username??rows.find(row=>row.token_hash===guestKey&&row.guest)?.username;
+    if (!user) return null;
+    const member=await db.query('SELECT 1 FROM myria_rooms WHERE id=$1 AND NOT closed AND $2=ANY(members)',[room,user]);
+    return member.rowCount?{user}:null;
+  } finally { db.release(); }
+}
+
 async function readContext(db,request,url,path,payload,write,journalWrites) {
   const [,routeId,operation]=roomRoute.exec(path)??[];
   const selected=path==='/rooms'&&/^[\w-]{12}$/.test(payload.id??'')?payload.id:routeId;
   const sessionKey=cookies(request,playerCookieName), guestKey=cookies(request,guestCookieName);
   const now=Date.now();
-  let sessions=await db.query(`SELECT s.* FROM myria_sessions s LEFT JOIN myria_accounts a ON a.username=s.username
-    WHERE s.token_hash=ANY($1::text[]) AND s.expires>$2
-      AND (s.guest OR s.studio IS NOT NULL OR a.username IS NOT NULL AND a.data->>'active' IS DISTINCT FROM 'false')`,
-    [[sessionKey,guestKey].filter(Boolean),now]);
+  let sessions=await readSessions(db,sessionKey,guestKey,now);
   const studioSession=sessions.rows.find(row=>row.token_hash===sessionKey&&row.studio);
   if (studioSession) request.studio={identity:studioSession.studio,linked:true};
   const login=sessions.rows.find(row=>row.token_hash===sessionKey&&!row.guest)?.username;
@@ -444,7 +464,13 @@ async function readContext(db,request,url,path,payload,write,journalWrites) {
 }
 
 export function createPostgresOnline({pool,origin,developers,creators,studioExchange,clientAddress=request=>request.socket.remoteAddress,log=()=>{},journalWrites=process.env.MYRIA_ROOM_JOURNAL!=='0'}) {
+  const updates=roomUpdates(pool,(request,room)=>updatesViewer(pool,request,room),origin);
   return async function online(request,response,url,path) {
+    const stream=/^\/rooms\/([\w-]{12})\/updates$/.exec(path);
+    if (request.method==='GET'&&stream) {
+      try { return await updates(request,response,stream[1]); }
+      catch { if (!response.headersSent) response.writeHead(503); return response.end(); }
+    }
     const since=performance.now();
     const write=request.method==='POST';
     const responseBuffer=bufferedResponse();
