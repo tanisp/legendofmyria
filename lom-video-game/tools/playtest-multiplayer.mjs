@@ -166,7 +166,11 @@ try {
   url.searchParams.set('options','-c search_path='+schema);
   gamePool=onlinePool(url.href);
   await migrateOnline(gamePool);
-  for (const count of parties) console.log(JSON.stringify(await campaign(gamePool,count)));
+  for (const count of parties) {
+    const result=await campaign(gamePool,count);
+    console.log(JSON.stringify(result));
+    if (result.failed) process.exitCode=1;
+  }
 } finally {
   if (gamePool) await gamePool.end();
   await pool.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');
