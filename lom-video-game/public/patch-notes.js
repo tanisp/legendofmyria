@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v576', tags:['multiplayer'], notes:[
+    'Join Adventure lists open lobbies from hosts who choose Listed. Invite Only remains the default.'
+  ]},
   {version:'Beta v575', tags:['ux'], notes:[
     'Game account password changes and resets accept 4–128 characters, matching account creation.'
   ]},

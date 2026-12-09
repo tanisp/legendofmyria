@@ -51,15 +51,31 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(reused.room.capacity,6);
     assert.equal(reused.hostLobby.id,room.id);
     await outsider(path,undefined,403);
-    const joined=await guest(path+'/join',{});
+    const directoryPath='/session?lobbies=1';
+    await client()(directoryPath,undefined,401);
+    assert.equal(room.listed,false);
+    assert.deepEqual((await guest(directoryPath)).lobbies,[]);
+    await outsider('/rooms',{id:room.id,listed:true},403);
+    await guest(path+'/join',{listed:true},409);
+    assert.equal((await host('/rooms',{id:room.id,listed:true})).room.listed,true);
+    assert.deepEqual((await guest(directoryPath)).lobbies,[{id:room.id,host:'test-host',players:1,capacity:6}]);
+    assert.deepEqual((await host(directoryPath)).lobbies,[]);
+    await client()(path+'/join',{listed:true},401);
+    const joined=await guest(path+'/join',{listed:true});
     assert.equal(joined.room.players.length,2);
+    assert.deepEqual((await guest(directoryPath)).lobbies,[]);
+    assert.equal((await outsider(directoryPath)).lobbies[0].players,2);
+    await host('/rooms',{id:room.id,listed:false});
+    assert.deepEqual((await outsider(directoryPath)).lobbies,[]);
+    await host('/rooms',{id:room.id,listed:true});
     const hover={kind:'hero',target:'crow',hero:'shifter',pointer:[500,200],offset:[200,300]};
     await outsider(path+'/hover',hover,403);
     await guest(path+'/hover',{...hover,pointer:[1001,0]},400);
     await guest(path+'/hover',hover,204);
-    const lobbyPoll=path+`?revision=${joined.room.revision}&hover=`;
+    const lobbyRevision=(await host(path)).room.revision;
+    const lobbyPoll=path+`?revision=${lobbyRevision}&hover=`;
     const firstPresence=(await host(lobbyPoll+'%5B%5D')).room;
-    assert.equal(firstPresence.revision,joined.room.revision);
+    assert.equal(firstPresence.revision,lobbyRevision);
     assert.deepEqual(firstPresence.hovers,[{seat:1,...hover}]);
     const presenceQuery=encodeURIComponent(JSON.stringify(firstPresence.hovers));
     await host(lobbyPoll+presenceQuery,undefined,204);
@@ -84,6 +100,8 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     await post(host,'start',{seed:'too long seed'},400);
     room=await post(host,'start',{seed:'Myria 🐦'});
     await outsider(path+'/join',{},409);
+    await host('/rooms',{id:room.id,listed:false},409);
+    assert.deepEqual((await outsider(directoryPath)).lobbies,[]);
     assert.equal(room.run.phase,'rewards');
     const hostSummary=(await host('/session')).rooms.find(entry=>entry.id===room.id);
     const guestSummary=(await guest('/session')).rooms.find(entry=>entry.id===room.id);
@@ -231,6 +249,10 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.ok(restored.run.combat.heroes[1].hand.length);
     assert.equal(restored.run.combat.heroes[0].hand,undefined);
     await guest(path+'?revision='+restored.revision,undefined,204);
+    const reconnected=client();
+    await reconnected('/session',{username:'test-guest',password});
+    assert.ok((await reconnected('/session')).rooms.some(entry=>entry.id===room.id));
+    assert.deepEqual((await reconnected(path)).room.run,restored.run);
 
     // Give the host a choice card to reliably exercise concurrent commands mid-turn.
     const storage=join(directory,'rooms.json');

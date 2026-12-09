@@ -4,8 +4,8 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v575';
-import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm } from './online-lobby.js?v=v23.78';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v575';
+import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v576';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v576';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -113,7 +113,7 @@ let state = restoreOfflineSave(savedSandbox??readOfflineSave());
 const onlineQuery = new URLSearchParams(location.search);
 
 let accountMode='login';
-const online = {connection:'checking',user:null,rooms:[],hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',joining:false,busy:false};
+const online = {connection:'checking',user:null,rooms:[],lobbies:[],lobbyStatus:'',hostLobby:null,room:null,hosting:onlineQuery.has('host'),resuming:false,invite:onlineQuery.get('room')??'',joining:false,busy:false};
 const canUseMods=()=>!offlineDownload&&online.user?.creator===true;
 const modsAccount=()=>canUseMods()?(online.user.studio?'studio:':'player:')+online.user.name:null;
 let modOwner=null;
@@ -1046,7 +1046,7 @@ function menuStartOptions() {
 
 function menuJoinOptions() {
   const code=online.hostLobby?.id;
-  return `${joinForm(menuRoomCode,'Join')}
+  return `${openLobbiesMarkup({...online,button,escape})}${joinForm(menuRoomCode,'Join')}
     ${code?`<div class="menu-room-code"><span>Your room code <code>${escape(code)}</code></span>
       ${button(menuCodeCopied?'Copied':'Copy','online-copy-code',{label:'Copy your room code'})}</div>`:''}`;
 }
@@ -1158,6 +1158,10 @@ function lobbyRoster(room) {
       <small>${player.id?escape(heroes[player.id].name)+' · ':''}${player.confirmed?'Ready':'Choosing'}</small>
     </li>`).join('')}</ul>
     ${button('Copy Invite Link','online-invite')}
+    ${room.seat===0?`<div role="group" aria-label="Lobby visibility" class="lobby-visibility">
+      ${button('Invite Only','online-lobby-visibility',{value:'private',pressed:!room.listed})}
+      ${button('Listed','online-lobby-visibility',{value:'listed',pressed:room.listed})}
+    </div>`:`<small>${room.listed?'Listed':'Invite Only'}</small>`}
   </div>`;
 }
 
@@ -8114,6 +8118,7 @@ root.addEventListener('click', event => {
         setupSeat=0;
       }
       render();
+      if (menuSection==='join') void refreshListedLobbies();
       const expander=root.querySelector(`[data-act="menu-expand"][data-val="${val}"]`);
       expander?.focus({preventScroll:true});
       if (expander&&motion) {
@@ -9377,6 +9382,7 @@ function receiveRoom(snapshot,{force=false}={}) {
   const previousUser=online.user;
   setOfflineAccount(snapshot.user);
   online.user=snapshot.user;
+  if (previousUser?.name!==online.user?.name||previousUser?.studio!==online.user?.studio) online.lobbies=[];
   if (online.user&&(previousUser?.name!==online.user.name||previousUser?.studio!==online.user.studio)) syncStoredHistory(offlineOwner);
   online.rooms=snapshot.rooms??[];
   online.hostLobby=snapshot.hostLobby??null;
@@ -9610,7 +9616,29 @@ function refreshOnlineSession() {
 const activeOnlineRooms = () => online.rooms.filter(room=>!['victory','defeat'].includes(room.phase));
 const openOnlineLobby = async () => receiveRoom(await onlineRequest('rooms',{}),{force:true});
 
-async function enterInvite(code) {
+async function refreshListedLobbies() {
+  if (!online.user||online.lobbyStatus==='loading') return;
+  const account=online.user.name;
+  const paint=()=>{
+    const region=root.querySelector('[data-open-lobbies]');
+    if (!region) return;
+    const focused=region.contains(document.activeElement);
+    region.outerHTML=openLobbiesMarkup({...online,button,escape});
+    if (focused) root.querySelector('[data-act="online-refresh-lobbies"]')?.focus({preventScroll:true});
+  };
+  online.lobbyStatus='loading';
+  paint();
+  try {
+    const result=await onlineRequest('session?lobbies=1');
+    if (online.user?.name===account) online.lobbies=result.lobbies;
+    online.lobbyStatus='';
+  } catch {
+    online.lobbyStatus='error';
+  }
+  paint();
+}
+
+async function enterInvite(code,{listed=false}={}) {
   if (!/^[\w-]{12}$/.test(code)) throw Error('Enter a valid 12-character invite code.');
   const inline=screen==='menu'&&menuSection==='join';
   online.invite=code;
@@ -9618,7 +9646,7 @@ async function enterInvite(code) {
   if (!inline) render({focusHeading:true});
   try {
     const path='rooms/'+code;
-    const room=await (online.rooms.some(item=>item.id===code)?onlineRequest(path):onlineRequest(path+'/join',{}));
+    const room=await (online.rooms.some(item=>item.id===code)?onlineRequest(path):onlineRequest(path+'/join',listed?{listed:true}:{}));
     if ((screen==='online'||inline&&screen==='menu'&&menuSection==='join')&&online.invite===code) {
       menuRoomCode='';
       receiveRoom(room,{force:true});
@@ -9639,6 +9667,7 @@ async function showOnlineConnection() {
   if (panel||online.connection!=='ready') return;
   if (online.invite&&!online.hosting) return onlineOperation(()=>enterInvite(online.invite));
   if (online.hosting&&online.user) return onlineOperation(openOnlineLobby);
+  if (!online.hosting&&!online.resuming) void refreshListedLobbies();
   const rooms=activeOnlineRooms();
   if (online.resuming&&rooms.length===1) return onlineClick('online-open',rooms[0].id);
 }
@@ -9670,6 +9699,20 @@ function onlineClick(action,id) {
     return showOnlineConnection();
   }
   if (action==='online-open') return onlineOperation(async()=>receiveRoom(await onlineRequest('rooms/'+id),{force:true}));
+  if (action==='online-refresh-lobbies') return refreshListedLobbies();
+  if (action==='online-join-listed') return onlineOperation(async()=>{
+    try { await enterInvite(id,{listed:true}); }
+    catch (problem) {
+      void refreshListedLobbies();
+      throw problem;
+    }
+  },{preserve:true});
+  if (action==='online-lobby-visibility') return onlineOperation(async()=>{
+    const room=online.room;
+    if (!room||room.seat!==0||room.run) return;
+    const snapshot=await onlineRequest('rooms',{id:room.id,listed:id==='listed'});
+    if (online.room?.id===room.id) receiveRoom(snapshot);
+  },{preserve:true});
   if (action==='online-copy-code') return onlineOperation(async()=>{
     if (!online.hostLobby) return;
     await navigator.clipboard.writeText(online.hostLobby.id);
@@ -9682,6 +9725,7 @@ function onlineClick(action,id) {
     setOfflineAccount(null);
     online.user=null;
     online.rooms=[];
+    online.lobbies=[];
     online.hostLobby=null;
     menuCodeCopied=false;
     panel=null;
@@ -9715,7 +9759,10 @@ root.addEventListener('submit',event=>{
     if (kind==='session') {
       const result=await onlineRequest('session',{username:values.get('username'),password:values.get('password'),mode:event.submitter?.value??'login'});
       receiveRoom(result);
-      if (panel==='account') closePanel();
+      if (panel==='account') {
+        closePanel();
+        if (root.querySelector('[data-open-lobbies]')) void refreshListedLobbies();
+      }
       else if (screen==='menu'&&menuSection==='start'&&adventureMode==='online') {
         render();
         await openOnlineLobby();

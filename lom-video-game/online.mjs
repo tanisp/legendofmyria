@@ -454,6 +454,11 @@ export function createOnlineService({directory,origin,developers='',developerPas
   }
   const isClosed = room => Boolean(room.closedAt || !room.run && hostLobby(room.seats[0].user)?.id!==room.id);
   const playerName=player=>playerAccount(player.user)?.displayName||player.name||player.user;
+  const isListedLobby=room=>room.listed===true&&!room.run&&!isClosed(room)&&room.seats.length<6;
+  function listedLobbies(user) {
+    return Object.values(data.rooms).filter(room=>isListedLobby(room)&&!room.seats.some(player=>player.user===user))
+      .map(room=>({id:room.id,host:playerName(room.seats[0]),players:room.seats.length,capacity:6})).reverse();
+  }
   const playerAccountName=(player,login)=>player.user.startsWith('guest:')?null:player.user.startsWith('studio:')?
     (player.user===login?.user?login.name:player.username??player.name):player.user;
   function lobbySeatReady(room,player) {
@@ -518,6 +523,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
           hero:candidate.seats.find(player=>player.user===user)?.id??null})).reverse(),
       room:room&&{
         id:room.id,revision:room.revision,seat,capacity:room.run?room.seats.length:6,device:room.seats[seat]?.device,
+        listed:room.listed===true,
         autoActivateEnergy:autoEnergyEnabled(room.seats[seat]),
         ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):room.ready,travelProposal:room.travelProposal??null,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
@@ -943,6 +949,18 @@ export function createOnlineService({directory,origin,developers='',developerPas
           return send(200,{accounts:[...playerDirectory(),...studio?.accounts??[]]});
         }
         if (path==='/rooms') {
+          if (Object.hasOwn(payload,'listed')) {
+            check(typeof payload.listed==='boolean'&&typeof payload.id==='string'&&/^[\w-]{12}$/.test(payload.id),400,'Choose a lobby visibility.');
+            const room=data.rooms[payload.id];
+            check(room&&room.seats[0].user===user,403,'Only the host can change lobby visibility.');
+            check(!room.run&&!isClosed(room),409,'This lobby is no longer open.');
+            if (room.listed!==payload.listed) {
+              room.listed=payload.listed;
+              room.revision++;
+              commit();
+            }
+            return send(200,answer(login,room));
+          }
           const player=login.studio?{user,name:login.displayName||login.name,username:login.name}:{user};
           const hosted=hostLobby(user);
           const id=hosted?.id??randomBytes(9).toString('base64url');
@@ -981,6 +999,10 @@ export function createOnlineService({directory,origin,developers='',developerPas
         const seat=room.seats.findIndex(player=>player.user===member?.user);
         if (operation==='join') {
           if (seat!==-1) return send(200,answer(member,room));
+          if (payload.listed===true) {
+            check(login,401,'Sign in to join a listed lobby.');
+            check(isListedLobby(room),409,'This lobby is no longer listed or has no open seats.');
+          }
           check(!room.run,409,'This adventure has already started.');
           check(room.seats.length<6,409,'This lobby has six players.');
           member??=createGuestSession(response);
@@ -1125,7 +1147,13 @@ export function createOnlineService({directory,origin,developers='',developerPas
       check(request.method==='GET',405,'That method is unavailable.');
       const login=session(request);
       const member=login??guestSession(request);
-      if (path==='/session') return send(200,member?answer(member):{user:null,rooms:[]});
+      if (path==='/session') {
+        if (url.searchParams.has('lobbies')) {
+          check(login,401,'Sign in to see open lobbies.');
+          return send(200,{lobbies:listedLobbies(login.user)});
+        }
+        return send(200,member?answer(member):{user:null,rooms:[]});
+      }
       if (path==='/history') {
         const account=url.searchParams.get('account');
         if (account!==null||url.searchParams.has('accounts')) {
