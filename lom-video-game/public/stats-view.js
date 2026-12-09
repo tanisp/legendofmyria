@@ -1845,7 +1845,8 @@ function combatRecap(run,fight,index,combatNumber,options,personal,seat) {
 const tokenShapes={Circular:['strength','stealth','block','weak','blind','vulnerable'],
   Diamond:['keen','tough','ward','poison','bleed'],Hex:['move','power','mark','focus','mana']};
 const specialTokens=new Set(['focus','mana']);
-const usedTokens=new Set([...tokenShapes.Circular,'ward']);
+const circularTokens=new Set(tokenShapes.Circular);
+const usedTokens=new Set([...circularTokens,'ward']);
 const spentTokens=new Set(['move','power',...specialTokens]);
 const attackBonusTokens=new Set(['strength','keen','vulnerable']);
 const dotTokens=new Set(['poison','bleed']);
@@ -1899,14 +1900,16 @@ function tokenStats(fights,options,personal=false) {
       subtotal+((status==='curse')===curse?count:0),0),0);
   const indirect=(id,fight,field)=>fight.indirectTokenImpact?.[id]?.[field]??0;
   const impactPerToken=(id,readImpact,indirectOnly)=>{
+    const circular=circularTokens.has(id);
     let effect=0,tokens=0;
     for (const fight of fights) {
-      const gained=gainCount(id,fight), applied=read(fight.tokensApplied,id);
-      if (gained===undefined&&applied===undefined) continue;
+      const count=circular?usageCount(id,fight):gainCount(id,fight);
+      const applied=circular?undefined:read(fight.tokensApplied,id);
+      if (circular?!(count>0):count===undefined&&applied===undefined) continue;
       const value=readImpact(fight);
       if (!Number.isFinite(value)||indirectOnly&&fight.indirectTokenImpact===undefined&&fight.heroTokenImpact===undefined) continue;
       effect+=value;
-      tokens+=(gained??0)+(applied??0);
+      tokens+=(count??0)+(applied??0);
     }
     return perEnergy(effect,tokens);
   };
@@ -1968,7 +1971,7 @@ function tokenStats(fights,options,personal=false) {
     const indirectOnly=indirectRateTokens.has(id);
     const addRate=(label,readImpact)=>{
       const rate=impactPerToken(id,readImpact,indirectOnly);
-      if (hasStat(rate)) values.push([label,rate,2]);
+      if (hasStat(rate)) values.push([circularTokens.has(id)?label+' used':label,rate,2]);
     };
     if (indirectOnly||attackBonusTokens.has(id)||dotTokens.has(id)) {
       addRate('Damage dealt per token',fight=>{

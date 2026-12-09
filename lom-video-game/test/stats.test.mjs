@@ -2112,20 +2112,24 @@ test('A missed attack credits avoided on-hit effects once across Blind and Steal
   }
 });
 
-test('Token efficiency uses the recorded impacts and includes tokens that go unused',()=>{
+test('Token efficiency uses recorded uses for circles and recorded gains and applications for other shapes',()=>{
   const run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
   const recap=summarizeRun(run,'offline','victory');
   const [fight]=recap.detail.fights;
   Object.assign(fight,{
-    heroTokenGains:{block:4,power:3},tokensApplied:{poison:2},
-    heroTokenImpact:{block:{prevented:6},poison:{dotdealt:5}},
+    heroTokenGains:{block:4,strength:8,power:3},tokensApplied:{poison:2,vulnerable:5},
+    heroTokenUses:{block:2,strength:3,vulnerable:2},
+    heroTokenImpact:{block:{prevented:6},strength:{attackdealt:6},poison:{dotdealt:5},vulnerable:{attackdealt:5}},
     indirectTokenImpact:{power:{damage:9,prevented:3}}
   });
-  recap.detail.fights.push({...fight,heroTokenGains:{power:3},tokensApplied:{},heroTokenImpact:{},indirectTokenImpact:undefined});
+  recap.detail.fights.push({...fight,heroTokenGains:{block:10,power:3},tokensApplied:{},heroTokenUses:undefined,
+    tokensUsed:undefined,tokensConsumed:undefined,heroTokenImpact:{block:{prevented:80}},indirectTokenImpact:undefined});
   const html=statsView({runs:[recap],filter:{sample:'all'},button:String,escape:String,preview:()=>''});
   const token=name=>html.split(`<h4>${name}</h4>`)[1].split('</article>')[0];
-  assert.match(token('Block'),/<dt>Damage mitigated per token<\/dt><dd>1.5<\/dd>/);
+  assert.match(token('Block'),/<dt>Damage mitigated per token used<\/dt><dd>3<\/dd>/);
+  assert.match(token('Strength'),/<dt>Damage dealt per token used<\/dt><dd>2<\/dd>/);
+  assert.match(token('Vulnerable'),/<dt>Damage dealt per token used<\/dt><dd>2.5<\/dd>/);
   assert.match(token('Poison'),/<dt>Damage dealt per token<\/dt><dd>2.5<\/dd>/);
   assert.match(token('Power'),/<dt>Damage dealt per token<\/dt><dd>1.5<\/dd>/);
   assert.match(token('Power'),/<dt>Damage mitigated per token<\/dt><dd>0.5<\/dd>/);

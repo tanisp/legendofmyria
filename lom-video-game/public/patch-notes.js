@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v577', tags:['stats'], notes:[
+    'Damage dealt and mitigated per circular token now use the number of tokens used.'
+  ]},
   {version:'Beta v576', tags:['multiplayer'], notes:[
     'Join Adventure lists open lobbies from hosts who choose Listed. Invite Only remains the default.'
   ]},
