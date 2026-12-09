@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v578', tags:['multiplayer'], notes:[
+    'The lobby shows its room code beside Copy Invite Link.'
+  ]},
   {version:'Beta v577', tags:['stats'], notes:[
     'Damage dealt and mitigated per circular token now use the number of tokens used.'
   ]},

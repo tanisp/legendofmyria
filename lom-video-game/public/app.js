@@ -5,7 +5,7 @@ import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v575';
 import { onlineRequest, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup } from './online-lobby.js?v=v576';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v577';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v578';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1157,7 +1157,10 @@ function lobbyRoster(room) {
       <b>${escape(player.user)}${index===0?' · Host':''}</b>
       <small>${player.id?escape(heroes[player.id].name)+' · ':''}${player.confirmed?'Ready':'Choosing'}</small>
     </li>`).join('')}</ul>
-    ${button('Copy Invite Link','online-invite')}
+    <div class="lobby-invite">
+      <span>Room code <code>${escape(room.id)}</code></span>
+      ${button('Copy Invite Link','online-invite')}
+    </div>
     ${room.seat===0?`<div role="group" aria-label="Lobby visibility" class="lobby-visibility">
       ${button('Invite Only','online-lobby-visibility',{value:'private',pressed:!room.listed})}
       ${button('Listed','online-lobby-visibility',{value:'listed',pressed:room.listed})}
