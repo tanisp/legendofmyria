@@ -550,6 +550,12 @@ test('Death Touch credits the defeated enemy’s remaining HP as Ability damage'
   assert.deepEqual(use.damageByType,{ability:5});
   assert.equal(use.kills,1);
   assert.equal(fight.actionTotals['Deal True Damage'],undefined);
+  const recap=summarizeRun(run,'offline','victory');
+  const options={button:String,escape:String,preview:art=>art.name};
+  for (const html of [runDetail(recap,options),statsView({...options,runs:[recap]})]) {
+    const card=html.split('<h3>Death Touch</h3>')[1].split('</article>')[0];
+    assert.match(card,/<dt>Enemies defeated<\/dt><dd>1<\/dd>/);
+  }
 });
 
 test('Lethal Venom credits only its bonus as Ability damage and includes excess DoT in overkill',()=>{
@@ -1288,6 +1294,7 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   assert.equal(find('relics','R012').refreshed,undefined);
   assert.equal(find('relics','R012').cardsDrawn,undefined);
   assert.equal(find('relics','R012').cardsDrawnOutsideRed,undefined);
+  find('relics','R012').kills=2;
   assert.equal(validOfflineRecap(recap),true);
 
   const options={button:label=>label,escape:String,preview:art=>art.name};
@@ -1301,6 +1308,7 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
     assert.doesNotMatch(gallery,/<dt>(Played|Energy generated|Energy per round|Energy per combat)<\/dt>/);
     assert.match(gallery,/<dt>Times activated<\/dt><dd>1<\/dd>/);
     assert.match(gallery,/<dt>Tokens created<\/dt><dd>1<\/dd>/);
+    assert.deepEqual(gallery.match(/<dt>Enemies defeated<\/dt><dd>\d+<\/dd>/g),['<dt>Enemies defeated</dt><dd>2</dd>']);
     assert.doesNotMatch(section,/<dt>Cards drawn<\/dt>/);
   }
   assert.doesNotMatch(energySection(1),/Reaver Heroic Energy/);
@@ -1310,6 +1318,7 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   assert.match(energy,/<h3>Heroics<\/h3>.*<h3>Relics<\/h3>.*<h3>Basics<\/h3>/s);
   const relics=energy.split('<h3>Relics</h3>')[1].split('</section>')[0];
   assert.match(relics,/<dt>Times activated<\/dt><dd>1<\/dd>/);
+  assert.deepEqual(relics.match(/<dt>Enemies defeated<\/dt><dd>\d+<\/dd>/g),['<dt>Enemies defeated</dt><dd>2</dd>']);
   assert.match(relics,/<dt>Win rate<\/dt><dd>0% \(0\/1\)<\/dd>/);
   assert.doesNotMatch(relics,/Runs owned|Runs used|Win rate owned|Win rate used/);
   assert.ok(fight.heroicUses.some(row=>row.readyAtCleanup>0));

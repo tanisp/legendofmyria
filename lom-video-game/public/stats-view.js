@@ -1,5 +1,5 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroColors, heroes, locations, negativeTokens, regions, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v608';
+import { formatGameVersion } from './patch-notes.js?v=v610';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { adventureActNumber, cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, playedCurseLosses, redActionNames } from './run-stats.js?v=v607';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v556';
@@ -1040,6 +1040,7 @@ function cardEffectValues(rows) {
     ? [[label,value],...breakdown] : breakdown;
   return [
     ...combined('Damage dealt',dealt,damageBreakdown),
+    ['Enemies defeated',total(rows,'kills')],
     ...combined('Damage mitigated',saved+healed,mitigationBreakdown),
     ['Unused healing',total(rows,'overhealing')],
     ['Extra plays',total(rows,'extraPlays')],
@@ -1123,8 +1124,7 @@ function runEnergyUsage(fights,options,seat=null,owners) {
     const values=cardAppearanceValues(appearances?.get(id)).concat(nonzeroCardStats([
       ...(appearances?[
         ['Drawn',cardDrawTotal(rows)],['Played',total(rows,'dealt')],
-        ['Unactivated at cleanup',total(rows,'readyAtCleanup')],['Energy generated',total(rows,'energyGenerated')],
-        ['Enemies defeated',total(rows,'kills')]
+        ['Unactivated at cleanup',total(rows,'readyAtCleanup')],['Energy generated',total(rows,'energyGenerated')]
       ]:[]),
       ['Times refreshed',total(rows,'refreshed')],
       ['Effects triggered',total(rows,'triggered')],
