@@ -8,10 +8,13 @@ import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActio
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
 
-function sharesLocationRank(enemy,location) {
-  const rank=location.slot/2;
+function occupiesRank(enemy,rank) {
   const lastSlot=enemy.slot+(enemies[enemy.kind]?.large?1:0);
   return Math.floor(enemy.slot/2)<=rank&&Math.floor(lastSlot/2)>=rank;
+}
+
+function sharesLocationRank(enemy,location) {
+  return occupiesRank(enemy,location.slot/2);
 }
 
 function targetPriority(target) {
@@ -244,7 +247,7 @@ export function createEffects(api) {
     if (scope==='all') return targetsInRange(state,2);
     if (scope==='range') return targetsInRange(state,cards[context.card]?.range ?? 2);
     if (scope==='highest-hp') return foes.filter(foe=>foe.hp!==null).sort((a,b)=>b.hp-a.hp).slice(0,1);
-    if (scope==='trap') return targetsInRange(state,2).filter(foe=>Math.floor(foe.slot/2)===context.trap);
+    if (scope==='trap') return targetsInRange(state,2).filter(foe=>occupiesRank(foe,context.trap));
     if (scope==='poisoned') return targetsInRange(state,2).filter(foe=>foe.tokens.poison);
     if (scope==='neighbors'||scope==='neighbor-choice') {
       if (!target) return [];
@@ -864,7 +867,7 @@ export function createEffects(api) {
       }
       // A save made during the old Snare Trap resolution can still have this queued.
       case 'trap-push': {
-        const foe=active(state.combat).find(foe=>Math.floor(foe.slot/2)===context.trap);
+        const foe=active(state.combat).find(foe=>occupiesRank(foe,context.trap));
         if(foe) more([['set','target',foe.id],['push',a]]);
         break;
       }

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v611', tags:['bugfix','rules'], notes:[
+    'Pathfinder’s Venom, Snare, and Spike traps hit a large enemy once when either half occupies the trapped rank.'
+  ]},
   {version:'Beta v610', tags:['stats'], notes:[
     'Ability and Energy cards show their recorded enemy defeats in run recaps and Stats.'
   ]},

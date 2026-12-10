@@ -342,6 +342,24 @@ test('Pathfinder traps affect all enemies in the chosen rank once at the start o
   }
 });
 
+test('Pathfinder traps hit a large enemy once for either or both slots in Medium',()=>{
+  for (const [id,expected] of [
+    ['PF04',{weak:1,poison:1}],['PF05',{vulnerable:1,mark:1}],['PF06',{bleed:2}]
+  ]) {
+    const run=encounterFixture('hobgoblin','MAL2',[{id:'pathfinder',mentor:'shifter'}]);
+    const enemy=run.combat.enemies.find(foe=>foe.kind==='BG07');
+    for (const slot of [0,1,2,3,4]) {
+      run.combat.enemies=[{...enemy,slot,tokens:{},intentions:[]}];
+      const armed=dispatch(play(run,id),{type:'choose-effect',option:1});
+      const next=resolveChoices(dispatch(armed,{type:'end'}));
+      const [foe]=next.combat.enemies;
+      for (const [token,count] of Object.entries(expected)) {
+        assert.equal(foe.tokens[token]??0,slot>=1&&slot<=3?count:0,`${id} at slot ${slot}: ${token}`);
+      }
+    }
+  }
+});
+
 test('Reaver’s Fervor offers direct loss or Skip even with just one card in hand',()=>{
   const state=encounterFixture('thetwins','BGL2');
   const actor=state.combat.heroes[0];
