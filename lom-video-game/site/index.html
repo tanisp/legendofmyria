@@ -8,7 +8,6 @@
   <meta name="description" content="Legend of Myria, a cooperative tactical deckbuilding adventure.">
   <meta name="theme-color" content="#241418">
   <title>Legend of Myria</title>
-  <link rel="stylesheet" href="./game/account-settings.css?v=1.42">
   <style>
     :root { color-scheme:dark; font-family:system-ui,sans-serif; background:#241418; color:#fff3eb; }
     * { box-sizing:border-box; }
@@ -19,22 +18,6 @@
       background:linear-gradient(180deg,#160c12a8 0%,#150b12a1 45%,#130b11ed 100%),
         url(./game/assets/hero/reaver) center 35% / cover no-repeat;
     }
-    .account-bar { position:absolute; inset:1rem 1.25rem auto; display:flex; justify-content:flex-end; align-items:center; gap:.8rem; flex-wrap:wrap; }
-    .account-bar span { font-size:.9rem; overflow-wrap:anywhere; }
-    .account-bar button, .account-dialog button {
-      background:#383843; border:1px solid #817987; color:inherit; padding:.55rem .85rem; border-radius:8px;
-      font:inherit; font-weight:650; cursor:pointer;
-    }
-    .account-dialog { width:min(25rem,calc(100% - 2rem)); padding:1.55rem; border:1px solid #817987; border-radius:14px; color:#fff3eb; background:#24232c; }
-    .account-dialog::backdrop { background:#100b14ad; }
-    .account-dialog h2 { margin:0; }
-    .account-dialog form, .account-dialog label { display:grid; gap:.5rem; }
-    .account-dialog form { gap:.9rem; }
-    .account-dialog input,.account-dialog select { width:100%; padding:.6rem; background:#171820; color:inherit; border:1px solid #817987; border-radius:6px; font:inherit; }
-    .account-actions,.online-actions { display:flex; gap:.55rem; flex-wrap:wrap; }
-    #account-close { margin:.55rem 0 .9rem; }
-    .account-dialog [role=alert], .account-bar [role=alert] { margin:0; color:#ffd1c5; }
-    #account-bar[hidden], .account-bar [hidden] { display:none; }
     h1 { margin:0; width:min(100%,670px); }
     h1 img { display:block; width:100%; max-height:27svh; object-fit:contain; filter:drop-shadow(0 5px 16px #080204b8); }
     nav { width:min(1080px,calc(100vw - 2 * clamp(1.25rem,5vw,4rem))); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(.8rem,2vw,1.35rem); }
@@ -53,7 +36,7 @@
     .tile-label { display:flex; align-items:center; justify-content:space-between; gap:.35rem; font-size:clamp(1.4rem,3.6vw,3rem); font-weight:680; line-height:1.05; }
     .tile-label span { font-size:.62em; }
     @media(max-width:650px) {
-      main { align-content:start; gap:1.5rem; padding-block:5rem 2rem; }
+      main { align-content:start; gap:1.5rem; padding-block:2rem; }
       h1 img { max-height:18svh; }
       nav { grid-template-columns:1fr; }
       .tile { min-height:0; flex-direction:row; align-items:center; gap:.7rem; border-radius:12px; }
@@ -63,18 +46,10 @@
   </style>
 </head>
 <body>
-  <div id="account-bar" class="account-bar" hidden>
-    <p id="account-bar-error" role="alert"></p>
-    <span id="account-name" aria-live="polite"></span>
-    <button type="button" id="account-open">Sign In</button>
-    <button type="button" id="account-create">Create Account</button>
-    <button type="button" id="account-settings" hidden>Account Settings</button>
-    <button type="button" id="account-logout" hidden>Sign Out</button>
-  </div>
   <main>
     <h1><img src="./game/art/logo.png" alt="Legend of Myria"></h1>
     <nav aria-label="Legend of Myria">
-      <a class="tile play" href="./game/">
+      <a class="tile play" href="https://lom.tanisperez.com/lom/game/">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l14-8z"/></svg>
         <strong class="tile-label">Play <span aria-hidden="true">↗</span></strong>
       </a>
@@ -88,81 +63,5 @@
       </a>
     </nav>
   </main>
-  <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title">
-    <h2 id="account-title"></h2>
-    <button type="button" id="account-close">Close</button>
-    <div id="account-content"></div>
-  </dialog>
-  <script type="module">
-    import { onlineRequest, signInForm } from './game/online-lobby.js?v=1.42';
-    import { accountSettingsMarkup, wireAccountSettings } from './game/account-settings.js?v=1.42';
-    const bar=document.querySelector('#account-bar'), dialog=document.querySelector('#account-dialog');
-    const signIn=document.querySelector('#account-open'), create=document.querySelector('#account-create');
-    const settings=document.querySelector('#account-settings'), signOut=document.querySelector('#account-logout');
-    const name=document.querySelector('#account-name'), title=document.querySelector('#account-title');
-    const content=document.querySelector('#account-content'), barError=document.querySelector('#account-bar-error');
-    let user=null;
-    let opener;
-
-    function show(account) {
-      user=account;
-      bar.hidden=false;
-      name.textContent=user?'Signed in as '+(user.displayName||user.name):'Signed out';
-      signIn.hidden=create.hidden=Boolean(user);
-      settings.hidden=signOut.hidden=!user;
-    }
-    function open(mode, control) {
-      opener=control;
-      title.textContent={login:'Sign In',register:'Create Account',settings:'Account Settings'}[mode];
-      content.innerHTML=mode==='settings'?accountSettingsMarkup(user):signInForm(true,mode);
-      dialog.showModal();
-      if (mode==='settings') {
-        wireAccountSettings(content.querySelector('.account-settings'),user,onlineRequest,result=>{
-          show(result.user);
-          dialog.close();
-        });
-        return;
-      }
-      const form=content.querySelector('form');
-      form.id='account-form';
-      form.addEventListener('submit',async event=>{
-        event.preventDefault();
-        const data=new FormData(form);
-        const button=form.querySelector('button[type=submit], button[name=mode]');
-        if (button.disabled) return;
-        button.disabled=true;
-        try {
-          const result=await onlineRequest('session',{username:data.get('username'),password:data.get('password'),mode});
-          show(result.user);
-          dialog.close();
-        } catch (problem) {
-          let error=form.querySelector('[role=alert]');
-          if (!error) {
-            error=document.createElement('p');
-            error.setAttribute('role','alert');
-            form.prepend(error);
-          }
-          error.textContent=problem.message;
-        } finally { button.disabled=false; }
-      });
-    }
-    signIn.onclick=()=>open('login',signIn);
-    create.onclick=()=>open('register',create);
-    settings.onclick=()=>open('settings',settings);
-    document.querySelector('#account-close').onclick=()=>dialog.close();
-    dialog.addEventListener('close',()=>{
-      content.replaceChildren();
-      (opener&&!opener.hidden?opener:user?settings:signIn).focus();
-    });
-    signOut.onclick=async ()=>{
-      signOut.disabled=true;
-      barError.textContent='';
-      try { await onlineRequest('logout',{}); show(null); signIn.focus(); }
-      catch (problem) { barError.textContent=problem.message; }
-      finally { signOut.disabled=false; }
-    };
-    try { show((await onlineRequest('session')).user); }
-    catch { bar.hidden=true; }
-  </script>
 </body>
 </html>

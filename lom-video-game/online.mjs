@@ -362,7 +362,7 @@ export function roomConnections(id,users,viewer,now=Date.now()) {
   return users.map(user=>now-(room.seen.get(user)??room.started)<connectionTimeout);
 }
 
-export function createOnlineService({directory,origin,developers='',developerPassword,creators='',storage,websiteLoginKey}) {
+export function createOnlineService({directory,origin,allowsOrigin,developers='',developerPassword,creators='',storage,websiteLoginKey}) {
   const location=directory&&resolve(directory,'rooms.json');
   let data=storage?.data??{users:{},sessions:{},rooms:{}};
   if (!storage) {
@@ -998,7 +998,7 @@ export function createOnlineService({directory,origin,developers='',developerPas
     try {
       if (request.method==='POST') {
         const expected=origin??`http://${request.headers.host}`;
-        check(request.headers.origin===expected,403,'This request must come from the game website.');
+        check(allowsOrigin?allowsOrigin(request.headers.origin):request.headers.origin===expected,403,'This request must come from the game website.');
         const login=session(request);
         if (path==='/history') {
           check(login,401,'Sign in to sync run history.');

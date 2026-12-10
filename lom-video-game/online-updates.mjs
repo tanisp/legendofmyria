@@ -1,6 +1,6 @@
 const channel='myria_room_revision';
 
-export function roomUpdates(pool, authorize,origin,readSnapshot) {
+export function roomUpdates(pool, authorize,allowsOrigin,readSnapshot) {
   const subscriptions=new Map();
   const connections=new Map();
   let listener, starting;
@@ -88,7 +88,7 @@ export function roomUpdates(pool, authorize,origin,readSnapshot) {
   }
 
   return async (request,response,room,direct)=>{
-    if (request.headers.origin&&request.headers.origin!==origin) return response.writeHead(403).end();
+    if (request.headers.origin&&!allowsOrigin(request.headers.origin)) return response.writeHead(403).end();
     const viewer=await authorize(request,room);
     if (!viewer) return response.writeHead(403).end();
     if ((connections.get(viewer.user)??0)>=4) return response.writeHead(429).end();

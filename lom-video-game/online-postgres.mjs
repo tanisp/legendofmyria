@@ -463,8 +463,8 @@ async function readContext(db,request,url,path,payload,write,journalWrites) {
   return {storage,save};
 }
 
-export function createPostgresOnline({pool,origin,developers,creators,studioExchange,clientAddress=request=>request.socket.remoteAddress,log=()=>{},journalWrites=process.env.MYRIA_ROOM_JOURNAL!=='0'}) {
-  const updates=roomUpdates(pool,(request,room)=>updatesViewer(pool,request,room),origin,readSnapshot);
+export function createPostgresOnline({pool,origin,allowsOrigin=value=>value===origin,developers,creators,studioExchange,clientAddress=request=>request.socket.remoteAddress,log=()=>{},journalWrites=process.env.MYRIA_ROOM_JOURNAL!=='0'}) {
+  const updates=roomUpdates(pool,(request,room)=>updatesViewer(pool,request,room),allowsOrigin,readSnapshot);
   async function readSnapshot(request,room) {
     const db=await pool.connect();
     try {
@@ -472,7 +472,7 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
       const url=new URL(path,origin??'http://localhost');
       const response=bufferedResponse();
       const context=await readContext(db,request,url,path,{},false,journalWrites);
-      await createOnlineService({storage:context.storage,origin,developers,creators})(request,response,url,path);
+      await createOnlineService({storage:context.storage,origin,allowsOrigin,developers,creators})(request,response,url,path);
       return response.status===200&&JSON.parse(response.body);
     } finally { db.release(); }
   }
@@ -490,7 +490,7 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
     let databaseMs=0,queryMs=0,queries=0,poolWaitMs=0;
     let readMs=0,applyMs=0,saveMs=0,commitMs=0,roomWrite;
     try {
-      if (write&&request.headers.origin!==origin) {
+      if (write&&!allowsOrigin(request.headers.origin)) {
         response.writeHead(403,{'Content-Type':'application/json','Cache-Control':'no-store'});
         return response.end(json({error:'This request must come from the game website.'}));
       }
@@ -527,7 +527,7 @@ export function createPostgresOnline({pool,origin,developers,creators,studioExch
         } else {
           if (write) request.onlinePayload=payload;
           const applyStart=performance.now();
-          await createOnlineService({storage:context.storage,origin,developers,creators})(request,responseBuffer,url,path);
+          await createOnlineService({storage:context.storage,origin,allowsOrigin,developers,creators})(request,responseBuffer,url,path);
           applyMs=performance.now()-applyStart;
           if (write) {
             const saveStart=performance.now();

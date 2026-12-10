@@ -101,11 +101,11 @@ export async function submitOnlineAction(path,data,request=onlineRequest) {
   }
 }
 
-const hostedGame='https://tanisperez.com/lom/game/';
+const hostedGame='https://lom.tanisperez.com/lom/game/';
 
 export function onlineConnection({connection,invite,hosting,button,escape}) {
   if (connection==='checking') return '<p class="sub" role="status">Connecting to Online Co-op…</p>';
-  const onHostedGame=location.origin===new URL(hostedGame).origin||
+  const onHostedGame=location.origin===new URL(hostedGame).origin||location.origin==='https://tanisperez.com'||
     Boolean(document.querySelector('meta[name="myria-online-api"]'));
   const hostedLobby=new URL(hostedGame);
   if (hosting) hostedLobby.searchParams.set('host','1');
@@ -114,7 +114,7 @@ export function onlineConnection({connection,invite,hosting,button,escape}) {
   return `<p class="sub" role="status">${onHostedGame?'Online Co-op could not connect.':'This game instance has no online connection.'}</p>
     <div class="online-actions">${onHostedGame
       ?button('Try Again','online-retry',{css:'primary'})
-      :`<a class="btn primary" href="${escape(hostedLobby.href)}">Open Online Co-op on tanisperez.com</a>`}</div>`;
+      :`<a class="btn primary" href="${escape(hostedLobby.href)}">Open Online Co-op</a>`}</div>`;
 }
 
 export function signInForm(autofocus=false,mode='both') {

@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v602', tags:['multiplayer'], notes:[
+    'Play now opens the game at lom.tanisperez.com. Multiplayer actions and updates use the same address as the game.',
+    'Sign in from the game or Studio. The Legend of Myria landing page links to each separately.'
+  ]},
   {version:'Beta v601', tags:['multiplayer'], notes:[
     'Live multiplayer pushes confirmed room state straight to teammates, without waiting for a second request.'
   ]},

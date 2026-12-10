@@ -13,6 +13,9 @@ const directory = fileURLToPath(new URL('public/', import.meta.url));
 const host = process.env.MYRIA_BIND ?? (process.env.PORT?'0.0.0.0':'127.0.0.1');
 const staging=process.env.MYRIA_DEPLOY_ENV==='staging';
 const origin=process.env.MYRIA_ORIGIN??(staging?process.env.RENDER_EXTERNAL_URL:undefined);
+const gameHost='lom.tanisperez.com';
+const gameOrigin='https://'+gameHost;
+const allowsOrigin=value=>Boolean(value)&&(value===origin||origin==='https://tanisperez.com'&&value===gameOrigin);
 const publicArt=staging&&process.env.MYRIA_STAGING_PUBLIC_ART==='1';
 const websiteLoginKey=process.env.MYRIA_WEBSITE_LOGIN_FILE?await readFile(process.env.MYRIA_WEBSITE_LOGIN_FILE,'utf8')
   .then(value=>/^[a-f0-9]{64}$/.test(value.trim())?value.trim():null,error=>{
@@ -50,7 +53,7 @@ const clientAddress=request=>{
 };
 // Enable journal writes after every hosted instance can read them.
 const journalWrites=staging?process.env.MYRIA_ROOM_JOURNAL==='1':process.env.MYRIA_ROOM_JOURNAL!=='0';
-const online=pool?(await import('./online-postgres.mjs')).createPostgresOnline({...options,pool,log,clientAddress,journalWrites}):
+const online=pool?(await import('./online-postgres.mjs')).createPostgresOnline({...options,pool,log,clientAddress,journalWrites,allowsOrigin}):
   options.directory?createOnlineService(options):null;
 const port = Number(process.argv[2] ?? process.env.PORT ?? 8787);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.otf':'font/otf' };
@@ -65,6 +68,9 @@ const server = createServer(async (request, response) => {
       }
     }
     const url = new URL(request.url, 'http://localhost');
+    if (request.headers.host===gameHost&&url.pathname==='/') {
+      return response.writeHead(302,{Location:'/lom/game/'+url.search}).end();
+    }
     if (url.pathname==='/internal/myria-backup'&&backup) return backup(request,response,url);
     if (url.pathname==='/lom' || url.pathname==='/lom/game') {
       response.writeHead(308,{Location:url.pathname+'/'+url.search}).end();
@@ -94,13 +100,14 @@ const server = createServer(async (request, response) => {
         return response.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':'1'})
           .end(JSON.stringify({error:'LOM Server is finishing an update. Reconnecting…'}));
       }
-      if (origin&&request.headers.origin===origin) {
-        response.setHeader('Access-Control-Allow-Origin',origin);
+      const requestOrigin=request.headers.origin;
+      if (allowsOrigin(requestOrigin)) {
+        response.setHeader('Access-Control-Allow-Origin',requestOrigin);
         response.setHeader('Access-Control-Allow-Credentials','true');
         response.setHeader('Vary','Origin');
       }
       if (request.method==='OPTIONS') {
-        if (!origin||request.headers.origin!==origin) return response.writeHead(403).end();
+        if (!allowsOrigin(requestOrigin)) return response.writeHead(403).end();
         response.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
         response.setHeader('Access-Control-Allow-Headers','Content-Type');
         return response.writeHead(204).end();
