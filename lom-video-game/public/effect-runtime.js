@@ -3,7 +3,7 @@ import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, with
 import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
   recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource, recordCardPresence,
-  combatStatsPaused, withoutCombatStats } from './run-stats.js?v=v556';
+  combatStatsPaused, withoutCombatStats } from './run-stats.js?v=v607';
 
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
@@ -965,8 +965,6 @@ export function createEffects(api) {
         if(index>=0) {
           const [entry] = actor.played.splice(index,1);
           actor.loss.push(entry);
-          recordCardEffect(state,source,'cardsLost',1);
-          measure('Lose Ability',1);
           if (!context.stagedPlay) combatMotion(state,'move','played:'+context.hero,'loss:'+context.hero,[abilityArt(entry.id)]);
           visual(state, `${heroes[hero.id].name} lost a card`, [abilityArt(entry.id)]);
         }

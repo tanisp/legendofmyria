@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v607', tags:['stats','bugfix'], notes:[
+    'Run recaps count cards discarded from hand at cleanup as Unplayed.',
+    'Playing a Curse or a Loss card does not add a loss action for the played card itself. Curse cards have no Control stats.',
+    'Card Types uses Offense, Defense, and Control labels for totals and rates.'
+  ]},
   {version:'Beta v606', tags:['visual','ux'], notes:[
     'Bosses descend into the spotlight, pause, and slam straight onto the battlefield in one motion.',
     'Left and Right arrow keys browse spotlight items whenever navigation is available.'

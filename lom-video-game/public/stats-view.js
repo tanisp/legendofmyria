@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, regions, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v556';
+import { formatGameVersion } from './patch-notes.js?v=v607';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
-import { adventureActNumber, cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, redActionNames } from './run-stats.js?v=v556';
+import { adventureActNumber, cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, playedCurseLosses, redActionNames } from './run-stats.js?v=v607';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v556';
 import { isRunDevice, keepRunHistory, onlineAccountSeat, runDevices, secondHeroicEnergyHero } from './run-history.js?v=v556';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
@@ -225,6 +225,10 @@ function combatActionTotals(fight,seat,name) {
       value:entry?.outsideRedValue??(fight.nonRedActionTracking?0:null)};
   }
   if (!entry) return scope?.actionTotals?{count:0,value:0}:{};
+  if (name==='Lose Ability') {
+    const selfLosses=playedCurseLosses(fight.cards,seat);
+    if (selfLosses) return {...entry,count:Math.max(0,entry.count-selfLosses),value:Math.max(0,entry.value-selfLosses)};
+  }
   if (name!=='Lose Energy'||fight.actionPhaseTracking) return entry;
   // Earlier RED losses were Energy cards, lost one at a time.
   const red=seat===null?fight.cardsLostInRed:scope.control?.cardsLostInRed??(fight.cardsLostInRed==null?null:0);
@@ -760,6 +764,7 @@ function recapCardTypes(run,fights,options,seat=null) {
     }
     row.damage+=use.damage??0;
     row.mitigated+=(use.hpSaved??0)+(use.healed??0);
+    if (type==='Curse') return;
     const drawn=use.cardsDrawnOutsideRed??(!fight.nonRedActionTracking&&type!=='Energy'?use.cardsDrawn??0:0);
     const refreshed=use.energyRefreshedOutsideRed??(!fight.nonRedActionTracking&&type!=='Energy'?use.energyRefreshed??0:0);
     row.control+=drawn+refreshed+(use.enemiesPushed??0)+(use.tokensCreated?.move??0)+
@@ -779,11 +784,11 @@ function recapCardTypes(run,fights,options,seat=null) {
       ['Added',row.added],['Drawn',row.drawn],['Played',row.played],['Energy spent',row.energy],['Times activated',row.activated],
       ['Tokens generated',row.tokens],['Offensive tokens generated',row.offensive],['Defensive tokens generated',row.defensive]
     ]);
-    const aspects=[['Damage dealt',row.damage],['Damage mitigated',row.mitigated],['Control',row.control]];
+    const aspects=[['Offense',row.damage],['Defense',row.mitigated],['Control',row.control]];
     const metricGroups=[
-      aspects.map(([label,value])=>[label==='Control'?'Control total':label,value]),
-      aspects.map(([label,value])=>[label+' per round',perRound(value,rounds),2]),
-      aspects.map(([label,value])=>[label+' per Energy',perEnergy(value,row.energy),2])
+      aspects,
+      aspects.map(([label,value])=>[label+' (per round)',perRound(value,rounds),2]),
+      aspects.map(([label,value])=>[label+' (per energy)',perEnergy(value,row.energy),2])
     ].map(nonzeroCardStats).filter(group=>group.length);
     if (!values.length&&!metricGroups.length) return [];
     const source=abilityTypeHelp[type]?.[2];
@@ -1040,7 +1045,7 @@ function cardEffectValues(rows) {
     ['Extra plays',total(rows,'extraPlays')],
     ['Cards drawn',total(rows,'cardsDrawn')],['Push ranks',total(rows,'pushRanks')],
     ['Tokens created',cardTokenTotal(rows,'tokensCreated','tokensGenerated')],
-    ...abilityUsageFields.map(([key,label])=>[label,total(rows,key)]),
+    ...abilityUsageFields.map(([key,label])=>[label,total(rows,key)-(key==='cardsLost'?playedCurseLosses(rows):0)]),
     ['Token interactions',total(rows,'breakpointsMet')+cardTokenTotal(rows,'tokensSpentByType','tokensSpent')+
       cardTokenTotal(rows,'tokensConsumedByType','tokensConsumed')]
   ];

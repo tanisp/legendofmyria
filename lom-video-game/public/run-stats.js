@@ -193,6 +193,13 @@ export function recordUnusedEnergy(state,seat,amount) {
   member.energyCleanupRounds=(member.energyCleanupRounds??0)+1;
 }
 
+// Older runs recorded a Curse moving itself to loss as a Lose Ability action.
+export function playedCurseLosses(rows,seat=null) {
+  return (rows??[]).reduce((sum,row)=>sum+(
+    (seat===null||row.seat===seat)&&(row.id==='curse'||row.id==='corruption')?row.cardsLost??0:0
+  ),0);
+}
+
 export function heroRunAspects(run,seat,availableEnergy=null) {
   const totals={offense:0,defense:0,control:0,energy:0};
   for (const fight of data(run)?.fights??[]) {
@@ -206,7 +213,7 @@ export function heroRunAspects(run,seat,availableEnergy=null) {
       (member.healingGiven??actionTotals?.Heal?.value??0);
     totals.control+=(control?.cardsDrawnOutsideRed??(fight.nonRedActionTracking?0:sumCards(fight.cards,'drawnOutsideRed')))+
       (control?.enemiesPushed??0)+(control?.energyOutsideRed??0)+(member.heroTokenGains?.move??member.tokenGains?.move??0)+
-      Math.max(0,losses-(fight.actionPhaseTracking?0:control?.cardsLostInRed??0));
+      Math.max(0,losses-playedCurseLosses(fight.cards,seat)-(fight.actionPhaseTracking?0:control?.cardsLostInRed??0));
     totals.energy+=sumCards(fight.cards,'energy')+(member.unusedEnergy??0);
   }
   if (availableEnergy!==null) {

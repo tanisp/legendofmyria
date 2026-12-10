@@ -1057,6 +1057,14 @@ test('card usage includes RED draws while action counts exclude RED and Cleanup'
   assert.deepEqual(used(0,'defend').tokensCreated,{tough:1});
   assert.equal(current().energyOutsideRed,0);
   assert.ok(current().cards.every(row=>row.drawnOutsideRed===undefined));
+  const curseKey=run.nextKey++;
+  run.combat.heroes[0].hand.push({id:'curse',key:curseKey});
+  action('play',{hero:0,key:curseKey,target:null});
+  assert.ok(run.combat.heroes[0].loss.some(card=>card.key===curseKey));
+  assert.equal(used(0,'curse').played,1);
+  assert.equal(used(0,'curse').cardsLost,undefined);
+  assert.equal(used(0,'curse').removedUnplayed,undefined);
+  assert.equal(current().actionTotals['Lose Ability'],undefined);
   const cleanupCard={id:'strike',key:run.nextKey++,forceLoss:true};
   run.combat.heroes[0].played.push(cleanupCard);
   run.combat.enemies.forEach(foe=>{foe.intentions=[];});
@@ -1066,7 +1074,7 @@ test('card usage includes RED draws while action counts exclude RED and Cleanup'
     action('choose-effect',{option:Math.max(skip,0)});
   }
   for (const [seat,hand] of before.entries()) for (const id of new Set(hand)) {
-    assert.equal(used(seat,id).leftInHand,undefined);
+    assert.equal(used(seat,id).removedUnplayed,hand.filter(card=>card===id).length);
   }
   assert.ok(run.combat.heroes[0].loss.some(card=>card.key===cleanupCard.key));
   assert.equal(current().actionTotals['Cleanup Discard'],undefined);
@@ -1081,7 +1089,7 @@ test('card usage includes RED draws while action counts exclude RED and Cleanup'
     const cardsIndex=titles.indexOf('Ability Cards');
     assert.deepEqual(titles.slice(cardsIndex,cardsIndex+8),['Ability Cards','Card Types','Energy','Tokens','Actions','Virtues','Enemies','Locations']);
     assert.ok(!titles.includes('Exhausts'));
-    assert.doesNotMatch(markup,/<dt>Unplayed<\/dt>/);
+    assert.match(markup,/<dt>Unplayed<\/dt>/);
     const usage=markup.split('id="recap-cards"')[1].split('id="recap-card-types"')[0];
     const draws=current().cards.filter(row=>seat===null||row.seat===seat)
       .reduce((count,row)=>count+(row.drawn??0),0);
@@ -1111,8 +1119,10 @@ test('Card Types shows drawn, combat effects and efficiency based on Energy spen
       cardsDrawn:10,cardsDrawnOutsideRed:2,energyRefreshed:9,energyRefreshedOutsideRed:1,
       enemiesPushed:1,energyPlayedOutsideRed:2,cardsLost:1,tokensCreated:{keen:2,mark:1,tough:1,ward:2,move:2,power:3}},
     {id:'strike',seat:1,drawn:2,played:1,energy:2,damage:3},
-    {id:'defend',seat:0,drawn:1,played:1,damage:1,tokensCreated:{block:1}}
+    {id:'defend',seat:0,drawn:1,played:1,damage:1,tokensCreated:{block:1}},
+    {id:'curse',seat:0,drawn:1,played:1,cardsLost:1}
   ];
+  fight.actionTotals['Lose Ability']={count:2,value:2};
   const recap=summarizeRun(run,'offline','victory');
   const options={button:String,escape:String,preview:art=>art.name};
   assert.equal(validOfflineRecap(recap),true);
@@ -1121,13 +1131,17 @@ test('Card Types shows drawn, combat effects and efficiency based on Energy spen
   const personal=aggressive(0);
   for (const [label,value] of [
     ['Drawn','3'],['Offensive tokens generated','3'],['Defensive tokens generated','3'],['Tokens generated','11'],
-    ['Damage dealt per Energy','2.25'],['Damage mitigated per Energy','1.25'],['Control total','9'],['Control per Energy','2.25'],
-    ['Damage dealt per round','4.5'],['Damage mitigated per round','2.5'],['Control per round','4.5']
+    ['Offense (per energy)','2.25'],['Defense (per energy)','1.25'],['Control','9'],['Control (per energy)','2.25'],
+    ['Offense (per round)','4.5'],['Defense (per round)','2.5'],['Control (per round)','4.5']
   ]) assert.ok(personal.includes(`<dt>${label}</dt><dd>${value}</dd>`),label);
   assert.match(aggressive(null),/<dt>Drawn<\/dt><dd>5<\/dd>/);
-  assert.match(aggressive(null),/<dt>Damage dealt per Energy<\/dt><dd>2<\/dd>/);
+  assert.match(aggressive(null),/<dt>Offense \(per energy\)<\/dt><dd>2<\/dd>/);
   const tactical=section(0).split('<h4>Tactical</h4>')[1].split('</article>')[0];
-  assert.doesNotMatch(tactical,/per Energy|<dd>0<\/dd>/);
+  assert.doesNotMatch(tactical,/per energy|<dd>0<\/dd>/);
+  const curse=section(null).split('<h4>Curse</h4>')[1].split('</article>')[0];
+  assert.match(curse,/<dt>Played<\/dt><dd>1<\/dd>/);
+  assert.doesNotMatch(curse,/Control/);
+  assert.match(runDetail(recap,options),/<dt><i [^>]*><\/i>Cards Lost<\/dt><dd>1<\/dd>/);
 });
 
 test('Ability Cards distinguish effects that draw and discard cards from RED and automatic plays',()=>{
