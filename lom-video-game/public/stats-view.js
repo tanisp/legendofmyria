@@ -1,5 +1,5 @@
-import { cards, enemies, encounters, encounterLabel, faceURL, heroes, locations, negativeTokens, regions, relics, virtueFace } from './content.js?v=v449';
-import { formatGameVersion } from './patch-notes.js?v=v607';
+import { cards, enemies, encounters, encounterLabel, faceURL, heroColors, heroes, locations, negativeTokens, regions, relics, virtueFace } from './content.js?v=v449';
+import { formatGameVersion } from './patch-notes.js?v=v608';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
 import { adventureActNumber, cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, playedCurseLosses, redActionNames } from './run-stats.js?v=v607';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v556';
@@ -614,7 +614,7 @@ function statsGallery(items,{escape,preview},size) {
       ${symbol?`<span class="stats-asset stats-asset-symbol stats-action-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`:''}
       ${owners.length?`<div class="stats-card-label"><${heading}>${escape(name)}</${heading}>
         <ul class="stats-card-owners" aria-label="Heroes who had this card">
-          ${owners.map(owner=>`<li>${escape(owner)}</li>`).join('')}
+          ${owners.map(({id,name})=>`<li${heroColors[id]?` style="--owner-color:${heroColors[id]}"`:''}>${escape(name)}</li>`).join('')}
         </ul></div>`:`<${heading}>${escape(name)}</${heading}>`}
       ${metricGroups?`<div class="stats-card-type-values">${values.length?statsValueRows(values):''}
         ${metricGroups.map(group=>statsValueRows(group,'stats-card-type-metrics')).join('')}</div>`:statsValueRows(values)}
@@ -937,8 +937,8 @@ function recapCardOwners(run,seat) {
     }
   }
   for (const change of run.detail.deckChanges??[]) recordAbility(change.id,change.seat);
-  const names=owners=>id=>run.party.flatMap(({name},index)=>owners.get(id)?.has(index)?[name]:[]);
-  return {abilities:names(abilities),energy:names(energy)};
+  const cardOwners=owners=>cardId=>run.party.flatMap(({id,name},index)=>owners.get(cardId)?.has(index)?[{id,name}]:[]);
+  return {abilities:cardOwners(abilities),energy:cardOwners(energy)};
 }
 
 const cardUsageSorts=[

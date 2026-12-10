@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v608', tags:['stats','visual'], notes:[
+    'Ability and Energy card owner tags use each hero’s color in run recaps.'
+  ]},
   {version:'Beta v607', tags:['stats','bugfix'], notes:[
     'Run recaps count cards discarded from hand at cleanup as Unplayed.',
     'Playing a Curse or a Loss card does not add a loss action for the played card itself. Curse cards have no Control stats.',

@@ -2367,6 +2367,10 @@ html.no-motion .shared-cursor { transition:none; }
   padding:.1rem .4rem; border:1px solid var(--line); border-radius:6px;
   background:var(--panel); color:var(--muted); font-size:.75rem; overflow-wrap:anywhere;
 }
+.stats-card-owners li[style] {
+  color:color-mix(in srgb,var(--owner-color) 67%,white);
+  border-color:var(--owner-color);
+}
 .stats-gallery-card-usage .stats-gallery-item:has(.stats-gallery-art) .stats-gallery-values { grid-area:values; }
 .stats-gallery-card-usage h3 { margin:0; }
 .stats-screen :is(.stats-gallery-card-usage,.recap-highlight-group) .stats-asset-card.art-button { width:100%; height:auto; aspect-ratio:5 / 7; }
