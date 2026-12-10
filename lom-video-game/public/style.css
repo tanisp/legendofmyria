@@ -2969,11 +2969,7 @@ img.motion-trigger-source { visibility:hidden; }
 .motion-boss-entrance .combat-spotlight-dim {
   background:radial-gradient(ellipse at center,#251a218f 0%,#080609e8 76%);
 }
-.motion-boss-portrait {
-  position:absolute; inset:0; margin:auto; display:block; object-fit:contain;
-  width:min(82vw,860px); height:min(62dvh,550px);
-  filter:drop-shadow(0 2px 18px #11090a) drop-shadow(0 0 24px #d5824d61);
-}
+.motion-boss-piece { filter:drop-shadow(0 2px 18px #11090a); }
 :where([data-game-spotlight]:popover-open) {
   inset:0; width:auto; height:auto; max-width:none; max-height:none;
   margin:0; padding:0; border:0; background:transparent; color:inherit; pointer-events:none;

@@ -2927,8 +2927,7 @@ export function syncBossEntrance(root) {
   }
   const elapsed=previous?.currentTime??0;
   previous?.cancel();
-  // The tray art includes the card face. Keep the entire piece on the same
-  // timeline if a combat render replaces it during the entrance.
+  // Replacements stay hidden while the flying copy is above the board.
   const animation=animateBoard(boss,entrance.frames,entrance.timing,()=>{
     if (bossEntrance?.animation===animation) bossEntrance=null;
   });
@@ -2940,17 +2939,15 @@ export function planCombatIntro(root,delay=0,intensity=1) {
   const boardCell=root.querySelector('main.battlefield .combat-board-cell');
   const board=boardCell?.querySelector('.tabletop-mat');
   const boss=board?.querySelector('[data-boss-entrance]');
-  const bossArt=boss?.querySelector('.enemy-card-art');
   const otherEnemies=[...board?.querySelectorAll('.enemy-piece:not([data-boss-entrance])')??[]];
   const enemyDelay=index=>delay+160+Math.min(index,5)*35;
   const enemyDuration=225;
   const bossStart=otherEnemies.length?enemyDelay(otherEnemies.length-1)+enemyDuration:enemyDelay(0);
-  const spotlightDuration=bossArt?780:0;
-  const dropAt=bossStart+spotlightDuration;
-  const dropDuration=360;
-  const landingAt=dropAt+dropDuration;
+  const arrival=315,release=830,duration=1140;
+  const landingAt=bossStart+duration;
   const readyAt=boss?landingAt+shakeDuration(landingShakeDuration,intensity>1):0;
   return {readyAt,play(){
+    const box=boss?.getBoundingClientRect();
     if (boardCell) animateBoard(boardCell,[
       {opacity:0,translate:'0 -20px'},{opacity:1,translate:'0 0'}
     ],{duration:290,delay,fill:'backwards',easing:'ease-out'});
@@ -2962,29 +2959,39 @@ export function planCombatIntro(root,delay=0,intensity=1) {
       {opacity:0,translate:'0 -15px',scale:'.96'},{opacity:1,translate:'0 0',scale:'1'}
     ],{duration:enemyDuration,delay:enemyDelay(index),fill:'backwards',easing:'ease-out'}));
     if (!boss) return;
-    if (bossArt) {
+    if (box.width&&box.height) {
       ensureCombatLayer();
-      const arrival=165,release=610;
-      const scene=spotlightScene(bossStart,arrival,release,spotlightDuration);
+      const scene=spotlightScene(bossStart,arrival,release,duration);
       scene.classList.add('motion-boss-entrance');
-      const portrait=bossArt.cloneNode(false);
-      portrait.className='motion-boss-portrait';
-      scene.append(portrait);
-      animateMotion(portrait,[
-        {opacity:0,scale:'.94'},
-        {opacity:1,scale:'1',offset:arrival/spotlightDuration,easing:'ease-out'},
-        {opacity:1,scale:'1.035',offset:release/spotlightDuration,easing:'ease-in'},
-        {opacity:0,scale:'.96',translate:'0 -36px'}
-      ],{duration:spotlightDuration,delay:bossStart,fill:'both'});
+      const flight=document.createElement('div');
+      flight.className='battlefield combat-board-cell motion-flip-overlay';
+      flight.style.containerType='inline-size';
+      flight.style.width=(board.clientWidth||innerWidth)+'px';
+      flight.inert=true;
+      const piece=boss.cloneNode(true);
+      piece.removeAttribute('data-boss-entrance');
+      piece.removeAttribute('data-event-anchor');
+      piece.classList.add('motion-boss-piece');
+      piece.querySelector('.enemy-tray-art')?.addEventListener('error',()=>piece.classList.remove('enemy-uses-tray'));
+      const {left,top,width,height}=box;
+      Object.assign(piece.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+      flight.append(piece);
+      scene.append(flight);
+      const scale=Math.min(innerWidth*.82/width,innerHeight*.62/height,4.5);
+      const x=(innerWidth-width)/2-left, y=(innerHeight-height)/2-top;
+      const centered=`translate(${x}px,${y}px) scale(${scale})`;
+      const above=`translate(${x}px,${-top-height*(1+scale)/2-16}px) scale(${scale})`;
+      animateMotion(piece,[
+        {transform:above,easing:'cubic-bezier(.2,.65,.24,1)'},
+        {transform:centered,offset:arrival/duration},
+        {transform:centered,offset:release/duration,easing:'cubic-bezier(.58,0,.86,.54)'},
+        {transform:'none'}
+      ],{duration,delay:bossStart,fill:'both'});
     }
     bossEntrance={
       anchor:boss.dataset.eventAnchor,
-      frames:[
-        {opacity:0,translate:'0 -140px',scale:'1.12',zIndex:4},
-        {opacity:1,offset:.25},
-        {opacity:1,translate:'0 0',scale:'1',zIndex:4}
-      ],
-      timing:{duration:dropDuration,delay:dropAt,fill:'backwards',easing:'cubic-bezier(.4,0,.86,.55)'}
+      frames:[{opacity:0},{opacity:0}],
+      timing:{duration:landingAt}
     };
     syncBossEntrance(root);
     shakeLanding(board,boss.dataset.eventAnchor,landingAt,intensity>1);
