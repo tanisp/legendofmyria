@@ -38,7 +38,7 @@ export function createEnemyRules(api) {
     enemy.hp = Math.min(enemy.max,previous+amount);
     if (enemy.hp>previous) {
       recordEnemy(state,healer.kind,'damageMitigated',enemy.hp-previous);
-      combatMotion(state,'hp','target:'+enemy.id,null,[{previous,hp:enemy.hp,label:`+${enemy.hp-previous} HP`,hit:false}]);
+      combatMotion(state,'hp','target:'+enemy.id,null,[{previous,hp:enemy.hp,label:`+${amount} HP`,hit:false}]);
       visual(state, `${enemies[enemy.kind].name} recovered ${enemy.hp-previous} HP · ${hpChange(previous,enemy.hp)}`, [enemyArt(enemy.kind)]);
     }
   };

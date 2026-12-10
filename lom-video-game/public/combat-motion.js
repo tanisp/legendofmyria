@@ -2237,7 +2237,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const badges=change.damageParts??[{
         type:healing?'healed':change.blocked?'blocked':!change.hit&&damage>0?'true':null,
         amount:healing||damage,
-        label:healing?`+${healing} HP`:change.blocked?'Blocked!':rank?(damage?'−'+damage:'0'):change.label
+        label:healing?(change.label??`+${healing} HP`):change.blocked?'Blocked!':rank?(damage?'−'+damage:'0'):change.label
       }];
       let verticalOffset=0;
       for (const badge of badges) {
@@ -2836,13 +2836,13 @@ export function playCampfireRest(root,image,healing,delay=0,{
   async function showHealing(changes) {
     status.textContent='The heroes rest and restore their HP.';
     flame.classList.add('used');
-    const effects=changes.flatMap(({before,after},index)=>{
+    const effects=changes.flatMap(({before,after,amount=after-before},index)=>{
       const tab=heroes[index];
       if (!tab||after<=before) return [];
       tab.health.textContent=`${after} / 10 HP`;
       const badge=document.createElement('b');
       badge.className='campfire-heal-pop';
-      badge.textContent=`+${after-before} HP`;
+      badge.textContent=`+${amount} HP`;
       tab.frame.append(badge);
       return [animateMotion(badge,reduced?[{opacity:1},{opacity:1}]:
         [{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0',offset:.18},

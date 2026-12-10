@@ -624,14 +624,14 @@ test('Ward spends one charge per Mark, other negative token, or incoming Curse',
   assert.equal(curseCardsRemaining(run),29);
 });
 
-test('healing motion uses actual HP restored and skips a full-health target',()=>{
+test('a healing badge uses the full healing amount and skips a full-health target',()=>{
   for (const hp of [9,10]) {
     const state=encounterFixture('thetwins','BGL2');
     state.party[0].hp=hp;
     const serial=state.combat.motionSerial;
-    const next=play(state,'mend');
+    const next=play(state,'AD08');
     const increases=next.combat.motionEvents.filter(event=>event.id>serial&&event.mode==='hp'&&event.from==='hero:0');
-    assert.deepEqual(increases.map(event=>event.art[0]),hp===10?[]:[{previous:9,hp:10,label:'+1 HP',hit:false}]);
+    assert.deepEqual(increases.map(event=>event.art[0]),hp===10?[]:[{previous:9,hp:10,label:'+3 HP',hit:false}]);
   }
 });
 

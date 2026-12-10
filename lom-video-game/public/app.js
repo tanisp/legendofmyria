@@ -1,12 +1,12 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v604';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v605';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v603';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v604';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v605';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -26,9 +26,9 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v566';
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
-import { nearbyHeroes } from './effect-runtime.js?v=v556';
+import { nearbyHeroes } from './effect-runtime.js?v=v605';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v556';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v605';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -2180,6 +2180,10 @@ function scheduleCombatPresentation() {
   }
 }
 
+const campfireHealingChange=(hero,before)=>({
+  before,after:hero.hp,amount:hero.modifiers.includes('heroic')?5:hero.hp-before
+});
+
 function presentEvents(previous, reset=false) {
   if (reset) clearPopup();
   if (state.phase!=='map') pendingMapReveal=null;
@@ -2195,7 +2199,7 @@ function presentEvents(previous, reset=false) {
   const serial=sameBoard?priorSerial:0;
   const unseen=motion?.filter(event=>event.id>serial)??[];
   if (!activeCampfireUse?.interactive&&previous&&!previous.campfire&&state.campfire&&['map','rewards','formation'].includes(state.phase)) {
-    pendingCampfireUse=state.party.map((hero,index)=>({before:previous.party[index].hp,after:hero.hp}));
+    pendingCampfireUse=state.party.map((hero,index)=>campfireHealingChange(hero,previous.party[index].hp));
   }
   if (!settings.reduceAnimations && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const before=previous?.combat, after=state.combat;
@@ -2227,7 +2231,7 @@ function presentEvents(previous, reset=false) {
     }
     pendingBattleIntro=Boolean(after&&(!before||previous.node?.id!==state.node?.id||after.motionSerial<before.motionSerial));
     if (pendingBattleIntro && after.campfireHealing) {
-      pendingCampfireRest=after.campfireHealing.map((amount,index)=>({before:state.party[index].hp-amount,after:state.party[index].hp}));
+      pendingCampfireRest=after.campfireHealing.map((amount,index)=>campfireHealingChange(state.party[index],state.party[index].hp-amount));
     }
     if (before&&after&&!pendingBattleIntro) {
       const shifted=new Set(unseen.flatMap(event=>
@@ -7315,12 +7319,13 @@ function spotlightCards(control) {
   const zone=control.closest(spotlightZones);
   if (!zone||!control.matches(spotlightFaces)) return [control];
   const deck=zone.matches('.run-deck-cards');
-  const area=zone.closest('.combat-cards,#party-preview,#campfire-deck-preview')||
+  const area=zone.closest('.combat-cards,#party-preview,#campfire-deck-preview,#glossary-results')||
     (deck&&zone.closest('.starter-deck,.run-deck,.reward-decks'))||zone;
   const selector=control.matches('.hero-mat')?'.hero-mat[data-act="active"]':
     control.matches('.board-reward')?'.board-reward':spotlightFaces;
+  const skipIntentions=zone.matches('.tabletop-mat')&&!control.matches('.intention-card');
   return [...area.querySelectorAll(selector)].filter(card=>area.contains(card.closest(deck?'.run-deck-cards':spotlightZones))&&
-    !card.disabled&&!card.closest('[hidden],[inert]')&&card.querySelector('img')&&card.getClientRects().length);
+    !(skipIntentions&&card.matches('.intention-card'))&&!card.disabled&&!card.closest('[hidden],[inert]')&&card.querySelector('img')&&card.getClientRects().length);
 }
 
 function adjacentSpotlightPile(control,direction) {
@@ -8513,7 +8518,7 @@ root.addEventListener('click', event => {
           const party=state.party;
           await apply({type:'campfire'});
           if (!state?.campfire) throw Error(error||'The party could not rest. Try again.');
-          return party.map(({hp},index)=>({before:hp,after:state.party[index].hp}));
+          return party.map(({hp},index)=>campfireHealingChange(state.party[index],hp));
         }
       });
     }

@@ -604,7 +604,7 @@ export function createEffects(api) {
           const recovered=recipient.hp-previous;
           creditScaledAmount(origins,'healed',recovered);
           if (recovered>0) combatMotion(state,'hp','hero:'+who,null,
-            [{previous,hp:recipient.hp,label:`+${recovered} HP`,hit:false}]);
+            [{previous,hp:recipient.hp,label:`+${amount} HP`,hit:false}]);
           if (recovered>0||zeal) {
             const art=[actorArt(state,recipient)];
             const name=heroes[recipient.id].name;

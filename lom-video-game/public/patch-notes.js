@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v605', tags:['visual','ux'], notes:[
+    'Healing badges show the full heal when HP reaches its cap.',
+    'Battlefield spotlight arrows skip Intentions. Glossary spotlight arrows browse all results on the current page.'
+  ]},
   {version:'Beta v604', tags:['visual'], notes:[
     'Bosses get a spotlight before they slam onto the battlefield.'
   ]},

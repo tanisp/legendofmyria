@@ -4,8 +4,8 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v556';
-import { createEnemyRules } from './enemy-rules.js?v=v556';
+import { createEffects } from './effect-runtime.js?v=v605';
+import { createEnemyRules } from './enemy-rules.js?v=v605';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordAvoidedAttackEffect, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v556';
@@ -1553,7 +1553,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
             tokenCredits:[{id:'mana',seat:index}]});
           const recovered=target.hp-previous;
           if (recovered>0) {
-            combatMotion(state,'hp',targetAnchor,null,[{previous,hp:target.hp,label:`+${recovered} HP`,hit:false}]);
+            combatMotion(state,'hp',targetAnchor,null,[{previous,hp:target.hp,label:`+${actor.mana} HP`,hit:false}]);
             visual(state,`${name} recovered ${recovered} HP from ${cards.CW07.name} · ${hpChange(previous,target.hp)}`,
               [actorArt(state,target),abilityArt('CW07')],'action',targetAnchor);
           }
