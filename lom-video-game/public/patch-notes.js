@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v604', tags:['visual'], notes:[
+    'Bosses get a spotlight before they slam onto the battlefield.'
+  ]},
   {version:'Beta v603', tags:['ux'], notes:[
     'Play opens directly at lom.tanisperez.com. Existing game and invite links still work.'
   ]},
