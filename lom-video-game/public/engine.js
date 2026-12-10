@@ -4,7 +4,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v607';
+import { createEffects } from './effect-runtime.js?v=v609';
 import { createEnemyRules } from './enemy-rules.js?v=v605';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -728,7 +728,7 @@ function damageMotion(state,anchor,change,impact,portions) {
     ...(detail.size?{damageParts:[...detail].map(([type,amount])=>({type,amount}))}:{})}]);
 }
 
-function damage(state,target,amount,fromAttack=false,source,impact,attackTokens={},group) {
+function damage(state,target,amount,fromAttack=false,source,impact,damageStats={},group) {
   const forecast=forecasts.get(state);
   const forecastDamage=forecast?.damage.get(target)??0;
   const previousHP=target.hp;
@@ -774,8 +774,10 @@ function damage(state,target,amount,fromAttack=false,source,impact,attackTokens=
     }
     causes.push(...Array.from(totals,([name,loss])=>`${name} ${loss}`));
   } else {
-    recordDamage(state,target,real,source,defeated,{attack:fromAttack,...attackTokens});
-    if (!fromAttack&&seat<0&&Number.isInteger(source?.seat)) recordActionValue(state,'Deal True Damage',real,source.seat);
+    recordDamage(state,target,real,source,defeated,{attack:fromAttack,...damageStats});
+    if (!fromAttack&&!damageStats.abilityBonus&&seat<0&&Number.isInteger(source?.seat)) {
+      recordActionValue(state,'Deal True Damage',real,source.seat);
+    }
     if (source) causes.push(cards[source.id]?.name??relics[source.id]?.name??enemies[source.id]?.name??locations[source.id]?.name??source.id);
   }
   if (seat>=0&&previousHP<=0) {

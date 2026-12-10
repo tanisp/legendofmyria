@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v609', tags:['stats','bugfix'], notes:[
+    'Death Touch credits the HP it removes on a kill as Ability damage.'
+  ]},
   {version:'Beta v608', tags:['stats','visual'], notes:[
     'Ability and Energy card owner tags use each hero’s color in run recaps.'
   ]},

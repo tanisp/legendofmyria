@@ -529,6 +529,29 @@ test('token gains exclude enemy sources and Focus and Mana count actual card bre
   assert.deepEqual(fight.party[0].heroTokenUses,fight.heroTokenUses);
 });
 
+test('Death Touch credits the defeated enemy’s remaining HP as Ability damage',()=>{
+  let run=dispatch(createRun([{id:'crow',mentor:'adept',rank:0}],25),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});
+  const actor=run.combat.heroes[0];
+  const key=run.nextKey++;
+  actor.hand.push({id:'CW12',key});
+  actor.floating=2;
+  const target=run.combat.enemies[0];
+  Object.assign(target,{hp:5,tokens:{weak:1}});
+  run=dispatch(run,{type:'play',hero:0,key,target:target.id});
+  assert.equal(run.combat.enemies.find(foe=>foe.id===target.id).dead,true);
+  const [fight]=run.stats.detail.fights;
+  assert.equal(fight.damageDealt,5);
+  assert.equal(fight.damageByType.ability,5);
+  assert.equal(fight.damageByType.true,0);
+  assert.equal(fight.party[0].damageByType.ability,5);
+  const use=fight.cards.find(row=>row.id==='CW12');
+  assert.equal(use.damage,5);
+  assert.deepEqual(use.damageByType,{ability:5});
+  assert.equal(use.kills,1);
+  assert.equal(fight.actionTotals['Deal True Damage'],undefined);
+});
+
 test('Lethal Venom credits only its bonus as Ability damage and includes excess DoT in overkill',()=>{
   let run=dispatch(createRun([{id:'reaver',mentor:'adept',rank:0}],242),
     {type:'debug',hero:0,action:'jump-encounter',encounter:'thetwins',location:'BGL2'},{allowDebug:true});

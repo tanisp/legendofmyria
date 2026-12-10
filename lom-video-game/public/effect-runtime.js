@@ -878,7 +878,9 @@ export function createEffects(api) {
         break;
       }
       case 'execute':
-        if(target?.hp!==null&&target?.hp<=val(a)) damage(state,target,target.hp,false,source);
+        if (target?.hp>0&&target.hp<=val(a)) {
+          damage(state,target,target.hp,false,source,undefined,{abilityBonus:true});
+        }
         checkDeaths();break;
       case 'optional-hp':
         if(hero.hp>0) prompt('Lose '+a+' HP?', [['Lose '+a+' HP',['lose-hp',a],...b],['Skip']]);
