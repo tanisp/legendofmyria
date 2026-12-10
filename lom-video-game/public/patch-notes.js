@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v603', tags:['ux'], notes:[
+    'Play opens directly at lom.tanisperez.com. Existing game and invite links still work.'
+  ]},
   {version:'Beta v602', tags:['multiplayer'], notes:[
     'Play now opens the game at lom.tanisperez.com. Multiplayer actions and updates use the same address as the game.',
     'Sign in from the game or Studio. The Legend of Myria landing page links to each separately.'

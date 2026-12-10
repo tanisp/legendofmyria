@@ -101,7 +101,7 @@ export async function submitOnlineAction(path,data,request=onlineRequest) {
   }
 }
 
-const hostedGame='https://lom.tanisperez.com/lom/game/';
+const hostedGame='https://lom.tanisperez.com/';
 
 export function onlineConnection({connection,invite,hosting,button,escape}) {
   if (connection==='checking') return '<p class="sub" role="status">Connecting to Online Co-op…</p>';

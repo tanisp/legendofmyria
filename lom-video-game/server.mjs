@@ -68,9 +68,7 @@ const server = createServer(async (request, response) => {
       }
     }
     const url = new URL(request.url, 'http://localhost');
-    if (request.headers.host===gameHost&&url.pathname==='/') {
-      return response.writeHead(302,{Location:'/lom/game/'+url.search}).end();
-    }
+    const gameHome=request.headers.host===gameHost&&url.pathname==='/';
     if (url.pathname==='/internal/myria-backup'&&backup) return backup(request,response,url);
     if (url.pathname==='/lom' || url.pathname==='/lom/game') {
       response.writeHead(308,{Location:url.pathname+'/'+url.search}).end();
@@ -147,8 +145,10 @@ const server = createServer(async (request, response) => {
       response.writeHead(302,{Location:'https://tanisperez.com/lom/game'+pathname,'Cache-Control':'no-store'});
       return response.end();
     }
-    response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Length': data.byteLength });
-    response.end(request.method === 'HEAD' ? undefined : data);
+    // Keep the existing module and API URLs, including the paths used by sign-in cookies.
+    const body=gameHome?Buffer.from(data.toString().replace('<head>','<head>\n  <base href="/lom/game/">')):data;
+    response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Length': body.byteLength });
+    response.end(request.method === 'HEAD' ? undefined : body);
   } catch {
     response.writeHead(404).end('Not found');
   }
