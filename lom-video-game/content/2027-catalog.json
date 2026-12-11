@@ -392,12 +392,12 @@
     },
     {
       "index": 77,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/077_Shark_Bite_III.png",
+      "file": "public/assets/face/77.webp",
       "name": "Shark Bite III"
     },
     {
       "index": 78,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/078_Shark_Bite_IV.png",
+      "file": "public/assets/face/78.webp",
       "name": "Shark Bite IV"
     },
     {
@@ -812,12 +812,12 @@
     },
     {
       "index": 161,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/161_Ray_of_Light_III.png",
+      "file": "public/assets/face/161.webp",
       "name": "Ray of Light III"
     },
     {
       "index": 162,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/162_Ray_of_Light_IV.png",
+      "file": "public/assets/face/162.webp",
       "name": "Ray of Light IV"
     },
     {
@@ -1212,7 +1212,7 @@
     },
     {
       "index": 241,
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/241_Half-Marked_Staff.png",
+      "file": "public/assets/face/241.webp",
       "name": "Half-Marked Staff"
     },
     {
@@ -1646,13 +1646,13 @@
     },
     {
       "index": 319,
-      "file": "public/art/heroic-energy/lightbringers-zeal.png",
+      "file": "public/assets/face/319.webp",
       "name": "Lightbringer s Zeal",
       "side": "front"
     },
     {
       "index": 320,
-      "file": "public/art/heroic-energy/lightbringers-zeal-upgraded.png",
+      "file": "public/assets/face/320.webp",
       "name": "Lightbringer s Zeal",
       "side": "back"
     },
@@ -4936,7 +4936,7 @@
       },
       {
         "name": "Half-Marked Staff",
-        "face": "TTS Assets/2027/LOM Cards 2027 12-02-2026/241_Half-Marked_Staff.png",
+        "face": "public/assets/face/241.webp",
         "cardId": "R007",
         "studioRecordId": "8c2cadc6-207a-42c0-bb75-5741da5d063a",
         "side": "front",
@@ -5265,7 +5265,7 @@
       },
       {
         "name": "Half-Marked Staff",
-        "face": "TTS Assets/2027/LOM Cards 2027 12-02-2026/241_Half-Marked_Staff.png",
+        "face": "public/assets/face/241.webp",
         "cardId": "R007",
         "studioRecordId": "8c2cadc6-207a-42c0-bb75-5741da5d063a",
         "side": "front",

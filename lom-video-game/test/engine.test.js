@@ -653,7 +653,24 @@ test('a healing badge uses the full healing amount and skips a full-health targe
   }
 });
 
-test('Lightbringer’s Zeal only asks when several living heroes in range need healing',()=>{
+test('Shark Bite and Ray of Light spend the printed token for their tier bonus',()=>{
+  for (const id of ['TCa3','TCa4','LBa3','LBa4']) {
+    const state=encounterFixture('thetwins','BGL2',[{id:'tidecaller',rank:2,mentor:'shifter'}]);
+    const actor=state.combat.heroes[0],enemy=state.combat.enemies[0];
+    actor.infiniteEnergy=true;
+    actor.tokens=id==='LBa4'?{}:{power:1};
+    enemy.tokens=id==='LBa4'?{mark:1}:{};
+    const key=state.nextKey++;
+    actor.hand=[{id,key}];
+    const command={type:'play',hero:0,key,target:enemy.id};
+    const played=dispatch(state,command);
+    const result=played.combat.prompt?dispatch(played,{type:'choose-effect',option:0}):played;
+    assert.equal(enemy.hp-result.combat.enemies[0].hp,id.endsWith('3')?5:7,id);
+    assert.equal(result.combat.enemies[0].tokens[id.startsWith('TC')?'bleed':'blind'],1,id);
+  }
+});
+
+test('Lightbringer’s Zeal heals all lowest living heroes across ranks without prompting',()=>{
   const state=encounterFixture('thetwins','BGL2',[
     {id:'lightbringer',rank:0},{id:'crow',rank:1},{id:'pathfinder',rank:2}
   ]);
@@ -672,22 +689,18 @@ test('Lightbringer’s Zeal only asks when several living heroes in range need h
   assert.equal(full.combat.heroes[0].healed,true);
   assert.equal(full.combat.motionEvents.some(pulse),true);
   assert.ok(full.log.some(line=>line.includes('Lightbringer healed at full HP')));
-  assert.deepEqual(endWithHP([10,10,7]).party.map(hero=>hero.hp),[10,10,7]);
-  const one=endWithHP([10,8,7]);
-  assert.equal(one.combat.prompt,null);
-  assert.deepEqual(one.party.map(hero=>hero.hp),[10,9,7]);
-  const two=endWithHP([9,8,7]);
-  assert.equal(two.combat.round,2);
-  assert.equal(heroTurnOpen(two),false);
-  assert.equal(two.combat.prompt.label,'Choose a hero to heal');
-  assert.deepEqual(two.combat.prompt.choices.map(([name])=>name),['Lightbringer','Crow']);
-  assert.equal(two.combat.motionEvents.some(pulse),false);
-  const healed=dispatch(two,{type:'choose-effect',option:1});
-  assert.equal(heroTurnOpen(healed),true);
-  const staged=two.combat.motionEvents.find(event=>event.mode==='play-stage'&&event.from===`energy:0:${zeal.key}`);
-  assert.equal(staged.art[0].name,'Lightbringer’s Zeal');
-  assert.ok(healed.combat.motionEvents.some(event=>event.mode==='play-land'&&event.art[0]?.key===staged.art[0].key));
-  assert.deepEqual(healed.party.map(hero=>hero.hp),[9,9,7]);
+  for (const upgraded of [false,true]) {
+    zeal.upgraded=upgraded;
+    for (const [hp,expected] of [
+      [[10,8,7],[10,8,8]], [[7,9,7],[8,9,8]], [[8,8,8],[9,9,9]],
+      [[0,6,6],[0,7,7]], [[9,0,8],[9,0,9]]
+    ]) {
+      const healed=endWithHP(hp);
+      assert.equal(healed.combat.prompt,null);
+      assert.equal(heroTurnOpen(healed),true);
+      assert.deepEqual(healed.party.map(hero=>hero.hp),expected);
+    }
+  }
 });
 
 test('RED refreshes, deals Energy and draws before turn-start auto-activation',()=>{
@@ -2222,7 +2235,8 @@ test('the Relic deck has all 18 playable card definitions', () => {
   assert.equal(Object.keys(relics).length,18);
   for(const relic of Object.values(relics)) {
     assert.ok(relic.played||relic.activate||relic.refreshed,relic.name);
-    assert.match(relic.file,/LOM Cards 2027 12-02-2026\//);
+    if (relic===relics.R007) assert.equal(relic.file,'public/assets/face/241.webp');
+    else assert.match(relic.file,/LOM Cards 2027 12-02-2026\//);
     assert.ok(Number.isInteger(relic.face));
   }
 });
@@ -3472,8 +3486,12 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   actor.floating=2;
   const played=dispatch(state,{type:'play',hero:0,key:entry.key,target:null,x:2});
   assert.equal(played.combat.heroes[0].focus,2);
-  assert.equal(played.combat.prompt.source,'Half-Marked Staff');
-  const marked=dispatch(played,{type:'choose-effect',option:0});
+  assert.equal(played.combat.prompt,null);
+  assert.ok(played.combat.enemies.every(foe=>!foe.tokens.mark));
+  const activated=dispatch(played,{type:'activate',hero:0,index:1});
+  assert.equal(activated.combat.heroes[0].floating,played.combat.heroes[0].floating+1);
+  assert.equal(activated.combat.prompt.source,'Half-Marked Staff');
+  const marked=dispatch(activated,{type:'choose-effect',option:0});
   assert.equal(marked.combat.enemies[0].tokens.mark,1);
   assert.equal(marked.combat.prompt,null);
   assert.deepEqual(marked.stats.detail.fights.at(-1).party[0].actionTotals['Refresh Energy'],{count:1,value:2,outsideRedCount:1,outsideRedValue:2});
@@ -3489,10 +3507,9 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   const before=hero.focus;
   const opening=dispatch(red,{type:'end'});
   assert.equal(opening.combat.round,2);
-  assert.equal(opening.combat.prompt.source,'Half-Marked Staff');
-  assert.equal(opening.combat.heroes[0].hand.length,0);
-  assert.deepEqual(opening.combat.heroes[0].energyDeck,['R005']);
-  const resolved=dispatch(opening,{type:'choose-effect',option:0});
+  assert.equal(opening.combat.prompt,null);
+  assert.ok(opening.combat.enemies.every(foe=>!foe.tokens.mark));
+  const resolved=opening;
   const after=resolved.combat.heroes[0];
   assert.ok(after.energy.every(source=>source.ready));
   assert.equal(after.tokens.move,1);
@@ -3505,9 +3522,9 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
     assert.equal(totals[action],undefined,action);
   }
   assert.deepEqual(totals['Gain Token'],{count:2,value:2});
-  assert.deepEqual(totals['Apply Token'],{count:1,value:1});
-  const stats=resolved.stats.detail.fights.at(-1);
-  assert.equal(stats.party[0].heroTokenGains.move,1);
+  assert.equal(totals['Apply Token'],undefined);
+  assert.equal(resolved.stats.detail.fights.at(-1).party[0].heroTokenGains.move,1);
+  const stats=marked.stats.detail.fights.at(-1);
   assert.equal(stats.tokensApplied.mark,1);
   assert.deepEqual(stats.relics.find(row=>row.id==='R007').tokensCreated,{mark:1});
 });

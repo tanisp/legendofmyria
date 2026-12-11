@@ -140,7 +140,7 @@ for (let tier = 1; tier <= 4; tier++) {
   core['SHb'+tier] = [apply('mark'),gain('stealth'),
     tier === 3 ? choose('Choose Shadowstep',['Move',gain('move')],['Keen',gain('keen')]) : gain('move'),
     ...(tier === 4 ? [gain('keen')] : []),...(tier > 1 ? [recover('discard',aggro)] : [])];
-  core['TCa'+tier] = [hit(Math.max(1,tier-1),{...(tier===1?{powerApply:'bleed'}:{apply:['bleed'],spend:['power',tier===4?3:2]})})];
+  core['TCa'+tier] = [hit(Math.max(1,tier-1),{...(tier===1?{powerApply:'bleed'}:{apply:['bleed'],spend:['power',tier]})})];
   core['TCb'+tier] = [apply('weak'),gain('power'),...(tier > 1 ? [draw((tier-1)*2),discard(tier-1)] : [])];
   core['SSa'+tier] = tier===1 ? [hit(1,{conditionalApply:['vulnerable',atLeast('mana',2)]})] :
     [hit(mod(tier-1,'mana',3,tier-1),{apply:['vulnerable']})];
@@ -148,7 +148,7 @@ for (let tier = 1; tier <= 4; tier++) {
   core['ADa'+tier] = [gain('strength'),gain('mana')];
   core['ADb'+tier] = [gain('block'),gain('focus')];
   core['LBa'+tier] = tier===1 ? [hit(1),spend('power',apply('blind'))] :
-    [hit(tier-1,{apply:['blind'],spend:[tier===3?'power':'mark',tier===4?3:2]})];
+    [hit(tier-1,{apply:['blind'],spend:[tier===3?'power':'mark',tier]})];
   core['LBb'+tier] = [...(tier>1?[apply('mark')]:[]),gain('strength'),gain('power'),
     ...(tier===1?[when(hasHealed,apply('mark'))]:tier===2?[selectAlly('self-or-adjacent',heal(1))]:
       tier===3?[heal(1),selectAlly(adjacent,heal(1))]:[heal(1,'self-and-adjacent')])];
@@ -201,7 +201,7 @@ export const relicPrograms = {
   R004:{refreshed:[gain('ward')]},
   R005:addEnergyOr('Tough','tough'),
   R006:{refreshed:[gain('move')]},
-  R007:{refreshed:[['choose-target',2,[apply('mark')]]]},
+  R007:{activationPreview:'Apply Mark to a target.',range:2,activate:[apply('mark')]},
   R008:{refreshed:[heal(1)]},
   R009:addEnergyOr('Keen','keen'),
   R010:{activationPreview:'Spend 1 Focus to gain Strength.',activate:[optionalSpend('focus',gain('strength'))]},

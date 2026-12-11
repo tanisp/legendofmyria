@@ -3009,7 +3009,7 @@ export default {
       "range": "Medium",
       "type": "Aggressive",
       "trait": "None",
-      "text": "[[@ 2\nApply [bleed]\n---\n[spend_power]: +2 @]]",
+      "text": "[[@ 2\nApply [bleed]\n---\n[spend_power]: +3 @]]",
       "face": 77,
       "core": true,
       "next": "TCa4"
@@ -3024,7 +3024,7 @@ export default {
       "range": "Medium",
       "type": "Aggressive",
       "trait": "None",
-      "text": "[[@ 3\nApply [bleed]\n---\n[spend_power]: +3 @]]",
+      "text": "[[@ 3\nApply [bleed]\n---\n[spend_power]: +4 @]]",
       "face": 78,
       "core": true,
       "next": null
@@ -3393,7 +3393,7 @@ export default {
       "range": "Medium",
       "type": "Aggressive",
       "trait": "None",
-      "text": "[[@ 2\nApply [blind]\n---\n[spend_power]: +2 @]]",
+      "text": "[[@ 2\nApply [blind]\n---\n[spend_power]: +3 @]]",
       "face": 161,
       "core": true,
       "next": "LBa4"
@@ -3408,7 +3408,7 @@ export default {
       "range": "Medium",
       "type": "Aggressive",
       "trait": "None",
-      "text": "[[@ 3\nApply [blind]\n---\n[consume_mark]: +3 @]]",
+      "text": "[[@ 3\nApply [blind]\n---\n[consume_mark]: +4 @]]",
       "face": 162,
       "core": true,
       "next": null
@@ -4552,7 +4552,7 @@ export default {
       "name": "Half-Marked Staff",
       "face": 241,
       "printedId": "R004",
-      "file": "TTS Assets/2027/LOM Cards 2027 12-02-2026/241_Half-Marked_Staff.png"
+      "file": "public/assets/face/241.webp"
     },
     "R008": {
       "name": "Nature's Blessing",

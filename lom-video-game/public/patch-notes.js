@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v645',tags:['balance','rules'],notes:[
+    'Lightbringer’s Zeal and Zeal+ heal every hero tied for lowest HP at the start of the Hero Turn. Exhausted heroes are excluded.',
+    'Half-Marked Staff now applies Mark when activated and adds 1 Energy. Refreshing it no longer applies Mark.',
+    'Shark Bite and Ray of Light now grant +3 attack at tier III and +4 at tier IV when you pay their bonus cost.'
+  ]},
   {version:'Beta v644',tags:['visual'],notes:[
     'Standard difficulty is now called Normal. Its rules are unchanged.',
     'Energy cards stay below the divider as the first In-Play card arrives.',

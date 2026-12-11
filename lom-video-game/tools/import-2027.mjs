@@ -30,7 +30,7 @@ const legacyEnergyFaces = [
   'Charged_Thread','Tome_of_Slicing_Fire','Lunar_Glowstone','Gift_of_the_Waverider'
 ];
 const updatedHallway = exports.includes(hallwayExport);
-const revisedEncounterFaces = new Set([259,260,274,275,278,279,298,322,326,328,331]);
+const revisedFaces = new Set([77,78,161,162,241,259,260,274,275,278,279,298,319,320,322,326,328,331]);
 const revisedEnemyFields = {
   274:{HP:'35'},275:{HP:'45'},278:{Attack:'4'},279:{Attack:'5'},298:{HP:'10',Attack:'3'}
 };
@@ -64,7 +64,7 @@ const faces = faceFiles.map((file, index) => {
   const name=match[2];
   const revisedName=faceIndex===258?'Gift_of_the_Wavetox':name;
   let source=`${packFolder}/${replacementFaces.get(faceIndex)??(updatedHallway&&faceIndex===329?hallwayExport:file)}`;
-  if (revisedEncounterFaces.has(faceIndex)) {
+  if (revisedFaces.has(faceIndex)) {
     source=`public/assets/face/${faceIndex}.webp`;
   } else if (faceIndex>=244&&faceIndex<=246) {
     source=`public/art/legacy/${faceIndex}.webp`;

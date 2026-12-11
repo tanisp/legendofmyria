@@ -1,5 +1,5 @@
-import data from './data-2027.js?v=v448';
-import { programs, relicPrograms } from './effects-2027.js?v=v23.45';
+import data from './data-2027.js?v=v645';
+import { programs, relicPrograms } from './effects-2027.js?v=v645';
 
 export const ranks = ['Front', 'Middle', 'Back'];
 const heroSlotsByCount = [[],[0,1,2],[0,1,2],[0,1,2],[0,1,1,2],[0,0,1,2,2],[0,0,1,1,2,2]];
@@ -11,11 +11,12 @@ export function heroSlotLabel(slots,slot) {
 }
 export const ranges = ['Short', 'Medium', 'Long'];
 const heartFaces = {288:'front',289:'back'};
+const revisedCardFaces = new Set([77,78,161,162,241,319,320]);
 const revisedTrapFaces = new Set([170,171,172]);
 const revisedEnemyFaces = new Set([259,260,274,275,278,279,298]);
 const revisedLocationFaces = new Set([322,326,328,331]);
 export const faceURL = face => heartFaces[face]?`/art/zenith-heart/${heartFaces[face]}.webp`:'/assets/face/' + face +
-  (face===326?'.webp?v=v449':revisedEnemyFaces.has(face)||revisedLocationFaces.has(face)?'.webp':revisedTrapFaces.has(face)?'?v=v23.47':[319,320].includes(face)?'?v=v22.9':face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
+  (revisedCardFaces.has(face)?'.webp':face===326?'.webp?v=v449':revisedEnemyFaces.has(face)||revisedLocationFaces.has(face)?'.webp':revisedTrapFaces.has(face)?'?v=v23.47':face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
     [321,322,323,324,328,330].includes(face)?'?v=1.79':[276,277].includes(face)?'?v=1.69':[265,266,285,286,329].includes(face)?'?v=2':'');
 export const enemyTrayURL = face => heartFaces[face]?`/art/zenith-heart/${heartFaces[face]}-tray.webp`:
   `/assets/enemy-tray/${face}${revisedEnemyFaces.has(face)?'.webp':[276,277].includes(face)?'?v=1.69':[265,266,285,286].includes(face)?'?v=2':''}`;
@@ -80,7 +81,7 @@ export const heroes = {
   adept:{name:'Adept',role:'Disciple',rank:0,prefix:'AD',face:313,energyName:'Adept’s Concentration',passive:'After playing your first Sustain each turn, gain 1 Focus or 1 Mana.'},
   crow:{name:'Crow',role:'Hexer',rank:1,prefix:'CW',face:315,energyName:'Crow’s Acuity',passive:'At start of turn, draw 1 for each enemy with 2 or more negative tokens.'},
   pathfinder:{name:'Pathfinder',role:'Scout',rank:1,prefix:'PF',face:317,energyName:'Pathfinder’s Perception',passive:'Upgrade after a turn with zero Aggressive plays. Upgraded: draw 1 at the start of your turn if your hand has no Aggressive cards.'},
-  lightbringer:{name:'Lightbringer',role:'Protector',rank:2,prefix:'LB',face:319,energyName:'Lightbringer’s Zeal',passive:'At the start of the Hero Turn, heal yourself or an adjacent ally for 1.'}
+  lightbringer:{name:'Lightbringer',role:'Protector',rank:2,prefix:'LB',face:319,energyName:'Lightbringer’s Zeal',passive:'At the start of the Hero Turn, heal 1 HP for each hero tied for lowest HP among non-exhausted heroes.'}
 };
 // Selection accents matched to the 2027 card frames.
 export const heroColors = {

@@ -2,9 +2,9 @@ import { beginReplayEvidence } from './replay-evidence.js?v=v556';
 import { dispatchDebug } from './debug-rules.js?v=v500';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v449';
-import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
-import { createEffects } from './effect-runtime.js?v=v611';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v645';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v645';
+import { createEffects } from './effect-runtime.js?v=v645';
 import { createEnemyRules } from './enemy-rules.js?v=v605';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1148,7 +1148,7 @@ function heroTurnStart(state) {
     }
     for(const source of actor.energy.filter(source=>source.type==='heroic')){
       if(source.id==='lightbringer') effects.start(state,{hero:index,heroic:'lightbringer'},
-        [['ally','self-or-adjacent',[['heal',1]],'injured']]);
+        [['heal',1,'lowest-hp']]);
       if(source.id==='crow'){
         const count=active(battle).filter(foe=>negativeTokens.reduce((n,t)=>n+(foe.tokens[t]??0),0)>=2).length;
         if (count) {

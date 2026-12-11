@@ -275,6 +275,11 @@ export function createEffects(api) {
   }
   function friendlyScope(state,context,scope) {
     const index=context.hero;
+    if (scope==='lowest-hp') {
+      const living=state.party.map((_,i)=>i).filter(i=>state.party[i].hp>0);
+      const lowest=Math.min(...living.map(i=>state.party[i].hp));
+      return living.filter(i=>state.party[i].hp===lowest);
+    }
     if (scope==='party') return state.party.map((_,i)=>i);
     if (scope==='self-and-adjacent') return [index,...nearbyHeroes(state,index)];
     if (scope==='adjacent-without-stealth') return nearbyHeroes(state,index).filter(i=>!state.combat.heroes[i].tokens.stealth);

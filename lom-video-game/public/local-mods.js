@@ -273,7 +273,10 @@ export function localModPresentation(gameBase) {
     if (!path||!files?.size) return undefined;
     const url=new URL(path,document.baseURI);
     if (url.origin!==location.origin||!url.pathname.startsWith(gameBase+'/')) return undefined;
-    try { return files.get(decodeURIComponent(url.pathname.slice(gameBase.length+1))); }
+    try {
+      const route=decodeURIComponent(url.pathname.slice(gameBase.length+1));
+      return files.get(route)??(/^assets\/face\/\d+\.webp$/.test(route)?files.get(route.slice(0,-5)):undefined);
+    }
     catch { return undefined; }
   }
   function assetURL(path,fallback=path,shipped=fallback) {
