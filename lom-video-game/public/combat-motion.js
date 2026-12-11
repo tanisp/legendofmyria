@@ -1,6 +1,8 @@
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
+import { animateEnemyDeath, enemyDeathStyle } from './enemy-death.js?v=v612';
+
 let motionScale=1;
 export function setSlowMotion(enabled) { motionScale=enabled?1.5:1; }
 export const motionTime=milliseconds=>milliseconds*motionScale;
@@ -2182,6 +2184,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {scale:1,opacity:1,offset:fadeAt/duration},{scale:.96,opacity:0}
       ],{duration,fill:'both',easing:'ease-in-out'},removeScene);
       if (from.startsWith('target:enemy-')) {
+        animateEnemyDeath(sprite,death,motionTime(fadeAt),motionTime(duration-fadeAt),enemyDeathStyle(batch,from));
         enemyDeathAnimations.add(death);
         const remove=()=>enemyDeathAnimations.delete(death);
         death.finished.then(remove,remove);

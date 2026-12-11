@@ -746,6 +746,7 @@ function damage(state,target,amount,fromAttack=false,source,impact,damageStats={
   damageMotion(state,anchor,{previous:previousHP,hp:target.hp,label:`−${reported} HP`,hit:fromAttack,amount:reported,
     ...(group===undefined?{}:{group}),
     ...(target.kind&&defeated&&!enemies[target.kind].grey?{finisher:{seat:portions?.at(-1)?.target?.seat??source?.seat}}:{}),
+    ...(target.kind&&defeated&&amount>reported?{lethalDamage:amount}:{}),
     ...(fromAttack&&amount>real?{displayHP:previousHP-amount}:{})},impact,shownPortions);
   if (target.kind&&amount>real) {
     if (portions) {
