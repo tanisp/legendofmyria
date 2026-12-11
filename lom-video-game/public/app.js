@@ -11,7 +11,7 @@ import { accountSettingsMarkup, wireAccountSettings } from './account-settings.j
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v651';
 import { onlineProtocol } from './online-protocol.js';
 import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v651';
-import { cardHoverHelp } from './card-hover-help.js?v=v651';
+import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
@@ -25,14 +25,14 @@ import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v646';
 import { debugPile } from './debug-rules.js?v=v500';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v651';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v645';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v607';
-import { abilitiesOnActivate } from './effects-2027.js?v=v651';
+import { abilitiesOnActivate } from './effects-2027.js?v=v645';
 import { nearbyHeroes } from './effect-runtime.js?v=v645';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v651';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v646';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');

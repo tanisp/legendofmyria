@@ -3550,7 +3550,7 @@ export default {
         "Middle",
         "Back"
       ],
-      "range": "None",
+      "range": "Medium",
       "type": "Tactical",
       "trait": "None",
       "text": "[[Gain [stealth] and [focus]]]\n---\nIf you have 3+ [focus]:\n[[Apply [mark]]]",
@@ -3567,7 +3567,7 @@ export default {
         "Middle",
         "Back"
       ],
-      "range": "None",
+      "range": "Medium",
       "type": "Tactical",
       "trait": "None",
       "text": "[[Apply [mark]]]\n---\n[[Gain [stealth] and [focus]]]\n---\nIf you have 3+ [focus]:\n[[An adjacent ally gains [stealth]]]",
@@ -3584,7 +3584,7 @@ export default {
         "Middle",
         "Back"
       ],
-      "range": "None",
+      "range": "Medium",
       "type": "Tactical",
       "trait": "None",
       "text": "[[Apply [mark]]]\n---\n[[Gain [stealth] and [focus]]]\n---\n[[An adjacent ally gains [stealth]]]",
@@ -3601,7 +3601,7 @@ export default {
         "Middle",
         "Back"
       ],
-      "range": "None",
+      "range": "Medium",
       "type": "Tactical",
       "trait": "None",
       "text": "[[Apply [mark]]]\n---\n[[Gain [stealth] and [focus]]]\n---\n[[An adjacent ally gains [stealth]]]\n---\n[[& 1]]",
