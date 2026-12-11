@@ -1,3 +1,4 @@
+import { routeVotePercent } from "./route-vote.js";
 import { animateMotion } from './combat-motion.js?v=v650';
 import { sound } from './audio.js?v=v650';
 
@@ -128,4 +129,57 @@ export function playMapTravel(scene,{hold=false}={}) {
   const fade=animateMotion(veil,[{opacity:1},{opacity:0}],{...standardMotion,duration:180,delay:590});
   fade.finished.then(remove,remove);
   return {duration:770,remove};
+}
+
+export function playRouteRoll(roll,{reduced=false}={}) {
+  const scene=document.createElement('aside');
+  scene.className='route-roll';
+  const plate=document.createElement('section');
+  plate.className='route-roll-panel';
+  const title=document.createElement('h2');
+  title.textContent='Route Roll';
+  const choices=document.createElement('ol');
+  choices.className='route-roll-choices';
+  const meter=document.createElement('div');
+  meter.className='route-roll-meter';
+  meter.setAttribute('aria-hidden','true');
+  let winnerRow,winnerLabel;
+  for (const {id,count,label} of roll.choices) {
+    const row=document.createElement('li');
+    const name=document.createElement('span');
+    name.textContent=label;
+    const chance=document.createElement('strong');
+    chance.textContent=routeVotePercent(count,roll.total);
+    row.append(name,chance);
+    choices.append(row);
+    const segment=document.createElement('span');
+    segment.style.flexGrow=String(count);
+    meter.append(segment);
+    if (id===roll.winner) {winnerRow=row;winnerLabel=label;}
+  }
+  const marker=document.createElement('i');
+  meter.append(marker);
+  const result=document.createElement('p');
+  result.className='route-roll-result';
+  result.setAttribute('role','status');
+  result.textContent='Choosing a route…';
+  plate.append(title,choices,meter,result);
+  scene.append(plate);
+  document.body.append(scene);
+  const landing=(roll.ticket+.5)*100/roll.total;
+  const reveal=()=>{
+    marker.style.left=landing+'%';
+    winnerRow?.classList.add('route-roll-winner');
+    result.textContent='Traveling to '+winnerLabel;
+  };
+  const spin=reduced?null:animateMotion(marker,[
+    {left:'0%'},{left:'100%',offset:.44},{left:'0%',offset:.71},{left:landing+'%'}
+  ],{duration:850,easing:'ease-in-out',fill:'forwards'});
+  let timer;
+  const finished=Promise.resolve(spin?.finished).then(()=>{
+    if (!scene.isConnected) return;
+    reveal();
+    return new Promise(resolve=>{timer=setTimeout(resolve,reduced?650:550);});
+  },()=>{});
+  return {finished,remove(){clearTimeout(timer);spin?.cancel();scene.remove();}};
 }

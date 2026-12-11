@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v651',tags:['multiplayer','feature','bugfix'],notes:[
+    'Vote for different routes in online games. Once everyone votes, a weighted roll chooses the destination and shows the odds.',
+    'Keep live updates connected for the host and clear pending room polls when starting over after abandoning.',
+    'Conceal can be played without an initial target or a Medium range restriction.'
+  ]},
   {version:'Beta v650',tags:['ux','multiplayer'],notes:[
     'Hover over cards and menus to hear a soft tap. Pings and Ready reminders have a short chime.'
   ]},

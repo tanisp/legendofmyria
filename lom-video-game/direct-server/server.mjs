@@ -35,7 +35,7 @@ const websiteLoginKey=process.env.MYRIA_WEBSITE_LOGIN_FILE?await readFile(proces
     if (error.code==='ENOENT') return null;
     throw error;
   }):null;
-const localHostRequest=request=>host==='127.0.0.1'&&request.socket.remoteAddress==='127.0.0.1'&&
+const localHostRequest=request=>host==='127.0.0.1'&&request.socket?.remoteAddress==='127.0.0.1'&&
   request.headers.host==='127.0.0.1:'+port;
 const options={websiteLoginKey,allowsOrigin,localHostRequest,
   directory:process.env.MYRIA_DATA_DIR,origin,

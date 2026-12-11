@@ -28,7 +28,7 @@ const abilityType = (card,type=card.trait) => card.type.includes('Sustain')?'Sus
   card.type==='Enhancement'?'Enhancement':type;
 const compactAbility = (card, face, id = card.id) => ({
   name: card.name, family: card.hero, cost: card.cost === 'X' ? 'X' : Number(card.cost),
-  positions: card.ranks, range: card.range, type: abilityType(card), trait: card.type.includes('Loss')?'Loss':'None',
+  positions: card.ranks, range: /^PFb[1-4]$/.test(id) ? 'None' : card.range, type: abilityType(card), trait: card.type.includes('Loss')?'Loss':'None',
   text: revisedText[id]??card.ability.replace(/\[(enhancement|sustain)\]/gi,(_,type)=>type[0].toUpperCase()+type.slice(1).toLowerCase()),
   face, core: /[ab][1-4]$/.test(id),
   next: id.match(/[ab][1-3]$/) ? id.slice(0, -1) + (Number(id.at(-1)) + 1) : null

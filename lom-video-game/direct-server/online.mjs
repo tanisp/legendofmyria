@@ -1,8 +1,9 @@
+import { castRouteBallot, drawRoute, routeBallots, tallyRouteBallots } from './public/route-vote.js';
 import { multiplayerName, playerNameLimit } from './public/player-name.js';
 import { createPcHistorySync } from './pc-history-sync.mjs';
 import {openRoomStore} from './room-store.mjs';
 import { gzipSync } from 'node:zlib';
-import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRun, copyGameplay, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, supply, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
@@ -712,6 +713,8 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
         listed:room.listed===true,canKickPlayers:seat===0&&!room.run,
         autoActivateEnergy:autoEnergyEnabled(room.seats[seat]),
         ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):room.ready,travelProposal:room.travelProposal??null,
+        travelBallots:room.run?.phase==='map'?routeBallots(room):undefined,
+        travelRoll:room.run?.phase==='combat'&&room.travelRoll?.winner===room.run.node?.id?room.travelRoll:undefined,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
         readyQueued:(room.actionQueue??[]).some(job=>job.seat===seat&&job.input.type==='end'),
         stackWaiting,
@@ -816,6 +819,9 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     if (type==='choose-effect'||type==='cancel-card') check(promptSeat===seat,403,'That choice belongs to another hero.');
     const combat=state.phase==='combat';
     let travel=room.travelProposal??null;
+    let ballots=routeBallots(room);
+    let roll=null;
+    let replayCommand=input;
     let ready=[...room.ready];
     const readyChoices={...room.readyChoices};
     let next=state;
@@ -825,16 +831,25 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
       next=dispatch(state,input,{elapsedMs,autoActivateEnergy});
       ready=[];
       travel=null;
+    } else if (type==='travel') {
+      check(canReady(state,seat,input),409,'That route is unavailable.');
+      ballots=castRouteBallot(ballots,seat,input.id,input.ready);
+      ready=ballots.flatMap((id,index)=>id===null?[]:[index]);
+      const choices=tallyRouteBallots(ballots);
+      travel=choices.length===1?choices[0].id:null;
+      roll=drawRoute(ballots,randomInt);
+      if (roll) {
+        replayCommand={type:'travel',id:roll.winner,routeRoll:roll};
+        next=dispatch(state,replayCommand,{elapsedMs,autoActivateEnergy});
+        ready=[];
+        travel=null;
+      }
     } else if (isProceed(input)) {
       check(canReady(state,seat,input),409,'That hero cannot ready for this step yet.');
       if (typeof input.ready==='boolean') {
-        const destination=type==='travel'?input.id:null;
-        if (input.ready || travel===destination) {
-          if (travel!==destination) ready=[];
-          travel=destination;
-          ready=ready.filter(index=>index!==seat);
-          if (input.ready) ready.push(seat);
-        }
+        ready=ready.filter(index=>index!==seat);
+        if (input.ready) ready.push(seat);
+        travel=null;
       } else ({ready,travel}=readinessVote({ready,travel},input,seat));
       if (type==='end'&&ready.includes(seat)) readyChoices[seat]=input.readyChoices;
       if (ready.length===state.party.length) {
@@ -856,15 +871,21 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
       else if (!isProceed(input)&&!promptActions.has(type)) ready=ready.filter(index=>index!==seat);
       if (next.phase==='rewards'&&next.reward.locked) ready=rewardReadySeats(next);
       if (terminal.has(next.phase)&&!next.finishedAt) next.finishedAt=Date.now();
-      recordDecision(state,next,input,seat,{ready});
+      recordDecision(state,next,replayCommand,seat,{ready});
       finishNotes(next);
       room.run=next;
     } else if (isProceed(input)) {
-      recordDecision(state,state,{type:'ready',ready:ready.includes(seat)},seat,{ready});
+      if (type==='travel') {
+        recordDecision(state,state,{type:'route-ballot',id:ballots[seat],hero:seat},seat,{ready});
+      } else recordDecision(state,state,{type:'ready',ready:ready.includes(seat)},seat,{ready});
     }
     room.ready=ready;
     room.readyChoices=Object.fromEntries(ready.flatMap(index=>readyChoices[index]?[[index,readyChoices[index]]]:[]));
     room.travelProposal=ready.length?travel:null;
+    if (next.phase==='map'&&ready.length) room.travelBallots=ballots;
+    else delete room.travelBallots;
+    if (roll) room.travelRoll=roll;
+    else if (next.phase!=='combat'||room.travelRoll?.winner!==next.node?.id) delete room.travelRoll;
   }
   function resolveAction(room,seat,developer,input,face,independent,payment) {
     const before=room.run;

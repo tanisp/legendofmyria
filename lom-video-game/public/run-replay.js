@@ -85,9 +85,16 @@ function describeDecision(state,command,seat) {
     case 'formation-move': return owned('Changed starting slot');
     case 'confirm-formation': return {title:'Confirmed starting formation'};
     case 'reveal-map': return {title:'Revealed travel options'};
+    case 'route-ballot': {
+      const node=command.id&&state.route.flat().find(node=>node.id===command.id);
+      return owned(node?'Voted for '+encounterName(node):'Cleared their route vote');
+    }
     case 'travel': {
       const node=state.route.flat().find(node=>node.id===command.id);
-      return {title:'Traveled to '+(encounterName(node)??'Encounter')};
+      const {routeRoll}=command;
+      const votes=routeRoll?.choices.find(({id})=>id===command.id)?.count;
+      const odds=routeRoll?.choices.length>1?` (${votes} of ${routeRoll.total} votes)`:'';
+      return {title:'Traveled to '+(encounterName(node)??'Encounter')+odds};
     }
     case 'campfire': return {title:'Used the campfire'};
     case 'claim': return {title:'Claimed Rewards'};

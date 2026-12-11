@@ -4465,3 +4465,35 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 @media (min-width:900px) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
   html:not(.no-motion) .combat-resources { transition:height 220ms cubic-bezier(.22,.75,.2,1); }
 }
+
+.map-vote-progress {
+  position:absolute; z-index:4; top:.65rem; left:50%; translate:-50% 0;
+  margin:0; width:max-content; max-width:calc(100% - 6rem); padding:.32rem .6rem;
+  border:1px solid var(--control); border-radius:.4rem; background:var(--surface-dark); color:var(--ink);
+  font-size:clamp(.72rem,1.4vw,.95rem); text-align:center; pointer-events:none;
+}
+.route-roll {
+  position:fixed; inset:0; z-index:58; display:grid; place-items:center;
+  padding:1rem; background:#0a0c13b8; pointer-events:none;
+}
+.route-roll-panel {
+  width:min(100%,26rem); padding:clamp(.8rem,3vw,1.5rem); border:1px solid var(--accent-light);
+  border-radius:.7rem; color:var(--ink); background:var(--surface-dark); box-shadow:0 1rem 3rem #0009;
+}
+.route-roll-panel h2 {margin:0 0 .75rem; text-align:center;}
+.route-roll-choices {display:grid; gap:.28rem; padding:0; margin:0 0 .8rem; list-style:none;}
+.route-roll-choices li {
+  display:flex; justify-content:space-between; gap:.75rem; align-items:center;
+  padding:.34rem .5rem; min-width:0; border:1px solid transparent; border-radius:.25rem;
+}
+.route-roll-choices li span {overflow-wrap:anywhere;}
+.route-roll-choices strong {font-variant-numeric:tabular-nums; white-space:nowrap;}
+.route-roll-choices .route-roll-winner {border-color:var(--accent-light); color:var(--accent-light);}
+.route-roll-meter {display:flex; position:relative; height:.7rem; border-radius:.4rem; background:#25252f;}
+.route-roll-meter span:nth-of-type(odd) {background:#626e9e;}
+.route-roll-meter span:nth-of-type(even) {background:#907353;}
+.route-roll-meter i {
+  position:absolute; left:0; top:-.22rem; bottom:-.22rem; width:.22rem; translate:-50% 0;
+  border-radius:.12rem; background:#fff7da; box-shadow:0 0 .25rem #000b;
+}
+.route-roll-result {margin:.8rem 0 0; min-height:1.4em; text-align:center; font-weight:650;}

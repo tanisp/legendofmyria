@@ -1,20 +1,21 @@
+import { routeVotePercent, tallyRouteBallots } from './route-vote.js';
 import { multiplayerName, playerNameLimit } from './player-name.js';
 import { watchRoom } from './room-socket.js?v=v646';
 import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v650';
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v650';
+import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v651';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v650';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v650';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v650';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v651';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v650';
-import { cardHoverHelp } from './card-hover-help.js?v=v556';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v651';
+import { cardHoverHelp } from './card-hover-help.js?v=v651';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
-import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v556';
+import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v651';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v634';
 import { heroArt } from './hero-art.js?v=v533';
@@ -24,14 +25,14 @@ import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v646';
 import { debugPile } from './debug-rules.js?v=v500';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v645';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v651';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v607';
-import { abilitiesOnActivate } from './effects-2027.js?v=v645';
+import { abilitiesOnActivate } from './effects-2027.js?v=v651';
 import { nearbyHeroes } from './effect-runtime.js?v=v645';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v646';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v651';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -290,7 +291,8 @@ const canDebugRun=()=>!inRoom()&&state?.sandbox===true;
 const canLead = () => !inRoom() || online.room.seat===0;
 let localVotes={ready:[],travel:null};
 let localEndChoice=null;
-const votes=()=>inRoom()?{ready:online.room.ready,travel:online.room.travelProposal}:localVotes;
+const travelVote=(room,seat)=>room.travelBallots?room.travelBallots[seat]??null:room.travelProposal??null;
+const votes=()=>inRoom()?{ready:online.room.ready,travel:travelVote(online.room,activeHero)}:localVotes;
 const isReady=(index=activeHero)=>{
   if (state?.phase==='rewards') {
     if (state.reward.locked) return !state.reward.tasks[index]?.length;
@@ -467,6 +469,7 @@ let patchNotesFromSettings = false;
 let cardInspection=null;
 let pendingCampfireUse=null;
 let activeCampfireUse=null;
+let pendingRouteRoll=null,activeRouteRoll=null;
 let pendingMapReveal=null, pendingMapTravel=null, mapPreview=null, mapPreviewControl=null, closingMapPreview=null, mapPress=null;
 let error = '';
 let toastMessage='', toastTimer, toastPinned=false;
@@ -2640,6 +2643,8 @@ function mapTable(preview = false) {
   const revealed=new Set([...(state.revealedNodes??[]),...cleared]);
   const currentHex=state.node?.id??'Start';
   const voting=votes();
+  const ballots=inRoom()?(online.room.travelBallots??state.party.map((_,seat)=>voting.ready.includes(seat)?voting.travel:null)):[];
+  const routeCounts=new Map(tallyRouteBallots(ballots).map(({id,count})=>[id,count]));
   const nodes=state.route.flat().map(node=>{
     const encounter=encounters[node.encounter]??node;
     const visible=revealed.has(node.id);
@@ -2648,16 +2653,19 @@ function mapTable(preview = false) {
     const skipped=!complete&&node.id!==currentHex&&!future.has(node.id);
     const canPreview=visible&&!complete&&!skipped;
     const proposed=canTravel&&voting.travel===node.id;
+    const count=canTravel?(routeCounts.get(node.id)??0):0;
+    const odds=count?routeVotePercent(count,state.party.length):null;
     const name=visible?encounterLabel(encounter.name,node.depth):regions[encounter.region].name+' · Unrevealed';
     return `<button type="button" class="board-piece map-hex ${skipped?'map-skipped':''} ${complete?'map-cleared':''}" style="${point(mapHex(node.id))}"
       data-act="${canTravel?'travel':'view-map-hex'}" data-val="${node.id}" ${canPreview&&!preview?'data-map-preview="hex"':''}
-      aria-label="${escape(name+(canTravel?', choose path':complete?', completed':skipped?', inaccessible':''))}"
+      aria-label="${escape(name+(canTravel?', choose path':complete?', completed':skipped?', inaccessible':'')+
+        (count?`, ${count} of ${state.party.length} votes, ${odds}`:'')+(proposed&&inRoom()?', your vote':''))}"
       ${canTravel&&inRoom()?`aria-pressed="${proposed&&voting.ready.includes(activeHero)}"`:''}
       ${canPreview?'':'disabled'}>
       <span class="map-hex-face map-face-front">${mapHexFaces(node,visible)}</span>
       ${!preview&&pendingMapReveal?.ids.includes(node.id)?`<span class="map-hex-face map-face-back" aria-hidden="true">${mapHexFaces(node,false)}</span>`:''}
       ${complete?'<span class="map-cleared-mark" aria-hidden="true"></span>':''}
-      ${proposed?`<span class="map-vote">${voting.ready.length} / ${state.party.length}</span>`:''}
+      ${count?`<span class="map-vote">${count} / ${state.party.length} · ${odds}</span>`:''}
     </button>`;
   }).join('');
   const focusHex=mapHex(currentHex);
@@ -2668,6 +2676,7 @@ function mapTable(preview = false) {
   const mapId=preview?'map-window-preview':'map-window-route';
   const canRest=canLead()&&['map','rewards','formation'].includes(state.phase)&&!state.campfire;
   return `<div class="map-board-layout">
+      ${!preview&&inRoom()?`<p class="map-vote-progress">Pick a route · ${online.room.ready.length} / ${state.party.length} voted</p>`:''}
       <div id="${mapId}" class="map-board-window" role="region" aria-label="Myria hex map" tabindex="0"
         data-map-scroll="${preview?'preview':'route'}" data-map-focus="${(nextHex.top+nextHex.height/2)/100}"
         ${mobile?`data-map-focus-x="${focusX}"`:''} style="--map-zoom:${mapZoom}">
@@ -4926,6 +4935,27 @@ function render(options = {}) {
     root.inert=Boolean(menuNavigation);
   }
   if (phaseBlackout&&!phaseBlackout.ready) return;
+  if (activeRouteRoll) {
+    if (screen==='run') return;
+    activeRouteRoll.remove();
+    activeRouteRoll=null;
+    root.inert=Boolean(menuNavigation);
+  }
+  if (pendingRouteRoll&&screen==='run') {
+    const roll=pendingRouteRoll;
+    pendingRouteRoll=null;
+    root.inert=true;
+    const animation=playRouteRoll(roll,{reduced:!motion});
+    activeRouteRoll=animation;
+    animation.finished.then(()=>{
+      if (activeRouteRoll!==animation) return;
+      animation.remove();
+      activeRouteRoll=null;
+      root.inert=Boolean(menuNavigation);
+      render({focusHeading:true});
+    });
+    return;
+  }
   if (motion&&screen==='run'&&pendingPhaseIntro&&!pendingPhaseIntro.instantBlack&&
       (!pendingPhaseIntro.resuming||!menuNavigation)&&renderedScreen&&!phaseBlackout) {
     coverOutgoingPhase();
@@ -7983,7 +8013,7 @@ function apply(command,{fromQueue=false}={}) {
     }
     if (online.protocol===onlineProtocol&&isProceed(command)&&!['claim','continue'].includes(command.type)) {
       const ready=online.room.ready.includes(activeHero)&&
-        (command.type!=='travel'||online.room.travelProposal===command.id);
+        (command.type!=='travel'||travelVote(online.room,activeHero)===command.id);
       command={...command,ready:!ready};
     }
     const payload={command:energy?{...command,sourceKey:energy.key}:command,stage,defer:true};
@@ -9551,7 +9581,7 @@ window.addEventListener('pagehide',()=>{
 });
 window.addEventListener('pageshow',event=>{ if(event.persisted)syncRunClock(); });
 let roomPollTimer;
-let roomPollInFlight=false,roomPollFailures=0;
+let roomPollRequest=null,roomPollFailures=0;
 let updatesStream=null,updatesRoom=null,pushedRevision=-1,pushedRoom=null;
 
 function closeRoomUpdates() {
@@ -9639,6 +9669,7 @@ function multiplayerDiagnosticRows() {
 }
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden&&online.room) scheduleRoomPoll(true); });
 function leaveRoomView() {
+  pendingRouteRoll=null;
   closeRoomUpdates();
   online.joinChoice=null;
   submittingCards.clear();
@@ -9646,10 +9677,9 @@ function leaveRoomView() {
   if (inRoom()) persist();
   clearSharedPointer();
   delete online.room;
-  roomPollFailures=0;
+  resetRoomPoll();
   document.querySelector('.undo-toast')?.remove();
   spectatedHero=null;
-  clearTimeout(roomPollTimer);
   state=restoreOfflineSave();
   const url=new URL(location.href);
   url.searchParams.delete('room');
@@ -9714,8 +9744,10 @@ function receiveRoom(snapshot,{force=false}={}) {
   }
   if (old?.id!==room.id||phase!==room.run?.phase||old?.run?.depth!==room.run?.depth||
       old?.run?.reward?.locked!==room.run?.reward?.locked) setSharedHover(null,null);
+  if (old?.id!==room.id||old?.runId!==room.runId) resetRoomPoll();
   online.room=room;
   subscribeRoomUpdates(room);
+  if (old?.id!==room.id||old?.runId!==room.runId) scheduleRoomPoll();
   if (old?.id!==room.id&&room.autoActivateEnergy!==(settings.autoActivateEnergy===true)) syncEnergyPreference(room.id);
   online.invite='';
   const url=new URL(location.href);
@@ -9749,6 +9781,13 @@ function receiveRoom(snapshot,{force=false}={}) {
     spectatedHero=null;
   }
   state=room.run;
+  const roll=room.travelRoll;
+  if (previous?.phase==='map'&&state.phase==='combat'&&roll?.winner===state.node?.id&&roll.choices.length>1) {
+    pendingRouteRoll={...roll,choices:roll.choices.map(choice=>{
+      const node=previous.route.flat().find(node=>node.id===choice.id);
+      return {...choice,label:encounterName(node)??choice.id};
+    })};
+  }
   if (first&&screen==='setup'&&state.phase==='rewards') {
     pendingRewardDeal=true;
     pendingPhaseIntro=actPhaseIntro(state);
@@ -9812,9 +9851,16 @@ function showClosedLobby(message,{mainMenu=false}={}) {
   }
 }
 
+function resetRoomPoll() {
+  clearTimeout(roomPollTimer);
+  roomPollRequest?.abort();
+  roomPollRequest=null;
+  roomPollFailures=0;
+}
+
 function scheduleRoomPoll(immediate=false) {
   clearTimeout(roomPollTimer);
-  if (!online.room||roomPollInFlight) return;
+  if (!online.room||roomPollRequest) return;
   applyPushedRoom();
   const interval=Math.min(10000,(hoverAvailable()?750:2000)*2**Math.min(roomPollFailures,4));
   const needsUpdate=pushedRevision>online.room.revision;
@@ -9824,14 +9870,17 @@ function scheduleRoomPoll(immediate=false) {
   roomPollTimer=setTimeout(async()=>{
     if (!online.room) return;
     const {id,revision}=online.room;
-    roomPollInFlight=true;
+    const request=roomPollRequest=new AbortController();
+    const {signal}=request;
     try {
       if (!online.busy) {
         const hover=hoverAvailable()?'&presence=1&hover='+encodeURIComponent(JSON.stringify(online.room.hovers??[])):'';
         const connections='&connections='+encodeURIComponent(JSON.stringify(online.room.connections??[]));
         const advanced=document.visibilityState==='visible'&&online.room.stackWaiting&&!activeDrag?
-          await onlineRequest(`rooms/${id}/action`,{...(online.protocol===onlineProtocol?{protocol:onlineProtocol,revision,runId:online.room.runId}:{}),command:{type:'resolve-stack'}}):null;
-        const snapshot=advanced??await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}${connections}`);
+          await onlineRequest(`rooms/${id}/action`,{...(online.protocol===onlineProtocol?{protocol:onlineProtocol,revision,runId:online.room.runId}:{}),command:{type:'resolve-stack'}},{signal}):null;
+        if (signal.aborted) return;
+        const snapshot=advanced??await onlineRequest(`rooms/${id}?revision=${revision}&ping=${online.room.ping?.id??0}${hover}${connections}`,undefined,{signal});
+        if (signal.aborted) return;
         if (online.room?.id===id) roomPollFailures=0;
         if (snapshot&&online.room?.id===id&&!online.busy) {
           if (snapshot.room) {
@@ -9848,6 +9897,7 @@ function scheduleRoomPoll(immediate=false) {
         }
       }
     } catch (problem) {
+      if (signal.aborted) return;
       if (online.room?.id===id) roomPollFailures++;
       if ([403,410].includes(problem.status)&&online.room?.id===id) {
         const message=problem.status===410||!online.room.run?problem.message:'This lobby was reset. Join again to play.';
@@ -9863,10 +9913,12 @@ function scheduleRoomPoll(immediate=false) {
         render();
       }
     } finally {
-      roomPollInFlight=false;
-      const diagnostics=root.querySelector('[data-multiplayer-diagnostics]');
-      if (diagnostics) diagnostics.innerHTML=multiplayerDiagnosticRows();
-      scheduleRoomPoll();
+      if (roomPollRequest===request) {
+        roomPollRequest=null;
+        const diagnostics=root.querySelector('[data-multiplayer-diagnostics]');
+        if (diagnostics) diagnostics.innerHTML=multiplayerDiagnosticRows();
+        scheduleRoomPoll();
+      }
     }
   },!online.busy&&!roomPollFailures&&(immediate||needsUpdate&&!activeDrag)?0:pollDelay+(roomPollFailures?Math.random()*250:0));
 }
@@ -9919,7 +9971,7 @@ function changeRoom(operation,payload={},submission=null) {
         String(previous.run?.reward?.picks[previous.seat])===String(current.run?.reward?.picks[current.seat]);
       const sameTurn=payload.command&&isProceed(payload.command)&&previous.run?.combat?.round===current.run?.combat?.round&&
         previous.run?.reward?.locked===current.run?.reward?.locked&&
-        (previous.travelProposal===current.travelProposal||current.travelProposal===payload.command.id)&&
+        (kind!=='travel'||travelVote(previous,previous.seat)===travelVote(current,current.seat))&&
         previous.ready.includes(previous.seat)===current.ready.includes(current.seat);
       const lobbyReady=operation==='hero'&&!current.run;
       const samePing=operation==='ping'&&samePhase&&previous.run?.combat?.round===current.run?.combat?.round&&previous.runId===current.runId;

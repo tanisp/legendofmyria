@@ -1444,6 +1444,29 @@ function play(state,id,{hero=0,target,x=3,ready=8}={}) {
   return dispatch(state,{type:'play',hero,key:entry.key,target,x});
 }
 
+test('Conceal plays without an initial target and can mark a Back rank enemy', () => {
+  for (let tier=1;tier<=4;tier++) {
+    const state=encounterFixture('thetwins','BGL2');
+    const id='PFb'+tier;
+    const [enemy]=state.combat.enemies;
+    state.combat.enemies.forEach(foe=>{foe.slot=4;});
+    state.combat.location.hp=0;
+    state.combat.heroes[0].focus=2;
+    assert.deepEqual(combatTargets(state,0,cards[id],id),[null]);
+    const result=resolveChoices(play(state,id,{target:null}));
+    const actor=result.combat.heroes[0];
+    assert.ok(actor.played.some(card=>card.id===id),id);
+    assert.equal(actor.focus,3,id);
+    assert.ok(actor.tokens.stealth>0,id);
+    assert.equal(result.combat.enemies.find(foe=>foe.id===enemy.id).tokens.mark,1,id);
+  }
+  const state=encounterFixture('thetwins','BGL2');
+  state.combat.heroes[0].focus=0;
+  const result=play(state,'PFb1',{target:null});
+  assert.equal(result.combat.prompt,null);
+  assert.equal(result.combat.heroes[0].focus,1);
+});
+
 test('Skull Scavenger plays without targeting an enemy', () => {
   const state=encounterFixture('thetwins','BGL2');
   state.combat.enemies.forEach(foe=>{foe.slot=4;});

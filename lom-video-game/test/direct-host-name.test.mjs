@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
+import { WebSocket } from '../direct-server/vendor/ws/wrapper.mjs';
 
 const packageDir=process.env.LOM_WINDOWS_TEST_PACKAGE;
 test('The private host gets Creator access and invite guests join by name', {skip:!packageDir,timeout:20000},async()=>{
@@ -41,7 +42,7 @@ test('The private host gets Creator access and invite guests join by name', {ski
   }
   function client(host,origin) {
     let cookie='';
-    return (path,body,status=200)=>{
+    const send=(path,body,status=200)=>{
       return new Promise((resolve,reject)=>{
         const req=request({hostname:'127.0.0.1',port,path:'/lom/game/api/online'+path,
           method:body?'POST':'GET',headers:{Host:host,Origin:origin,Cookie:cookie,'Content-Type':'application/json'}},res=>{
@@ -57,6 +58,27 @@ test('The private host gets Creator access and invite guests join by name', {ski
         req.end(body?JSON.stringify(body):undefined);
       });
     };
+    send.socket=room=>new WebSocket('ws://127.0.0.1:'+port+'/lom/game/api/online/rooms/'+room+'/live',{
+      headers:{Host:host,Origin:origin,Cookie:cookie}
+    });
+    return send;
+  }
+  function receiveSnapshot(socket,minRevision=0) {
+    return new Promise((resolve,reject)=>{
+      const closed=()=>{
+        socket.off('message',message);
+        reject(Error('Live socket closed before receiving the room.'));
+      };
+      const message=data=>{
+        const view=JSON.parse(data.toString());
+        if (!view.room||view.room.revision<minRevision) return;
+        socket.off('message',message);
+        socket.off('close',closed);
+        resolve(view);
+      };
+      socket.once('close',closed);
+      socket.on('message',message);
+    });
   }
   try {
     await start();
@@ -87,6 +109,44 @@ test('The private host gets Creator access and invite guests join by name', {ski
     const returnHost=client(localHost,'http://'+localHost);
     assert.equal((await returnHost('/host-session',{name:'Tanis'})).user.name,owner.name);
     assert.equal((await returnHost(path)).room.seat,0);
+    const players=[host,invite];
+    async function timeAdventure(sockets) {
+      let revision=(await host(path)).room.revision;
+      revision=(await host(path+'/hero',{revision,id:'reaver',mentor:'adept'})).room.revision;
+      revision=(await invite(path+'/hero',{revision,id:'shifter',mentor:'crow'})).room.revision;
+      let current=(await host(path+'/start',{revision,seed:12345})).room;
+      const latencies=[];
+      for (let index=0;index<6;index++) {
+        const snapshots=sockets.map(socket=>receiveSnapshot(socket,current.revision+1));
+        const beginning=performance.now();
+        current=(await host(path+'/action',{revision:current.revision,command:{type:'pick',row:0,col:index%2}})).room;
+        for (const view of await Promise.all(snapshots)) assert.equal(view.room.revision,current.revision);
+        latencies.push(performance.now()-beginning);
+      }
+      const ordered=latencies.sort((a,b)=>a-b);
+      return {run:current,p50:ordered[2].toFixed(1),p95:ordered[5].toFixed(1)};
+    }
+    const sockets=players.map(player=>player.socket(room.id));
+    try {
+      const views=await Promise.all(sockets.map(socket=>receiveSnapshot(socket)));
+      assert.deepEqual(views.map(view=>view.room.seat),[0,1]);
+      const {run:started,...first}=await timeAdventure(sockets);
+      const closes=sockets.map(socket=>once(socket,'close'));
+      await host(path+'/close',{revision:started.revision,abandon:true});
+      await Promise.all(closes);
+      const second=(await host('/rooms',{})).room;
+      assert.equal(second.id,room.id);
+      await invite(path+'/join',{guestName:'Ryan'});
+      const replacements=players.map(player=>player.socket(room.id));
+      try {
+        const views=await Promise.all(replacements.map(socket=>receiveSnapshot(socket)));
+        assert.deepEqual(views.map(view=>view.room.seat),[0,1]);
+        const {run:next,...second}=await timeAdventure(replacements);
+        assert.notEqual(started.runId,next.runId);
+        console.log('Action-to-live-view ms before and after abandoning:',first,second);
+      } finally { for (const socket of replacements) socket.terminate(); }
+    } finally { for (const socket of sockets) socket.terminate(); }
+
   } finally {
     if (server?.exitCode===null&&server?.signalCode===null) await stop();
     await rm(dataDir,{recursive:true,force:true});

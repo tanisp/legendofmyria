@@ -155,8 +155,9 @@ for (let tier = 1; tier <= 4; tier++) {
   core['PFa'+tier] = [hit(tier===3?mod(2,'focus',3,2):Math.max(1,tier-1),{
     ...(tier===1?{conditionalApply:['vulnerable',atLeast('focus',2)]}:{apply:['vulnerable']}),
     ...(tier===2||tier===4?{spend:['mark',tier===4?4:2]}:{})})];
-  core['PFb'+tier] = [...(tier>1?[apply('mark')]:[]),gain('stealth'),gain('focus'),
-    ...(tier===1?[when(atLeast('focus',3),apply('mark'))]:tier===2?[when(atLeast('focus',3),selectAlly(adjacent,gain('stealth')))]:[selectAlly(adjacent,gain('stealth'))]),
+  const concealMark = ['choose-target',2,[apply('mark')]];
+  core['PFb'+tier] = [...(tier>1?[concealMark]:[]),gain('stealth'),gain('focus'),
+    ...(tier===1?[when(atLeast('focus',3),concealMark)]:tier===2?[when(atLeast('focus',3),selectAlly(adjacent,gain('stealth')))]:[selectAlly(adjacent,gain('stealth'))]),
     ...(tier===4?[draw(1)]:[])];
   core['CWa'+tier] = [hit(tier===3?mod(2,'mana',3,2):Math.max(1,tier-1),{
     ...(tier===1?{conditionalApply:['poison',atLeast('mana',2)]}:{apply:['poison']}),

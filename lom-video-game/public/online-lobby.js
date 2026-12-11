@@ -1,4 +1,4 @@
-import { patchNotes } from './patch-notes.js?v=v650';
+import { patchNotes } from './patch-notes.js?v=v651';
 import { playerNameLimit } from './player-name.js';
 
 export function onlineActionId() {
@@ -47,11 +47,11 @@ export function multiplayerDiagnostics() {
   return {...transport,median:percentile(.5),p95:percentile(.95),p99:percentile(.99)};
 }
 
-export async function onlineRequest(path,data) {
+export async function onlineRequest(path,data,{signal}={}) {
   const started=performance.now();
   transport.requests++;
   try {
-    const result=await requestOnline(path,data);
+    const result=await requestOnline(path,data,signal);
     transport.lastResponse=Date.now();
     if (result===null) transport.unchanged++;
     if (result?.ack) {
@@ -60,11 +60,13 @@ export async function onlineRequest(path,data) {
     }
     return result;
   } catch (error) {
-    transport.failures++;
+    if (!signal?.aborted) transport.failures++;
     throw error;
   } finally {
-    transport.samples.push(performance.now()-started);
-    if (transport.samples.length>120) transport.samples.shift();
+    if (!signal?.aborted) {
+      transport.samples.push(performance.now()-started);
+      if (transport.samples.length>120) transport.samples.shift();
+    }
   }
 }
 
@@ -79,13 +81,14 @@ export function onlineRoomUpdates(room) {
   return new EventSource(onlineURL(`rooms/${room}/updates?snapshot=1`),{withCredentials:true});
 }
 
-async function requestOnline(path, data) {
+async function requestOnline(path, data, signal) {
   const url=onlineURL(path);
   const options={cache:'no-store',credentials:'include'};
   if (data!==undefined) Object.assign(options,{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
   });
-  options.signal=AbortSignal.timeout(path.endsWith('/hover')?4000:12000);
+  const timeout=AbortSignal.timeout(path.endsWith('/hover')?4000:12000);
+  options.signal=signal?AbortSignal.any([signal,timeout]):timeout;
   const response=await fetch(url,options);
   const remoteBuild=response.headers.get('X-Myria-Build');
   if (/^Beta v[0-9]+$/.test(remoteBuild??'')&&

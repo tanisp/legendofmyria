@@ -30,7 +30,7 @@ export function attachRoomSockets(server,service,validHost) {
     if(!match||!validHost(host,req.headers.origin)||hub.clients.size>=96||
        !service.view(req,match[1],'auth')) return socket.destroy();
     hub.handleUpgrade(req,socket,head,client=>{
-      client.identity={headers:{cookie:req.headers.cookie}};
+      client.identity={headers:{host,cookie:req.headers.cookie},socket:{remoteAddress:req.socket.remoteAddress}};
       client.room=match[1];
       if(/delta=[12]$/.test(req.url))client.encode=createEncoder();
       client.alive=true;
