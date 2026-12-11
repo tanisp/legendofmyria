@@ -76,7 +76,7 @@ test('A compatible Windows release resumes the same online adventure and action 
         return original(url,init);
       };
     `);
-    child=spawn(process.execPath,['--import',preload,join(source,'lom-server.mjs'),'--local',
+    child=spawn(process.execPath,['--import',pathToFileURL(preload).href,join(source,'lom-server.mjs'),'--local',
       '--port',String(gamePort),'--dashboard-port',String(dashboardPort),'--data-dir',data],
     {cwd:source,stdio:['ignore','pipe','pipe','ipc'],env:{...process.env,LOM_UPDATE_CHECK_MS:'1000'}});
     ended=once(child,'exit');
