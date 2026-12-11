@@ -5,9 +5,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v628';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v629';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v628';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v629';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -6606,6 +6606,7 @@ mobileRewards.addEventListener('change',()=>{
   mapZoom=1;
   if (screen==='run'&&(state.phase==='map'||panel==='map-view'||state.phase==='rewards'&&!state.reward.locked)) render();
 });
+const handEase='cubic-bezier(.19,.82,.22,1)';
 const previewGrowthTime=75;
 const previewShrinkTime=150;
 const rewardHoverSelector='.rewards :is(.board-reward img,.art-button img)';
@@ -6682,9 +6683,9 @@ function shrinkCardHover() {
   const source=lifted?.placeholder??lifted?.enemy?.querySelector('.enemy-tray-art');
   const home=source?.getBoundingClientRect();
   const resting=face.getBoundingClientRect();
+  const fan=source&&handPose(source);
   let offscreen=false;
   if (home?.width&&home.height&&resting.width&&resting.height) {
-    const fan=handPose(source);
     const angle=fan?.angle??(parseFloat(getComputedStyle(source).rotate)||0);
     const sideways=Math.abs(angle)%180===90;
     const ratio=resting.width/resting.height;
@@ -6706,8 +6707,20 @@ function shrinkCardHover() {
       {duration:previewShrinkTime,fill:'both',easing:'ease-in-out'});
   }
   face.querySelector('.hover-resource-actions')?.remove();
-  const shrink=animateMotion(artwork,[{transform:current,opacity:1},{transform:sourcePose,opacity:offscreen?0:1}],
-    {duration:previewShrinkTime,easing:'ease-in',fill:'both'});
+  // A neighboring hover moves the destination while this card is coming home.
+  // Follow that displacement independently of the zoom and rotation.
+  if (fan&&home.width&&home.height) {
+    const followSlot=()=>{
+      if (!closingCardPreviews.has(face)||!source.isConnected) return;
+      const slot=source.getBoundingClientRect();
+      artwork.style.translate=`${slot.left-home.left}px ${slot.top-home.top}px`;
+      requestAnimationFrame(followSlot);
+    };
+    requestAnimationFrame(followSlot);
+  }
+  const frames=[{transform:current,opacity:1},{transform:sourcePose,opacity:offscreen?0:1}];
+  const shrink=fan?artwork.animate(frames,{duration:225,easing:handEase,fill:'both'}):
+    animateMotion(artwork,frames,{duration:previewShrinkTime,easing:'ease-in',fill:'both'});
   const finish=()=>{
     closingCardPreviews.delete(face);
     releaseHoverCard(face);
@@ -6942,11 +6955,18 @@ function handPose(image) {
 }
 function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedBox) {
   const enemy=board&&control?.matches('.enemy-face')?control.closest('.enemy-uses-tray'):null;
-  let restartingBox;
+  let restartingBox,restartingAngle=0;
   for (const closing of closingCardPreviews) {
     const lifted=liftedCards.get(closing);
     if (lifted?.placeholder!==card&&(!enemy||lifted?.enemy!==enemy)) continue;
-    restartingBox=closing.querySelector('.hover-card-art').getBoundingClientRect();
+    const returning=closing.querySelector('.hover-card-art');
+    restartingBox=returning.getBoundingClientRect();
+    if (handPose(card)) {
+      const matrix=new DOMMatrixReadOnly(getComputedStyle(returning).transform);
+      restartingAngle=Math.atan2(matrix.b,matrix.a)*180/Math.PI;
+      const width=returning.offsetWidth*Math.hypot(matrix.a,matrix.b);
+      restartingBox={...restartingBox.toJSON(),left:restartingBox.left+(restartingBox.width-width)/2,width};
+    }
     if (lifted.placeholder===card) card=lifted.card;
     closingCardPreviews.delete(closing);
     releaseHoverCard(closing);
@@ -7107,9 +7127,10 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
     if (actions) actions.hidden=false;
   };
   if (motion&&animate) {
-    const start=restartingBox?`translate(${restartingBox.left+restartingBox.width/2-x-sizeX/2}px,${restartingBox.top+restartingBox.height/2-y-sizeY/2}px) scale(${restartingBox.width/sizeX})`:pose;
-    const growth=animateMotion(artwork,[{transform:start},{transform:'translate(0,0) rotate(0deg) scale(1)'}],
-      {duration:previewGrowthTime,easing:'ease-out',fill:'both'});
+    const start=restartingBox?`translate(${restartingBox.left+restartingBox.width/2-x-sizeX/2}px,${restartingBox.top+restartingBox.height/2-y-sizeY/2}px) rotate(${restartingAngle}deg) scale(${restartingBox.width/sizeX})`:pose;
+    const frames=[{transform:start},{transform:'translate(0,0) rotate(0deg) scale(1)'}];
+    const growth=fan?artwork.animate(frames,{duration:176,easing:handEase,fill:'both'}):
+      animateMotion(artwork,frames,{duration:previewGrowthTime,easing:'ease-out',fill:'both'});
     growth.finished.then(revealDetails,()=>{});
   } else revealDetails();
 }
@@ -7180,7 +7201,7 @@ function hoveredClickTarget(target) {
     lifted?.enemy?.querySelector(`:scope > .push-controls [data-val="${CSS.escape(push)}"]`);
 }
 
-function beginCardHover(next,event) {
+function beginCardHover(next,event,fanTarget=false) {
   if (hoverResumePoint) {
     if (Math.hypot(event.clientX-hoverResumePoint[0],event.clientY-hoverResumePoint[1])<3) return;
     const previousTarget=document.elementFromPoint(...hoverResumePoint);
@@ -7194,7 +7215,7 @@ function beginCardHover(next,event) {
   const grow=()=>{
     if (hoverCard!==next.anchor||activeDrag||cardSpotlightOpen()) return;
     const pointedAt=document.elementFromPoint(...hoverPointer);
-    const current=(root.contains(pointedAt)||pointedAt?.closest('#campfire-deck-preview'))&&hoverCardAt(pointedAt);
+    const current=fanTarget&&next.anchor.isConnected?next:(root.contains(pointedAt)||pointedAt?.closest('#campfire-deck-preview'))&&hoverCardAt(pointedAt);
     if (!current||current.anchor!==hoverCard) return;
     const tray=current.control?.closest('.enemy-uses-tray')?.querySelector('.enemy-tray-art');
     const art=tray??current.card;
@@ -7221,6 +7242,24 @@ function bindCardHover(surface) {
   });
   surface.addEventListener('pointermove',event=>{
     if (hoverCard&&event.pointerType!=='touch') hoverPointer=[event.clientX,event.clientY];
+    // Use the resting slots, not the moving images, to browse overlapping cards.
+    if (activeFanSlot&&event.pointerType==='mouse'&&!event.buttons&&!activeDrag&&!targetingHover()&&
+        !cardSpotlightOpen()&&activeFanSlot.parentElement?.childElementCount>=7&&
+        (cardHoverPreview?.contains(event.target)||activeFanSlot.parentElement.contains(event.target))) {
+      const row=activeFanSlot.parentElement;
+      const slots=row.children;
+      const first=slots[0].getBoundingClientRect(),last=slots[slots.length-1].getBoundingClientRect();
+      const step=(last.left-first.left)/(slots.length-1);
+      const x=event.clientX-first.left;
+      if (step>0&&x>=0&&event.clientX<=last.right&&event.clientY>=first.top&&event.clientY<=first.bottom) {
+        const index=Math.min(slots.length-1,Math.floor(x/step));
+        const target=slots[index].querySelector('.art-button:not(:disabled) img');
+        if (target&&!slots[index].inert&&slots[index]!==activeFanSlot) {
+          beginCardHover(hoverCardAt(target),event,true);
+          return;
+        }
+      }
+    }
     if (!canBeginCardHover(event)) return;
     const next=hoverCardAt(event.target);
     if (!next?.options.board) return;

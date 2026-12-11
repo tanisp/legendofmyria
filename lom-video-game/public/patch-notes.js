@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v629', tags:['visual'], notes:[
+    'Crowded desktop hands overlap like a fan. Cards glide back into their moving slots as you browse the hand.'
+  ]},
   {version:'Beta v628', tags:['visual'], notes:[
     'Desktop hands fan out in a gentle curve. Hover a card to lift it upright as its neighbors ease aside.'
   ]},

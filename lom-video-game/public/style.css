@@ -4435,7 +4435,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .battlefield .hand-scroll > .card-stack:not(:only-child) > .art-button {
     rotate:var(--fan-angle);
     translate:calc(var(--fan-x) + var(--fan-room,0%)) var(--fan-y);
-    transition:translate 210ms cubic-bezier(.19,.82,.22,1);
+    transition:translate 225ms cubic-bezier(.19,.82,.22,1);
   }
   .hand-scroll > .card-stack:has(+ .card-stack + .card-stack + [data-fan-focus]) { --fan-room:-3%; }
   .hand-scroll > [data-fan-focus] + .card-stack + .card-stack + .card-stack { --fan-room:3%; }
@@ -4443,5 +4443,22 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .hand-scroll > [data-fan-focus] + .card-stack + .card-stack { --fan-room:5.5%; }
   .hand-scroll > .card-stack:has(+ [data-fan-focus]) { --fan-room:-10%; }
   .hand-scroll > [data-fan-focus] + .card-stack { --fan-room:10%; }
-  .battlefield .hand-scroll > [data-fan-focus] > .art-button:has(.hover-card-slot) { box-shadow:none; }
+  .battlefield .hand-scroll > .card-stack > .art-button:has(.hover-card-slot) { box-shadow:none; }
+  /* The preview uses 16.2% of the hand per card. Bound overlap so costs remain reachable. */
+  .battlefield .combat-cards .hand-scroll:has(> .card-stack:nth-child(7)) {
+    --fan-width:min(200px,max(16.2cqw,var(--combat-face-width)),calc((100cqh - 14px) / 1.69));
+    --fan-step:clamp(calc(var(--fan-width) * .36),
+      calc((100cqw - 6px - var(--fan-width)) / (var(--strip-weight) - 1)),
+      calc(var(--fan-width) * (.94 + .38 / (var(--strip-weight) - 1))));
+    gap:0;
+  }
+  .battlefield .combat-cards[data-max-hand] .hand-scroll:has(> .card-stack:nth-child(7)) {
+    --fan-width:min(var(--max-hand-width),calc((100cqh - 14px) / 1.69));
+  }
+  .battlefield .combat-cards .hand-scroll:has(> .card-stack:nth-child(7)) > .card-stack {
+    width:var(--fan-width);
+  }
+  .battlefield .combat-cards .hand-scroll:has(> .card-stack:nth-child(7)) > .card-stack:not(:last-child) {
+    margin-inline-end:calc(var(--fan-step) - var(--fan-width));
+  }
 }
