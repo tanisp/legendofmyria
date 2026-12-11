@@ -4,7 +4,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v645';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v645';
-import { createEffects } from './effect-runtime.js?v=v655';
+import { createEffects } from './effect-runtime.js?v=v657';
 import { createEnemyRules } from './enemy-rules.js?v=v605';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -2557,6 +2557,17 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
   const triggers=[...new Map(outcomes.flatMap(({forecast})=>[...forecast.triggers])).values()];
   return {changes,targetGroups:prompt?.targetGroups,targetOptions:prompt?.targetOptions,check:outcomes.some(({forecast})=>forecast.extreme?forecast.checkIndex:forecast.icons.length),followUp,...(maxX?{maxX}:{}),
     source:forecast.source??prompt?.source,activations:forecast.activations,triggers,preselectable,...(options?{options}:{})};
+}
+
+export function canAutoReady(state,seat) {
+  if (!canReady(state,seat,{type:'end'})) return false;
+  const battle=state.combat, actor=battle.heroes[seat];
+  return Boolean(actor?.hand)&&!actor.infiniteEnergy&&!supply(actor)&&
+    !actor.hand.some(entry=>!playability(state,seat,entry))&&
+    !actor.played.some(entry=>entry.ready&&!entry.done&&abilitiesOnActivate[entry.id])&&
+    !actor.energy.some(source=>canDowngradeHeroicEnergy(source)||relics[source.id]?.loss)&&
+    !heroSlots(state.party.length).some((_,slot)=>canMoveHero(state,seat,slot))&&
+    !(actor.tokens.move>0&&state.node.location==='MAL2'&&battle.location.hp>0);
 }
 
 export function canReady(state, seat, command) {

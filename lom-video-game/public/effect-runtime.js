@@ -695,6 +695,12 @@ export function createEffects(api) {
         const which=b==='all'?actor.hand.length:val(b);
         if(!which || !actor.hand.length) break;
         if(b==='all') {
+          if (a==='loss'&&actor.hand.some(entry=>entry.id==='RV06')) {
+            context.lastCount=0;
+            context.handRemovalStarted=false;
+            more(actor.hand.map(entry=>['remove-hand',a,entry.key,true]));
+            break;
+          }
           context.lastCount=actor.hand.length;
           const moved = actor.hand.splice(0);
           actor[a].push(...moved);
@@ -704,7 +710,10 @@ export function createEffects(api) {
           visual(state, `${heroes[hero.id].name} ${a==='loss'?'lost':'discarded'} ${moved.length} cards`, moved.map(card=>abilityArt(card.id)));
           break;
         }
-        if(!c) context.lastCount=0;
+        if(!c) {
+          context.lastCount=0;
+          context.handRemovalStarted=false;
+        }
         const count=Math.min(which,actor.hand.length);
         if (context.card==='SS14'&&a==='loss') {
           // Wild Evocation lets the player stop at any number, including zero.
@@ -734,7 +743,8 @@ export function createEffects(api) {
         const movement = a==='top' ? 'put a card on top of the deck' : a==='loss' ? 'lost a card' : 'discarded a card';
         visual(state, `${heroes[hero.id].name} ${movement}`, [abilityArt(entry.id)]);
         context.lastCost=Number(cards[entry.id]?.cost)||0;
-        const first=!c||!context.lastCount;
+        const first=!c||!(context.handRemovalStarted??context.lastCount);
+        context.handRemovalStarted=true;
         context.lastCount=(context.lastCount??0)+1;
         const offersPlay=a==='loss'&&entry.id==='RV06';
         const playsInstead=a==='discard'&&entry.id==='TC06';
@@ -760,6 +770,7 @@ export function createEffects(api) {
         const index=actor.loss.findIndex(entry=>entry.key===a);
         if (index>=0) {
           const [entry]=actor.loss.splice(index,1);
+          if (context.lastCount>0) context.lastCount--;
           recordPresent(entry);
           playHandTrigger(entry,`loss:${context.hero}`);
         }

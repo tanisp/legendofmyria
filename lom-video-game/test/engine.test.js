@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, energyConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, resolvingCards, heroTurnOpen, planEndTurn } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, energyConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, resolvingCards, heroTurnOpen, planEndTurn, canAutoReady } from '../public/engine.js';
 import { cards, enemies, encounters, faceURL, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { enemyPromptLabel } from '../public/engine.js';
@@ -3291,6 +3291,56 @@ test('Nerves of Steel stages its real card when played instead of lost',()=>{
   const lost=dispatch(waiting,{type:'choose-effect',option:1});
   assert.ok(lost.combat.heroes[0].loss.some(card=>card.key===nerves.key));
   assert.ok(!lost.combat.motionEvents.some(event=>event.id>waiting.combat.motionSerial&&event.art[0]?.key===nerves.key));
+});
+
+test("Death’s Breath offers Nerves of Steel and counts only cards actually lost",()=>{
+  const run=encounterFixture('thetwins','BGL2');
+  const actor=run.combat.heroes[0];
+  const nerves={id:'RV06',key:run.nextKey++};
+  const strike={id:'strike',key:run.nextKey++};
+  actor.hand=[nerves,strike];
+  actor.tokens={};
+  const enemy=run.combat.enemies[0];
+  enemy.tokens={};
+  enemy.hp=20;
+  const waiting=play(run,'RV20',{target:enemy.id});
+  assert.equal(waiting.combat.prompt?.label,'Play Nerves of Steel instead?');
+
+  const played=dispatch(waiting,{type:'choose-effect',option:0});
+  assert.ok(played.combat.heroes[0].played.some(card=>card.key===nerves.key));
+  assert.deepEqual(played.combat.heroes[0].loss.map(card=>card.key),[strike.key]);
+  assert.equal(played.combat.enemies.find(foe=>foe.id===enemy.id).hp,16);
+
+  const lost=dispatch(waiting,{type:'choose-effect',option:1});
+  assert.deepEqual(lost.combat.heroes[0].loss.map(card=>card.key),[nerves.key,strike.key]);
+  assert.equal(lost.combat.enemies.find(foe=>foe.id===enemy.id).hp,15);
+});
+
+test('Auto Ready waits for usable Energy, free cards, activations, and movement',()=>{
+  const run=encounterFixture('thetwins','MAL2');
+  const actor=run.combat.heroes[0];
+  actor.hand=[{id:'strike',key:run.nextKey++}];
+  actor.energy=[{id:'basic',ready:false}];
+  actor.floating=0;
+  actor.tokens={};
+  actor.played=[];
+  assert.equal(canAutoReady(run,0),true);
+
+  actor.energy[0].ready=true;
+  assert.equal(canAutoReady(run,0),false);
+  actor.energy[0].ready=false;
+  actor.floating=1;
+  assert.equal(canAutoReady(run,0),false);
+  actor.floating=0;
+
+  actor.hand.push({id:'TC01',key:run.nextKey++});
+  assert.equal(canAutoReady(run,0),false);
+  actor.hand.pop();
+  actor.played.push({id:'TC01',ready:true,key:run.nextKey++});
+  assert.equal(canAutoReady(run,0),false);
+  actor.played.pop();
+  actor.tokens.move=1;
+  assert.equal(canAutoReady(run,0),false);
 });
 
 test('Second Wind waits on the stack while Charged Thread pays for it',()=>{

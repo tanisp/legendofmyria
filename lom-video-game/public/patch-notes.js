@@ -15,6 +15,14 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v657',tags:['multiplayer','ux','bugfix'],notes:[
+    'Choice popups and the choosing hero glow blue. The multiplayer stack glows when it is waiting for your choice.',
+    'Multiplayer stack cards are 25% smaller, with the hero’s name underneath. The stack widens as cards are added.',
+    'Nerves of Steel can be played instead when lost from hand, including with Death’s Breath.',
+    'Auto Ready ends your turn when you have no Energy or legal actions left. It is on by default in multiplayer.',
+    'Hero trays glow red when incoming attacks could be lethal.',
+    'Virtues always show their help boxes on hover.'
+  ]},
   {version:'Beta v656',tags:['multiplayer','ux'],notes:[
     'Hero tabs follow the heroes’ left-to-right positions on the battlefield.',
     'Map vote badges stay visible on enlarged route hexes.'
