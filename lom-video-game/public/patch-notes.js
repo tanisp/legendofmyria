@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v637',tags:['visual'],notes:[
+    'Energy and In-Play use the same hover movement as your hand. Ready and spent cards move separately and stay straight.',
+    'Cards spread out when there is room, including small hands and sideways stacks.'
+  ]},
   {version:'Beta v636',tags:['visual'],notes:[
     'Music plays only on desktop. Mobile keeps sound effects.',
     'The desktop divider moves left as your hand shrinks, stopping at the pile buttons.',
