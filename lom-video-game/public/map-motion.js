@@ -61,7 +61,7 @@ export function playMapReveal(board, creating, startDelay=0) {
     const y=card.offsetTop+card.offsetHeight/2-tile.offsetTop-tile.offsetHeight/2;
     const landing=animateMotion(tile,[{opacity:0,transform:`translate(${x}px,${y}px) scale(.35) rotate(-13deg)`},
       {opacity:1,transform:'none'}],{...standardMotion,duration:380,delay:startDelay+610+index*64});
-    if (tile.matches('.map-hex')) hexContact(landing,tile);
+    hexContact(landing,tile);
   });
   const revealAt=startDelay+610+Math.max(0,tiles.length-1)*64+285;
   const finished=Math.max(revealAt,...flips(overview).map((tile,index)=>flipHex(tile,revealAt+index*100)));

@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v630', tags:['visual','ux'], notes:[
+    'Hovered cards keep their glow. Nearby cards fan out gently and return to their usual stacking order as soon as you move on.',
+    'The map landing sound starts on the Start hex.',
+    'Debug opens with Hand selected whenever the hero has a hand.',
+    'Account, Mods and sound controls stay available in Stats & History, Glossary and adventure menus.'
+  ]},
   {version:'Beta v629', tags:['visual'], notes:[
     'Crowded desktop hands overlap like a fan. Cards glide back into their moving slots as you browse the hand.'
   ]},

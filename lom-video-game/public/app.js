@@ -1,13 +1,13 @@
 import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound } from './audio.js?v=v626';
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v627';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v630';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v627';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v629';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v630';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v629';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v630';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -468,7 +468,7 @@ let pendingMapReveal=null, pendingMapTravel=null, mapPreview=null, mapPreviewCon
 let error = '';
 let toastMessage='', toastTimer, toastPinned=false;
 let debugError = '';
-const debugView = {tab:'piles',hero:0,zone:'deck',target:'hero',token:'bleed',filter:''};
+const debugView = {tab:'piles',hero:0,zone:'hand',target:'hero',token:'bleed',filter:''};
 let saveIssue = false;
 let popupEvent = null;
 const visualQueue = [];
@@ -1136,6 +1136,18 @@ function audioControls(id) {
       </section>`;
 }
 
+function titleAccountTools() {
+  return `<div class="title-account-tools">${offlineDownload?'':`${online.user?button(escape(online.user.displayName||online.user.name),'online-settings',
+        {css:'title-account',nativeTitle:'Account Settings'}):
+        button('Sign In','online-account',{css:'title-account'})}
+        ${canUseMods()?button(toolbarIcon('mods'),'mods',{css:'menu-icon title-mods',label:'Mods',nativeTitle:'Mods',expanded:panel==='mods'}):''}
+      `}
+        <button type="button" class="btn menu-icon title-sound" popovertarget="menu-audio"
+          aria-label="Sound options" title="Sound options" data-muted="${settings.muteAll}">${speakerIcon()}</button>
+        <div id="menu-audio" popover>${audioControls('menu-audio')}</div>
+      </div>`;
+}
+
 function menu() {
   const resume = state && !terminalRun(state);
   const place = encounterName(state?.node)??'';
@@ -1146,17 +1158,9 @@ function menu() {
   const join=offlineDownload?'':menuExpander('join','Join Adventure',menuJoinOptions);
   const continueOnline=onlineSaves.length?onlineContinue(onlineSave,hasOnlineRun&&!resume):'';
   return `<main class="title-screen main-menu${menuSection?' menu-open':''}">
-    <div class="title-toolbar" ${menuSection?'inert aria-hidden="true"':''}>
+    <div class="title-toolbar">
       ${versionButton(true)}
-      <div class="title-account-tools">${offlineDownload?'':`${online.user?button(escape(online.user.displayName||online.user.name),'online-settings',
-        {css:'title-account',nativeTitle:'Account Settings'}):
-        button('Sign In','online-account',{css:'title-account'})}
-        ${canUseMods()?button(toolbarIcon('mods'),'mods',{css:'menu-icon title-mods',label:'Mods',nativeTitle:'Mods',expanded:panel==='mods'}):''}
-      `}
-        <button type="button" class="btn menu-icon title-sound" popovertarget="menu-audio"
-          aria-label="Sound options" title="Sound options" data-muted="${settings.muteAll}">${speakerIcon()}</button>
-        <div id="menu-audio" popover>${audioControls('menu-audio')}</div>
-      </div>
+      ${titleAccountTools()}
     </div>
     <div class="title-inner">
       <div class="title-copy">
@@ -5192,6 +5196,7 @@ function render(options = {}) {
   }
   for (const child of [...root.childNodes]) if (child!==combatChoiceLayer) child.remove();
   root.insertAdjacentHTML('afterbegin',`${showTop?top():''}
+    ${screen==='stats'||screen==='glossary'?`<div class="title-toolbar page-tools">${titleAccountTools()}</div>`:''}
     ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog(openPatchUpdates)}
@@ -6654,6 +6659,7 @@ function setHandFocus(control) {
   activeFanSlot?.setAttribute('data-fan-focus','');
 }
 let activeFanSlot;
+const handReturns=new WeakMap();
 function clearCardHover() {
   setHandFocus(null);
   clearCardForecast(cardHoverForecast);
@@ -6707,20 +6713,25 @@ function shrinkCardHover() {
       {duration:previewShrinkTime,fill:'both',easing:'ease-in-out'});
   }
   face.querySelector('.hover-resource-actions')?.remove();
-  // A neighboring hover moves the destination while this card is coming home.
-  // Follow that displacement independently of the zoom and rotation.
-  if (fan&&home.width&&home.height) {
-    const followSlot=()=>{
-      if (!closingCardPreviews.has(face)||!source.isConnected) return;
-      const slot=source.getBoundingClientRect();
-      artwork.style.translate=`${slot.left-home.left}px ${slot.top-home.top}px`;
-      requestAnimationFrame(followSlot);
-    };
-    requestAnimationFrame(followSlot);
+  // Restore DOM stacking immediately. The button's own translate follows the fan.
+  if (fan) {
+    const button=source.closest('.art-button');
+    const box=artwork.getBoundingClientRect();
+    const matrix=new DOMMatrixReadOnly(current);
+    const scale=artwork.offsetWidth*Math.hypot(matrix.a,matrix.b)/fan.width;
+    const angle=Math.atan2(matrix.b,matrix.a)*180/Math.PI;
+    const dx=box.left+box.width/2-home.left-home.width/2;
+    const dy=box.top+box.height/2-home.top-home.height/2;
+    closingCardPreviews.delete(face);
+    releaseHoverCard(face);
+    const start=`rotate(${-fan.angle}deg) translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${scale})`;
+    const returning=button.animate([{transform:start},{transform:'rotate(0deg) translate(0px,0px) rotate(0deg) scale(1)'}],
+      {duration:225,easing:handEase});
+    handReturns.set(button,returning);
+    return;
   }
   const frames=[{transform:current,opacity:1},{transform:sourcePose,opacity:offscreen?0:1}];
-  const shrink=fan?artwork.animate(frames,{duration:225,easing:handEase,fill:'both'}):
-    animateMotion(artwork,frames,{duration:previewShrinkTime,easing:'ease-in',fill:'both'});
+  const shrink=animateMotion(artwork,frames,{duration:previewShrinkTime,easing:'ease-in',fill:'both'});
   const finish=()=>{
     closingCardPreviews.delete(face);
     releaseHoverCard(face);
@@ -6858,7 +6869,7 @@ function copyPreviewHighlight(image, card, control) {
       image.style.outlineOffset='-2px';
     }
   }
-  if (shadow) image.style.boxShadow=shadow.boxShadow;
+  if (shadow&&!cardGlowClasses.some(name=>card.classList.contains(name))) image.style.boxShadow=shadow.boxShadow;
 }
 
 function hoverResourceActions(control) {
@@ -6961,12 +6972,6 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
     if (lifted?.placeholder!==card&&(!enemy||lifted?.enemy!==enemy)) continue;
     const returning=closing.querySelector('.hover-card-art');
     restartingBox=returning.getBoundingClientRect();
-    if (handPose(card)) {
-      const matrix=new DOMMatrixReadOnly(getComputedStyle(returning).transform);
-      restartingAngle=Math.atan2(matrix.b,matrix.a)*180/Math.PI;
-      const width=returning.offsetWidth*Math.hypot(matrix.a,matrix.b);
-      restartingBox={...restartingBox.toJSON(),left:restartingBox.left+(restartingBox.width-width)/2,width};
-    }
     if (lifted.placeholder===card) card=lifted.card;
     closingCardPreviews.delete(closing);
     releaseHoverCard(closing);
@@ -6975,6 +6980,15 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const location=board&&control?.matches('.board-location > button');
   const source=enemy?.querySelector('.enemy-tray-art')??card;
   if (!source) return;
+  const returning=handReturns.get(control);
+  if (returning?.playState==='running') {
+    const box=source.getBoundingClientRect();
+    const matrix=new DOMMatrixReadOnly(getComputedStyle(control).transform);
+    restartingAngle=handPose(source).angle+Math.atan2(matrix.b,matrix.a)*180/Math.PI;
+    const width=source.offsetWidth*Math.hypot(matrix.a,matrix.b);
+    restartingBox={left:box.left+(box.width-width)/2,top:box.top,width,height:box.height};
+    returning.cancel();
+  }
   const {left,top,width,height}=source.getBoundingClientRect();
   if (!width||!height||!source.naturalWidth) return;
   const ratio=enemy?width/height:card.naturalWidth/card.naturalHeight;
@@ -7098,7 +7112,9 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const sizeX=retainedBox?.width??Math.min(desiredWidth,(innerHeight-2*inset-warningSpace)*ratio);
   const sizeY=retainedBox?.height??sizeX/ratio;
   const sides={left:upgrade?sizeX*.8+gap:0,right:following?sizeX*.8+gap:0};
-  const x=retainedBox?.left??Math.max(inset+sides.left,Math.min(left+(width-sizeX)/2,innerWidth-inset-sizeX-sides.right));
+  const fanBounds=fan&&activeFanSlot?.getBoundingClientRect();
+  const center=fanBounds?fanBounds.left+fanBounds.width/2:left+width/2;
+  const x=retainedBox?.left??Math.max(inset+sides.left,Math.min(center-sizeX/2,innerWidth-inset-sizeX-sides.right));
   const y=retainedBox?.top??Math.max(inset+warningSpace,Math.min(top+(height-sizeY)/2-(fan?baseWidth*.22:0),innerHeight-inset-sizeY));
   Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
   const push=enemy?.querySelector(':scope > .push-controls');
@@ -8701,7 +8717,7 @@ root.addEventListener('click', event => {
     if (act==='debug') {
       if (!canDebugRun()) return;
       debugView.hero = activeHero;
-      if (!debugPile(state,debugView.hero,debugView.zone)) debugView.zone = 'deck';
+      debugView.zone = debugPile(state,activeHero,'hand') ? 'hand' : 'deck';
       debugView.filter = '';
       debugError = '';
       panel = 'debug';
@@ -8768,7 +8784,7 @@ root.addEventListener('click', event => {
       }
       return;
     }
-    if (act==='mods'&&canUseMods()&&(screen==='menu'||screen==='run'&&panel==='settings'&&!terminalRun(state))) {
+    if (act==='mods'&&canUseMods()&&(['menu','stats','glossary'].includes(screen)||screen==='run'&&panel==='settings'&&!terminalRun(state))) {
       panel=act;
       return render();
     }
@@ -8847,7 +8863,7 @@ root.addEventListener('click', event => {
       startReplay(state);
       undoHistory.length = 0;
       phaseHistory.length = 0;
-      Object.assign(debugView,{hero:0,zone:'deck',target:'hero',filter:''});
+      Object.assign(debugView,{hero:0,zone:'hand',target:'hero',filter:''});
       activeHero = 0; selectedTask = null; selectedCard = null;
       pendingRewardDeal=true;
       pendingPhaseIntro=actPhaseIntro(state);
