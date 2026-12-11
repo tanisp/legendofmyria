@@ -5,9 +5,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v634';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v635';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v634';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v635';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -6372,6 +6372,7 @@ function releaseHoverCard(face) {
   if (!face) return;
   const lifted=liftedCards.get(face);
   if (lifted) {
+    lifted.rowObserver?.disconnect();
     const {card,placeholder,style,enemy,rewardPair}=lifted;
     rewardPair?.removeAttribute('data-reward-preview');
     if (enemy) enemy.removeAttribute('data-enemy-preview');
@@ -6414,6 +6415,7 @@ function shrinkCardHover() {
   hoverCard=cardHoverPreview=null;
   if (!face) return;
   const lifted=liftedCards.get(face);
+  lifted?.rowObserver?.disconnect();
   let sourcePose=lifted?.pose;
   if (!sourcePose||settings.reduceAnimations||matchMedia('(prefers-reduced-motion:reduce)').matches) {
     releaseHoverCard(face);
@@ -6536,6 +6538,8 @@ function placeHoverHelp(face, card, inset, gap, warningSpace, sides={}, below=0)
   for (const [name,preferredWidth,order] of groups) {
     const group=face.querySelector('.hover-card-'+name);
     if (!group) continue;
+    group.hidden=false;
+    group.style.removeProperty('left');
     placeGroup:
     for (const scale of [1,.8,.65]) for (const direction of order) {
       const lane=lanes[direction];
@@ -6867,13 +6871,28 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   }
   const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
   const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
-  liftedCards.set(face,{card,placeholder,style,pose,enemy,rewardPair,clickControl,upgrade,sourceControl:control});
+  const lifted={card,placeholder,style,pose,enemy,rewardPair,clickControl,upgrade,sourceControl:control};
+  liftedCards.set(face,lifted);
+  if (desktopCards.matches&&placeholder?.closest('.combat-resources')) {
+    // The popover leaves the row. Its placeholder still follows the row's transition,
+    // and its content width is upright even when a spent card is rotated.
+    lifted.rowObserver=new ResizeObserver(([entry])=>{
+      if (cardHoverPreview!==face||!entry.contentRect.width||activeDrag?.sourceHover===face) return;
+      const w=Math.min(entry.contentRect.width*growth,widthLimit,comparisonLimit,(innerHeight-2*inset-warningSpace)*ratio);
+      const h=w/ratio;
+      const left=Math.max(inset,Math.min(center-w/2,innerWidth-inset-w));
+      const y=Math.max(inset+warningSpace,Math.min(top+(height-h)/2,innerHeight-inset-h));
+      Object.assign(face.style,{left:left+'px',top:y+'px',width:w+'px',height:h+'px'});
+      if (help&&face.hasAttribute('data-hover-ready')) placeHoverHelp(face,face.getBoundingClientRect(),inset,gap,warningSpace,sides);
+    });
+    lifted.rowObserver.observe(placeholder);
+  }
   const revealDetails=()=>{
     if (cardHoverPreview!==face) return;
     if (help) {
       // Help content stays out of the animated artwork and is measured once the art settles.
       face.insertAdjacentHTML('beforeend',hoverHelpMarkup(help));
-      placeHoverHelp(face,{left:x,top:y,right:x+sizeX,bottom:y+sizeY,width:sizeX,height:sizeY},inset,gap,warningSpace,sides);
+      placeHoverHelp(face,face.getBoundingClientRect(),inset,gap,warningSpace,sides);
     }
     face.dataset.hoverReady='';
     if (actions) actions.hidden=false;

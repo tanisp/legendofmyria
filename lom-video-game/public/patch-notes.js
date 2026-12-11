@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v635',tags:['visual'],notes:[
+    'Hovered Energy and In-Play cards grow with their row, even when you hold the pointer still.'
+  ]},
   {version:'Beta v634',tags:['visual','ux'],notes:[
     'Desktop combat stacks In-Play above Energy. Hover a row for 60% of the space. A fully spent row makes room for the other one.',
     'End Turn moves to the left of the pile buttons. Spent cards enlarge immediately.',
