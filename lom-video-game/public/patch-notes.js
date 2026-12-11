@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v613', tags:['visual','bugfix'], notes:[
+    'Enemies now stay fully visible until their death effect begins. Removed the old fade and shrink before the effect.'
+  ]},
   {version:'Beta v612', tags:['visual'], notes:[
     'Enemies shatter under attacks, collapse inward from ability or true damage, drain away from Bleed, and dissolve from Poison.',
     'Death effects grow stronger at 10 and 30 damage. Attacks dealing 50 or more explode the card into red-hot fragments.'

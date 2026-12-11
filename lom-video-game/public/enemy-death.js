@@ -65,7 +65,7 @@ function capture(sprite) {
   return sheet;
 }
 // Follow the existing Web Animation clock, including fast mode, cancellation and finale timing.
-// Leave the normal fade intact if the artwork or Canvas is unavailable.
+// The sprite stays fully visible until the canvas takes over or the scene is removed.
 export function animateEnemyDeath(sprite, animation, delay, duration, style) {
   let frame,
     timer,
@@ -105,7 +105,6 @@ export function animateEnemyDeath(sprite, animation, delay, duration, style) {
         for (const child of sprite.children) child.style.visibility = 'hidden';
         sprite.style.overflow = 'visible';
         sprite.append(canvas);
-        animation.effect.setKeyframes([{ opacity: 1 }, { opacity: 1 }]);
       }
       draw(progress);
     }
