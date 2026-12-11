@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v634',tags:['visual','ux'],notes:[
+    'Desktop combat stacks In-Play above Energy. Hover a row for 60% of the space. A fully spent row makes room for the other one.',
+    'End Turn moves to the left of the pile buttons. Spent cards enlarge immediately.',
+    'Retired Focus Play, Max Card View, Hide Spent, pile placement, Energy order and hover effect preview settings.'
+  ]},
   {version:'Beta v633',tags:['ux'],notes:[
     'Heroic Energy upgrades play Buff. Downgrades play Debuff as the card flips, then Mana Surge as the Energy appears.'
   ]},
