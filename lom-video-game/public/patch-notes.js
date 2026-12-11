@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v615', tags:['ux'], notes:[
+    'Removed the Hero Aspects button from the combat toolbar.'
+  ]},
   {version:'Beta v614', tags:['visual'], notes:[
     'Destroyed locations use the same damage-based effects as enemies, including the red explosion on attacks dealing 50 or more.'
   ]},

@@ -6,7 +6,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v603';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v614';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v615';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1664,7 +1664,6 @@ function top() {
         ${screen==='run'&&!readOnly?toolbarButton('map','map-view','Map',{pressed:state.phase==='map'||panel==='map-view'}):''}
         ${screen==='run'?toolbarButton('decks','deck','Decks',{pressed:panel==='deck'}):''}
         ${screen==='run'?toolbarButton('log','log','Adventure Log',{pressed:panel==='log'||showingLogDock()}):''}
-        ${screen==='run'&&state.phase==='combat'&&online.user?.creator===true?button('Hero Aspects','hero-aspects',{css:'quiet',pressed:settings.heroStats,keyshortcuts:keyShortcut('heroStatsKey'),nativeTitle:`Hero Aspects (${keyHint('heroStatsKey')})`}):''}
         ${toolbarButton('settings','settings','Settings')}
         ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{
           keyshortcuts:keyShortcut('undoKey'),
@@ -8596,7 +8595,6 @@ root.addEventListener('click', event => {
       panel=act;
       return render();
     }
-    if (act==='hero-aspects'&&online.user?.creator===true&&screen==='run'&&state.phase==='combat') return toggleHeroAspects();
     if (act==='mods-choose') return chooseModsFolder();
     if (act==='mods-open') return openModsFolder();
     if (act==='mods-reload') return reloadModsFolder();
