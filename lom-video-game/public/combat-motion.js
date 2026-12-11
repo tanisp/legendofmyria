@@ -1951,7 +1951,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       endsAt=Math.max(endsAt,delay);
       continue;
     }
-    const recipient=mode==='curse'?token?.recipient:null;
+    const recipient=mode==='curse'?token?.recipient:
+      cue?.phase.startsWith('party-energy-loss:')?`hero:${cue.seat}`:null;
     const onBoard=id=>id?.startsWith('hero:')||id?.startsWith('target:');
     const start=from?.startsWith('intention:')?intentionPosition(from):
       onBoard(from)?boardPosition(from):before.get(from)??after.get(from)??boardPosition(recipient);

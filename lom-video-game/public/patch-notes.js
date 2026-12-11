@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v655',tags:['multiplayer','ux'],notes:[
+    'When an exhausted hero takes damage online, everyone chooses their Energy loss at once. The cards are lost together before the next attack.'
+  ]},
   {version:'Beta v654',tags:['multiplayer','ux'],notes:[
     'Start loading opening combat artwork in the background while the party sets up.',
     'Play the ping sound for everyone when a teammate pings, including while actions are being submitted.',

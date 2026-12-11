@@ -5,6 +5,7 @@ import { validHostedRecap } from './public/history-validation.js';
 import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { partyEnergyLossPrompt } from './public/effect-runtime.js';
 import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, supply, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
 import { encounters, encounterName, heroes } from './public/content.js';
 import { backfillRedDraws } from './public/red-draw-history.js';
@@ -143,7 +144,8 @@ function resolvingAction(room,includePrivate=false) {
     context?.heroic?energyArt(context.heroic,battle.heroes[context.hero]?.energy.find(source=>source.id===context.heroic)?.upgraded):null;
   const name=prompt.source??effectSource(context)??origin?.name??'Combat effect';
   const forecast=pendingPushForecast(room.run)??((origin?.image===art?.image||origin?.name===name)?origin?.forecast:null);
-  return {seat:origin?.seat??context?.hero??null,chooser:context?.hero??null,name,
+  const chooser=prompt.partyEnergyLoss?prompt.partyEnergyLoss.indexOf(null):context?.hero??null;
+  return {seat:origin?.seat??chooser,chooser,name,
     label:enemyPromptLabel(room.run),image:art?.image??origin?.image??null,
     ...(forecast?{forecast}:{}),
     ...(origin&&origin.name!==name?{origin:origin.name}:{})};
@@ -302,6 +304,15 @@ function project(run,seat,developer,plan,queue) {
       if (index===seat && hero.energyDeck && !developer) hero.energyDeck.sort((a,b)=>String(a?.id??a).localeCompare(String(b?.id??b)));
     });
     battle.playingAbilities=resolvingCards(battle);
+    if (battle.prompt?.partyEnergyLoss) {
+      const pending=battle.prompt;
+      battle.prompt=partyEnergyLossPrompt(battle,seat);
+      if (battle.prompt) battle.contexts[pending.context]={...battle.contexts[pending.context],hero:seat};
+      else {
+        battle.waitingFor=pending.partyEnergyLoss.indexOf(null);
+        battle.waitingSource=pending.source;
+      }
+    }
     const promptOwner=battle.contexts[battle.prompt?.context]?.hero;
     if (battle.prompt && promptOwner!==seat) {
       battle.waitingFor=promptOwner;
@@ -734,12 +745,15 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     if (globalActions.has(type)) check(seat===0,403,'The room host advances the party.');
     const owners=state.combat?.contexts;
     const promptSeat=owners?.[state.combat.prompt?.context]?.hero;
-    if (type==='choose-effect'||type==='cancel-card') check(promptSeat===seat,403,'That choice belongs to another hero.');
+    if (promptActions.has(type)) {
+      const allowed=state.combat?.prompt?.partyEnergyLoss?type==='choose-effect'&&partyEnergyLossPrompt(state.combat,seat):promptSeat===seat;
+      check(allowed,403,'That choice belongs to another hero.');
+    }
     const combat=state.phase==='combat';
     let travel=room.travelProposal??null;
     let ballots=routeBallots(room);
     let roll=null;
-    let replayCommand=input;
+    let replayCommand=type==='choose-effect'&&state.combat?.prompt?.partyEnergyLoss?{...input,hero:seat}:input;
     let ready=[...room.ready];
     const readyChoices={...room.readyChoices};
     let next=state;
@@ -1293,7 +1307,8 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
           }
           const liveChoice=sameStep&&promptActions.has(type)&&(
             input.plan?currentSelection(room,seat)?.id===input.plan:
-              context.choice?context.choice===promptSignature(room.run.combat?.prompt):context.revision===room.run.revision
+              context.choice?context.choice===promptSignature(room.run.combat?.prompt?.partyEnergyLoss?
+                partyEnergyLossPrompt(room.run.combat,seat):room.run.combat?.prompt):context.revision===room.run.revision
           );
           if (operation==='action'&&context) {
             check(sameStep&&(!promptActions.has(type)||liveChoice),409,'That phase or choice has already changed.');

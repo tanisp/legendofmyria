@@ -4,7 +4,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v645';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v645';
-import { createEffects } from './effect-runtime.js?v=v645';
+import { createEffects } from './effect-runtime.js?v=v655';
 import { createEnemyRules } from './enemy-rules.js?v=v605';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1613,7 +1613,11 @@ function queueExhaustionLoss(state) {
   delete battle.exhaustedHits;
   const steps=[];
   for(let hit=0;hit<hits;hit++){
-    for(const [hero] of state.party.entries()) steps.push([{hero,effectName:'Exhausted hero damaged'},[['choose-energy-loss']]]);
+    if (state.concurrentChoices&&state.party.length>1) {
+      steps.push([{hero:0,effectName:'Exhausted hero damaged'},[['choose-party-energy-loss']]]);
+    } else for (const [hero] of state.party.entries()) {
+      steps.push([{hero,effectName:'Exhausted hero damaged'},[['choose-energy-loss']]]);
+    }
     steps.push([{hero:0},[['check-combat-end']]]);
   }
   for(const [context,queue] of steps.reverse())effects.start(state,context,queue,true);
@@ -2238,7 +2242,8 @@ function runCombatAction(state, command, payment) {
 }
 
 // Preview possible hit checks without reading hidden cards or changing the saved fight.
-export const effectChoiceSignature = prompt => prompt?JSON.stringify([prompt.label,prompt.source,prompt.choices]):null;
+export const effectChoiceSignature = prompt => prompt?JSON.stringify(prompt.partyEnergyLoss?[prompt.label,prompt.source,prompt.choices,prompt.context]:
+  [prompt.label,prompt.source,prompt.choices]):null;
 
 export function enemyPromptLabel(state,battle=state.combat) {
   const prompt=battle?.prompt;
@@ -2689,7 +2694,8 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
       const labels=chosen.map(index=>prompt?.choices[index]?.[0]).filter(Boolean);
       if (labels.length) withCardLog(state,prompt.context,state.combat.contexts[prompt.context],
         ()=>note(state,`${prompt.label} · Chose ${labels.join(', ')}.`));
-      effects.choose(state,selection);
+      if (prompt?.partyEnergyLoss) effects.choosePartyEnergyLoss(state,command.hero,selection);
+      else effects.choose(state,selection);
     }
     else {
       require(!state.combat.prompt,'Resolve the current card choice first.');

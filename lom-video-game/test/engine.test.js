@@ -2002,6 +2002,43 @@ test('a positive hit on an already exhausted hero makes each hero lose one in-pl
   assert.deepEqual(pending.party.slice(1).map(hero=>hero.hp),[10,10]);
 });
 
+test('online exhaustion waits for every choice and groups each hit’s Energy loss', () => {
+  const state=exhaustionFixture(0,2);
+  state.concurrentChoices=true;
+  const oldEnergy=state.combat.heroes.map(actor=>actor.energy.map(source=>source.key));
+  const pending=dispatch(state,{type:'end'});
+  assert.deepEqual(pending.combat.prompt.partyEnergyLoss,[null,null,null]);
+  const submitted=dispatch(pending,{type:'choose-effect',hero:2,option:1});
+  assert.deepEqual(submitted.combat.prompt.partyEnergyLoss,[null,null,1]);
+  assert.deepEqual(submitted.combat.heroes.map(actor=>actor.energy.map(source=>source.key)),oldEnergy);
+  assert.throws(()=>dispatch(submitted,{type:'choose-effect',hero:2,option:0}),/available Energy/);
+  const resumed=JSON.parse(JSON.stringify(submitted));
+  const waiting=dispatch(resumed,{type:'choose-effect',hero:0,option:0});
+  const second=dispatch(waiting,{type:'choose-effect',hero:1,option:0});
+  const losses=second.combat.motionEvents.filter(event=>event.partyMotion?.phase.startsWith('party-energy-loss:'));
+  assert.deepEqual(losses.map(event=>event.partyMotion.seat),[0,1,2]);
+  assert.equal(new Set(losses.map(event=>event.partyMotion.phase)).size,1);
+  assert.ok(losses.at(-1).id<second.combat.motionEvents.filter(event=>event.mode==='attack').at(-1).id);
+  assert.deepEqual(second.combat.heroes.map(actor=>actor.energyLoss.map(source=>source.key)),
+    [[oldEnergy[0][0]],[oldEnergy[1][0]],[oldEnergy[2][1]]]);
+  assert.notEqual(second.combat.prompt.context,pending.combat.prompt.context);
+});
+
+test('online exhaustion applies all Energy losses before defeat from a last card', () => {
+  const state=exhaustionFixture(0,2);
+  state.concurrentChoices=true;
+  state.combat.heroes[1].energy.splice(1);
+  const pending=dispatch(state,{type:'end'});
+  assert.deepEqual(pending.combat.prompt.partyEnergyLoss,[null,0,null]);
+  const waiting=dispatch(pending,{type:'choose-effect',hero:2,option:0});
+  assert.equal(waiting.phase,'combat');
+  const result=dispatch(waiting,{type:'choose-effect',hero:0,option:0});
+  assert.equal(result.phase,'defeat');
+  const losses=result.lastCombatMotion.filter(event=>event.partyMotion?.phase.startsWith('party-energy-loss:'));
+  assert.deepEqual(losses.map(event=>event.partyMotion.seat),[0,1,2]);
+  assert.equal(result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial&&event.mode==='attack').length,1);
+});
+
 test('the exhausting hit, a zero-damage hit, and a missed hit do not remove Energy', () => {
   for (const scenario of ['first exhaustion','blocked','missed']) {
     const state=exhaustionFixture(scenario==='first exhaustion'?1:0);

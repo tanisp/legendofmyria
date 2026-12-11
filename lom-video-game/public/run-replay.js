@@ -1,3 +1,4 @@
+import { partyEnergyLossPrompt } from './effect-runtime.js?v=v655';
 import { takeReplayEvidence, validReplayEvidence } from './replay-evidence.js?v=v556';
 import { availableNodes } from './engine.js?v=v556';
 import { cards, encounters, encounterName, enemies, heroes, heroSlot, locations, relics } from './content.js?v=v449';
@@ -50,7 +51,7 @@ function snapshot(state, votes) {
 
 function describeDecision(state,command,seat) {
   const actor=state.combat?.heroes[seat];
-  const prompt=state.combat?.prompt;
+  const prompt=state.combat?.prompt?.partyEnergyLoss?partyEnergyLossPrompt(state.combat,seat):state.combat?.prompt;
   const who=state.party[seat]&&heroes[state.party[seat].id].name;
   const owned=(title,id)=>({title:who?who+' · '+title:title,card:id});
   switch(command.type) {

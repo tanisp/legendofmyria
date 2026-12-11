@@ -8,6 +8,14 @@ import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActio
 export const nearbyHeroes = (state,index,includeSelf=false) => state.party.flatMap((hero,i)=>
   hero.hp>0&&(i===index?includeSelf:Math.abs(heroSlot(state.party,hero)-heroSlot(state.party,state.party[index]))===1)?[i]:[]);
 
+export function partyEnergyLossPrompt(battle,seat) {
+  const prompt=battle?.prompt;
+  if (!Array.isArray(prompt?.partyEnergyLoss)||prompt.partyEnergyLoss[seat]!==null) return null;
+  return {...prompt,partyEnergyLoss:true,choices:energyLossChoices(battle.heroes[seat])};
+}
+
+const energyLossChoices=actor=>actor.energy.map((source,index)=>[source.name,['remove-energy',index]]);
+
 function occupiesRank(enemy,rank) {
   const lastSlot=enemy.slot+(enemies[enemy.kind]?.large?1:0);
   return Math.floor(enemy.slot/2)<=rank&&Math.floor(lastSlot/2)>=rank;
@@ -334,6 +342,39 @@ export function createEffects(api) {
     }
     state.combat.prompt=null;
     prepend(state,prompt.context,chosen.flatMap(index=>prompt.choices[index].slice(1)),prompt.credits);
+    pump(state);
+  }
+
+  function loseEnergy(state,seat,index,source,redPhase,phase) {
+    const battle=state.combat, actor=battle.heroes[seat];
+    const [removed]=actor.energy.splice(index,1);
+    if (!removed) return;
+    (actor.energyLoss??=[]).push(removed);
+    recordActionValue(state,'Lose Energy',1,seat,undefined,redPhase);
+    recordCardEffect(state,source,'cardsLost');
+    const art=[energyArt(removed.id,removed.upgraded)];
+    combatMotion(state,'move',`energy:${seat}:${removed.key}`,'loss:'+seat,art);
+    if (phase) battle.motionEvents.at(-1).partyMotion={phase,seat};
+    recordCardEffect(state,energyCardSource(removed,seat),'lost');
+    visual(state,`${heroes[state.party[seat].id].name} lost ${removed.name}`,art);
+  }
+
+  function losePartyEnergy(state,choices,context) {
+    const phase='party-energy-loss:'+context;
+    for (const [seat,index] of choices.entries()) {
+      if (index>=0) loseEnergy(state,seat,index,undefined,undefined,phase);
+    }
+    api.finishDefeatIfNeeded(state);
+  }
+
+  function choosePartyEnergyLoss(state,seat,selection) {
+    const battle=state.combat, prompt=partyEnergyLossPrompt(battle,seat);
+    if (!prompt||!Number.isInteger(selection)||!prompt.choices[selection]) throw Error('Choose an available Energy card.');
+    const pending=battle.prompt;
+    pending.partyEnergyLoss[seat]=selection;
+    if (pending.partyEnergyLoss.includes(null)) return;
+    battle.prompt=null;
+    losePartyEnergy(state,pending.partyEnergyLoss,pending.context);
     pump(state);
   }
 
@@ -1188,23 +1229,20 @@ export function createEffects(api) {
         chooseEnemy('Choose an enemy',targetsInRange(state,a??cards[context.card].range).map(foe=>[namedTarget(foe),['set','target',foe.id],...b]),c);
         break;
       case 'choose-energy-loss': {
-        const choices=actor.energy.map((source,index)=>[source.name,['remove-energy',index]]);
+        const choices=energyLossChoices(actor);
         if(choices.length===1)more(choices[0].slice(1));
         else prompt('Choose an Energy card to lose',choices);
         break;
       }
-      case 'remove-energy': {
-        const [removed]=actor.energy.splice(a,1);
-        if (removed) {
-          (actor.energyLoss??=[]).push(removed);
-          measure('Lose Energy',1);
-          recordCardEffect(state,source,'cardsLost');
-          const art=[energyArt(removed.id,removed.upgraded)];
-          combatMotion(state,'move',`energy:${context.hero}:${removed.key}`,'loss:'+context.hero,art);
-          recordCardEffect(state,energyCardSource(removed,context.hero),'lost');
-          visual(state, `${heroes[hero.id].name} lost ${removed.name}`, art);
-          if (!actor.energy.length) api.finishDefeatIfNeeded(state);
-        }
+      case 'remove-energy':
+        loseEnergy(state,context.hero,a,source,context.redPhase);
+        if (!actor.energy.length) api.finishDefeatIfNeeded(state);
+        break;
+      case 'choose-party-energy-loss': {
+        const choices=battle.heroes.map(({energy})=>energy.length>1?null:energy.length-1);
+        if (choices.includes(null)) {
+          battle.prompt={context:id,label:'Choose an Energy card to lose',source:context.effectName,choices:[],partyEnergyLoss:choices};
+        } else losePartyEnergy(state,choices,id);
         break;
       }
       case 'enemy-stage': api.enemyStage(state,a,b,c);break;
@@ -1216,5 +1254,5 @@ export function createEffects(api) {
       default: throw Error('Unimplemented 2027 action '+op);
     }
   }
-  return {start,pump,choose,hasReadyCondition,describeEnemyEffects};
+  return {start,pump,choose,choosePartyEnergyLoss,hasReadyCondition,describeEnemyEffects};
 }
