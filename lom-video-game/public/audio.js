@@ -1,5 +1,5 @@
 // Playback is local to this browser. No audio state is sent with a run.
-import { negativeTokens } from './content.js?v=v449';
+import { heroSlot, negativeTokens } from './content.js?v=v449';
 
 export const audioDefaults={masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false};
 export const trackFor=(screen,phase,act)=>{
@@ -37,10 +37,19 @@ export function soundFor({mode,art=[],from,to},heroCount) {
   }
 }
 
-export function virtuePerformed(previous,next) {
-  return previous?.phase==='rewards'&&next.phase==='rewards'&&previous.depth===next.depth&&
-    previous.reward.locked&&next.reward.locked&&
-    next.reward.tasks.some((tasks,seat)=>tasks.length<previous.reward.tasks[seat]?.length);
+export function rewardSound(previous,next) {
+  if (!previous||previous.phase!==next.phase||previous.depth!==next.depth) return;
+  if (next.phase==='formation') {
+    if (next.party.some((hero,i)=>heroSlot(next.party,hero)!==heroSlot(previous.party,previous.party[i]))) return 'slide';
+    return;
+  }
+  if (next.phase!=='rewards'||!previous.reward.locked||!next.reward.locked) return;
+  for (const [seat,tasks] of next.reward.tasks.entries()) {
+    const before=previous.reward.tasks[seat];
+    if (tasks.length>=before.length) continue;
+    const removed=before.find((virtue,i)=>virtue!==tasks[i]);
+    return removed==='Refine'?'debuff':'buff';
+  }
 }
 
 const rotations={soso:['soso','god-damn','drive-thru'],no:['no','momento','frank']};

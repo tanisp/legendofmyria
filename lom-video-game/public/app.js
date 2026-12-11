@@ -1,13 +1,13 @@
-import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, virtuePerformed } from './audio.js?v=v623';
+import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound } from './audio.js?v=v624';
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v623';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v624';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v623';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v624';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v623';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v624';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -2227,7 +2227,7 @@ const campfireHealingChange=(hero,before)=>({
 });
 
 function presentEvents(previous, reset=false) {
-  if (!reset&&virtuePerformed(previous,state)) sound('buff');
+  if (!reset) sound(rewardSound(previous,state));
   if (reset) clearPopup();
   if (state.phase!=='map') pendingMapReveal=null;
   if (state.phase==='rewards'&&!state.reward.locked) {
@@ -5899,7 +5899,10 @@ function returnRewardPair(drag) {
 
 function sendRewardDrop(reward) {
   if (!spectating()&&state.phase==='rewards'&&!state.reward.locked) {
-    apply({type:'pick',hero:activeHero,row:reward.row,col:reward.col});
+    const {row,col}=reward;
+    const deselect=state.reward.picks[activeHero].some((pick,i)=>i%2===row&&pick===col);
+    sound(deselect?'back':'confirm');
+    return apply({type:'pick',hero:activeHero,row,col});
   }
 }
 
@@ -8241,7 +8244,7 @@ root.addEventListener('click', event => {
     persistSettings();
     return;
   }
-  if (!['card-face','card','activate','play','target','energy'].includes(act))
+  if (!['card-face','card','activate','play','target','energy','task','resolve','reward-pair','drop-reward','formation-rank'].includes(act))
     sound(/^(back|cancel|close|menu$|dismiss)/.test(act)?'back':'confirm');
   const art=event.target.closest('img');
   const rewardArt=art??(hovered===control?liftedCards.get(cardHoverPreview)?.card:null);
@@ -8786,7 +8789,7 @@ root.addEventListener('click', event => {
     }
     if (act==='reward-pair') {
       const [row,col]=val.split(',').map(Number);
-      return apply({type:'pick',hero:activeHero,row,col});
+      return sendRewardDrop({row,col});
     }
     if (act==='drop-reward'&&keyboardReward) {
       const reward=keyboardReward;
@@ -8803,6 +8806,7 @@ root.addEventListener('click', event => {
     if (act === 'task') {
       const index=Number(val);
       if (selectedTask===index) {
+        sound('back');
         selectedTask=null;
         render();
         root.querySelector(`[data-act="task"][data-val="${index}"]`)?.focus({preventScroll:true});
@@ -8812,10 +8816,12 @@ root.addEventListener('click', event => {
       const focus=event.detail===0;
       selectedTask=index;
       if (virtue==='Add' && state.reward.add===null) {
+        sound('confirm');
         return Promise.resolve(apply({type:'reveal-add',hero:activeHero,task:index})).then(()=>goToRewardSection('add',{focus}));
       }
       const options=rewardOptions(state,activeHero,virtue);
       if (virtue==='Add'||options.length) {
+        sound('confirm');
         render();
         goToRewardSection(virtue==='Add'?'add':options.some(choice=>choice.key.startsWith('c-'))?'ability':'energy',{focus});
         return;

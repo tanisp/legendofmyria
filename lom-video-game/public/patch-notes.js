@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v624', tags:['ux'], notes:[
+    'Choosing a reward pair plays Confirm and deselecting it plays Cancel, including when dragging.',
+    'Refine plays Debuff. Other Virtues play Buff. Performing a Virtue no longer adds a confirmation click.',
+    'Choosing a starting rank plays the movement sound.'
+  ]},
   {version:'Beta v623', tags:['feature','ux'], notes:[
     'Acts I–III rotate through So So, God Damn and Drive-Thru. The Zenith cycles through No, Momento and Frank Gallagher.',
     'Music plays at one-third of its previous level. Switching away silences the game until you return.',

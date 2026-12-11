@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {trackFor,soundFor,audioDefaults,virtuePerformed} from '../public/audio.js';
+import {trackFor,soundFor,audioDefaults,rewardSound} from '../public/audio.js';
 
 test('audio levels and looping track identity across adjacent phases',()=>{
   assert.deepEqual(audioDefaults,{masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false});
@@ -42,10 +42,21 @@ test('Intention deals and only empty-rank misses in small parties use pile trans
   }
   assert.equal(soundFor({mode:'deal',to:'hand:1:0'}),'draw');
 });
-test('Virtues trigger on resolution, including another seat, but not selection or undo',()=>{
-  const rewards=(n,locked=true)=>({phase:'rewards',reward:{locked,tasks:[[],Array(n)]}});
-  assert.ok(virtuePerformed(rewards(2),rewards(1)));
-  assert.ok(!virtuePerformed(rewards(1),rewards(2)));
-  assert.ok(!virtuePerformed(rewards(2),rewards(2)));
-  assert.ok(!virtuePerformed(rewards(2,false),rewards(1)));
+test('Virtues sound once on completion, with Debuff only for Refine',()=>{
+  const rewards=(tasks,locked=true)=>({phase:'rewards',reward:{locked,tasks:[[],tasks]}});
+  const before=rewards(['Add','Refine','Improve']);
+  assert.equal(rewardSound(before,rewards(['Add','Improve'])),'debuff');
+  assert.equal(rewardSound(before,rewards(['Refine','Improve'])),'buff');
+  assert.equal(rewardSound(before,rewards(['Add','Refine'])),'buff');
+  assert.equal(rewardSound(rewards(['Refine','Refine']),rewards(['Refine'])),'debuff');
+  assert.equal(rewardSound(rewards([]),before),undefined);
+  assert.equal(rewardSound(before,before),undefined);
+  assert.equal(rewardSound(rewards(['Refine'],false),rewards([])),undefined);
+});
+test('starting rank movements and swaps play Slide once, including shared ranks',()=>{
+  const formation=(...slots)=>({phase:'formation',party:slots.map(slot=>({slot,rank:slots.length>3?1:slot}))});
+  assert.equal(rewardSound(formation(0),formation(2)),'slide');
+  assert.equal(rewardSound(formation(0,1,2,3),formation(0,2,1,3)),'slide');
+  assert.equal(rewardSound(formation(0),formation(0)),undefined);
+  assert.equal(rewardSound({phase:'rewards'},formation(1)),undefined);
 });
