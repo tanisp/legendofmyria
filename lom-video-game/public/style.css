@@ -4407,10 +4407,10 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   /* Give the live preview priority even when its popover takes the pointer. */
   .combat-cards:where(:has(.play-area .resource-stack:not(.spent-stack)):not(:has(.energy-area .resource-stack:not(.spent-stack)))) { --play-height:60%; }
   .combat-cards:where(:has(.energy-area .resource-stack:not(.spent-stack)):not(:has(.play-area .resource-stack:not(.spent-stack)))) { --play-height:40%; }
-  .combat-cards:has(.play-area:hover,.play-area :focus-visible) { --play-height:60%; }
-  .combat-cards:has(.energy-area:hover,.energy-area :focus-visible) { --play-height:40%; }
-  .combat-cards:has(.play-area .resource-card .hover-card-slot) { --play-height:60%; }
-  .combat-cards:has(.energy-area .resource-card .hover-card-slot) { --play-height:40%; }
+  .combat-cards:not([data-lock-rows]):has(.play-area:hover,.play-area :focus-visible) { --play-height:60%; }
+  .combat-cards:not([data-lock-rows]):has(.energy-area:hover,.energy-area :focus-visible) { --play-height:40%; }
+  .combat-cards:not([data-lock-rows]):has(.play-area .resource-card .hover-card-slot) { --play-height:60%; }
+  .combat-cards:not([data-lock-rows]):has(.energy-area .resource-card .hover-card-slot) { --play-height:40%; }
   .battlefield .combat-resources .resource-cards {
     justify-content:safe center; overflow-y:hidden; padding:5px;
   }

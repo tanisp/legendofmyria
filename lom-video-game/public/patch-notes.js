@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v638',tags:['visual'],notes:[
+    'Lock In-Play and Energy in Settings to keep row heights steady on hover. When one row is fully spent, the other still gets more room.'
+  ]},
   {version:'Beta v637',tags:['visual'],notes:[
     'Energy and In-Play use the same hover movement as your hand. Ready and spent cards move separately and stay straight.',
     'Cards spread out when there is room, including small hands and sideways stacks.'

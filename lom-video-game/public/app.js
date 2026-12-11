@@ -5,9 +5,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v637';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v638';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v637';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v638';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -334,7 +334,7 @@ const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const boardZoomScales = [1,1.5,2];
 const desktopMapZoomScales = [1,1.25,1.5];
 const desktopRewardsScales = [1,1.25,1.5];
-let settings = { ...audioDefaults, scale:100, previewHelp:false, heroStats:false, hoverPiles:false, disableBattlefieldHover:false,
+let settings = { ...audioDefaults, scale:100, previewHelp:false, heroStats:false, hoverPiles:false, lockResourceRows:false, disableBattlefieldHover:false,
   fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
   autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
@@ -3641,7 +3641,7 @@ function battlefield() {
           </div>
         </div>
       </div>
-      <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} data-in-play-first>
+      <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} data-in-play-first ${settings.lockResourceRows?'data-lock-rows':''}>
         <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${handCards.map((entry,index) => {
           const offset=2*index-handCards.length+1;
           const arc=offset/Math.max(6,handCards.length-1);
@@ -4502,6 +4502,7 @@ function dialog(openPatchUpdates) {
         ${checkbox('previewHelp','Preview help boxes','Rules and keywords on hover.')}
         ${online.user?.creator?checkbox('heroStats','Hero Aspects','Show run totals above hero trays.'):''}
         ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons.',true)}
+        ${desktopCards.matches?checkbox('lockResourceRows','Lock In-Play and Energy','Resize rows only when one is fully spent.',true):''}
         ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces full size on hover.',true)}
       </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
