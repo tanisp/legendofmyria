@@ -34,8 +34,8 @@ async function transport(makeService,run) {
   origin='http://127.0.0.1:'+server.address().port;
   const restart=()=>{service=makeService(origin);};
   restart();
-  const client=()=>{
-    let cookie='';
+  const client=(initialCookie='')=>{
+    let cookie=initialCookie;
     const send=async(path,data,status=200)=>{
       const reply=await fetch(origin+path,{method:data===undefined?'GET':'POST',headers:{
         Origin:origin,Cookie:cookie,'Content-Type':'application/json'
@@ -78,7 +78,7 @@ function pick(room,command) {
 }
 
 async function runScenarios(client,restart,seedFormation) {
-  const clients=heroes.map(client);
+  const clients=heroes.map(()=>client());
   await Promise.all(clients.map((member,index)=>member('/session',{mode:'register',username:'fixture-'+index,password})));
   for (const count of [1,2,3,6]) {
     const players=clients.slice(0,count),host=players[0];
@@ -169,6 +169,45 @@ test('PostgreSQL transport isolates seats, rooms and retries', {skip:!dbUrl},asy
     await putRoom(pool,state);
   })));
 });
+test('a guest can rest the whole party once at the campfire',async()=>{
+  const directory=await mkdtemp(join(tmpdir(),'lom-campfire-'));
+  const seats=[
+    {id:'reaver',mentor:'adept',rank:0,user:'host',modifiers:[]},
+    {id:'shifter',mentor:'crow',rank:1,user:'guest:campfire',name:'Guest',modifiers:['heroic']}
+  ];
+  const run=createRun(seats,661);
+  run.startedAt=Date.now();
+  run.phase='map';
+  run.party[0].hp=2;
+  run.party[1].hp=2;
+  const id='fixture-fire',path='/rooms/'+id;
+  const hostToken=randomUUID(),guestToken=randomUUID(),expires=Date.now()+60000;
+  const data={
+    rooms:{[id]:{id,revision:0,seats,ready:[],run}},
+    users:{host:{}},
+    sessions:{[digest(hostToken)]:{user:'host',expires}},
+    guestSessions:{[digest(guestToken)]:{user:seats[1].user,expires}}
+  };
+  try {
+    await writeFile(join(directory,'rooms.json'),JSON.stringify(data));
+    await transport(origin=>createOnlineService({directory,origin}),async client=>{
+      const host=client('myria_session='+hostToken),guest=client('myria_guest='+guestToken);
+      const {room}=await guest(path);
+      await guest(path+'/action',envelope(room,{type:'reveal-map'}),403);
+      const rest=envelope(room,{type:'campfire'});
+      const finished=await guest(path+'/action',rest);
+      assert.equal(finished.room.run.campfire,true);
+      assert.deepEqual(finished.room.run.party.map(hero=>hero.hp),[10,7]);
+      assert.deepEqual((await host(path)).room.run.party.map(hero=>hero.hp),[10,7]);
+      assert.equal((await guest(path+'/action',rest)).ack.duplicate,true);
+      await host(path+'/action',envelope(finished.room,{type:'campfire'}),400);
+      assert.deepEqual((await host(path)).room.run.party.map(hero=>hero.hp),[10,7]);
+    });
+  } finally {
+    await rm(directory,{recursive:true,force:true});
+  }
+});
+
 test('PostgreSQL pushes committed room revisions to members and polling covers reconnect', {skip:!dbUrl},async()=>{
   await withDatabase(pool=>transport(origin=>createPostgresOnline({pool,origin}),async client=>{
     const host=client(),guest=client(),outsider=client();

@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v661',tags:['multiplayer','ux'],notes:[
+    'Any player can use the party’s campfire in multiplayer.',
+    'Auto Ready ends your turn with an empty hand if only plain Energy activations remain.'
+  ]},
   {version:'Beta v660',tags:['ux'],notes:[
     'Meditate and other card effects that refresh Energy now activate ready Energy without activation effects before the refresh.',
     'Multiplayer map votes count only revealed, reachable hexes. Clicks follow the shape of each hex.',

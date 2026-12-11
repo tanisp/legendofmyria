@@ -743,7 +743,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     const admin=type==='debug'||type==='undo';
     const rewinding=type==='debug'&&input.action==='previous-phase';
     if (admin) check(developer,403,'Developer access is required.');
-    if (globalActions.has(type)) check(seat===0,403,'The room host advances the party.');
+    if (type==='reveal-map') check(seat===0,403,'The room host advances the party.');
     const owners=state.combat?.contexts;
     const promptSeat=owners?.[state.combat.prompt?.context]?.hero;
     if (promptActions.has(type)) {

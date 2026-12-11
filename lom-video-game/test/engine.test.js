@@ -3371,6 +3371,26 @@ test('Auto Ready waits for usable Energy, free cards, activations, and movement'
   assert.equal(canAutoReady(run,0),false);
 });
 
+test('Auto Ready skips unused plain Energy when the hand is empty',()=>{
+  const run=encounterFixture('thetwins','MAL2');
+  const actor=run.combat.heroes[0];
+  actor.hand=[];
+  actor.energy=[{id:'basic',ready:true}];
+  actor.floating=2;
+  actor.tokens={};
+  actor.played=[];
+  assert.equal(canAutoReady(run,0),true);
+
+  const relic={id:'R016',type:'relic',ready:true};
+  actor.energy.push(relic);
+  assert.equal(canAutoReady(run,0),false);
+  relic.ready=false;
+  assert.equal(canAutoReady(run,0),true);
+
+  actor.tokens.move=1;
+  assert.equal(canAutoReady(run,0),false);
+});
+
 test('Second Wind waits on the stack while Charged Thread pays for it',()=>{
   for (const reserve of [false,true]) {
     const run=encounterFixture('thetwins','BGL2');

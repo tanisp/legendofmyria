@@ -2574,10 +2574,12 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
 export function canAutoReady(state,seat) {
   if (!canReady(state,seat,{type:'end'})) return false;
   const battle=state.combat, actor=battle.heroes[seat];
-  return Boolean(actor?.hand)&&!actor.infiniteEnergy&&!supply(actor)&&
-    !actor.hand.some(entry=>!playability(state,seat,entry))&&
+  if (!actor?.hand) return false;
+  if (actor.hand.length&&(actor.infiniteEnergy||supply(actor))) return false;
+  return !actor.hand.some(entry=>!playability(state,seat,entry))&&
     !actor.played.some(entry=>entry.ready&&!entry.done&&abilitiesOnActivate[entry.id])&&
-    !actor.energy.some(source=>canDowngradeHeroicEnergy(source)||relics[source.id]?.loss)&&
+    !actor.energy.some(source=>canDowngradeHeroicEnergy(source)||relics[source.id]?.loss||
+      source.ready&&relics[source.id]?.activate)&&
     !heroSlots(state.party.length).some((_,slot)=>canMoveHero(state,seat,slot))&&
     !(actor.tokens.move>0&&state.node.location==='MAL2'&&battle.location.hp>0);
 }

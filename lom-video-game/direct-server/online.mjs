@@ -825,7 +825,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     restoreBattleState(state);
     const {type}=input;
     check(type!=='debug'&&type!=='undo',403,'Undo and Debug are offline only.');
-    if (globalActions.has(type)) check(seat===0,403,'The room host advances the party.');
+    if (type==='reveal-map') check(seat===0,403,'The room host advances the party.');
     const owners=state.combat?.contexts;
     const promptSeat=owners?.[state.combat.prompt?.context]?.hero;
     if (promptActions.has(type)) {

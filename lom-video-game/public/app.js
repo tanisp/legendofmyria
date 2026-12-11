@@ -10,7 +10,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v651';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v660';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v661';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -32,7 +32,7 @@ import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, sum
 import { abilitiesOnActivate } from './effects-2027.js?v=v660';
 import { nearbyHeroes } from './effect-runtime.js?v=v660';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v660';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v661';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -2307,7 +2307,8 @@ function presentEvents(previous, reset=false) {
       }
     }
   }
-  if (!activeCampfireUse?.interactive&&previous&&!previous.campfire&&state.campfire&&['map','rewards','formation'].includes(state.phase)) {
+  if (!activeCampfireUse?.resting&&previous&&!previous.campfire&&state.campfire&&['map','rewards','formation'].includes(state.phase)) {
+    activeCampfireUse?.cancel();
     pendingCampfireUse=state.party.map((hero,index)=>campfireHealingChange(hero,previous.party[index].hp));
   }
   if (!settings.reduceAnimations && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -2779,7 +2780,7 @@ function mapTable(preview = false) {
   const focusColumns=[focusHex,...next.map(node=>mapHex(node.id))].map(hex=>(hex.left+hex.width/2)/100);
   const focusX=(Math.min(...focusColumns)+Math.max(...focusColumns))/2;
   const mapId=preview?'map-window-preview':'map-window-route';
-  const canRest=canLead()&&['map','rewards','formation'].includes(state.phase)&&!state.campfire;
+  const canRest=['map','rewards','formation'].includes(state.phase)&&!state.campfire;
   return `<div class="map-board-layout">
       ${!preview&&inRoom()?`<p class="map-vote-progress">Pick a route · ${online.room.ready.length} / ${state.party.length} voted</p>`:''}
       <div id="${mapId}" class="map-board-window" role="region" aria-label="Myria hex map" tabindex="0"
@@ -4698,7 +4699,7 @@ function dialog(openPatchUpdates) {
         <select ${settingAttributes('scale')}><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
       ${checkbox('fastMode','Fast Mode','Faster animations and transitions.')}
       ${checkbox('autoActivateEnergy','Auto-Activate Energy','Energy with no effect at turn start.')}
-      ${checkbox('autoReady','Auto Ready','Ends your turn when you have no Energy or actions left.')}
+      ${checkbox('autoReady','Auto Ready','Ends your turn when there’s nothing left to do.')}
       ${checkbox('reduceAnimations','Reduce Animations','Still title art, less motion.')}
       ${checkbox('enhanceImmersion','Enhance Immersion','More big')}
       <section class="settings-previews" aria-labelledby="preview-settings-heading">
@@ -8146,7 +8147,7 @@ function drainLocalPlays() {
 }
 
 function apply(command,{fromQueue=false}={}) {
-  if (spectating()) return;
+  if (spectating()&&command.type!=='campfire') return;
   if (command.type==='end'&&autoReadyEnabled()&&isReady()) {
     prepareAutoReadyTurn();
     autoReadySeats.add(activeHero);
@@ -8778,10 +8779,16 @@ root.addEventListener('click', event => {
         origin:control,reduced:settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches,
         restAvailable:()=>campfireNeedsHealing(state),
         onRest:async()=>{
+          const scene=activeCampfireUse;
           const party=state.party;
-          await apply({type:'campfire'});
-          if (!state?.campfire) throw Error(error||'The party could not rest. Try again.');
-          return party.map(({hp},index)=>campfireHealingChange(state.party[index],hp));
+          scene.resting=true;
+          try {
+            await apply({type:'campfire'});
+            if (!state?.campfire) throw Error(error||'The party could not rest. Try again.');
+            return party.map(({hp},index)=>campfireHealingChange(state.party[index],hp));
+          } finally {
+            scene.resting=false;
+          }
         }
       });
     }
