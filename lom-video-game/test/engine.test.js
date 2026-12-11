@@ -3391,6 +3391,25 @@ test('Auto Ready skips unused plain Energy when the hand is empty',()=>{
   assert.equal(canAutoReady(run,0),false);
 });
 
+test('Auto Ready skips a hand with no playable cards even when Energy remains',()=>{
+  const run=encounterFixture('thetwins','MAL2');
+  const actor=run.combat.heroes[0];
+  actor.hand=['RV20','PF17'].map(id=>({id,key:run.nextKey++}));
+  actor.energy=[{id:'basic',ready:true}];
+  actor.floating=0;
+  actor.tokens={};
+  actor.played=[];
+  assert.equal(playability(run,0,actor.hand[0]),'Requires more Energy');
+  assert.equal(playability(run,0,actor.hand[1]),'Wrong hero rank');
+  assert.equal(canAutoReady(run,0),true);
+
+  actor.hand.push({id:'TC01',key:run.nextKey++});
+  assert.equal(canAutoReady(run,0),false);
+  actor.hand.pop();
+  actor.tokens.move=1;
+  assert.equal(canAutoReady(run,0),false);
+});
+
 test('Second Wind waits on the stack while Charged Thread pays for it',()=>{
   for (const reserve of [false,true]) {
     const run=encounterFixture('thetwins','BGL2');

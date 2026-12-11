@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v662',tags:['ux'],notes:[
+    'Auto Ready can end a turn when all remaining hand cards are unplayable and no other actions remain.'
+  ]},
   {version:'Beta v661',tags:['multiplayer','ux'],notes:[
     'Any player can use the party’s campfire in multiplayer.',
     'Auto Ready ends your turn with an empty hand if only plain Energy activations remain.'
