@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v656',tags:['multiplayer','ux'],notes:[
+    'Hero tabs follow the heroes’ left-to-right positions on the battlefield.',
+    'Map vote badges stay visible on enlarged route hexes.'
+  ]},
   {version:'Beta v655',tags:['multiplayer','ux'],notes:[
     'When an exhausted hero takes damage online, everyone chooses their Energy loss at once. The cards are lost together before the next attack.'
   ]},

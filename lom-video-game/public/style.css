@@ -1086,9 +1086,10 @@ dialog::backdrop { background:#080a10b3; }
 .map-vote {
   position:absolute; top:15%; left:50%; translate:-50% 0; z-index:2;
   padding:.2rem .5rem; border-radius:4px; background:var(--control); color:var(--ink); white-space:nowrap;
-  border:1px solid var(--accent-light); font-size:clamp(.65rem,1.3vw,1rem);
+  border:1px solid var(--accent-light); font-size:clamp(.65rem,1.3vw,1rem); pointer-events:none;
 }
-.map-hex[aria-pressed="true"] .map-vote { background:var(--accent-light); color:var(--surface-dark); }
+.map-vote[data-your-vote] { background:var(--accent-light); color:var(--surface-dark); }
+.map-hex[data-map-preview-open] > .map-vote { visibility:hidden; }
 .map-campfire,.map-hover-campfire {
   --campfire-glow:#ffcc4d; --campfire-label-size:clamp(.65rem,1.2vw,.86rem);
 }

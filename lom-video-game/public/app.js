@@ -10,7 +10,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v651';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v655';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v656';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1812,11 +1812,21 @@ function roomPlayerName(seat) {
   const player=inRoom()?online.room.players[seat]:null;
   return player?.user||player?.accountName||player?.name||'';
 }
+function partyTabOrder() {
+  const party=state.party;
+  const seats=party.map((_,seat)=>seat);
+  if (state.phase==='combat'||state.phase==='formation') {
+    // Higher slots are on the left of the battlefield.
+    seats.sort((a,b)=>heroSlot(party,party[b])-heroSlot(party,party[a]));
+  }
+  return seats;
+}
 function partyPills(current=activeHero,locked=false) {
   const room=inRoom()?online.room:null;
   const battle=state.phase==='combat'?state.combat:null;
   const themed=battle||['rewards','map'].includes(state.phase);
-  return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="Switch hero view">${state.party.map((hero,index)=>{
+  return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="Switch hero view">${partyTabOrder().map(index=>{
+    const hero=state.party[index];
     const exhausted=hero.hp<=0;
     const account=roomPlayerName(index)||(room?`Player ${index+1}`:
       online.user?.name??(state.party.length===1?'Local player':`Local player ${index+1}`));
@@ -1856,14 +1866,15 @@ function paintPartyConnections() {
   if (!pills) return;
   const template=document.createElement('template');
   template.innerHTML=partyPills(displayedHero());
-  for (const [index,tab] of [...pills.children].entries()) {
-    const next=template.content.firstElementChild?.children[index];
+  for (const tab of [...pills.children]) {
+    const seat=tab.dataset.partyHero;
+    const next=template.content.querySelector(`[data-party-hero="${seat}"]`);
     if (!next||next.classList.contains('party-disconnected')===tab.classList.contains('party-disconnected')) continue;
-    const focused=document.activeElement===tab.querySelector(':focus');
-    const tray=root.querySelector(`[data-event-anchor="hero:${index}"] .hero-mat`);
+    const focusAction=tab.contains(document.activeElement)?document.activeElement.dataset.act:null;
+    const tray=root.querySelector(`[data-event-anchor="hero:${seat}"] .hero-mat`);
     tray?.toggleAttribute('data-ready',next.classList.contains('party-ready'));
     tab.replaceWith(next);
-    if (focused) next.querySelector('.party-pill').focus({preventScroll:true});
+    if (focusAction) next.querySelector(`[data-act="${focusAction}"]`)?.focus({preventScroll:true});
   }
 }
 const percentFormat=new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:8});
@@ -2742,7 +2753,7 @@ function mapTable(preview = false) {
       <span class="map-hex-face map-face-front">${mapHexFaces(node,visible)}</span>
       ${!preview&&pendingMapReveal?.ids.includes(node.id)?`<span class="map-hex-face map-face-back" aria-hidden="true">${mapHexFaces(node,false)}</span>`:''}
       ${complete?'<span class="map-cleared-mark" aria-hidden="true"></span>':''}
-      ${count?`<span class="map-vote">${count} / ${state.party.length} · ${odds}</span>`:''}
+      ${count?`<span class="map-vote"${proposed?' data-your-vote':''}>${count} / ${state.party.length} · ${odds}</span>`:''}
     </button>`;
   }).join('');
   const focusHex=mapHex(currentHex);
@@ -2916,6 +2927,8 @@ function openMapPreview(control,{travel=false,hover=false}={}) {
     const lineup=[...new Set(startingEnemies(node))];
     const bonus=encounters[node.encounter].bonus;
     art.append(control.querySelector('.map-face-front').cloneNode(true));
+    const vote=control.querySelector('.map-vote');
+    if (vote) art.append(vote.cloneNode(true));
     if (bonus) preview.insertAdjacentHTML('beforeend',artImage(virtueArt(bonus),'map-hover-virtue'));
     const virtue=preview.querySelector('.map-hover-virtue');
     let details;
@@ -9388,7 +9401,10 @@ document.addEventListener('keydown',event=>{
   if (!panel&&screen==='run'&&cycleHero&&state.party.length>1&&
       (inRoom()||!state.combat?.prompt)) {
     event.preventDefault();
-    if (!event.repeat) cycleHeroView((displayedHero()+1)%state.party.length);
+    if (!event.repeat) {
+      const seats=partyTabOrder();
+      cycleHeroView(seats[(seats.indexOf(displayedHero())+1)%seats.length]);
+    }
     return;
   }
   if (!panel&&!cardSpotlightOpen()&&matchesKey('pingKey',key)&&screen==='run'&&
