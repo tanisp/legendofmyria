@@ -1,4 +1,4 @@
-import { sound, soundFor } from './audio.js?v=v621';
+import { sound, soundFor } from './audio.js?v=v623';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -735,7 +735,7 @@ export function stopCombatMotion() {
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onBoardTokens,
-  {board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false,intensity=1,interactive=false}={}) {
+  {heroCount,board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false,intensity=1,interactive=false}={}) {
   ensureCombatLayer();
   const enhanced=intensity>1;
   const screen=board?.closest('.combat-viewport');
@@ -743,7 +743,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const now=performance.now();
   // Use the same clock and cancellation path as the visual beats.
   const cueSound=(event,at)=>{
-    const name=soundFor(event);
+    const name=soundFor(event,heroCount);
     if (!name) return;
     const timer=setTimeout(()=>{
       turnTimers.delete(timer);
@@ -2573,6 +2573,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         }
       }
       if (empty) {
+        cueSound(event,delay);
         delay+=fade;
         endsAt=Math.max(endsAt,delay);
         continue;

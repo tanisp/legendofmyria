@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {trackFor,soundFor,audioDefaults} from '../public/audio.js';
+import {trackFor,soundFor,audioDefaults,virtuePerformed} from '../public/audio.js';
 
 test('audio levels and looping track identity across adjacent phases',()=>{
   assert.deepEqual(audioDefaults,{masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false});
@@ -30,4 +30,22 @@ test('all locked effects ship as WAV files',async()=>{
     const data=await readFile(new URL('../public/sounds/'+clip+'.wav',import.meta.url));
     assert.equal(data.toString('ascii',8,12),'WAVE');
   }
+});
+
+test('Intention deals and only empty-rank misses in small parties use pile transfer',()=>{
+  assert.equal(soundFor({mode:'deal',to:'intention:1:0'}),'transfer');
+  const miss={mode:'attack',from:'intention:1:0',art:[{empty:true}]};
+  for (const count of [1,2,3,4,5,6]) {
+    assert.equal(soundFor(miss,count),count<=2?'transfer':undefined);
+    for (const mode of ['return-intention','cleanup-intention']) assert.equal(soundFor({mode},count),undefined);
+    assert.equal(soundFor({...miss,art:[{anchors:['hero:0']}]},count),'light-throw');
+  }
+  assert.equal(soundFor({mode:'deal',to:'hand:1:0'}),'draw');
+});
+test('Virtues trigger on resolution, including another seat, but not selection or undo',()=>{
+  const rewards=(n,locked=true)=>({phase:'rewards',reward:{locked,tasks:[[],Array(n)]}});
+  assert.ok(virtuePerformed(rewards(2),rewards(1)));
+  assert.ok(!virtuePerformed(rewards(1),rewards(2)));
+  assert.ok(!virtuePerformed(rewards(2),rewards(2)));
+  assert.ok(!virtuePerformed(rewards(2,false),rewards(1)));
 });

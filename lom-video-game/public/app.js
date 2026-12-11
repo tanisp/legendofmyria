@@ -1,13 +1,13 @@
-import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor } from './audio.js?v=v621';
+import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, virtuePerformed } from './audio.js?v=v623';
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v621';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v623';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v621';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v623';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v622';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v623';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -2227,6 +2227,7 @@ const campfireHealingChange=(hero,before)=>({
 });
 
 function presentEvents(previous, reset=false) {
+  if (!reset&&virtuePerformed(previous,state)) sound('buff');
   if (reset) clearPopup();
   if (state.phase!=='map') pendingMapReveal=null;
   if (state.phase==='rewards'&&!state.reward.locked) {
@@ -2241,7 +2242,7 @@ function presentEvents(previous, reset=false) {
   const serial=sameBoard?priorSerial:0;
   const unseen=motion?.filter(event=>event.id>serial)??[];
   if (settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const event of unseen) sound(soundFor(event));
+    for (const event of unseen) sound(soundFor(event,state.party.length));
   }
   if (!activeCampfireUse?.interactive&&previous&&!previous.campfire&&state.campfire&&['map','rewards','formation'].includes(state.phase)) {
     pendingCampfireUse=state.party.map((hero,index)=>campfireHealingChange(hero,previous.party[index].hp));
@@ -4999,7 +5000,7 @@ function render(options = {}) {
       }
       deaths=events.filter(event=>event.mode==='death'&&event.from?.startsWith('target:enemy-'));
       playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn,undefined,undefined,stageBoardTokens,
-        {flipPiece,combatEnding:true,combatWon:state.phase!=='defeat',bossEncounter:encounters[state.node.encounter].boss,
+        {heroCount:state.party.length,flipPiece,combatEnding:true,combatWon:state.phase!=='defeat',bossEncounter:encounters[state.node.encounter].boss,
           finisherSeat:activeHero,hoverGrowth:settings.hoverGrowth,intensity:combatIntensity});
     }
     const reveal=()=>{
@@ -5285,7 +5286,7 @@ function render(options = {}) {
       delay=>{redDelay=delay;},
       (slot,at)=>{ if (slot.startsWith(`energy:${displayedHero()}:`)) lastAutoActivation=Math.max(lastAutoActivation,at); },
       stageBoardTokens,
-      {interactive:inRoom(),turnSequence:autoEnergy||autoStart===0,heldStrips:heldStrips??redStripHold??layoutLayer??combatLayoutHold?.layer,
+      {heroCount:state.party.length,interactive:inRoom(),turnSequence:autoEnergy||autoStart===0,heldStrips:heldStrips??redStripHold??layoutLayer??combatLayoutHold?.layer,
         onResourceSlide:(at,duration)=>{
           if (at>=resourceSlide) return;
           resourceSlide=at;

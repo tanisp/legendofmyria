@@ -7,10 +7,11 @@ export const trackFor=(screen,phase,act)=>{
   if (phase==='combat') return act===4?'no':'soso';
   return ['rewards','formation','map'].includes(phase)?'amapolas':'pia';
 };
-export function soundFor({mode,art=[],from,to}) {
+export function soundFor({mode,art=[],from,to},heroCount) {
   const item=art[0]??{};
   switch(mode){
     case 'attack': case 'sword-attack':
+      if (item.empty&&from?.startsWith('intention:')&&(heroCount===1||heroCount===2)) return 'transfer';
       if (!item.empty&&item.anchors?.length)
         return Math.max(0,...Object.values(item.attackValues??{}))>=10?'heavy-throw':'light-throw';
       break;
@@ -27,13 +28,22 @@ export function soundFor({mode,art=[],from,to}) {
     case 'hero-move': case 'push-move': case 'relocate': case 'enemy-advance':
     case 'summon-shift': case 'death-advance': return 'slide';
     case 'play-stage': return 'play';
-    case 'deal': if (to?.startsWith('hand:')||to?.startsWith('energy:')) return 'draw'; break;
+    case 'deal':
+      if (to?.startsWith('intention:')) return 'transfer';
+      if (to?.startsWith('hand:')||to?.startsWith('energy:')) return 'draw'; break;
     case 'reward-deal': return 'draw';
     case 'cleanup-hand': case 'cleanup-played': case 'hand-to-pile': return 'transfer';
     case 'move': if (from?.startsWith('energy:')) return 'transfer'; break;
   }
 }
 
+export function virtuePerformed(previous,next) {
+  return previous?.phase==='rewards'&&next.phase==='rewards'&&previous.depth===next.depth&&
+    previous.reward.locked&&next.reward.locked&&
+    next.reward.tasks.some((tasks,seat)=>tasks.length<previous.reward.tasks[seat]?.length);
+}
+
+const rotations={soso:['soso','god-damn','drive-thru'],no:['no','momento','frank']};
 let prefs=audioDefaults,ctx,master,sfx,music,track,wanted,fadeTimer;
 const buffers=new Map(),last=new Map();
 const volume=value=>Math.min(100,Math.max(0,Number(value)||0))/100;
@@ -42,11 +52,16 @@ function gain(parent) {
   node.connect(parent);
   return node;
 }
+function updateMaster(){
+  if (!master) return;
+  const silent=prefs.muteAll||document.hidden||!document.hasFocus();
+  master.gain.setTargetAtTime(silent?0:volume(prefs.masterVolume),ctx.currentTime,.008);
+}
 export function setAudioSettings(settings) {
   prefs=settings;
   if (!ctx) return;
-  master.gain.setTargetAtTime(prefs.muteAll?0:volume(prefs.masterVolume),ctx.currentTime,.008);
-  music.gain.setTargetAtTime(volume(prefs.musicVolume),ctx.currentTime,.012);
+  updateMaster();
+  music.gain.setTargetAtTime(volume(prefs.musicVolume)/3,ctx.currentTime,.012);
   sfx.gain.setTargetAtTime(volume(prefs.sfxVolume),ctx.currentTime,.008);
   syncTrack();
 }
@@ -58,6 +73,9 @@ function buffer(name){
 }
 export function enableAudio(settings) {
   prefs=settings;
+  window.addEventListener('blur',updateMaster);
+  window.addEventListener('focus',updateMaster);
+  document.addEventListener('visibilitychange',updateMaster);
   function unlock(){
     if (!window.AudioContext) return;
     if (!ctx) {
@@ -73,12 +91,12 @@ export function enableAudio(settings) {
   for (const type of ['pointerdown','touchend','keydown','click']) document.addEventListener(type,unlock,true);
 }
 export function sound(name) {
-  if (!ctx||!name||prefs.muteAll||!prefs.sfxVolume||!prefs.masterVolume||document.hidden) return;
+  if (!ctx||!name||prefs.muteAll||!prefs.sfxVolume||!prefs.masterVolume||document.hidden||!document.hasFocus()) return;
   const now=performance.now();
   if (now-(last.get(name)??-Infinity)<(name==='draw'?55:45)) return;
   last.set(name,now);
   buffer(name).then(data=>{
-    if (!data||performance.now()-now>350||prefs.muteAll||document.hidden) return;
+    if (!data||performance.now()-now>350||prefs.muteAll||document.hidden||!document.hasFocus()) return;
     const source=ctx.createBufferSource();
     source.buffer=data;
     source.connect(sfx);
@@ -117,8 +135,13 @@ function syncTrack(){
   if (prefs.muteAll||!prefs.masterVolume||!prefs.musicVolume) return;
   // Recordings are hosted separately from source and downloadable builds.
   const element=new Audio();
-  element.loop=true;
-  element.src=new URL('./music/'+wanted+'.mp3',document.baseURI).href;
+  const songs=rotations[wanted]??[wanted];
+  let index=0;
+  element.loop=songs.length===1;
+  const playSong=()=>{
+    element.src=new URL('./music/'+songs[index]+'.mp3',document.baseURI).href;
+    element.play().catch(()=>{});
+  };
   const level=gain(music);
   level.gain.value=0;
   const source=ctx.createMediaElementSource(element);
@@ -126,6 +149,13 @@ function syncTrack(){
   track={name:wanted,element,source,level};
   element.addEventListener('playing',()=>{
     if (track?.element===element&&!fadeTimer) level.gain.setTargetAtTime(1,ctx.currentTime,.09);
-  },{once:true});
-  element.play().catch(()=>{});
+  });
+  element.addEventListener('ended',()=>{
+    if (track?.element!==element||fadeTimer) return;
+    index=(index+1)%songs.length;
+    level.gain.cancelScheduledValues(ctx.currentTime);
+    level.gain.value=0;
+    playSong();
+  });
+  playSong();
 }

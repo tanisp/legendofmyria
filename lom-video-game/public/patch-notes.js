@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v623', tags:['feature','ux'], notes:[
+    'Acts I–III rotate through So So, God Damn and Drive-Thru. The Zenith cycles through No, Momento and Frank Gallagher.',
+    'Music plays at one-third of its previous level. Switching away silences the game until you return.',
+    'Performing a Virtue plays the buff sound. Intentions use the pile sound when dealt and when they miss an empty rank in one- or two-hero runs.'
+  ]},
   {version:'Beta v622', tags:['ux','tools'], notes:[
     'Open sound options from the speaker in the top right of the main menu. Volume and mute are shared with Settings.',
     'All players can undo actions offline. Debug tools are available only in offline Sandbox runs.',
