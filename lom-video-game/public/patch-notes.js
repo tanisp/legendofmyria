@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v626', tags:['feature','ux'], notes:[
+    'Fortress sounds on a full block and Crosswind on a dodge. Stone Seal marks each map hex landing and reveal.',
+    'Victory loops Momento and defeat loops No. The Zenith still rotates through all three combat tracks.'
+  ]},
   {version:'Beta v625', tags:['ux'], notes:[
     'Play a card from your hand to hear its sound once. Copies, triggered effects and cards moving onto the stack stay quiet.'
   ]},

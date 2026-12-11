@@ -1,4 +1,9 @@
-import { animateMotion } from './combat-motion.js?v=v482';
+import { animateMotion } from './combat-motion.js?v=v626';
+import { sound } from './audio.js?v=v626';
+
+function hexContact(animation,tile) {
+  animation.finished.then(()=>{ if (tile.isConnected) sound('hex'); },()=>{});
+}
 
 const standardMotion = {easing:'ease-out',fill:'both'};
 
@@ -6,7 +11,8 @@ function flipHex(tile, delay) {
   const back=tile.querySelector('.map-face-back');
   if (!back) return 0;
   const front=tile.querySelector('.map-face-front');
-  animateMotion(back,[{transform:'rotateY(0deg)'},{transform:'rotateY(90deg)'}],{...standardMotion,duration:180,delay});
+  const flip=animateMotion(back,[{transform:'rotateY(0deg)'},{transform:'rotateY(90deg)'}],{...standardMotion,duration:180,delay});
+  hexContact(flip,tile);
   const turn=animateMotion(front,[{opacity:0,transform:'rotateY(-90deg)'},{opacity:1,transform:'rotateY(0deg)'}],
     {...standardMotion,duration:220,delay:delay+180});
   turn.finished.then(()=>{
@@ -53,8 +59,9 @@ export function playMapReveal(board, creating, startDelay=0) {
   tiles.forEach((tile,index)=>{
     const x=card.offsetLeft+card.offsetWidth/2-tile.offsetLeft-tile.offsetWidth/2;
     const y=card.offsetTop+card.offsetHeight/2-tile.offsetTop-tile.offsetHeight/2;
-    animateMotion(tile,[{opacity:0,transform:`translate(${x}px,${y}px) scale(.35) rotate(-13deg)`},
+    const landing=animateMotion(tile,[{opacity:0,transform:`translate(${x}px,${y}px) scale(.35) rotate(-13deg)`},
       {opacity:1,transform:'none'}],{...standardMotion,duration:380,delay:startDelay+610+index*64});
+    if (tile.matches('.map-hex')) hexContact(landing,tile);
   });
   const revealAt=startDelay+610+Math.max(0,tiles.length-1)*64+285;
   const finished=Math.max(revealAt,...flips(overview).map((tile,index)=>flipHex(tile,revealAt+index*100)));

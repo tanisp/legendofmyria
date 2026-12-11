@@ -4,7 +4,9 @@ import { heroSlot, negativeTokens } from './content.js?v=v449';
 export const audioDefaults={masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false};
 export const trackFor=(screen,phase,act)=>{
   if (screen!=='run') return 'pia';
-  if (phase==='combat') return act===4?'no':'soso';
+  if (phase==='victory') return 'momento';
+  if (phase==='defeat') return 'no';
+  if (phase==='combat') return act===4?'zenith':'soso';
   return ['rewards','formation','map'].includes(phase)?'amapolas':'pia';
 };
 export function soundFor({mode,art=[],from,to},heroCount) {
@@ -15,7 +17,9 @@ export function soundFor({mode,art=[],from,to},heroCount) {
       if (!item.empty&&item.anchors?.length)
         return Math.max(0,...Object.values(item.attackValues??{}))>=10?'heavy-throw':'light-throw';
       break;
+    case 'dodge': return 'dodge';
     case 'hp': {
+      if (item.blocked) return 'block';
       if (item.hp>item.previous) return 'buff';
       const amount=item.amount??item.previous-item.hp;
       if (amount>0) return amount>=30?'heavy-hit':amount>=10?'medium-hit':'light-hit';
@@ -51,7 +55,7 @@ export function rewardSound(previous,next) {
   }
 }
 
-const rotations={soso:['soso','god-damn','drive-thru'],no:['no','momento','frank']};
+const rotations={soso:['soso','god-damn','drive-thru'],zenith:['no','momento','frank']};
 let prefs=audioDefaults,ctx,master,sfx,music,track,wanted,fadeTimer;
 const buffers=new Map(),last=new Map();
 const volume=value=>Math.min(100,Math.max(0,Number(value)||0))/100;
@@ -91,7 +95,7 @@ export function enableAudio(settings) {
       master=gain(ctx.destination);sfx=gain(master);music=gain(master);
       setAudioSettings(prefs);
       for (const name of ['confirm','back','transition','draw','play','transfer','energy','slide',
-          'light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff']) buffer(name);
+          'light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex']) buffer(name);
     }
     if (ctx.state!=='running') ctx.resume().catch(()=>{});
     if (track?.element.paused&&!track.element.error) track.element.play().catch(()=>{});
@@ -101,7 +105,7 @@ export function enableAudio(settings) {
 export function sound(name) {
   if (!ctx||!name||prefs.muteAll||!prefs.sfxVolume||!prefs.masterVolume||document.hidden||!document.hasFocus()) return;
   const now=performance.now();
-  if (now-(last.get(name)??-Infinity)<(name==='draw'?55:45)) return;
+  if (now-(last.get(name)??-Infinity)<(name==='draw'?55:name==='hex'?15:45)) return;
   last.set(name,now);
   buffer(name).then(data=>{
     if (!data||performance.now()-now>350||prefs.muteAll||document.hidden||!document.hasFocus()) return;

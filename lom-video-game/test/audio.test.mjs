@@ -7,7 +7,9 @@ test('audio levels and looping track identity across adjacent phases',()=>{
   assert.deepEqual(audioDefaults,{masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false});
   assert.equal(trackFor('menu','combat',4),'pia');
   for (const phase of ['map','rewards','formation']) assert.equal(trackFor('run',phase,4),'amapolas');
-  for (const act of [1,2,3,4]) assert.equal(trackFor('run','combat',act),act===4?'no':'soso');
+  for (const act of [1,2,3,4]) assert.equal(trackFor('run','combat',act),act===4?'zenith':'soso');
+  assert.equal(trackFor('run','victory',4),'momento');
+  for (const act of [1,2,3,4]) assert.equal(trackFor('run','defeat',act),'no');
 });
 test('sword launch and actual contact use independent damage values',()=>{
   for (const amount of [1,9,10,29,30,100]) {
@@ -26,7 +28,7 @@ test('positive and negative token applications, curses and Energy activation',()
   assert.equal(soundFor({mode:'spend'}),undefined);
 });
 test('all locked effects ship as WAV files',async()=>{
-  for(const clip of ['confirm','back','transition','draw','play','transfer','energy','slide','light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff']){
+  for(const clip of ['confirm','back','transition','draw','play','transfer','energy','slide','light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex']){
     const data=await readFile(new URL('../public/sounds/'+clip+'.wav',import.meta.url));
     assert.equal(data.toString('ascii',8,12),'WAVE');
   }
@@ -67,4 +69,12 @@ test('stack placement and focus never replay the player card sound',()=>{
       assert.equal(soundFor({mode,from:'hand:0:42',art:[item]}),undefined);
     }
   }
+});
+
+test('Fortress and Crosswind follow the Blocked and Dodged cues',()=>{
+  assert.equal(soundFor({mode:'hp',art:[{blocked:true,amount:0}]}),'block');
+  assert.equal(soundFor({mode:'hp',art:[{amount:0}]}),undefined);
+  assert.equal(soundFor({mode:'hp',art:[{amount:3}]}),'light-hit');
+  assert.equal(soundFor({mode:'dodge'}),'dodge');
+  assert.equal(soundFor({mode:'gain',art:[{name:'block'}]}),'buff');
 });

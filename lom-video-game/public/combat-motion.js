@@ -1,4 +1,4 @@
-import { sound, soundFor } from './audio.js?v=v625';
+import { sound, soundFor } from './audio.js?v=v626';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -2159,6 +2159,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       endsAt=Math.max(endsAt,at+tokenMotionDuration);
     } else if (mode==='dodge') {
       const impactAt=arrivalFor(from)??delay;
+      cueSound(event,impactAt);
       const piece=reactionPiece(from);
       if (!piece) continue;
       const duration=tokenMotionDuration;
