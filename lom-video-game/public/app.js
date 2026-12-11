@@ -10,7 +10,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v651';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v651';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v652';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1748,16 +1748,21 @@ function energyLeft(actor) {
 }
 
 const heroHealthLabel=hp=>hp<=0?'Exhausted':`${hp} / 10 HP`;
+function roomPlayerName(seat) {
+  const player=inRoom()?online.room.players[seat]:null;
+  return player?.user||player?.accountName||player?.name||'';
+}
 function partyPills(current=activeHero,locked=false) {
   const room=inRoom()?online.room:null;
   const battle=state.phase==='combat'?state.combat:null;
   const themed=battle||['rewards','map'].includes(state.phase);
   return `<div class="party-pills" data-combat-scroll="party" role="group" aria-label="Switch hero view">${state.party.map((hero,index)=>{
     const exhausted=hero.hp<=0;
-    const player=room?.players[index];
-    const account=player?.accountName??player?.user??online.user?.name??
-      (state.party.length===1?'Local player':`Local player ${index+1}`);
-    const difficulty=difficultySummary(hero.modifiers);
+    const account=roomPlayerName(index)||(room?`Player ${index+1}`:
+      online.user?.name??(state.party.length===1?'Local player':`Local player ${index+1}`));
+    const difficulty=room?null:difficultySummary(hero.modifiers);
+    const tabDetail=room?account:difficulty.short;
+    const detailLabel=room?account:difficulty.full;
     const choosing=combatPresentationPending()?null:state.combat?.waitingFor??state.combat?.contexts[state.combat?.prompt?.context]?.hero;
     const draft=state.phase==='rewards'&&state.reward;
     const disconnected=room?.connections?.[index]===false;
@@ -1771,9 +1776,9 @@ function partyPills(current=activeHero,locked=false) {
       ?(room&&!exhausted?'<span class="party-status-reserve" aria-hidden="true"> · Playing</span>':'')
       :status===' · Ready'?' · <b class="ready-label">Ready</b>':escape(status);
     const tab=button(`${heroPortrait(hero.id)}<span><strong>${name}</strong><small><span data-party-health>${health}</span>${statusMarkup}</small>
-      <small class="party-difficulty" title="${escape(difficulty.full)}">${escape(difficulty.short)}</small></span>`,
+      <small class="${room?'party-player-name':'party-difficulty'}" title="${escape(detailLabel)}">${escape(tabDetail)}</small></span>`,
     'active',{value:index,css:'party-pill',pressed:current===index,ariaDisabled:locked,controls:'party-preview',expanded:false,
-      label:`${name} · ${health}${status} · ${account} · ${difficulty.full}`,keyshortcuts:battle?undefined:'I'});
+      label:`${name} · ${health}${status} · ${account}${room?'':' · '+detailLabel}`,keyshortcuts:battle?undefined:'I'});
     const count=battle?visibleCombatHand(index).length:0;
     const energy=battle?energyLeft(battle.heroes[index]):0;
     return `<div class="party-member${disconnected?' party-disconnected':''}${ready?' party-ready':''}${exhausted?' party-exhausted':''}${themed?' party-themed':''}${battle?' party-combat-member':''}" data-party-hero="${index}" data-hero-id="${hero.id}" data-party-info="${escape(account)}"
@@ -1877,6 +1882,7 @@ function heroPieces(battle=null,boardOptions=null,resolvingEffect=null) {
     const exhausted=battle&&hero?.hp<=0;
     const viewed=battle&&index===viewer;
     const ready=battle&&hero&&isReady(index)&&(!inRoom()||online.room.connections?.[index]!==false);
+    const playerName=battle&&hero?roomPlayerName(index):'';
     const activeTray=hero&&gamePath(`/assets/hero-mat/${hero.id}`);
     const effect = boardOptions?.heroes.get(index);
     const destination=boardOptions?.slots?.get(slot);
@@ -1890,12 +1896,12 @@ function heroPieces(battle=null,boardOptions=null,resolvingEffect=null) {
       class="board-piece board-hero ${side!==null?'split-hero-slot':''} ${incoming?.attacks?'board-threat':''}" style="${point(heroRank(rank,side))}" aria-label="${name} hero slot">
       ${canSetRank?button('','formation-rank',{value:slot,css:'formation-slot-target',label:`Move ${heroes[state.party[activeHero].id].name} to ${name}`}):''}
       ${hero?`<button class="hero-mat ${canDrag?'draggable-hero':''} ${effect?'piece-targetable':''}" type="button" ${battle?pingAttributes(`hero:${index}`,heroes[hero.id].name):''} ${canDrag?'data-drag-hero':''}
-        data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?heroHealthLabel(hero.hp):hero.hp+' HP'}"
+        data-act="${effect?'effect':'active'}" data-val="${effect?.index??index}" aria-label="${effect?'Choose ':''}${heroes[hero.id].name}, ${name}, ${exhausted?heroHealthLabel(hero.hp):hero.hp+' HP'}${playerName?', '+escape(playerName):''}"
         ${ready?'data-ready':''} ${viewed?'data-viewed-hero':''} ${effect?'':`aria-pressed="${index===(battle?viewer:activeHero)}"`}>
         <img src="${activeTray}"${exhausted?' data-tray-exhausted':''} alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
         ${battle?boardTokens(presentedBoardTokens(`hero:${index}`,battle.heroes[index])):''}
       </button>`:''}
-      ${battle&&hero?heroAspectHelp(index,true):''}
+      ${battle&&hero?heroTrayHelp(index,true):''}
       ${resolvingEffect?.performer===index?sharedEffectPopup(resolvingEffect):''}
       ${incoming?threatBadge(incoming,preview,slot,name,hero?.hp>0?heroes[hero.id].name:null,viewerName):''}
       ${canMove?button(hero?'Swap':'Move','move',{value:slot,css:'board-move',label:`${hero?'Swap into':'Move to'} ${name}`}):''}
@@ -5520,8 +5526,8 @@ function render(options = {}) {
     }
   }
   paintSharedHovers();
-  if (cardInspection?.heroStatsSeat!=null&&cardSpotlightOpen()) {
-    paintHeroAspectHelp(cardSpotlight,cardInspection.heroStatsSeat);
+  if (cardInspection?.inspectedHeroSeat!=null&&cardSpotlightOpen()) {
+    paintHeroTrayHelp(cardSpotlight,cardInspection.inspectedHeroSeat);
     if (!cardInspection.animation||cardSpotlight.hasAttribute('data-inspection-ready')) positionCardPreview();
   }
   positionStackTab();
@@ -6502,8 +6508,8 @@ function positionCardPreview() {
     Math.min(cardInspection.heightLimit,innerHeight-20,(innerWidth-sideSpace)/ratio);
   preview.style.width=fit*ratio+'px';
   const space=cardDetailSpace(preview.querySelector(':scope > .hover-card-upgrade'));
-  const heroStats=preview.querySelector('.hero-aspect-help');
-  const above=heroStats?heroStats.offsetHeight+10:0;
+  const heroHelp=preview.querySelector('.hero-tray-help');
+  const above=heroHelp?heroHelp.offsetHeight+10:0;
   const upgrades=preview.querySelector('.spotlight-upgrades,.spotlight-confirm');
   const tokenBox=preview.hasAttribute('data-token-help')?preview.querySelector('.hover-card-below'):null;
   const below=upgrades?upgrades.offsetHeight+10+(!mobile&&innerWidth<720?74:0):tokenBox?tokenBox.offsetHeight+10:0;
@@ -6667,25 +6673,27 @@ function shrinkCardHover() {
 }
 const heroAspectNumber=new Intl.NumberFormat('en',{maximumFractionDigits:2});
 
-function heroStatsSeat(control) {
+function inspectedHeroSeat(control) {
   if (screen!=='run'||!control?.matches('.hero-mat')) return null;
   const anchor=control.closest('[data-event-anchor]')?.dataset.eventAnchor;
   return anchor?.startsWith('hero:')?Number(anchor.slice(5)):null;
 }
 
-function heroAspectHelp(seat,tray=false) {
+function heroTrayHelp(seat,tray=false) {
   const aspects=online.user?.creator===true&&settings.heroStats&&screen==='run'&&seat!==null&&state.party[seat]?
     (inRoom()?state.heroAspects?.[seat]:heroRunAspects(state,seat,heroTurnOpen(state)?supply(state.combat.heroes[seat]):null)):null;
-  if (!aspects) return '';
-  const markup=[['Offense',aspects.offense],['Defense',aspects.defense],['Control',aspects.control]].map(([label,value])=>
-    `<div><strong>${label}:</strong> ${heroAspectNumber.format(value)} <span class="hero-aspect-rate" title="Per energy">${aspects.energy>0?`(${heroAspectNumber.format(value/aspects.energy)})`:'(—)'}</span></div>`).join('');
-  return `<div class="hover-help-box hero-aspect-help${tray?' hero-tray-aspects':''}" style="--hover-help-color:${heroColors[state.party[seat].id]}">${markup}</div>`;
+  const player=tray||seat===null?'':roomPlayerName(seat);
+  if (!aspects&&!player) return '';
+  const title=player?`<strong class="hero-tray-player-name">${escape(player)}</strong>`:'';
+  const markup=aspects?[['Offense',aspects.offense],['Defense',aspects.defense],['Control',aspects.control]].map(([label,value])=>
+    `<div><strong>${label}:</strong> ${heroAspectNumber.format(value)} <span class="hero-aspect-rate" title="Per energy">${aspects.energy>0?`(${heroAspectNumber.format(value/aspects.energy)})`:'(—)'}</span></div>`).join(''):'';
+  return `<div class="hover-help-box hero-tray-help${tray?' hero-tray-aspects':''}" style="--hover-help-color:${heroColors[state.party[seat].id]}">${title}${markup}</div>`;
 }
 
-function paintHeroAspectHelp(preview,seat) {
-  preview.querySelector('.hero-aspect-help')?.remove();
-  preview.insertAdjacentHTML('beforeend',heroAspectHelp(seat));
-  return preview.querySelector('.hero-aspect-help');
+function paintHeroTrayHelp(preview,seat) {
+  preview.querySelector('.hero-tray-help')?.remove();
+  preview.insertAdjacentHTML('beforeend',heroTrayHelp(seat));
+  return preview.querySelector('.hero-tray-help');
 }
 
 function toggleHeroAspects() {
@@ -7036,12 +7044,12 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const comparisons=upgrade?1+Number(Boolean(following)):0;
   const comparisonLimit=(innerWidth-2*inset-comparisons*gap)/(1+comparisons*.8);
   const desiredWidth=Math.min(widthLimit,baseWidth*growth,comparisonLimit);
-  const heroStats=heroTray?paintHeroAspectHelp(face,heroStatsSeat(control)):null;
+  const heroHelp=heroTray?paintHeroTrayHelp(face,inspectedHeroSeat(control)):null;
   face.style.width=desiredWidth+'px';
   (control?.closest('.motion-campfire-rest')??root).append(face);
   face.showPopover();
   if (boardAnchor) syncBattlefieldHoverMotion();
-  const warningSpace=cardDetailSpace(details)+(heroStats?heroStats.offsetHeight+gap:0);
+  const warningSpace=cardDetailSpace(details)+(heroHelp?heroHelp.offsetHeight+gap:0);
   const sizeX=retainedBox?.width??Math.min(desiredWidth,(innerHeight-2*inset-warningSpace)*ratio);
   const sizeY=retainedBox?.height??sizeX/ratio;
   const sides={left:upgrade?sizeX*.8+gap:0,right:following?sizeX*.8+gap:0};
@@ -7484,7 +7492,7 @@ function showCardPreview(control,path,{browsing=false}={}) {
   const confirm=mobileVirtueConfirmation(control);
   const upgrade=confirm&&control.closest('.virtue-option')?.querySelector('.virtue-upgrade-face');
   const scene={enemy,aspect,subject,source,home,slot,motion,path:source?.getAttribute('src'),control,confirm,
-    heightLimit:spotlightHeightLimit(path),heroStatsSeat:heroStatsSeat(control)};
+    heightLimit:spotlightHeightLimit(path),inspectedHeroSeat:inspectedHeroSeat(control)};
   cardInspection=scene;
   const cards=confirm?[]:spotlightCards(control);
   const index=cards.indexOf(control);
@@ -7536,7 +7544,7 @@ function showCardPreview(control,path,{browsing=false}={}) {
     token:true,below:[{title:token[0].toUpperCase()+token.slice(1),rule:tokenRules[token],art:[]}]
   }:helpForCard(control,control.querySelector('.enemy-card-art')?.getAttribute('src')??path,enemy);
   showSpotlightHelp(help);
-  paintHeroAspectHelp(preview,scene.heroStatsSeat);
+  paintHeroTrayHelp(preview,scene.inspectedHeroSeat);
   const tiers=confirm?[]:spotlightUpgradeSeries(path);
   if (tiers.length) {
     preview.insertAdjacentHTML('beforeend',`<div class="spotlight-upgrades" role="group" aria-label="Card upgrades" style="--tier-count:${tiers.length}">${tiers.map(tier=>
@@ -7551,7 +7559,7 @@ function showCardPreview(control,path,{browsing=false}={}) {
   positionCardPreview();
   document.getSelection()?.removeAllRanges();
   if (!browsing) promoteSpotlight(preview);
-  if (scene.heroStatsSeat!==null) positionCardPreview();
+  if (scene.inspectedHeroSeat!==null) positionCardPreview();
   subject?.classList.add('spotlight-source-hidden');
   const reveal=()=>{
     if (cardInspection!==scene||scene.closing) return;

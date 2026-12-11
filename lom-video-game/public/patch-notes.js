@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v652',tags:['multiplayer','ux'],notes:[
+    'Hero tabs show player names during online adventures. Hover over a hero tray to see who is playing it.'
+  ]},
   {version:'Beta v651',tags:['multiplayer','feature','bugfix'],notes:[
     'Vote for different routes in online games. Once everyone votes, a weighted roll chooses the destination and shows the odds.',
     'Keep live updates connected for the host and clear pending room polls when starting over after abandoning.'
