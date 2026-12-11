@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {trackFor,soundFor,audioDefaults,rewardSound,heroicCue} from '../public/audio.js';
+import {buttonSound,trackFor,soundFor,audioDefaults,rewardSound,heroicCue} from '../public/audio.js';
 
 test('audio levels and looping track identity across adjacent phases',()=>{
   assert.deepEqual(audioDefaults,{masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false});
@@ -29,7 +29,7 @@ test('positive and negative token applications, curses and Energy activation',()
   assert.equal(soundFor({mode:'spend'}),undefined);
 });
 test('all locked effects ship as WAV files',async()=>{
-  for(const clip of ['confirm','back','transition','draw','play','transfer','energy','slide','light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex']){
+  for(const clip of ['confirm','click','back','transition','draw','play','transfer','energy','slide','light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex']){
     const data=await readFile(new URL('../public/sounds/'+clip+'.wav',import.meta.url));
     assert.equal(data.toString('ascii',8,12),'WAVE');
   }
@@ -96,4 +96,13 @@ test('combat and map cues share the initialized audio module',async()=>{
     return source.match(/from ['"](\.\/audio\.js[^'"]*)['"]/)[1];
   }));
   assert.equal(new Set(imports).size,1);
+});
+
+test('navigation uses a lighter click than confirming or backing out',()=>{
+  for (const act of ['menu-expand','settings','stats-tab','glossary','map-zoom','adjust-x-payment','deck','log'])
+    assert.equal(buttonSound(act),'click');
+  for (const act of ['begin','confirm-formation','online-confirm-hero','end','advance-rewards','effect'])
+    assert.equal(buttonSound(act),'confirm');
+  for (const act of ['close','back','cancel-x-payment','menu','online-unready'])
+    assert.equal(buttonSound(act),'back');
 });

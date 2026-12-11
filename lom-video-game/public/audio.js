@@ -2,6 +2,13 @@
 import { heroSlot, negativeTokens } from './content.js?v=v449';
 
 export const audioDefaults={masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false};
+const confirmations=new Set(['begin','new-confirm','advance-rewards','end','travel','effect','hallway','lose-relic',
+  'online-start','online-enter','online-join-listed','online-join-guest','online-kick','online-leave']);
+export function buttonSound(action) {
+  if (/^(back|cancel|close|menu$|dismiss)/.test(action)||action==='new-cancel'||action==='online-unready') return 'back';
+  if (/^(online-)?confirm-/.test(action)||confirmations.has(action)) return 'confirm';
+  return 'click';
+}
 export const trackFor=(screen,phase,act)=>{
   if (screen!=='run') return 'pia';
   if (phase==='victory') return 'momento';
@@ -109,7 +116,7 @@ export function enableAudio(settings,desktopLayout) {
       ctx=new AudioContext();
       master=gain(ctx.destination);sfx=gain(master);music=gain(master);
       setAudioSettings(prefs);
-      for (const name of ['confirm','back','transition','draw','play','transfer','energy','slide',
+      for (const name of ['confirm','click','back','transition','draw','play','transfer','energy','slide',
           'light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex']) buffer(name);
     }
     if (ctx.state!=='running') ctx.resume().catch(()=>{});

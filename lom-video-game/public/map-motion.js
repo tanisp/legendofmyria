@@ -1,5 +1,5 @@
-import { animateMotion } from './combat-motion.js?v=v640';
-import { sound } from './audio.js?v=v636';
+import { animateMotion } from './combat-motion.js?v=v641';
+import { sound } from './audio.js?v=v641';
 
 function hexContact(animation,tile) {
   animation.finished.then(()=>{ if (tile.isConnected) sound('hex'); },()=>{});

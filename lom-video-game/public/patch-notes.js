@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v641',tags:['ux'],notes:[
+    'Menus, tabs and settings use a softer click. Ready, End Turn and confirmed choices keep the full Confirm sound.'
+  ]},
   {version:'Beta v640',tags:['visual'],notes:[
     'Click empty space in a locked row to expand it to 60%. Click again to reset or click the other row to switch.',
     'Restored combat and map sounds, including the buff cue when Defend grants Tough or any positive token is gained.',
