@@ -1053,7 +1053,7 @@ function startEffects(state,target,actor,isHero=false) {
   }));
   if (!isHero) {
     for (const [index,hero] of state.combat.heroes.entries()) {
-      for (const source of hero.played.filter(card=>card.id==='SH03'||card.id==='SH08')) {
+      for (const source of hero.played.filter(boostsPoison)) {
         pulseCard(state,index,source);
         for (const origin of origins) portions.push({token:'poison',amount:1,abilityBonus:true,
           target:{type:'cards',id:source.id,seat:index,tokenCredits:origin?.tokenCredits}});
@@ -1291,6 +1291,16 @@ function rememberDamage(outcomes,tokens,minDamage,damage) {
   } else outcomes.set(key,{tokens,minDamage,damage});
 }
 
+const boostsPoison=card=>card.id==='SH03'||card.id==='SH08';
+
+export function lethalStartDamage(state,enemy) {
+  if (!state.combat||state.combat.enemyTurn||!(enemy.hp>0)||enemy.dead) return false;
+  const {bleed=0,poison=0}=enemy.tokens??{};
+  if (!(bleed||poison)||enemyRules.damageImmune(state,enemy)) return false;
+  const bonus=poison?state.combat.heroes.reduce((count,hero)=>count+hero.played.filter(boostsPoison).length,0):0;
+  return 2*bleed+poison*(1+bonus)>=enemy.hp;
+}
+
 export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) {
   const battle = state.combat;
   const slots = heroSlots(state.party.length);
@@ -1350,7 +1360,10 @@ export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) 
   };
   const visibleRanks=actor=>actor.intentions.flatMap((rank,index)=>
     hiddenIntentions?.has(`intention:${actor.id}:${index}`)?[]:[[rank]]);
-  for (const foe of active(battle)) forecast(visibleRanks(foe),foe,enemyRules.attackValue(state,foe),enemyRules.attackToken(foe.kind));
+  for (const foe of active(battle)) {
+    if (lethalStartDamage(state,foe)) continue;
+    forecast(visibleRanks(foe),foe,enemyRules.attackValue(state,foe),enemyRules.attackToken(foe.kind));
+  }
   const location = battle.location;
   if (location.hp>0&&state.node.location==='UWL3') {
     const {attack,status}=locations.UWL3;

@@ -706,7 +706,8 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
       job.seat===Number(card[2])&&job.input.type==='play'&&job.input.key===key);
     const location=combat&&destination==='target:location'&&run.combat.location.hp!==0;
     const enemy=combat&&destination&&run.combat.enemies.some(foe=>(foe.hp===null||foe.hp>0)&&destination==='target:'+foe.id);
-    check(enemy||location||combat&&hero&&run.party[Number(hero[1])]||
+    const reminder=destination==='ready-reminder'&&run&&room.ready.includes(seat);
+    check(reminder||enemy||location||combat&&hero&&run.party[Number(hero[1])]||
       combat&&rank&&Number(rank[1])<Math.max(3,room.seats.length)||entry&&!queued||
       run?.phase==='rewards'&&!run.reward.locked&&reward,400,'Choose a visible card, hero, board piece, or reward pair.');
     const name=entry?(card[1]==='energy'?energyArt(entry.id,entry.upgraded):abilityArt(entry.id))?.name:undefined;

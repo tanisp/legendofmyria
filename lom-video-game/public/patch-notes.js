@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v617', tags:['ux','bugfix'], notes:[
+    'Enemies facing lethal Bleed or Poison show red HP and drop out of incoming damage forecasts.',
+    'Once ready, press Proceed again or tap ! to flash waiting heroes and their Ready buttons green.',
+    'Multiplayer summons stay hidden until their entrance animation.'
+  ]},
   {version:'Beta v616', tags:['ux','bugfix'], notes:[
     'Ready heroes show a green outline and a READY badge above their battlefield tray.',
     'Multiplayer shows Combat before Hero Turn 1 and lets queued animations finish when updates arrive.'

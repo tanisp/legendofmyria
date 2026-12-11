@@ -4337,3 +4337,10 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   inset:auto auto calc(100% + 2px) 50%; z-index:6;
   padding:.24rem .4rem; font-size:clamp(.58rem,1.4vw,.76rem);
 }
+
+.enemy-uses-tray .tray-hp.lethal-dot, .enemy-preview > .tray-hp.lethal-dot,
+.enemy-card-hp.lethal-dot .health span { color:#ff5656; text-shadow:0 1px 3px #000,0 0 2px #000; }
+.btn.ready-reminder { min-width:2em; color:#a8efb9; border-color:#8ee3a5; font-weight:900; }
+.phase-footer:has(.ready-reminder) { grid-template-columns:minmax(0,1fr) auto auto; }
+.phase-footer > .ready-reminder { min-inline-size:2.4rem; pointer-events:auto; }
+.phase-footer > .ready-reminder + .btn { pointer-events:auto; }

@@ -2069,7 +2069,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {opacity:1,scale:'1.025',translate:'0 -2px',offset:.76},
         {opacity:1,scale:'1',translate:'0 0'}
       ],{duration,delay,fill:'both',easing:'ease-out'});
-      if (!interactive) stagedSummons.set(to,entrance);
+      stagedSummons.set(to,entrance);
       summonEnds.set(to,delay+duration);
       const release=()=>{
         removeOverlay();

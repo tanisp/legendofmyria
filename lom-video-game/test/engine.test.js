@@ -2591,6 +2591,24 @@ test('an adjacent occupied rank swaps heroes and spends only the moving hero’s
   assert.throws(()=>move(state,1,1),/Gain a Move/);
 });
 
+test('lethal start effects remove attacks before forecasting block and movement', () => {
+  const state=encounterFixture('thetwins','UWL3',trio);
+  const [first,second]=state.combat.enemies;
+  first.intentions=[0,0];
+  second.intentions=[0];
+  first.hp=4;
+  first.tokens={bleed:1,poison:2};
+  state.combat.heroes[0].tokens={block:1};
+  const sources=move=>incomingDamage(state,{details:true,move})[0].sources;
+  assert.equal(sources()[0].id,second.id);
+  assert.equal(sources()[0].block,true);
+  assert.ok(!sources({hero:0,slot:1}).some(source=>source.id===first.id));
+  first.hp=5;
+  assert.equal(sources()[0].id,first.id);
+  state.combat.heroes[0].played.push({id:'SH03'});
+  assert.equal(sources()[0].id,second.id);
+});
+
 test('incoming damage totals attacks by rank without consuming tokens or changing the battle', () => {
   const state = encounterFixture('thetwins','UWL3',trio);
   const [first,second] = state.combat.enemies;

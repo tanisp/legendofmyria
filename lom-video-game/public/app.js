@@ -1,12 +1,12 @@
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v614';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v617';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v603';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v616';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v617';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -28,7 +28,7 @@ import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, sum
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 import { nearbyHeroes } from './effect-runtime.js?v=v611';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v614';
+import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v617';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -516,8 +516,12 @@ const button = (text, action, options = {}) => {
 function proceedButton(text,action,command,disabled=false) {
   const voting=usesReady(command);
   const ready=voting&&isReady()&&(command.type!=='travel'||votes().travel===command.id);
-  return button(voting?(ready?'Unready':'Ready'):text,action,{
-    value:command.id,css:'primary',proceed:true,disabled:voting?disabled||!canReady(state,activeHero,command):disabled
+  const remind=ready&&state.party.length>1;
+  const reminder=remind?button('!','ready-reminder',{
+    css:'ready-reminder',label:'Remind waiting heroes',nativeTitle:'Remind waiting heroes',proceed:true
+  }):'';
+  return reminder+button(voting?(ready?'Unready':'Ready'):text,action,{
+    value:command.id,css:voting&&!ready?'primary waiting-ready':'primary',proceed:!remind,disabled:voting?disabled||!canReady(state,activeHero,command):disabled
   });
 }
 const more = '<span aria-hidden="true">→</span>';
@@ -2353,8 +2357,24 @@ function paintPing() {
   }
 }
 
+function flashWaitingHeroes() {
+  const targets=root.querySelectorAll('.party-member:not(.party-ready,.party-disconnected), .board-hero .hero-mat:not([data-ready]), .waiting-ready');
+  for (const target of targets) {
+    const anchor=target.closest('[data-event-anchor]');
+    if (anchor&&online.room?.connections?.[Number(anchor.dataset.eventAnchor.split(':')[1])]===false) continue;
+    target.animate([
+      {outline:'3px solid #64ff92',boxShadow:'0 0 14px #64ff92'},
+      {outline:'3px solid transparent',boxShadow:'0 0 0 transparent'}
+    ],{duration:settings.reduceAnimations?1100:550,iterations:settings.reduceAnimations?1:3});
+  }
+}
+
 function showPing(ping) {
   if (!ping||ping.phase!==state.phase||ping.depth!==state.depth||ping.round!==state.combat?.round) return;
+  if (ping.target==='ready-reminder') {
+    flashWaitingHeroes();
+    return;
+  }
   const target=root.querySelector(`[data-ping="${CSS.escape(ping.target)}"]`);
   const hero=state.party[ping.seat];
   activePing=ping;
@@ -2924,6 +2944,7 @@ function prepareEnemyArt(actors) {
 
 function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false,push) {
     const foe=enemies[enemy.kind];
+    const lethal=lethalStartDamage(state,enemy)?' lethal-dot':'';
     const variant=chosenEnemyArt(enemyArtChoices,enemy);
     const tray=localMods.hasEnemyTray(variant,foe.face)||!localMods.hasEnemyCard(variant,foe.face);
     const variantAttribute=variant?` data-enemy-art-variant="${escape(variant)}"`:'';
@@ -2940,8 +2961,8 @@ function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false
         <img class="enemy-tray-art" src="${gamePath(enemyTrayURL(foe.face))}"${variantAttribute} alt="">
         <img class="enemy-card-art" src="${gamePath(faceURL(foe.face))}"${variantAttribute} alt="">
       </button>
-      ${enemy.hp===null?'':`<span class="tray-hp" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
-      <div class="board-enemy-hud"><div class="enemy-card-hp">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
+      ${enemy.hp===null?'':`<span class="tray-hp${lethal}" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
+      <div class="board-enemy-hud"><div class="enemy-card-hp${lethal}">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
         <div class="board-intentions ${intentions.length>slots?'extra-intentions':''}">${intentions.join('')}${emptyWells}</div>
         ${boardTokens(snapshot?enemy:presentedBoardTokens(`target:${enemy.id}`,enemy))}
       </div>
@@ -8203,6 +8224,12 @@ root.addEventListener('click', event => {
       map.scrollTo(mat.offsetLeft+x*mat.offsetWidth-map.clientWidth/2,mat.offsetTop+y*mat.offsetHeight-map.clientHeight/2);
       control.querySelector('small').textContent=`${zoom}×`;
       control.setAttribute('aria-label',`Map zoom, ${zoom} times. Activate to cycle.`);
+      return;
+    }
+    if (act==='ready-reminder') {
+      if (!isReady()) return;
+      if (inRoom()) return changeRoom('ping',{target:'ready-reminder'});
+      flashWaitingHeroes();
       return;
     }
     if (act==='battlefield-zoom') {
