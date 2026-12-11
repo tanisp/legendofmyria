@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v653',tags:['multiplayer','ux'],notes:[
+    'Hero names sit above their trays in online combat and fade out while another tray overlay is visible.'
+  ]},
   {version:'Beta v652',tags:['multiplayer','ux'],notes:[
     'Hero tabs show player names during online adventures. Hover over a hero tray to see who is playing it.'
   ]},

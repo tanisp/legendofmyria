@@ -10,7 +10,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v651';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v652';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v653';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1900,6 +1900,7 @@ function heroPieces(battle=null,boardOptions=null,resolvingEffect=null) {
         ${ready?'data-ready':''} ${viewed?'data-viewed-hero':''} ${effect?'':`aria-pressed="${index===(battle?viewer:activeHero)}"`}>
         <img src="${activeTray}"${exhausted?' data-tray-exhausted':''} alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
         ${battle?boardTokens(presentedBoardTokens(`hero:${index}`,battle.heroes[index])):''}
+        ${battle&&inRoom()?`<span class="hero-tray-caption" aria-hidden="true"${settings.reduceAnimations?' data-reduce-motion':''}>${heroes[hero.id].name}</span>`:''}
       </button>`:''}
       ${battle&&hero?heroTrayHelp(index,true):''}
       ${resolvingEffect?.performer===index?sharedEffectPopup(resolvingEffect):''}
@@ -5156,6 +5157,8 @@ function render(options = {}) {
     const choices=combatChoiceLayer.querySelector('.choice-cards');
     if (choices&&previousChoice===selection&&choiceScroll!==undefined) choices.scrollLeft=choiceScroll;
   }
+  const trayCaptions=motion?new Map([...root.querySelectorAll('.hero-tray-caption')].map(label=>
+    [label.closest('.board-hero').dataset.eventAnchor,getComputedStyle(label).opacity])):null;
   for (const child of [...root.childNodes]) if (child!==combatChoiceLayer) child.remove();
   root.insertAdjacentHTML('afterbegin',`${showTop?top():''}
     ${screen==='stats'||screen==='glossary'?`<div class="title-toolbar page-tools">${titleAccountTools()}</div>`:''}
@@ -5163,6 +5166,11 @@ function render(options = {}) {
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog(openPatchUpdates)}
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`);
+  if (trayCaptions?.size) for (const label of root.querySelectorAll('.hero-tray-caption')) {
+    const previous=trayCaptions.get(label.closest('.board-hero').dataset.eventAnchor);
+    const opacity=getComputedStyle(label).opacity;
+    if (previous!==undefined&&previous!==opacity) label.animate([{opacity:previous},{opacity}],{duration:150,easing:'ease'});
+  }
   recapJump=null;
   scheduleRecapNavigation();
   if (renderedScreen&&screen!==renderedScreen) sound('transition');
@@ -6555,6 +6563,7 @@ function releaseHoverCard(face) {
     if (marker&&lifted.pingSource) lifted.pingSource.append(marker);
     const {card,placeholder,style,enemy,rewardPair}=lifted;
     rewardPair?.removeAttribute('data-reward-preview');
+    lifted.sourceControl?.removeAttribute('data-hero-tray-hover');
     if (enemy) enemy.removeAttribute('data-enemy-preview');
     if (placeholder) {
       if (style===null) card.removeAttribute('style');
@@ -6990,7 +6999,10 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
     card.replaceWith(placeholder);
     if (hoverCard===card) hoverCard=placeholder;
     artwork.append(card);
-    if (heroTray) appendTrayOverlays(artwork,control);
+    if (heroTray) {
+      control.setAttribute('data-hero-tray-hover','');
+      appendTrayOverlays(artwork,control);
+    }
     if (location) appendLocationIntention(artwork,control.closest('.board-location'));
   }
   const cost=control?.querySelector('.discounted-cost');

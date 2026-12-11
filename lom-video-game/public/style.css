@@ -876,6 +876,16 @@ dialog::backdrop { background:#080a10b3; }
   border-radius:3px;
   box-shadow:0 2px 10px #0009;
 }
+.hero-tray-caption {
+  position:absolute; left:50%; bottom:calc(100% + 3px); translate:-50% 0;
+  z-index:5; padding:.15em .45em; white-space:nowrap; pointer-events:none;
+  border:1px solid #777c85; border-radius:4px; background:#1a1d23; color:#eef4f9;
+  font-size:clamp(.62rem,1.12cqw,.9rem); font-weight:700; line-height:1.2;
+  transition:opacity 150ms ease;
+}
+.hero-mat:is([data-ready],[data-hero-tray-hover],.spotlight-source-hidden) > .hero-tray-caption,
+.board-hero:has(> :is(.shared-effect-popup,.hero-tray-aspects)) .hero-tray-caption { opacity:0; }
+.hero-tray-caption[data-reduce-motion] { transition:none; }
 .battlefield .hero-mat[data-ready]::before {
   content:"READY";
   position:absolute;
