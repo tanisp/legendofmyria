@@ -6,6 +6,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 
@@ -103,14 +104,39 @@ test('A compatible Windows release resumes the same online adventure and action 
     const joined=(await guest(route+'/join',{})).room;
     const chosen=(await host(route+'/hero',{revision:joined.revision,id:'reaver',mentor:'adept'})).room;
     const ready=(await guest(route+'/hero',{revision:chosen.revision,id:'shifter',mentor:'crow'})).room;
-    const run=(await host(route+'/start',{revision:ready.revision,seed:'windows-test'})).room;
+    const {rewardOptions}=await import(pathToFileURL(join(source,'public','engine.js')));
+    async function act(session,command) {
+      const latest=(await session(route)).room;
+      return (await session(route+'/action',{revision:latest.revision,command})).room;
+    }
+    await host(route+'/start',{revision:ready.revision,seed:'windows-test'});
+    for (const row of [0,1]) {
+      await act(host,{type:'pick',row,col:0});
+      await act(guest,{type:'pick',row,col:1});
+    }
+    await act(host,{type:'claim'});
+    for (const [seat,session] of [host,guest].entries()) {
+      let state=(await session(route)).room.run;
+      while (state.reward.tasks[seat].length) {
+        const virtue=state.reward.tasks[seat][0];
+        if (virtue==='Add'&&!state.reward.add) state=(await act(session,{type:'reveal-add',task:0})).run;
+        const option=virtue==='Add'?state.reward.add.findIndex(Boolean):rewardOptions(state,seat,virtue)[0]?.key;
+        state=(await act(session,{type:'resolve-reward',task:0,option})).run;
+      }
+    }
+    await act(host,{type:'continue'});
+    await act(host,{type:'confirm-formation'});
+    const map=await act(guest,{type:'confirm-formation'});
+    const id=map.run.revealedNodes[0];
+    await act(host,{type:'travel',id});
+    const run=await act(guest,{type:'travel',id});
     const state=run.run;
-    const {card,virtue}=state.reward.rows[0][0];
+    assert.equal(state.phase,'combat');
     const action={protocol:2,actionId:randomUUID(),revision:run.revision,runId:run.runId,
-      command:{type:'pick',row:0,col:0},stage:{startedAt:state.startedAt,phase:state.phase,
-        depth:state.depth,node:null,round:null,locked:state.reward.locked,revision:state.revision,
-        pair:[card.id,card.hit,virtue].join('/')}};
+      command:{type:'activate-energy'},stage:{startedAt:state.startedAt,phase:state.phase,
+        depth:state.depth,node:state.node.id,round:state.combat.round,locked:state.reward?.locked??null,revision:state.revision}};
     const applied=await host(route+'/action',action);
+    assert.ok(applied.room.run.combat.heroes[0].floating>state.combat.heroes[0].floating);
     const status=()=>fetch(dashboard+'/status').then(response=>response.json());
     assert.equal((await status()).automaticUpdates,true);
     await writeFile(publication,'incompatible');
@@ -122,7 +148,9 @@ test('A compatible Windows release resumes the same online adventure and action 
       const resumed=(await session(route)).room;
       assert.equal(resumed.seat,seat);
       assert.equal(resumed.revision,applied.room.revision);
-      assert.deepEqual(resumed.run.reward.picks,applied.room.run.reward.picks);
+      assert.equal(resumed.run.phase,'combat');
+      assert.equal(resumed.run.combat.round,applied.room.run.combat.round);
+      assert.equal(resumed.run.combat.heroes[0].floating,applied.room.run.combat.heroes[0].floating);
     }
     assert.deepEqual((await host(route+'/action',action)).ack,{...applied.ack,duplicate:true});
     assert.equal((await fetch(origin+'/lom/game/api/online/session')).headers.get('x-myria-build'),'Beta v'+next);
