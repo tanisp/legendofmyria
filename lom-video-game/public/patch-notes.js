@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v618', tags:['multiplayer','tools'], notes:[
+    'LOM Server batches simultaneous moves and sends each player only the changes to their view.',
+    'The host saves each room separately. Reconnecting restores your seat and the latest saved state.',
+    'Hosted adventures keep replays and recaps. Adventure Log, Undo and Debug remain available in offline play only.',
+    'Compatible LOM Server updates can install during an adventure. Keep the host running as players reconnect.'
+  ]},
   {version:'Beta v617', tags:['ux','bugfix'], notes:[
     'Enemies facing lethal Bleed or Poison show red HP and drop out of incoming damage forecasts.',
     'Once ready, press Proceed again or tap ! to flash waiting heroes and their Ready buttons green.',

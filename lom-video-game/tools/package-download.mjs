@@ -138,6 +138,8 @@ try {
     for (const name of ['README.txt','Start LOM Server.command','Start LOM Server.cmd','lom-server.example.json']) {
       await cp(resolve(folder,'lom-server',name),resolve(folder,name));
     }
+    // Overlay only the direct host implementation. The website keeps its PostgreSQL backend.
+    await cp(new URL('../direct-server/',import.meta.url),folder,{recursive:true,force:true});
     await writeFile(resolve(folder,'public/access.js'),'export const developerTools = false;\n');
   } else {
     await writeFile(resolve(folder,'README.txt'),launch);
