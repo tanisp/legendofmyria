@@ -44,3 +44,5 @@ extract(args.caddy_zip, {"caddy.exe": "caddy.exe", "LICENSE": "LICENSE.caddy.txt
 
 # A tag-matched client must be served by the Windows package on every update.
 (package / "client.json").write_text(json.dumps({"bundled": True}) + "\n")
+
+shutil.copyfile(package / "lom-server" / "README-Windows.txt", package / "README.txt")
