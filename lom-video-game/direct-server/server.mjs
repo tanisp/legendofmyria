@@ -186,7 +186,8 @@ const server = createServer(async (request, response) => {
           '<script type="module" crossorigin="anonymous" integrity="'+client.integrity+'" src="'+client.url+'" onerror="const s=document.createElement(\'script\');s.type=\'module\';s.src=\'./app.js\';document.body.append(s)"></script>'));
     }
     if (relative==='index.html') {
-      body=Buffer.from(body.toString().replace('<head>','<head><meta name="lom-direct-host" content="1">'));
+      body=Buffer.from(body.toString().replace('<head>','<head><meta name="lom-direct-host" content="1">'+
+        '<meta name="myria-music" content="https://tanisperez.com/lom/game/music/">'));
     }
     if (pcHistoryLocal&&relative==='index.html') {
       body=Buffer.from(body.toString().replace('<head>','<head><meta name="lom-pc-history" content="1">'));

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v649',tags:['multiplayer','bugfix'],notes:[
+    'The soundtrack also plays in games hosted by LOM Server.'
+  ]},
   {version:'Beta v648',tags:['multiplayer','bugfix'],notes:[
     'Copy Invite Link now uses the public HTTPS address when hosting from the PC.'
   ]},

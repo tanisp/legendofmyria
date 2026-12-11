@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {buttonSound,trackFor,soundFor,audioDefaults,rewardSound,heroicCue} from '../public/audio.js';
+import {buttonSound,trackFor,soundFor,audioDefaults,rewardSound,heroicCue,soundtrackBase} from '../public/audio.js';
 
 test('audio levels and looping track identity across adjacent phases',()=>{
   assert.deepEqual(audioDefaults,{masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false});
@@ -105,4 +105,10 @@ test('navigation uses a lighter click than confirming or backing out',()=>{
     assert.equal(buttonSound(act),'confirm');
   for (const act of ['close','back','cancel-x-payment','menu','online-unready'])
     assert.equal(buttonSound(act),'back');
+});
+
+test('A PC-hosted game loads the soundtrack from the website',()=>{
+  const website='https://tanisperez.com/lom/game/music/';
+  assert.equal(soundtrackBase(website,'http://127.0.0.1:8791/lom/game/').href,website);
+  assert.equal(soundtrackBase('enabled','https://tanisperez.com/lom/game/').href,website);
 });

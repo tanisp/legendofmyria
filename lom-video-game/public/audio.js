@@ -138,6 +138,10 @@ export function sound(name) {
   });
 }
 
+export function soundtrackBase(setting,documentURL) {
+  return setting==='enabled'?new URL('./music/',documentURL):new URL(setting,documentURL);
+}
+
 export function selectMusic(name) {
   if (wanted===name) return;
   wanted=name;
@@ -154,7 +158,8 @@ function syncTrack(){
     if (track) stopTrack(track);
     return;
   }
-  if (!ctx||!wanted||!document.querySelector('meta[name="myria-music"]')) return;
+  const soundtrack=document.querySelector('meta[name="myria-music"]')?.content;
+  if (!ctx||!wanted||!soundtrack) return;
   if (track?.name===wanted) {
     if (fadeTimer) {
       clearTimeout(fadeTimer);fadeTimer=null;
@@ -178,11 +183,13 @@ function syncTrack(){
   if (prefs.muteAll||!prefs.masterVolume||!prefs.musicVolume) return;
   // Recordings are hosted separately from source and downloadable builds.
   const element=new Audio();
+  const base=soundtrackBase(soundtrack,document.baseURI);
+  if (base.origin!==location.origin) element.crossOrigin='anonymous';
   const songs=rotations[wanted]??[wanted];
   let index=0;
   element.loop=songs.length===1;
   const playSong=()=>{
-    element.src=new URL('./music/'+songs[index]+'.mp3',document.baseURI).href;
+    element.src=new URL(songs[index]+'.mp3',base).href;
     element.play().catch(()=>{});
   };
   const level=gain(music);

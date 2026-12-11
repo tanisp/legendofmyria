@@ -60,6 +60,11 @@ test('The private host gets Creator access and invite guests join by name', {ski
   }
   try {
     await start();
+    const index=await fetch('http://'+localHost+'/lom/game/').then(response=>response.text());
+    const build=Number(/app\.js\?v=v(\d+)/.exec(index)?.[1]);
+    if (build>=649) {
+      assert.match(index,/<meta name="myria-music" content="https:\/\/tanisperez\.com\/lom\/game\/music\/">/);
+    }
     const host=client(localHost,'http://'+localHost);
     const invite=client(publicHost,'https://'+publicHost);
     await invite('/host-session',{name:'Claim Creator'},404);
