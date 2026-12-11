@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v644',tags:['visual'],notes:[
+    'Standard difficulty is now called Normal. Its rules are unchanged.',
+    'Energy cards stay below the divider as the first In-Play card arrives.',
+    'Cards wait for activation to finish before sliding into place. Only the active row rearranges, leaving your hand and the other row still.'
+  ]},
   {version:'Beta v643',tags:['visual'],notes:[
     'Ready cards stay on top of spent cards in both rows.',
     'Energy and In-Play cards slide aside during activation. The row and hand dividers stay visible.'

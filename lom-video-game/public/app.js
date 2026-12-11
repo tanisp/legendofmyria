@@ -1,13 +1,13 @@
 import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v641';
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v642';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v642';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v642';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v644';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v644';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v644';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v643';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v644';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v643';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v644';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -20,7 +20,7 @@ import { assignEnemyArt, chosenEnemyArt, localModPresentation, modLibraryPrefere
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=host-580';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
-import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v610';
+import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v644';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v449';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -29,7 +29,7 @@ import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, sum
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 import { nearbyHeroes } from './effect-runtime.js?v=v611';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v627';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v644';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -1207,7 +1207,7 @@ function playerCountScreen() {
 }
 
 const difficultyRules = [
-  ['Standard','Play 2 Energy cards on the first turn of each combat. After a fight in which you exhausted, recover to 5 HP. The campfire heals you to full HP.'],
+  ['Normal','Play 2 Energy cards on the first turn of each combat. After a fight in which you exhausted, recover to 5 HP. The campfire heals you to full HP.'],
   ['Heroic','After a fight in which you exhausted, recover to 1 HP. The campfire heals 5 HP.'],
   ['Legendary','Play 1 Energy card on the first turn of each combat. While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one, then draw five cards.'],
   ['Corrupted','Add one Corruption to your starting ability deck. After a fight in which you exhausted, clear Curses from that fight, then gain a Curse for the next combat.']
@@ -2060,7 +2060,43 @@ function fitMobileResourceDivider(tray,play,energy) {
   tray.dataset.mobileResourceFit='';
 }
 
-function fitDesktopResourceDivider(area) {
+// Spending a card changes its orientation, not the space assigned to its row.
+function resourceLayout(area) {
+  if (!area) return null;
+  const cards=[...area.querySelectorAll('.resource-stack[data-motion-slot]')];
+  const ready=selector=>area.querySelector(selector+' .resource-stack:not(.spent-stack)');
+  const play=!!ready('.play-area'),energy=!!ready('.energy-area');
+  return {
+    energyOnly:!!area.querySelector('.energy-area')&&!area.querySelector('.play-area'),
+    roster:cards.map(spentLayoutKey).sort().join(','),
+    spent:cards.filter(node=>node.matches('.spent-stack')).length,
+    need:area.style.getPropertyValue('--resource-need'),
+    split:area.style.getPropertyValue('--resting-play-height')||(play===energy?'50%':play?'60%':'40%'),
+    locked:!!area.style.getPropertyValue('--resting-play-height')
+  };
+}
+
+function fitDesktopResourceDivider(area,previous) {
+  const hand=area.querySelector('.hand-scroll');
+  const face=Math.min(200,Math.max(0,(hand.clientHeight-20)/1.69));
+  area.style.setProperty('--hand-face',face+'px');
+  if (previous?.need) {
+    const current=resourceLayout(area);
+    if (previous.roster===current.roster && (current.spent>previous.spent ||
+        current.spent===previous.spent && previous.locked)) {
+      area.style.setProperty('--resource-need',previous.need);
+      area.style.setProperty('--resting-play-height',previous.split);
+      // The new DOM may already have measured the automatic all-spent split.
+      // Settle that CSS transition before capturing any card flight anchors.
+      for (const row of area.querySelectorAll('.combat-resources')) {
+        for (const animation of row.getAnimations()) {
+          if (animation.transitionProperty==='height') animation.finish();
+        }
+      }
+      return;
+    }
+  }
+  area.style.removeProperty('--resting-play-height');
   const rows=[...area.querySelectorAll('.combat-resources:not([hidden])')];
   const ready=rows.filter(row=>row.querySelector('.resource-stack:not(.spent-stack)'));
   // Measure the resting split so moving the pointer never shifts the divider.
@@ -2080,25 +2116,22 @@ function fitDesktopResourceDivider(area) {
     const stack=spent ? 1.4*(1+(spent-1)*.17) : 0;
     needed=Math.max(needed,edges+width*(upright+stack)+gap*Math.max(0,upright-Number(!spent)));
   }
-  const hand=area.querySelector('.hand-scroll');
-  const face=Math.min(200,Math.max(0,(hand.clientHeight-20)/1.69));
-  area.style.setProperty('--hand-face',face+'px');
   area.style.setProperty('--resource-need',Math.ceil(needed)+'px');
 }
 
 // A local view choice survives redraws and turn changes within this fight.
 let expandedResourceRow='';
-function fitCombatResources() {
+function fitCombatResources(previous) {
   if (screen!=='run'||state?.phase!=='combat'||settings.resizeResourceRows) expandedResourceRow='';
   if (desktopCards.matches) {
     const area=root.querySelector('.battlefield .hand-area');
-    if (area) fitDesktopResourceDivider(area);
+    if (area) fitDesktopResourceDivider(area,previous);
     return;
   }
   const tray=root.querySelector('.combat-cards[data-mobile-resource-balance]');
   if (tray) fitMobileResourceDivider(tray,tray.querySelector('.play-area'),tray.querySelector('.energy-area'));
 }
-window.addEventListener('resize',fitCombatResources);
+window.addEventListener('resize',()=>fitCombatResources());
 
 const handLayoutSelector='.hand-scroll > .card-stack[data-motion-slot]';
 const combatLayoutSelector='.combat-cards [data-motion-slot], [data-combat-divider]';
@@ -3860,7 +3893,7 @@ function recap(entry,seat=null) {
     ${button('Party overview','recap-seat',{value:'party',pressed:seat===null,css:'recap-party'})}
     ${entry.party.map((hero,index)=>{
       const {damage}=heroPerformance(entry,index);
-      const difficulty=hero.modifiers.length?hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · '):'Standard';
+      const difficulty=hero.modifiers.length?hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · '):'Normal';
       const energyHero=entry.party.length<=2?heroes[secondHeroicEnergyHero(hero)]:null;
       return button(`${heroes[hero.id]?heroPortrait(hero.id):''}<span><b>${escape(hero.name)}</b>
         <small>${hero.hp} HP${damage===null?'':` · ${damage.toLocaleString()} damage`}</small><small>${escape(difficulty)}</small>
@@ -3882,7 +3915,7 @@ function recap(entry,seat=null) {
         ${entry.seed===undefined?'':`<p class="recap-seed">Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}</p>`}
       </div>
       ${roster||entry.party.map(hero=>`<section><div><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
-        <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Standard'}</p>
+        <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Normal'}</p>
         ${deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</div></section>`).join('')}
       ${!entry.detail&&entry.rewards.length?`<h3>Rewards</h3><ul>${entry.rewards.map(line=>`<li>${escape(line)}</li>`).join('')}</ul>`:''}
     </div></article>`;
@@ -4981,6 +5014,7 @@ function render(options = {}) {
   }
   const stackingAbility=pendingEvents.some(event=>event.mode==='ability-stack');
   const turningOver=pendingEvents.some(event=>event.mode==='turn-banner');
+  const previousResources=desktopCards.matches&&!turningOver?resourceLayout(root.querySelector('.battlefield .hand-area')):null;
   const handPrefix=`hand:${displayedHero()}:`;
   const drawingHand=pendingEvents.some(({mode,to})=>mode==='deal'&&to?.startsWith(handPrefix));
   const heldStrips=animateResources&&!redStripHold&&turningOver?holdCombatStrips(true):null;
@@ -5008,6 +5042,7 @@ function render(options = {}) {
   const oldHandWidth=oldLayout&&root.querySelector('[data-combat-scroll="hand"]')?.getBoundingClientRect().width;
   let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, playedArrival=Infinity, handArrival=0, handDraw=Infinity;
   let lastAutoActivation=0;
+  const rowSlides=new Map(combatLayoutHold?.rowSlides);
   const previousPoses=new Map();
   if (animateResources) for (const card of root.querySelectorAll('[data-resource-card]')) {
     const image = card.querySelector('img');
@@ -5127,7 +5162,7 @@ function render(options = {}) {
   for (const section of root.querySelectorAll('[data-setup-section]')) {
     section.scrollTop=setupSectionScroll.get(section.dataset.setupSection)??0;
   }
-  fitCombatResources();
+  fitCombatResources(previousResources);
   for (const [key,scroll] of stripScroll) {
     const strip = root.querySelector(`[data-combat-scroll="${key}"]`);
     if (strip) strip.scrollLeft = scroll;
@@ -5202,7 +5237,12 @@ function render(options = {}) {
       (slot,at)=>{ if (slot.startsWith(`energy:${displayedHero()}:`)) lastAutoActivation=Math.max(lastAutoActivation,at); },
       stageBoardTokens,
       {heroCount:state.party.length,interactive:inRoom(),turnSequence:autoEnergy||autoStart===0,heldStrips:heldStrips??redStripHold??layoutLayer??combatLayoutHold?.layer,
-        onResourceSlide:(at,duration)=>{
+        onResourceSlide:(at,duration,from)=>{
+          const [zone,seat]=from.split(':');
+          if (desktopCards.matches && Number(seat)===displayedHero()) {
+            const start=performance.now()+motionTime(at);
+            if (start>(rowSlides.get(zone)?.at??0)) rowSlides.set(zone,{at:start,duration});
+          }
           if (at>=resourceSlide) return;
           resourceSlide=at;
           resourceSlideDuration=duration;
@@ -5304,9 +5344,10 @@ function render(options = {}) {
       const live=root.querySelector(`.hand [data-motion-slot="${CSS.escape(copy.dataset.heldSlot)}"]`);
       if (live) copy.style.visibility='hidden';
     }
-    // Keep neighboring cards live so their faces can move while the active
-    // card turns. Only the activating cards need the held copies for timing.
+    // Keep the live neighbors at their old positions until the active card
+    // starts moving to the spent stack. Preserve the schedule across redraws.
     if (desktopCards.matches && Number.isFinite(resourceSlide)) {
+      combatLayoutHold.rowSlides=rowSlides;
       combatLayoutHold.activating=new Set(pendingEvents.map(event=>event.from));
     }
     if (combatLayoutHold.activating) {
@@ -5356,7 +5397,15 @@ function render(options = {}) {
     else if (pill.left<row.left) party.scrollLeft-=row.left-pill.left+2;
   }
   if (animateResources) {
+    // When the tray first splits, resize the row and its clipping boundary
+    // together. Translating full-height cards into a half-height clip cuts them off.
+    const splitting=previousResources?.energyOnly && root.querySelector('.play-area + .energy-area');
+    if (splitting) {
+      animateMotion(splitting,[{height:'100%'},{height:getComputedStyle(splitting).height}],
+        {duration:260,easing:'ease-in-out'});
+    }
     for (const card of root.querySelectorAll('[data-resource-card]')) {
+      if (splitting&&splitting.contains(card)) continue;
       const pose = previousPoses.get(card.dataset.resourceCard);
       const angle = card.matches('.spent,.activating') ? 90 : 0;
       const image = card.querySelector('img');
@@ -5368,7 +5417,10 @@ function render(options = {}) {
       else {
         const box=image.getBoundingClientRect();
         const dx=pose.x-box.x-box.width/2,dy=pose.y-box.y-box.height/2;
-        const timing={duration:260,delay:redDelay,easing:'ease-in-out',fill:'backwards'};
+        const zone=card.closest('.resource-stack').dataset.motionSlot?.split(':')[0];
+        const slide=(combatLayoutHold?.rowSlides??rowSlides).get(zone);
+        const timing={duration:slide?.duration??260,delay:slide?Math.max(0,slide.at-performance.now())/motionTime(1):redDelay,
+          easing:'ease-in-out',fill:'backwards'};
         if (Math.abs(dx)>1||Math.abs(dy)>1) {
           const stack=card.closest('.resource-stack');
           const layer=desktopCards.matches||stack.classList.contains('spent-stack')?{}:{zIndex:pose.stackLayer==='auto'?30:pose.stackLayer};

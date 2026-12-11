@@ -4410,14 +4410,14 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   :is(.combat-layout-hidden,.combat-strip-hidden) .resource-cards { visibility:hidden; }
   .combat-layout-hidden .resource-stack[data-slide-aside] { visibility:visible; }
   .battlefield .combat-cards:has(> .play-area):has(> .energy-area) > .play-area {
-    align-self:start; height:var(--play-height,50%);
+    align-self:start; height:var(--play-height,var(--resting-play-height,50%));
   }
   .battlefield .combat-cards > .play-area + .energy-area {
-    align-self:end; height:calc(100% - var(--play-height,50%)); border-top:1px solid var(--line);
+    align-self:end; height:calc(100% - var(--play-height,var(--resting-play-height,50%))); border-top:1px solid var(--line);
   }
   /* Give the live preview priority even when its popover takes the pointer. */
-  .combat-cards:where(:has(.play-area .resource-stack:not(.spent-stack)):not(:has(.energy-area .resource-stack:not(.spent-stack)))) { --play-height:60%; }
-  .combat-cards:where(:has(.energy-area .resource-stack:not(.spent-stack)):not(:has(.play-area .resource-stack:not(.spent-stack)))) { --play-height:40%; }
+  .combat-cards:where(:has(.play-area .resource-stack:not(.spent-stack)):not(:has(.energy-area .resource-stack:not(.spent-stack)))) { --play-height:var(--resting-play-height,60%); }
+  .combat-cards:where(:has(.energy-area .resource-stack:not(.spent-stack)):not(:has(.play-area .resource-stack:not(.spent-stack)))) { --play-height:var(--resting-play-height,40%); }
   .combat-cards[data-lock-rows="play"] { --play-height:60%; }
   .combat-cards[data-lock-rows="energy"] { --play-height:40%; }
   .combat-cards:not([data-lock-rows]):has(.play-area:hover,.play-area :focus-visible) { --play-height:60%; }

@@ -171,7 +171,7 @@ export function createRun(setup, seed = Date.now()>>>0, build) {
       deck:loadout.deck.map(id=>cardInstance(state,id)),
       energy:loadout.energy,heroic: (secondEnergy?[entry.id,entry.mentor]:[entry.id]).map(id=>({id,upgraded:false}))
     });
-    const difficulty = modifiers.length ? modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(', ') : 'Standard';
+    const difficulty = modifiers.length ? modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(', ') : 'Normal';
     note(state,`Started with ${heroes[entry.id].name} in ${ranks[slots[slot]]}${secondEnergy?' and '+heroes[entry.mentor].name+' Heroic Energy':''}. Difficulty · ${difficulty}.`);
   }
   state.stats.detail.decks=state.party.map(deckStats);

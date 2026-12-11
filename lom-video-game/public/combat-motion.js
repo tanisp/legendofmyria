@@ -1292,7 +1292,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       keepTurned?undefined:removeFlight);
     const held=heldStrips?.querySelector(`[data-held-slot="${CSS.escape(from)}"]`);
     if (held) animateBoard(held,[{opacity:0},{opacity:0}],{duration:1,delay:shownAt},()=>held.remove());
-    if (turn||kind==='in-play') onResourceSlide?.(slideAt,slide);
+    if (turn||kind==='in-play') onResourceSlide?.(slideAt,slide,from);
     return lifted;
   }
 

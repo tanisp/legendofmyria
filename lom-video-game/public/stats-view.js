@@ -13,7 +13,6 @@ const outcomes = {victory:'Victory',defeat:'Defeat',abandoned:'Abandoned'};
 const finished = run => run.outcome==='victory'||run.outcome==='defeat';
 const difficulty = hero => [...(hero.modifiers??[])].sort().join('+')||'normal';
 const title = value => value.split('+').map(part=>part[0].toUpperCase()+part.slice(1)).join(' + ');
-const difficultyLabel = id => id==='normal'?'Standard':title(id);
 const total = (list,field) => list.reduce((sum,value)=>sum+(value[field]??0),0);
 const mean = values => values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
 const percent = (count,base) => base?count/base:null;
@@ -302,7 +301,7 @@ function aggregates(runs) {
       const chosen=new Set(run.party.map(secondHeroicEnergyHero).filter(Boolean));
       for (const id of chosen) score(row('heroes',id).secondHeroic??={},run);
     }
-    for (const name of new Set(run.party.map(difficulty))) score(row('difficulty',name,{name:difficultyLabel(name)}),run);
+    for (const name of new Set(run.party.map(difficulty))) score(row('difficulty',name,{name:title(name)}),run);
     if (!run.campfire&&(run.detail?.campfires?.length===0||!run.detail&&run.campfire===false)) {
       score(row('campfires','unused',{name:'Not Used',art:{name:'Not Used',image:'/assets/campfire'}}),run);
     }
@@ -2612,7 +2611,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
     ['count','Party size',[['','Any size'],...Array.from({length:6},(_,i)=>[String(i+1),i===0?'1 hero':`${i+1} heroes`])]],
     ['hero','Party contains',[['','Any hero'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
     ['secondHeroic','Second Heroic Energy',[['','Any second Heroic Energy'],...Object.entries(heroes).map(([id,hero])=>[id,hero.name])]],
-    ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,difficultyLabel(id)])]],
+    ['difficulty','Difficulty',[['','Any difficulty'],...[...new Set(runs.flatMap(run=>run.party.map(difficulty)))].sort().map(id=>[id,title(id)])]],
     ['build','Game version',versionFilterOptions(runs)]];
   if (historyAccounts) groups.unshift(['account','Run history account',[['','My history'],...historyAccounts.map(account=>[
     account.id,account.name+(account.username&&account.username!==account.name?' (@'+account.username+')':'')
