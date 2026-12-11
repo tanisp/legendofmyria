@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v658',tags:['visual','bugfix'],notes:[
+    'The red lethal-damage warning stays visible when the same hero has a choice to make.'
+  ]},
   {version:'Beta v657',tags:['multiplayer','ux','bugfix'],notes:[
     'Choice popups and the choosing hero glow blue. The multiplayer stack glows when it is waiting for your choice.',
     'Multiplayer stack cards are 25% smaller, with the hero’s name underneath. The stack widens as cards are added.',

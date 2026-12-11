@@ -4320,14 +4320,14 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 @keyframes card-breathe { 50% { --myria-glow-alpha:.85; } }
 :is([data-choice-glow],.combat-choice-popup[data-choice-active] > .combat-choice) { --prompt-glow:#7bc9ff; }
-.hero-mat[data-lethal-glow] { --prompt-glow:#ff5050; }
+.hero-mat[data-lethal-glow] { --lethal-glow:#ff5050; }
 :is([data-choice-glow],[data-lethal-glow],.combat-choice-popup[data-choice-active] > .combat-choice) {
-  box-shadow:0 0 3px var(--prompt-glow),0 0 9px color-mix(in srgb,var(--prompt-glow) 40%,transparent);
+  box-shadow:0 0 3px var(--lethal-glow,var(--prompt-glow)),0 0 9px color-mix(in srgb,var(--lethal-glow,var(--prompt-glow)) 40%,transparent);
 }
 @media (prefers-reduced-motion:no-preference) {
   html:not(.no-motion) :is([data-choice-glow],[data-lethal-glow],.combat-choice-popup[data-choice-active] > .combat-choice) {
-    box-shadow:0 0 3px var(--prompt-glow),
-      0 0 15px color-mix(in srgb,var(--prompt-glow) calc(var(--myria-glow-alpha)*100%),transparent);
+    box-shadow:0 0 3px var(--lethal-glow,var(--prompt-glow)),
+      0 0 15px color-mix(in srgb,var(--lethal-glow,var(--prompt-glow)) calc(var(--myria-glow-alpha)*100%),transparent);
     animation:card-breathe 2.2s ease-in-out infinite;
   }
 }
