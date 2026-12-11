@@ -1,13 +1,13 @@
-import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound } from './audio.js?v=v624';
+import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound } from './audio.js?v=v625';
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v624';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v625';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v624';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v625';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v624';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v625';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -7968,7 +7968,7 @@ function drainLocalPlays() {
   if (screen!=='run'||!heroTurnOpen(state)||state.combat.prompt||!localQueuedPlays.length) return;
   const {command}=localQueuedPlays.shift();
   try {
-    apply(command);
+    apply(command,{fromQueue:true});
   } catch (problem) {
     error=problem.message;
     render();
@@ -7976,7 +7976,7 @@ function drainLocalPlays() {
   }
 }
 
-function apply(command) {
+function apply(command,{fromQueue=false}={}) {
   if (spectating()) return;
   if (command.type==='enhancement') holdActivationHover(command.key);
   if (inRoom()) {
@@ -8004,6 +8004,7 @@ function apply(command) {
     if (command.type==='play'&&(submittingCards.has(command.key)||
         online.room.stack?.queued.some(entry=>entry.cardKey===command.key))) return;
     const staged=stageOnlineCard(command);
+    if (staged) sound('play');
     const settle=()=>{
       if (staged&&submittingCards.get(staged.cardKey)===staged) return submittingCards.delete(staged.cardKey);
       return false;
@@ -8029,6 +8030,7 @@ function apply(command) {
       ?(committedCardPose?.slot===slot?committedCardPose.box:
         root.querySelector(`[data-motion-slot="${slot}"] img`)?.getBoundingClientRect()):null;
     localQueuedPlays.push({command,item:{...entryArt(entry),id:entry.id},fight:combatIdentity(),queuedFrom});
+    sound('play');
     selectedCard=null;
     render();
     document.querySelector('#announcement').textContent=`${describeCard(entry).name} queued.`;
@@ -8096,6 +8098,7 @@ function apply(command) {
     state.finishedAt ??= Date.now();
   }
   if (command.type==='play') {
+    if (!fromQueue) sound('play');
     selectedCard = null;
   }
   if (rewinding) {

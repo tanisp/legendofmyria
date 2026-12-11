@@ -60,3 +60,11 @@ test('starting rank movements and swaps play Slide once, including shared ranks'
   assert.equal(rewardSound(formation(0),formation(0)),undefined);
   assert.equal(rewardSound({phase:'rewards'},formation(1)),undefined);
 });
+
+test('stack placement and focus never replay the player card sound',()=>{
+  for (const mode of ['play-stage','play-focus']) {
+    for (const item of [{awaitFocus:true},{copy:true},{key:42}]) {
+      assert.equal(soundFor({mode,from:'hand:0:42',art:[item]}),undefined);
+    }
+  }
+});

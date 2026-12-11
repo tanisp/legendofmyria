@@ -1,4 +1,4 @@
-import { sound, soundFor } from './audio.js?v=v624';
+import { sound, soundFor } from './audio.js?v=v625';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -1853,7 +1853,6 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           ];
           stage.arrival=animateBoard(stage.node,frames,{delay:arriveAt,duration:stageDuration,fill:'both',easing:'ease-out'});
         }
-        cueSound(event,arriveAt+stageDuration);
         stage.startsAt=now+motionTime(arriveAt);
         stage.arrivesAt=now+motionTime(arriveAt+stageDuration);
         if (!token.copy) {

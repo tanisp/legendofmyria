@@ -27,7 +27,6 @@ export function soundFor({mode,art=[],from,to},heroCount) {
     case 'energy-gain': if (item.activated) return 'energy'; break;
     case 'hero-move': case 'push-move': case 'relocate': case 'enemy-advance':
     case 'summon-shift': case 'death-advance': return 'slide';
-    case 'play-stage': return 'play';
     case 'deal':
       if (to?.startsWith('intention:')) return 'transfer';
       if (to?.startsWith('hand:')||to?.startsWith('energy:')) return 'draw'; break;

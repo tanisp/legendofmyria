@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v625', tags:['ux'], notes:[
+    'Play a card from your hand to hear its sound once. Copies, triggered effects and cards moving onto the stack stay quiet.'
+  ]},
   {version:'Beta v624', tags:['ux'], notes:[
     'Choosing a reward pair plays Confirm and deselecting it plays Cancel, including when dragging.',
     'Refine plays Debuff. Other Virtues play Buff. Performing a Virtue no longer adds a confirmation click.',
