@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v621', tags:['feature','accessibility'], notes:[
+    'The website now plays looping music for the menu, map and rewards, combat, and the Zenith. Music fades when the track changes.',
+    'Cards, Energy, movement, status effects and attacks now have sound effects. Hits grow deeper at 10 and 30 damage.',
+    'Adjust Master Volume, SFX and Music at the top of Settings. Mute All preserves your levels.'
+  ]},
   {version:'Beta v620', tags:['multiplayer','tools'], notes:[
     'Online adventures now use LOM Server. Start a server on Windows or Mac, then share the invite or join a listed table.',
     'The website keeps game accounts and run history separate from local multiplayer saves.'

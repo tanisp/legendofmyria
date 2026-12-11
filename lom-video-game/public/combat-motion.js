@@ -1,3 +1,4 @@
+import { sound, soundFor } from './audio.js?v=v621';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -740,6 +741,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const screen=board?.closest('.combat-viewport');
   const screenThreshold=enhanced?heavyHitThreshold:20;
   const now=performance.now();
+  // Use the same clock and cancellation path as the visual beats.
+  const cueSound=(event,at)=>{
+    const name=soundFor(event);
+    if (!name) return;
+    const timer=setTimeout(()=>{
+      turnTimers.delete(timer);
+      sound(name);
+    },Math.max(0,now+motionTime(at)-performance.now()));
+    turnTimers.add(timer);
+  };
   const timelineStart=document.timeline.currentTime;
   let delay=rewardDeal?minimumDelay:Math.max(minimumDelay,(timelineEndAt-now)/motionScale);
   let endsAt=delay;
@@ -1713,6 +1724,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (mode==='gain'&&token?.before&&to) {
       if (!gainEnds.size) delay=Math.max(delay,endsAt);
       const start=Math.max(delay,gainEnds.get(to)??0,flipEnds.get(to)??0);
+      cueSound(event,start);
       tokenReaction(to,token.name,start,tokenMotionDuration);
       tokenGainBadge(to,token,start);
       const color={focus:['#ff555a','#74252d'],mana:['#63aaff','#194a88']}[token.name];
@@ -1814,6 +1826,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
     if (boardMovementModes.has(mode)||mode==='relocate') {
       delay=Math.max(delay,endsAt);
+      cueSound(event,delay);
       if (token?.moves) {
         for (const {anchor,old,slot} of token.moves) scheduleBoardMove(anchor,slotLeft(anchor,slot)-slotLeft(anchor,old));
       } else {
@@ -1840,6 +1853,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           ];
           stage.arrival=animateBoard(stage.node,frames,{delay:arriveAt,duration:stageDuration,fill:'both',easing:'ease-out'});
         }
+        cueSound(event,arriveAt+stageDuration);
         stage.startsAt=now+motionTime(arriveAt);
         stage.arrivesAt=now+motionTime(arriveAt+stageDuration);
         if (!token.copy) {
@@ -1919,6 +1933,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (!origin) continue;
       const pace=finisherPaces.get(event);
       const breath=mode==='dragon-breath',duration=(breath?530:320)*(pace?.stretch??1);
+      cueSound(event,delay);
       projectileImpact={at:delay+duration,targets:new Set(token.anchors),breath};
       for (const target of token.anchors) {
         const position=effectPosition(target);
@@ -1941,6 +1956,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     const back=(from?.startsWith('intention')||to?.startsWith('intention')) ? intentionBack
       : from?.startsWith('energyDeck') ? energyBack : cardBack;
 
+    if (mode==='energy-activate'||mode==='move') cueSound(event,Math.max(delay,endsAt));
     if (mode==='energy-activate') {
       const source=before.get(from);
       if (!source?.resourceCard||source.resourceCard.angle===90) continue;
@@ -1962,6 +1978,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const source=redAt&&base?.resourceCard?{...base,resourceCard:{...base.resourceCard,angle:0}}:base;
       energyBatch??={start:Math.max(delay,endsAt),count:0,end:0};
       const at=energyBatch.start+energyBatch.count++*95;
+      cueSound(event,at);
       const auto=autoEnergySlots.delete(from);
       if (auto&&source?.resourceCard) onAutoEnergy?.(from,at);
       const showOnActivation=auto||heldStrips&&!redAt;
@@ -2221,6 +2238,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         hitDelay=Math.max(hitDelay,nextHitAt.get(from)??0);
         nextHitAt.set(from,hitDelay+duration);
       }
+      cueSound(event,hitDelay);
       const exhausts=isHeroExhaustion(event);
       const exhaustionActor=pace&&exhaustionScene?.actors.get(from);
       const hp=change.displayHP??change.hp;
@@ -2340,6 +2358,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const cleanupAt=new Map();
       const transient=art.filter(item=>transientDraws.has(`${from}:${item.key}`));
       if (transient.length) delay=Math.max(delay,(handDealEnd.get(from)??0)+200);
+      cueSound(event,delay+marked);
       art.forEach((item,index)=>{
         const at=delay+index*stagger;
         const slot=`${from}:${item.key}`;
@@ -2383,6 +2402,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     } else if (mode==='deal'||mode==='reward-deal') {
       const destination=end?.element;
       const duration=mode==='reward-deal'?240:300;
+      cueSound(event,delay+duration-90);
       const transient=destination?.hasAttribute('data-transient-hand');
       if (mode==='deal'&&to?.startsWith('hand:')) {
         if (from?.startsWith('draw:')) onPileTransfer?.(from,-1,delay,{key:Number(to.split(':')[2])});
@@ -2435,6 +2455,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const curse=art[0];
       const startAt=(event.partyMotion?.atImpact&&curse.recipient?arrivalFor(curse.recipient):null)??delay;
       const duration=420, arrival=startAt+duration;
+      cueSound(event,startAt);
       const sprite=animatePileFlight(curse,(origin,destination)=>{
         const arc=clampedPoint((origin[0]+destination[0])/2,(origin[1]+destination[1])/2-36);
         return [frame(origin,'scale(.34)',0,0),frame(arc,'scale(.91)',1,.56),frame(destination,'scale(.27)',0,1)];
@@ -2568,6 +2589,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const sprite=animate(art[0],[frame(a,'scale(1)',1,0),frame(joint,'rotateY(80deg) scale(.68)',.92,.80),
           frame(joint,'rotateY(90deg) scale(.56)',0,1)],changeAt,delay,'board-intention',start?.box.width);
         if (pace) sprite.classList.add('motion-finisher-focus');
+        cueSound(event,delay+changeAt-22);
         for (const hit of arrivals) attackProjectile(joint,hit.point,false,delay+changeAt-22,duration-changeAt+22,hit.value,pace,hit.miss);
         projectileImpact={at:delay+duration,targets:new Set(art[0].anchors),breath:false};
         delay+=duration;
@@ -2838,6 +2860,7 @@ export function playCampfireRest(root,image,healing,delay=0,{
     if (event.key==='Tab'&&!choose) event.preventDefault();
   });
   async function showHealing(changes) {
+    if (changes.some(({before,after})=>after>before)) sound('buff');
     status.textContent='The heroes rest and restore their HP.';
     flame.classList.add('used');
     const effects=changes.flatMap(({before,after,amount=after-before},index)=>{

@@ -687,6 +687,21 @@ dialog::backdrop { background:#080a10b3; }
   background:var(--type-art) 38.825% 94.9% / 1442.31% 3500% no-repeat;
 }
 .reference-symbol.tactical-type-crop { width:2.4rem; height:auto; align-self:center; }
+.audio-settings > div { display:flex; align-items:center; justify-content:space-between; gap:.55rem; }
+.audio-settings > div { padding:.1rem .2rem .4rem; }
+.audio-mute.btn { display:grid; place-items:center; width:44px; height:40px; padding:0; }
+.audio-mute[aria-pressed="true"] { color:var(--accent-light); }
+.audio-mute[aria-pressed="true"] .audio-waves, .audio-mute[aria-pressed="false"] .audio-slash { display:none; }
+.audio-slash { filter:drop-shadow(0 2px 0 #242831) drop-shadow(0 -2px 0 #242831); }
+@media (max-width:700px), (pointer:coarse) {
+  .audio-settings .setting-range output { display:none; }
+  .audio-settings .setting-range input { width:clamp(86px,35vw,175px); }
+}
+.audio-settings h3 { margin:0; }
+.audio-settings .setting { padding-block:.35rem; }
+.audio-settings .setting > .setting-range { display:flex; }
+.audio-settings input { accent-color:var(--accent-light); min-height:28px; }
+.audio-settings input:focus-visible { outline:2px solid var(--accent-light); outline-offset:3px; }
 .setting-range { display:flex; align-items:center; gap:.55rem; }
 .setting-range input { width:clamp(80px,23vw,170px); }
 .setting-range output { min-width:4ch; text-align:right; font-variant-numeric:tabular-nums; }

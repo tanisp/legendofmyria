@@ -21,3 +21,7 @@ request.lock
 /mods/asset-text-replacer/*
 !/mods/asset-text-replacer/mod.json
 !/mods/asset-text-replacer/icon.jpg
+
+# Site-only recordings are deployed separately.
+/public/music/
+/music/

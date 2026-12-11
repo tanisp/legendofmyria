@@ -1,12 +1,13 @@
+import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor } from './audio.js?v=v621';
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v482';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v618';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v621';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v620';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v621';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v620';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v621';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -334,11 +335,12 @@ const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
 const desktopMapZoomScales = [1,1.25,1.5];
 const desktopRewardsScales = [1,1.25,1.5];
-let settings = { scale:100, previewHelp:false, heroStats:false, hoverPiles:false, cardEffectPreviews:false, disableBattlefieldHover:false,
+let settings = { ...audioDefaults, scale:100, previewHelp:false, heroStats:false, hoverPiles:false, cardEffectPreviews:false, disableBattlefieldHover:false,
   instantHoverSpent:slowPreviewSpent===false, fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
   energyBeforeInPlay:inPlayBeforeEnergy===false, combatPilesRight:false, hideSpent:false, focusPlay:focusHand===true,
   maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
+enableAudio(settings);
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
 if (!validKeybind('maxHandKey',settings.maxHandKey)) settings.maxHandKey=defaultKeys.maxHandKey;
@@ -2213,6 +2215,9 @@ function presentEvents(previous, reset=false) {
     &&(!state.combat||(state.combat.motionSerial??0)>=priorSerial);
   const serial=sameBoard?priorSerial:0;
   const unseen=motion?.filter(event=>event.id>serial)??[];
+  if (settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const event of unseen) sound(soundFor(event));
+  }
   if (!activeCampfireUse?.interactive&&previous&&!previous.campfire&&state.campfire&&['map','rewards','formation'].includes(state.phase)) {
     pendingCampfireUse=state.party.map((hero,index)=>campfireHealingChange(hero,previous.party[index].hp));
   }
@@ -4541,7 +4546,23 @@ function dialog(openPatchUpdates) {
       ['focusPlayKey','Focus Play'],
       ['maxHandKey','Max Card View']
     ];
-    body = `<label class="setting">${settingCopy('scale','Text size','Scales the game’s interface text.')}
+    body = `<section class="audio-settings" aria-labelledby="audio-heading">
+        <div><h3 id="audio-heading">Audio</h3>
+          <button type="button" class="btn audio-mute" data-act="mute-all" aria-label="Mute all sound"
+            aria-pressed="${settings.muteAll}" title="${settings.muteAll?'Unmute all sound':'Mute all sound'}">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+              <path class="audio-waves" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>
+              <path class="audio-slash" d="M3 3l18 18"/>
+            </svg>
+          </button>
+        </div>
+        ${[['masterVolume','Master Volume'],['sfxVolume','SFX'],['musicVolume','Music']].map(([key,label])=>
+          `<label class="setting">${label}<span class="setting-range">
+            <input type="range" aria-label="${label}" data-volume data-setting="${key}" min="0" max="100" value="${settings[key]}">
+            <output>${settings[key]}%</output></span></label>`).join('')}
+      </section>
+      <label class="setting">${settingCopy('scale','Text size','Scales the game’s interface text.')}
         <select ${settingAttributes('scale')}><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
       ${checkbox('fastMode','Fast Mode','Faster animations and transitions.')}
       ${checkbox('energyBeforeInPlay','Energy before In-Play','Moves Energy to the left of In-Play.')}
@@ -5139,6 +5160,8 @@ function render(options = {}) {
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`);
   recapJump=null;
   scheduleRecapNavigation();
+  if (renderedScreen&&screen!==renderedScreen) sound('transition');
+  selectMusic(trackFor(screen,state?.phase,state&&adventureActNumber(state)));
   renderedScreen=screen;
   root.querySelectorAll('.reward-draft-layout,.reward-draft').forEach((board,index)=>{
     const [left,top]=draftScroll[index]??[Math.max(0,(board.scrollWidth-board.clientWidth)/2),0];
@@ -8198,6 +8221,16 @@ root.addEventListener('click', event => {
   const control = event.target.closest('[data-act]')??hovered;
   if (!control || control.disabled) return;
   const { act, val } = control.dataset;
+  if (act==='mute-all') {
+    settings.muteAll=!settings.muteAll;
+    control.setAttribute('aria-pressed',String(settings.muteAll));
+    control.title=settings.muteAll?'Unmute all sound':'Mute all sound';
+    setAudioSettings(settings);
+    persistSettings();
+    return;
+  }
+  if (!['card-face','card','activate','play','target','energy'].includes(act))
+    sound(/^(back|cancel|close|menu$|dismiss)/.test(act)?'back':'confirm');
   const art=event.target.closest('img');
   const rewardArt=art??(hovered===control?liftedCards.get(cardHoverPreview)?.card:null);
   const rewardFace=act==='reward-pair'&&control.matches('.board-reward')&&
@@ -9367,6 +9400,13 @@ root.addEventListener('input', event => {
     updateGlossaryResults();
     rememberView();
   }
+  if (field.hasAttribute('data-volume')) {
+    settings[field.dataset.setting]=field.valueAsNumber;
+    field.nextElementSibling.value=field.value+'%';
+    setAudioSettings(settings);
+    persistSettings();
+    return;
+  }
   if (field.matches('[data-setting="hoverGrowth"]')) field.nextElementSibling.value=field.value+'%';
   if (field.hasAttribute('data-run-seed')) {
     adventureSeed=field.value;
@@ -9437,6 +9477,12 @@ root.addEventListener('change', event => {
     const scroll=control.closest('dialog').scrollTop;
     settings[key] = control.type==='checkbox' ? control.checked : Number(control.value);
     persistSettings();
+    if (Object.hasOwn(audioDefaults,key)) {
+      setAudioSettings(settings);
+      if (key==='sfxVolume'||key==='masterVolume') sound('confirm');
+      return;
+    }
+    if (control.type==='checkbox') sound('confirm');
     if (key==='autoActivateEnergy'&&online.room) syncEnergyPreference(online.room.id);
     render();
     const dialog=root.querySelector('#panel');
