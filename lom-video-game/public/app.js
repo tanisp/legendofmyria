@@ -5,9 +5,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v638';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v639';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v638';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v639';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -328,13 +328,13 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,
   mobileRewardsZoom,desktopRewardsZoom,mobileBattlefieldZoom:oldBattlefieldZoom,
   slowMode,motion,inPlayBeforeEnergy,slowPreviewSpent,instantHoverSpent,playCardKey,playCardKeyAlt,...preferences} = savedSettings;
-for (const key of ['focusPlay','maxHandSize','hideSpent','energyBeforeInPlay','combatPilesRight','delayHoverSpent','cardEffectPreviews',
+for (const key of ['lockResourceRows','focusPlay','maxHandSize','hideSpent','energyBeforeInPlay','combatPilesRight','delayHoverSpent','cardEffectPreviews',
   'handFocusKey','maxHandKey','focusPlayKey','handFocusKeyAlt','maxHandKeyAlt','focusPlayKeyAlt']) delete preferences[key];
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const boardZoomScales = [1,1.5,2];
 const desktopMapZoomScales = [1,1.25,1.5];
 const desktopRewardsScales = [1,1.25,1.5];
-let settings = { ...audioDefaults, scale:100, previewHelp:false, heroStats:false, hoverPiles:false, lockResourceRows:false, disableBattlefieldHover:false,
+let settings = { ...audioDefaults, scale:100, previewHelp:false, heroStats:false, hoverPiles:false, resizeResourceRows:false, disableBattlefieldHover:false,
   fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
   autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
@@ -2059,7 +2059,32 @@ function fitMobileResourceDivider(tray,play,energy) {
   tray.dataset.mobileResourceFit='';
 }
 
+function fitDesktopResourceDivider(area) {
+  const rows=[...area.querySelectorAll('.combat-resources:not([hidden])')];
+  const ready=rows.filter(row=>row.querySelector('.resource-stack:not(.spent-stack)'));
+  // Measure the resting split so moving the pointer never shifts the divider.
+  let needed=0;
+  for (const row of rows) {
+    const strip=row.querySelector('.resource-cards');
+    const count=strip.childElementCount;
+    if (!count) continue;
+    const spent=strip.querySelectorAll('.spent-stack').length;
+    const share=rows.length===1 ? 1 : ready.length!==1 ? .5 : ready[0]===row ? .6 : .4;
+    const chrome=row.offsetHeight-strip.offsetHeight;
+    const width=Math.min(200,Math.max(60,(area.clientHeight*share-chrome-20)*5/7));
+    const edges=row.offsetWidth-strip.offsetWidth+22;
+    const gap=parseFloat(getComputedStyle(strip).columnGap)||0;
+    needed=Math.max(needed,edges+width*(count+.4*spent)+gap*(count-1));
+  }
+  area.style.setProperty('--resource-need',Math.ceil(needed)+'px');
+}
+
 function fitCombatResources() {
+  if (desktopCards.matches) {
+    const area=root.querySelector('.battlefield .hand-area');
+    if (area) fitDesktopResourceDivider(area);
+    return;
+  }
   const tray=root.querySelector('.combat-cards[data-mobile-resource-balance]');
   if (tray) fitMobileResourceDivider(tray,tray.querySelector('.play-area'),tray.querySelector('.energy-area'));
 }
@@ -3641,7 +3666,7 @@ function battlefield() {
           </div>
         </div>
       </div>
-      <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} data-in-play-first ${settings.lockResourceRows?'data-lock-rows':''}>
+      <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} data-in-play-first ${settings.resizeResourceRows?'':'data-lock-rows'}>
         <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${handCards.map((entry,index) => {
           const offset=2*index-handCards.length+1;
           const arc=offset/Math.max(6,handCards.length-1);
@@ -4502,7 +4527,7 @@ function dialog(openPatchUpdates) {
         ${checkbox('previewHelp','Preview help boxes','Rules and keywords on hover.')}
         ${online.user?.creator?checkbox('heroStats','Hero Aspects','Show run totals above hero trays.'):''}
         ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons.',true)}
-        ${desktopCards.matches?checkbox('lockResourceRows','Lock In-Play and Energy','Resize rows only when one is fully spent.',true):''}
+        ${desktopCards.matches?checkbox('resizeResourceRows','Resize In-Play and Energy on Hover','Give the hovered row more room.',true):''}
         ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces full size on hover.',true)}
       </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">

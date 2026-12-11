@@ -1,4 +1,4 @@
-import { patchNotes } from './patch-notes.js?v=v638';
+import { patchNotes } from './patch-notes.js?v=v639';
 
 export function onlineActionId() {
   const bytes=crypto.getRandomValues(new Uint8Array(16));

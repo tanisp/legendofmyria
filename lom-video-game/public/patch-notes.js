@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v639',tags:['visual'],notes:[
+    'In-Play and Energy stay locked by default. Turn on Resize In-Play and Energy on Hover in Settings to expand a row on hover.',
+    'Removed the In-Play and Energy headings to give the cards more height.',
+    'Your hand keeps its usual space until In-Play or Energy needs more room. The divider moves just enough to fit the cards.'
+  ]},
   {version:'Beta v638',tags:['visual'],notes:[
     'Lock In-Play and Energy in Settings to keep row heights steady on hover. When one row is fully spent, the other still gets more room.'
   ]},

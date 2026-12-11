@@ -4374,8 +4374,10 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 @media (min-width:900px) and (pointer:fine) {
   .battlefield .hand-area {
     display:grid;
-    /* The toolbar sets the lower limit. Leave the usual split for a full hand. */
-    grid-template-columns:minmax(max-content,min(calc(59% - .27rem),calc(var(--hand-count) * (200px + .35rem) + 10px))) minmax(0,1fr);
+    /* Only lend unused hand space when a row would otherwise overlap. */
+    --hand-min:calc(var(--hand-count) * (200px + .35rem) + 10px);
+    --hand-room:calc(100% - .45rem - var(--resource-need,0px));
+    grid-template-columns:minmax(max-content,min(calc(59% - .27rem),max(var(--hand-min),var(--hand-room)))) minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr); gap:.25rem .45rem;
   }
   .battlefield .hand-head {
@@ -4394,9 +4396,8 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   }
   .battlefield .combat-cards > .combat-resources {
     grid-area:1 / 2 / 3 / 3; height:100%; border-left:1px solid var(--line);
-    padding:.18rem .4rem; grid-template-rows:auto minmax(0,1fr);
+    padding:.18rem .4rem; grid-template-rows:minmax(0,1fr);
   }
-  .combat-resources::before { content:attr(aria-label); font-size:.8rem; font-weight:700; }
   .combat-resources .combat-strip-separator { display:none; }
   .battlefield .combat-cards:has(> .play-area):has(> .energy-area) > .play-area {
     align-self:start; height:var(--play-height,50%);
