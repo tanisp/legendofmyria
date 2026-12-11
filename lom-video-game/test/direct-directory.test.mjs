@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readDirectLobbies,openLobbiesMarkup,websiteHosting} from '../public/online-lobby.js';
+
+test('Direct joins stay usable while the cloud loads and omit account credentials',async t=>{
+  const table={id:'ab-123456_XY',host:'A&B',players:2};
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    assert.equal(options.credentials,'omit');
+    assert.equal(url,'https://tanisperez.com/lom/game/direct-lobbies.php');
+    return Response.json({lobbies:[table,{...table,players:6},{...table,id:'bad'}]});
+  });
+  const directLobbies=await readDirectLobbies();
+  assert.deepEqual(directLobbies,[table]);
+  for(const lobbyStatus of ['loading','error','']){
+    const html=openLobbiesMarkup({directLobbies,lobbies:[],lobbyStatus,button:()=>'',escape:s=>s.replace('&','&amp;')});
+    assert.match(html,/A&amp;B/);
+    assert.match(html,/direct-lobbies.php\?join=ab-123456_XY/);
+    assert.doesNotMatch(html,/No open lobbies/);
+  }
+});
+test('Launch links are scoped to Mac and Windows browsers on the website',()=>{
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{platform:'MacIntel',maxTouchPoints:0}});
+  globalThis.location={origin:'https://tanisperez.com'};
+  assert.match(websiteHosting(),/href="lomserver:\/\/host"/);
+  navigator.maxTouchPoints=5;
+  assert.equal(websiteHosting(),'');
+  navigator.maxTouchPoints=0;
+  navigator.platform='Win32';
+  assert.match(websiteHosting(),/Windows-x64-v619.zip/);
+  location.origin='http://localhost';
+  assert.equal(websiteHosting(),'');
+});

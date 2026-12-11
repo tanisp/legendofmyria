@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v619', tags:['multiplayer','feature'], notes:[
+    'Join Adventure now shows listed tables from the configured LOM Server. Joining opens a direct connection to the host.',
+    'On Mac, run Enable Website Hosting.command once to launch LOM Server from Start Online Adventure.'
+  ]},
   {version:'Beta v618', tags:['multiplayer','tools'], notes:[
     'LOM Server batches simultaneous moves and sends each player only the changes to their view.',
     'The host saves each room separately. Reconnecting restores your seat and the latest saved state.',

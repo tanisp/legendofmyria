@@ -1,7 +1,10 @@
-LOM SERVER • Beta v618 • Live hosting
+LOM SERVER • Beta v619 • Live hosting
 
-Extract the entire ZIP and install Node.js 22.13 or newer with built-in SQLite. Run Start LOM Server.command
-on macOS or Start LOM Server.cmd on Windows. Keep the terminal and Mac awake.
+Windows x64: Extract All, then double-click Start LOM Server.cmd.
+The Windows ZIP includes Node.js. Saves are under %LOCALAPPDATA%\LOM Server.
+Optional: run Enable Website Hosting.cmd once to launch from the website.
+Mac: install Node.js 22.13 or newer and run Start LOM Server.command.
+Keep the server terminal open and your computer awake.
 Your private dashboard is http://127.0.0.1:8792/. Click Host Adventure.
 Create a server account with a unique password. These accounts are separate
 from website accounts. Copy the room invite from the dashboard or game.
@@ -52,3 +55,10 @@ On macOS and Linux, compatible releases install after checksum verification.
 Keep the host running and reconnect in the same browser. If a release needs
 a manual update, stop the old launcher first and use the same save directory.
 On Windows install manually. Never run two launchers on the same saves.
+
+On Mac, run Enable Website Hosting.command once after extracting the package.
+Keep the folder in place. In Start Adventure, choose Online, then Start Online
+Adventure and allow the browser to open LOM Server Launcher. The launcher reuses
+a running server. If you move the folder, rerun the installer.
+The website lists only Listed tables on the site operator's configured host.
+Other hosts can share direct invites. Joining opens the host's game address.

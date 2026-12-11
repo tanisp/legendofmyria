@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v603';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v619';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v618';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v619';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -1054,7 +1054,7 @@ function menuStartOptions() {
     <div class="menu-hero-count" role="group" aria-labelledby="menu-hero-count">${Array.from({length:6},(_,i)=>
       button(String(i+1),'menu-player-count',{value:i+1,pressed:(replaceAdventurePending||sandboxChoicePending)&&i+1===playerCount,label:i===0?'1 hero':`${i+1} heroes`})).join('')}</div>
     ${offlineStartPrompt()}`:
-    adventureMode==='online'?(online.user?`${button(online.hostLobby?.running?'Resume My Run':'Open Lobby','online-host',{css:'primary'})}
+    adventureMode==='online'?websiteHosting()+(online.user?`${button(online.hostLobby?.running?'Resume My Run':'Open Lobby','online-host',{css:'primary'})}
       ${canCloseHostedLobby(online.hostLobby)?button('Close Lobby','online-confirm-close',{css:'quiet'}):''}`:online.connection==='ready'?
       `<p class="sub">Sign in to host an online adventure.</p>${signInForm()}`:
       onlineConnection({...online,hosting:true,button,escape})):''}`;
@@ -8344,7 +8344,7 @@ root.addEventListener('click', event => {
       replaceAdventurePending=false;
       sandboxChoicePending=false;
       adventureMode=val;
-      if (val==='online'&&online.user) return onlineOperation(async()=>{
+      if (val==='online'&&online.user&&!websiteHosting()) return onlineOperation(async()=>{
         receiveRoom(await onlineRequest('session'));
         await startOnlineFromMenu();
       });
@@ -9892,7 +9892,6 @@ const activeOnlineRooms = () => online.rooms.filter(room=>!['victory','defeat'].
 const openOnlineLobby = async () => receiveRoom(await onlineRequest('rooms',{}),{force:true});
 
 async function refreshListedLobbies() {
-  if (online.lobbyStatus==='loading') return;
   const account=online.user?.name;
   const paint=()=>{
     const region=root.querySelector('[data-open-lobbies]');
@@ -9901,6 +9900,12 @@ async function refreshListedLobbies() {
     region.outerHTML=openLobbiesMarkup({...online,button,escape});
     if (focused) root.querySelector('[data-act="online-refresh-lobbies"]')?.focus({preventScroll:true});
   };
+  if (onGameWebsite()&&!online.directLoading) {
+    online.directLoading=true;
+    readDirectLobbies().then(rooms=>{online.directLobbies=rooms},()=>{online.directLobbies=[]})
+      .finally(()=>{online.directLoading=false;paint()});
+  }
+  if (online.lobbyStatus==='loading') return;
   online.lobbyStatus='loading';
   paint();
   try {

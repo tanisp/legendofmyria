@@ -1,4 +1,4 @@
-import { patchNotes } from './patch-notes.js?v=v585';
+import { patchNotes } from './patch-notes.js?v=v619';
 
 export function onlineActionId() {
   const bytes=crypto.getRandomValues(new Uint8Array(16));
@@ -137,24 +137,52 @@ export function joinForm(code='',label='Join Adventure') {
   </form>`;
 }
 
-export function openLobbiesMarkup({lobbies,lobbyStatus,button,escape}) {
+const directory='https://tanisperez.com/lom/game/direct-lobbies.php';
+export const onGameWebsite=()=>['https://tanisperez.com','https://lom.tanisperez.com'].includes(globalThis.location?.origin);
+
+export function websiteHosting() {
+  if (!onGameWebsite()) return '';
+  const windows=navigator.platform.startsWith('Win');
+  if (!windows&&(!navigator.platform.startsWith('Mac')||navigator.maxTouchPoints>1)) return '';
+  const url=windows?'https://github.com/tanisp/legendofmyria/releases/download/video-game-v619/LOM-Server-Windows-x64-v619.zip':
+    'https://tanisperez.com/lom/game/lom-server/LOM-Server-v619.zip';
+  return `<a class="btn primary" href="lomserver://host">Start Online Adventure</a>
+    <details class="sub"><summary>Set up LOM Server on ${windows?'Windows':'Mac'}</summary>
+    <a class="btn quiet" href="${url}">Download LOM Server</a>
+    Extract the ZIP and run Enable Website Hosting.${windows?'cmd once. Windows x64.':'command once. Requires Node.js 22.13 or later.'}</details>
+    <h3>Or host on the website</h3>`;
+}
+
+export async function readDirectLobbies() {
+  const response=await fetch(directory,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(4500)});
+  if (!response.ok) throw Error('Direct host unavailable');
+  const {lobbies}=await response.json();
+  return lobbies.filter(room=>typeof room.host==='string'&&/^[\w-]{12}$/.test(room.id)&&
+    Number.isInteger(room.players)&&room.players>=1&&room.players<6);
+}
+
+export function openLobbiesMarkup({lobbies,lobbyStatus,button,escape,directLobbies=[],directLoading=false}) {
+  const direct=directLobbies.length?`<ul class="online-rooms">${directLobbies.map(room=>
+    `<li><span>${escape(room.host)} <small>Direct · ${room.players} / 6 seats</small></span>
+      <a class="btn primary" href="${directory}?join=${encodeURIComponent(room.id)}" rel="noreferrer">Join</a></li>`).join('')}</ul>`:'';
+
   const content=lobbyStatus==='loading'?'<p class="sub" role="status">Looking for open lobbies…</p>':
     lobbyStatus==='error'?'<p class="sub" role="alert">Could not load open lobbies.</p>':
-    (!lobbies.length?'<p class="sub">No open lobbies.</p>':`<ul class="online-rooms">${lobbies.map(lobby=>
+    (!lobbies.length?direct||directLoading?'':'<p class="sub">No open lobbies.</p>':`<ul class="online-rooms">${lobbies.map(lobby=>
       `<li><span>${escape(lobby.host)} <small>${lobby.players} / ${lobby.capacity} seats</small></span>
         ${button('Join','online-join-listed',{value:lobby.id,label:`Join ${lobby.host}’s lobby`})}</li>`
     ).join('')}</ul>`);
   return `<section class="open-lobbies" data-open-lobbies aria-label="Open Lobbies">
     <header><h2>Open Lobbies</h2>${button('Refresh','online-refresh-lobbies',{css:'quiet',label:'Refresh open lobbies'})}</header>
-    <div data-lobby-results>${content}</div>
+    <div data-lobby-results>${direct}${content}</div>
   </section>`;
 }
 
 export const canCloseHostedLobby=lobby=>Boolean(lobby?.open&&!lobby.running);
 
-export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes,lobbies,lobbyStatus,continueRoom,joinChoice}) {
+export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes,lobbies,lobbyStatus,directLobbies,directLoading,continueRoom,joinChoice}) {
   const title=hosting?'Start Online Adventure':resuming?'Continue Online':'Join Adventure';
-  const header=`<h1 tabindex="-1">${title}</h1>`;
+  const header=`<h1 tabindex="-1">${title}</h1>${hosting&&!hostLobby?websiteHosting():''}`;
   const back=button('Back','menu',{css:'quiet'});
   const choices=resuming?rooms.filter(room=>!['victory','defeat'].includes(room.phase)):rooms;
   if (connection!=='ready') return `<main class="shell online-lobby"><section class="online-panel">${header}
@@ -174,7 +202,7 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
   return `<main class="shell online-lobby"><section class="online-panel">${header}
     ${hosting?`<form data-online-form="rooms">
       <button class="btn primary">${hostLobby?.running?'Resume My Run':'Open My Lobby'}</button>
-    </form>${canCloseHostedLobby(hostLobby)?button('Close Lobby','online-confirm-close',{css:'quiet'}):''}`:resuming?'':joinForm(invite)+openLobbiesMarkup({lobbies,lobbyStatus,button,escape})}
+    </form>${canCloseHostedLobby(hostLobby)?button('Close Lobby','online-confirm-close',{css:'quiet'}):''}`:resuming?'':joinForm(invite)+openLobbiesMarkup({lobbies,lobbyStatus,button,escape,directLobbies,directLoading})}
     ${choices.length?`<h2>Your Rooms</h2><ul class="online-rooms">${choices.map(item=>{
       if (resuming) return `<li>${continueRoom(item)}</li>`;
       const act=item.act?`Act ${['I','II','III','IV'][item.act-1]}`:null;

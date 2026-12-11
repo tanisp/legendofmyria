@@ -12,7 +12,7 @@ import { createOnlineService } from './online.mjs';
 import { onlineProtocol } from './public/online-protocol.js';
 
 const client=JSON.parse(await readFile(new URL('./client.json',import.meta.url),'utf8'));
-const staticRoot='https://tanisperez.com/lom/game/render-preview-v618';
+const staticRoot='https://tanisperez.com/lom/game/render-preview-v619';
 const directory = fileURLToPath(new URL('public/', import.meta.url));
 const host = process.env.MYRIA_BIND ?? (process.env.PORT?'0.0.0.0':'127.0.0.1');
 const staging=process.env.MYRIA_DEPLOY_ENV==='staging';

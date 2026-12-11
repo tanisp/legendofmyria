@@ -7,7 +7,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby } from './online-lobby.js?v=v603';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v618';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v619';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -8295,7 +8295,7 @@ root.addEventListener('click', event => {
         online.resuming=false;
         const url=new URL(location.href);
         url.searchParams.delete('online');
-        url.searchParams.delete('host');
+        url.searchParams.delete('host'); url.searchParams.delete('listed');
         url.searchParams.delete('room');
         history.replaceState(null,'',url);
       }
@@ -9690,7 +9690,7 @@ function receiveRoom(snapshot,{force=false}={}) {
   if (old?.id!==room.id&&room.autoActivateEnergy!==(settings.autoActivateEnergy===true)) syncEnergyPreference(room.id);
   online.invite='';
   const url=new URL(location.href);
-  url.searchParams.delete('host');
+  url.searchParams.delete('host'); url.searchParams.delete('listed');
   url.searchParams.delete('online');
   url.searchParams.set('room',room.id);
   history.replaceState(null,'',url);
@@ -9971,7 +9971,7 @@ function chooseInviteAccount(code,listed=false) {
   render({focusHeading:true});
 }
 
-async function enterInvite(code,{listed=false,guest=false}={}) {
+async function enterInvite(code,{listed=onlineQuery.get('listed')==='1'&&onlineQuery.get('room')===code,guest=false}={}) {
   if (!/^[\w-]{12}$/.test(code)) throw Error('Enter a valid 12-character invite code.');
   const known=online.rooms.some(item=>item.id===code);
   if (!known&&!guest&&!online.user) return chooseInviteAccount(code,listed);
@@ -10149,7 +10149,7 @@ function onlineClick(action,id) {
     const inviteOrigin=direct?(await (await fetch('./invite-origin',{cache:'no-store'})).json()).origin:null;
     if (direct&&!inviteOrigin) throw Error('Internet link reconnecting. Try copying again shortly.');
     if (inviteOrigin) {url.protocol='https:';url.host=new URL(inviteOrigin).host;url.port='';}
-    url.searchParams.delete('host');
+    url.searchParams.delete('host'); url.searchParams.delete('listed');
     url.searchParams.set('room',online.room.id);
     if (!await copyOnlineLink(url,'Copy invite link')) return;
     document.querySelector('#announcement').textContent='Invite link copied.';

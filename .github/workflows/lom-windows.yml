@@ -1,0 +1,70 @@
+name: LOM Windows release check
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Numeric beta version
+        required: true
+      sha256:
+        description: Expected Windows ZIP SHA256
+        required: true
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - name: Download and verify Windows package
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ inputs.sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          if ($env:VERSION -notmatch '^[0-9]+$') { throw 'Invalid version' }
+          $zip = "LOM-Server-Windows-x64-v$env:VERSION.zip"
+          gh release download "video-game-v$env:VERSION" -R "$env:GITHUB_REPOSITORY" -p "$zip"
+          if ((Get-FileHash $zip).Hash -ne $env:SHA256) { throw 'Checksum mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath .
+          Get-AuthenticodeSignature '.\LOM Server\runtime\node.exe' | Format-List Status,SignerCertificate
+      - name: Start server, test dashboard, list, join, unlist and reject stale joins
+        working-directory: LOM Server
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          cmd /c 'echo. | "Enable Website Hosting.cmd"'
+          $handler = (Get-Item 'HKCU:\Software\Classes\lomserver\shell\open\command').GetValue('')
+          if (!$handler.Contains('runtime\node.exe')) { throw 'Launch handler missing' }
+          $env:LOM_SERVER_DATA_DIR = Join-Path $env:RUNNER_TEMP 'LOM test'
+          $p = Start-Process .\runtime\node.exe -ArgumentList 'lom-server.mjs','--local' -PassThru -NoNewWindow
+          try {
+            for ($i=0; $i -lt 30; $i++) {
+              try { $s=Invoke-RestMethod http://127.0.0.1:8792/status; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if ($s.version -ne "Beta v$env:VERSION") { throw 'Wrong server version' }
+            @'
+          const origin='http://127.0.0.1:8791';
+          function client(){
+            let cookie='';
+            return async(path,body,status=200)=>{
+              const res=await fetch(origin+'/lom/game/api/online/'+path,{method:body?'POST':'GET',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+              cookie=res.headers.getSetCookie()[0]?.split(';')[0]??cookie;
+              if(res.status!==status)throw Error(path+' '+res.status+' '+await res.text());
+              return res.json();
+            }
+          }
+          const host=client(),guest=client(),other=client();
+          await host('session',{mode:'register',username:'test-host',password:'fixture-only-pw'});
+          const {room:{id}}=await host('rooms',{},201);
+          await host('rooms',{id,listed:true});
+          if((await guest('session?lobbies=1')).lobbies[0]?.id!==id)throw Error('Missing table');
+          await guest('rooms/'+id+'/join',{listed:true});
+          await host('rooms',{id,listed:false});
+          if((await other('session?lobbies=1')).lobbies.length)throw Error('Private table exposed');
+          await other('rooms/'+id+'/join',{listed:true},409);
+          console.log('Windows lobby checks passed');
+          '@ | .\runtime\node.exe --input-type=module
+          if ($LASTEXITCODE) { throw 'Lobby checks failed' }
+          } finally { taskkill /PID $p.Id /T /F }
