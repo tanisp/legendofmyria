@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v616', tags:['ux','bugfix'], notes:[
+    'Ready heroes show a green outline and a READY badge above their battlefield tray.',
+    'Multiplayer shows Combat before Hero Turn 1 and lets queued animations finish when updates arrive.'
+  ]},
   {version:'Beta v615', tags:['ux'], notes:[
     'Removed the Hero Aspects button from the combat toolbar.'
   ]},
