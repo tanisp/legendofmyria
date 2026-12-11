@@ -1,3 +1,4 @@
+import { createPcHistorySync } from './pc-history-sync.mjs';
 import {openRoomStore} from './room-store.mjs';
 import { gzipSync } from 'node:zlib';
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -531,15 +532,51 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
   function historyAccount(user) {
     return user.startsWith('studio:')?user:'player:'+user;
   }
-  function* completedRooms() {
+  function* completedRooms(skip=()=>false) {
     if (storage) return yield* storage.archives.values();
     const folder=resolve(directory,'completed');
     for (const file of existsSync(folder)?readdirSync(folder):[]) {
       if (!/^[\w-]{12}-\d+\.json$/.test(file)) continue;
       const path=resolve(folder,file);
-      yield {...JSON.parse(readFileSync(path,'utf8')),path};
+      if (!skip(path)) yield {...JSON.parse(readFileSync(path,'utf8')),path};
     }
   }
+  const scannedArchives=new Map();
+  const pcHistory=createPcHistorySync(directory,(user,sent,limit)=>{
+    const output=[],seen=new Set(sent);
+    const add=(run,seats)=>{
+      if (output.length>=limit||seats[0]?.user!==user) return;
+      const outcome=runOutcome(run);
+      if (!outcome||!keepRunHistory(run,outcome)) return;
+      const id=runId(run);
+      if (seen.has(id)) return;
+      seen.add(id);
+      const accountNames=seats.map(player=>playerAccountName(player)??(player.user.startsWith('guest:')?player.name||'Guest':null));
+      const summary=summarizeRun(run,'online',outcome,0,{includeReplay:true,device:seats[0].device,accountNames});
+      output.push(backfillRedDraws(summary,run.replay,0).run);
+    };
+    for (const room of Object.values(data.rooms)) add(room.run,room.seats);
+    const skip=path=>{
+      const entry=scannedArchives.get(path);
+      return entry&&(entry.user!==user||!entry.id||sent.has(entry.id));
+    };
+    if (output.length<limit) for (const archive of completedRooms(skip)) {
+      scannedArchives.set(archive.path,{user:archive.players[0]?.user,id:runOutcome(archive.run)?runId(archive.run):null});
+      add(archive.run,archive.players);
+      if (output.length>=limit) break;
+    }
+    return output;
+  });
+  let tickTimer;
+  function scheduleHistorySync() {
+    clearTimeout(tickTimer);
+    tickTimer=setTimeout(async()=>{
+      await pcHistory.tick();
+      if (tickTimer) scheduleHistorySync();
+    },30_000);
+    tickTimer.unref();
+  }
+  scheduleHistorySync();
   function historyDirectory(studioAccounts=[]) {
     const accounts=new Map();
     const add=(id,name,username)=>{ if(name&&!accounts.has(id)) accounts.set(id,{id,name,username}); };
@@ -1039,6 +1076,15 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
         const expected=origin??`http://${request.headers.host}`;
         check(allowsOrigin?allowsOrigin(request.headers.origin):request.headers.origin===expected,403,'This request must come from the game website.');
         const login=session(request);
+        if (path==='/history-link') {
+          check(request.pcHistoryLocal,404,'Open the game on the host PC.');
+          check(login,401,'Sign in to your local server account.');
+          const {action,key}=await readOnlineBody(request);
+          if (action==='connect') return send(200,await pcHistory.connect(login.user,key));
+          if (action==='disconnect') return send(200,await pcHistory.disconnect(login.user));
+          check(action==='status',400,'Choose a link action.');
+          return send(200,await pcHistory.info(login.user));
+        }
         if (path==='/history') {
           check(login,401,'Sign in to sync run history.');
           const payload=request.onlinePayload??await readOnlineBody(request,8*1024*1024);
@@ -1465,7 +1511,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
       return send(500,{error:'The room service could not save this request.'});
     }
    }
-  handle.closeStore=()=>local?.close();
+  handle.closeStore=()=>{clearTimeout(tickTimer);tickTimer=null;pcHistory.stop();local?.close();};
   handle.view=view;
   return handle;
 }

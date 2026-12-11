@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v646',tags:['feature','multiplayer','stats'],notes:[
+    'Link your local LOM Server to your website account. Finished adventures now sync to Stats & History, including saved recaps from earlier runs.'
+  ]},
   {version:'Beta v645',tags:['balance','rules'],notes:[
     'Lightbringer’s Zeal and Zeal+ heal every hero tied for lowest HP at the start of the Hero Turn. Exhausted heroes are excluded.',
     'Half-Marked Staff now applies Mark when activated and adds 1 Energy. Refreshing it no longer applies Mark.',

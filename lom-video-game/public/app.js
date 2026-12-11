@@ -1,3 +1,4 @@
+import { watchRoom } from './room-socket.js?v=v646';
 import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v641';
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v644';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v644';
@@ -7,7 +8,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v644';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v645';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v646';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -20,7 +21,7 @@ import { assignEnemyArt, chosenEnemyArt, localModPresentation, modLibraryPrefere
 import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=host-580';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
-import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v644';
+import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v646';
 import { debugPile } from './debug-rules.js?v=v500';
 import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v645';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
@@ -29,7 +30,7 @@ import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, sum
 import { abilitiesOnActivate } from './effects-2027.js?v=v645';
 import { nearbyHeroes } from './effect-runtime.js?v=v645';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v645';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v646';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -118,6 +119,9 @@ const savedSandbox=read(viewKey,'sessionStorage')?.sandbox===true?readOfflineSav
 let state = restoreOfflineSave(savedSandbox??readOfflineSave());
 const onlineQuery = new URLSearchParams(location.search);
 const localHostingOnly=onGameWebsite()&&Boolean(document.querySelector('meta[name="lom-local-only"]'));
+if (localHostingOnly&&new URLSearchParams(location.search).has('link-history')) {
+  location.replace(new URL('./history-link.html',import.meta.url));
+}
 const localStart=localHostingOnly&&onlineQuery.has('host');
 const localJoin=localHostingOnly&&(onlineQuery.has('room')||onlineQuery.has('online'));
 if (localHostingOnly) {
@@ -3943,6 +3947,8 @@ const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selec
 function statsScreen(runs,selected) {
   return statsView({runs,filter:statsFilter,tab:historyTab,selected,
     playtestHistoryView,
+    historyLink:localHostingOnly||document.querySelector('meta[name="lom-pc-history"]')
+      ?new URL('./history-link.html',import.meta.url).href:null,
     combatAspect:statsCombatAspect,region:statsRegion,
     recap,recapSeat,recapDeckSeat,recapRewardsSeat,loading:historyLoading,error:historyError,resultOutcome:resultRecapOrigin?.run.phase,
     ...statsOrder,statsUsageOrder,button,escape,historyAccount,runDeviceMark,artImage,mapHexFaces,abilityTypeCounts,
@@ -9560,7 +9566,32 @@ function applyPushedRoom() {
 }
 
 function subscribeRoomUpdates(room) {
-  if (updatesRoom===room.id||typeof EventSource==='undefined') return;
+  if (updatesRoom===room.id) return;
+  if (document.querySelector('meta[name="lom-direct-host"]')) {
+    if (typeof WebSocket==='undefined') return;
+    closeRoomUpdates();
+    updatesRoom=room.id;
+    updatesStream=watchRoom(room.id,snapshot=>{
+      if (online.room?.id!==room.id||snapshot.heartbeat) return;
+      if (snapshot.hovers) {
+        online.room.hovers=snapshot.hovers;
+        if (hoverAvailable()) paintSharedHovers();
+        return;
+      }
+      const next=snapshot.room;
+      if (next?.id!==room.id) return;
+      if (next.revision===online.room.revision&&next.ping?.id>(online.room.ping?.id??0)) {
+        if (!online.busy) receiveRoom(snapshot,{force:true});
+        return;
+      }
+      if (next.revision<=online.room.revision||pushedRoom?.room.revision>=next.revision) return;
+      pushedRoom=snapshot;
+      applyPushedRoom();
+      if (!pushedRoom) scheduleRoomPoll();
+    },()=>scheduleRoomPoll(true));
+    return;
+  }
+  if (typeof EventSource==='undefined') return;
   closeRoomUpdates();
   updatesRoom=room.id;
   const stream=updatesStream=onlineRoomUpdates(room.id);

@@ -40,7 +40,7 @@ test('A published compatible release installs automatically during an online adv
     const current=Number(patchNotes[0].version.slice(6));
     const bundle=join(fixture,'LOM Server');
     await mkdir(bundle);
-    for (const name of ['server.mjs','assets.mjs','online.mjs','history-sync.mjs','rulebook.mjs','package.json','public','content','site','vendor']) {
+    for (const name of ['server.mjs','assets.mjs','online.mjs','history-sync.mjs','pc-history-sync.mjs','rulebook.mjs','package.json','public','content','site','vendor']) {
       await cp(join(source,name),join(bundle,name),{recursive:true,filter:file=>!['art','assets'].includes(basename(file))});
     }
     const notes=join(bundle,'public','patch-notes.js');

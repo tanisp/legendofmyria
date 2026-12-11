@@ -8,15 +8,15 @@ import { offlineHistoryId } from './public/history-validation.js';
 export { offlineHistoryId, validOfflineRecap } from './public/history-validation.js';
 
 const ownerKey = user => createHash('sha256').update(user).digest('hex');
-const accountFolder = (directory,user) => resolve(directory,'offline-history',ownerKey(user));
+const accountFolder = (directory,user,mode='offline') => resolve(directory,mode==='online'?'synced-online-history':'offline-history',ownerKey(user));
 const json = path => JSON.parse(readFileSync(path,'utf8'));
 const atomic = (path,value) => {
   writeFileSync(path+'.new',JSON.stringify(value),{mode:0o600});
   renameSync(path+'.new',path);
 };
 
-export function storeOfflineRecap(directory,user,name,run) {
-  const folder=accountFolder(directory,user);
+export function storeOfflineRecap(directory,user,name,run,mode='offline') {
+  const folder=accountFolder(directory,user,mode);
   if (existsSync(resolve(folder,run.id+'.erased'))) return false;
   if (!keepRunHistory(run)) return true;
   mkdirSync(folder,{recursive:true,mode:0o700});
@@ -32,18 +32,18 @@ export function storeOfflineRecap(directory,user,name,run) {
   return true;
 }
 
-export function removeOfflineRecap(directory,user,id) {
+export function removeOfflineRecap(directory,user,id,mode='offline') {
   for (const suffix of ['.json','.replay']) {
-    try { unlinkSync(resolve(accountFolder(directory,user),id+suffix)); }
+    try { unlinkSync(resolve(accountFolder(directory,user,mode),id+suffix)); }
     catch (error) { if (error.code!=='ENOENT') throw error; }
   }
 }
 
-export function eraseOfflineRecap(directory,user,id) {
-  const folder=accountFolder(directory,user);
+export function eraseOfflineRecap(directory,user,id,mode='offline') {
+  const folder=accountFolder(directory,user,mode);
   mkdirSync(folder,{recursive:true,mode:0o700});
   atomic(resolve(folder,id+'.erased'),true);
-  removeOfflineRecap(directory,user,id);
+  removeOfflineRecap(directory,user,id,mode);
 }
 
 export function erasedOfflineRecaps(directory,user) {
@@ -52,8 +52,8 @@ export function erasedOfflineRecaps(directory,user) {
     .filter(file=>file.endsWith('.erased')).map(file=>file.slice(0,-7)).filter(offlineHistoryId);
 }
 
-export function offlineHistory(directory,user,id) {
-  const folder=accountFolder(directory,user);
+export function offlineHistory(directory,user,id,mode='offline') {
+  const folder=accountFolder(directory,user,mode);
   if (!existsSync(folder)) return [];
   const files=id?[id+'.json']:readdirSync(folder).filter(file=>offlineHistoryId(file.slice(0,-5))&&file.endsWith('.json'));
   return files.flatMap(file=>{
@@ -83,3 +83,13 @@ export function offlineHistoryAccounts(directory) {
     return existsSync(path)?[json(path)]:[];
   });
 }
+
+export function storeHostedRecap(directory,user,name,run) {
+  const folder=accountFolder(directory,user,'online');
+  if (existsSync(resolve(folder,run.id+'.erased'))) return false;
+  const path=resolve(folder,run.id+'.json');
+  if (existsSync(path)&&(!run.replay||json(path).replayAvailable)) return true;
+  return storeOfflineRecap(directory,user,name,run,'online');
+}
+export const hostedHistory=(directory,user,id)=>offlineHistory(directory,user,id,'online');
+export const eraseHostedRecap=(directory,user,id)=>eraseOfflineRecap(directory,user,id,'online');

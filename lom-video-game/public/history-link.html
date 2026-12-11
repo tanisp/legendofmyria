@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link Run History</title>
+<link rel="stylesheet" href="./lom-server.css">
+<script type="module" src="./history-link.js"></script>
+</head>
+<body>
+<main>
+  <h1>Link Run History</h1>
+  <section id="website" hidden>
+    <p>Sign in to your website game account, then create a link key. Paste it into Link Run History on your host PC. A new key replaces the previous one.</p>
+    <p><a href="/lom/game/" class="button">Open Legend of Myria</a></p>
+    <div class="actions">
+      <button id="create">Create Link Key</button>
+      <button id="revoke">Revoke Link Key</button>
+    </div>
+    <div id="key-output" hidden>
+      <label for="generated">Link key</label>
+      <input id="generated" readonly>
+      <button id="copy">Copy Key</button>
+    </div>
+  </section>
+  <section id="local" hidden>
+    <p>Sign in to the local game account you use to host adventures. Copy a key from the website and paste it here once.</p>
+    <a href="https://tanisperez.com/lom/game/?link-history=1" target="_blank" rel="noopener" class="button">Get a Website Link Key</a>
+    <form id="link-form">
+      <label for="key">Website link key</label>
+      <input id="key" type="password" required autocomplete="off" spellcheck="false">
+      <div class="actions">
+        <button>Link Account</button>
+        <button type="button" id="unlink">Disconnect This PC</button>
+      </div>
+    </form>
+  </section>
+  <p id="status" role="status"></p>
+</main>
+</body>
+</html>

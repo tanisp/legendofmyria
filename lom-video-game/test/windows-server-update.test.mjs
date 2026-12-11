@@ -28,6 +28,7 @@ async function until(read,predicate) {
 }
 
 const source=process.env.LOM_WINDOWS_TEST_PACKAGE;
+const candidate=process.env.LOM_WINDOWS_TEST_CANDIDATE_DIR;
 test('A compatible Windows release resumes the same online adventure and action receipt',
   {skip:!source,timeout:60000},async()=>{
   const temp=await mkdtemp(join(tmpdir(),'lom-update-'));
@@ -41,12 +42,20 @@ test('A compatible Windows release resumes the same online adventure and action 
     await mkdir(game);
     const files=['assets.mjs','client.json','content','download-assets.json','history-sync.mjs','online.mjs',
       'package.json','public','room-delta.mjs','room-sockets.mjs','room-store.mjs','rulebook.mjs','server.mjs','site','vendor'];
-    for (const file of files) await cp(join(source,file),join(game,file),{recursive:true});
+    for (const file of files) await cp(join(candidate??source,file),join(game,file),{recursive:true});
+    const syncFile='pc-history-sync.mjs';
+    await cp(join(candidate??source,syncFile),join(game,syncFile)).catch(error=>{
+      if (error.code!=='ENOENT') throw error;
+    });
     const notesPath=join(game,'public','patch-notes.js');
-    const notes=await readFile(notesPath,'utf8');
-    const current=Number(/version:'Beta v(\d+)'/.exec(notes)?.[1]);
-    const next=current+1;
-    await writeFile(notesPath,notes.replace("version:'Beta v"+current+"'","version:'Beta v"+next+"'"));
+    const readVersion=async path=>Number(/version:'Beta v(\d+)'/.exec(await readFile(path,'utf8'))?.[1]);
+    const current=await readVersion(join(source,'public','patch-notes.js'));
+    const next=candidate?await readVersion(notesPath):current+1;
+    assert.ok(next>current);
+    if (!candidate) {
+      const notes=await readFile(notesPath,'utf8');
+      await writeFile(notesPath,notes.replace("version:'Beta v"+current+"'","version:'Beta v"+next+"'"));
+    }
     const zip=join(temp,'candidate.zip');
     if (process.platform==='win32') {
       const systemTar=join(process.env.SystemRoot,'System32','tar.exe');

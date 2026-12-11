@@ -1,3 +1,5 @@
+import { issueHistoryKey, linkedHistoryAccount } from './pc-history-sync.mjs';
+import { validHostedRecap } from './public/history-validation.js';
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,7 +12,7 @@ import { recordDecision, startReplay } from './public/run-replay.js';
 import { abilityArt, effectSource, energyArt } from './public/visual-events.js';
 import { patchNotes } from './public/patch-notes.js';
 import { adventureActNumber, heroRunAspects, trackPhaseTiming } from './public/run-stats.js';
-import { eraseOfflineRecap, erasedOfflineRecaps, offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
+import { eraseHostedRecap, hostedHistory, storeHostedRecap, eraseOfflineRecap, erasedOfflineRecaps, offlineHistory, offlineHistoryAccounts, offlineHistoryId, removeOfflineRecap, storeOfflineRecap, validOfflineRecap } from './history-sync.mjs';
 import { onlineProtocol } from './public/online-protocol.js';
 
 const cookieName = 'myria_session';
@@ -362,7 +364,7 @@ export function roomConnections(id,users,viewer,now=Date.now()) {
   return users.map(user=>now-(room.seen.get(user)??room.started)<connectionTimeout);
 }
 
-export function createOnlineService({directory,origin,allowsOrigin,developers='',developerPassword,creators='',storage,websiteLoginKey}) {
+export function createOnlineService({directory,origin,allowsOrigin,developers='',developerPassword,creators='',storage,websiteLoginKey,pcHistory=false}) {
   const location=directory&&resolve(directory,'rooms.json');
   let data=storage?.data??{users:{},sessions:{},rooms:{}};
   if (!storage) {
@@ -642,7 +644,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     };
   }
   function runHistory(user,offset,id,mode) {
-    const results=user.startsWith('guest:')||mode==='online'?[]:
+    let results=user.startsWith('guest:')||mode==='online'?[]:
       storage?storage.offlineHistory(user,id):offlineHistory(directory,user,id);
     const add=(run,seats)=>{
       const seat=seats.findIndex(player=>player.user===user);
@@ -656,7 +658,9 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     if (mode!=='offline') {
       for (const room of Object.values(data.rooms)) add(room.run,room.seats);
       for (const archive of completedRooms()) add(archive.run,archive.players);
+      if (pcHistory&&!user.startsWith('guest:')) results.push(...hostedHistory(directory,user,id));
     }
+    results=[...new Map(results.reverse().map(run=>[run.mode+':'+run.id,run])).values()];
     results.sort((a,b)=>b.finishedAt-a.finishedAt||a.id.localeCompare(b.id));
     if (id) return {run:results[0]??null};
     return {runs:results.slice(offset,offset+50),next:results.length>offset+50?offset+50:null};
@@ -674,6 +678,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
       else eraseOfflineRecap(directory,user,id);
       return user===login.user;
     }
+    if (pcHistory&&hostedHistory(directory,user,id).length) eraseHostedRecap(directory,user,id);
     const matches=(run,seats)=>runOutcome(run)&&id===runId(run)&&seats.some(seat=>seat.user===user);
     const rooms=Object.values(data.rooms).filter(room=>matches(room.run,room.seats));
     const archives=[...completedRooms()].filter(entry=>matches(entry.run,entry.players));
@@ -997,6 +1002,27 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     response.setHeader('X-Content-Type-Options','nosniff');
     const send=(status,value)=>{ response.writeHead(status).end(JSON.stringify(value)); };
     try {
+      if (pcHistory&&path==='/history-sync') {
+        check(request.method==='POST',405,'That method is unavailable.');
+        const auth=request.headers['x-lom-history-key'];
+        if (auth!==undefined) {
+          const user=linkedHistoryAccount(directory,auth);
+          const account=user&&playerAccount(user);
+          check(account&&account.active!==false,401,'Website link expired or was revoked.');
+          const payload=await readOnlineBody(request,8*1024*1024);
+          const name=account.displayName||user;
+          if (!Object.hasOwn(payload,'run')) return send(200,{name});
+          check(validHostedRecap(payload.run),400,'Invalid hosted recap.');
+          check(storeHostedRecap(directory,user,name,payload.run),410,'This run has been erased.');
+          return send(200,{saved:true});
+        }
+        check(request.headers.origin===(origin??`http://${request.headers.host}`),403,'Open Stats & History on the website.');
+        const login=session(request);
+        check(login&&!login.studio,401,'Sign in to your website game account.');
+        const {action}=await readOnlineBody(request);
+        check(['issue','revoke'].includes(action),400,'Choose a link action.');
+        return send(200,{key:issueHistoryKey(directory,login.user,action==='issue')});
+      }
       if (request.method==='POST') {
         const expected=origin??`http://${request.headers.host}`;
         check(allowsOrigin?allowsOrigin(request.headers.origin):request.headers.origin===expected,403,'This request must come from the game website.');

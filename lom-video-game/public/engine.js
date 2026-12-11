@@ -2576,6 +2576,21 @@ export function readinessVote(votes, command, seat) {
   return {travel,ready:ready.includes(seat)?ready.filter(index=>index!==seat):[...ready,seat]};
 }
 
+export function copyGameplay(game) {
+  if(!game.concurrentChoices)return structuredClone(game);
+  const {log,logCardAt,logArtAt,visualEvents,lastCombatMotion,stats,...active}=game;
+  const fights=stats?.detail?.fights;
+  const recent=fights?.length?{...stats,detail:{...stats.detail,fights:[fights.at(-1)]}}:stats;
+  const next=structuredClone({...active,stats:recent});
+  if(fights?.length>1)next.stats.detail.fights.unshift(...fights.slice(0,-1));
+  if(log)next.log=log.slice();
+  if(logCardAt)next.logCardAt={...logCardAt};
+  if(logArtAt)next.logArtAt={...logArtAt};
+  if(visualEvents)next.visualEvents=visualEvents.slice();
+  if(lastCombatMotion)next.lastCombatMotion=lastCombatMotion;
+  return next;
+}
+
 export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs,payment,phaseCheckpoint,autoActivateEnergy}={}) {
   if (command.type==='debug'&&command.action==='previous-phase') {
     require(allowDebug,'Debug commands require developer access.');
@@ -2603,7 +2618,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
     return restored;
   }
   const gameplay = withoutReplay(previous);
-  const state = structuredClone(gameplay);
+  const state = copyGameplay(gameplay);
   if (previous.replay) beginReplayEvidence(state);
   if (autoActivateEnergy) autoEnergyPreferences.set(state,autoActivateEnergy);
   if (!state.combat?.prompt?.cancelable) delete state.cardCheckpoint;
@@ -2680,7 +2695,7 @@ export function dispatch(previous, command, {allowDebug=developerTools,elapsedMs
       require(!state.combat.prompt,'Resolve the current card choice first.');
       require(heroTurnOpen(state),'Wait for the next Hero Turn to start.');
       if (['play','activate','enhancement','lose-relic'].includes(command.type)) {
-        state.cardCheckpoint=structuredClone(gameplay);
+        state.cardCheckpoint=copyGameplay(gameplay);
         if (payment) refundCardPayment(state.cardCheckpoint,payment);
       }
       runCombatAction(state,command,payment);

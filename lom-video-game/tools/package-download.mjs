@@ -4,6 +4,7 @@ import { createReadStream } from 'node:fs';
 import { copyFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { assetURLs, lomRoot } from '../assets.mjs';
 import { nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
 import { rulebookSource } from '../rulebook.mjs';
@@ -121,7 +122,7 @@ try {
   const folderName=serverBuild?'LOM Server':'Legend of Myria';
   const folder=resolve(scratch,folderName);
   await mkdir(folder);
-  for (const name of ['server.mjs','assets.mjs','online.mjs','history-sync.mjs','rulebook.mjs','package.json',
+  for (const name of ['server.mjs','assets.mjs','online.mjs','history-sync.mjs','pc-history-sync.mjs','rulebook.mjs','package.json',
     'Play Legend of Myria.command','public','vendor','content/2027-catalog.json',
     'content/rulebook-diagrams','site/index.html']) {
     const target=resolve(folder,name);
@@ -139,7 +140,11 @@ try {
       await cp(resolve(folder,'lom-server',name),resolve(folder,name));
     }
     // Overlay only the direct host implementation. The website keeps its PostgreSQL backend.
-    await cp(new URL('../direct-server/',import.meta.url),folder,{recursive:true,force:true});
+    const overlay=new URL('../direct-server/',import.meta.url);
+    const staleClient=fileURLToPath(new URL('public/',overlay));
+    await cp(overlay,folder,{recursive:true,force:true,
+      filter:source=>source!==staleClient&&!source.startsWith(staleClient+'/')});
+    await writeFile(resolve(folder,'client.json'),JSON.stringify({bundled:true})+'\n');
     await writeFile(resolve(folder,'public/access.js'),'export const developerTools = false;\n');
   } else {
     await writeFile(resolve(folder,'README.txt'),launch);

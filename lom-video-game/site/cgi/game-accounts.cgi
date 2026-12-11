@@ -15,15 +15,19 @@ def handle():
     origin = 'https://' + env.get('HTTP_HOST', '')
     path = env.get('PATH_INFO','')
     method = env.get('REQUEST_METHOD')
-    if origin not in ('https://tanisperez.com','https://lom.tanisperez.com') or path not in ('/session','/account','/accounts','/history','/logout'):
+    if origin not in ('https://tanisperez.com','https://lom.tanisperez.com') or path not in ('/session','/account','/accounts','/history','/logout','/history-sync'):
         fail('404 Not Found')
     if method not in ('GET','POST'):
         fail('405 Method Not Allowed')
     headers = {'cookie':env.get('HTTP_COOKIE',''),'origin':env.get('HTTP_ORIGIN',''),'content-type':env.get('CONTENT_TYPE','')}
-    if method=='POST' and (headers['origin']!=origin or headers['content-type'].split(';')[0]!='application/json'):
+    bearer=env.get('HTTP_X_LOM_HISTORY_KEY','')
+    upload=path=='/history-sync' and method=='POST' and bearer.startswith('lom1.') and len(bearer)<=220
+    if upload:
+        headers['x-lom-history-key']=bearer
+    if method=='POST' and ((headers['origin']!=origin and not upload) or headers['content-type'].split(';')[0]!='application/json'):
         fail('403 Forbidden')
     length=int(env.get('CONTENT_LENGTH') or 0)
-    if not 0<=length<=(8388608 if path=='/history' else 16384):
+    if not 0<=length<=(8388608 if path in ('/history','/history-sync') else 16384):
         fail('413 Request Entity Too Large')
     packet=dict(method=method,path=path,query=env.get('QUERY_STRING',''),headers=headers,address=env.get('REMOTE_ADDR'),body=sys.stdin.buffer.read(length).decode())
     with (base/'request.lock').open('a') as lock:

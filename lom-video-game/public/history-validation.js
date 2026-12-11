@@ -114,6 +114,8 @@ function validRunRecap(run) {
   } catch { return false; }
 }
 
+export const validHostedRecap = run => run?.mode==='online'&&run.accountSeat===0&&validRunRecap(run);
+
 export const validOfflineRecap = run => run?.mode==='offline'&&validRunRecap(run);
 
 export function readRunHistoryExport(text) {

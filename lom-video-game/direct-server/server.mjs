@@ -74,6 +74,8 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const server = createServer(async (request, response) => {
   try {
     const local=directHost&&request.headers.host===directHost;
+    const pcHistoryLocal=host==='127.0.0.1'&&request.socket.remoteAddress==='127.0.0.1'&&
+      request.headers.host==='127.0.0.1:'+port;
     if (!local && process.env.MYRIA_EXPECTED_HOST && request.headers.host!==expectedHost()) {
       const relayHost=process.env.MYRIA_RELAY_HOST_FILE&&await readFile(process.env.MYRIA_RELAY_HOST_FILE,'utf8')
         .then(value=>value.trim(),()=>null);
@@ -115,6 +117,10 @@ const server = createServer(async (request, response) => {
       if (!updateReady()) {
         return response.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':'1'})
           .end(JSON.stringify({error:'LOM Server is finishing an update. Reconnecting…'}));
+      }
+      if (pathname==='/api/online/history-link') {
+        if (!pcHistoryLocal) return response.writeHead(404).end();
+        request.pcHistoryLocal=true;
       }
       response.setHeader('X-Myria-Build',version);
       const requestOrigin=request.headers.origin;
@@ -175,6 +181,12 @@ const server = createServer(async (request, response) => {
         .replaceAll('href="./','href="'+staticRoot+'/')
         .replace(/<script type="module" src="[^"]+"><\/script>/,
           '<script type="module" crossorigin="anonymous" integrity="'+client.integrity+'" src="'+client.url+'" onerror="const s=document.createElement(\'script\');s.type=\'module\';s.src=\'./app.js\';document.body.append(s)"></script>'));
+    }
+    if (relative==='index.html') {
+      body=Buffer.from(body.toString().replace('<head>','<head><meta name="lom-direct-host" content="1">'));
+    }
+    if (pcHistoryLocal&&relative==='index.html') {
+      body=Buffer.from(body.toString().replace('<head>','<head><meta name="lom-pc-history" content="1">'));
     }
     if(local&&relative==='index.html') body=Buffer.from(body.toString().replace('<head>', '<head><meta name="lom-invite-origin" content="'+(linkReady?publicOrigin:'')+'">'));
     if (body.length>1024 && ['.html','.js','.css','.svg'].includes(extname(file)) && /\bgzip\b/.test(request.headers['accept-encoding']||'')) {

@@ -2623,6 +2623,7 @@ export function statsView({runs,filter={sample:'all'},tab='stats',selected,recap
   return `${pageControls(button)}
     <main class="stats-screen"${tab==='stats'?' data-aggregate-stats':''}>
     <div class="stats-heading"><h1 tabindex="-1">Stats &amp; History</h1><div class="stats-heading-actions">
+      ${options.historyLink&&!historyAccount?`<a class="btn quiet" href="${escape(options.historyLink)}" target="_blank" rel="noopener">Link Run History</a>`:''}
       ${historyAccount?'':button('Import Runs','stats-import',{css:'quiet',disabled:loading||historyTransfer})}
       ${button('Export Filtered Runs','stats-export',{css:'quiet',disabled:loading||historyTransfer||!matching.length})}</div>
       <input type="file" accept=".json,application/json" data-run-import multiple hidden></div>
