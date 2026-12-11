@@ -9,7 +9,15 @@ export const trackFor=(screen,phase,act)=>{
   if (phase==='combat') return act===4?'zenith':'soso';
   return ['rewards','formation','map'].includes(phase)?'amapolas':'pia';
 };
-export function soundFor({mode,art=[],from,to},heroCount) {
+export const heroicFlipMs=250;
+// Energy passives also pulse without upgrading. Only flag a real change of face.
+export function heroicCue(event,before,after) {
+  if (event.mode!=='card-trigger'||!event.from?.startsWith('energy:')) return event;
+  const [,seat,key]=event.from.split(':');
+  const source=battle=>battle?.heroes[seat]?.energy.find(card=>card.key===Number(key)&&card.type==='heroic');
+  return source(before)?.upgraded===false&&source(after)?.upgraded?{...event,heroicUpgrade:true}:event;
+}
+export function soundFor({mode,art=[],from,to,heroicUpgrade},heroCount) {
   const item=art[0]??{};
   switch(mode){
     case 'attack': case 'sword-attack':
@@ -28,7 +36,11 @@ export function soundFor({mode,art=[],from,to},heroCount) {
     case 'gain': return negativeTokens.includes(item.name)?'debuff':'buff';
     case 'curse': return 'debuff';
     case 'energy-activate': return 'energy';
-    case 'energy-gain': if (item.activated) return 'energy'; break;
+    case 'card-trigger': if (heroicUpgrade) return 'buff'; break;
+    case 'energy-gain':
+      if (item.previousImage) return 'debuff';
+      if (item.activated) return 'energy';
+      break;
     case 'hero-move': case 'push-move': case 'relocate': case 'enemy-advance':
     case 'summon-shift': case 'death-advance': return 'slide';
     case 'deal':

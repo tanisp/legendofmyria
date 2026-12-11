@@ -1,13 +1,13 @@
-import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound } from './audio.js?v=v626';
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v630';
+import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v633';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v633';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v627';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v633';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v632';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v633';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v632';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v633';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -2244,9 +2244,16 @@ function presentEvents(previous, reset=false) {
   const sameBoard=previous?.combat&&previous.node?.id===state.node?.id
     &&(!state.combat||(state.combat.motionSerial??0)>=priorSerial);
   const serial=sameBoard?priorSerial:0;
-  const unseen=motion?.filter(event=>event.id>serial)??[];
+  const unseen=motion?.filter(event=>event.id>serial)
+    .map(event=>heroicCue(event,sameBoard?previous.combat:null,state.combat))??[];
   if (settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const event of unseen) sound(soundFor(event,state.party.length));
+    for (const event of unseen) {
+      sound(soundFor(event,state.party.length));
+      if (event.mode==='energy-gain'&&event.art[0]?.previousImage) {
+        const fight=combatIdentity();
+        setTimeout(()=>{ if (screen==='run'&&state?.combat&&combatIdentity()===fight) sound('energy'); },heroicFlipMs);
+      }
+    }
   }
   if (!activeCampfireUse?.interactive&&previous&&!previous.campfire&&state.campfire&&['map','rewards','formation'].includes(state.phase)) {
     pendingCampfireUse=state.party.map((hero,index)=>campfireHealingChange(hero,previous.party[index].hp));
@@ -8348,7 +8355,7 @@ root.addEventListener('click', event => {
     persistSettings();
     return;
   }
-  if (!['card-face','card','activate','play','target','energy','task','resolve','reward-pair','drop-reward','formation-rank'].includes(act))
+  if (!['card-face','card','activate','play','target','energy','task','resolve','reward-pair','drop-reward','formation-rank','downgrade'].includes(act))
     sound(/^(back|cancel|close|menu$|dismiss)/.test(act)?'back':'confirm');
   const art=event.target.closest('img');
   const rewardArt=art??(hovered===control?liftedCards.get(cardHoverPreview)?.card:null);

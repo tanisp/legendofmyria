@@ -1,4 +1,4 @@
-import { sound, soundFor } from './audio.js?v=v626';
+import { sound, soundFor, heroicFlipMs } from './audio.js?v=v633';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -749,8 +749,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const screenThreshold=enhanced?heavyHitThreshold:20;
   const now=performance.now();
   // Use the same clock and cancellation path as the visual beats.
-  const cueSound=(event,at)=>{
-    const name=soundFor(event,heroCount);
+  const cueSound=(event,at)=>scheduleSound(soundFor(event,heroCount),at);
+  const scheduleSound=(name,at)=>{
     if (!name) return;
     const timer=setTimeout(()=>{
       turnTimers.delete(timer);
@@ -1299,11 +1299,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   function energyGain(from,source,target,destination,art,delay,shownAt) {
     const format=source?.resourceCard??destination?.resourceCard;
     const canMove=Boolean(format&&source?.element&&art.image);
-    const flip=art.previousImage&&canMove?250:0;
+    const flip=art.previousImage?heroicFlipMs:0;
     const turning=canMove&&format.angle!==90&&(art.activated||destination?.resourceCard?.angle===90);
     const turn=turning?resourceTurnDuration:0;
     const glow=400;
     const glowAt=delay+flip+turn;
+    if (art.previousImage) scheduleSound('energy',glowAt);
     const slideAt=glowAt+glow;
     const lifted=canMove?stackResource(from,{...source,resourceCard:format},destination,art,
       {delay,shownAt,flip,turn,pause:glow,kind:'energy'}):null;
@@ -2027,6 +2028,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const source=before.get(from)?.element?before.get(from):after.get(from);
       const landed=landedPlaySlots.has(from);
       const at=Math.max(delay+(landed?80:0),cardPulseEnds.get(from)??0);
+      cueSound(event,at);
       if (Number.isInteger(art[0]?.trapRank)) {
         const timer=setTimeout(()=>{
           turnTimers.delete(timer);

@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v633',tags:['ux'],notes:[
+    'Heroic Energy upgrades play Buff. Downgrades play Debuff as the card flips, then Mana Surge as the Energy appears.'
+  ]},
   {version:'Beta v632',tags:['visual'],notes:[
     'On desktop, the nearest hand card on each side moves aside by 10% and the next by 5%.'
   ]},

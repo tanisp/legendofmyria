@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {trackFor,soundFor,audioDefaults,rewardSound} from '../public/audio.js';
+import {trackFor,soundFor,audioDefaults,rewardSound,heroicCue} from '../public/audio.js';
 
 test('audio levels and looping track identity across adjacent phases',()=>{
   assert.deepEqual(audioDefaults,{masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false});
@@ -77,4 +77,14 @@ test('Fortress and Crosswind follow the Blocked and Dodged cues',()=>{
   assert.equal(soundFor({mode:'hp',art:[{amount:3}]}),'light-hit');
   assert.equal(soundFor({mode:'dodge'}),'dodge');
   assert.equal(soundFor({mode:'gain',art:[{name:'block'}]}),'buff');
+});
+
+test('Heroic Energy sounds distinguish upgrades, ordinary passives and downgrades',()=>{
+  const battle=upgraded=>({heroes:[{energy:[{key:4,type:'heroic',upgraded}]}]});
+  const trigger={mode:'card-trigger',from:'energy:0:4'};
+  assert.equal(soundFor(heroicCue(trigger,battle(false),battle(true))),'buff');
+  assert.equal(soundFor(heroicCue(trigger,battle(true),battle(true))),undefined);
+  assert.equal(soundFor(heroicCue(trigger,null,battle(true))),undefined);
+  assert.equal(soundFor({mode:'energy-gain',art:[{previousImage:'upgraded'}]}),'debuff');
+  assert.equal(soundFor({mode:'energy-gain',art:[{activated:true}]}),'energy');
 });
