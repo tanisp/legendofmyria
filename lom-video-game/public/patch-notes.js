@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v643',tags:['visual'],notes:[
+    'Ready cards stay on top of spent cards in both rows.',
+    'Energy and In-Play cards slide aside during activation. The row and hand dividers stay visible.'
+  ]},
   {version:'Beta v642',tags:['visual'],notes:[
     'The Curse sound plays when the card lands.',
     'Desktop hands overlap before cards shrink. Remaining cards slide into place after a play.',

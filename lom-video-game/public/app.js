@@ -5,9 +5,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v642';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v643';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v642';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v643';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -2106,7 +2106,7 @@ const spentLayoutKey=node=>node.dataset.motionSlot??node.dataset.combatDivider;
 function animateCombatLayout(before,{duration=260,delay=0,includeResources=true,handWidth,selector=combatLayoutSelector}={}) {
   const timing={duration,delay,easing:'ease-in-out',fill:'backwards'};
   for (const node of root.querySelectorAll(selector)) {
-    if (node.querySelector('.motion-resource-covered')||!includeResources&&node.matches('.resource-stack')) continue;
+    if (node.hasAttribute('data-slide-aside')||node.querySelector('.motion-resource-covered')||!includeResources&&node.matches('.resource-stack')) continue;
     const old=before.get(spentLayoutKey(node));
     const box=node.getBoundingClientRect();
     if (!old?.width||!old.height||!box.width||!box.height) continue;
@@ -5304,6 +5304,20 @@ function render(options = {}) {
       const live=root.querySelector(`.hand [data-motion-slot="${CSS.escape(copy.dataset.heldSlot)}"]`);
       if (live) copy.style.visibility='hidden';
     }
+    // Keep neighboring cards live so their faces can move while the active
+    // card turns. Only the activating cards need the held copies for timing.
+    if (desktopCards.matches && Number.isFinite(resourceSlide)) {
+      combatLayoutHold.activating=new Set(pendingEvents.map(event=>event.from));
+    }
+    if (combatLayoutHold.activating) {
+      for (const stack of root.querySelectorAll('.resource-stack[data-motion-slot]')) {
+        const slot=stack.dataset.motionSlot;
+        if (!oldLayout.has(slot)||combatLayoutHold.activating.has(slot)) continue;
+        const copy=layer.querySelector(`[data-held-slot="${CSS.escape(slot)}"]`);
+        if (copy) copy.style.visibility='hidden';
+        stack.setAttribute('data-slide-aside','');
+      }
+    }
     const delay=Math.max(0,releaseAt-performance.now())/motionTime(1);
     animateCombatLayout(oldLayout,{duration,delay,handWidth:handReleased?undefined:handWidth,
       selector:handReleased?'.combat-cards .resource-stack[data-motion-slot], [data-combat-divider]':combatLayoutSelector});
@@ -5347,7 +5361,8 @@ function render(options = {}) {
       const angle = card.matches('.spent,.activating') ? 90 : 0;
       const image = card.querySelector('img');
       if (!image.offsetWidth) continue;
-      if (combatLayoutHold||image.matches('.motion-resource-covered,.motion-resource-turning')) continue;
+      if (combatLayoutHold&&!card.closest('[data-slide-aside]')) continue;
+      if (image.matches('.motion-resource-covered,.motion-resource-turning')) continue;
       if (!pose?.width) continue;
       if (pose.heroicFace==='upgraded'&&card.dataset.heroicFace==='base') flipHeroicEnergy(image,pose.art);
       else {
@@ -5356,7 +5371,7 @@ function render(options = {}) {
         const timing={duration:260,delay:redDelay,easing:'ease-in-out',fill:'backwards'};
         if (Math.abs(dx)>1||Math.abs(dy)>1) {
           const stack=card.closest('.resource-stack');
-          const layer=stack.classList.contains('spent-stack')?{}:{zIndex:pose.stackLayer==='auto'?30:pose.stackLayer};
+          const layer=desktopCards.matches||stack.classList.contains('spent-stack')?{}:{zIndex:pose.stackLayer==='auto'?30:pose.stackLayer};
           animateMotion(stack,[{translate:`${dx}px ${dy}px`,...layer},{translate:'0 0',...layer}],timing);
         }
         if (Math.abs(pose.angle-angle)>=.5||Math.abs(pose.width-image.offsetWidth)>1) animateMotion(image,[
