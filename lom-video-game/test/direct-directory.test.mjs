@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {patchNotes} from '../public/patch-notes.js';
 import {readDirectLobbies,openLobbiesMarkup,websiteHosting} from '../public/online-lobby.js';
 
 test('Direct joins stay usable while the cloud loads and omit account credentials',async t=>{
@@ -22,11 +23,15 @@ test('Launch links are scoped to Mac and Windows browsers on the website',()=>{
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{platform:'MacIntel',maxTouchPoints:0}});
   globalThis.location={origin:'https://tanisperez.com'};
   assert.match(websiteHosting(),/href="lomserver:\/\/host"/);
+  assert.ok(websiteHosting().includes('Download for Windows'));
   navigator.maxTouchPoints=5;
   assert.equal(websiteHosting(),'');
   navigator.maxTouchPoints=0;
   navigator.platform='Win32';
-  assert.match(websiteHosting(),/Windows-x64-v619.zip/);
+  const version=patchNotes[0].version.replace('Beta ','');
+  const markup=websiteHosting();
+  assert.ok(markup.includes(`/download/video-game-${version}/LOM-Server-Windows-x64-${version}.zip`));
+  assert.doesNotMatch(markup,/v619/);
   location.origin='http://localhost';
   assert.equal(websiteHosting(),'');
 });

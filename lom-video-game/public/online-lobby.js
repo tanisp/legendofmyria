@@ -143,12 +143,21 @@ export function websiteHosting() {
   if (!onGameWebsite()) return '';
   const windows=navigator.platform.startsWith('Win');
   if (!windows&&(!navigator.platform.startsWith('Mac')||navigator.maxTouchPoints>1)) return '';
-  const url=windows?'https://github.com/tanisp/legendofmyria/releases/download/video-game-v619/LOM-Server-Windows-x64-v619.zip':
-    'https://tanisperez.com/lom/game/lom-server/LOM-Server-v619.zip';
+  const version=/^Beta (v\d+)$/.exec(patchNotes[0]?.version)?.[1];
+  const release='https://github.com/tanisp/legendofmyria/releases/';
+  const windowsURL=version
+    ?release+`download/video-game-${version}/LOM-Server-Windows-x64-${version}.zip`
+    :release+'latest';
+  const macURL='https://tanisperez.com/lom/game/lom-server/LOM-Server-v619.zip';
+  const windowsLabel='Download for Windows'+(version?' · '+version:'');
+  const download=windows
+    ?`<a class="btn quiet" href="${windowsURL}">${windowsLabel}</a>`
+    :`<a class="btn quiet" href="${macURL}">Download for Mac</a>
+      <a class="btn quiet" href="${windowsURL}">${windowsLabel}</a>`;
   return `<a class="btn primary" href="lomserver://host">Start Online Adventure</a>
     <details class="sub"><summary>Set up LOM Server on ${windows?'Windows':'Mac'}</summary>
-    <a class="btn quiet" href="${url}">Download LOM Server</a>
-    Extract the ZIP and run Enable Website Hosting.${windows?'cmd once. Windows x64.':'command once. Requires Node.js 22.13 or later.'}</details>
+    ${download}
+    Extract the ZIP and run Enable Website Hosting.${windows?'cmd once. Windows x64.':'command once on Mac. Requires Node.js 22.13 or later.'}</details>
     ${globalThis.document?.querySelector('meta[name="lom-local-only"]')?'':'<h3>Or host on the website</h3>'}`;
 }
 
