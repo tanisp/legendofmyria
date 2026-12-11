@@ -1,4 +1,4 @@
-import { patchNotes } from './patch-notes.js?v=v619';
+import { patchNotes } from './patch-notes.js?v=v620';
 
 export function onlineActionId() {
   const bytes=crypto.getRandomValues(new Uint8Array(16));
@@ -49,7 +49,7 @@ export async function onlineRequest(path,data) {
 function onlineURL(path) {
   const configured=document.querySelector('meta[name="myria-online-api"]')?.content;
   const websiteHost=new URLSearchParams(location.search).get('server')==='lom';
-  const base=websiteHost?new URL('./lom-host/api/online/',import.meta.url):configured?new URL(configured,location.href):new URL('./api/online/',import.meta.url);
+  const base=websiteHost&&!document.querySelector('meta[name="lom-local-only"]')?new URL('./lom-host/api/online/',import.meta.url):configured?new URL(configured,location.href):new URL('./api/online/',import.meta.url);
   return new URL(path,base);
 }
 
@@ -150,7 +150,7 @@ export function websiteHosting() {
     <details class="sub"><summary>Set up LOM Server on ${windows?'Windows':'Mac'}</summary>
     <a class="btn quiet" href="${url}">Download LOM Server</a>
     Extract the ZIP and run Enable Website Hosting.${windows?'cmd once. Windows x64.':'command once. Requires Node.js 22.13 or later.'}</details>
-    <h3>Or host on the website</h3>`;
+    ${globalThis.document?.querySelector('meta[name="lom-local-only"]')?'':'<h3>Or host on the website</h3>'}`;
 }
 
 export async function readDirectLobbies() {

@@ -4,9 +4,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v619';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v620';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v619';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v620';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -116,6 +116,12 @@ function clearSandboxSave() {
 const savedSandbox=read(viewKey,'sessionStorage')?.sandbox===true?readOfflineSave(offlineOwner,true):null;
 let state = restoreOfflineSave(savedSandbox??readOfflineSave());
 const onlineQuery = new URLSearchParams(location.search);
+const localHostingOnly=onGameWebsite()&&Boolean(document.querySelector('meta[name="lom-local-only"]'));
+const localStart=localHostingOnly&&onlineQuery.has('host');
+const localJoin=localHostingOnly&&(onlineQuery.has('room')||onlineQuery.has('online'));
+if (localHostingOnly) {
+  for (const key of ['room','online','host']) onlineQuery.delete(key);
+}
 
 let accountMode='login';
 let activeLobbyToClose=null;
@@ -382,12 +388,12 @@ let screen = 'menu';
 let setup = [];
 let syncSetupDifficulty = true;
 let playerCount = 1;
-let adventureMode=null;
+let adventureMode=localStart?'online':null;
 let adventureSeed='';
 let replaceAdventurePending=false;
 let sandboxChoicePending=false;
 let sandboxSetup=false;
-let menuSection=null;
+let menuSection=localStart?'start':localJoin?'join':null;
 let menuRoomCode='';
 let menuCodeCopied=false;
 let menuBackdrop=null;
@@ -1054,6 +1060,7 @@ function menuStartOptions() {
     <div class="menu-hero-count" role="group" aria-labelledby="menu-hero-count">${Array.from({length:6},(_,i)=>
       button(String(i+1),'menu-player-count',{value:i+1,pressed:(replaceAdventurePending||sandboxChoicePending)&&i+1===playerCount,label:i===0?'1 hero':`${i+1} heroes`})).join('')}</div>
     ${offlineStartPrompt()}`:
+    adventureMode==='online'&&localHostingOnly?(websiteHosting()||'<p class="sub">Start LOM Server on a Mac or Windows PC. Use Join Adventure to play on this device.</p>'):
     adventureMode==='online'?websiteHosting()+(online.user?`${button(online.hostLobby?.running?'Resume My Run':'Open Lobby','online-host',{css:'primary'})}
       ${canCloseHostedLobby(online.hostLobby)?button('Close Lobby','online-confirm-close',{css:'quiet'}):''}`:online.connection==='ready'?
       `<p class="sub">Sign in to host an online adventure.</p>${signInForm()}`:
@@ -1061,6 +1068,8 @@ function menuStartOptions() {
 }
 
 function menuJoinOptions() {
+  if (localHostingOnly) return `${openLobbiesMarkup({...online,button,escape})}
+    <a class="btn quiet" href="./join-server.html">Join with a server link</a>`;
   const code=online.hostLobby?.id;
   return `${openLobbiesMarkup({...online,button,escape})}${joinForm(menuRoomCode,'Join')}
     <a class="btn quiet" href="./join-server.html">Join a LOM Server</a>
@@ -8344,7 +8353,7 @@ root.addEventListener('click', event => {
       replaceAdventurePending=false;
       sandboxChoicePending=false;
       adventureMode=val;
-      if (val==='online'&&online.user&&!websiteHosting()) return onlineOperation(async()=>{
+      if (val==='online'&&!localHostingOnly&&online.user&&!websiteHosting()) return onlineOperation(async()=>{
         receiveRoom(await onlineRequest('session'));
         await startOnlineFromMenu();
       });
@@ -8463,6 +8472,7 @@ root.addEventListener('click', event => {
       if (setup.length!==playerCount) { setup=[]; setupSeat=0; }
       return render();
     }
+    if (act==='confirm-adventure'&&adventureMode==='online'&&localHostingOnly) return root.querySelector('a[href="lomserver://host"]')?.click();
     if (act==='confirm-adventure'&&adventureMode==='online') return onlineClick('online-host');
     if (act==='new-cancel') {
       replaceAdventurePending=false;
@@ -9900,6 +9910,16 @@ async function refreshListedLobbies() {
     region.outerHTML=openLobbiesMarkup({...online,button,escape});
     if (focused) root.querySelector('[data-act="online-refresh-lobbies"]')?.focus({preventScroll:true});
   };
+  if (localHostingOnly) {
+    if (online.directLoading) return;
+    online.directLoading=true;
+    online.lobbyStatus='loading';
+    paint();
+    try { online.directLobbies=await readDirectLobbies(); online.lobbyStatus='' }
+    catch { online.directLobbies=[]; online.lobbyStatus='error' }
+    finally { online.directLoading=false; paint() }
+    return;
+  }
   if (onGameWebsite()&&!online.directLoading) {
     online.directLoading=true;
     readDirectLobbies().then(rooms=>{online.directLobbies=rooms},()=>{online.directLobbies=[]})
@@ -9973,11 +9993,11 @@ async function showOnlineConnection() {
 const startingOnlineFromMenu=()=>screen==='menu'&&menuSection==='start'&&adventureMode==='online';
 
 async function startOnlineFromMenu() {
-  if (!startingOnlineFromMenu()) return;
+  if (!startingOnlineFromMenu()||localHostingOnly) return;
   const hosted=online.hostLobby;
   if (online.user&&hosted?.running) {
     const {room}=await onlineRequest('rooms/'+hosted.id);
-    if (!startingOnlineFromMenu()) return;
+    if (!startingOnlineFromMenu()||localHostingOnly) return;
     if (room.seat===0&&room.run&&!terminalRun(room.run)) {
       activeLobbyToClose={id:room.id,startedAt:room.run.startedAt};
       panel='active-lobby-close';
@@ -10151,6 +10171,12 @@ root.addEventListener('submit',event=>{
 });
 
 async function initializeOnline(restoreRoom,session) {
+  if (localHostingOnly) {
+    if (menuSection==='join') void refreshListedLobbies();
+    await session;
+    if (screen==='menu') render();
+    return;
+  }
   await session;
   const id=online.invite||restoreRoom;
   if (id && (screen==='menu'||screen==='online')) {
@@ -10163,7 +10189,7 @@ async function initializeOnline(restoreRoom,session) {
   if (screen==='online'&&online.hosting&&online.user&&!id&&!canCloseHostedLobby(online.hostLobby)) await onlineOperation(openOnlineLobby);
 }
 
-const restoreRoom=read(viewKey,'sessionStorage')?.room;
+const restoreRoom=!localHostingOnly&&read(viewKey,'sessionStorage')?.room;
 if (!playtestHistoryView) restoreView();
 if (!playtestHistoryView&&!offlineDownload&&(online.invite||online.hosting||onlineQuery.get('online')==='1')) {
   screen='online';

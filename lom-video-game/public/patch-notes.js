@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v620', tags:['multiplayer','tools'], notes:[
+    'Online adventures now use LOM Server. Start a server on Windows or Mac, then share the invite or join a listed table.',
+    'The website keeps game accounts and run history separate from local multiplayer saves.'
+  ]},
   {version:'Beta v619', tags:['multiplayer','feature'], notes:[
     'Join Adventure now shows listed tables from the configured LOM Server. Joining opens a direct connection to the host.',
     'On Mac, run Enable Website Hosting.command once to launch LOM Server from Start Online Adventure.'
