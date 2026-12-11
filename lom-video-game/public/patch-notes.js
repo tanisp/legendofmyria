@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v631',tags:['visual'],notes:[
+    'Only the two cards directly beside a hovered hand card move aside, each by 15% of its width.'
+  ]},
   {version:'Beta v630', tags:['visual','ux'], notes:[
     'Hovered cards keep their glow. Nearby cards fan out gently and return to their usual stacking order as soon as you move on.',
     'The map landing sound starts on the Start hex.',
