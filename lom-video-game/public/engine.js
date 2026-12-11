@@ -2,9 +2,9 @@ import { beginReplayEvidence } from './replay-evidence.js?v=v556';
 import { dispatchDebug } from './debug-rules.js?v=v500';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v645';
-import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v645';
-import { createEffects } from './effect-runtime.js?v=v658';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v659';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v659';
+import { createEffects } from './effect-runtime.js?v=v659';
 import { createEnemyRules } from './enemy-rules.js?v=v605';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -2151,6 +2151,7 @@ function previewPush(state,target,count,source) {
 const effects=createEffects({active,targetsInRange,combatTargets,addToken,take,damage,hit:foeAttack,draw,playEnergy,refreshEnergy,resolveDeaths,heroHP,
   finishIfNeeded,finishDefeatIfNeeded,pushEnemy,canPushEnemy,previewPush,moveHero,drawMain,cardInstance,enterPlay,enemyRules,compact,completeHeroTurn,heroTurnStart,openHeroTurn,
   commitPlay,landPlayedCard,landPlayedCards,effectChoiceCard,arcaneBrilliance,gainFloatingEnergy,queueExhaustionLoss,enemyStage,endEnemyRound,log:note,
+  activatePlainEnergy:(state,index)=>activateBatch(state,index,state.combat.heroes[index].energy.filter(canBatchActivate)),
   recordForecastSources,
   requirePushDirection:state=>{if (forecasts.get(state)?.pushes.size) stopForecast(state,'Choose a push direction to determine remaining targets');}});
 

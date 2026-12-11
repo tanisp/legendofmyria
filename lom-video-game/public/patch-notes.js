@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v659',tags:['ux'],notes:[
+    'Limit Test automatically activates ready Energy with no activation effects before refreshing Energy.'
+  ]},
   {version:'Beta v658',tags:['visual','bugfix'],notes:[
     'The red lethal-damage warning stays visible when the same hero has a choice to make.'
   ]},

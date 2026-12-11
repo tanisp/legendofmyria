@@ -3996,6 +3996,32 @@ test('batch Energy activates ready cards without activation effects only',()=>{
   assert.throws(()=>dispatch(next,command),/No ready Energy/);
 });
 
+test('Limit Test activates plain Energy before refreshing it, including with reserved payment',()=>{
+  for (const reserved of [false,true]) {
+    const run=encounterFixture('thetwins','BGL2');
+    const actor=run.combat.heroes[0];
+    const limit={id:'RV08',key:run.nextKey++};
+    const lost={id:'RV09',key:run.nextKey++};
+    actor.hand=[limit,lost];
+    actor.floating=0;
+    actor.energy=[
+      {id:'reaver',type:'heroic',name:'Reaver Heroic Energy',key:run.nextKey++,ready:true},
+      {id:'basic',type:'basic',name:'Basic Energy',key:run.nextKey++,ready:true},
+      {id:'R016',type:'relic',key:run.nextKey++,ready:true}
+    ];
+    const command={type:'play',hero:0,key:limit.key,target:null};
+    const payment=reserved?reserveCardPayment(run,command):undefined;
+    const played=resolveChoices(dispatch(run,command,{payment}));
+    const after=played.combat.heroes[0];
+    assert.equal(after.floating,1);
+    assert.deepEqual(after.energy.map(source=>source.ready),[true,true,true]);
+    assert.ok(after.loss.some(card=>card.key===lost.key));
+    const actions=played.stats.detail.fights.at(-1).party[0].actionTotals;
+    assert.equal(actions['Activate Energy'].value,2);
+    assert.equal(actions['Refresh Energy'].value,2);
+  }
+});
+
 test('the hit check reveal shows the actual result after Blind and Stealth',()=>{
   for (const [icon,stealth,expected] of [['Hit',0,'hit'],['Hit',1,'miss'],['Crit',0,'crit'],['Crit',1,'crit'],['Miss',0,'miss']]) {
     const state=encounterFixture('thetwins','BGL2');

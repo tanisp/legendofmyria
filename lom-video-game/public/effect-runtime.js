@@ -1,6 +1,6 @@
 import { cards, enemies, heroes, relics, heroSlots, heroSlot, heroSlotLabel, ranges, locations, negativeTokens } from './content.js?v=v449';
 import { abilityArt, actorArt, effectSource, energyArt, tokenArt, hpChange, withCardLog, visual, combatMotion, pulseCard } from './visual-events.js?v=v449';
-import { programs, stanceTriggers } from './effects-2027.js?v=v23.45';
+import { programs, stanceTriggers } from './effects-2027.js?v=v659';
 import { recordHealing, recordUse, recordDeckChange, recordConsumed, recordActionValue, recordTokenBreakpoints, mergeTokenCredits,
   recordIndirectTokenImpact, recordCardEffect, recordAbilityPlay, recordCardFlow, recordControl, energyCardSource, recordCardPresence,
   combatStatsPaused, withoutCombatStats } from './run-stats.js?v=v607';
@@ -851,6 +851,9 @@ export function createEffects(api) {
         api.log(state,`${heroes[hero.id].name} added ${amount} floating Energy · ${before} → ${actor.floating}.`);
         break;
       }
+      case 'activate-plain-energy':
+        api.activatePlainEnergy(state,context.hero);
+        break;
       case 'refresh': {
         const amount=val(a);
         if (amount<=0) break;

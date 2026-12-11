@@ -83,7 +83,7 @@ const main = {
 
   RV01:[], RV02:[], RV03:[], RV04:[gain('move'),draw(3),lose(1),when(atLeast('focus',5),['bonus-replay'])],
   RV05:[heal(1),gain('strength'),recover('loss')], RV06:[gain('block'),gain('move'),gain('focus')],
-  RV07:[gain('block'),draw(2)], RV08:[lose(1),draw(['last-cost']),refresh(['last-cost'])],
+  RV07:[gain('block'),draw(2)], RV08:[lose(1),draw(['last-cost']),['activate-plain-energy'],refresh(['last-cost'])],
   RV09:[gain('block')], RV10:[gain('block'),gain('move'),gain('focus'),gain('tough',['per','focus',3,1])],
   RV11:[hit(3),lose(1)], RV12:[hit(3),gain('move')], RV13:[hit(2,{apply:['bleed',['per','focus',3,1]]})],
   RV14:[hit(1,{scope:reach,focusPerDamage:1,focusOnce:true})], RV15:[hit(4)],
