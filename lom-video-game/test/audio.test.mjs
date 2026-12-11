@@ -22,7 +22,8 @@ test('sword launch and actual contact use independent damage values',()=>{
 });
 test('positive and negative token applications, curses and Energy activation',()=>{
   for (const name of ['bleed','weak','mark','poison','blind','vulnerable']) assert.equal(soundFor({mode:'gain',art:[{name}]}),'debuff');
-  assert.equal(soundFor({mode:'gain',art:[{name:'block'}]}),'buff');
+  for (const name of ['block','tough','strength','move','stealth','ward','keen','charge','focus','mana','power'])
+    assert.equal(soundFor({mode:'gain',art:[{name}]}),'buff',name);
   assert.equal(soundFor({mode:'curse'}),'debuff');
   assert.equal(soundFor({mode:'energy-gain',art:[{activated:true}]}),'energy');
   assert.equal(soundFor({mode:'spend'}),undefined);
@@ -87,4 +88,12 @@ test('Heroic Energy sounds distinguish upgrades, ordinary passives and downgrade
   assert.equal(soundFor(heroicCue(trigger,null,battle(true))),undefined);
   assert.equal(soundFor({mode:'energy-gain',art:[{previousImage:'upgraded'}]}),'debuff');
   assert.equal(soundFor({mode:'energy-gain',art:[{activated:true}]}),'energy');
+});
+
+test('combat and map cues share the initialized audio module',async()=>{
+  const imports=await Promise.all(['app','combat-motion','map-motion'].map(async name=>{
+    const source=await readFile(new URL('../public/'+name+'.js',import.meta.url),'utf8');
+    return source.match(/from ['"](\.\/audio\.js[^'"]*)['"]/)[1];
+  }));
+  assert.equal(new Set(imports).size,1);
 });

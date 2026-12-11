@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v640',tags:['visual'],notes:[
+    'Click empty space in a locked row to expand it to 60%. Click again to reset or click the other row to switch.',
+    'Restored combat and map sounds, including the buff cue when Defend grants Tough or any positive token is gained.',
+    'Crowded hands can use up to 80% of the tray. Spent cards stack down to their names first, leaving room for the outer cards to tilt and move.',
+    'Pings use the sender’s hero color and show their player name underneath online. Pings grow with hovered cards and stay visible above them.'
+  ]},
   {version:'Beta v639',tags:['visual'],notes:[
     'In-Play and Energy stay locked by default. Turn on Resize In-Play and Energy on Hover in Settings to expand a row on hover.',
     'Removed the In-Play and Energy headings to give the cards more height.',

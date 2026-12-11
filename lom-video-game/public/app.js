@@ -1,13 +1,13 @@
 import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v636';
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v633';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v633';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v640';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v640';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v640';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v639';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v640';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v639';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v640';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -2074,12 +2074,21 @@ function fitDesktopResourceDivider(area) {
     const width=Math.min(200,Math.max(60,(area.clientHeight*share-chrome-20)*5/7));
     const edges=row.offsetWidth-strip.offsetWidth+22;
     const gap=parseFloat(getComputedStyle(strip).columnGap)||0;
-    needed=Math.max(needed,edges+width*(count+.4*spent)+gap*(count-1));
+    // Reserve the name strip of each additional spent card before borrowing hand space.
+    const upright=count-spent;
+    const stack=spent ? 1.4*(1+(spent-1)*.17) : 0;
+    needed=Math.max(needed,edges+width*(upright+stack)+gap*Math.max(0,upright-Number(!spent)));
   }
+  const hand=area.querySelector('.hand-scroll');
+  const face=Math.min(200,Math.max(0,(hand.clientHeight-20)/1.69));
+  area.style.setProperty('--hand-face',face+'px');
   area.style.setProperty('--resource-need',Math.ceil(needed)+'px');
 }
 
+// A local view choice survives redraws and turn changes within this fight.
+let expandedResourceRow='';
 function fitCombatResources() {
+  if (screen!=='run'||state?.phase!=='combat'||settings.resizeResourceRows) expandedResourceRow='';
   if (desktopCards.matches) {
     const area=root.querySelector('.battlefield .hand-area');
     if (area) fitDesktopResourceDivider(area);
@@ -2315,17 +2324,35 @@ function cardPingAttributes(zone,seat,entry,name) {
 
 function paintPing() {
   const destination=activePing?.target;
-  for (const target of root.querySelectorAll('.party-ping')) {
-    if (target.dataset.ping===destination&&target.dataset.pingId===String(activePing.id)) continue;
-    target.classList.remove('party-ping');
-    target.querySelector('.ping-marker')?.remove();
+  for (const marker of root.querySelectorAll('.ping-marker')) {
+    if (!activePing||marker.dataset.pingId!==String(activePing.id)) marker.remove();
   }
-  if (!activePing) return;
-  for (const target of root.querySelectorAll(`[data-ping="${CSS.escape(destination)}"]:not(.party-ping)`)) {
-    target.classList.add('party-ping');
-    target.dataset.pingId=activePing.id;
-    target.insertAdjacentHTML('beforeend','<span class="ping-marker" aria-hidden="true"><i></i><b></b></span>');
+  const hero=activePing&&state?.party[activePing.seat];
+  if (!hero) return;
+  const player=inRoom()&&online.room.players?.[activePing.seat];
+  const name=player&&(player.user||player.accountName||player.name);
+  const lifted=liftedCards.get(cardHoverPreview);
+  for (const target of root.querySelectorAll(`[data-ping="${CSS.escape(destination)}"]`)) {
+    const host=lifted?.pingSource===target ? pingPreviewHost(cardHoverPreview) : target;
+    if (host.querySelector(':scope > .ping-marker')) continue;
+    const marker=document.createElement('span');
+    marker.className='ping-marker';
+    marker.dataset.pingId=activePing.id;
+    marker.setAttribute('aria-hidden','true');
+    marker.style.setProperty('--ping-color',heroColors[hero.id]);
+    marker.innerHTML='<i></i><b></b>';
+    if (name) {
+      const label=document.createElement('span');
+      label.textContent=name;
+      marker.append(label);
+    }
+    host.append(marker);
   }
+}
+
+// Ride the artwork during its transform, then sit above the preview's action buttons.
+function pingPreviewHost(face) {
+  return face.hasAttribute('data-hover-ready')?face:face.querySelector('.hover-card-art');
 }
 
 function flashWaitingHeroes() {
@@ -2358,7 +2385,8 @@ function showPing(ping) {
 
 function pingTarget(source) {
   if (!source) return null;
-  const control=hoveredClickTarget(source)??source;
+  const preview=cardHoverPreview?.contains(source)&&liftedCards.get(cardHoverPreview);
+  const control=hoveredClickTarget(source)??(preview?.pingSource||source);
   const target=control.closest('[data-ping]');
   if (target?.dataset.ping.startsWith('rank:')&&!control.closest('.rank-threat')) return null;
   return target?.getClientRects().length?target:null;
@@ -2366,10 +2394,6 @@ function pingTarget(source) {
 
 function sendPing(target) {
   if (!target) return;
-  if (cardHoverPreview) {
-    hoverResumePoint=mousePoint;
-    clearCardHover();
-  }
   if (inRoom()) return changeRoom('ping',{target:target.dataset.ping});
   showPing({id:Date.now(),seat:activeHero,target:target.dataset.ping,phase:state.phase,depth:state.depth,round:state.combat?.round});
 }
@@ -3666,7 +3690,7 @@ function battlefield() {
           </div>
         </div>
       </div>
-      <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} data-in-play-first ${settings.resizeResourceRows?'':'data-lock-rows'}>
+      <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} data-in-play-first ${settings.resizeResourceRows?'':`data-lock-rows="${expandedResourceRow}"`}>
         <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${handCards.map((entry,index) => {
           const offset=2*index-handCards.length+1;
           const arc=offset/Math.max(6,handCards.length-1);
@@ -6397,6 +6421,8 @@ function releaseHoverCard(face) {
   const lifted=liftedCards.get(face);
   if (lifted) {
     lifted.rowObserver?.disconnect();
+    const marker=face.querySelector('.ping-marker');
+    if (marker&&lifted.pingSource) lifted.pingSource.append(marker);
     const {card,placeholder,style,enemy,rewardPair}=lifted;
     rewardPair?.removeAttribute('data-reward-preview');
     if (enemy) enemy.removeAttribute('data-enemy-preview');
@@ -6488,6 +6514,8 @@ function shrinkCardHover() {
       {duration:previewShrinkTime,fill:'both',easing:'ease-in-out'});
   }
   face.querySelector('.hover-resource-actions')?.remove();
+  const ping=face.querySelector(':scope > .ping-marker');
+  if (ping) artwork.append(ping);
   // Restore DOM stacking immediately. The button's own translate follows the fan.
   if (fan) {
     const button=fan.button;
@@ -6790,6 +6818,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   artwork.className='hover-card-art';
   if (location) artwork.classList.add('hover-location');
   const identity=hoverIdentity(hoverCard);
+  const pingSource=card.closest('[data-ping]');
   const clickControl=control?.matches('.resource-card')?control.querySelector('.resource-inspect'):
     control?.closest('[data-act]')??card.closest('[data-act]');
   if (clickControl?.matches('.hand-card[aria-pressed=true]')&&root.querySelector('[data-attack-targeting]')) {
@@ -6910,7 +6939,9 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   }
   const dx=left+width/2-x-sizeX/2,dy=top+height/2-y-sizeY/2;
   const pose=`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${baseWidth/sizeX})`;
-  const lifted={card,placeholder,style,pose,enemy,rewardPair,clickControl,upgrade,sourceControl:control};
+  const lifted={card,placeholder,style,pose,enemy,rewardPair,clickControl,upgrade,sourceControl:control,pingSource};
+  const marker=pingSource?.querySelector(':scope > .ping-marker');
+  if (marker) artwork.append(marker);
   liftedCards.set(face,lifted);
   if (desktopCards.matches&&placeholder?.closest('.combat-resources')) {
     // The popover leaves the row. Its placeholder still follows the row's transition,
@@ -6934,6 +6965,8 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
       placeHoverHelp(face,face.getBoundingClientRect(),inset,gap,warningSpace,sides);
     }
     face.dataset.hoverReady='';
+    const ping=artwork.querySelector(':scope > .ping-marker');
+    if (ping) face.append(ping);
     if (actions) actions.hidden=false;
   };
   if (motion&&animate) {
@@ -8925,6 +8958,18 @@ root.addEventListener('click',event=>{
   if (backdropPress && outsideDialog(event,backdropPress)) {
     backdropPress = null;
     closePanel();
+  }
+  // Only the exposed row background toggles. Never steal a card or action click.
+  if (desktopCards.matches&&!panel&&event.target.matches('.resource-cards,.combat-resources')) {
+    const tray=event.target.closest('.combat-cards[data-lock-rows]');
+    if (tray?.querySelector('.play-area + .energy-area')) {
+      const row=event.target.closest('.play-area')?'play':'energy';
+      expandedResourceRow=expandedResourceRow===row?'':row;
+      tray.dataset.lockRows=expandedResourceRow;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
   }
   if (canCancelCard() && event.target.closest('.battlefield') &&
       !event.target.closest('button, input, label, .board-piece, .combat-choice, .hover-card-art')) {
