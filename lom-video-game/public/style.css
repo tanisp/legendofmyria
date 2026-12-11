@@ -4373,3 +4373,51 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 }
 #menu-audio .setting { gap:.4rem; }
 .btn.settings-close { width:42px; height:42px; padding:0; font-size:1.8rem; line-height:1; }
+
+.barricade-frame {
+  position:absolute; top:17.254902%; height:auto; overflow:visible; pointer-events:none;
+  z-index:3; filter:drop-shadow(0 0 2px #ffb44499);
+}
+.brace-glint { stroke-dasharray:5 55; opacity:0; }
+@property --myria-glow-angle { syntax:"<angle>"; inherits:false; initial-value:0deg; }
+@property --myria-glow-alpha { syntax:"<number>"; inherits:false; initial-value:0.17; }
+@keyframes brace-glint {
+  0% { stroke-dashoffset:5; opacity:0; }
+  50% { opacity:.85; }
+  100% { stroke-dashoffset:-50; opacity:0; }
+}
+@keyframes card-breathe { 50% { --myria-glow-alpha:.85; } }
+@keyframes card-warning {
+  12%,32% { --myria-glow-alpha:.96; }
+  22% { --myria-glow-alpha:.38; }
+  42%,100% { --myria-glow-alpha:.16; }
+}
+@keyframes card-orbit { to { --myria-glow-angle:360deg; } }
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.no-motion) .brace-glint { animation:brace-glint 2.2s linear infinite; }
+  /* Keep the static outline and animate only the light beyond the card. */
+  html:not(.no-motion) :is(.art-button,.intention-card):has(img:is(.card-glow-playable,.card-glow-warning,.card-glow-ready,.card-glow-discounted)),
+  html:not(.no-motion) img:is(.card-glow-playable,.card-glow-warning,.card-glow-ready,.card-glow-discounted):not(:is(.art-button,.intention-card) img) {
+    --pulse-color:var(--card-glow);
+    --shine:color-mix(in srgb,var(--card-glow) 48%,transparent);
+    --dx:calc(var(--radius,0px)*cos(var(--myria-glow-angle)));
+    --dy:calc(var(--radius,0px)*sin(var(--myria-glow-angle)));
+    box-shadow:0 0 2px var(--rim,var(--card-glow)),
+      0 0 7px color-mix(in srgb,var(--pulse-color) calc(var(--myria-glow-alpha)*100%),transparent),
+      var(--dx) var(--dy) 4px var(--shine),calc(-1 * var(--dx)) calc(-1 * var(--dy)) 4px var(--shine);
+    animation:var(--pulse,card-breathe) var(--period,3.6s) ease-in-out infinite,
+      var(--sweep,none) var(--orbit,5s) linear infinite var(--direction,normal);
+  }
+  :is(.art-button:has(img.card-glow-discounted),img.card-glow-discounted) {
+    --radius:2px; --sweep:card-orbit; --period:3.1s; --orbit:3.1s; --direction:reverse;
+  }
+  :is(.art-button:has(img.card-glow-ready),.intention-card:has(img.card-glow-ready),img.card-glow-ready) {
+    --radius:2px; --sweep:card-orbit; --period:2.3s;
+  }
+  :is(.art-button:has(img.card-glow-warning),.intention-card:has(img.card-glow-warning),img.card-glow-warning) {
+    --pulse:card-warning; --period:2.4s;
+  }
+  html:not(.no-motion) :is(.art-button:has(img.card-glow-warning.card-glow-ready),img.card-glow-warning.card-glow-ready) {
+    --rim:#ff4b55; --pulse-color:#ff4b55; --orbit:4s;
+  }
+}

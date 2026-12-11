@@ -734,7 +734,11 @@ function damage(state,target,amount,fromAttack=false,source,impact,damageStats={
   const previousHP=target.hp;
   const seat=state.party.indexOf(target);
   const enemyDot=target.kind&&Array.isArray(source);
-  if (previousHP===null||!(amount>0)||enemyRules.damageImmune(state,target)||
+  if (previousHP>0&&amount>0&&protectedByBarricade(state,target)) {
+    damageMotion(state,'target:'+target.id,{previous:previousHP,hp:previousHP,amount:0,hit:fromAttack,blocked:true,barricade:true},impact);
+    return 0;
+  }
+  if (previousHP===null||!(amount>0)||
       (seat>=0?target.infiniteHealth:!enemyDot&&previousHP<=0)) return 0;
   const real=seat>=0?amount:Math.min(Math.max(0,previousHP),amount);
   const portions=damagePortions(source,real);
@@ -2127,6 +2131,7 @@ function activateAbility(state,index,key) {
   const spend=type==='Sustain' ? [['spend-sustain']] : [];
   effects.start(state,{hero:index,key,card:entry.id,activated:true},[['stage-choice-card'],...steps,...spend,['finish'],['stack-ability']]);
 }
+export const protectedByBarricade=(state,enemy)=>Boolean(enemyRules.damageImmune(state,enemy));
 const enemyRules=createEnemyRules({active,addToken,take,log:note,shuffle,loseHP:damage,curse,resolveDeaths});
 function previewPush(state,target,count,source) {
   const forecast=forecasts.get(state);

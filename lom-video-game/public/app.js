@@ -1,13 +1,13 @@
 import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound } from './audio.js?v=v626';
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v626';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v627';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v626';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v627';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v626';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v627';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v626';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v627';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -29,7 +29,7 @@ import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, sum
 import { abilitiesOnActivate } from './effects-2027.js?v=v23.45';
 import { nearbyHeroes } from './effect-runtime.js?v=v611';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v618';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, saveVersion } from './engine.js?v=v627';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -3047,6 +3047,28 @@ function refreshTrapMarkers() {
   mat.insertAdjacentHTML('beforeend',trappedRanks(state.combat));
 }
 
+function barricadeFrame(actors) {
+  const guarded=actors.filter(enemy=>protectedByBarricade(state,enemy));
+  if (!guarded.length) return '';
+  const first=guarded[0].slot,last=guarded.at(-1);
+  const bounds=enemySlot(first,last.slot-first+(enemies[last.kind].large?2:1));
+  const w=bounds.width*17+7;
+  const post=`<path fill="#864720" stroke="#331b0c" d="M-3 0H3V87H-3Z"/>
+    <path stroke="#e1aa64" d="M-2 4V84M1 32V59"/>
+    <path stroke="#361c10" stroke-width="7" d="M0 21L21 0"/><path stroke="#bd803c" stroke-width="4" d="M0 21L21 0"/>
+    <path fill="#4e5259" stroke="#f4ce92" d="M-5-5H22L16 4H4V16L-5 22ZM-4 75H4V85L0 90L-4 85Z"/>
+    <path stroke="#ffdfaa" stroke-width="3" stroke-linecap="round" d="M0 81h.1M13 0h.1M0 13h.1"/>
+    <path class="brace-glint" stroke="#ffecaf" stroke-width="3" d="M0 24V74"/>`;
+  return `<svg class="barricade-frame" aria-hidden="true" viewBox="0 0 ${w} 96" style="left:${bounds.left-3.5/17}%;width:${w/17}%">
+    <path fill="#82411e" stroke="#301509" d="M0 -4H${w}V4H0Z"/>
+    <path stroke="#d9984c" d="M0 -3H${w}M6 1L${w*.55} 0L${w-6} 2"/>
+    <g>${post}</g><g transform="translate(${w} 0) scale(-1 1)">${post}</g>
+    <path fill="#202435" stroke="#ffcf76" stroke-width="2" d="M-7 -5L4 -8L15 -5Q15 9 4 15Q-7 9 -7 -5Z"/>
+    <path fill="#ffda88" d="M-3 -2L4 -4L11 -2Q11 6 4 11Q-3 6 -3 -2Z"/>
+    <path fill="#ae7433" d="M4 -4L11 -2Q11 6 4 11Z"/>
+  </svg>`;
+}
+
 function combatBoard(battle,targets,boardOptions,resolvingEffect,hallwaySpend) {
   const actors=battle.enemies.filter(enemy=>enemy.hp===null||enemy.hp>0).sort((a,b)=>a.slot-b.slot);
   prepareEnemyArt(actors);
@@ -3078,7 +3100,7 @@ function combatBoard(battle,targets,boardOptions,resolvingEffect,hallwaySpend) {
   }).join('');
   const region=encounters[state.node.encounter].region;
   return tabletop('Battlefield with Back, Middle, and Front hero ranks and six enemy slots','battle',`./art/boards/battlefield-${region}.webp`,
-    heroPieces(battle,boardOptions,resolvingEffect)+foes+sceneLocation+pile+trappedRanks(battle)+trapTargets);
+    heroPieces(battle,boardOptions,resolvingEffect)+foes+barricadeFrame(actors)+sceneLocation+pile+trappedRanks(battle)+trapTargets);
 }
 
 const visiblePileCards=entries=>heldCurseCards.size?entries.filter(entry=>entry.id!=='curse'||!heldCurseCards.has(entry.key)):entries;

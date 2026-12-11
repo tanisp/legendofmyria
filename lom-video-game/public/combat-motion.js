@@ -154,6 +154,8 @@ export function captureCombatAnchors(events) {
       }
     }
   }
+  const location=positions.get('target:location');
+  if (location) location.brace=location.anchor.closest('.tabletop-mat')?.querySelector('.barricade-frame');
   return positions;
 }
 
@@ -739,6 +741,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   ensureCombatLayer();
   const enhanced=intensity>1;
   const screen=board?.closest('.combat-viewport');
+  let brace=board?.querySelector('.barricade-frame');
+  if (!brace&&board&&events.some(e=>e.mode==='death'&&e.from==='target:location')) {
+    brace=before.get('target:location')?.brace?.cloneNode(true);
+    if (brace) board.append(brace);
+  }
   const screenThreshold=enhanced?heavyHitThreshold:20;
   const now=performance.now();
   // Use the same clock and cancellation path as the visual beats.
@@ -2176,6 +2183,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const impacts=defeatedImpacts.get(from)??[];
       const appearsAt=Math.max(flipEnds.get(from)??0,summonEnds.get(from)??0);
       const fadeAt=Math.max(delay,appearsAt,...impacts.map(impact=>impact.endAt));
+      if (brace&&from==='target:location') {
+        const breaking=brace;
+        for (const [i,post] of breaking.querySelectorAll('g').entries()) {
+          animateBoard(post,[{translate:'0 0'},{translate:(i?18:-18)+'px 28px'}],{delay:fadeAt,duration:320,fill:'forwards'});
+        }
+        animateBoard(breaking,[{opacity:1,filter:'brightness(2)'},{opacity:0,translate:'0 16px'}],
+          {delay:fadeAt,duration:330},()=>breaking.remove());
+      }
       const cinematic=finisherScene&&finishingTargets.has(from);
       const duration=fadeAt+(cinematic?920:460);
       const {left,top,width,height}=(boardPosition(from)??start).box;
@@ -2239,6 +2254,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         nextHitAt.set(from,hitDelay+duration);
       }
       cueSound(event,hitDelay);
+      if (change.barricade&&brace) animateBoard(brace,[
+        {filter:'brightness(1)'},{filter:'brightness(2.6) drop-shadow(0 0 5px #ffbe46)',offset:.2},
+        {filter:'brightness(1)'}],{delay:hitDelay,duration:420});
       const exhausts=isHeroExhaustion(event);
       const exhaustionActor=pace&&exhaustionScene?.actors.get(from);
       const hp=change.displayHP??change.hp;

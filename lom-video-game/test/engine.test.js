@@ -4281,3 +4281,15 @@ test('The Chapel starts at 9 HP and only grants Ward to enemies at 9 HP or less'
   assert.equal(state.combat.enemies[0].tokens.ward,1);
   assert.equal(state.combat.enemies[1].tokens.ward,undefined);
 });
+
+test('Makeshift Barricade signals blocked hits across ranks only while intact',()=>{
+  const state=encounterFixture('hobgoblin','BGL1');
+  const large=state.combat.enemies.find(foe=>enemies[foe.kind].large);
+  large.slot=1;
+  state.combat.enemies=[large];
+  const result=play(state,'strike',{target:large.id});
+  assert.equal(result.combat.enemies[0].hp,large.hp);
+  assert.ok(result.combat.motionEvents.some(e=>e.mode==='hp'&&e.from==='target:'+large.id&&e.art[0].barricade));
+  state.combat.location.hp=0;
+  assert.ok(play(state,'strike',{target:large.id}).combat.enemies[0].hp<large.hp);
+});
