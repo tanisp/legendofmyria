@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v632',tags:['visual'],notes:[
+    'On desktop, the nearest hand card on each side moves aside by 10% and the next by 5%.'
+  ]},
   {version:'Beta v631',tags:['visual'],notes:[
     'Only the two cards directly beside a hovered hand card move aside, each by 15% of its width.'
   ]},
