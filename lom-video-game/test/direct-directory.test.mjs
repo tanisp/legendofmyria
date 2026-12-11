@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {patchNotes} from '../public/patch-notes.js';
-import {readDirectLobbies,openLobbiesMarkup,websiteHosting} from '../public/online-lobby.js';
+import {readDirectLobbies,openLobbiesMarkup,websiteHosting,roomInviteURL} from '../public/online-lobby.js';
 
 test('Direct joins stay usable while the cloud loads and omit account credentials',async t=>{
   const table={id:'ab-123456_XY',host:'A&B',players:2};
@@ -41,4 +41,17 @@ test('A temporary directory failure is retried before showing an error',async t=
   t.mock.method(globalThis,'fetch',async()=>++requests===1?new Response(null,{status:503}):Response.json({lobbies:[]}));
   assert.deepEqual(await readDirectLobbies(),[]);
   assert.equal(requests,2);
+});
+
+test('A local host copies the current public invite, and never copies a loopback invite',async()=>{
+  const room='aa-123456_XY';
+  const local='http://127.0.0.1:8791/lom/game/?host=1';
+  const url=await roomInviteURL(room,local,true,async endpoint=>{
+    assert.equal(endpoint.href,'http://127.0.0.1:8791/lom/game/invite-origin');
+    return Response.json({origin:'https://play.example.com'});
+  });
+  assert.equal(url,'https://play.example.com/lom/game/?room=aa-123456_XY');
+  await assert.rejects(roomInviteURL(room,local,true,async()=>Response.json({origin:''})),/still connecting/);
+  await assert.rejects(roomInviteURL(room,local,false),/no public invite/);
+  assert.equal(await roomInviteURL(room,'https://play.example.com/lom/game/?listed=1',false),url);
 });

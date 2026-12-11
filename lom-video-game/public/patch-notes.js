@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v648',tags:['multiplayer','bugfix'],notes:[
+    'Copy Invite Link now uses the public HTTPS address when hosting from the PC.'
+  ]},
   {version:'Beta v647',tags:['multiplayer','ux'],notes:[
     'Join an invite with a name. On the host computer, start a multiplayer adventure with a name and local Creator access.'
   ]},

@@ -1,4 +1,4 @@
-import { patchNotes } from './patch-notes.js?v=v647';
+import { patchNotes } from './patch-notes.js?v=v648';
 import { playerNameLimit } from './player-name.js';
 
 export function onlineActionId() {
@@ -16,6 +16,27 @@ export async function copyOnlineLink(value,label) {
   }
   window.prompt(label,String(value));
   return false;
+}
+
+export async function roomInviteURL(room,locationHref,localDirect,request=fetch) {
+  if (!/^[\w-]{12}$/.test(room)) throw Error('Open a multiplayer lobby first.');
+  let url=new URL(locationHref);
+  if (localDirect) {
+    const response=await request(new URL('/lom/game/invite-origin',url),{cache:'no-store',signal:AbortSignal.timeout(4000)});
+    const {origin}=response.ok?await response.json():{};
+    if (!origin) throw Error('The public invite is still connecting. Check the LOM Server dashboard.');
+    const publicURL=new URL(origin);
+    if (publicURL.protocol!=='https:'||publicURL.origin!==origin) throw Error('The public invite is unavailable.');
+    url=new URL('/lom/game/',publicURL);
+  } else if (['localhost','127.0.0.1','[::1]'].includes(url.hostname)) {
+    throw Error('This server has no public invite. Start LOM Server with direct hosting or a tunnel.');
+  }
+  url.searchParams.delete('host');
+  url.searchParams.delete('listed');
+  url.searchParams.delete('online');
+  url.searchParams.set('room',room);
+  url.hash='';
+  return url.href;
 }
 
 const transport={samples:[],requests:0,failures:0,unchanged:0,retries:0,duplicateAcks:0,lastAck:null,lastResponse:null};
