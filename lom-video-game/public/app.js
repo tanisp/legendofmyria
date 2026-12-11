@@ -7,7 +7,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v621';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v621';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v622';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -44,7 +44,7 @@ cardSpotlight.innerHTML=`<img alt="" draggable="false"><span class="discounted-c
   <button type="button" class="btn spotlight-arrow" data-spotlight-step="1" aria-label="Next card" hidden>›</button>`;
 document.body.append(cardSpotlight);
 const cardSpotlightOpen=()=>cardSpotlight.matches(':popover-open');
-const {developerTools,offlineDownload=false}=access;
+const {offlineDownload=false}=access;
 const playtestHistoryView=document.querySelector('meta[name="myria-playtest-history"]')!==null;
 const gameBase = new URL('.',import.meta.url).pathname.slice(0,-1);
 const gamePath = path => /^\/(assets|art)(\/|$)/.test(path) ? gameBase+path : path;
@@ -280,10 +280,8 @@ async function openModsFolder() {
 
 let onlineSessionRequest;
 const inRoom = () => Boolean(online.room?.run);
-const mayStartSandbox=()=>online.user?.creator===true||online.user?.developer===true;
-const canDevelop=()=>online.user
-  ? online.user.creator===true||online.user.developer===true&&(inRoom()?online.room.run:state)?.sandbox===true
-  : !inRoom()&&developerTools&&!offlineOwner;
+const mayStartSandbox=()=>!inRoom();
+const canDebugRun=()=>!inRoom()&&state?.sandbox===true;
 const canLead = () => !inRoom() || online.room.seat===0;
 let localVotes={ready:[],travel:null};
 let localEndChoice=null;
@@ -329,14 +327,14 @@ const freeKeybind = (slot,used) => [defaultKey(slot),...'BCEGJKNOQRSTUVWY1234567
 const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,
   mobileRewardsZoom,desktopRewardsZoom,mobileBattlefieldZoom:oldBattlefieldZoom,
-  slowMode,motion,inPlayBeforeEnergy,slowPreviewSpent,playCardKey,playCardKeyAlt,...preferences} = savedSettings;
+  slowMode,motion,inPlayBeforeEnergy,slowPreviewSpent,instantHoverSpent,playCardKey,playCardKeyAlt,...preferences} = savedSettings;
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const spentHoverDelay=300;
 const boardZoomScales = [1,1.5,2];
 const desktopMapZoomScales = [1,1.25,1.5];
 const desktopRewardsScales = [1,1.25,1.5];
 let settings = { ...audioDefaults, scale:100, previewHelp:false, heroStats:false, hoverPiles:false, cardEffectPreviews:false, disableBattlefieldHover:false,
-  instantHoverSpent:slowPreviewSpent===false, fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
+  delayHoverSpent:false, fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
   energyBeforeInPlay:inPlayBeforeEnergy===false, combatPilesRight:false, hideSpent:false, focusPlay:focusHand===true,
   maxHandSize:false, autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), focusPlayKey:focusHandKey, ...preferences };
@@ -1115,6 +1113,29 @@ function runContinuationDetail(phase,encounter) {
   return phase==='combat'?['Combat',encounter].filter(Boolean).join(' · '):screenName(phase)??phase;
 }
 
+function speakerIcon() {
+  return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+              <path class="audio-waves" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>
+              <path class="audio-slash" d="M3 3l18 18"/>
+            </svg>`;
+}
+
+function audioControls(id) {
+  return `<section class="audio-settings" aria-labelledby="${id}-heading">
+        <div><h3 id="${id}-heading">Audio</h3>
+          <button type="button" class="btn audio-mute" data-act="mute-all" aria-label="Mute all sound"
+            aria-pressed="${settings.muteAll}" title="${settings.muteAll?'Unmute all sound':'Mute all sound'}">
+            ${speakerIcon()}
+          </button>
+        </div>
+        ${[['masterVolume','Master Volume'],['sfxVolume','SFX'],['musicVolume','Music']].map(([key,label])=>
+          `<label class="setting">${label}<span class="setting-range">
+            <input type="range" aria-label="${label}" data-volume data-setting="${key}" min="0" max="100" value="${settings[key]}">
+            <output>${settings[key]}%</output></span></label>`).join('')}
+      </section>`;
+}
+
 function menu() {
   const resume = state && !terminalRun(state);
   const place = encounterName(state?.node)??'';
@@ -1127,11 +1148,15 @@ function menu() {
   return `<main class="title-screen main-menu${menuSection?' menu-open':''}">
     <div class="title-toolbar" ${menuSection?'inert aria-hidden="true"':''}>
       ${versionButton(true)}
-      ${offlineDownload?'':`<div class="title-account-tools">${online.user?button(escape(online.user.displayName||online.user.name),'online-settings',
+      <div class="title-account-tools">${offlineDownload?'':`${online.user?button(escape(online.user.displayName||online.user.name),'online-settings',
         {css:'title-account',nativeTitle:'Account Settings'}):
         button('Sign In','online-account',{css:'title-account'})}
         ${canUseMods()?button(toolbarIcon('mods'),'mods',{css:'menu-icon title-mods',label:'Mods',nativeTitle:'Mods',expanded:panel==='mods'}):''}
-      </div>`}
+      `}
+        <button type="button" class="btn menu-icon title-sound" popovertarget="menu-audio"
+          aria-label="Sound options" title="Sound options" data-muted="${settings.muteAll}">${speakerIcon()}</button>
+        <div id="menu-audio" popover>${audioControls('menu-audio')}</div>
+      </div>
     </div>
     <div class="title-inner">
       <div class="title-copy">
@@ -1680,11 +1705,11 @@ function top() {
         ${screen==='run'?toolbarButton('decks','deck','Decks',{pressed:panel==='deck'}):''}
         ${screen==='run'?toolbarButton('log','log','Adventure Log',{pressed:panel==='log'||showingLogDock()}):''}
         ${toolbarButton('settings','settings','Settings')}
-        ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('undo','undo','Undo',{
+        ${screen==='run'&&!readOnly&&!inRoom()?toolbarButton('undo','undo','Undo',{
           keyshortcuts:keyShortcut('undoKey'),
-          disabled:inRoom()?!online.room.undoAvailable:!undoHistory.length
+          disabled:!undoHistory.length
         }):''}
-        ${screen==='run'&&!readOnly&&canDevelop()?toolbarButton('debug','debug','Debug'):''}
+        ${screen==='run'&&!readOnly&&canDebugRun()?toolbarButton('debug','debug','Debug'):''}
         ${toolbarButton('reference','reference','Player Reference')}
       </div>
     </div>
@@ -4530,7 +4555,7 @@ function dialog(openPatchUpdates) {
     const keybinds=[
       ['proceedKey','Proceed'],
       ['pingKey','Ping'],
-      ...(canDevelop()?[['undoKey','Undo']]:[]),
+      ['undoKey','Undo'],
       ...(online.user?.creator?[['heroStatsKey','Hero Aspects']]:[]),
       ...(canUseMods()?[['toggleModsKey','Toggle All Mods']]:[]),
       ['zoomKey','Zoom'],
@@ -4546,22 +4571,7 @@ function dialog(openPatchUpdates) {
       ['focusPlayKey','Focus Play'],
       ['maxHandKey','Max Card View']
     ];
-    body = `<section class="audio-settings" aria-labelledby="audio-heading">
-        <div><h3 id="audio-heading">Audio</h3>
-          <button type="button" class="btn audio-mute" data-act="mute-all" aria-label="Mute all sound"
-            aria-pressed="${settings.muteAll}" title="${settings.muteAll?'Unmute all sound':'Mute all sound'}">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
-              <path class="audio-waves" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>
-              <path class="audio-slash" d="M3 3l18 18"/>
-            </svg>
-          </button>
-        </div>
-        ${[['masterVolume','Master Volume'],['sfxVolume','SFX'],['musicVolume','Music']].map(([key,label])=>
-          `<label class="setting">${label}<span class="setting-range">
-            <input type="range" aria-label="${label}" data-volume data-setting="${key}" min="0" max="100" value="${settings[key]}">
-            <output>${settings[key]}%</output></span></label>`).join('')}
-      </section>
+    body = `${audioControls('settings-audio')}
       <label class="setting">${settingCopy('scale','Text size','Scales the game’s interface text.')}
         <select ${settingAttributes('scale')}><option value="100" ${settings.scale === 100 ? 'selected' : ''}>100%</option><option value="115" ${settings.scale === 115 ? 'selected' : ''}>115%</option><option value="130" ${settings.scale === 130 ? 'selected' : ''}>130%</option></select></label>
       ${checkbox('fastMode','Fast Mode','Faster animations and transitions.')}
@@ -4583,7 +4593,7 @@ function dialog(openPatchUpdates) {
         ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons.',true)}
         ${checkbox('cardEffectPreviews','Hover Card Effect Previews','Previews card effects on hover.',true)}
         ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces full size on hover.',true)}
-        ${checkbox('instantHoverSpent','Instant Hover Growth for Spent Cards','Enlarges spent cards immediately on hover.',true)}
+        ${checkbox('delayHoverSpent','Delay Spent Card Hover','Waits 0.3 seconds before enlarging spent cards.',true)}
       </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
@@ -4637,7 +4647,7 @@ function dialog(openPatchUpdates) {
   } else return '';
   const useSubmenuSurface=['patch-notes','settings','reference','deck','upgrades','shared-deck','map-view','log','debug','mods'].includes(panel);
   return `<dialog id="panel" class="${panelClass}${useSubmenuSurface?' submenu-surface':''}"${panelStyle} aria-labelledby="panel-title"><div class="dialog-head"><h2 id="panel-title">${title}</h2><div class="dialog-actions">
-    ${panelActions}${button('Close','close',{css:'quiet'})}</div></div>
+    ${panelActions}${panel==='settings'?button('×','close',{css:'quiet settings-close',label:'Close settings',nativeTitle:'Close settings'}):button('Close','close',{css:'quiet'})}</div></div>
     ${panelClass?`<div class="large-dialog-body">${body}</div>`:body}</dialog>`;
 }
 
@@ -4902,7 +4912,7 @@ function startCampfireUse(healing,options) {
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
   syncModsAccount();
-  if (panel==='debug'&&!canDevelop()) panel=null;
+  if (panel==='debug'&&!canDebugRun()) panel=null;
   if (activeCampfireUse&&(screen!=='run'||state.phase!==activeCampfireUse.phase)) {
     if (cardSpotlight.closest('.motion-campfire-rest')) dismissCardPreview({immediate:true});
     activeCampfireUse.cancel();
@@ -5640,7 +5650,7 @@ function restoreView() {
     sharedDeckZone = view.sharedDeckZone==='discard'?'discard':'draw';
     sharedDeckOpener = [`${sharedDeck}:draw`,`${sharedDeck}:discard`].includes(view.sharedDeckOpener)?view.sharedDeckOpener:`${sharedDeck}:draw`;
     panel = view.panel;
-  } else if (['map-view','log'].includes(view.panel) || developerTools&&view.panel==='debug') {
+  } else if (['map-view','log'].includes(view.panel) || canDebugRun()&&view.panel==='debug') {
     panel = view.panel;
   }
 }
@@ -7072,7 +7082,7 @@ function hoverCardAt(target) {
   const board=Boolean(control?.closest('[data-tabletop="battle"], [data-tabletop="formation"]'));
   if (board&&(settings.disableBattlefieldHover||control.matches('[data-card-target] :is([data-act="target"],[data-act="effect"])'))) return;
   if (control?.classList.contains('resource-flipping')) return;
-  const delay=!settings.instantHoverSpent&&control?.matches('.resource-card.spent:not(:has(.resource-choice))')?spentHoverDelay:0;
+  const delay=settings.delayHoverSpent&&control?.matches('.resource-card.spent:not(:has(.resource-choice))')?spentHoverDelay:0;
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
   if (!card||desktop&&!board&&!card.matches(cardImages)) return;
@@ -8071,7 +8081,7 @@ function apply(command) {
   const rewinding=command.type==='debug'&&command.action==='previous-phase';
   const phaseCheckpoint=rewinding?phaseHistory.at(-1):undefined;
   const autoActivateEnergy=previous.party.map(()=>settings.autoActivateEnergy===true);
-  state = dispatch(previous,command,{allowDebug:canDevelop(),phaseCheckpoint,autoActivateEnergy});
+  state = dispatch(previous,command,{allowDebug:canDebugRun(),phaseCheckpoint,autoActivateEnergy});
   if (voting||before!==state.phase||state.combat?.prompt||previous.combat?.round!==state.combat?.round||
       ['formation-move','campfire','debug'].includes(command.type)) localVotes={ready:[],travel:null};
   else if (command.type==='pick') localVotes.ready=unchangedRewardVotes(localVotes.ready,previous,state);
@@ -8090,7 +8100,7 @@ function apply(command) {
     removeUndoneRecap(previous);
   } else if (command.type==='cancel-card') {
     while (undoHistory.at(-1)?.revision>=previous.cardCheckpoint.revision) undoHistory.pop();
-  } else if (canDevelop()) {
+  } else {
     const {replay,...snapshot}=previous;
     undoHistory.push(snapshot);
     if (undoHistory.length>undoLimit) undoHistory.shift();
@@ -8184,8 +8194,7 @@ function removeUndoneRecap(run) {
 
 function undo() {
   if (spectating()) return;
-  if (inRoom()) return canDevelop()&&online.room.undoAvailable?apply({type:'undo'}):undefined;
-  if (!canDevelop() || !undoHistory.length) return;
+  if (inRoom() || !undoHistory.length) return;
   localQueuedPlays=[];
   pauseRunClock();
   const elapsedMs = state.elapsedMs;
@@ -8223,6 +8232,8 @@ root.addEventListener('click', event => {
   const { act, val } = control.dataset;
   if (act==='mute-all') {
     settings.muteAll=!settings.muteAll;
+    const speaker=root.querySelector('.title-sound');
+    if (speaker) speaker.dataset.muted=String(settings.muteAll);
     control.setAttribute('aria-pressed',String(settings.muteAll));
     control.title=settings.muteAll?'Unmute all sound':'Mute all sound';
     setAudioSettings(settings);
@@ -8596,7 +8607,7 @@ root.addEventListener('click', event => {
       });
     }
     if (act==='debug') {
-      if (!canDevelop()) return;
+      if (!canDebugRun()) return;
       debugView.hero = activeHero;
       if (!debugPile(state,debugView.hero,debugView.zone)) debugView.zone = 'deck';
       debugView.filter = '';
@@ -9067,6 +9078,7 @@ root.addEventListener('click',event=>{
 document.addEventListener('keydown',event=>{
   if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || phaseBlackout || activeRewardMotion ||
       activeCampfireUse&&!cardSpotlightOpen() || menuNavigation || openingMenu) return;
+  if (document.querySelector('#menu-audio:popover-open')) return;
   if (event.key==='Escape'&&mobileRewards.matches&&mapPreview) {
     closeMapPreview();
     event.preventDefault();
@@ -9338,7 +9350,7 @@ document.addEventListener('keydown',event=>{
     if (!event.repeat) showCardPreview(pair,pair.querySelector('.pair-ability').getAttribute('src'));
     return;
   }
-  if (canDevelop() && matchesKey('undoKey',key) && (inRoom()?online.room.undoAvailable:undoHistory.length)) {
+  if (!inRoom() && matchesKey('undoKey',key) && undoHistory.length) {
     event.preventDefault();
     if (!event.repeat) undo();
     return;
@@ -9383,7 +9395,7 @@ root.addEventListener('submit', event => {
   const form = event.target.closest('[data-debug-command]');
   if (!form) return;
   event.preventDefault();
-  if (panel!=='debug'||!canDevelop()) return;
+  if (panel!=='debug'||!canDebugRun()) return;
   const command = Object.fromEntries(new FormData(form,event.submitter));
   debugError = '';
   try {
@@ -9474,7 +9486,7 @@ root.addEventListener('change', event => {
     if (field==='modifier') root.querySelector(`[data-field="modifier"][value="${control.value}"]`)?.focus({preventScroll:true});
   } else if (control.dataset.setting) {
     const key = control.dataset.setting;
-    const scroll=control.closest('dialog').scrollTop;
+    const scroll=control.closest('dialog')?.scrollTop??0;
     settings[key] = control.type==='checkbox' ? control.checked : Number(control.value);
     persistSettings();
     if (Object.hasOwn(audioDefaults,key)) {

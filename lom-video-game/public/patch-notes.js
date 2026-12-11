@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v622', tags:['ux','tools'], notes:[
+    'Open sound options from the speaker in the top right of the main menu. Volume and mute are shared with Settings.',
+    'All players can undo actions offline. Debug tools are available only in offline Sandbox runs.',
+    'Spent cards enlarge immediately by default. Enable Delay Spent Card Hover for a short pause. Close Settings with the × button.'
+  ]},
   {version:'Beta v621', tags:['feature','accessibility'], notes:[
     'The website now plays looping music for the menu, map and rewards, combat, and the Zenith. Music fades when the track changes.',
     'Cards, Energy, movement, status effects and attacks now have sound effects. Hits grow deeper at 10 and 30 damage.',
