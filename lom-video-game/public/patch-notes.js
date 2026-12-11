@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v628', tags:['visual'], notes:[
+    'Desktop hands fan out in a gentle curve. Hover a card to lift it upright as its neighbors ease aside.'
+  ]},
   {version:'Beta v627', tags:['visual'], notes:[
     'Makeshift Barricade braces the top corners of protected enemies, even when a large enemy spans two ranks. The timber flashes on a blocked hit and breaks away with the location.',
     'Playable, discounted, warning and ready cards have subtle animated glows. Reduce Animations keeps the glows still.'

@@ -4421,3 +4421,27 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
     --rim:#ff4b55; --pulse-color:#ff4b55; --orbit:4s;
   }
 }
+
+/* Keep the slots stationary for layout, targeting and card-flight anchors. */
+@media (min-width:900px) and (pointer:fine) {
+  .battlefield .hand-scroll { justify-content:safe center; overflow-y:hidden; }
+  .battlefield .combat-cards .hand-scroll > .card-stack:not(:only-child) {
+    width:min(var(--combat-face-width),calc((100cqh - 10px) / 1.69));
+    height:auto; aspect-ratio:5/7;
+  }
+  .battlefield .combat-cards[data-max-hand] .hand-scroll > .card-stack:not(:only-child) {
+    width:min(var(--max-hand-width),calc((100cqh - 14px) / 1.69));
+  }
+  .battlefield .hand-scroll > .card-stack:not(:only-child) > .art-button {
+    rotate:var(--fan-angle);
+    translate:calc(var(--fan-x) + var(--fan-room,0%)) var(--fan-y);
+    transition:translate 210ms cubic-bezier(.19,.82,.22,1);
+  }
+  .hand-scroll > .card-stack:has(+ .card-stack + .card-stack + [data-fan-focus]) { --fan-room:-3%; }
+  .hand-scroll > [data-fan-focus] + .card-stack + .card-stack + .card-stack { --fan-room:3%; }
+  .hand-scroll > .card-stack:has(+ .card-stack + [data-fan-focus]) { --fan-room:-5.5%; }
+  .hand-scroll > [data-fan-focus] + .card-stack + .card-stack { --fan-room:5.5%; }
+  .hand-scroll > .card-stack:has(+ [data-fan-focus]) { --fan-room:-10%; }
+  .hand-scroll > [data-fan-focus] + .card-stack { --fan-room:10%; }
+  .battlefield .hand-scroll > [data-fan-focus] > .art-button:has(.hover-card-slot) { box-shadow:none; }
+}

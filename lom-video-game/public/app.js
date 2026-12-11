@@ -5,9 +5,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v627';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v628';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v627';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v628';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -3752,9 +3752,14 @@ function battlefield() {
         </div>
       </div>
       <div class="combat-cards-frame"><div class="combat-cards ${handCards.length<=2?'small-hand':''}" ${resourceBalance} ${focusPlay?'data-focus-play':''} ${hideSpent&&!focusPlay?'data-pack-spent':''} ${!settings.energyBeforeInPlay?'data-in-play-first':''} ${maxHand?'data-max-hand data-combat-scroll="max-hand" tabindex="0" role="region" aria-label="Max Card View · Hand, Energy, and In-Play cards"':''}>
-        <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${handCards.map(entry => {
+        <div class="hand" style="${combatStripStyle(handSize)}"><div class="hand-scroll" ${scroll('hand')} aria-label="Ability cards">${handCards.map((entry,index) => {
+          const offset=2*index-handCards.length+1;
+          const arc=offset/Math.max(6,handCards.length-1);
+          // Reserve the 10% hover shift at either edge, plus clearance for the tilt.
+          const inset=offset/Math.max(1,handCards.length-1)*10+arc*9;
+          const fanStyle=`style="--fan-angle:${arc*7}deg;--fan-x:${-inset}%;--fan-y:${(arc*arc-.5)*11}%"`;
           const item = entryArt(entry);
-          const motionSlot=`data-motion-slot="hand:${handIndex}:${entry.key}"`;
+          const motionSlot=`data-motion-slot="hand:${handIndex}:${entry.key}" ${fanStyle}`;
           if (transientDraws.has(entry.key)) return `<div class="card-stack motion-arriving" ${motionSlot} data-transient-hand inert>${artButton(item,'card-face')}</div>`;
           const handSlot=motionSlot+' '+cardPingAttributes('hand',handIndex,entry,item.name);
           const definition = describeCard(entry);
@@ -6640,7 +6645,16 @@ function holdActivationHover(key) {
   }
 }
 
+function setHandFocus(control) {
+  const focused=control?.closest('.hand-scroll > .card-stack');
+  if (!focused&&!activeFanSlot) return;
+  activeFanSlot?.removeAttribute('data-fan-focus');
+  activeFanSlot=desktopCards.matches?focused:null;
+  activeFanSlot?.setAttribute('data-fan-focus','');
+}
+let activeFanSlot;
 function clearCardHover() {
+  setHandFocus(null);
   clearCardForecast(cardHoverForecast);
   clearTimeout(cardHoverTimer);
   releaseHoverCard(cardHoverPreview);
@@ -6649,6 +6663,7 @@ function clearCardHover() {
   hoverCard=cardHoverPreview=null;
 }
 function shrinkCardHover() {
+  setHandFocus(null);
   clearCardForecast(cardHoverForecast);
   clearTimeout(cardHoverTimer);
   const face=cardHoverPreview;
@@ -6669,10 +6684,11 @@ function shrinkCardHover() {
   const resting=face.getBoundingClientRect();
   let offscreen=false;
   if (home?.width&&home.height&&resting.width&&resting.height) {
-    const angle=parseFloat(getComputedStyle(source).rotate)||0;
+    const fan=handPose(source);
+    const angle=fan?.angle??(parseFloat(getComputedStyle(source).rotate)||0);
     const sideways=Math.abs(angle)%180===90;
     const ratio=resting.width/resting.height;
-    const width=lifted.enemy?home.width:Math.min(sideways?home.height:home.width,(sideways?home.width:home.height)*ratio);
+    const width=fan?.width??(lifted.enemy?home.width:Math.min(sideways?home.height:home.width,(sideways?home.width:home.height)*ratio));
     const x=home.left+home.width/2-resting.left-resting.width/2;
     const y=home.top+home.height/2-resting.top-resting.height/2;
     sourcePose=`translate(${x}px,${y}px) rotate(${angle}deg) scale(${width/resting.width})`;
@@ -6918,6 +6934,12 @@ function helpForCard(control,path,enemy) {
   return below.length?{...printed,below:[...(printed?.below??[]),...below]}:printed;
 }
 
+// The hand button carries the tilt, so the detached preview needs its unrotated width.
+function handPose(image) {
+  const button=desktopCards.matches&&image.closest('.hand-scroll .card-stack > .art-button');
+  if (!button) return null;
+  return {angle:parseFloat(getComputedStyle(button).rotate)||0,width:image.offsetWidth};
+}
 function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedBox) {
   const enemy=board&&control?.matches('.enemy-face')?control.closest('.enemy-uses-tray'):null;
   let restartingBox;
@@ -6936,9 +6958,10 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const {left,top,width,height}=source.getBoundingClientRect();
   if (!width||!height||!source.naturalWidth) return;
   const ratio=enemy?width/height:card.naturalWidth/card.naturalHeight;
-  const angle=parseFloat(getComputedStyle(source).rotate)||0;
+  const fan=handPose(source);
+  const angle=fan?.angle??(parseFloat(getComputedStyle(source).rotate)||0);
   const sideways=Math.abs(angle)%180===90;
-  const baseWidth=enemy?width:Math.min(sideways?height:width,(sideways?width:height)*ratio);
+  const baseWidth=fan?.width??(enemy?width:Math.min(sideways?height:width,(sideways?width:height)*ratio));
   const heroTray=board&&control?.matches('.hero-mat');
   const help=showHelp?helpForCard(control,card.getAttribute('src'),enemy):null;
   const inset=8,gap=10;
@@ -7038,6 +7061,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   if (actions) face.append(actions);
   face.dataset.hoverIdentity=identity??'';
   cardHoverPreview=face;
+  setHandFocus(control);
   const widthLimit=Math.min(innerWidth-2*inset,(innerHeight-2*inset)*ratio);
   const smallerPreview=enemy||card.matches('img[src*="/assets/virtue/"]');
   const performingVirtues=screen==='run'&&state.phase==='rewards'&&state.reward.locked;
@@ -7055,7 +7079,7 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   const sizeY=retainedBox?.height??sizeX/ratio;
   const sides={left:upgrade?sizeX*.8+gap:0,right:following?sizeX*.8+gap:0};
   const x=retainedBox?.left??Math.max(inset+sides.left,Math.min(left+(width-sizeX)/2,innerWidth-inset-sizeX-sides.right));
-  const y=retainedBox?.top??Math.max(inset+warningSpace,Math.min(top+(height-sizeY)/2,innerHeight-inset-sizeY));
+  const y=retainedBox?.top??Math.max(inset+warningSpace,Math.min(top+(height-sizeY)/2-(fan?baseWidth*.22:0),innerHeight-inset-sizeY));
   Object.assign(face.style,{left:x+'px',top:y+'px',width:sizeX+'px',height:sizeY+'px'});
   const push=enemy?.querySelector(':scope > .push-controls');
   if (push) {
