@@ -1,7 +1,7 @@
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
-import { animateEnemyDeath, enemyDeathStyle } from './enemy-death.js?v=v613';
+import { animateEnemyDeath, enemyDeathStyle } from './enemy-death.js?v=v614';
 
 let motionScale=1;
 export function setSlowMotion(enabled) { motionScale=enabled?1.5:1; }
@@ -2178,15 +2178,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       scene.append(sprite);
       const removeScene=attachToBoard(scene,null,null,{clipped:!cinematic});
       followBoardMoves(sprite,from,fadeAt);
-      const isEnemy=from.startsWith('target:enemy-');
       // Use a linear clock for the canvas. Easing the whole timeline starts the old fade before impact ends.
       const death=animateBoard(sprite,[
         {scale:1,opacity:appearsAt?0:1,offset:0},
         ...(appearsAt?[{scale:1,opacity:0,offset:appearsAt/duration},{scale:1,opacity:1,offset:appearsAt/duration}]:[]),
-        ...(isEnemy?[{scale:1,opacity:1}]:[{scale:1,opacity:1,offset:fadeAt/duration},{scale:.96,opacity:0}])
-      ],{duration,fill:'both',easing:isEnemy?'linear':'ease-in-out'},removeScene);
-      if (isEnemy) {
-        animateEnemyDeath(sprite,death,motionTime(fadeAt),motionTime(duration-fadeAt),enemyDeathStyle(batch,from));
+        {scale:1,opacity:1}
+      ],{duration,fill:'both'},removeScene);
+      animateEnemyDeath(sprite,death,motionTime(fadeAt),motionTime(duration-fadeAt),enemyDeathStyle(batch,from));
+      if (from.startsWith('target:enemy-')) {
         enemyDeathAnimations.add(death);
         const remove=()=>enemyDeathAnimations.delete(death);
         death.finished.then(remove,remove);

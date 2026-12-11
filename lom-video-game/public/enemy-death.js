@@ -18,7 +18,8 @@ function create(width, height) {
 // Capture the active art (including mod variants) without reading pixel data.
 function capture(sprite) {
   const tray = sprite.classList.contains('enemy-uses-tray');
-  const face = sprite.querySelector(tray ? '.enemy-tray-art' : '.enemy-card-art');
+  const face = sprite.querySelector(sprite.classList.contains('board-location')
+    ? ':scope > button:first-child > img' : tray ? '.enemy-tray-art' : '.enemy-card-art');
   if (!face?.naturalWidth) return;
   const box = sprite.getBoundingClientRect();
   if (!box.width || !box.height) return;
@@ -101,7 +102,8 @@ export function animateEnemyDeath(sprite, animation, delay, duration, style) {
           maxHeight: 'none',
           pointerEvents: 'none',
         });
-        draw = renderer(canvas, sheet, style, sprite.offsetWidth / sprite.offsetHeight);
+        draw = renderer(canvas, sheet, style, sprite.offsetWidth / sprite.offsetHeight,
+          sprite.classList.contains('board-location'));
         for (const child of sprite.children) child.style.visibility = 'hidden';
         sprite.style.overflow = 'visible';
         sprite.append(canvas);
@@ -118,7 +120,11 @@ export function animateEnemyDeath(sprite, animation, delay, duration, style) {
   );
 }
 
-function renderer(c, sheet, { cause, tier }, aspect) {
+function renderer(c, sheet, { cause, tier }, aspect, location) {
+  // Cut fragments from the occupied half-hex so the glowing edges never outline empty corners.
+  const outline = location
+    ? [[-120,-168],[120,-168],[120,0],[0,168],[-120,0]]
+    : [[-120,-168],[120,-168],[120,168],[-120,168]];
   // Keep the shockwave and sigil round on both single and double trays.
   const circleScale = Math.sqrt(aspect * 336 / 240);
   const roundEffect = () => x.scale(1 / circleScale, circleScale);
@@ -176,12 +182,7 @@ function renderer(c, sheet, { cause, tier }, aspect) {
       const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
       const pts = Array.from({ length: 62 }, () => [rnd() * 240 - 120, rnd() * 336 - 168]);
       shards = pts.map(([a, b], i) => {
-        let p = [
-          [-120, -168],
-          [120, -168],
-          [120, 168],
-          [-120, 168],
-        ];
+        let p = outline;
         pts.forEach(([u, v], j) => {
           if (i !== j) {
             let angle = Math.atan2(v - b, u - a);
@@ -280,14 +281,7 @@ function renderer(c, sheet, { cause, tier }, aspect) {
         [1.1, 90],
         [-1.2, 93],
       ].slice(0, 1 + Math.round(k * 6)),
-      pieces = [
-        [
-          [-121, -169],
-          [121, -169],
-          [121, 169],
-          [-121, 169],
-        ],
-      ];
+      pieces = [outline];
     for (let [a, b] of cuts)
       pieces = pieces.flatMap((p) => [split(p, a, b, 1), split(p, a, b, -1)]).filter((p) => p.length >= 3);
     let u = clamp((t - 0.13) / 0.74);

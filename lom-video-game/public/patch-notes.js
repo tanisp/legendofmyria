@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v614', tags:['visual'], notes:[
+    'Destroyed locations use the same damage-based effects as enemies, including the red explosion on attacks dealing 50 or more.'
+  ]},
   {version:'Beta v613', tags:['visual','bugfix'], notes:[
     'Enemies now stay fully visible until their death effect begins. Removed the old fade and shrink before the effect.'
   ]},
