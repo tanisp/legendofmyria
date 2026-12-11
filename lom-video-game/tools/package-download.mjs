@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { copyFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, extname, isAbsolute, resolve } from 'node:path';
+import { dirname, extname, isAbsolute, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assetURLs, lomRoot } from '../assets.mjs';
 import { nextGameVersion, patchNotes, patchTags } from '../public/patch-notes.js';
@@ -141,9 +141,9 @@ try {
     }
     // Overlay only the direct host implementation. The website keeps its PostgreSQL backend.
     const overlay=new URL('../direct-server/',import.meta.url);
-    const staleClient=fileURLToPath(new URL('public/',overlay));
+    const staleClient=resolve(fileURLToPath(new URL('public/',overlay)));
     await cp(overlay,folder,{recursive:true,force:true,
-      filter:source=>source!==staleClient&&!source.startsWith(staleClient+'/')});
+      filter:source=>source!==staleClient&&!source.startsWith(staleClient+sep)});
     await writeFile(resolve(folder,'client.json'),JSON.stringify({bundled:true})+'\n');
     await writeFile(resolve(folder,'public/access.js'),'export const developerTools = false;\n');
   } else {
