@@ -1,13 +1,13 @@
-import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v633';
+import { audioDefaults, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v636';
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v633';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v556';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v633';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v635';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v636';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v635';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v636';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -338,7 +338,8 @@ let settings = { ...audioDefaults, scale:100, previewHelp:false, heroStats:false
   fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
   autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
-enableAudio(settings);
+const desktopCards=matchMedia('(min-width:900px) and (pointer:fine)');
+enableAudio(settings,desktopCards);
 if (!Number.isInteger(settings.hoverGrowth)||settings.hoverGrowth<hoverGrowthMin||
     settings.hoverGrowth>hoverGrowthMax||settings.hoverGrowth%hoverGrowthStep) settings.hoverGrowth=160;
 if (!Object.hasOwn(savedSettings,'heroStatsKey')) {
@@ -1126,7 +1127,7 @@ function audioControls(id) {
             ${speakerIcon()}
           </button>
         </div>
-        ${[['masterVolume','Master Volume'],['sfxVolume','SFX'],['musicVolume','Music']].map(([key,label])=>
+        ${[['masterVolume','Master Volume'],['sfxVolume','SFX'],['musicVolume','Music']].filter(([key])=>key!=='musicVolume'||desktopCards.matches).map(([key,label])=>
           `<label class="setting">${label}<span class="setting-range">
             <input type="range" aria-label="${label}" data-volume data-setting="${key}" min="0" max="100" value="${settings[key]}">
             <output>${settings[key]}%</output></span></label>`).join('')}
@@ -2007,7 +2008,7 @@ function resourceOrder(items, isSpent, priority=()=>0) {
 function combatStripSize(count,spent=0,resources=false) {
   const width=count-spent+(spent?7/5+(spent-1)*7/15:0);
   return {
-    width, gaps:Math.max(0,count-1-Math.max(0,spent-1)),
+    width, readyGaps:Math.max(0,count-spent-1), gaps:Math.max(0,count-1-Math.max(0,spent-1)),
     pixels:(resources?5:4)+(count?0:96), resources
   };
 }
@@ -2021,7 +2022,7 @@ function resourceStripSize(cards) {
 
 function resourceStrip(zone,label,size,contents) {
   return `<section class="combat-resources ${zone}-area" aria-label="${label}"
-    style="${combatStripStyle(size)}"><span class="combat-strip-separator" data-combat-divider="${zone}" aria-hidden="true"></span>${contents}</section>`;
+    style="${combatStripStyle(size)};--ready-gaps:${size.readyGaps}"><span class="combat-strip-separator" data-combat-divider="${zone}" aria-hidden="true"></span>${contents}</section>`;
 }
 
 
@@ -3596,7 +3597,7 @@ function battlefield() {
   return `<main class="shell battlefield${anchoredEffect?' has-resolving-effect':''}${zoom>1?' battlefield-zoomed':''}" ${presentedCombatTurn(battle).enemyTurn?'data-opponent-turn':''} style="--battlefield-zoom:${zoom};--combat-card-count:${cardCount};--combat-fixed-width:calc(${stripPixels}px + ${stripRems}rem)">
     <div class="combat-board-cell" data-card-play-zone><div class="combat-board-fit">${combatBoard(battle,targets,selectedCard!==null?{heroes:new Map(),enemies:new Map()}:boardOptions,resolvingEffect,hallwaySpend)}</div></div>
     ${resolvingEffect&&!anchoredEffect?`<div class="target-prompt">${sharedEffectPopup(resolvingEffect)}</div>`:''}
-    <section class="hand-area">
+    <section class="hand-area" style="--hand-count:${handCards.length}">
       <div class="hand-head">
         <div class="hand-info">
           <div class="piles" role="group" aria-label="Combat dashboard">
@@ -6342,7 +6343,6 @@ function positionCardPreview() {
   if (preview.hasAttribute('data-inspection-ready')) positionSpotlightHelp();
 }
 
-const desktopCards=matchMedia('(min-width:900px) and (pointer:fine)');
 const desktopResourceActions=matchMedia('(hover:hover) and (pointer:fine)');
 const mobileRewards=matchMedia('(pointer:coarse)');
 mobileRewards.addEventListener('change',()=>{
@@ -6373,6 +6373,7 @@ function releaseHoverCard(face) {
   const lifted=liftedCards.get(face);
   if (lifted) {
     lifted.rowObserver?.disconnect();
+    lifted.rowSlot?.removeAttribute('data-fan-focus');
     const {card,placeholder,style,enemy,rewardPair}=lifted;
     rewardPair?.removeAttribute('data-reward-preview');
     if (enemy) enemy.removeAttribute('data-enemy-preview');
@@ -6416,6 +6417,7 @@ function shrinkCardHover() {
   if (!face) return;
   const lifted=liftedCards.get(face);
   lifted?.rowObserver?.disconnect();
+  lifted?.rowSlot?.removeAttribute('data-fan-focus');
   let sourcePose=lifted?.pose;
   if (!sourcePose||settings.reduceAnimations||matchMedia('(prefers-reduced-motion:reduce)').matches) {
     releaseHoverCard(face);
@@ -6876,8 +6878,15 @@ function showHoverCard(card,control,{showHelp,board,menu},animate=true,retainedB
   if (desktopCards.matches&&placeholder?.closest('.combat-resources')) {
     // The popover leaves the row. Its placeholder still follows the row's transition,
     // and its content width is upright even when a spent card is rotated.
+    const slot=lifted.rowSlot=placeholder.closest('.resource-stack');
     lifted.rowObserver=new ResizeObserver(([entry])=>{
       if (cardHoverPreview!==face||!entry.contentRect.width||activeDrag?.sourceHover===face) return;
+      // Measure stationary slots, never the shifted faces. A row can start
+      // overlapping midway through its expansion.
+      const box=slot.getBoundingClientRect();
+      const overlaps=slot.previousElementSibling?.getBoundingClientRect().right>box.left+.5||
+        slot.nextElementSibling?.getBoundingClientRect().left<box.right-.5;
+      slot.toggleAttribute('data-fan-focus',overlaps);
       const w=Math.min(entry.contentRect.width*growth,widthLimit,comparisonLimit,(innerHeight-2*inset-warningSpace)*ratio);
       const h=w/ratio;
       const left=Math.max(inset,Math.min(center-w/2,innerWidth-inset-w));

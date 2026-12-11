@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v636',tags:['visual'],notes:[
+    'Music plays only on desktop. Mobile keeps sound effects.',
+    'The desktop divider moves left as your hand shrinks, stopping at the pile buttons.',
+    'Crowded Energy and In-Play rows keep overlapping beside spent stacks. Hovering an overlapping card moves its two nearest neighbors aside, including sideways cards.'
+  ]},
   {version:'Beta v635',tags:['visual'],notes:[
     'Hovered Energy and In-Play cards grow with their row, even when you hold the pointer still.'
   ]},

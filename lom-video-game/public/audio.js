@@ -95,7 +95,10 @@ function buffer(name){
     .then(data=>ctx.decodeAudioData(data)).catch(()=>{buffers.delete(name);return null}));
   return buffers.get(name);
 }
-export function enableAudio(settings) {
+let musicLayout;
+export function enableAudio(settings,desktopLayout) {
+  musicLayout=desktopLayout;
+  musicLayout.addEventListener('change',syncTrack);
   prefs=settings;
   window.addEventListener('blur',updateMaster);
   window.addEventListener('focus',updateMaster);
@@ -133,7 +136,17 @@ export function selectMusic(name) {
   wanted=name;
   syncTrack();
 }
+function stopTrack(old){
+  old.element.pause();old.element.removeAttribute('src');old.element.load();
+  old.source.disconnect();old.level.disconnect();
+  track=null;fadeTimer=null;
+}
 function syncTrack(){
+  if (!musicLayout?.matches) {
+    clearTimeout(fadeTimer);
+    if (track) stopTrack(track);
+    return;
+  }
   if (!ctx||!wanted||!document.querySelector('meta[name="myria-music"]')) return;
   if (track?.name===wanted) {
     if (fadeTimer) {
@@ -150,9 +163,8 @@ function syncTrack(){
     old.level.gain.setValueAtTime(old.level.gain.value,ctx.currentTime);
     old.level.gain.linearRampToValueAtTime(0,ctx.currentTime+.8);
     fadeTimer=setTimeout(()=>{
-      old.element.pause();old.element.removeAttribute('src');old.element.load();
-      old.source.disconnect();old.level.disconnect();
-      track=null;fadeTimer=null;syncTrack();
+      stopTrack(old);
+      syncTrack();
     },820);
     return;
   }
