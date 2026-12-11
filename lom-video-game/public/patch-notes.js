@@ -15,6 +15,13 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v660',tags:['ux'],notes:[
+    'Meditate and other card effects that refresh Energy now activate ready Energy without activation effects before the refresh.',
+    'Multiplayer map votes count only revealed, reachable hexes. Clicks follow the shape of each hex.',
+    'The exclamation ping plays at twice the normal ping volume and flashes the battlefield green.',
+    'Death’s Breath previews a damage range when Nerves of Steel can be played instead of lost.',
+    'Battlefield Hover Growth is now off by default. Enable it in Settings under Previews.'
+  ]},
   {version:'Beta v659',tags:['ux'],notes:[
     'Limit Test automatically activates ready Energy with no activation effects before refreshing Energy.'
   ]},

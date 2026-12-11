@@ -1,4 +1,4 @@
-import { partyEnergyLossPrompt } from './effect-runtime.js?v=v659';
+import { partyEnergyLossPrompt } from './effect-runtime.js?v=v660';
 import { takeReplayEvidence, validReplayEvidence } from './replay-evidence.js?v=v556';
 import { availableNodes } from './engine.js?v=v556';
 import { cards, encounters, encounterName, enemies, heroes, heroSlot, locations, relics } from './content.js?v=v449';

@@ -13,7 +13,7 @@ import { castRouteBallot, drawRoute, routeBallots, routeVotePercent } from '../p
 
 test('Independent route votes use one ticket per hero and preserve older unanimous votes',()=>{
   const old={run:{phase:'map',party:[{}, {}, {}]},ready:[0,2],travelProposal:'a'};
-  const before=routeBallots(old);
+  const before=routeBallots(old,()=>true);
   assert.deepEqual(before,['a',null,'a']);
   const ballots=castRouteBallot(before,1,'b',true);
   assert.deepEqual(ballots,['a','b','a']);
@@ -38,7 +38,8 @@ test('Multiplayer resolves simultaneous different picks once and replays the sel
   assert.ok(second);
   startReplay(run);
   const id='fixture-vote';
-  const room={id,revision:0,seats:players,ready:[],capacity:3,run};
+  const unavailable=run.route[1][0].id;
+  const room={id,revision:0,seats:players,ready:[2],travelBallots:[null,null,unavailable],capacity:3,run};
   const tokens=players.map(()=>randomUUID());
   const data={rooms:{[id]:room},users:Object.fromEntries(players.map(({user})=>[user,{}])),
     sessions:Object.fromEntries(tokens.map((token,index)=>[
@@ -54,19 +55,23 @@ test('Multiplayer resolves simultaneous different picks once and replays the sel
   await once(server,'listening');
   origin='http://127.0.0.1:'+server.address().port;
   const route='/rooms/'+id;
-  async function request(seat,body){
+  async function request(seat,body,status=200){
     const res=await fetch(origin+route+(body?'/action':''),{
       method:body?'POST':'GET',headers:{Origin:origin,Cookie:'myria_session='+tokens[seat],'Content-Type':'application/json'},
       body:body&&JSON.stringify(body)
     });
     const json=await res.json();
-    assert.equal(res.status,200,JSON.stringify(json));
+    assert.equal(res.status,status,JSON.stringify(json));
     return json;
   }
   const stage={startedAt:run.startedAt,phase:'map',depth:run.depth,node:run.node?.id??null,round:null,locked:run.reward?.locked??null};
   const ballot=destination=>({protocol:2,runId:run.startedAt,revision:0,actionId:randomUUID(),stage,
     command:{type:'travel',id:destination,ready:true}});
   try {
+    const initial=(await request(0)).room;
+    assert.deepEqual(initial.travelBallots,[null,null,null]);
+    assert.deepEqual(initial.ready,[]);
+    await request(2,ballot(unavailable),409);
     await Promise.all([request(0,ballot(first)),request(1,ballot(second))]);
     const staged=(await request(2)).room;
     assert.equal(staged.run.phase,'map');

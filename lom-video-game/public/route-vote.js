@@ -1,13 +1,15 @@
 const percentFormat=new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:1});
 export const routeVotePercent=(count,total)=>percentFormat.format(total?count/total:0);
 
-export function routeBallots(room) {
-  const count=room.run?.party.length??0;
+export function routeBallots(room,canReady) {
   if (room.run?.phase!=='map') return [];
-  return Array.from({length:count},(_,seat)=>room.travelBallots
-    ?room.travelBallots[seat]??null
-    :room.ready.includes(seat)?room.travelProposal??null:null);
+  return room.run.party.map((_,seat)=>{
+    const id=room.travelBallots?room.travelBallots[seat]:room.ready.includes(seat)?room.travelProposal:null;
+    return id!=null&&canReady(room.run,seat,{type:'travel',id})?id:null;
+  });
 }
+
+export const routeVoters=ballots=>ballots.flatMap((id,seat)=>id===null?[]:[seat]);
 
 export function castRouteBallot(ballots,seat,id,ready) {
   const next=[...ballots];

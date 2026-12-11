@@ -2,9 +2,9 @@ import { beginReplayEvidence } from './replay-evidence.js?v=v556';
 import { dispatchDebug } from './debug-rules.js?v=v500';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v659';
-import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v659';
-import { createEffects } from './effect-runtime.js?v=v659';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v660';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v660';
+import { createEffects } from './effect-runtime.js?v=v660';
 import { createEnemyRules } from './enemy-rules.js?v=v605';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -2370,12 +2370,23 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
         if (!chosen) break;
         effects.choose(simulated,chosen.options??chosen.option);
       }
+      // Nerves of Steel only changes how many cards Death’s Breath loses.
+      // Playing every copy and losing every copy give the two damage endpoints.
+      while (!planChoices&&battle.prompt&&battle.contexts[battle.prompt.context]?.card==='RV20'&&
+          battle.prompt.choices[0]?.[1]?.[0]==='recover-lost-card') {
+        if (choiceIndex===undefined) {
+          for (const option of [0,1]) simulate(icons,weight,x,option);
+          return;
+        }
+        forecast.previewPrompt??=battle.prompt;
+        effects.choose(simulated,choiceIndex);
+      }
       const prompt=battle.prompt;
       const context=prompt&&battle.contexts[prompt.context];
       const seat=context?.ally??context?.hero;
       const variants=prompt?.choices.map(([,step,...rest])=>!rest.length&&(
         step?.[0]==='convert-defense'||step?.[0]==='gain'&&Number.isFinite(step[2])&&step[2]>0&&!step[3])?step:null);
-      if (!planChoices&&!maxX&&seat!=null&&variants?.length>1&&variants.every(Boolean)&&(choiceIndex!==undefined||!icons.length)) {
+      if (!planChoices&&!forecast.previewPrompt&&!maxX&&seat!=null&&variants?.length>1&&variants.every(Boolean)&&(choiceIndex!==undefined||!icons.length)) {
         if (extreme) throw forecastNeedsBranches;
         const actor=battle.heroes[seat];
         if (choiceIndex===undefined) {
@@ -2545,13 +2556,13 @@ export function forecastCard(state, command, answers=[], payment, planChoices=fa
     simulated=>({actor:simulated.combat.heroes[index],damageTarget:simulated.party[index]}),index));
   changes.sort((a,b)=>Number(b.target)-Number(a.target));
   const {forecast,simulated}=outcomes[0];
-  const prompt=simulated.combat.prompt;
+  const prompt=forecast.previewPrompt??simulated.combat.prompt;
   const signature=effectChoiceSignature(prompt);
   const preselectable=signature&&!pendingPushSteps(prompt).length&&outcomes.every(outcome=>!outcome.forecast.followUp&&
-    effectChoiceSignature(outcome.simulated.combat?.prompt)===signature)?signature:null;
+    effectChoiceSignature(outcome.forecast.previewPrompt??outcome.simulated.combat?.prompt)===signature)?signature:null;
   const exactX=command.x!==undefined&&cards[entry?.id]?.cost==='X';
   const followUp=maxX?`Spend 0–${maxX} Energy`:forecast.followUp??
-    (exactX?forecastRepeatChoice(prompt):undefined)??enemyPromptLabel(simulated);
+    (exactX?forecastRepeatChoice(prompt):undefined)??forecast.previewPrompt?.label??enemyPromptLabel(simulated);
   const options=!maxX&&!forecast.followUp&&prompt?.choices.length<=3&&
     prompt.choices.every(([,step,...rest])=>!rest.length&&['gain','heal','add-energy','draw'].includes(step?.[0]))
     ?prompt.choices.map(([label])=>label):undefined;
@@ -2577,7 +2588,8 @@ export function canReady(state, seat, command) {
     case 'claim': return state.phase==='rewards'&&!state.reward.locked&&state.reward.picks[seat].every(pick=>pick!==null);
     case 'continue': return state.phase==='rewards'&&state.reward.locked&&!state.reward.tasks[seat].length;
     case 'confirm-formation': return state.phase==='formation';
-    case 'travel': return state.phase==='map'&&state.revealedNodes.includes(command.id)&&availableNodes(state).some(node=>node.id===command.id);
+    case 'travel': return state.phase==='map'&&state.revealedNodes?.includes(command.id)&&!state.history?.includes(command.id)&&
+      availableNodes(state).some(node=>node.id===command.id);
     default: return false;
   }
 }

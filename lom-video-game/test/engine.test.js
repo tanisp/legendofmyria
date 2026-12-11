@@ -1249,7 +1249,7 @@ test('mandatory hand effects automatically choose the only remaining card',()=>{
   const strike=actor.hand.find(entry=>entry.id==='strike')??{id:'strike',key:state.nextKey++};
   actor.hand=[strike];
   const result=play(state,'TC07');
-  assert.equal(result.combat.prompt,null);
+  assert.equal(result.combat.prompt?.label,'Choose Energy to refresh');
   assert.ok(result.combat.heroes[0].discard.some(entry=>entry.key===strike.key));
 });
 
@@ -3316,6 +3316,34 @@ test("Death’s Breath offers Nerves of Steel and counts only cards actually los
   assert.equal(lost.combat.enemies.find(foe=>foe.id===enemy.id).hp,15);
 });
 
+test("Death’s Breath forecasts the damage range across Nerves of Steel choices",()=>{
+  const run=encounterFixture('thetwins','BGL2');
+  const actor=run.combat.heroes[0];
+  const breath={id:'RV20',key:run.nextKey++};
+  actor.hand=[breath,...['RV06','strike','RV06'].map(id=>({id,key:run.nextKey++}))];
+  actor.floating=3;
+  actor.tokens={};
+  const enemy=run.combat.enemies[0];
+  enemy.tokens={};
+  enemy.hp=20;
+  const command={type:'play',hero:0,key:breath.key,target:enemy.id};
+  const forecast=forecastCard(run,command);
+  const damage=forecast.changes.find(change=>change.id==='target:'+enemy.id);
+  assert.equal(damage.minDamage,4);
+  assert.equal(damage.damage,6);
+  assert.equal(forecast.followUp,'Play Nerves of Steel instead?');
+  assert.ok(forecast.preselectable);
+  assert.equal(forecastCard(run,command,[],undefined,true).changes.some(change=>change.damage!==undefined),false);
+  assert.equal(enemy.hp,20);
+  assert.equal(actor.hand.length,4);
+
+  enemy.tokens.stealth=1;
+  const uncertain=forecastCard(run,command).changes.find(change=>change.id==='target:'+enemy.id);
+  assert.equal(uncertain.minDamage,0);
+  assert.equal(uncertain.damage,6);
+  assert.ok(uncertain.chance>0&&uncertain.chance<1);
+});
+
 test('Auto Ready waits for usable Energy, free cards, activations, and movement',()=>{
   const run=encounterFixture('thetwins','MAL2');
   const actor=run.combat.heroes[0];
@@ -4020,6 +4048,38 @@ test('Limit Test activates plain Energy before refreshing it, including with res
     assert.equal(actions['Activate Energy'].value,2);
     assert.equal(actions['Refresh Energy'].value,2);
   }
+});
+
+test('Meditate activates plain Energy once before choosing which cards to refresh',()=>{
+  const run=encounterFixture('thetwins','BGL2');
+  const actor=run.combat.heroes[0];
+  const meditate={id:'AD09',key:run.nextKey++};
+  actor.hand=[meditate];
+  actor.floating=2;
+  actor.energy=[
+    {id:'basic',name:'Basic Energy',key:run.nextKey++,ready:true},
+    {id:'basic',name:'Basic Energy',key:run.nextKey++,ready:true},
+    {id:'basic',name:'Basic Energy',key:run.nextKey++,ready:true},
+    {id:'R016',type:'relic',key:run.nextKey++,ready:true}
+  ];
+  const command={type:'play',hero:0,key:meditate.key,target:null};
+
+  const zero=dispatch(run,{...command,x:0});
+  assert.equal(zero.combat.heroes[0].floating,2);
+  assert.ok(zero.combat.heroes[0].energy.every(source=>source.ready));
+
+  const choosing=dispatch(run,{...command,x:2});
+  assert.equal(choosing.combat.prompt.label,'Choose Energy to refresh');
+  assert.equal(choosing.combat.prompt.choices.length,3);
+  assert.deepEqual(choosing.combat.heroes[0].energy.map(source=>source.ready),[false,false,false,true]);
+  assert.equal(choosing.combat.heroes[0].floating,3);
+
+  const next=dispatch(choosing,{type:'choose-effect',option:0});
+  assert.equal(next.combat.prompt.choices.length,2);
+  assert.deepEqual(next.combat.heroes[0].energy.map(source=>source.ready),[true,false,false,true]);
+  const finished=dispatch(next,{type:'choose-effect',option:0});
+  assert.equal(finished.combat.heroes[0].floating,3);
+  assert.deepEqual(finished.combat.heroes[0].energy.map(source=>source.ready),[true,true,false,true]);
 });
 
 test('the hit check reveal shows the actual result after Blind and Stealth',()=>{

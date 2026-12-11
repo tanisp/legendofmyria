@@ -1200,6 +1200,8 @@ test('Ability Cards distinguish effects that draw and discard cards from RED and
   actor().floating=10;
   actor().energy[0].ready=false;
   action('play',{hero:0,key:play,target:null});
+  assert.equal(run.combat.prompt?.label,'Choose Energy to refresh');
+  choose(([,step])=>step?.[0]==='ready'&&step[1]===0);
   assert.equal(run.combat.prompt,null);
 
   assert.equal(used('TC07').energyRefreshed,1);

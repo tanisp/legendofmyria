@@ -1,21 +1,21 @@
-import { routeVotePercent, tallyRouteBallots } from './route-vote.js';
+import { routeVotePercent, tallyRouteBallots } from './route-vote.js?v=v660';
 import { multiplayerName, playerNameLimit } from './player-name.js';
 import { watchRoom } from './room-socket.js?v=v646';
-import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v654';
-import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v654';
+import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v660';
+import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v660';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v650';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v655';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v660';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v651';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v659';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v660';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
-import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v659';
+import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v660';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v634';
 import { heroArt } from './hero-art.js?v=v533';
@@ -25,14 +25,14 @@ import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v646';
 import { debugPile } from './debug-rules.js?v=v500';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranks, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v659';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranks, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v660';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v607';
-import { abilitiesOnActivate } from './effects-2027.js?v=v659';
-import { nearbyHeroes } from './effect-runtime.js?v=v659';
+import { abilitiesOnActivate } from './effects-2027.js?v=v660';
+import { nearbyHeroes } from './effect-runtime.js?v=v660';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v659';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v660';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -335,13 +335,13 @@ const savedSettings = read(settingsKey) ?? {};
 const {endTurnKey,previewSize,cardHoverDelay,autoActivateRelics,hoverPreviewGrowth,focusHand,focusHandKey,
   mobileRewardsZoom,desktopRewardsZoom,mobileBattlefieldZoom:oldBattlefieldZoom,
   slowMode,motion,inPlayBeforeEnergy,slowPreviewSpent,instantHoverSpent,playCardKey,playCardKeyAlt,...preferences} = savedSettings;
-for (const key of ['lockResourceRows','focusPlay','maxHandSize','hideSpent','energyBeforeInPlay','combatPilesRight','delayHoverSpent','cardEffectPreviews',
+for (const key of ['disableBattlefieldHover','lockResourceRows','focusPlay','maxHandSize','hideSpent','energyBeforeInPlay','combatPilesRight','delayHoverSpent','cardEffectPreviews',
   'handFocusKey','maxHandKey','focusPlayKey','handFocusKeyAlt','maxHandKeyAlt','focusPlayKeyAlt']) delete preferences[key];
 const hoverGrowthMin=120, hoverGrowthMax=200, hoverGrowthStep=10;
 const boardZoomScales = [1,1.5,2];
 const desktopMapZoomScales = [1,1.25,1.5];
 const desktopRewardsScales = [1,1.25,1.5];
-let settings = { ...audioDefaults, scale:100, previewHelp:false, heroStats:false, hoverPiles:false, resizeResourceRows:false, disableBattlefieldHover:false,
+let settings = { ...audioDefaults, scale:100, previewHelp:false, heroStats:false, hoverPiles:false, resizeResourceRows:false, battlefieldHoverGrowth:false,
   fastMode:slowMode===false, reduceAnimations:motion===false, enhanceImmersion:false,
   autoActivateEnergy:autoActivateRelics===true,
   ...(endTurnKey?{proceedKey:endTurnKey}:{}), ...preferences };
@@ -2490,6 +2490,20 @@ function flashWaitingHeroes() {
   }
 }
 
+function flashReadyReminder() {
+  flashWaitingHeroes();
+  const mat=root.querySelector('#combat-tabletop .tabletop-mat');
+  if (!mat) return;
+  mat.querySelector('.ready-reminder-flash')?.remove();
+  const flash=document.createElement('span');
+  flash.className='ready-reminder-flash';
+  flash.setAttribute('aria-hidden','true');
+  mat.append(flash);
+  const reduced=settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const glow=flash.animate([{opacity:reduced ? .12 : .34},{opacity:0}],{duration:650,easing:'ease-out'});
+  glow.finished.then(()=>flash.remove(),()=>flash.remove());
+}
+
 function showRoomPing(room) {
   const ping=room.ping;
   if (!room.run||!ping) return;
@@ -2501,10 +2515,11 @@ function showRoomPing(room) {
 
 function showPing(ping) {
   if (!ping) return;
-  sound('ping');
+  const reminder=ping.target==='ready-reminder';
+  sound('ping',reminder?2:1);
   if (ping.phase!==state.phase||ping.depth!==state.depth||ping.round!==state.combat?.round) return;
-  if (ping.target==='ready-reminder') {
-    flashWaitingHeroes();
+  if (reminder) {
+    flashReadyReminder();
     return;
   }
   const target=root.querySelector(`[data-ping="${CSS.escape(ping.target)}"]`);
@@ -2739,7 +2754,7 @@ function mapTable(preview = false) {
     const encounter=encounters[node.encounter]??node;
     const visible=revealed.has(node.id);
     const complete=cleared.has(node.id);
-    const canTravel=reachable.has(node.id)&&!complete;
+    const canTravel=reachable.has(node.id)&&visible&&!complete;
     const skipped=!complete&&node.id!==currentHex&&!future.has(node.id);
     const canPreview=visible&&!complete&&!skipped;
     const proposed=canTravel&&voting.travel===node.id;
@@ -4698,7 +4713,7 @@ function dialog(openPatchUpdates) {
         ${online.user?.creator?checkbox('heroStats','Hero Aspects','Show run totals above hero trays.'):''}
         ${checkbox('hoverPiles','Hover Piles','Opens combat piles when you hover over their buttons.',true)}
         ${desktopCards.matches?checkbox('resizeResourceRows','Resize In-Play and Energy on Hover','Give the hovered row more room.',true):''}
-        ${checkbox('disableBattlefieldHover','Disable Battlefield Hover Growth','Keeps battlefield pieces full size on hover.',true)}
+        ${checkbox('battlefieldHoverGrowth','Battlefield Hover Growth','Enlarges battlefield pieces on hover.',true)}
       </section>
       <section class="settings-keybinds" aria-labelledby="keybind-heading">
         <h3 id="keybind-heading">Keybinds</h3>
@@ -7256,7 +7271,7 @@ function hoverCardAt(target) {
   const control=target.closest('.enemy-piece')?.querySelector('.enemy-face')
     ??target.closest('.resource-card')??target.closest(cardHoverControls+', '+boardHoverControls);
   const board=Boolean(control?.closest('[data-tabletop="battle"], [data-tabletop="formation"]'));
-  if (board&&(settings.disableBattlefieldHover||control.matches('[data-card-target] :is([data-act="target"],[data-act="effect"])'))) return;
+  if (board&&(!settings.battlefieldHoverGrowth||control.matches('[data-card-target] :is([data-act="target"],[data-act="effect"])'))) return;
   if (control?.classList.contains('resource-flipping')) return;
   const card=virtue??(draftHover?target.closest(rewardHoverSelector):
     control?.querySelector('.enemy-card-art')??control?.querySelector('img')??(desktop||menuPreview?target.closest(cardImages):null));
@@ -8445,7 +8460,8 @@ root.addEventListener('click', event => {
     if (act==='ready-reminder') {
       if (!isReady()) return;
       if (inRoom()) return changeRoom('ping',{target:'ready-reminder'});
-      flashWaitingHeroes();
+      sound('ping',2);
+      flashReadyReminder();
       return;
     }
     if (act==='battlefield-zoom') {
@@ -8994,13 +9010,15 @@ root.addEventListener('click', event => {
     }
     if (act === 'formation-rank') return apply({type:'formation-move',hero:activeHero,slot:Number(val)});
     if (act === 'confirm-formation') return apply({type:'confirm-formation'});
-    if (act==='travel'&&!control.querySelector('.map-face-back')&&!document.querySelector('.map-creation')) {
+    if (act==='travel'&&canReady(state,activeHero,{type:'travel',id:val})&&!control.querySelector('.map-face-back')&&!document.querySelector('.map-creation')) {
       if (mobileRewards.matches) return openMapPreview(control,{travel:true});
       return apply({type:'travel',id:val});
     }
-    if (act==='confirm-map-travel'&&state.phase==='map'&&mapPreviewControl?.dataset.val===val) {
+    if (act==='confirm-map-travel') {
+      const valid=mapPreviewControl?.dataset.val===val&&canReady(state,activeHero,{type:'travel',id:val});
       closeMapPreview();
-      return apply({type:'travel',id:val});
+      if (valid) return apply({type:'travel',id:val});
+      return;
     }
     if (act==='view-map-hex'&&mobileRewards.matches&&control.dataset.mapPreview==='hex') return openMapPreview(control);
     if (act === 'move') { selectedCard = null; return apply({type:'move',hero:activeHero,slot:Number(val)}); }

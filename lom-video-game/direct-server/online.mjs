@@ -1,4 +1,4 @@
-import { castRouteBallot, drawRoute, routeBallots, tallyRouteBallots } from './public/route-vote.js';
+import { castRouteBallot, drawRoute, routeBallots, routeVoters, tallyRouteBallots } from './public/route-vote.js';
 import { multiplayerName, playerNameLimit } from './public/player-name.js';
 import { createPcHistorySync } from './pc-history-sync.mjs';
 import {openRoomStore} from './room-store.mjs';
@@ -700,6 +700,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     const seat=room?.seats.findIndex(player=>player.user===user);
     const hosted=login.guest?null:hostLobby(user);
     const stackOpen=heroTurnOpen(room?.run);
+    const mapBallots=room?.run?.phase==='map'?routeBallots(room,canReady):undefined;
     const nextAction=room?.actionQueue?.[0];
     const stackWaiting=Boolean(stackOpen&&nextAction&&!room.run.combat.prompt);
     return {
@@ -723,8 +724,8 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
         runId:room.run?.startedAt??null,
         listed:room.listed===true,canKickPlayers:seat===0&&!room.run,
         autoActivateEnergy:autoEnergyEnabled(room.seats[seat]),
-        ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):room.ready,travelProposal:room.travelProposal??null,
-        travelBallots:room.run?.phase==='map'?routeBallots(room):undefined,
+        ready:room.run?.phase==='rewards'&&room.run.reward.locked?rewardReadySeats(room.run):mapBallots?routeVoters(mapBallots):room.ready,travelProposal:room.travelProposal??null,
+        travelBallots:mapBallots,
         travelRoll:room.run?.phase==='combat'&&room.travelRoll?.winner===room.run.node?.id?room.travelRoll:undefined,
         ping:room.ping,hovers,queuedActions:(room.actionQueue??[]).filter(job=>job.seat===seat).length,
         readyQueued:(room.actionQueue??[]).some(job=>job.seat===seat&&job.input.type==='end'),
@@ -833,7 +834,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     }
     const combat=state.phase==='combat';
     let travel=room.travelProposal??null;
-    let ballots=routeBallots(room);
+    let ballots=routeBallots(room,canReady);
     let roll=null;
     let replayCommand=type==='choose-effect'&&state.combat?.prompt?.partyEnergyLoss?{...input,hero:seat}:input;
     let ready=[...room.ready];
@@ -848,7 +849,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     } else if (type==='travel') {
       check(canReady(state,seat,input),409,'That route is unavailable.');
       ballots=castRouteBallot(ballots,seat,input.id,input.ready);
-      ready=ballots.flatMap((id,index)=>id===null?[]:[index]);
+      ready=routeVoters(ballots);
       const choices=tallyRouteBallots(ballots);
       travel=choices.length===1?choices[0].id:null;
       roll=drawRoute(ballots,randomInt);

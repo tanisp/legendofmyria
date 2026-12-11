@@ -125,7 +125,7 @@ export function enableAudio(settings,desktopLayout) {
   }
   for (const type of ['pointerdown','touchend','keydown','click']) document.addEventListener(type,unlock,true);
 }
-export function sound(name) {
+export function sound(name,multiplier=1) {
   const ping=name==='ping';
   if (!ctx||!name||prefs.muteAll||!prefs.sfxVolume||!prefs.masterVolume||
       !ping&&(document.hidden||!document.hasFocus())) return;
@@ -138,7 +138,14 @@ export function sound(name) {
         !ping&&(document.hidden||!document.hasFocus())) return;
     const source=ctx.createBufferSource();
     source.buffer=data;
-    source.connect(ping?pingOutput:sfx);
+    const output=ping?pingOutput:sfx;
+    if (multiplier===1) source.connect(output);
+    else {
+      const cue=gain(output);
+      cue.gain.value=multiplier;
+      source.connect(cue);
+      source.onended=()=>cue.disconnect();
+    }
     source.start();
   });
 }
