@@ -878,8 +878,9 @@ dialog::backdrop { background:#080a10b3; }
 }
 .hero-tray-caption {
   position:absolute; left:50%; bottom:calc(100% + 3px); translate:-50% 0;
-  z-index:5; padding:.15em .45em; white-space:nowrap; pointer-events:none;
-  border:1px solid #777c85; border-radius:4px; background:#1a1d23; color:#eef4f9;
+  z-index:5; padding:.15em .45em; pointer-events:none;
+  width:max-content; max-width:min(10rem,35vw); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  background:transparent; color:#eef4f9; text-shadow:0 1px 3px #000,0 0 5px #000;
   font-size:clamp(.62rem,1.12cqw,.9rem); font-weight:700; line-height:1.2;
   transition:opacity 150ms ease;
 }
@@ -3750,6 +3751,9 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   pointer-events:none; color:#eef4f9; font-variant-numeric:tabular-nums;
 }
 .hero-tray-player-name { text-align:center; overflow-wrap:anywhere; }
+.hero-tray-help:has(> .hero-tray-player-name:only-child) {
+  border-color:transparent; background:transparent; box-shadow:none; text-shadow:0 1px 3px #000,0 0 5px #000;
+}
 .hero-aspect-rate { color:#8de5a7; }
 .hover-card-face:not([data-hover-ready]) .hero-tray-help,
 #card-preview:not([data-inspection-ready]) .hero-tray-help { visibility:hidden; }

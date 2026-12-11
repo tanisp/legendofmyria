@@ -1,16 +1,16 @@
 import { routeVotePercent, tallyRouteBallots } from './route-vote.js';
 import { multiplayerName, playerNameLimit } from './player-name.js';
 import { watchRoom } from './room-socket.js?v=v646';
-import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v650';
-import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v651';
+import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v654';
+import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v654';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v650';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v650';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v654';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v651';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v653';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v654';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -25,7 +25,7 @@ import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v646';
 import { debugPile } from './debug-rules.js?v=v500';
-import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v645';
+import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enemies, encounters, encounterName, encounterLabel, regions, heroSlots, heroSlot, heroSlotLabel, ranks, ranges, virtues, virtueFace, faceURL, enemyTrayURL } from './content.js?v=v645';
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v607';
@@ -493,6 +493,7 @@ let activePhaseIntro=null, phaseBlackout=null;
 let pendingBattleResult=false;
 let resultTransition=null;
 let activePing;
+let heardRoomPing;
 let pingTimer;
 let runTimer;
 let runClockStarted = null;
@@ -1644,6 +1645,65 @@ function actPhaseIntro(run) {
   const act=runAct(run);
   return {phase:'rewards',act,title:`Act ${act}`,subtitle:'Rewards'};
 }
+let preloadRun,openingArtRequests=0;
+const openingArtQueue=[],queuedOpeningArt=new Set();
+
+function loadOpeningArt() {
+  while (openingArtRequests<2&&openingArtQueue.length) {
+    const image=new Image();
+    openingArtRequests++;
+    image.fetchPriority='low';
+    image.onload=image.onerror=()=>{
+      openingArtRequests--;
+      loadOpeningArt();
+    };
+    image.src=openingArtQueue.shift();
+  }
+}
+
+function preloadOpeningCombat(run) {
+  if (!run||run.depth>0||!['rewards','formation','map','combat'].includes(run.phase)||
+      run.combat?.round>1) return;
+  if (preloadRun!==run.startedAt) {
+    preloadRun=run.startedAt;
+    openingArtQueue.length=0;
+    queuedOpeningArt.clear();
+  }
+  const queue=path=>{
+    if (!path) return;
+    const src=modImage(path);
+    if (queuedOpeningArt.has(src)) return;
+    queuedOpeningArt.add(src);
+    openingArtQueue.push(src);
+  };
+  for (const hero of run.party) queue('/assets/hero-mat/'+hero.id);
+  queue('./art/boards/map.png');
+  queue('./art/boards/battlefield.jpg');
+  const nodes=run.combat?[run.node]:availableNodes(run);
+  for (const node of nodes) {
+    const encounter=encounters[node.encounter];
+    const region=encounter?.region??node.region;
+    if (region) queue(`./art/boards/battlefield-${region}.webp`);
+    if (!encounter) continue;
+    queue(encounter.hex);
+    if (locations[node.location]) queue(faceURL(locations[node.location].face));
+    const kinds=run.combat?run.combat.enemies.map(enemy=>enemy.kind):startingEnemies(node);
+    for (const kind of kinds) {
+      const {face}=enemies[kind];
+      queue(enemyTrayURL(face));
+      queue(faceURL(face));
+    }
+  }
+  for (const rank of ranks) queue('/assets/intention/'+rank);
+  queue('/assets/back/intention');
+  for (const hero of run.party) {
+    for (const card of hero.deck) queue(abilityArt(card.id)?.image);
+    for (const id of hero.energy) queue(energyArt(id).image);
+    for (const {id,upgraded} of hero.heroic) queue(energyArt(id,upgraded).image);
+  }
+  loadOpeningArt();
+}
+
 function prepareRunResume() {
   if (settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const {phase,combat,reward,node}=state;
@@ -1900,7 +1960,7 @@ function heroPieces(battle=null,boardOptions=null,resolvingEffect=null) {
         ${ready?'data-ready':''} ${viewed?'data-viewed-hero':''} ${effect?'':`aria-pressed="${index===(battle?viewer:activeHero)}"`}>
         <img src="${activeTray}"${exhausted?' data-tray-exhausted':''} alt="" draggable="false"><span class="mat-hp"${exhausted?' hidden':''}>${hero.hp}</span>
         ${battle?boardTokens(presentedBoardTokens(`hero:${index}`,battle.heroes[index])):''}
-        ${battle&&inRoom()?`<span class="hero-tray-caption" aria-hidden="true"${settings.reduceAnimations?' data-reduce-motion':''}>${heroes[hero.id].name}</span>`:''}
+        ${playerName?`<span class="hero-tray-caption" aria-hidden="true"${settings.reduceAnimations?' data-reduce-motion':''}>${escape(playerName)}</span>`:''}
       </button>`:''}
       ${battle&&hero?heroTrayHelp(index,true):''}
       ${resolvingEffect?.performer===index?sharedEffectPopup(resolvingEffect):''}
@@ -2417,9 +2477,19 @@ function flashWaitingHeroes() {
   }
 }
 
+function showRoomPing(room) {
+  const ping=room.ping;
+  if (!room.run||!ping) return;
+  const run=room.runId??room.run.startedAt;
+  if (heardRoomPing?.room===room.id&&heardRoomPing.run===run&&heardRoomPing.id>=ping.id) return;
+  heardRoomPing={room:room.id,run,id:ping.id};
+  if (Date.now()-ping.at<3000) showPing(ping);
+}
+
 function showPing(ping) {
-  if (!ping||ping.phase!==state.phase||ping.depth!==state.depth||ping.round!==state.combat?.round) return;
+  if (!ping) return;
   sound('ping');
+  if (ping.phase!==state.phase||ping.depth!==state.depth||ping.round!==state.combat?.round) return;
   if (ping.target==='ready-reminder') {
     flashWaitingHeroes();
     return;
@@ -4881,6 +4951,7 @@ function startCampfireUse(healing,options) {
 
 function render(options = {}) {
   if (openingMenu&&screen==='menu') return;
+  if (screen==='run') preloadOpeningCombat(state);
   syncModsAccount();
   if (panel==='debug'&&!canDebugRun()) panel=null;
   if (activeCampfireUse&&(screen!=='run'||state.phase!==activeCampfireUse.phase)) {
@@ -7296,7 +7367,7 @@ root.addEventListener('pointerover',event=>{
   if (event.pointerType!=='mouse'||event.buttons||activeDrag||cardSpotlightOpen()) return;
   const control=event.target.closest('button, summary, a[href], [role="tab"]');
   if (!control||control.matches(':disabled, [aria-disabled="true"]')||
-      !control.closest('.main-menu, dialog, [popover], nav, .setup-frame, .setup-footer')||
+      !control.closest('.main-menu, dialog, [popover], nav, .setup-frame, .setup-footer, .top-party')||
       control.contains(event.relatedTarget)||hoverCardAt(event.target)) return;
   sound('hover');
 });
@@ -9641,10 +9712,7 @@ function subscribeRoomUpdates(room) {
       }
       const next=snapshot.room;
       if (next?.id!==room.id) return;
-      if (next.revision===online.room.revision&&next.ping?.id>(online.room.ping?.id??0)) {
-        if (!online.busy) receiveRoom(snapshot,{force:true});
-        return;
-      }
+      if (next.runId===online.room.runId) showRoomPing(next);
       if (next.revision<=online.room.revision||pushedRoom?.room.revision>=next.revision) return;
       pushedRoom=snapshot;
       applyPushedRoom();
@@ -9660,8 +9728,9 @@ function subscribeRoomUpdates(room) {
     if (updatesStream!==stream) return;
     try {
       const snapshot=JSON.parse(event.data);
-      if (snapshot.room?.id!==room.id||snapshot.room.revision<=online.room?.revision||
-          pushedRoom?.room.revision>=snapshot.room.revision) return;
+      if (snapshot.room?.id!==room.id) return;
+      if (snapshot.room.runId===online.room.runId) showRoomPing(snapshot.room);
+      if (snapshot.room.revision<=online.room.revision||pushedRoom?.room.revision>=snapshot.room.revision) return;
       pushedRoom=snapshot;
       applyPushedRoom();
     } catch {
@@ -9753,13 +9822,12 @@ function receiveRoom(snapshot,{force=false}={}) {
   const phase=old?.run?.phase;
   const room=snapshot.room;
   if (old?.id===room.id && old.revision>room.revision) return;
-  const newPing=room.ping&&room.ping.id!==old?.ping?.id&&Date.now()-room.ping.at<3000;
   if (old?.id===room.id&&room.connections===undefined) room.connections=old.connections;
   if (!force&&old?.id===room.id&&old.revision===room.revision) {
     online.room=room;
     if (room.connections!==old.connections) paintPartyConnections();
     if (hoverAvailable()) paintSharedHovers();
-    if (newPing&&room.run) showPing(room.ping);
+    showRoomPing(room);
     return;
   }
   if (old?.id!==room.id||phase!==room.run?.phase||old?.run?.depth!==room.run?.depth||
@@ -9843,7 +9911,7 @@ function receiveRoom(snapshot,{force=false}={}) {
     if (activeDrag) endBoardDrag();
   }
   render({focusHeading:jump});
-  if (newPing) showPing(room.ping);
+  showRoomPing(room);
   if (!first&&room.undoNotice?.revision>old.revision) {
     const player=room.players[room.undoNotice.seat];
     showUndoNotice(player?.user||player?.accountName||'A teammate');

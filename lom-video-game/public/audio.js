@@ -75,7 +75,7 @@ export function rewardSound(previous,next) {
 }
 
 const rotations={soso:['soso','god-damn','drive-thru'],zenith:['no','momento','frank']};
-let prefs=audioDefaults,ctx,master,sfx,music,track,wanted,fadeTimer;
+let prefs=audioDefaults,ctx,master,sfx,pingOutput,music,track,wanted,fadeTimer;
 const buffers=new Map(),last=new Map();
 const volume=value=>Math.min(100,Math.max(0,Number(value)||0))/100;
 function gain(parent) {
@@ -92,6 +92,7 @@ export function setAudioSettings(settings) {
   prefs=settings;
   if (!ctx) return;
   updateMaster();
+  pingOutput.gain.setTargetAtTime(prefs.muteAll?0:volume(prefs.masterVolume)*volume(prefs.sfxVolume),ctx.currentTime,.008);
   music.gain.setTargetAtTime(volume(prefs.musicVolume)/3,ctx.currentTime,.012);
   sfx.gain.setTargetAtTime(volume(prefs.sfxVolume),ctx.currentTime,.008);
   syncTrack();
@@ -114,7 +115,7 @@ export function enableAudio(settings,desktopLayout) {
     if (!window.AudioContext) return;
     if (!ctx) {
       ctx=new AudioContext();
-      master=gain(ctx.destination);sfx=gain(master);music=gain(master);
+      master=gain(ctx.destination);sfx=gain(master);music=gain(master);pingOutput=gain(ctx.destination);
       setAudioSettings(prefs);
       for (const name of ['confirm','click','back','transition','draw','play','transfer','energy','slide',
           'light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex','hover','ping']) buffer(name);
@@ -125,16 +126,19 @@ export function enableAudio(settings,desktopLayout) {
   for (const type of ['pointerdown','touchend','keydown','click']) document.addEventListener(type,unlock,true);
 }
 export function sound(name) {
-  if (!ctx||!name||prefs.muteAll||!prefs.sfxVolume||!prefs.masterVolume||document.hidden||!document.hasFocus()) return;
+  const ping=name==='ping';
+  if (!ctx||!name||prefs.muteAll||!prefs.sfxVolume||!prefs.masterVolume||
+      !ping&&(document.hidden||!document.hasFocus())) return;
   const now=performance.now();
-  const interval=name==='hover'?80:name==='draw'?55:name==='hex'?15:45;
+  const interval=ping?0:name==='hover'?80:name==='draw'?55:name==='hex'?15:45;
   if (now-(last.get(name)??-Infinity)<interval) return;
   last.set(name,now);
   buffer(name).then(data=>{
-    if (!data||performance.now()-now>350||prefs.muteAll||document.hidden||!document.hasFocus()) return;
+    if (!data||performance.now()-now>(ping?3000:350)||prefs.muteAll||
+        !ping&&(document.hidden||!document.hasFocus())) return;
     const source=ctx.createBufferSource();
     source.buffer=data;
-    source.connect(sfx);
+    source.connect(ping?pingOutput:sfx);
     source.start();
   });
 }

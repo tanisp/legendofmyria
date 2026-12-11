@@ -29,7 +29,7 @@ test('positive and negative token applications, curses and Energy activation',()
   assert.equal(soundFor({mode:'spend'}),undefined);
 });
 test('all locked effects ship as WAV files',async()=>{
-  for(const clip of ['confirm','click','back','transition','draw','play','transfer','energy','slide','light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex']){
+  for(const clip of ['confirm','click','back','transition','draw','play','transfer','energy','slide','light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex','hover','ping']){
     const data=await readFile(new URL('../public/sounds/'+clip+'.wav',import.meta.url));
     assert.equal(data.toString('ascii',8,12),'WAVE');
   }
@@ -111,4 +111,52 @@ test('A PC-hosted game loads the soundtrack from the website',()=>{
   const website='https://tanisperez.com/lom/game/music/';
   assert.equal(soundtrackBase(website,'http://127.0.0.1:8791/lom/game/').href,website);
   assert.equal(soundtrackBase('enabled','https://tanisperez.com/lom/game/').href,website);
+});
+
+
+test('shared pings play in an unfocused game and respect mute and sound effects volume', async t=>{
+  const played=[];
+  const document=new EventTarget();
+  document.hidden=true;
+  document.hasFocus=()=>false;
+  class AudioContext {
+    state='running';
+    currentTime=0;
+    destination={};
+    createGain() {
+      return {connect(){},gain:{setTargetAtTime(){}}};
+    }
+    createBufferSource() {
+      return {connect(){},start(){played.push(this.buffer);}};
+    }
+    async decodeAudioData(data) { return data; }
+  }
+  t.mock.method(globalThis,'fetch',async url=>({ok:true,arrayBuffer:async()=>url.pathname.split('/').at(-1)}));
+  const window=new EventTarget();
+  window.AudioContext=AudioContext;
+  const restore=new Map();
+  for (const [key,value] of Object.entries({document,window,AudioContext})) {
+    restore.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+  }
+  t.after(()=>{
+    for (const [key,descriptor] of restore) {
+      if (descriptor) Object.defineProperty(globalThis,key,descriptor);
+      else delete globalThis[key];
+    }
+  });
+  const {enableAudio,setAudioSettings,sound}=await import('../public/audio.js?unfocused-ping');
+  enableAudio(audioDefaults,{matches:false,addEventListener(){}});
+  document.dispatchEvent(new Event('pointerdown'));
+  sound('hover');
+  sound('ping');
+  sound('ping');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(played,['ping.wav','ping.wav']);
+  for (const preference of [{muteAll:true},{sfxVolume:0},{masterVolume:0}]) {
+    setAudioSettings({...audioDefaults,...preference});
+    sound('ping');
+  }
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(played.length,2);
 });

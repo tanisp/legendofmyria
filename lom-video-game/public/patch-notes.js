@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v654',tags:['multiplayer','ux'],notes:[
+    'Start loading opening combat artwork in the background while the party sets up.',
+    'Play the ping sound for everyone when a teammate pings, including while actions are being submitted.',
+    'Play the hover sound on multiplayer hero tabs.',
+    'Show player names in transparent labels above multiplayer hero trays.'
+  ]},
   {version:'Beta v653',tags:['multiplayer','ux'],notes:[
     'Hero names sit above their trays in online combat and fade out while another tray overlay is visible.'
   ]},

@@ -63,7 +63,7 @@ test('The private host gets Creator access and invite guests join by name', {ski
     });
     return send;
   }
-  function receiveSnapshot(socket,minRevision=0) {
+  function receiveSnapshot(socket,minRevision=0,accept=()=>true) {
     return new Promise((resolve,reject)=>{
       const closed=()=>{
         socket.off('message',message);
@@ -71,7 +71,7 @@ test('The private host gets Creator access and invite guests join by name', {ski
       };
       const message=data=>{
         const view=JSON.parse(data.toString());
-        if (!view.room||view.room.revision<minRevision) return;
+        if (!view.room||view.room.revision<minRevision||!accept(view.room)) return;
         socket.off('message',message);
         socket.off('close',closed);
         resolve(view);
@@ -131,6 +131,14 @@ test('The private host gets Creator access and invite guests join by name', {ski
       const views=await Promise.all(sockets.map(socket=>receiveSnapshot(socket)));
       assert.deepEqual(views.map(view=>view.room.seat),[0,1]);
       const {run:started,...first}=await timeAdventure(sockets);
+      if (build>=654) for (const [seat,player] of players.entries()) {
+        const target='reward:1,'+seat;
+        const updates=sockets.map(socket=>receiveSnapshot(socket,started.revision,view=>view.ping?.seat===seat));
+        const {room:pinged}=await player(path+'/ping',{revision:started.revision,target});
+        assert.equal(pinged.revision,started.revision);
+        const received=await Promise.all(updates);
+        for (const {room:view} of received) assert.deepEqual(view.ping,pinged.ping);
+      }
       const closes=sockets.map(socket=>once(socket,'close'));
       await host(path+'/close',{revision:started.revision,abandon:true});
       await Promise.all(closes);
