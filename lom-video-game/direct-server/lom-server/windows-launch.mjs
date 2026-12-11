@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import {execFileSync,spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -30,7 +32,10 @@ if(arg==='--register'){
     }
   }
   if(await status()==='stopped'){
-    const server=spawn(process.execPath,['lom-server.mjs'],{cwd:root,stdio:'ignore',detached:true});
+    const dataDir=process.env.LOM_SERVER_DATA_DIR??join(process.env.LOCALAPPDATA??homedir(),'LOM Server');
+    const entry=existsSync(join(dataDir,'direct-host.txt'))
+      ?join('lom-server','direct-windows.mjs'):'lom-server.mjs';
+    const server=spawn(process.execPath,[entry],{cwd:root,stdio:'ignore',detached:true});
     server.unref();
   }
   let destination=dashboard;

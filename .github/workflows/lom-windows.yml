@@ -8,22 +8,29 @@ on:
       sha256:
         description: Expected Windows ZIP SHA256
         required: true
+      auto_upgrade:
+        description: Select the v645 automatic update bootstrap
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   smoke:
     runs-on: windows-latest
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
       - name: Download and verify Windows package
         env:
           VERSION: ${{ inputs.version }}
           SHA256: ${{ inputs.sha256 }}
           GH_TOKEN: ${{ github.token }}
+          AUTO_UPGRADE: ${{ inputs.auto_upgrade }}
         shell: pwsh
         run: |
           if ($env:VERSION -notmatch '^[0-9]+$') { throw 'Invalid version' }
-          $zip = "LOM-Server-Windows-x64-v$env:VERSION.zip"
+          $suffix = if ($env:AUTO_UPGRADE -eq 'true') { '-auto' } else { '' }
+          $zip = "LOM-Server-Windows-x64-v$env:VERSION$suffix.zip"
           gh release download "video-game-v$env:VERSION" -R "$env:GITHUB_REPOSITORY" -p "$zip"
           if ((Get-FileHash $zip).Hash -ne $env:SHA256) { throw 'Checksum mismatch' }
           Expand-Archive -LiteralPath $zip -DestinationPath .
@@ -68,3 +75,10 @@ jobs:
           '@ | .\runtime\node.exe --input-type=module
           if ($LASTEXITCODE) { throw 'Lobby checks failed' }
           } finally { taskkill /PID $p.Id /T /F }
+      - name: Install a compatible update during an active adventure
+        if: inputs.auto_upgrade || fromJSON(inputs.version) > 645
+        shell: pwsh
+        run: |
+          $env:LOM_WINDOWS_TEST_PACKAGE = (Resolve-Path './LOM Server').Path
+          & './LOM Server/runtime/node.exe' --test './lom-video-game/test/windows-server-update.test.mjs'
+          if ($LASTEXITCODE) { throw 'Windows upgrade checks failed' }

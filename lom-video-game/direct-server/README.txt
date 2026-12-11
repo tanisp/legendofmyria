@@ -1,64 +1,31 @@
-LOM SERVER • Beta v619 • Live hosting
+LOM SERVER FOR WINDOWS x64
 
-Windows x64: Extract All, then double-click Start LOM Server.cmd.
-The Windows ZIP includes Node.js. Saves are under %LOCALAPPDATA%\LOM Server.
-Optional: run Enable Website Hosting.cmd once to launch from the website.
-Mac: install Node.js 22.13 or newer and run Start LOM Server.command.
-Keep the server terminal open and your computer awake.
-Your private dashboard is http://127.0.0.1:8792/. Click Host Adventure.
-Create a server account with a unique password. These accounts are separate
-from website accounts. Copy the room invite from the dashboard or game.
+1. Extract the whole ZIP on the Windows PC. Node.js and Caddy are included.
+2. Reserve the PC's LAN address in your router. Forward public TCP 443 to
+   TCP 443 on that LAN address. Allow inbound TCP 443 for Caddy in Windows
+   Firewall. Keep ports 8791 and 8792 private.
+3. Run Start Direct LOM Server.cmd and enter your public IPv4 address or a
+   hostname that points to it. An IPv4 uses an sslip.io name as on the Mac.
+   Caddy obtains HTTPS over port 443. Keep the PC awake and this window open.
+4. In the private dashboard, click Host Adventure. Test the public game address
+   from a device using cellular data, then share the room invite.
+5. If your public IP changes, run Configure Direct LOM Server.cmd to set the
+   new address. For a stable invite, use a DNS hostname you keep up to date.
 
-The WebSocket sends each player their own room changes. Commands still get
-acknowledgments over HTTP. If the connection drops, browsers retry automatically
-and poll during the interruption. The private host address stays on this computer.
-The public route is checked every 12 seconds. Cloudflare quick tunnels and the
-Mac localhost.run fallback use temporary HTTPS addresses. They terminate TLS.
-If the address changes, copy the current invite again. Players with local server
-accounts can sign back in. Guest cookies cannot transfer across domains.
-The public game client uses a checked static bundle from tanisperez.com.
-The game engine, room state and saves remain on the host.
+One internet-facing port 443 on a router can point to one computer at a time.
+If it points at a Mac today, change that rule to the PC when switching hosts.
+Your router needs a reachable public IPv4 for this configuration. Use
+Start LOM Server.cmd for the tunnel if you cannot receive incoming connections.
 
-On Mac the launcher uses ~/Library/Application Support/LOM Server Direct.
-Keep one server per save directory. Stop with Ctrl+C before copying saves.
-For LAN only, run node lom-server.mjs --lan. For this device, use --local.
-On Mac include --data-dir "$HOME/Library/Application Support/LOM Server Direct"
-when running manually to use the same saves as the launcher.
+To launch from the website, first configure direct hosting as above, then
+run Enable Website Hosting.cmd once. Keep the extracted folder in place.
+Your friends can join with the public room invite from your dashboard.
 
-Room saves
-On the first launch the server imports rooms.json into rooms.sqlite, verifies
-the imported state, and leaves rooms.json unchanged as a pre-migration backup.
-The old JSON file does not contain subsequent progress. Keep the entire data
-directory together, including rooms.sqlite.initialized, any -wal and -shm files,
-and the completed and offline history folders. Stop the server before copying
-or restoring this directory. Never open this directory with an older JSON-only
-server. It would read stale game state.
+Compatible Windows updates install automatically. You can also use Check
+for Updates in the private dashboard. The game process restarts briefly
+while Caddy keeps the public address. Your room, saved progress and invite
+carry over. The dashboard tells you when an update needs a manual install.
 
-Incremental updates
-Refresh existing game tabs to enable smaller WebSocket updates. Each player
-receives a full view on connection. If a change cannot be verified, the client
-reconnects with full views. Older clients can still receive full views.
-Online play disables Undo and Debug for every role. Offline rules are unchanged.
-
-Compact action replies
-When a live connection is available, the server confirms each saved move
-with an action ID and revision. The browser waits for that revision or a
-newer one on the same connection and fetches a full snapshot if necessary.
-Online play keeps replay notes and reward summaries. Older clients can
-still use full HTTP replies. Refresh existing tabs to use the new transport.
-
-Offline play retains Adventure Log. Online rooms no longer build a separate
-adventure log or store its per-line art. Older finished runs are unchanged.
-
-Automatic upgrades
-On macOS and Linux, compatible releases install after checksum verification.
-Keep the host running and reconnect in the same browser. If a release needs
-a manual update, stop the old launcher first and use the same save directory.
-On Windows install manually. Never run two launchers on the same saves.
-
-On Mac, run Enable Website Hosting.command once after extracting the package.
-Keep the folder in place. In Start Adventure, choose Online, then Start Online
-Adventure and allow the browser to open LOM Server Launcher. The launcher reuses
-a running server. If you move the folder, rerun the installer.
-The website lists only Listed tables on the site operator's configured host.
-Other hosts can share direct invites. Joining opens the host's game address.
+To switch from a manually updated build, stop it and start this package.
+The same %LOCALAPPDATA%\LOM Server directory retains rooms and TLS settings.
+Back up that directory while the server is stopped.

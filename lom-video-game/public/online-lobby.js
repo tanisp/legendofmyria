@@ -59,7 +59,6 @@ export function onlineRoomUpdates(room) {
 
 async function requestOnline(path, data) {
   const url=onlineURL(path);
-  const websiteHost=new URLSearchParams(location.search).get('server')==='lom';
   const options={cache:'no-store',credentials:'include'};
   if (data!==undefined) Object.assign(options,{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
@@ -67,7 +66,7 @@ async function requestOnline(path, data) {
   options.signal=AbortSignal.timeout(path.endsWith('/hover')?4000:12000);
   const response=await fetch(url,options);
   const remoteBuild=response.headers.get('X-Myria-Build');
-  if (websiteHost&&/^Beta v[0-9]+$/.test(remoteBuild??'')&&
+  if (/^Beta v[0-9]+$/.test(remoteBuild??'')&&
       Number(remoteBuild.slice(6))>Number(patchNotes[0].version.slice(6))) {
     const key='lom-host:reload:'+remoteBuild;
     if (!sessionStorage.getItem(key)) {

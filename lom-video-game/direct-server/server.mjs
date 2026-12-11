@@ -9,10 +9,13 @@ import { fileURLToPath } from 'node:url';
 import { assetURLs, lomRoot } from './assets.mjs';
 import { renderRulebook } from './rulebook.mjs';
 import { createOnlineService } from './online.mjs';
+import { patchNotes } from './public/patch-notes.js';
 import { onlineProtocol } from './public/online-protocol.js';
 
 const client=JSON.parse(await readFile(new URL('./client.json',import.meta.url),'utf8'));
 const staticRoot='https://tanisperez.com/lom/game/render-preview-v619';
+const version=patchNotes[0].version;
+const updateReady=()=>!process.env.MYRIA_UPDATE_GATE||existsSync(process.env.MYRIA_UPDATE_GATE);
 const directory = fileURLToPath(new URL('public/', import.meta.url));
 const host = process.env.MYRIA_BIND ?? (process.env.PORT?'0.0.0.0':'127.0.0.1');
 const staging=process.env.MYRIA_DEPLOY_ENV==='staging';
@@ -66,7 +69,7 @@ const journalWrites=staging?process.env.MYRIA_ROOM_JOURNAL==='1':process.env.MYR
 const online=pool?(await import('./online-postgres.mjs')).createPostgresOnline({...options,pool,log,clientAddress,journalWrites,allowsOrigin}):
   options.directory?createOnlineService(options):null;
 const port = Number(process.argv[2] ?? process.env.PORT ?? 8787);
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.otf':'font/otf' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.wav':'audio/wav', '.otf':'font/otf' };
 
 const server = createServer(async (request, response) => {
   try {
@@ -109,10 +112,11 @@ const server = createServer(async (request, response) => {
       return response.end(JSON.stringify({error:'Sign in with a Legend of Myria game account.'}));
     }
     if (pathname.startsWith('/api/online/')&&online) {
-      if (process.env.MYRIA_UPDATE_GATE&&!existsSync(process.env.MYRIA_UPDATE_GATE)) {
+      if (!updateReady()) {
         return response.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':'1'})
           .end(JSON.stringify({error:'LOM Server is finishing an update. Reconnecting…'}));
       }
+      response.setHeader('X-Myria-Build',version);
       const requestOrigin=request.headers.origin;
       if (allowsOrigin(requestOrigin)) {
         response.setHeader('Access-Control-Allow-Origin',requestOrigin);
@@ -162,7 +166,10 @@ const server = createServer(async (request, response) => {
     }
     // Keep the existing module and API URLs, including the paths used by sign-in cookies.
     let body=gameHome?Buffer.from(data.toString().replace('<head>','<head>\n  <base href="/lom/game/">')):data;
-    if(directHost&&!local&&relative==='index.html'){
+    if (directHost&&!local&&relative==='index.html'&&client.bundled) {
+      body=Buffer.from(body.toString().replace('<head>','<head><meta name="referrer" content="no-referrer">'));
+    }
+    if(directHost&&!local&&relative==='index.html'&&!client.bundled){
       body=Buffer.from(body.toString()
         .replace('<head>','<head><meta name="lom-static" content="'+staticRoot+'"><meta name="referrer" content="no-referrer">')
         .replaceAll('href="./','href="'+staticRoot+'/')
@@ -182,7 +189,7 @@ const server = createServer(async (request, response) => {
   }
 });
 if(online?.view)attachRoomSockets(server,online,(name,source)=>
-  Boolean(name)&& (name===directHost?source==='http://'+name:
+  updateReady()&&Boolean(name)&& (name===directHost?source==='http://'+name:
   name===expectedHost()&&allowsOrigin(source)&&new URL(source).host===name));
 server.listen(port, host, () => {
   const url = `http://localhost:${server.address().port}/`;
@@ -200,4 +207,16 @@ server.on('error', error => {
   console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. Start the server with a different port.` : error.message);
   process.exitCode = 1;
 });
-process.once('SIGTERM',()=>{server.emit('shutdown-live');server.close(async()=>{ online?.closeStore?.();await pool?.end();process.disconnect?.(); });});
+let stopping=false;
+function shutdown() {
+  if (stopping) return;
+  stopping=true;
+  server.emit('shutdown-live');
+  server.close(async()=>{
+    online?.closeStore?.();
+    await pool?.end();
+    if (process.connected) process.disconnect();
+  });
+}
+process.once('SIGTERM',shutdown);
+process.on('message',message=>{if (message?.type==='shutdown') shutdown();});

@@ -71,7 +71,7 @@ const hostURL=(directHost?'http://'+directHost+'/lom/game/':gameURL)+(config.web
 const builtIn=Number(patchNotes[0].version.replace('Beta v',''));
 const selection=join(dataDir,'active-version.json');
 const selected=await readFile(selection,'utf8').then(JSON.parse).catch(()=>null);
-const automaticUpdates=config.automaticUpdates!==false&&process.platform!=='win32';
+const automaticUpdates=config.automaticUpdates!==false;
 const overrideInterval=Number(process.env.LOM_UPDATE_CHECK_MS);
 const checkInterval=Number.isSafeInteger(overrideInterval)&&overrideInterval>=1000?overrideInterval:60_000;
 let currentVersion=builtIn,runtimeRoot=root,updating=false,checking=false,game,stopPending=false;
@@ -92,12 +92,15 @@ function finish() {
   stopPending=true;
   clearTimeout(timer);
   linkStop.abort();
-  dashboard.close();
+  dashboard.close(()=>{if (process.connected) process.disconnect();});
 }
 async function stop() {
   if (game?.exitCode!==null||game?.signalCode!==null) return;
   const ended=once(game,'exit');
-  game.kill('SIGTERM');
+  if (game.connected) game.send({type:'shutdown'},error=>{
+    if (error) game.kill('SIGTERM');
+  });
+  else game.kill('SIGTERM');
   await ended;
 }
 
@@ -169,6 +172,7 @@ async function checkAutomatically() {
     checking=true;
     try {
       const release=await findRelease();
+      if (!release) return;
       const waiting=failedRelease?.version===release.version&&failedRelease.sha256===release.sha256&&
         failedRelease.retryAt>Date.now();
       if (release.version>currentVersion&&compatible(release)&&!waiting&&!stopPending) {
@@ -177,9 +181,11 @@ async function checkAutomatically() {
         updateStatus='Beta v'+release.version+' requires a manual upgrade.';
       }
     } catch (error) { console.warn('LOM Server update check: '+error.message); }
-    finally { checking=false; }
-  }
-  if (!stopPending) timer=setTimeout(checkAutomatically,checkInterval);
+    finally {
+      checking=false;
+      if (!stopPending) timer=setTimeout(checkAutomatically,checkInterval);
+    }
+  } else if (!stopPending) timer=setTimeout(checkAutomatically,checkInterval);
 }
 
 const dashboard=createServer(async(request,response)=>{
@@ -190,7 +196,7 @@ const dashboard=createServer(async(request,response)=>{
     checking=true;
     try {
       const release=await findRelease();
-      if (release.version<=currentVersion) return json(response,200,{version:'Beta v'+currentVersion});
+      if (!release||release.version<=currentVersion) return json(response,200,{version:'Beta v'+currentVersion});
       if (!compatible(release)) return json(response,409,{error:'This release requires a manual upgrade.'});
       if (!await applyUpdate(release)) return json(response,409,{error:updateStatus});
       return json(response,200,{version:'Beta v'+currentVersion});
@@ -211,6 +217,7 @@ const dashboard=createServer(async(request,response)=>{
   if (request.url==='/updates') {
     try {
       const release=await findRelease();
+      if (!release) return json(response,200,{latest:null,available:false});
       return json(response,200,{latest:'Beta v'+release.version,available:release.version>currentVersion,
         live:compatible(release),url:release.url});
     } catch { return json(response,503,{error:'Update check unavailable. Try again later.'}); }
@@ -230,6 +237,9 @@ const shutdown=()=>{
 };
 process.once('SIGINT',shutdown);
 process.once('SIGTERM',shutdown);
+if (process.send) process.on('message',message=>{
+  if (message?.type==='shutdown') shutdown();
+});
 if(automaticLink){
   // Only forward once our own game process is bound to this port.
   await waitForRuntime(game,bind,gamePort,directHost);

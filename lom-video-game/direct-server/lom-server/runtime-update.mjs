@@ -12,8 +12,26 @@ import { promisify } from 'node:util';
 
 const releases='https://tanisperez.com/lom/game/lom-server/';
 const execute=promisify(execFile);
+const windowsReleases='https://github.com/tanisp/legendofmyria/releases/';
 
-export async function findRelease() {
+export async function findWindowsRelease() {
+  const manifestURL=windowsReleases+'latest/download/LOM-Server-Windows-release.json';
+  const response=await fetch(manifestURL,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if (response.status===404) return null;
+  if (!response.ok) throw Error('Windows update service unavailable.');
+  const release=await response.json();
+  if (release.format!==1||release.platform!=='win32-x64'||
+      !Number.isSafeInteger(release.version)||release.version<1||
+      !Number.isSafeInteger(release.protocol)||!Array.isArray(release.resumeFrom)||
+      release.resumeFrom.some(version=>!Number.isSafeInteger(version)||version<1||version>=release.version)||
+      !/^[a-f0-9]{64}$/.test(release.sha256)) throw Error('Invalid Windows server release.');
+  const {version}=release;
+  const url=windowsReleases+'download/video-game-v'+version+'/LOM-Server-Windows-x64-v'+version+'.zip';
+  return {...release,url};
+}
+
+export async function findRelease(platform=process.platform) {
+  if (platform==='win32') return findWindowsRelease();
   const response=await fetch(releases+'release.json',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
   if (!response.ok) throw Error('Update service unavailable.');
   const release=await response.json();
@@ -32,8 +50,34 @@ export async function websiteReady(version) {
   return page.includes('./app-v'+version+'.js')||page.includes('./app.js?v=v'+version+'"');
 }
 
-export async function stageRelease(dataDir,release) {
-  if (process.platform==='win32') throw Error('Live installation is currently available on macOS and Linux.');
+function validateZipPaths(listing) {
+  const entries=listing.trimEnd().split(/\r?\n/);
+  if (entries.some(name=>{
+    const parts=name.replace(/\/$/,'').split('/');
+    return parts[0]!=='LOM Server'||!name.startsWith('LOM Server/')||
+      parts.some(part=>!part||part==='.'||part==='..'||/[:\\]/.test(part));
+  })) throw Error('Update archive has an unexpected path.');
+}
+
+async function extractRelease(zip,scratch,platform) {
+  if (platform==='win32') {
+    const tar=join(process.env.SystemRoot??'C:\\Windows','System32','tar.exe');
+    const options={maxBuffer:4*1024*1024,timeout:90000,windowsHide:true};
+    const {stdout:listing}=await execute(tar,['-tf',zip],options);
+    validateZipPaths(listing);
+    const {stdout:details}=await execute(tar,['-tvf',zip],options);
+    if (details.trimEnd().split(/\r?\n/).some(line=>!/^[-d]/.test(line))) {
+      throw Error('Update archive contains a link or an unsupported file type.');
+    }
+    await execute(tar,['-xf',zip,'-C',scratch],options);
+    return;
+  }
+  const {stdout}=await execute('unzip',['-Z1',zip],{maxBuffer:4*1024*1024});
+  validateZipPaths(stdout);
+  await execute('unzip',['-q',zip,'-d',scratch],{timeout:90000});
+}
+
+export async function stageRelease(dataDir,release,platform=process.platform) {
   const parent=join(dataDir,'releases');
   const target=join(parent,'v'+release.version);
   await mkdir(parent,{recursive:true,mode:0o700});
@@ -42,7 +86,9 @@ export async function stageRelease(dataDir,release) {
   const scratch=await mkdtemp(join(parent,'.download-'));
   try {
     const zip=join(scratch,'release.zip');
-    const response=await fetch(release.url,{redirect:'error',signal:AbortSignal.timeout(240000)});
+    const response=await fetch(release.url,{
+      redirect:platform==='win32'?'follow':'error',signal:AbortSignal.timeout(20*60*1000)
+    });
     if (!response.ok||!response.body) throw Error('Could not download the new server.');
     let length=0;
     const digest=createHash('sha256');
@@ -54,11 +100,7 @@ export async function stageRelease(dataDir,release) {
     }});
     await pipeline(response.body,verify,createWriteStream(zip,{flags:'wx',mode:0o600}));
     if (digest.digest('hex')!==release.sha256) throw Error('Update checksum did not match.');
-    const {stdout}=await execute('unzip',['-Z1',zip],{maxBuffer:4*1024*1024});
-    if (stdout.trim().split('\n').some(name=>!name.startsWith('LOM Server/')||name.includes('\\')||name.split('/').includes('..'))) {
-      throw Error('Update archive has an unexpected path.');
-    }
-    await execute('unzip',['-q',zip,'-d',scratch],{timeout:90000});
+    await extractRelease(zip,scratch,platform);
     const game=join(scratch,'LOM Server');
     await execute(process.execPath,['--check',join(game,'server.mjs')]);
     if (await readInstalledVersion(game)!==release.version) throw Error('Update archive version mismatch.');
@@ -66,6 +108,8 @@ export async function stageRelease(dataDir,release) {
     if (process.env.LOM_REQUIRE_LIVE==='1'&&!server.includes('MYRIA_PUBLIC_LINK')) throw Error('Install the matching live server package for this version.');
     if (!server.includes('MYRIA_UPDATE_GATE')) throw Error('This release does not support gated startup.');
     await writeFile(join(game,'.release-sha256'),release.sha256,{mode:0o600});
+    // Never replace an installed version in place. A different archive for a
+    // version already on disk requires a new version number or manual install.
     await rename(game,target);
     return target;
   } finally { await rm(scratch,{recursive:true,force:true}); }
