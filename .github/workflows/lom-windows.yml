@@ -82,3 +82,10 @@ jobs:
           $env:LOM_WINDOWS_TEST_PACKAGE = (Resolve-Path './LOM Server').Path
           & './LOM Server/runtime/node.exe' --test './lom-video-game/test/windows-server-update.test.mjs'
           if ($LASTEXITCODE) { throw 'Windows upgrade checks failed' }
+      - name: Verify name-only hosting, guest joins and Creator access
+        if: fromJSON(inputs.version) >= 647
+        shell: pwsh
+        run: |
+          $env:LOM_WINDOWS_TEST_PACKAGE = (Resolve-Path './LOM Server').Path
+          & './LOM Server/runtime/node.exe' --test './lom-video-game/test/direct-host-name.test.mjs'
+          if ($LASTEXITCODE) { throw 'Windows host and guest name checks failed' }

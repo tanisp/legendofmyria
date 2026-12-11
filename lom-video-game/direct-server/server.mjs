@@ -35,7 +35,9 @@ const websiteLoginKey=process.env.MYRIA_WEBSITE_LOGIN_FILE?await readFile(proces
     if (error.code==='ENOENT') return null;
     throw error;
   }):null;
-const options={websiteLoginKey,allowsOrigin,
+const localHostRequest=request=>host==='127.0.0.1'&&request.socket.remoteAddress==='127.0.0.1'&&
+  request.headers.host==='127.0.0.1:'+port;
+const options={websiteLoginKey,allowsOrigin,localHostRequest,
   directory:process.env.MYRIA_DATA_DIR,origin,
   developers:process.env.MYRIA_DEVELOPERS,developerPassword:process.env.MYRIA_DEVELOPER_PASSWORD,
   creators:process.env.MYRIA_CREATORS
@@ -74,8 +76,7 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const server = createServer(async (request, response) => {
   try {
     const local=directHost&&request.headers.host===directHost;
-    const pcHistoryLocal=host==='127.0.0.1'&&request.socket.remoteAddress==='127.0.0.1'&&
-      request.headers.host==='127.0.0.1:'+port;
+    const pcHistoryLocal=localHostRequest(request);
     if (!local && process.env.MYRIA_EXPECTED_HOST && request.headers.host!==expectedHost()) {
       const relayHost=process.env.MYRIA_RELAY_HOST_FILE&&await readFile(process.env.MYRIA_RELAY_HOST_FILE,'utf8')
         .then(value=>value.trim(),()=>null);
@@ -118,6 +119,8 @@ const server = createServer(async (request, response) => {
         return response.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store','Retry-After':'1'})
           .end(JSON.stringify({error:'LOM Server is finishing an update. Reconnecting…'}));
       }
+      if (pathname==='/api/online/host-session'&&(!pcHistoryLocal||
+          request.headers.origin!=='http://127.0.0.1:'+port)) return response.writeHead(404).end();
       if (pathname==='/api/online/history-link') {
         if (!pcHistoryLocal) return response.writeHead(404).end();
         request.pcHistoryLocal=true;

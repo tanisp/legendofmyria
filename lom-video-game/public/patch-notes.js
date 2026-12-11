@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v647',tags:['multiplayer','ux'],notes:[
+    'Join an invite with a name. On the host computer, start a multiplayer adventure with a name and local Creator access.'
+  ]},
   {version:'Beta v646',tags:['feature','multiplayer','stats'],notes:[
     'Link your local LOM Server to your website account. Finished adventures now sync to Stats & History, including saved recaps from earlier runs.'
   ]},

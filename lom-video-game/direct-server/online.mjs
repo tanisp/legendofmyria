@@ -1,3 +1,4 @@
+import { multiplayerName, playerNameLimit } from './public/player-name.js';
 import { createPcHistorySync } from './pc-history-sync.mjs';
 import {openRoomStore} from './room-store.mjs';
 import { gzipSync } from 'node:zlib';
@@ -418,7 +419,7 @@ export function roomConnections(id,users,viewer,now=Date.now()) {
   return users.map(user=>now-(room.seen.get(user)??room.started)<connectionTimeout);
 }
 
-export function createOnlineService({directory,origin,allowsOrigin,developers='',developerPassword,creators='',storage,websiteLoginKey}) {
+export function createOnlineService({directory,origin,allowsOrigin,developers='',developerPassword,creators='',storage,websiteLoginKey,localHostRequest=()=>false}) {
   const local=storage?null:openRoomStore(directory);
   const data=storage?.data??local.data;
   const developerNames=new Set(developers.split(',').map(accountName).filter(Boolean));
@@ -456,7 +457,9 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     const record=key&&data.sessions[key];
     if (!(record?.expires>Date.now()&&Object.hasOwn(data.users,record.user)&&data.users[record.user].active!==false)) return null;
     const account=data.users[record.user];
-    return {user:record.user,key,...(account.websiteName?{name:account.websiteName,linked:true}:{})};
+    const localOwner=localHostRequest(request);
+    if (record.privateOnly&&!localOwner) return null;
+    return {user:record.user,key,localOwner,privateOnly:record.privateOnly===true,...(account.websiteName?{name:account.websiteName,linked:true}:{})};
   }
   function session(request) {
     const studio=request.studio?.identity;
@@ -480,11 +483,13 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
       `${guestCookie}=${token}; Path=${secure?'/lom/game/':'/'}; HttpOnly; SameSite=Lax; Max-Age=${sessionLife/1000}${secure?'; Secure':''}`);
     return {user,guest:true};
   }
-  function setSession(response,user) {
+  function setSession(response,user,privateOnly=false) {
     const now=Date.now(),token=secret();
     for (const [key,record] of Object.entries(data.sessions)) if (record.expires<=now) delete data.sessions[key];
-    data.sessions[digest(token)]={user,expires:now+sessionLife};
-    response.setHeader('Set-Cookie',cookie(token,sessionLife/1000));
+    data.sessions[digest(token)]={user,expires:now+sessionLife,...(privateOnly?{privateOnly:true}:{})};
+    response.setHeader('Set-Cookie',privateOnly
+      ?`${cookieName}=${token}; Path=/lom/game/; HttpOnly; SameSite=Strict; Max-Age=${sessionLife/1000}`
+      :cookie(token,sessionLife/1000));
   }
   function cookie(value,seconds) {
     return `${cookieName}=${value}; Path=${origin?.startsWith('https:')?'/lom/':'/'}; HttpOnly; SameSite=Strict; Max-Age=${seconds}${origin?.startsWith('https:')?'; Secure':''}`;
@@ -493,6 +498,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     const old=playerSession(request);
     if (old) { delete data.sessions[old.key]; commit(); }
     const cookies=[cookie('',0)];
+    if (old?.privateOnly) cookies.push(`${cookieName}=; Path=/lom/game/; HttpOnly; SameSite=Strict; Max-Age=0`);
     if (origin?.startsWith('https:')) {
       cookies.push(cookies[0].replace('Path=/lom/','Path=/lom/game/'));
       cookies.push('lom_team_session=; Path=/lom/studio/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
@@ -501,10 +507,11 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
     response.setHeader('Set-Cookie',cookies);
   }
   function isDeveloper(login) {
-    return login.studio ? login.developer===true : !login.guest&&developerNames.has(login.user)&&data.users[login.user]?.developer===true;
+    return login.studio ? login.developer===true : !login.guest&&
+      (login.localOwner&&data.localCreator===login.user||developerNames.has(login.user)&&data.users[login.user]?.developer===true);
   }
   const isCreator=login=>login.studio?login.creator===true:
-    creatorNames.has(login.user)&&isDeveloper(login);
+    Boolean(login.localOwner&&data.localCreator===login.user)||creatorNames.has(login.user)&&isDeveloper(login);
   function playerAccount(username) {
     return Object.hasOwn(data.users,username)?data.users[username]:null;
   }
@@ -647,7 +654,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
       .map(room=>({id:room.id,host:playerName(room.seats[0]),players:room.seats.length,capacity:6})).reverse();
   }
   const playerAccountName=(player,login)=>player.user.startsWith('guest:')?null:player.user.startsWith('studio:')?
-    (player.user===login?.user?login.name:player.username??player.name):player.user;
+    (player.user===login?.user?login.name:player.username??player.name):playerAccount(player.user)?.privateHost?playerName(player):player.user;
   function lobbySeatReady(room,player) {
     if (!player.id||player.unready) return false;
     if (room.seats.length>2) return true;
@@ -1076,9 +1083,25 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
         const expected=origin??`http://${request.headers.host}`;
         check(allowsOrigin?allowsOrigin(request.headers.origin):request.headers.origin===expected,403,'This request must come from the game website.');
         const login=session(request);
+        if (path==='/host-session') {
+          check(localHostRequest(request)&&request.headers.origin===`http://${request.headers.host}`,404,
+            'Open the game using Host Adventure on the host PC.');
+          const {name}=await readOnlineBody(request);
+          const display=multiplayerName(name);
+          check(display,400,`Enter a name of 1–${playerNameLimit} characters.`);
+          const user=data.localCreator??(login&&!login.studio?login.user:'host-'+randomBytes(8).toString('hex'));
+          if (!Object.hasOwn(data.users,user)) data.users[user]={...makePassword(secret()),privateHost:true};
+          check(data.users[user].active!==false,403,'The local host is disabled.');
+          if (login?.key) delete data.sessions[login.key];
+          data.localCreator=user;
+          data.users[user].displayName=display;
+          setSession(response,user,true);
+          commit([],true);
+          return send(200,answer({user,localOwner:true}));
+        }
         if (path==='/history-link') {
           check(request.pcHistoryLocal,404,'Open the game on the host PC.');
-          check(login,401,'Sign in to your local server account.');
+          check(login,401,'Start hosting on this PC first.');
           const {action,key}=await readOnlineBody(request);
           if (action==='connect') return send(200,await pcHistory.connect(login.user,key));
           if (action==='disconnect') return send(200,await pcHistory.disconnect(login.user));
@@ -1151,12 +1174,12 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
             check(!existing&&!developerNames.has(name),409,'That username is unavailable.');
             data.users[name]=makePassword(password);
           } else {
-            check(checksPassword(existing,password)&&existing&&existing.active!==false,401,'The username or password is incorrect.');
+            check(!existing?.privateHost&&checksPassword(existing,password)&&existing&&existing.active!==false,401,'The username or password is incorrect.');
           }
           if (login?.key) delete data.sessions[login.key];
           setSession(response,name);
           commit();
-          return send(200,answer({user:name}));
+          return send(200,answer({user:name,localOwner:localHostRequest(request)}));
         }
         if (path==='/logout') {
           if (request.studio?.status) fail(request.studio.status,request.studio.error);
@@ -1200,6 +1223,8 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
             }
             return send(200,answer(login,room));
           }
+          if (!data.localCreator&&!login.studio&&localHostRequest(request)&&
+              request.headers.origin===`http://${request.headers.host}`) data.localCreator=user;
           const player=login.studio?{user,name:login.displayName||login.name,username:login.name}:{user};
           const hosted=hostLobby(user);
           const id=hosted?.id??randomBytes(9).toString('base64url');
@@ -1249,11 +1274,14 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
           if (payload.listed===true) check(isListedLobby(room),409,'This lobby is no longer listed or has no open seats.');
           check(!room.run,409,'This adventure has already started.');
           check(room.seats.length<6,409,'This lobby has six players.');
+          const namedGuest=!login&&Object.hasOwn(payload,'guestName');
+          const guestName=namedGuest?multiplayerName(payload.guestName):null;
+          check(!namedGuest||guestName,400,`Enter a name of 1–${playerNameLimit} characters.`);
           member??=createGuestSession(response);
           const player={user:member.user};
           if (member.guest) {
             room.guestNumber=(room.guestNumber??0)+1;
-            player.name='Guest '+room.guestNumber;
+            player.name=guestName??('Guest '+room.guestNumber);
           } else if (member.studio) {
             player.name=member.displayName||member.name;
             player.username=member.name;

@@ -1,4 +1,5 @@
-import { patchNotes } from './patch-notes.js?v=v644';
+import { patchNotes } from './patch-notes.js?v=v647';
+import { playerNameLimit } from './player-name.js';
 
 export function onlineActionId() {
   const bytes=crypto.getRandomValues(new Uint8Array(16));
@@ -162,11 +163,20 @@ export function websiteHosting() {
 }
 
 export async function readDirectLobbies() {
-  const response=await fetch(directory,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(4500)});
-  if (!response.ok) throw Error('Direct host unavailable');
-  const {lobbies}=await response.json();
-  return lobbies.filter(room=>typeof room.host==='string'&&/^[\w-]{12}$/.test(room.id)&&
-    Number.isInteger(room.players)&&room.players>=1&&room.players<6);
+  for (let attempt=0;attempt<2;attempt++) {
+    let response;
+    try {
+      response=await fetch(directory,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(4500)});
+    } catch (error) {
+      if (!attempt) continue;
+      throw error;
+    }
+    if (response.status>=500&&!attempt) continue;
+    if (!response.ok) throw Error('Direct host unavailable');
+    const {lobbies}=await response.json();
+    return lobbies.filter(room=>typeof room.host==='string'&&/^[\w-]{12}$/.test(room.id)&&
+      Number.isInteger(room.players)&&room.players>=1&&room.players<6);
+  }
 }
 
 export function openLobbiesMarkup({lobbies,lobbyStatus,button,escape,directLobbies=[],directLoading=false}) {
@@ -175,7 +185,7 @@ export function openLobbiesMarkup({lobbies,lobbyStatus,button,escape,directLobbi
       <a class="btn primary" href="${directory}?join=${encodeURIComponent(room.id)}" rel="noreferrer">Join</a></li>`).join('')}</ul>`:'';
 
   const content=lobbyStatus==='loading'?'<p class="sub" role="status">Looking for open lobbies…</p>':
-    lobbyStatus==='error'?'<p class="sub" role="alert">Could not load open lobbies.</p>':
+    lobbyStatus==='error'?'<p class="sub" role="alert">Could not load open lobbies. Try Refresh or open the host’s invite link.</p>':
     (!lobbies.length?direct||directLoading?'':'<p class="sub">No open lobbies.</p>':`<ul class="online-rooms">${lobbies.map(lobby=>
       `<li><span>${escape(lobby.host)} <small>${lobby.players} / ${lobby.capacity} seats</small></span>
         ${button('Join','online-join-listed',{value:lobby.id,label:`Join ${lobby.host}’s lobby`})}</li>`
@@ -188,7 +198,14 @@ export function openLobbiesMarkup({lobbies,lobbyStatus,button,escape,directLobbi
 
 export const canCloseHostedLobby=lobby=>Boolean(lobby?.open&&!lobby.running);
 
-export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes,lobbies,lobbyStatus,directLobbies,directLoading,continueRoom,joinChoice}) {
+function nameForm(kind,label) {
+  return `<form data-online-form="${kind}">
+    <label>Your name <input name="player-name" autocomplete="nickname" maxlength="${playerNameLimit}" required autofocus></label>
+    <button class="btn primary">${label}</button>
+  </form>`;
+}
+
+export function lobbyMarkup({connection,user,privateHost,rooms,hostLobby,invite,hosting,resuming,joining,button,escape,heroes,lobbies,lobbyStatus,directLobbies,directLoading,continueRoom,joinChoice}) {
   const title=hosting?'Start Online Adventure':resuming?'Continue Online':'Join Adventure';
   const header=`<h1 tabindex="-1">${title}</h1>${hosting&&!hostLobby?websiteHosting():''}`;
   const back=button('Back','menu',{css:'quiet'});
@@ -199,9 +216,14 @@ export function lobbyMarkup({connection,user,rooms,hostLobby,invite,hosting,resu
   if (joining) return `<main class="shell online-lobby"><section class="online-panel">${header}
     <p class="sub" role="status">Opening the lobby…</p>${back}
   </section></main>`;
+  const existingAccount=()=>`<details class="sub"><summary>Use an existing server account</summary>${signInForm(false,'login')}</details>`;
   if (joinChoice) return `<main class="shell online-lobby"><section class="online-panel">${header}
-    <p class="sub">Sign in to join with your account.</p>
-    ${signInForm(true)}<div class="online-actions">${button('Join as Guest','online-join-guest')}${back}</div>
+    ${nameForm('guest','Join Adventure')}
+    ${existingAccount()}${back}
+  </section></main>`;
+  if (!user&&hosting&&privateHost) return `<main class="shell online-lobby"><section class="online-panel">${header}
+    ${nameForm('host-session','Host Adventure')}
+    ${existingAccount()}${back}
   </section></main>`;
   if (!user&&hosting) return `<main class="shell online-lobby"><section class="online-panel">${header}
     <p class="sub">Sign in to host an online adventure.</p>

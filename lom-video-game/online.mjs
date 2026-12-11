@@ -1,3 +1,4 @@
+import { multiplayerName, playerNameLimit } from './public/player-name.js';
 import { issueHistoryKey, linkedHistoryAccount } from './pc-history-sync.mjs';
 import { validHostedRecap } from './public/history-validation.js';
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -1189,11 +1190,14 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
           if (payload.listed===true) check(isListedLobby(room),409,'This lobby is no longer listed or has no open seats.');
           check(!room.run,409,'This adventure has already started.');
           check(room.seats.length<6,409,'This lobby has six players.');
+          const namedGuest=!login&&Object.hasOwn(payload,'guestName');
+          const guestName=namedGuest?multiplayerName(payload.guestName):null;
+          check(!namedGuest||guestName,400,`Enter a name of 1–${playerNameLimit} characters.`);
           member??=createGuestSession(response);
           const player={user:member.user};
           if (member.guest) {
             room.guestNumber=(room.guestNumber??0)+1;
-            player.name='Guest '+room.guestNumber;
+            player.name=guestName??('Guest '+room.guestNumber);
           } else if (member.studio) {
             player.name=member.displayName||member.name;
             player.username=member.name;

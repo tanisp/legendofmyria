@@ -35,3 +35,10 @@ test('Launch links are scoped to Mac and Windows browsers on the website',()=>{
   location.origin='http://localhost';
   assert.equal(websiteHosting(),'');
 });
+
+test('A temporary directory failure is retried before showing an error',async t=>{
+  let requests=0;
+  t.mock.method(globalThis,'fetch',async()=>++requests===1?new Response(null,{status:503}):Response.json({lobbies:[]}));
+  assert.deepEqual(await readDirectLobbies(),[]);
+  assert.equal(requests,2);
+});

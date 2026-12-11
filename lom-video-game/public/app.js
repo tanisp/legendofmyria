@@ -1,3 +1,4 @@
+import { multiplayerName, playerNameLimit } from './player-name.js';
 import { watchRoom } from './room-socket.js?v=v646';
 import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v641';
 import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v644';
@@ -6,9 +7,9 @@ import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRes
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v646-download';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v647';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v646';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v647';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -4098,7 +4099,7 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
     resultRecapOrigin={run:completed,room:online.room,activeHero,spectatedHero};
     currentRunRecap=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?online.room.seat:null,
       {device:onlineRun?online.room.device:completed.device,
-        accountNames:onlineRun?online.room.players.map(player=>player.accountName??player.name):[]});
+        accountNames:onlineRun?online.room.players.map(player=>player.accountName??player.name??player.user):[]});
     selectedRun=currentRunRecap.mode+':'+currentRunRecap.id;
     if (onlineRun) leaveRoomView();
     else void recordOfflineRun(completed);
@@ -5100,7 +5101,7 @@ function render(options = {}) {
   nextCombatChoice='';
   const body = screen === 'menu' ? menu() : screen==='glossary'?glossaryView(glossaryTab,glossaryQuery,glossaryOptions()):screen==='stats'?statsScreen(statsRuns,selectedRecap):screen==='replay'?
     replayView(runReplay.run,runReplay.replay,replayStep,{button,escape,portrait:heroPortrait,preview:(art,css)=>artButton(art,'card-face',{css,lazy:true})}):
-    screen==='online' ? lobbyMarkup({...online,button,escape,heroes,continueRoom:room=>onlineContinue(room,false,true)}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
+    screen==='online' ? lobbyMarkup({...online,privateHost:Boolean(document.querySelector('meta[name="lom-pc-history"]')),button,escape,heroes,continueRoom:room=>onlineContinue(room,false,true)}) : screen==='players' ? playerCountScreen() : screen === 'setup' ? setupScreen()
     : state.phase === 'rewards' ? rewardScreen() : state.phase === 'map' ? routeScreen() : state.phase === 'formation' ? formationScreen()
     : state.phase === 'combat' ? battlefield() : resultScreen();
   const prompt=localEndChoice?.prompt??state?.combat?.prompt;
@@ -10004,10 +10005,10 @@ function chooseInviteAccount(code,listed=false) {
   render({focusHeading:true});
 }
 
-async function enterInvite(code,{listed=false,guest=false}={}) {
+async function enterInvite(code,{listed=false,guestName=null}={}) {
   if (!/^[\w-]{12}$/.test(code)) throw Error('Enter a valid 12-character invite code.');
   const known=online.rooms.some(item=>item.id===code);
-  if (!known&&!guest&&!online.user) return chooseInviteAccount(code,listed);
+  if (!known&&!guestName&&!online.user) return chooseInviteAccount(code,listed);
   const inline=screen==='menu'&&menuSection==='join';
   online.invite=code;
   online.joining=true;
@@ -10015,7 +10016,7 @@ async function enterInvite(code,{listed=false,guest=false}={}) {
   try {
     const path='rooms/'+code;
     const signedIn=Boolean(online.user);
-    const snapshot=await (known?onlineRequest(path):onlineRequest(path+'/join',listed?{listed:true}:{}));
+    const snapshot=await (known?onlineRequest(path):onlineRequest(path+'/join',{...(listed?{listed:true}:{}),...(guestName?{guestName}:{})}));
     if ((screen==='online'||inline&&screen==='menu'&&menuSection==='join')&&online.invite===code) {
       if (signedIn&&!snapshot.user) {
         const session=await onlineRequest('session');
@@ -10124,10 +10125,6 @@ function onlineClick(action,id) {
     return showOnlineConnection();
   }
   if (action==='online-open') return onlineOperation(async()=>receiveRoom(await onlineRequest('rooms/'+id),{force:true}));
-  if (action==='online-join-guest') return onlineOperation(async()=>{
-    const choice=online.joinChoice;
-    if (choice) await enterInvite(choice.code,{...choice,guest:true});
-  },{preserve:true});
   if (action==='online-guest-sign-in') return onlineOperation(async()=>{
     const room=online.room;
     if (online.user||!room||room.run||room.seat===0) return;
@@ -10194,7 +10191,17 @@ root.addEventListener('submit',event=>{
   event.preventDefault();
   const values=new FormData(event.target);
   onlineOperation(async()=>{
-    if (kind==='session') {
+    if (kind==='guest'||kind==='host-session') {
+      const name=multiplayerName(values.get('player-name'));
+      if (!name) throw Error(`Enter a name of 1–${playerNameLimit} characters.`);
+      if (kind==='guest') {
+        const choice=online.joinChoice;
+        if (choice) await enterInvite(choice.code,{...choice,guestName:name});
+      } else {
+        receiveRoom(await onlineRequest('host-session',{name}));
+        await openOnlineLobby();
+      }
+    } else if (kind==='session') {
       const credentials={username:values.get('username'),password:values.get('password'),mode:event.submitter?.value??'login'};
       const choice=screen==='online'&&online.joinChoice;
       const result=await onlineRequest('session',credentials);
@@ -10240,7 +10247,7 @@ async function initializeOnline(restoreRoom,session) {
   if (id && (screen==='menu'||screen==='online')) {
     screen='online';
     if (online.connection==='ready'&&(online.invite||online.rooms.some(room=>room.id===id))) {
-      return onlineOperation(()=>enterInvite(id));
+      return onlineOperation(()=>enterInvite(id,{listed:onlineQuery.get('listed')==='1'}));
     }
   }
   if (screen==='menu'||screen==='online'||['run','setup'].includes(screen)&&!inRoom()) render();
