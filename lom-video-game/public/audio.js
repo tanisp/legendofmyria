@@ -117,7 +117,7 @@ export function enableAudio(settings,desktopLayout) {
       master=gain(ctx.destination);sfx=gain(master);music=gain(master);
       setAudioSettings(prefs);
       for (const name of ['confirm','click','back','transition','draw','play','transfer','energy','slide',
-          'light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex']) buffer(name);
+          'light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex','hover','ping']) buffer(name);
     }
     if (ctx.state!=='running') ctx.resume().catch(()=>{});
     if (track?.element.paused&&!track.element.error) track.element.play().catch(()=>{});
@@ -127,7 +127,8 @@ export function enableAudio(settings,desktopLayout) {
 export function sound(name) {
   if (!ctx||!name||prefs.muteAll||!prefs.sfxVolume||!prefs.masterVolume||document.hidden||!document.hasFocus()) return;
   const now=performance.now();
-  if (now-(last.get(name)??-Infinity)<(name==='draw'?55:name==='hex'?15:45)) return;
+  const interval=name==='hover'?80:name==='draw'?55:name==='hex'?15:45;
+  if (now-(last.get(name)??-Infinity)<interval) return;
   last.set(name,now);
   buffer(name).then(data=>{
     if (!data||performance.now()-now>350||prefs.muteAll||document.hidden||!document.hasFocus()) return;

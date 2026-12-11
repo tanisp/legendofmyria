@@ -1,15 +1,15 @@
 import { multiplayerName, playerNameLimit } from './player-name.js';
 import { watchRoom } from './room-socket.js?v=v646';
-import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v649';
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v644';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v644';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v644';
+import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v650';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v650';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v650';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v650';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v649';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v650';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v649';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v650';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -2409,6 +2409,7 @@ function flashWaitingHeroes() {
 
 function showPing(ping) {
   if (!ping||ping.phase!==state.phase||ping.depth!==state.depth||ping.round!==state.combat?.round) return;
+  sound('ping');
   if (ping.target==='ready-reminder') {
     flashWaitingHeroes();
     return;
@@ -7147,6 +7148,7 @@ function beginCardHover(next,event,fanTarget=false) {
   shrinkCardHover();
   hoverPointer=[event.clientX,event.clientY];
   hoverCard=next.anchor;
+  if (event.pointerType==='mouse'&&!event.buttons) sound('hover');
   const grow=()=>{
     if (hoverCard!==next.anchor||activeDrag||cardSpotlightOpen()) return;
     const pointedAt=document.elementFromPoint(...hoverPointer);
@@ -7240,6 +7242,14 @@ function bindCardHover(surface) {
   },{capture:true,passive:false});
 }
 bindCardHover(root);
+root.addEventListener('pointerover',event=>{
+  if (event.pointerType!=='mouse'||event.buttons||activeDrag||cardSpotlightOpen()) return;
+  const control=event.target.closest('button, summary, a[href], [role="tab"]');
+  if (!control||control.matches(':disabled, [aria-disabled="true"]')||
+      !control.closest('.main-menu, dialog, [popover], nav, .setup-frame, .setup-footer')||
+      control.contains(event.relatedTarget)||hoverCardAt(event.target)) return;
+  sound('hover');
+});
 root.addEventListener('wheel',event=>{
   if (event.ctrlKey||event.defaultPrevented||!event.cancelable||event.deltaX||!event.deltaY) return;
   const strip=event.target.closest('.resource-cards');

@@ -1,4 +1,4 @@
-import { patchNotes } from './patch-notes.js?v=v649';
+import { patchNotes } from './patch-notes.js?v=v650';
 import { playerNameLimit } from './player-name.js';
 
 export function onlineActionId() {

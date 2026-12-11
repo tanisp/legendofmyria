@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v650',tags:['ux','multiplayer'],notes:[
+    'Hover over cards and menus to hear a soft tap. Pings and Ready reminders have a short chime.'
+  ]},
   {version:'Beta v649',tags:['multiplayer','bugfix'],notes:[
     'The soundtrack also plays in games hosted by LOM Server.'
   ]},
@@ -2034,6 +2037,20 @@ export const patchNotes = [
 
 // Key each milestone by the last patch it covers. New patches begin the next 50-patch block.
 const milestones = {
+  650: {
+    name: 'The Sound of Myria',
+    icon: 'decks',
+    highlights: [
+      ['Hear cards hit the table','Drawing, playing, moving cards between piles, and activating Energy each have their own sound.'],
+      ['Feel the hit','Sword throws and impacts grow heavier with damage. Blocks, dodges, buffs, and debuffs have distinct cues.'],
+      ['A soundtrack for the adventure','Music follows the menu, map, combats, and endings. The Zenith has its own rotation.'],
+      ['Set your volume','Adjust master volume, music, and sound effects independently. The game goes quiet when you switch away.'],
+      ['Signal your party','Pings flash on the board and play a short chime. Ready reminders show who is still waiting.'],
+      ['Give cards room','Combat card rows adapt to crowded hands, keep locked rows stable, and make nearby cards easier to see.'],
+      ['Host on Windows','Use LOM Server to host on your PC, share an HTTPS invite, and sync finished adventures to your account.'],
+      ['Join with a name','Guest players can follow an invite and choose a name to enter the lobby.']
+    ]
+  },
   50: {
     name: 'The Adventure Begins',
     icon: 'map',
