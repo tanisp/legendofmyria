@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v642',tags:['visual'],notes:[
+    'The Curse sound plays when the card lands.',
+    'Desktop hands overlap before cards shrink. Remaining cards slide into place after a play.',
+    'Empty space in Energy and In-Play keeps the normal cursor. Click it to resize locked rows.'
+  ]},
   {version:'Beta v641',tags:['ux'],notes:[
     'Menus, tabs and settings use a softer click. Ready, End Turn and confirmed choices keep the full Confirm sound.'
   ]},

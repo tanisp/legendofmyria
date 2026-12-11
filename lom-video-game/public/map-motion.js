@@ -1,4 +1,4 @@
-import { animateMotion } from './combat-motion.js?v=v641';
+import { animateMotion } from './combat-motion.js?v=v642';
 import { sound } from './audio.js?v=v641';
 
 function hexContact(animation,tile) {

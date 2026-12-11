@@ -1,13 +1,13 @@
 import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v641';
-import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v641';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v641';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v641';
+import { captureMapTravel, playMapReveal, playMapTravel } from './map-motion.js?v=v642';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v642';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v642';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
-import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v641';
+import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v642';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v641';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v642';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -491,6 +491,7 @@ let runClockStarted = null;
 let redStripHold=null;
 let redStripAnimation=null;
 let combatLayoutHold=null;
+let handSlideUntil=0;
 let spentReflow=null;
 const heldBoardTokens=new Map();
 const heldCurseCards=new Map();
@@ -2099,11 +2100,12 @@ function fitCombatResources() {
 }
 window.addEventListener('resize',fitCombatResources);
 
+const handLayoutSelector='.hand-scroll > .card-stack[data-motion-slot]';
 const combatLayoutSelector='.combat-cards [data-motion-slot], [data-combat-divider]';
 const spentLayoutKey=node=>node.dataset.motionSlot??node.dataset.combatDivider;
-function animateCombatLayout(before,{duration=260,delay=0,includeResources=true,handWidth}={}) {
+function animateCombatLayout(before,{duration=260,delay=0,includeResources=true,handWidth,selector=combatLayoutSelector}={}) {
   const timing={duration,delay,easing:'ease-in-out',fill:'backwards'};
-  for (const node of root.querySelectorAll(combatLayoutSelector)) {
+  for (const node of root.querySelectorAll(selector)) {
     if (node.querySelector('.motion-resource-covered')||!includeResources&&node.matches('.resource-stack')) continue;
     const old=before.get(spentLayoutKey(node));
     const box=node.getBoundingClientRect();
@@ -4998,6 +5000,11 @@ function render(options = {}) {
   }
   const oldLayout=layoutLayer||heldStrips&&drawingHand?new Map([...root.querySelectorAll(combatLayoutSelector)].map(node=>
     [spentLayoutKey(node),node.getBoundingClientRect()])):null;
+  // A play can remove a card without a resource animation. Capture live positions
+  // again on interrupted slides so rapid plays continue from the displayed frame.
+  const priorHand=animateResources&&desktopCards.matches&&!turningOver&&!redStripHold
+    ? new Map([...root.querySelectorAll(handLayoutSelector)].map(node=>
+      [spentLayoutKey(node),oldLayout?.get(spentLayoutKey(node))??node.getBoundingClientRect()])) : null;
   const oldHandWidth=oldLayout&&root.querySelector('[data-combat-scroll="hand"]')?.getBoundingClientRect().width;
   let redDelay=0, resourceSlide=Infinity, resourceSlideDuration=0, playedArrival=Infinity, handArrival=0, handDraw=Infinity;
   let lastAutoActivation=0;
@@ -5280,14 +5287,26 @@ function render(options = {}) {
     };
     hold.animation.finished.then(reveal,reveal);
   } else layoutLayer?.remove();
+  const now=performance.now();
+  const sameHand=priorHand?.size && priorHand.keys().next().value.startsWith(handPrefix);
+  if (sameHand && priorHand.size>root.querySelectorAll(handLayoutSelector).length)
+    handSlideUntil=now+motionTime(245);
+  const slideHand=sameHand && handSlideUntil>now;
+  if (slideHand) {
+    animateCombatLayout(priorHand,{selector:handLayoutSelector,duration:(handSlideUntil-now)/motionTime(1)});
+    // A longer resource animation must not pull settled cards back to their old slots.
+    if (combatLayoutHold) combatLayoutHold.handReleased=true;
+  }
   if (combatLayoutHold) {
-    const {layer,oldLayout,handWidth,duration,releaseAt}=combatLayoutHold;
+    const {layer,oldLayout,handWidth,duration,releaseAt,handReleased}=combatLayoutHold;
     root.querySelector('.combat-cards-frame')?.classList.add('combat-layout-hidden','hand-play-through');
     for (const copy of layer.querySelectorAll('[data-held-slot^="hand:"]')) {
       const live=root.querySelector(`.hand [data-motion-slot="${CSS.escape(copy.dataset.heldSlot)}"]`);
       if (live) copy.style.visibility='hidden';
     }
-    animateCombatLayout(oldLayout,{duration,delay:Math.max(0,releaseAt-performance.now())/motionTime(1),handWidth});
+    const delay=Math.max(0,releaseAt-performance.now())/motionTime(1);
+    animateCombatLayout(oldLayout,{duration,delay,handWidth:handReleased?undefined:handWidth,
+      selector:handReleased?'.combat-cards .resource-stack[data-motion-slot], [data-combat-divider]':combatLayoutSelector});
   }
   pendingBattleIntro=false;
   combatIntro?.play();

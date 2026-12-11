@@ -4344,7 +4344,7 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 @media (min-width:900px) and (pointer:fine) {
   .battlefield .hand-scroll { justify-content:safe center; overflow-y:hidden; gap:.5rem; }
   .battlefield .combat-cards .hand-scroll > .card-stack:not(:only-child) {
-    width:min(var(--combat-face-width),calc((100cqh - 10px) / 1.69));
+    width:var(--fan-width);
     height:auto; aspect-ratio:5/7;
   }
   .battlefield .hand-scroll > .card-stack:not(:only-child) > .art-button {
@@ -4362,17 +4362,14 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   }
   .battlefield .hand-scroll > .card-stack > .art-button:has(.hover-card-slot) { box-shadow:none; }
   /* Reserve both outer rotations plus the 10% hover shifts. Fit even long hands. */
-  .battlefield .combat-cards .hand-scroll:has(> .card-stack:nth-child(7)) {
+  .battlefield .combat-cards .hand-scroll:has(> .card-stack:nth-child(2)) {
     --fan-width:min(200px,calc((100cqh - 20px) / 1.69),
-      calc((100cqw - 20px) / (1.4 + .36 * (var(--strip-weight) - 1))));
+      calc((100cqw - 20px) / (1.4 + .20 * (var(--strip-weight) - 1))));
     --fan-step:min(calc((100cqw - 20px - 1.4 * var(--fan-width)) / (var(--strip-weight) - 1)),
       calc(var(--fan-width) + .5rem));
     gap:0;
   }
-  .battlefield .combat-cards .hand-scroll:has(> .card-stack:nth-child(7)) > .card-stack {
-    width:var(--fan-width);
-  }
-  .battlefield .combat-cards .hand-scroll:has(> .card-stack:nth-child(7)) > .card-stack:not(:last-child) {
+  .battlefield .combat-cards .hand-scroll:has(> .card-stack:nth-child(2)) > .card-stack:not(:last-child) {
     margin-inline-end:calc(var(--fan-step) - var(--fan-width));
   }
 }
@@ -4419,7 +4416,6 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   .combat-cards:where(:has(.energy-area .resource-stack:not(.spent-stack)):not(:has(.play-area .resource-stack:not(.spent-stack)))) { --play-height:40%; }
   .combat-cards[data-lock-rows="play"] { --play-height:60%; }
   .combat-cards[data-lock-rows="energy"] { --play-height:40%; }
-  .combat-cards[data-lock-rows]:has(.play-area + .energy-area) :is(.combat-resources,.resource-cards) { cursor:pointer; }
   .combat-cards:not([data-lock-rows]):has(.play-area:hover,.play-area :focus-visible) { --play-height:60%; }
   .combat-cards:not([data-lock-rows]):has(.energy-area:hover,.energy-area :focus-visible) { --play-height:40%; }
   .combat-cards:not([data-lock-rows]):has(.play-area .resource-card .hover-card-slot) { --play-height:60%; }

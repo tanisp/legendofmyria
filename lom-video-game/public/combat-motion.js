@@ -2475,14 +2475,15 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const curse=art[0];
       const startAt=(event.partyMotion?.atImpact&&curse.recipient?arrivalFor(curse.recipient):null)??delay;
       const duration=420, arrival=startAt+duration;
-      cueSound(event,startAt);
       const sprite=animatePileFlight(curse,(origin,destination)=>{
         const arc=clampedPoint((origin[0]+destination[0])/2,(origin[1]+destination[1])/2-36);
         return [frame(origin,'scale(.34)',0,0),frame(arc,'scale(.91)',1,.56),frame(destination,'scale(.27)',0,1)];
       },route,{duration,delay:startAt,kind:'curse-transfer'});
       highlightPile(from,startAt,arrival);
       highlightPile(to,arrival,arrival+pileGlowTail,true);
-      onBoardTokens?.({curse:curse.key,pile:to},arrival,sprite.getAnimations()[0]);
+      const flight=sprite.getAnimations()[0];
+      flight.addEventListener('finish',()=>sound(soundFor(event,heroCount)),{once:true});
+      onBoardTokens?.({curse:curse.key,pile:to},arrival,flight);
       if (curse.recipient) {
         const icon=document.createElement('img');
         icon.src=path(curse.image);
