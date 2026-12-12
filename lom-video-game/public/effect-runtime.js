@@ -588,8 +588,8 @@ export function createEffects(api) {
         case 'apply': return value(second)>0&&(scope?.[0]==='consecutive'
           ?consecutiveScope(state,selection,scope).flat():enemyScope(state,selection,scope)).some(foe=>
           !enemies[foe.kind]?.immunity?.includes(first)&&!(foe.id==='location'&&['poison','bleed'].includes(first)));
-        case 'spend': return (first==='mark'?enemyFor(state,selection)?.tokens.mark>0:canSpend(first))&&
-          second.some(step=>canResolve(step,selection));
+        case 'spend': return first==='mark'?enemyFor(state,selection)?.tokens.mark>0:canSpend(first)>0;
+        case 'choice': return second.some(([, ...steps])=>!steps.length||steps.some(step=>canResolve(step,selection)));
         case 'choose-target': return targetCandidates(first,second,true,applicableOnly?selection:{...selection,playedTarget:null}).length>0;
         case 'copy-negative': return first==='in'?enemyScope(state,selection,'neighbors').some(foe=>
           negativeTokens.some(token=>foe.tokens[token])):true;
@@ -1250,8 +1250,9 @@ export function createEffects(api) {
       }
       case 'choose-target': {
         const choices=targetCandidates(a,b,d).map(foe=>[namedTarget(foe),['set','target',foe.id],...b]);
-        if (d) chooseTarget('Choose an enemy',choices,c);
-        else chooseEnemy('Choose an enemy',choices,c);
+        if (!d) chooseEnemy('Choose an enemy',choices,c);
+        else if (context.playedTarget!=null) chooseTarget('Choose an enemy',choices,c);
+        else prompt('Choose an enemy',choices,c);
         break;
       }
       case 'choose-energy-loss': {

@@ -96,8 +96,7 @@ const main = {
   SH05:[gain('stealth'),choose('Choose Dark Whispers', ['Keen',gain('keen')],['Heal 1',heal(1)])],
   SH06:[gain('stealth'),gain('move'),draw(2),['hand','top',1]],
   SH07:[gain('stealth'),gain('move'),draw(1),selectAlly(adjacent,draw(1))],
-  SH08:[choose('Lethal Dose',
-    ['Consume Mark to apply Poison',selectApplicableTarget(spend('mark',apply('poison')))],['Skip'])], SH09:[push(3),apply('blind'),apply('poison'),apply('mark')],
+  SH08:[selectApplicableTarget(spend('mark',apply('poison')))], SH09:[push(3),apply('blind'),apply('poison'),apply('mark')],
   SH10:[push(5),apply('mark'),when(atLeast('stealth',1),refresh(1))],
   SH11:[hit(1,{apply:['mark']})], SH12:[hit(1,{markSteps:[draw(3),discard(2)]})],
   SH13:[hit(1,{markApply:'poison'})], SH14:[hit(['if',atLeast('stealth',1),4,1])],
@@ -174,7 +173,7 @@ export const programs = {
 export const discounts = { AD01:'mana', AD02:'focus', RV15:'focus' };
 
 export const abilitiesOnActivate = {
-  CW01:[selectTarget(choose('Creeping Darkness',['Apply Blind',apply('blind')],
+  CW01:[selectApplicableTarget(choose('Creeping Darkness',['Apply Blind',apply('blind')],
     ['Copy adjacent tokens',['copy-negative','in']]))],
   CW03:[selectTarget(apply('poison',['half-up','mana']))], LB01:[choose('Ascension',['Play an Energy',['play-energy']],['Draw 2',draw(2)])],
   LB03:[heal(1),selectAlly(adjacent,heal(1))], PF01:[gain('stealth'),draw(1)],

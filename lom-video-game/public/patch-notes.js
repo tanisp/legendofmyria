@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v666',tags:['rules','bugfix'],notes:[
+    'Lethal Dose requires a target with Mark in range and spends that Mark to apply Poison. If there is no Mark to spend, it plays without targeting.',
+    'Lethal Venom requires a Poison target whenever one is available. Deferred targeting asks for confirmation even with one eligible target.'
+  ]},
   {version:'Beta v665',tags:['ux','rules'],notes:[
     'Creeping Darkness chooses its target before choosing Blind or copying adjacent tokens.',
     'Conceal I and Inner Power I ask for a target only when their Mark effect is ready. Lethal Venom and Lethal Dose can be played without an eligible Poison target.',

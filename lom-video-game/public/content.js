@@ -1,5 +1,5 @@
 import data from './data-2027.js?v=v645';
-import { programs, relicPrograms } from './effects-2027.js?v=v665';
+import { programs, relicPrograms } from './effects-2027.js?v=v666';
 
 export const ranks = ['Front', 'Middle', 'Back'];
 const heroSlotsByCount = [[],[0,1,2],[0,1,2],[0,1,2],[0,1,1,2],[0,0,1,2,2],[0,0,1,1,2,2]];
