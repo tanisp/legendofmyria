@@ -1,0 +1,9 @@
+# Research and upstream skills
+
+This skill adapts ideas without importing code, dependencies, or artifact-specific rendering rules.
+
+- [OpenAI Build Dashboard](https://github.com/openai/plugins/blob/main/plugins/data-analytics/skills/build-dashboard/SKILL.md): useful separation between the dashboard's job, control scope, and the details of each visual. Adapt its audience-first default view and checks that panels reconcile; keep the project's own rendering system.
+- [OpenAI Visualize Data](https://github.com/openai/plugins/blob/main/plugins/data-analytics/skills/visualize-data/SKILL.md): choose the analytical question before the encoding; retain enough contextual data to audit a chart. Its artifact and widget delivery advice is specific to that tool, not a requirement for existing sites.
+- [Atlassian Labs Data Visualization](https://github.com/atlassian-labs/data-visualization-skill): reusable style defaults and Plotly patterns are helpful when the task already uses Plotly. Do not add Plotly or require a creation-date annotation; visible data timestamps should describe what was observed.
+- [ONS: choosing a chart type](https://service-manual.ons.gov.uk/data-visualisation/chart-types/choosing-a-chart-type) and [Heer and Bostock's graphical perception research](https://hci.stanford.edu/publications/paper.php?id=142): match encoding to the relationship and favor aligned positions/lengths when comparing values precisely.
+- [Government Analysis Function: dashboard design and accessibility testing](https://analysisfunction.civilservice.gov.uk/policy-store/data-visualisation-testing-dashboards-for-design-and-accessibility/) and [W3C WAI: complex images](https://www.w3.org/WAI/tutorials/images/complex/): verify real interaction, and provide an equivalent way to understand and retrieve the chart's information.

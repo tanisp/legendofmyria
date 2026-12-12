@@ -1,0 +1,7 @@
+# Use Present Data for Myria stats
+
+Start with the [shared Present Data skill](../../present-data/SKILL.md) for the analytical question and visual form. Read [Myria's UI conventions](myria-ui-conventions.md) for game-specific presentation and use the existing stats/replay definitions. This guide is design direction for requested work, not a standing request to redesign screens.
+
+- **One run:** Answer "How did this run go?" first with outcome, heroes, and the relevant build/time. A fight-by-fight trail or compact route with the turning point marked can be the central visual. Preserve fight labels (including +), rounds, and ending HPs; distinguish campfire healing from other HP changes. Keep exact numbers and rewards reasoning in combat detail. Do not infer chronology from aggregate totals; if replay evidence is incomplete, show only what the recorded data supports.
+- **Across runs:** Answer a different question, such as "Which encounters are taking longest?" Show the included build/difficulty, whether defeats or abandoned runs count, and sample sizes. Use common-scale bars or dots before reaching for a dense stats grid. Keep access to fight-level evidence and don't put cross-run frequency into an individual recap.
+- Separate the visual choice from data correctness. One expressive element can make the story readable at a glance; it should still leave figures, qualifiers, and controls readable at phone width. Check a complete, a partially recorded, and a small-sample state when the requested change touches them.

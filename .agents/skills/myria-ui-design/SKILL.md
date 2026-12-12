@@ -5,7 +5,7 @@ description: Design or revise Legend of Myria's player-facing browser UI, includ
 
 # Design and polish Myria UI
 
-Read the [project overview](../../../lom-video-game/docs/project-overview.md) and the relevant section of [Myria UI conventions](references/myria-ui-conventions.md). This skill works without the personal Game UI Design skill installed. For a new screen, substantial redesign, or explicit second opinion, read [optional critique guidance](references/critique.md).
+Read the [project overview](../../../lom-video-game/docs/project-overview.md) and the relevant section of [Myria UI conventions](references/myria-ui-conventions.md). This skill works without the personal Game UI Design skill installed. For aggregate stats or recaps, also use [Myria stats and recaps](references/stats-and-recaps.md). For a new screen, substantial redesign, or explicit second opinion, read [optional critique guidance](references/critique.md).
 
 1. Recreate the actual screen and state before editing. Use the latest correction as the acceptance criterion, not the earlier interpretation. Identify what must stay the same: existing text, order, desktop layout, data, or game rules. For a small correction, do not redesign the surface. For an open-ended redesign, use an accepted Myria screen as a visual reference and clarify only the choice that would materially affect the result.
 2. Make the requested information or action easy to find where players already look. In combat preserve the board, selection and targeting; in menus preserve established labels and controls; in recaps group related values without merging their meanings. Use the game's existing styles, tokens, and components before creating another panel or pattern.

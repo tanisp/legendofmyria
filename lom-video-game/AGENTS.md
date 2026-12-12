@@ -10,6 +10,8 @@ Follow the user's conditions for the current run. Unless the user says otherwise
 
 Start with the [project overview](docs/project-overview.md). Use this checkout's engine, content and tests as the baseline. Live builds, local saves and the external art workspace have their own state.
 
+For stats, charts, comparisons, and run recaps, use the shared [Present Data skill](../.agents/skills/present-data/SKILL.md) with the [Myria stats and recap guidance](../.agents/skills/myria-ui-design/references/stats-and-recaps.md).
+
 For player-facing layout, presentation, and interaction changes, read the [Myria UI design skill](../.agents/skills/myria-ui-design/SKILL.md). For mixed changes, use it alongside gameplay verification.
 
 Use the repository skills for [gameplay and UI verification](../.agents/skills/myria-verify-change/SKILL.md), [tabletop content imports](../.agents/skills/myria-import-content/SKILL.md), and [video game releases](../.agents/skills/myria-release/SKILL.md) when the task calls for them. See [replay stats backfill](README.md#backfill-run-stats-from-saved-replays) for historical stats work.
