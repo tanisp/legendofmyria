@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v676',tags:['rules','balance'],notes:[
+    'Starting ability decks use four Strikes and both Tier II Core cards at every player count.',
+    'Devoted (DEV) is a difficulty modifier that starts the hero with Tier I Core cards.'
+  ]},
   {version:'Beta v675',tags:['visual','bugfix'],notes:[
     'Mobile hand-card glows follow the card artwork, including while the hand scrolls.'
   ]},

@@ -251,13 +251,12 @@ test('one to six players can draft and enter combat with the player-count setup'
   for (let count=1;count<=6;count++) {
     const setup=ids.slice(0,count).map((id,index)=>({id,mentor:count<=2?['pathfinder','lightbringer'][index]:undefined}));
     const initial=createRun(setup,242);
-    const tier=count<=3?2:1;
     assert.deepEqual(heroSlots(count),expected[count-1]);
     assert.equal(new Set(initial.party.map(hero=>heroSlot(initial.party,hero))).size,count);
     for (const hero of initial.party) {
       assert.equal(hero.heroic.length,count<=2?2:1);
-      assert.equal(hero.deck.filter(card=>card.id==='strike').length,Math.max(count,4));
-      assert.equal(hero.deck.filter(card=>cards[card.id].core&&card.id.endsWith(String(tier))).length,2);
+      assert.equal(hero.deck.filter(card=>card.id==='strike').length,4);
+      assert.equal(hero.deck.filter(card=>cards[card.id].core&&card.id.endsWith('2')).length,2);
     }
     let state=draft(initial);
     const node=availableNodes(state)[0];
@@ -4610,4 +4609,26 @@ test('Makeshift Barricade signals blocked hits across ranks only while intact',(
   assert.ok(result.combat.motionEvents.some(e=>e.mode==='hp'&&e.from==='target:'+large.id&&e.art[0].barricade));
   state.combat.location.hp=0;
   assert.ok(play(state,'strike',{target:large.id}).combat.enemies[0].hp<large.hp);
+});
+
+test('every party size starts with four Strikes and the Core tier chosen by Devoted',()=>{
+  const ids=['reaver','shifter','tidecaller','spellslinger','adept','crow'];
+  for (let count=1;count<=6;count++) {
+    for (const devoted of [false,true]) {
+      const setup=ids.slice(0,count).map((id,index)=>({id,mentor:['pathfinder','lightbringer'][index],
+        modifiers:devoted?['heroic','corrupted','devoted','legendary']:[]}));
+      const run=createRun(setup,242);
+      for(const hero of run.party) {
+        const deck=hero.deck.map(card=>card.id);
+        assert.equal(deck.filter(id=>id==='strike').length,4,hero.id);
+        const core=deck.filter(id=>cards[id].core);
+        assert.equal(core.length,2,hero.id);
+        assert.ok(core.every(id=>id.endsWith(devoted?'1':'2')),hero.id);
+        assert.equal(deck.includes('corruption'),devoted);
+        assert.equal(deck.length,devoted?11:10);
+        assert.deepEqual(hero.energy,['basic','basic','basic']);
+        assert.equal(hero.heroic.length,count<=2?2:1);
+      }
+    }
+  }
 });

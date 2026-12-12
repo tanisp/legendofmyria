@@ -142,11 +142,14 @@ function enterPlay(actor, entry) {
   delete entry.forceLoss;
   actor.played.push(entry);
 }
-export function startingLoadout(hero,partySize=1) {
+export const difficultyModifierIds=['heroic','corrupted','devoted','legendary'];
+
+export function startingLoadout(hero) {
   const modifiers = hero.modifiers ?? [];
-  const core = ['a','b'].map(group=>heroes[hero.id].prefix+group+(partySize<=3?2:1));
+  const tier=modifiers.includes('devoted')?1:2;
+  const core = ['a','b'].map(group=>heroes[hero.id].prefix+group+tier);
   return {
-    core, deck:[...Array(Math.max(4,partySize)).fill('strike'),...starter,...core,...(modifiers.includes('corrupted')?['corruption']:[])],
+    core, deck:[...Array(4).fill('strike'),...starter,...core,...(modifiers.includes('corrupted')?['corruption']:[])],
     energy:Array(3).fill('basic')
   };
 }
@@ -171,8 +174,8 @@ export function createRun(setup, seed = Date.now()>>>0, build) {
     if (entry.rank!==undefined) require(choice(ranks,entry.rank)&&(setup.length>3||free.includes(entry.rank)),'Choose different starting ranks.');
     const slot=free.find(slot=>slots[slot]===(entry.rank??heroes[entry.id].rank))??free[0];
     const modifiers=[...new Set(entry.modifiers??[])];
-    require(modifiers.every(modifier=>['heroic','legendary','corrupted'].includes(modifier)),'Choose valid difficulty modifiers.');
-    const loadout = startingLoadout({...entry,modifiers},setup.length);
+    require(modifiers.every(modifier=>difficultyModifierIds.includes(modifier)),'Choose valid difficulty modifiers.');
+    const loadout = startingLoadout({...entry,modifiers});
     state.party.push({
       id:entry.id,rank:slots[slot],...(setup.length>3?{slot}:{}),hp:heroHP,modifiers,curseNext:false,
       deck:loadout.deck.map(id=>cardInstance(state,id)),

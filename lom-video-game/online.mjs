@@ -6,7 +6,7 @@ import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeE
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { partyEnergyLossPrompt } from './public/effect-runtime.js';
-import { createRun, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, supply, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
+import { createRun, difficultyModifierIds, dispatch, curseCardsRemaining, restoreBattleState, canReady, isProceed, readinessVote, unchangedRewardVotes, rewardReadySeats, holdRewardAdvanceAfterUndo, forecastCard, pendingPushForecast, planEndTurn, tidecallerEaseChoice, heroTurnOpen, supply, effectChoiceSignature as promptSignature, enemyPromptLabel, reserveCardPayment, refundCardPayment, matchEffectChoice, resolvingCards } from './public/engine.js';
 import { encounters, encounterName, heroes } from './public/content.js';
 import { backfillRedDraws } from './public/red-draw-history.js';
 import { historyDetail, isRunDevice, keepRunHistory, summarizeRun } from './public/run-history.js';
@@ -1370,7 +1370,7 @@ export function createOnlineService({directory,origin,allowsOrigin,developers=''
             if (room.seats.length<=2) check(typeof mentor==='string'&&Object.hasOwn(heroes,mentor)&&mentor!==payload.id&&
               !others.some(player=>player.id===mentor||player.mentor===mentor),409,'Choose a second Heroic Energy from an unplayed hero.');
             const modifiers=payload.modifiers??[];
-            check(Array.isArray(modifiers)&&modifiers.length<=3&&modifiers.every(modifier=>['heroic','legendary','corrupted'].includes(modifier)),400,'Choose valid difficulty modifiers.');
+            check(Array.isArray(modifiers)&&modifiers.length<=difficultyModifierIds.length&&modifiers.every(modifier=>difficultyModifierIds.includes(modifier)),400,'Choose valid difficulty modifiers.');
             check(payload.device===undefined||isRunDevice(payload.device),400,'Choose a valid run device.');
             for (const other of others) if (other.mentor===payload.id) other.mentor=null;
             Object.assign(room.seats[seat],{id:payload.id,mentor,modifiers,unready:false},

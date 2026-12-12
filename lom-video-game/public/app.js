@@ -10,7 +10,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v675';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v676';
 import { cardHoverHelp } from './card-hover-help.js?v=v670';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, restoreTidecallerRecap, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v672';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -32,7 +32,7 @@ import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, sum
 import { abilitiesOnActivate } from './effects-2027.js?v=v667';
 import { nearbyHeroes } from './effect-runtime.js?v=v674';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v674';
+import { protectedByBarricade, createRun, difficultyModifierIds, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v676';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -1239,10 +1239,11 @@ function playerCountScreen() {
 const difficultyRules = [
   ['Normal','Play 2 Energy cards on the first turn of each combat. After a fight in which you exhausted, recover to 5 HP. The campfire heals you to full HP.'],
   ['Heroic','After a fight in which you exhausted, recover to 1 HP. The campfire heals 5 HP.'],
-  ['Legendary','Play 1 Energy card on the first turn of each combat. While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one, then draw five cards.'],
-  ['Corrupted','Add one Corruption to your starting ability deck. After a fight in which you exhausted, clear Curses from that fight, then gain a Curse for the next combat.']
+  ['Corrupted','Add one Corruption to your starting ability deck. After a fight in which you exhausted, clear Curses from that fight, then gain a Curse for the next combat.'],
+  ['Devoted','Start with your Tier I Core cards instead of your Tier II Core cards.'],
+  ['Legendary','Play 1 Energy card on the first turn of each combat. While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one, then draw five cards.']
 ];
-const difficultyAbbreviations={Heroic:'HC',Legendary:'LG',Corrupted:'CR'};
+const difficultyAbbreviations={Heroic:'HC',Corrupted:'CR',Devoted:'DEV',Legendary:'LG'};
 function difficultySummary(modifiers) {
   const names=difficultyRules.slice(1).map(([name])=>name)
     .filter(name=>modifiers?.includes(name.toLowerCase()));
@@ -1313,7 +1314,7 @@ function starterDeck(loadout,heroic) {
 }
 
 function setupUpgrades(entry) {
-  const core=startingLoadout(entry,playerCount).core.map(start=>{
+  const core=startingLoadout(entry).core.map(start=>{
     const first=start.replace(/\d+$/,'1');
     const faces=[];
     let available=false;
@@ -1467,7 +1468,7 @@ function setupScreen() {
   const entry = setup[setupSeat];
   const hero = entry && heroes[entry.id];
   const mentor = entry?.mentor && heroes[entry.mentor];
-  const loadout = entry && startingLoadout(entry,playerCount);
+  const loadout = entry && startingLoadout(entry);
   const [[standard,standardRules],...difficultyModifiers]=difficultyRules;
   const lobby=online.room;
   const sharedDifficulty=localMultiHeroSetup();
@@ -4061,7 +4062,7 @@ function recap(entry,seat=null) {
     ${button('Party overview','recap-seat',{value:'party',pressed:seat===null,css:'recap-party'})}
     ${entry.party.map((hero,index)=>{
       const {damage}=heroPerformance(entry,index);
-      const difficulty=hero.modifiers.length?hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · '):'Normal';
+      const difficulty=difficultySummary(hero.modifiers).full;
       const energyHero=entry.party.length<=2?heroes[secondHeroicEnergyHero(hero)]:null;
       return button(`${heroes[hero.id]?heroPortrait(hero.id):''}<span><b>${escape(hero.name)}</b>
         <small>${hero.hp} HP${damage===null?'':` · ${damage.toLocaleString()} damage`}</small><small>${escape(difficulty)}</small>
@@ -4083,7 +4084,7 @@ function recap(entry,seat=null) {
         ${entry.seed===undefined?'':`<p class="recap-seed">Seed <b>${escape(entry.seed)}</b> ${button('Use Seed','reuse-seed',{value:entry.seed,css:'quiet'})}</p>`}
       </div>
       ${roster||entry.party.map(hero=>`<section><div><h3>${escape(hero.name)} · ${hero.hp} HP</h3>
-        <p>${hero.modifiers.length?escape(hero.modifiers.map(name=>name[0].toUpperCase()+name.slice(1)).join(' · ')):'Normal'}</p>
+        <p>${escape(difficultySummary(hero.modifiers).full)}</p>
         ${deck('Heroic Energy',hero.heroic)+deck('Ability Deck',hero.abilities)+deck('Energy Deck',hero.energy)}</div></section>`).join('')}
       ${!entry.detail&&entry.rewards.length?`<h3>Rewards</h3><ul>${entry.rewards.map(line=>`<li>${escape(line)}</li>`).join('')}</ul>`:''}
     </div></article>`;
@@ -5840,7 +5841,7 @@ function restoreView() {
       const hero=view.setup?.[seat];
       if (!Object.hasOwn(heroes,hero?.id)) return null;
       return {id:hero.id,mentor:playerCount<=2&&Object.hasOwn(heroes,hero.mentor)?hero.mentor:null,
-        modifiers:['heroic','legendary','corrupted'].filter(modifier=>hero.modifiers?.includes(modifier))};
+        modifiers:difficultyModifierIds.filter(modifier=>hero.modifiers?.includes(modifier))};
     });
     syncSetupDifficulty=view.syncSetupDifficulty!==false;
     if (localMultiHeroSetup()&&syncSetupDifficulty) setSharedSetupModifiers(sharedSetupModifiers());

@@ -61,7 +61,7 @@ Find these components as you set up:
 2. **Choose difficulty.** Each player chooses the [difficulty modifiers](#difficulty-modifiers) for their own hero. We recommend **Standard** for the first game.
 3. **Set out the table and choose heroes.** Set out the battlefield and token supply. Shuffle the Main Deck, Virtue Deck, and Relic Deck separately and set them within reach. Keep Curses available. Each player chooses one hero and takes their hero card, Focus and Mana trackers, and two reward selectors. Use the player-count table below to set the hero slots and Intention deck, then choose starting slots together. Each hero starts at **10 HP**.
 4. **Build two decks for each hero.**
-   - **Ability deck.** Take the Strikes and both Core cards at the tier shown in the player-count table. Add two Defends, one Mend, and one Dash. If using Corrupted, add one Corruption.
+   - **Ability deck.** Take four Strikes and both Tier II Core cards. If using Devoted, take both Tier I Core cards instead. Add two Defends, one Mend, and one Dash. If using Corrupted, add one Corruption.
    - **Energy deck.** Take three Basic Energy, including when using Legendary.
    - **Heroic Energy.** Take your hero’s Heroic Energy and keep it separate from both decks. In solo or two-player, also choose an unplayed hero and take that hero’s Heroic Energy. Both start in play each combat and grant their own Heroic Passives.
 5. **Add your first-game cards.** Add one **Prime Strike** and one **Prime Defend** to each hero’s ability deck. Add one **Prime Energy** to each hero’s Energy deck.
@@ -74,9 +74,11 @@ Find these components as you set up:
 | 1 | 1 / 1 / 1 | II | 4 | 2 | Remove one card of each rank. |
 | 2 | 1 / 1 / 1 | II | 4 | 2 | Remove one card of each rank. |
 | 3 | 1 / 1 / 1 | II | 4 | 1 | Use all nine. |
-| 4 | 1 / 2 / 1 | I | 4 | 1 | Use all nine. |
-| 5 | 2 / 1 / 2 | I | 5 | 1 | Use all nine. |
-| 6 | 2 / 2 / 2 | I | 6 | 1 | Use all nine. |
+| 4 | 1 / 2 / 1 | II | 4 | 1 | Use all nine. |
+| 5 | 2 / 1 / 2 | II | 4 | 1 | Use all nine. |
+| 6 | 2 / 2 / 2 | II | 4 | 1 | Use all nine. |
+
+The starting Core tier in the table is the default. With Devoted, use Tier I at any player count.
 
 In solo play, control **one hero**. In solo and two-player games, take one Front, one Middle, and one Back out of the Intention deck. Two of each rank remain.
 
@@ -473,8 +475,9 @@ Each player chooses which optional modifiers apply to their own hero. Start with
 | --- | --- | --- |
 | **Standard** | Start with 3 Basic Energy. Play 2 Energy cards on the first turn of each combat. | After a fight in which you exhausted, recover to half maximum HP. Campfire healing restores you to full HP. |
 | **Heroic** | | After a fight in which you exhausted, recover to 1 HP. When using the campfire, heal an amount equal to half your maximum HP. |
-| **Legendary** | Start with 3 Basic Energy. Play 1 Energy card on the first turn of each combat. | While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one. Then draw five cards. |
 | **Corrupted** | Add one Corruption to your starting ability deck. | After a fight in which you exhausted, gain a Curse for the next combat after clearing Curses from the fight that just ended. |
+| **Devoted (DEV)** | Start with both Tier I Core cards instead of both Tier II Core cards. | |
+| **Legendary** | Start with 3 Basic Energy. Play 1 Energy card on the first turn of each combat. | While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one. Then draw five cards. |
 
 Every hero starts with three Basic Energy, including heroes using Legendary. First-game heroes add Prime Energy to that deck. Heroes have 10 maximum HP, so Standard exhaustion recovery brings you **to 5 HP** and a Heroic campfire **heals 5 HP**. Round up if halving maximum HP gives a fraction.
 
@@ -500,10 +503,11 @@ Every hero starts with three Basic Energy, including heroes using Legendary. Fir
 | Circular token | An attack-related token such as Strength, Weak, Blind, Block, Vulnerable, or Stealth. A rank-wide enemy attack spends one of each applicable circular token on the attacker and uses its effect for the whole attack. | [§11](#11-actions-damage-and-tokens) |
 | Combat | One fight. It is played in rounds and has its own setup, outcome, and reset steps. | [§3–6](#3-set-up-an-encounter), [§12](#12-timing-enemies-and-combat-outcomes) |
 | Combat end | After the final enemy with non-grey HP dies, resolve its On Death effect. Combat ends immediately if no enemies with non-grey HP remain. Enemies with no HP value and grey-HP enemies or Locations may remain. | [§6](#6-finish-combat), [§12](#12-timing-enemies-and-combat-outcomes) |
-| Core card | A hero’s card with a tier. Player count determines the starting Core tier. | [§2.1](#21-first-game-setup), [§10](#10-cards-zones-and-energy) |
+| Core card | A hero’s card with a tier. Heroes start with both Tier II Core cards, or both Tier I Core cards with Devoted. | [§2.1](#21-first-game-setup), [§10](#10-cards-zones-and-energy) |
 | Corrupted | An optional difficulty modifier. It adds Corruption at setup and a Curse after a combat in which the hero exhausted. | [§13](#13-rewards-travel-and-difficulty) |
 | Damage Taken | The damage after applying Tough to the Final Attack Value. Tough can reduce the 1 from Block plus Weak to 0. | [§11](#11-actions-damage-and-tokens) |
-| Difficulty modifier | An optional rule a player chooses for their own hero. Heroic, Legendary, and Corrupted can be chosen independently. | [§13](#13-rewards-travel-and-difficulty) |
+| Devoted (DEV) | An optional difficulty modifier that starts a hero with both Tier I Core cards. | [§13](#13-rewards-travel-and-difficulty) |
+| Difficulty modifier | An optional rule a player chooses for their own hero. Heroic, Corrupted, Devoted, and Legendary can be chosen independently. | [§13](#13-rewards-travel-and-difficulty) |
 | Discover | A Virtue that adds the top card of the Relic Deck to your Energy deck. | [§13](#13-rewards-travel-and-difficulty) |
 
 #### E–L
