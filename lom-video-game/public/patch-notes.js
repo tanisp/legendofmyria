@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v689',tags:['visual','ux'],notes:[
+    'Multi-hit attacks start each successive hit closer together and show a running damage total above the battlefield.'
+  ]},
   {version:'Beta v688',tags:['feature','visual'],notes:[
     'Energy cards with activation effects have a separate action that spends the card to add one Energy.',
     'Normal sword size grows by 2.5% per point of attack value after the first. Enhance Immersion grows it by 15%.'

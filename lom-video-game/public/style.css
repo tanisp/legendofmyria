@@ -3004,6 +3004,13 @@ html.no-motion .shared-cursor { transition:none; }
   overflow:visible; background:transparent; color:inherit;
 }
 .combat-motion::backdrop { background:transparent; pointer-events:none; }
+.motion-multi-damage {
+  position:absolute; left:50%; translate:-50% 0; z-index:9; opacity:0;
+  display:flex; gap:.5rem; align-items:center; white-space:nowrap;
+  padding:.22rem .65rem; border:1px solid #ff9384; border-radius:6px;
+  background:#211714ed; color:#fff0e9; font-size:.85rem;
+}
+.motion-multi-damage strong { font-size:1.3em; font-variant-numeric:tabular-nums; }
 .motion-board-clip { position:absolute; inset:0; pointer-events:none; }
 /* A queued attack can share a frame with its owner's later defeat tray. */
 .combat-motion :is(.motion-intention-hold,.motion-board-clip:has(.motion-intention-hold)) { z-index:1; }

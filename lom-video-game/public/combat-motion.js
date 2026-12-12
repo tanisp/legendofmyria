@@ -1491,6 +1491,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     if (hoverValue) paintMotionHealth(hoverValue,text,holdExhaustion);
   }
 
+  const healthRolls=new WeakMap();
   function rollHealth(value,{previous,hp,at,anchor,holdExhaustion=false},done) {
     const count=Math.abs(hp-previous);
     if (!count) {
@@ -1505,6 +1506,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (marker.playState==='idle') return;
       const elapsed=(marker.currentTime??0)-motionTime(at);
       if (elapsed>=0) {
+        if ((healthRolls.get(value)??-Infinity)>at) {
+          marker.cancel();
+          return;
+        }
+        healthRolls.set(value,at);
         const steps=length&&marker.playState!=='finished'?
           Math.min(count,1+Math.floor(elapsed/motionTime(length)*(count-1))):count;
         while (shown<steps) {
@@ -1562,6 +1568,18 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   }
 
   const batch=events.slice(-140);
+  const attacks=new Map();
+  for (const event of batch) {
+    const group=event.art[0]?.group;
+    if (event.mode!=='sword-attack'||!event.from?.startsWith('hero:')||group===undefined) continue;
+    const attack=attacks.get(group)??{hits:0,impacts:[]};
+    attack.hits++;
+    attacks.set(group,attack);
+  }
+  const multiHit=event=>{
+    const attack=attacks.get(event.art[0]?.group);
+    return attack?.hits>1?attack:null;
+  };
   const finalDeaths=combatWon?new Set(batch.filter(event=>event.mode==='death').map(event=>event.from)):new Set();
   const finalHit=batch.findLast(event=>event.mode==='hp'&&event.art[0]?.finisher&&finalDeaths.has(event.from));
   const finalGroup=finalHit?.art[0].group;
@@ -1741,7 +1759,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       energyBatch=null;
     }
     if (sequential) {
-      delay=Math.max(delay,endsAt,...gainEnds.values());
+      const normalStart=Math.max(delay,endsAt,...gainEnds.values());
+      const attack=multiHit(event);
+      // Overlap successive beats without changing the length of either animation.
+      delay=attack?.lastLaunch===undefined?normalStart:
+        attack.lastLaunch+(normalStart-attack.lastLaunch)*.8**(attack.hits-1);
       gainEnds.clear();
       projectileImpact=null;
     }
@@ -1780,7 +1802,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         hero,exhaustion.events.find(beat=>beat.mode==='hp'&&beat.from===hero).art[0].previous
       ]));
     }
-    if (finishingEvents.includes(event)) delay=Math.max(delay,endsAt);
+    if (finishingEvents.includes(event)&&!multiHit(event)) delay=Math.max(delay,endsAt);
     if (mode==='return-intention') continue;
     if (mode==='turn-banner') {
       finishEnemyFocus();
@@ -1968,9 +1990,16 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         if (position) attackProjectile(origin.point,position.point,breath,delay,duration,token.attackValues?.[target],pace,
           !breath&&token.missedTargets?.includes(target));
       }
+      const attack=multiHit(event);
+      const arrival=projectileImpact.at;
+      if (attack) {
+        attack.lastLaunch=delay;
+        attack.firstArrival??=arrival;
+        attack.lastArrival=arrival;
+      }
       delay+=duration;
-      if (from==='target:location') resolveThreatAtImpact(from,delay);
-      endsAt=Math.max(endsAt,delay);
+      if (from==='target:location') resolveThreatAtImpact(from,arrival);
+      endsAt=Math.max(endsAt,arrival);
       continue;
     }
     const recipient=mode==='curse'?token?.recipient:
@@ -2270,6 +2299,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const healing=Math.max(0,change.hp-change.previous);
       const statusHit=change.damageParts?.some(({type})=>type==='bleed'||type==='poison');
       let hitDelay=healing||statusHit?Math.max(delay,hpEndAt.get(from)??0):arrivalFor(from)??delay;
+      const attack=change.hit?multiHit(event):null;
       const rapidSequence=!pace&&!healing&&!statusHit&&!serialEnemy&&hitCounts.get(from)>1;
       const damage=change.amount??Math.max(0,change.previous-change.hp);
       const boardThreshold=enhanced?5:heavyHitThreshold;
@@ -2277,10 +2307,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const large=change.hit||damage>0||healing>0;
       const baseDuration=healing?680:rapidSequence?rapidHitDuration:large?560:360;
       const duration=baseDuration*impactMultiplier(healing||damage,.02)*(pace?.stretch??1);
-      if (rapidSequence) {
+      if (rapidSequence&&!attack) {
         hitDelay=Math.max(hitDelay,nextHitAt.get(from)??0);
         nextHitAt.set(from,hitDelay+duration);
       }
+      if (attack&&damage>0) attack.impacts.push({at:hitDelay,damage});
       cueSound(event,hitDelay);
       if (change.barricade&&brace) animateBoard(brace,[
         {filter:'brightness(1)'},{filter:'brightness(2.6) drop-shadow(0 0 5px #ffbe46)',offset:.2},
@@ -2587,7 +2618,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           stamp(hit?'hit':'miss',point,true);
         }
       }
-      delay+=duration;
+      const attack=multiHit(event);
+      if (attack) endsAt=Math.max(endsAt,delay+duration);
+      // The sword can launch when the check result is visible. The flip and
+      // result still finish their complete animations.
+      delay+=attack?Math.max(showResultAt,duration*.8**(attack.hits-1)):duration;
     } else if (mode.startsWith('shuffle')) {
       cueSound(event,delay);
       for (let fan=-1;fan<=1;fan++) animatePileFlight(back,origin=>[frame(origin,'scale(.45)',0,0),
@@ -2691,6 +2726,29 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
   }
   setPartyTiming(null);
+  for (const {firstArrival,lastArrival,impacts} of attacks.values()) {
+    if (firstArrival===undefined) continue;
+    const total=document.createElement('div');
+    total.className='motion-multi-damage';
+    total.style.top=`${Math.max(8,board?.closest('.combat-board-cell')?.getBoundingClientRect().top??0)+8}px`;
+    const label=document.createElement('span');
+    label.textContent='Total damage';
+    const value=document.createElement('strong');
+    value.textContent='0';
+    total.append(label,value);
+    layer.append(total);
+    let sum=0;
+    for (const {at,damage} of impacts.sort((a,b)=>a.at-b.at)) {
+      sum+=damage;
+      const shown=String(sum);
+      animateBoard(total,[{},{}],{duration:1,delay:at}).finished.then(()=>{
+        value.textContent=shown;
+      },()=>{});
+    }
+    const duration=Math.max(lastArrival,impacts.at(-1)?.at??0)-firstArrival+660;
+    animateBoard(total,[{opacity:1,offset:0},{opacity:1,offset:1-180/duration},{opacity:0}],
+      {duration,delay:firstArrival},()=>total.remove());
+  }
   if (finalFadeAt) endsAt=Math.max(endsAt,endFinisher(finisherScene,finalFadeAt));
   if (combatEnding&&boardBounds?.width) {
     // The outro keeps the outgoing DOM, so give its pieces the same base positions as a fresh render.
