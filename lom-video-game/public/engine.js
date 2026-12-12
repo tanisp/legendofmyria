@@ -142,7 +142,7 @@ function enterPlay(actor, entry) {
   delete entry.forceLoss;
   actor.played.push(entry);
 }
-export const difficultyModifierIds=['heroic','corrupted','devoted','legendary'];
+export const difficultyModifierIds=['heroic','corrupted','legendary','devoted'];
 
 export function startingLoadout(hero) {
   const modifiers = hero.modifiers ?? [];

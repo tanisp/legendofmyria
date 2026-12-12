@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v677',tags:['ux'],notes:[
+    'Difficulty modifiers are listed in the order Heroic, Corrupted, Legendary, and Devoted.'
+  ]},
   {version:'Beta v676',tags:['rules','balance'],notes:[
     'Starting ability decks use four Strikes and both Tier II Core cards at every player count.',
     'Devoted (DEV) is a difficulty modifier that starts the hero with Tier I Core cards.'

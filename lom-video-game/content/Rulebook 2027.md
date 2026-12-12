@@ -476,8 +476,8 @@ Each player chooses which optional modifiers apply to their own hero. Start with
 | **Standard** | Start with 3 Basic Energy. Play 2 Energy cards on the first turn of each combat. | After a fight in which you exhausted, recover to half maximum HP. Campfire healing restores you to full HP. |
 | **Heroic** | | After a fight in which you exhausted, recover to 1 HP. When using the campfire, heal an amount equal to half your maximum HP. |
 | **Corrupted** | Add one Corruption to your starting ability deck. | After a fight in which you exhausted, gain a Curse for the next combat after clearing Curses from the fight that just ended. |
-| **Devoted (DEV)** | Start with both Tier I Core cards instead of both Tier II Core cards. | |
 | **Legendary** | Start with 3 Basic Energy. Play 1 Energy card on the first turn of each combat. | While exhausted, refresh as usual. In the Energy step, lose one in-play Energy card instead of playing one. Then draw five cards. |
+| **Devoted (DEV)** | Start with both Tier I Core cards instead of both Tier II Core cards. | |
 
 Every hero starts with three Basic Energy, including heroes using Legendary. First-game heroes add Prime Energy to that deck. Heroes have 10 maximum HP, so Standard exhaustion recovery brings you **to 5 HP** and a Heroic campfire **heals 5 HP**. Round up if halving maximum HP gives a fraction.
 
@@ -507,7 +507,7 @@ Every hero starts with three Basic Energy, including heroes using Legendary. Fir
 | Corrupted | An optional difficulty modifier. It adds Corruption at setup and a Curse after a combat in which the hero exhausted. | [§13](#13-rewards-travel-and-difficulty) |
 | Damage Taken | The damage after applying Tough to the Final Attack Value. Tough can reduce the 1 from Block plus Weak to 0. | [§11](#11-actions-damage-and-tokens) |
 | Devoted (DEV) | An optional difficulty modifier that starts a hero with both Tier I Core cards. | [§13](#13-rewards-travel-and-difficulty) |
-| Difficulty modifier | An optional rule a player chooses for their own hero. Heroic, Corrupted, Devoted, and Legendary can be chosen independently. | [§13](#13-rewards-travel-and-difficulty) |
+| Difficulty modifier | An optional rule a player chooses for their own hero. Heroic, Corrupted, Legendary, and Devoted can be chosen independently. | [§13](#13-rewards-travel-and-difficulty) |
 | Discover | A Virtue that adds the top card of the Relic Deck to your Energy deck. | [§13](#13-rewards-travel-and-difficulty) |
 
 #### E–L
