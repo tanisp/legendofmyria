@@ -678,6 +678,10 @@ export function syncIntentionPresentation() {
     }
   }
 }
+export function paintEnemyDotWarning(badge,hp) {
+  badge.classList.toggle('lethal-dot',hp>0&&hp<=Number(badge.dataset.dotDamage));
+}
+
 function paintMotionHealth(value,text,holdExhaustion=false) {
   value.textContent=text;
   if (value.hasAttribute('aria-label')) value.setAttribute('aria-label',value.getAttribute('aria-label').replace(/^-?\d+/,text));
@@ -686,6 +690,12 @@ function paintMotionHealth(value,text,holdExhaustion=false) {
   if (meter&&max>0) {
     meter.querySelector('i').style.width=Math.max(0,parseInt(text,10))/max*100+'%';
     meter.setAttribute('aria-label',`${parseInt(text,10)} of ${max} HP`);
+  }
+  const dotBadge=value.closest('[data-dot-damage]');
+  if (dotBadge) paintEnemyDotWarning(dotBadge,parseInt(text,10));
+  if (value.matches('.tray-hp[data-dot-damage]')) {
+    const cardValue=value.parentElement?.querySelector('.enemy-card-hp .health span');
+    if (cardValue) paintMotionHealth(cardValue,cardValue.textContent.replace(/^-?\d+/,String(parseInt(text,10))));
   }
   const tray=value.closest('.hero-mat,.hero-tray-preview')?.querySelector('img');
   if (!tray) return;

@@ -4,13 +4,13 @@ import { watchRoom } from './room-socket.js?v=v646';
 import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v663';
 import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v663';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v663';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion } from './combat-motion.js?v=v663';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v664';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v663';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v664';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -32,7 +32,7 @@ import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, sum
 import { abilitiesOnActivate } from './effects-2027.js?v=v660';
 import { nearbyHeroes } from './effect-runtime.js?v=v660';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, lethalStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v662';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v664';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -591,6 +591,13 @@ function presentedTokenCounts(anchor,counts) {
   return shown;
 }
 
+function updateEnemyDotWarning(piece,damage) {
+  for (const badge of piece?.querySelectorAll('[data-dot-damage]')??[]) {
+    badge.dataset.dotDamage=damage;
+    paintEnemyDotWarning(badge,parseInt(badge.textContent,10));
+  }
+}
+
 function presentedBoardTokens(anchor,actor) {
   const {focus,mana,...tokens}=presentedTokenCounts(anchor,actor.tokens);
   return {...actor,tokens};
@@ -730,7 +737,13 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
           return [name,Number(count)];
         })
       );
-      const markup=boardTokens(presentedBoardTokens(anchor,actor??{tokens:{...fallback,...resolved}}),location);
+      const shownActor=presentedBoardTokens(anchor,actor??{tokens:{...fallback,...resolved}});
+      const markup=boardTokens(shownActor,location);
+      if (actor&&!hero&&!location&&target===shell) {
+        const damage=enemyStartDamage(state,shownActor);
+        updateEnemyDotWarning(shell,damage);
+        if (hoverCard?.closest('[data-event-anchor]')===shell) updateEnemyDotWarning(cardHoverPreview,damage);
+      }
       previous?.remove();
       if (markup) mat.insertAdjacentHTML('beforeend',markup);
       if (target===shell&&hoverCard?.closest('[data-event-anchor]')===shell) {
@@ -3097,7 +3110,9 @@ function prepareEnemyArt(actors) {
 
 function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false,push) {
     const foe=enemies[enemy.kind];
-    const lethal=lethalStartDamage(state,enemy)?' lethal-dot':'';
+    const shownEnemy=snapshot?enemy:presentedBoardTokens(`target:${enemy.id}`,enemy);
+    const dotDamage=enemyStartDamage(state,shownEnemy);
+    const lethal=enemy.hp>0&&enemy.hp<=dotDamage?' lethal-dot':'';
     const variant=chosenEnemyArt(enemyArtChoices,enemy);
     const tray=localMods.hasEnemyTray(variant,foe.face)||!localMods.hasEnemyCard(variant,foe.face);
     const variantAttribute=variant?` data-enemy-art-variant="${escape(variant)}"`:'';
@@ -3114,10 +3129,10 @@ function enemyPieceMarkup(enemy,targets=[],enemyOptions=new Map(),snapshot=false
         <img class="enemy-tray-art" src="${gamePath(enemyTrayURL(foe.face))}"${variantAttribute} alt="">
         <img class="enemy-card-art" src="${gamePath(faceURL(foe.face))}"${variantAttribute} alt="">
       </button>
-      ${enemy.hp===null?'':`<span class="tray-hp${lethal}" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
-      <div class="board-enemy-hud"><div class="enemy-card-hp${lethal}">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
+      ${enemy.hp===null?'':`<span class="tray-hp${lethal}" data-dot-damage="${dotDamage}" role="img" aria-label="${enemy.hp} of ${enemy.max} HP">${enemy.hp}</span>`}
+      <div class="board-enemy-hud"><div class="enemy-card-hp${lethal}" data-dot-damage="${dotDamage}">${enemy.hp===null?'<span class="chip">No HP</span>':health(enemy.hp,enemy.max)}</div>
         <div class="board-intentions ${intentions.length>slots?'extra-intentions':''}">${intentions.join('')}${emptyWells}</div>
-        ${boardTokens(snapshot?enemy:presentedBoardTokens(`target:${enemy.id}`,enemy))}
+        ${boardTokens(shownEnemy)}
       </div>
       ${pushControls(push,foe.name)}
     </div>`;

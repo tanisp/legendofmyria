@@ -1297,12 +1297,16 @@ function rememberDamage(outcomes,tokens,minDamage,damage) {
 
 const boostsPoison=card=>card.id==='SH03'||card.id==='SH08';
 
-export function lethalStartDamage(state,enemy) {
-  if (!state.combat||state.combat.enemyTurn||!(enemy.hp>0)||enemy.dead) return false;
+export function enemyStartDamage(state,enemy) {
+  if (!state.combat||state.combat.enemyTurn||enemy.dead) return 0;
   const {bleed=0,poison=0}=enemy.tokens??{};
-  if (!(bleed||poison)||enemyRules.damageImmune(state,enemy)) return false;
+  if (!(bleed||poison)||enemyRules.damageImmune(state,enemy)) return 0;
   const bonus=poison?state.combat.heroes.reduce((count,hero)=>count+hero.played.filter(boostsPoison).length,0):0;
-  return 2*bleed+poison*(1+bonus)>=enemy.hp;
+  return 2*bleed+poison*(1+bonus);
+}
+
+export function lethalStartDamage(state,enemy) {
+  return enemy.hp>0&&enemyStartDamage(state,enemy)>=enemy.hp;
 }
 
 export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) {

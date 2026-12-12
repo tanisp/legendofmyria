@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v664',tags:['visual','bugfix'],notes:[
+    'Enemy HP turns red when the displayed HP and tokens show that Bleed or Poison will defeat the enemy at the start of its turn.'
+  ]},
   {version:'Beta v663',tags:['ux'],notes:[
     'Bosses land with a deep thud on entering combat and after transforming.'
   ]},
