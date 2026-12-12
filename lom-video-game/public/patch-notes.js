@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v681',tags:['ux'],notes:[
+    'The hover sound plays 50% louder.'
+  ]},
   {version:'Beta v680',tags:['ux'],notes:[
     'The soft hover tap has a little more brightness.',
     'Attacks that connect for zero damage give the target a small shake and play a softer impact sound.',
