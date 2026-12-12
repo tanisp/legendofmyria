@@ -1572,7 +1572,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   for (const event of batch) {
     const group=event.art[0]?.group;
     if (event.mode!=='sword-attack'||!event.from?.startsWith('hero:')||group===undefined) continue;
-    const attack=attacks.get(group)??{hits:0,damage:0,lastDamageAt:0};
+    const attack=attacks.get(group)??{hits:0,damage:0,lastBadgeEnd:0};
     attack.hits++;
     attacks.set(group,attack);
   }
@@ -1763,7 +1763,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const attack=multiHit(event);
       // Overlap successive beats without changing the length of either animation.
       delay=attack?.lastLaunch===undefined?normalStart:
-        attack.lastLaunch+(normalStart-attack.lastLaunch)*.9**(attack.hits-2);
+        attack.lastLaunch+(normalStart-attack.lastLaunch)*.93**(attack.hits-2);
       gainEnds.clear();
       projectileImpact=null;
     }
@@ -1985,16 +1985,20 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const breath=mode==='dragon-breath',duration=(breath?530:320)*(pace?.stretch??1);
       cueSound(event,delay);
       projectileImpact={at:delay+duration,targets:new Set(token.anchors),breath};
+      const attack=multiHit(event);
+      let badgeAnchor;
       for (const target of token.anchors) {
         const position=effectPosition(target);
-        if (position) attackProjectile(origin.point,position.point,breath,delay,duration,token.attackValues?.[target],pace,
+        if (!position) continue;
+        badgeAnchor??=target;
+        attackProjectile(origin.point,position.point,breath,delay,duration,token.attackValues?.[target],pace,
           !breath&&token.missedTargets?.includes(target));
       }
-      const attack=multiHit(event);
       const arrival=projectileImpact.at;
       if (attack) {
         attack.lastLaunch=delay;
         attack.lastArrival=arrival;
+        attack.badgeAnchor=badgeAnchor;
         attack.pace=pace;
       }
       delay+=duration;
@@ -2311,10 +2315,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         hitDelay=Math.max(hitDelay,nextHitAt.get(from)??0);
         nextHitAt.set(from,hitDelay+duration);
       }
-      if (attack&&damage>0) {
-        attack.damage+=damage;
-        attack.lastDamageAt=Math.max(attack.lastDamageAt,hitDelay);
-      }
+      if (attack&&damage>0) attack.damage+=damage;
       cueSound(event,hitDelay);
       if (change.barricade&&brace) animateBoard(brace,[
         {filter:'brightness(1)'},{filter:'brightness(2.6) drop-shadow(0 0 5px #ffbe46)',offset:.2},
@@ -2348,6 +2349,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         const badgeDuration=baseDuration*impactMultiplier(badge.amount,.02)*(pace?.stretch??1)*(boostBadge?1.5:1);
         const height=impactBadge(badge.label??`−${badge.amount} HP`,badge.type,badge.amount,position.point[0],top,badgeDuration,hitDelay,
           {large,offset:verticalOffset,anchor:rank?undefined:from,pace,boosted:boostBadge});
+        if (attack) attack.lastBadgeEnd=Math.max(attack.lastBadgeEnd,hitDelay+badgeDuration);
         verticalOffset+=height*1.2+6;
       }
       const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
@@ -2625,7 +2627,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (attack) endsAt=Math.max(endsAt,delay+duration);
       // The sword can launch when the check result is visible. The flip and
       // result still finish their complete animations.
-      delay+=attack?Math.max(showResultAt,duration*.9**(attack.hits-2)):duration;
+      delay+=attack?Math.max(showResultAt,duration*.93**(attack.hits-2)):duration;
     } else if (mode.startsWith('shuffle')) {
       cueSound(event,delay);
       for (let fan=-1;fan<=1;fan++) animatePileFlight(back,origin=>[frame(origin,'scale(.45)',0,0),
@@ -2729,11 +2731,14 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
   }
   setPartyTiming(null);
-  for (const {lastArrival,lastDamageAt,damage,pace} of attacks.values()) {
-    if (lastArrival===undefined) continue;
-    const top=(board?.closest('.combat-board-cell')?.getBoundingClientRect().top??0)+18;
-    impactBadge(`Total damage ${damage}`,null,damage,innerWidth/2,top,760,
-      Math.max(lastArrival,lastDamageAt)+110,{pace});
+  for (const {lastArrival,lastBadgeEnd,badgeAnchor,damage,pace} of attacks.values()) {
+    const position=boardPosition(badgeAnchor);
+    if (!position) continue;
+    const top=pace?position.box.top-6:Math.max(85,position.box.top+23);
+    const start=Math.max(lastArrival+110,lastBadgeEnd);
+    const duration=760;
+    impactBadge(`Total: ${damage}`,null,damage,position.point[0],top,duration,start,{anchor:badgeAnchor,pace});
+    endsAt=Math.max(endsAt,start+duration);
   }
   if (finalFadeAt) endsAt=Math.max(endsAt,endFinisher(finisherScene,finalFadeAt));
   if (combatEnding&&boardBounds?.width) {

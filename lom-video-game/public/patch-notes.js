@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v693',tags:['visual'],notes:[
+    'Multi-hit attacks show their total damage above the final target. Each hit after the second shortens the gap by 7%.'
+  ]},
   {version:'Beta v692',tags:['ux'],notes:[
     'Energy cards with two activation options label their effect button Activate.'
   ]},
