@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v685',tags:['ux'],notes:[
+    'The hover sound is 3 dB louder.'
+  ]},
   {version:'Beta v684',tags:['ux'],notes:[
     'Enemies have different death sounds for each attack tier, Ability damage, Bleed, and Poison.',
     'Combat separators stay in place through cleanup and the Enemy Turn, then adjust at the start of the next Hero Turn.'
