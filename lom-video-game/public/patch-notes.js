@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v700',tags:['visual'],notes:[
+    'Attacks use the effect of the card being played, even when another hero plays or copies it. Basic Strike and enemy attacks keep the red sword.',
+    'Attacking heroes use a quick motion for attack values of 1–9 and step in at 10 or more.'
+  ]},
   {version:'Beta v699',tags:['ux','bugfix'],notes:[
     'Victory and Defeat music is louder with gentle peak compression, and continues uninterrupted while viewing the result’s Run Recap.',
     'Victory and Defeat screens include Sound options at the top right.'
@@ -2219,6 +2223,21 @@ export const patchNotes = [
 
 // Key each milestone by the last patch it covers. New patches begin the next 50-patch block.
 const milestones = {
+  700: {
+    name: 'A Card’s Signature',
+    icon: 'decks',
+    highlights: [
+      ['See each card’s attack','Cleaves, daggers, waves, spells, and more follow the card into battle, even when another hero plays it.'],
+      ['See the whole finishing blow','Lethal cards finish their strikes and follow-up effects before combat ends. Multi-hit totals appear for three or more hits.'],
+      ['Start each party on even footing','Every player count starts with four Strikes and Tier II Core cards. Choose Devoted to start at Tier I.'],
+      ['Spend Energy your way','Energy cards with effects also offer a plain activation for one Energy.'],
+      ['Vote on the route','Online parties can vote for different hexes and see the odds before a weighted roll picks the route.'],
+      ['Go back after a refresh','Offline runs keep the last five Undo actions and phase snapshots.'],
+      ['Hear the fight and its ending','Healing, enemy defeats, and boss landings have distinct sounds. Victory and Defeat music continues through the direct recap.'],
+      ['See where damage went','Combat recaps split damage and mitigation between enemies and locations. RED effects get credit for their actual damage and kills.'],
+      ['Fight the Moving Glacier','New faces and trays show the updated Glacier, with grey-HP Glacier Pieces that can remain after a win.']
+    ]
+  },
   650: {
     name: 'The Sound of Myria',
     icon: 'decks',

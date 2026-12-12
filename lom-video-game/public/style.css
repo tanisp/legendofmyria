@@ -3010,6 +3010,7 @@ html.no-motion .shared-cursor { transition:none; }
 .sustain-count { color:#ffb878; }
 .curse-count { color:#cbb0ee; }
 .combat-motion { position:fixed; inset:0; z-index:48; pointer-events:none; user-select:none; }
+.motion-card-attack { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .combat-motion:popover-open {
   width:auto; height:auto; max-width:none; max-height:none; margin:0; padding:0; border:0;
   overflow:visible; background:transparent; color:inherit;

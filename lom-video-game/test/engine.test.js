@@ -4,6 +4,7 @@ import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, d
 import { cards, enemies, encounters, faceURL, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { enemyPromptLabel } from '../public/engine.js';
+import { cardEffectIndex, drawCardAttack } from '../public/card-attack-fx.js';
 import { parseSeed } from '../public/seed.js';
 import { adventureLogSections, summarizeRun } from '../public/run-history.js';
 import { validOfflineRecap } from '../history-sync.mjs';
@@ -3889,6 +3890,27 @@ test('Arcane Brilliance waits for an Aggressive or Tactical card and skips Curse
   assert.equal(pulses(play(state,'defend')).length,1);
 });
 
+test('foreign and copied attacks identify their exact source card for motion',()=>{
+  const run=encounterFixture('thetwins','BGL2',[{id:'crow',mentor:'shifter',rank:0}]);
+  const actor=run.combat.heroes[0];
+  actor.played.push({id:'SS01',key:run.nextKey++,ready:true});
+  actor.tokens={};
+  const [foe]=run.combat.enemies;
+  Object.assign(foe,{hp:30,slot:0,tokens:{}});
+  const serial=run.combat.motionSerial;
+  const resolved=play(run,'RV15',{target:foe.id});
+  const attacks=resolved.combat.motionEvents.filter(event=>event.id>serial&&event.mode==='sword-attack');
+  assert.equal(run.party[0].id,'crow');
+  assert.deepEqual(attacks.map(event=>[event.from,event.art[0].attackCard]),[['hero:0','RV15'],['hero:0','RV15']]);
+  assert.equal(cardEffectIndex({cardHero:cards[attacks[0].art[0].attackCard].family}),cardEffectIndex({cardHero:'Reaver'}));
+  assert.notEqual(cardEffectIndex({cardHero:'Reaver'}),cardEffectIndex({cardHero:'Crow'}));
+  const points={from:{x:0,y:0},to:{x:100,y:20},elapsedMs:0};
+  assert.equal(drawCardAttack({}, {...points,cardHero:'Reaver'}),true);
+  for (const fallback of [{isStrike:true},{isEnemy:true},{cardHero:'Unknown'},{cardHero:undefined}]) {
+    assert.equal(drawCardAttack({}, {...points,cardHero:'Reaver',...fallback}),false);
+  }
+});
+
 test('Arcane Brilliance checks each attack against the Stealth that remains',()=>{
   for (const stealth of [1,2]) {
     const run=encounterFixture('thetwins','BGL2');
@@ -3906,7 +3928,7 @@ test('Arcane Brilliance checks each attack against the Stealth that remains',()=
     const events=resolved.combat.motionEvents.filter(event=>event.id>serial);
     const checks=events.filter(event=>event.mode==='check');
     const attacks=events.filter(event=>event.mode==='sword-attack');
-    assert.equal(attacks.length,2);
+    assert.deepEqual(attacks.map(event=>event.art[0].attackCard),['strike','strike']);
     assert.equal(checks.length,stealth);
     assert.equal(checks[0].art[0].checkResult,'miss');
     assert.ok(checks[0].id<attacks[0].id);
@@ -4463,6 +4485,7 @@ test('the winning Cross Cuts groups both strikes for the final-hit presentation'
   const result=play(state,'RV17',{target:target.id});
   const sequence=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial&&['sword-attack','hp'].includes(event.mode));
   assert.deepEqual(sequence.map(event=>event.mode),['sword-attack','hp','sword-attack','hp']);
+  assert.deepEqual(sequence.filter(event=>event.mode==='sword-attack').map(event=>event.art[0].attackCard),['RV17','RV17']);
   assert.ok(sequence[0].art[0].group);
   assert.ok(sequence.every(event=>event.art[0].group===sequence[0].art[0].group));
   assert.equal(sequence.at(-1).art[0].hp,0);

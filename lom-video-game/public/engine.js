@@ -1498,7 +1498,9 @@ function attack(state,attacker,from,targets,base,flags={}) {
       [index===undefined?'target:'+target.id:'hero:'+index]);
     if (breath) anchors.unshift(...ranks.map((_,index)=>'rank:'+index));
     const continuation=continuedAttack?{overkillTargets:anchors}:{};
-    combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[{anchors,attackValues,missedTargets,group:flags.group,...continuation}]);
+    combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[
+      {anchors,attackValues,missedTargets,group:flags.group,...continuation,
+        ...(flags.card ? {attackCard:flags.card}: {})}]);
   }
   const attackerAnchor=heroMotionAnchor(state,attacker);
   showConsumed(attackerAnchor,attackerTokens,attacker);
