@@ -61,6 +61,7 @@ export function soundFor({mode,art=[],from,to,heroicUpgrade},heroCount) {
       if (to?.startsWith('intention:')) return 'transfer';
       if (to?.startsWith('hand:')||to?.startsWith('energy:')) return 'draw'; break;
     case 'reward-deal': return 'draw';
+    case 'shuffle': case 'shuffle-intention': return 'shuffle';
     case 'cleanup-hand': case 'cleanup-played': case 'hand-to-pile': return 'transfer';
     case 'move': if (from?.startsWith('energy:')) return 'transfer'; break;
   }
@@ -124,7 +125,7 @@ export function enableAudio(settings,desktopLayout) {
       ctx=new AudioContext();
       master=gain(ctx.destination);sfx=gain(master);music=gain(master);pingOutput=gain(ctx.destination);
       setAudioSettings(prefs);
-      for (const name of ['confirm','click','back','transition','draw','play','transfer','energy','slide',
+      for (const name of ['confirm','click','back','transition','draw','shuffle','play','transfer','energy','slide',
           'light-throw','heavy-throw','zero-hit','light-hit','medium-hit','heavy-hit','buff','heal','debuff','block','dodge','hex','hover','ping','boss-thud',
           ...attackDeathCues,...Object.values(otherDeathCues)]) buffer(name);
     }

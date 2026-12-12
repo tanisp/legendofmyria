@@ -1,6 +1,6 @@
 import { routeVotePercent } from "./route-vote.js";
-import { animateMotion, motionTime } from './combat-motion.js?v=v684';
-import { sound } from './audio.js?v=v684';
+import { animateMotion, motionTime } from './combat-motion.js?v=v687';
+import { sound } from './audio.js?v=v687';
 
 function hexContact(animation,tile) {
   animation.finished.then(()=>{ if (tile.isConnected) sound('hex'); },()=>{});

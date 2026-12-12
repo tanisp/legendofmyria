@@ -1,5 +1,5 @@
 import { rewardVirtueRack } from './engine.js?v=v556';
-import { animateMotion, motionTime, promoteSpotlight } from './combat-motion.js?v=v684';
+import { animateMotion, motionTime, promoteSpotlight } from './combat-motion.js?v=v687';
 
 const hold = 1000;
 const arrival = 100;

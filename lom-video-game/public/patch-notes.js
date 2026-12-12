@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v687',tags:['ux'],notes:[
+    'Deck shuffles play the Soft Fan paper sound.'
+  ]},
   {version:'Beta v686',tags:['ux'],notes:[
     'The game warms nearby combat and reward art ahead of transitions and loads the rest of the run’s card, Relic, enemy, and battlefield art in the background.'
   ]},

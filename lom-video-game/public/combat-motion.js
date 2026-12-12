@@ -1,4 +1,4 @@
-import { sound, soundFor, heroicFlipMs, enemyDeathCue } from './audio.js?v=v684';
+import { sound, soundFor, heroicFlipMs, enemyDeathCue } from './audio.js?v=v687';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -2589,6 +2589,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
       delay+=duration;
     } else if (mode.startsWith('shuffle')) {
+      cueSound(event,delay);
       for (let fan=-1;fan<=1;fan++) animatePileFlight(back,origin=>[frame(origin,'scale(.45)',0,0),
         frame([origin[0]+fan*34,origin[1]-29],`scale(.7) rotate(${fan*24}deg)`,1,.45),
         frame(origin,'scale(.35)',0,1)],route,{duration:340,delay:delay+(fan+1)*38,kind:'card'});
