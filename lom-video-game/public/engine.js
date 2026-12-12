@@ -89,7 +89,7 @@ export function restoreBattleState(state) {
   }
   battle.eliteFacesReady=true;
 }
-const heroHP = 10;
+export const heroHP = 10;
 const curseDeckSize = 30;
 const curseZones = ['draw','hand','discard','played','loss'];
 const withoutReplay = ({replay,...gameplay}) => gameplay;

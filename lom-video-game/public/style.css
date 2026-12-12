@@ -1052,6 +1052,37 @@ dialog::backdrop { background:#080a10b3; }
 
 .map-board-layout { position:relative; }
 .map > .map-board-layout { height:100%; }
+/* Out of flow: never reserve map space for a dismissible reminder. */
+.campfire-reminder {
+  --safe-left:env(safe-area-inset-left,0px); --safe-right:env(safe-area-inset-right,0px);
+  --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
+  position:fixed; z-index:20; width:min(274px,calc(100vw - 32px)); padding:8px 10px;
+  border:1px solid #52ff9180; border-radius:9px; background:#0b1e19; color:#fff1d9;
+  box-shadow:0 9px 24px #0009,0 0 0 1px #52ff9118; font-size:.84rem; line-height:1.3;
+  visibility:hidden; pointer-events:auto;
+}
+.campfire-reminder[data-positioned] { visibility:visible; animation:campfire-reminder-in 150ms ease-out both; }
+.campfire-reminder::before {
+  content:""; position:absolute; top:-6px; left:var(--campfire-pointer); width:10px; height:10px;
+  translate:-50% 0; rotate:45deg; border-left:1px solid #52ff9180; border-top:1px solid #52ff9180; background:#0b1e19;
+}
+.campfire-reminder p { margin:0 0 7px; }
+.campfire-reminder strong { color:#b7ffd0; white-space:nowrap; }
+.campfire-reminder-actions { display:flex; gap:6px; }
+.campfire-reminder .btn { flex:1; min-height:44px; padding:6px 8px; color:#fff1d9; font-size:.84rem; white-space:nowrap; }
+.campfire-reminder .btn:first-child { border-color:#52ff9166; background:#174b33; }
+.map-campfire.campfire-low-hp:not(.used) { --campfire-glow:#52ff91; isolation:isolate; }
+.map-campfire.campfire-low-hp:not(.used)::before {
+  content:""; position:absolute; inset:-6%; z-index:-1; border:1px solid #52ff9180; border-radius:46%;
+  background:radial-gradient(ellipse,#52ff9138 25%,#52ff9114 65%,transparent 73%); box-shadow:0 0 14px #52ff9166;
+  pointer-events:none;
+}
+.map-campfire.campfire-low-hp:not(.used) img {
+  filter:drop-shadow(0 3px 3px #000c) drop-shadow(0 0 3px #52ff91) drop-shadow(0 0 10px #52ff9190);
+}
+@keyframes campfire-reminder-in { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
+.no-motion .campfire-reminder[data-positioned] { animation:none; }
+@media (prefers-reduced-motion:reduce) { .campfire-reminder[data-positioned] { animation:none; } }
 .map-board-window { min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .map-mat { aspect-ratio:1; width:calc(min(94vw,1680px) * var(--map-zoom,1)); margin-inline:auto; }
 .map-panel .map-board-window { height:min(76dvh,790px); }

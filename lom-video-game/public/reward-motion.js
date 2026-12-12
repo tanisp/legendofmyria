@@ -1,3 +1,4 @@
+import { imageReady, artFallback, afterImagePaint } from './image-readiness.js';
 import { rewardVirtueRack } from './engine.js?v=v556';
 import { animateMotion, motionTime, promoteSpotlight } from './combat-motion.js?v=v687';
 
@@ -64,7 +65,7 @@ export function captureRewardCards(root) {
     const scroller=element.closest('.reward-deck-list,.virtue-rack');
     const clip=scroller?.getBoundingClientRect();
     const y=box.top+box.height/2;
-    cards.set(key,{element,box,clip,scroll:scroller?.scrollTop??0,visible:visibleAt(y,clip),art:image.getAttribute('src')});
+    cards.set(key,{element,box,clip,scroll:scroller?.scrollTop??0,visible:visibleAt(y,clip),art:image.dataset.localModImage?image.srcset.replace(/ 1x$/,''):image.currentSrc||image.getAttribute('src'),name:element.getAttribute('aria-label')||image.alt||'Card'});
   };
   for (const element of root.querySelectorAll('[data-reward-card]')) record(element.dataset.rewardCard,element);
   for (const pair of root.querySelectorAll('.board-reward')) {
@@ -151,7 +152,7 @@ function restingPose(box,center){
 }
 const pose=(point,center,scale=1)=>`translate(${point.left-center.left}px,${point.top-center.top}px) scale(${scale})`;
 
-function face(src) {
+function rewardFace(src) {
   const image=document.createElement('img');
   image.src=src;
   image.alt='';
@@ -202,8 +203,62 @@ function animateDeckScroll({list,from,to},wait) {
   return marker;
 }
 
-export function playRewardMotion(root, plan, before, {delay=0,outgoing}={}) {
-  const after=captureRewardCards(root);
+export function playRewardMotion(root,plan,before,options={}) {
+  if (!['alter','hone','discover','add'].includes(plan.type)) {
+    return playReadyRewardMotion(root,plan,before,options,captureRewardCards(root),null);
+  }
+  const controller=new AbortController(),signal=controller.signal;
+  const staging=document.createElement('div');
+  staging.className='reward-art-preparing';
+  staging.style.cssText='position:fixed;visibility:hidden;pointer-events:none;inset:0';
+  staging.setAttribute('aria-hidden','true');
+  const destinations=plan.cards.map(({to})=>root.querySelector(`[data-reward-card="${CSS.escape(to??'')}"]`)).filter(Boolean);
+  for (const element of destinations) element.classList.add('reward-motion-destination');
+  document.body.append(staging);
+  let playback;
+  const finished=(async()=>{
+    // Local art overrides are applied by a MutationObserver. Read the actual URLs after it runs.
+    await Promise.resolve();
+    if (signal.aborted) return;
+    const after=captureRewardCards(root),prepared=new Map(),jobs=[];
+    const prepare=(src,label)=>{
+      const image=rewardFace(src);
+      staging.append(image);
+      const pool=prepared.get(src)??[];pool.push(image);prepared.set(src,pool);
+      jobs.push(imageReady(image,{signal}).then(async ok=>{
+        if (!ok&&!signal.aborted) {artFallback(image,label);await imageReady(image,{signal,timeout:150});}
+      }));
+    };
+    for (const {from,to} of plan.cards) {
+      const source=before.get(from),destination=after.get(to);
+      if (!source?.art&&!destination?.art) continue;
+      const art=destination?.art??source.art,label=destination?.name??source?.name;
+      if (plan.type==='refine') {prepare(source.art,source.name);prepare(source.art,source.name);}
+      else {
+        prepare(plan.flip&&source?.art?source.art:art,plan.flip?source?.name:label);
+        if (plan.flip) prepare(art,label);
+      }
+      const image=destination?.element.querySelector('img');
+      if (image) jobs.push(imageReady(image,{signal}).then(async ok=>{
+        if (!ok&&!signal.aborted) {artFallback(image,label);await imageReady(image,{signal,timeout:150});}
+      }));
+    }
+    await Promise.all(jobs);
+    await afterImagePaint(signal);
+    if (signal.aborted||!root.isConnected) return;
+    playback=playReadyRewardMotion(root,plan,before,options,after,prepared);
+    staging.remove();
+    await playback?.finished;
+  })().finally(()=>{
+    staging.remove();
+    for (const element of destinations) element.classList.remove('reward-motion-destination');
+  });
+  return {finished,cancel(){controller.abort();playback?.cancel();staging.remove();options.outgoing?.remove();
+    for (const element of destinations) element.classList.remove('reward-motion-destination');}};
+}
+
+function playReadyRewardMotion(root, plan, before, {delay=0,outgoing}={},after,prepared) {
+  const face=src=>prepared?prepared.get(src)?.shift():rewardFace(src);
   const scroll=deckScrollTarget(after,plan,root.querySelector('.reward-deck-list'));
   const cards=plan.cards.map(({from,to})=>({source:before.get(from),destination:after.get(to)}));
   if (!cards.length||cards.some(card=>!card.source?.art&&!card.destination?.art)) return null;

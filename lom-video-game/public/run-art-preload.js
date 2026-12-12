@@ -1,8 +1,11 @@
-// Keep the next scene ahead of the catalog. An in-flight catalog image never
-// occupies more than one of the three slots available to scene requests.
+// Scene work has three slots; optional background work uses at most one.
 export function runArtPreloader({load,allowBackground=()=>true}) {
   const urgent=new Set(),background=new Set(),pending=new Map(),ready=new Set(),failed=new Set();
   let run=null;
+  function cancel(url,request) {
+    pending.delete(url);
+    request.controller.abort();
+  }
   function pump() {
     while (run!==null&&pending.size<3) {
       const scene=urgent.size>0;
@@ -10,25 +13,34 @@ export function runArtPreloader({load,allowBackground=()=>true}) {
       const queue=scene?urgent:background;
       const url=queue.values().next().value;
       queue.delete(url);
-      const owner=run;
-      const request=load(url,scene);
+      const owner=run,request={controller:new AbortController(),scene};
       pending.set(url,request);
+      let loaded;
+      try { loaded=load(url,scene,{signal:request.controller.signal}); }
+      catch { loaded=Promise.resolve(false); }
       const finish=ok=>{
+        // A cancelled request may settle after a newer request for the same URL.
+        if (pending.get(url)!==request) return;
         pending.delete(url);
-        if (run!==null&&ok) ready.add(url);
+        if (owner===run&&ok) ready.add(url);
         else if (owner===run&&scene) failed.add(url);
         pump();
       };
-      request.then(finish,()=>finish(false));
+      Promise.resolve(loaded).then(finish,()=>finish(false));
     }
   }
   return (key,scene=[],catalog=[])=>{
-    if (run!==key) {
+    const changed=run!==key,wanted=new Set(scene);
+    if (changed) {
       run=key;
       urgent.clear(); background.clear(); ready.clear(); failed.clear();
     }
+    for (const [url,request] of pending) {
+      if (changed||request.scene&&!wanted.has(url)||!request.scene&&!allowBackground()) cancel(url,request);
+    }
     if (run===null) return;
-    for (const url of scene) {
+    urgent.clear();
+    for (const url of wanted) {
       if (ready.has(url)||failed.has(url)||pending.has(url)) continue;
       background.delete(url);
       urgent.add(url);

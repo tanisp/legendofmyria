@@ -17,7 +17,9 @@ export const patchTags = {
 export const patchNotes = [
   {version:'Beta v700',tags:['visual'],notes:[
     'Attacks use the effect of the card being played, even when another hero plays or copies it. Basic Strike and enemy attacks keep the red sword.',
-    'Attacking heroes use a quick motion for attack values of 1–9 and step in at 10 or more.'
+    'Attacking heroes use a quick motion for attack values of 1–9 and step in at 10 or more.',
+    'The Campfire glows green and shows a reminder below its map control when the party is at half health or lower and can still rest.',
+    'Alter, Hone, Discover, and Add prepare their new artwork before it animates. New combats prepare the visible battlefield and opening cards before revealing them.'
   ]},
   {version:'Beta v699',tags:['ux','bugfix'],notes:[
     'Victory and Defeat music is louder with gentle peak compression, and continues uninterrupted while viewing the result’s Run Recap.',
@@ -2233,6 +2235,8 @@ const milestones = {
       ['Spend Energy your way','Energy cards with effects also offer a plain activation for one Energy.'],
       ['Vote on the route','Online parties can vote for different hexes and see the odds before a weighted roll picks the route.'],
       ['Go back after a refresh','Offline runs keep the last five Undo actions and phase snapshots.'],
+      ['Rest before the next fight','An available Campfire glows green and offers a reminder when party HP drops to half or lower.'],
+      ['Show the cards from the first frame','Reward reveals and opening combat wait for visible card art, with readable fallbacks when an image fails.'],
       ['Hear the fight and its ending','Healing, enemy defeats, and boss landings have distinct sounds. Victory and Defeat music continues through the direct recap.'],
       ['See where damage went','Combat recaps split damage and mitigation between enemies and locations. RED effects get credit for their actual damage and kills.'],
       ['Fight the Moving Glacier','New faces and trays show the updated Glacier, with grey-HP Glacier Pieces that can remain after a win.']
