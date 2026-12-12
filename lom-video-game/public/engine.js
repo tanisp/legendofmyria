@@ -1957,7 +1957,9 @@ function activate(state,index,source,{automatic=false,prepaid=false,priorEnergy,
   recordCardEffect(state,energyCardSource(source,index),'activated');
   const announce=()=>visual(state,`${heroes[state.party[index].id].name} activated ${relic?.name??source.name}`,[energyArt(source.id,source.upgraded)]);
   // Automatic payment must use the Energy branch of an either/or relic.
-  if (!energyOnly&&relic?.activate&&(!relic.activationAlternative||chooseEnergy)) {
+  // Refreshing Bracelet still supplies Energy when its wearer cannot heal.
+  const canBenefit=source.id!=='R011'||(state.party[index].hp>0&&state.party[index].hp<heroHP);
+  if (!energyOnly&&canBenefit&&relic?.activate&&(!relic.activationAlternative||chooseEnergy)) {
     const forecast=forecasts.get(state);
     if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview,
       ...(source.key===undefined?{}:{slot:`energy:${index}:${source.key}`})});

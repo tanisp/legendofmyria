@@ -4823,3 +4823,28 @@ test('an Energy-only activation spends a Relic and records one Energy without re
     assert.throws(()=>dispatch(next,{type:'activate',hero:0,index:0,energyOnly:true}),/already spent/);
   }
 });
+
+test('Refreshing Bracelet offers healing only when injured and still grants Energy at full HP',()=>{
+  for (const hp of [10,9]) {
+    const state=encounterFixture('thetwins','BGL2');
+    state.party[0].hp=hp;
+    const actor=state.combat.heroes[0];
+    actor.mana=1;
+    actor.energy=[{id:'R011',type:'relic',key:state.nextKey++,ready:true}];
+    const next=dispatch(state,{type:'activate',hero:0,index:0});
+    const owner=next.combat.heroes[0];
+    assert.equal(owner.floating,1);
+    assert.equal(owner.energy[0].ready,false);
+    assert.equal(owner.mana,1);
+    if (hp===10) assert.equal(next.combat.prompt,null);
+    else {
+      assert.equal(next.combat.prompt.choices.length,2);
+      const healed=dispatch(next,{type:'choose-effect',option:0});
+      assert.equal(healed.party[0].hp,10);
+      assert.equal(healed.combat.heroes[0].mana,0);
+      const skipped=dispatch(next,{type:'choose-effect',option:1});
+      assert.equal(skipped.party[0].hp,9);
+      assert.equal(skipped.combat.heroes[0].mana,1);
+    }
+  }
+});

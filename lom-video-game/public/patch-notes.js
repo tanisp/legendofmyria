@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v703',tags:['bugfix'],notes:[
+    'Refreshing Bracelet grants Energy without asking you to spend Mana on healing at full HP.'
+  ]},
   {version:'Beta v702',tags:['visual','ux'],notes:[
     'Adventure setup loads hero portraits and starter cards ahead of selection.',
     'Combat, Rewards and Map titles now play while the next scene loads.',
