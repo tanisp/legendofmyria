@@ -15,6 +15,12 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v702',tags:['visual','ux'],notes:[
+    'Adventure setup loads hero portraits and starter cards ahead of selection.',
+    'Combat, Rewards and Map titles now play while the next scene loads.',
+    'Combat warms attack effects for cards in the party’s decks and prepares possible summons.',
+    'Rewards prepares 24 Main Deck cards including the 12 dealt, 12 Relics and all six Virtues.'
+  ]},
   {version:'Beta v701',tags:['bugfix','visual'],notes:[
     'Combat prepares one reusable surface for card attack effects before the first attack.',
     'Attack effects stay in front of defenders, including during finishing blows.',

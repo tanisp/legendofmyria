@@ -1,3 +1,4 @@
+import { rewardArtWindow } from './public/scene-art.js';
 import { castRouteBallot, drawRoute, routeBallots, routeVoters, tallyRouteBallots } from './public/route-vote.js';
 import { multiplayerName, playerNameLimit } from './public/player-name.js';
 import { issueHistoryKey, linkedHistoryAccount } from './pc-history-sync.mjs';
@@ -270,6 +271,7 @@ function project(run,seat,developer,plan,queue) {
   }
   delete view.random;
   view.curseCount=curseCardsRemaining(run);
+  if (run.phase==='rewards'&&!run.reward.locked) view.rewardArt=rewardArtWindow(run);
   if (!developer) {
     view.main.sort((a,b)=>a.id.localeCompare(b.id)||a.hit-b.hit);
     view.relicDeck.sort();

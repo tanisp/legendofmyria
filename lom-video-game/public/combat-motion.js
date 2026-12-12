@@ -1,5 +1,5 @@
 import { attackPose, cardEffectIndex, POSE_LEAD_MS } from './card-attack-fx.js?v=v700';
-import { createAttackSurface } from './attack-surface.js';
+import { createAttackSurface } from './attack-surface.js?v=v702';
 import { sound, soundFor, heroicFlipMs, enemyDeathCue } from './audio.js?v=v699';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
@@ -3269,14 +3269,20 @@ export function playPhaseTransition({phase,title,subtitle,act,party,delay=0,inst
   animateMotion(card,[{opacity:0},{opacity:1}],{duration:titleIn,delay:titleAt+actDuration,fill:'both'});
   document.body.append(veil);
   outro=veil;
+  // The title runs while the next scene decodes. Schedule only the remaining
+  // time once ready, keeping entrance, deal and input clocks in sync.
+  const started=performance.now();
   const fadeOutAt=titleAt+actDuration+titleIn+titleHold;
-  const finish=animateMotion(veil,[{opacity:1},{opacity:0}],
-    {duration:fadeFromBlack,delay:fadeOutAt,fill:'both',easing:'ease-in-out'});
   const cleanup=()=>{
     veil.remove();
     if (outro===veil) outro=null;
   };
-  return {duration:fadeOutAt+fadeFromBlack,revealAt:fadeOutAt,finished:finish.finished.then(cleanup,cleanup)};
+  return {cancel:cleanup,reveal(){
+    const remaining=Math.max(0,fadeOutAt-(performance.now()-started)/motionTime(1));
+    const finish=animateMotion(veil,[{opacity:1},{opacity:0}],
+      {duration:fadeFromBlack,delay:remaining,fill:'both',easing:'ease-in-out'});
+    return {duration:remaining+fadeFromBlack,revealAt:remaining,finished:finish.finished.then(cleanup,cleanup)};
+  }};
 }
 
 export async function waitForCombatOutro(battlefield,holdAfterDeath=false) {

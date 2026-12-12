@@ -56,6 +56,23 @@ export function createAttackSurface(layer) {
     schedule();
     return true;
   }
+  // Exercise real drawing paths without queuing a shot, playing sounds or
+  // leaving pixels on screen. Yield between families during the title.
+  async function warm(families,signal) {
+    const deadline=performance.now()+500;
+    for (const cardHero of families) {
+      if (performance.now()>deadline||signal.aborted||shots.length||!canvas.isConnected||context.isContextLost?.()) return;
+      const options={cardHero,from:{x:40,y:180},to:{x:320,y:80}};
+      try {
+        for (const elapsedMs of [135,232]) drawCardAttack(context,{...options,elapsedMs});
+      } catch { return; }
+      finally {
+        context.resetTransform();
+        context.clearRect(0,0,canvas.width,canvas.height);
+      }
+      if (!document.hidden) await new Promise(resolve=>setTimeout(resolve,16));
+    }
+  }
   function dispose() {
     clearTimeout(timer);
     cancelAnimationFrame(frame);
@@ -65,5 +82,5 @@ export function createAttackSurface(layer) {
   }
   resize();
   window.addEventListener('resize',resize);
-  return {play,dispose};
+  return {play,warm,dispose};
 }

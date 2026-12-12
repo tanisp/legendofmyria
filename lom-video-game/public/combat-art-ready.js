@@ -1,20 +1,20 @@
 import {imageReady,artFallback,afterImagePaint} from './image-readiness.js';
 
 // Keep the existing entry cover until the actual first-view nodes can be painted.
-export async function prepareCombatView(main,signal,incoming=[],resolve=path=>path) {
+export async function prepareSceneView(main,signal,incoming=[],resolve=path=>path,covered=false) {
   const visibility=main.style.visibility;
   main.style.visibility='hidden';
   const status=document.createElement('p');
   status.setAttribute('role','status');status.textContent='Preparing battlefield…';
   status.style.cssText='position:fixed;inset:45% 1rem auto;text-align:center;z-index:70;pointer-events:none;color:#fff5e4';
-  document.body.append(status);
+  if (!covered) document.body.append(status);
   try {
     await Promise.resolve(); // Allow local art variants/srcset overrides to settle.
     const images=[...main.querySelectorAll('img')],fallbacks=new Map();
     const jobs=images.map(async image=>{
       if (!await imageReady(image,{signal})&&!signal.aborted) {
         const original=new URL(image.getAttribute('src'),document.baseURI).href;
-        const label=image.closest('[aria-label]')?.getAttribute('aria-label')||'Battlefield card';
+        const label=image.closest('[aria-label]')?.getAttribute('aria-label')||image.alt||'Card';
         artFallback(image,label);
         if (!image.dataset.enemyArtVariant) fallbacks.set(original,{src:image.src,label});
         await imageReady(image,{signal,timeout:150});

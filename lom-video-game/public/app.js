@@ -5,13 +5,13 @@ import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic,
 import { enemyDeathStyle } from './enemy-death.js?v=v614';
 import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v699';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v700';
-import { captureCombatAnchors, playCombatMotion, prepareCombatAttacks, releaseCombatAttacks, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v701';
+import { captureCombatAnchors, playCombatMotion, prepareCombatAttacks, releaseCombatAttacks, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v702';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v701';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v702';
 import { cardHoverHelp } from './card-hover-help.js?v=v670';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, restoreTidecallerRecap, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v672';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -34,7 +34,8 @@ import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, 
 import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v674';
 import { abilitiesOnActivate } from './effects-2027.js?v=v667';
 import { imageReady, artFallback, afterImagePaint } from './image-readiness.js';
-import { prepareCombatView } from './combat-art-ready.js';
+import { prepareSceneView } from './combat-art-ready.js?v=v702';
+import { rewardArtWindow, attackFamilies } from './scene-art.js';
 import { runArtPreloader } from './run-art-preload.js?v=v700';
 import { nearbyHeroes } from './effect-runtime.js?v=v697';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
@@ -1700,6 +1701,19 @@ const queueRunArt=runArtPreloader({load:(url,scene,{signal})=>{
 }});
 
 function warmRunArt(run) {
+  if (screen==='players'||screen==='setup') {
+    const setupArt=new Set();
+    for (const id of Object.keys(heroes)) setupArt.add(heroArtURL(heroArt(id,'wide')));
+    for (const id of Object.keys(heroes)) {
+      setupArt.add(heroArtURL(heroArt(id)));
+      setupArt.add(heroArtURL(heroArt(id,portraitHeroBackground()?'portrait':'wide')));
+      for (const card of startingLoadout({id}).deck) setupArt.add(modImage(abilityArt(card).image));
+      setupArt.add(modImage(energyArt(id).image));
+    }
+    setupArt.add(modImage(energyArt('basic').image));
+    queueRunArt('setup:'+modArtRevision,setupArt);
+    return;
+  }
   if (!run||!['rewards','formation','map','combat'].includes(run.phase)) {
     queueRunArt(null);
     return;
@@ -1728,28 +1742,29 @@ function warmRunArt(run) {
     }
     add(queue,encounter.hex);
   };
+  if (run.phase==='map') {
+    add(scene,'./art/boards/map.png');
+    add(scene,'/assets/start');
+    add(scene,'/assets/campfire');
+    add(scene,'/assets/map-card/'+run.mapLetter);
+  }
   if (run.phase==='combat') {
     encounterArt(scene,run.node,run.combat);
     for (const rank of ranks) add(scene,'/assets/intention/'+rank);
     add(scene,'/assets/back/intention');
   }
   if (run.phase==='rewards') {
-    // Only known offline draw order; online projections deliberately hide or sort it.
-    const tasks=run.reward?.tasks?.[displayedHero()]??[];
-    const incoming=run.main?.at(-1);
-    if (!inRoom()&&tasks.includes('Add')&&run.reward.add===null) {
-      for (const entry of run.main?.slice(-6).reverse()??[]) card(scene,entry?.id);
-    }
-    if (!inRoom()&&tasks.includes('Alter')&&incoming?.id) card(scene,incoming.id);
-    const relic=run.relicDeck?.at(-1);
-    if (!inRoom()&&tasks.some(task=>task==='Hone'||task==='Discover')&&relic&&relics[relic]) energy(scene,relic);
     for (const entry of run.reward?.add??[]) card(scene,entry?.id);
     if (!run.reward?.locked) add(scene,'./art/boards/rewards-desktop.webp?v=v376');
     for (const pair of run.reward?.locked?[]:run.reward?.rows?.flat()??[]) {
       card(scene,pair?.card?.id);
       if (pair?.virtue) add(scene,virtueArt(pair.virtue).image);
     }
-    for (const virtue of tasks) add(scene,virtueArt(virtue)?.image);
+    for (const virtue of Object.keys(virtues)) add(scene,virtueArt(virtue).image);
+    // Older hosts supply sorted decks without hints. Never guess from their order.
+    const windowArt=inRoom()?run.rewardArt:!run.reward.locked?rewardArtWindow(run):null;
+    for (const id of windowArt?.cards??[]) card(scene,id);
+    for (const id of windowArt?.relics??[]) energy(scene,id);
   }
   for (const [seat,hero] of run.party.entries()) {
     const actor=run.phase==='combat'?run.combat?.heroes[seat]:null;
@@ -1760,7 +1775,11 @@ function warmRunArt(run) {
   }
   for (const node of run.phase==='map'&&run.route&&(run.depth<0||run.node)?availableNodes(run):[]) encounterArt(scene,node);
   if (run.phase==='rewards'||run.phase==='formation') add(scene,'./art/boards/map.png');
-  if (run.phase==='rewards') add(scene,'./art/boards/battlefield.jpg');
+  if (run.phase==='combat') {
+    for (const kind of run.combat.summons??[]) foe(scene,kind);
+    for (const token of Object.keys(tokenRules)) add(scene,tokenArt(token).image);
+    for (const hero of run.party) for (const entry of hero.deck??[]) card(scene,entry.id);
+  }
 
   queueRunArt(key,scene);
 }
@@ -5178,14 +5197,14 @@ function startCampfireUse(healing,options) {
   scene.finished.then(finish,finish);
 }
 
-let combatArtWait=null,combatArtFailures={identity:null,faces:new Map()};
+let sceneArtWait=null,combatArtFailures={identity:null,faces:new Map()};
 function render(options = {}) {
-  if (combatArtWait) {
-    if (screen==='run'&&state?.phase==='combat'&&combatArtWait.state===state) {
-      combatArtWait.renderAgain=true;
+  if (sceneArtWait) {
+    if (screen==='run'&&state===sceneArtWait.state&&state?.phase===sceneArtWait.phase) {
+      sceneArtWait.renderAgain=true;
       return;
     }
-    combatArtWait.controller.abort();combatArtWait=null;
+    sceneArtWait.controller.abort();sceneArtWait.title?.cancel();sceneArtWait=null;
   }
   if (openingMenu&&screen==='menu') return;
   closeCampfireReminderOverlay();
@@ -5488,6 +5507,7 @@ function render(options = {}) {
     if (failed) artFallback(image,failed.label);
   }
   const entryArtPath=path=>entryArtFallbacks.get(new URL(gamePath(path),document.baseURI).href)?.src??gamePath(path);
+  let loadingTitle;
   const finishRender=()=>{
   if (trayCaptions?.size) for (const label of root.querySelectorAll('.hero-tray-caption')) {
     const previous=trayCaptions.get(label.closest('.board-hero').dataset.eventAnchor);
@@ -5562,7 +5582,8 @@ function render(options = {}) {
     activePhaseIntro=intro;
     if (!intro.resuming) root.dataset.phaseTransition=intro.phase;
     root.inert=true;
-    const timing=playPhaseTransition({...intro,delay,instantBlack:Boolean(intro.instantBlack||phaseBlackout||intro.resuming&&menuNavigation)});
+    const timing=(loadingTitle??playPhaseTransition({...intro,delay,
+      instantBlack:Boolean(intro.instantBlack||phaseBlackout||intro.resuming&&menuNavigation)})).reveal();
     if (intro.resuming&&menuNavigation?.veil) {
       menuNavigation.veil.remove();
       menuNavigation.veil=null;
@@ -5887,15 +5908,29 @@ function render(options = {}) {
   };
   const battlefieldView=screen==='run'&&state.phase==='combat'&&root.querySelector('main.battlefield');
   if (!battlefieldView||!motion) releaseCombatAttacks();
-  if (battlefieldView&&(pendingBattleIntro||previousTable?.dataset.tabletop!=='battle')) {
-    if (motion) prepareCombatAttacks();
-    const wait={controller:new AbortController(),state,renderAgain:false};
-    combatArtWait=wait;root.inert=true;
-    const incoming=pendingCombatMotion?.events.flatMap(event=>event.art)??[];
-    void prepareCombatView(battlefieldView,wait.controller.signal,incoming,path=>modImage(path)).then(fallbacks=>{
-      if (combatArtWait!==wait||wait.controller.signal.aborted) return;
-      combatArtWait=null;
-      for (const [url,face] of fallbacks) if (combatArtFailures.faces.size<128||combatArtFailures.faces.has(url)) combatArtFailures.faces.set(url,face);
+  const enteringBattle=battlefieldView&&(pendingBattleIntro||previousTable?.dataset.tabletop!=='battle');
+  const scene=enteringBattle?battlefieldView:screen==='run'&&pendingPhaseIntro&&
+    ['rewards','map','formation'].includes(state.phase)&&root.querySelector('main');
+  if (scene) {
+    if (motion&&pendingPhaseIntro&&!pendingMapTravel&&!pendingCampfireRest) {
+      loadingTitle=playPhaseTransition({...pendingPhaseIntro,instantBlack:true});
+      phaseBlackout?.veil.remove();
+      phaseBlackout?.travel?.remove();
+      menuNavigation?.veil?.remove();
+    }
+    const wait={controller:new AbortController(),state,phase:state.phase,title:loadingTitle,renderAgain:false};
+    sceneArtWait=wait;root.inert=true;
+    const incoming=enteringBattle?pendingCombatMotion?.events.flatMap(event=>event.art)??[]:[];
+    const signal=wait.controller.signal;
+    const ready=prepareSceneView(scene,signal,incoming,path=>modImage(path),Boolean(loadingTitle));
+    const effects=enteringBattle&&motion?prepareCombatAttacks()?.warm(attackFamilies(state,cards),signal):null;
+    void Promise.all([ready.catch(error=>{
+      console.warn('Scene art preparation failed',error);
+      return new Map();
+    }),effects]).then(([fallbacks])=>{
+      if (sceneArtWait!==wait||signal.aborted) return;
+      sceneArtWait=null;
+      if (enteringBattle) for (const [url,face] of fallbacks) if (combatArtFailures.faces.size<128||combatArtFailures.faces.has(url)) combatArtFailures.faces.set(url,face);
       entryArtFallbacks=combatArtFailures.faces;
       root.inert=Boolean(activePhaseIntro||phaseBlackout||menuNavigation||resultTransition||activeRewardMotion);
       finishRender();
@@ -9545,7 +9580,7 @@ root.addEventListener('click',event=>{
   }
 },true);
 document.addEventListener('keydown',event=>{
-  if (event.isComposing || event.defaultPrevented || combatArtWait || resultTransition || activePhaseIntro || phaseBlackout || activeRewardMotion ||
+  if (event.isComposing || event.defaultPrevented || sceneArtWait || resultTransition || activePhaseIntro || phaseBlackout || activeRewardMotion ||
       activeCampfireUse&&!cardSpotlightOpen() || menuNavigation || openingMenu) return;
   if (document.querySelector('#menu-audio:popover-open')||
       ['Enter',' '].includes(event.key)&&event.target.closest('[popovertarget="menu-audio"]')) return;
