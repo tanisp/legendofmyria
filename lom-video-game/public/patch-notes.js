@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v682',tags:['ux'],notes:[
+    'The hover sound is 3 dB louder.'
+  ]},
   {version:'Beta v681',tags:['ux'],notes:[
     'The hover sound plays 50% louder.'
   ]},
