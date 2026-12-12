@@ -4560,3 +4560,9 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   border-radius:.12rem; background:#fff7da; box-shadow:0 0 .25rem #000b;
 }
 .route-roll-result {margin:.8rem 0 0; min-height:1.4em; text-align:center; font-weight:650;}
+
+
+/* The saved lines cover cleanup and the Enemy Turn while the cards animate. */
+.battlefield[data-turn-dividers-held] .combat-cards > .combat-resources { border-color:transparent; }
+.battlefield[data-turn-dividers-held] [data-combat-divider] { visibility:hidden; }
+.battlefield:not([data-turn-dividers-held]) .combat-strip-hidden [data-combat-divider] { visibility:visible; }

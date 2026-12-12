@@ -1,16 +1,17 @@
 import { routeVotePercent, tallyRouteBallots } from './route-vote.js?v=v660';
 import { multiplayerName, playerNameLimit } from './player-name.js';
 import { watchRoom } from './room-socket.js?v=v646';
-import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v683';
-import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v683';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v683';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v683';
+import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs, enemyDeathCue } from './audio.js?v=v684';
+import { enemyDeathStyle } from './enemy-death.js?v=v614';
+import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v684';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v684';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v684';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v683';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v684';
 import { cardHoverHelp } from './card-hover-help.js?v=v670';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, restoreTidecallerRecap, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v672';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -500,6 +501,7 @@ let pingTimer;
 let runTimer;
 let runClockStarted = null;
 let redStripHold=null;
+let turnDividerHold=null;
 let redStripAnimation=null;
 let combatLayoutHold=null;
 let handSlideUntil=0;
@@ -773,6 +775,7 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
 }
 
 function stopRunCombatMotion() {
+  releaseTurnDividers();
   threatPlayback=null;
   clearTimeout(autoEnergyPresentation?.timer);
   autoEnergyPresentation=null;
@@ -1740,6 +1743,7 @@ function prepareRunResume() {
   }
 }
 function paintCombatTurn(turn) {
+  if (!turn.enemyTurn) releaseTurnDividers();
   const label=root.querySelector('[data-battle-turn]');
   if (label) label.textContent=turnLabel(turn);
   root.querySelector('main.battlefield')?.toggleAttribute('data-opponent-turn',Boolean(turn.enemyTurn));
@@ -2335,7 +2339,9 @@ function presentEvents(previous, reset=false) {
     .map(event=>heroicCue(event,sameBoard?previous.combat:null,state.combat))??[];
   if (settings.reduceAnimations||matchMedia('(prefers-reduced-motion: reduce)').matches) {
     for (const event of unseen) {
-      sound(soundFor(event,state.party.length));
+      if (event.mode==='death'&&event.from?.startsWith('target:enemy-')) {
+        sound(enemyDeathCue(enemyDeathStyle(motion,event.from)));
+      } else sound(soundFor(event,state.party.length));
       if (event.mode==='energy-gain'&&event.art[0]?.previousImage) {
         const fight=combatIdentity();
         setTimeout(()=>{ if (screen==='run'&&state?.combat&&combatIdentity()===fight) sound('energy'); },heroicFlipMs);
@@ -4944,6 +4950,47 @@ function coverOutgoingPhase() {
   },()=>{});
 }
 
+function holdTurnDividers() {
+  const battlefield=root.querySelector('main.battlefield');
+  if (!battlefield) return;
+  const layer=document.createElement('div');
+  layer.className='combat-strip-hold';
+  layer.setAttribute('aria-hidden','true');
+  const addLine=(left,top,width,height,color)=>{
+    if (!width||!height) return;
+    const line=document.createElement('span');
+    Object.assign(line.style,{position:'absolute',left:left+'px',top:top+'px',width:width+'px',
+      height:height+'px',backgroundColor:color});
+    layer.append(line);
+  };
+  for (const row of battlefield.querySelectorAll('.combat-resources:not([hidden])')) {
+    const box=row.getBoundingClientRect();
+    const style=getComputedStyle(row);
+    for (const [side,width,height,color] of [
+      ['left',parseFloat(style.borderLeftWidth),box.height,style.borderLeftColor],
+      ['top',box.width,parseFloat(style.borderTopWidth),style.borderTopColor]
+    ]) {
+      if (style.getPropertyValue('border-'+side+'-style')==='solid' && color!=='rgba(0, 0, 0, 0)') {
+        addLine(box.left,box.top,width,height,color);
+      }
+    }
+  }
+  for (const separator of battlefield.querySelectorAll('[data-combat-divider]')) {
+    const {left,top,width,height}=separator.getBoundingClientRect();
+    if (getComputedStyle(separator).visibility==='visible') {
+      addLine(left,top,width,height,getComputedStyle(separator).backgroundColor);
+    }
+  }
+  document.body.append(layer);
+  turnDividerHold=layer;
+}
+
+function releaseTurnDividers() {
+  turnDividerHold?.remove();
+  turnDividerHold=null;
+  root.querySelector('[data-turn-dividers-held]')?.removeAttribute('data-turn-dividers-held');
+}
+
 function holdCombatStrips(includeSeparators=false,includeOverflow=false,sharedClip=false) {
   const layer=document.createElement('div');
   layer.className='combat-strip-hold';
@@ -5208,10 +5255,12 @@ function render(options = {}) {
   }
   const stackingAbility=pendingEvents.some(event=>event.mode==='ability-stack');
   const turningOver=pendingEvents.some(event=>event.mode==='turn-banner');
+  if (!animateResources) releaseTurnDividers();
+  else if (!turnDividerHold&&pendingEvents.some(event=>event.mode==='turn-banner'&&event.art[0]?.team==='enemy')) holdTurnDividers();
   const previousResources=desktopCards.matches&&!turningOver?resourceLayout(root.querySelector('.battlefield .hand-area')):null;
   const handPrefix=`hand:${displayedHero()}:`;
   const drawingHand=pendingEvents.some(({mode,to})=>mode==='deal'&&to?.startsWith(handPrefix));
-  const heldStrips=animateResources&&!redStripHold&&turningOver?holdCombatStrips(true):null;
+  const heldStrips=animateResources&&!redStripHold&&turningOver?holdCombatStrips(!turnDividerHold):null;
   const layoutLayer=animateResources&&!inRoom()&&!turningOver&&!redStripHold&&!combatLayoutHold&&
     (drawingHand||pendingEvents.some(({mode,from,art})=>art.length&&from?.split(':')[1]===String(displayedHero())&&
       ['energy-gain','energy-activate','ability-stack','cleanup-hand','cleanup-played','hand-to-pile'].includes(mode)))?holdCombatStrips(true):null;
@@ -5509,6 +5558,7 @@ function render(options = {}) {
     // Resource faces already interpolate their rotation, position and size below.
     if (oldLayout) animateCombatLayout(oldLayout,{duration:220,delay:duration,includeResources:false,handWidth:oldHandWidth});
   }
+  if (turnDividerHold) root.querySelector('main.battlefield')?.setAttribute('data-turn-dividers-held','');
   if (redStripHold) root.querySelector('.combat-cards-frame')?.classList.add('combat-strip-hidden');
   const revealHand=Number.isFinite(handDraw)?handDraw:handArrival;
   const revealResources=Math.max(lastAutoActivation,Number.isFinite(resourceSlide)?resourceSlide:0);

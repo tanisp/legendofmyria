@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {buttonSound,trackFor,soundFor,audioDefaults,rewardSound,heroicCue,soundtrackBase} from '../public/audio.js';
+import {enemyDeathCue,buttonSound,trackFor,soundFor,audioDefaults,rewardSound,heroicCue,soundtrackBase} from '../public/audio.js';
 
 test('audio levels and looping track identity across adjacent phases',()=>{
   assert.deepEqual(audioDefaults,{masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false});
@@ -165,4 +165,24 @@ test('zero damage contacts have a hit sound and keep the blocked cue distinct',(
   assert.equal(soundFor({mode:'hp',art:[{hit:true,amount:0}]}),'zero-hit');
   assert.equal(soundFor({mode:'hp',art:[{hit:true,amount:0,blocked:true}]}),'block');
   assert.equal(soundFor({mode:'hp',art:[{hit:false,amount:0}]}),undefined);
+});
+
+test('each existing enemy death animation has a matching sound',async()=>{
+  const {enemyDeathStyle}=await import('../public/enemy-death.js');
+  const from='target:enemy-test';
+  const cases=[
+    [1,true,null,'death-attack-light'],
+    [10,true,null,'death-attack-medium'],
+    [30,true,null,'death-attack-heavy'],
+    [50,true,null,'death-attack-burst'],
+    [1,false,null,'death-ability'],
+    [1,false,'bleed','death-bleed'],
+    [1,false,'poison','death-poison']
+  ];
+  for(const [amount,hit,status,cue] of cases){
+    const event={mode:'hp',from,art:[{previous:1,hp:0,amount,hit,
+      ...(status?{damageParts:[{type:status,amount}]}:{})}]};
+    assert.equal(enemyDeathCue(enemyDeathStyle([event],from)),cue);
+    assert.equal((await readFile(new URL('../public/sounds/'+cue+'.wav',import.meta.url))).toString('ascii',8,12),'WAVE');
+  }
 });

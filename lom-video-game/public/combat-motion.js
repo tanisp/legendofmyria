@@ -1,4 +1,4 @@
-import { sound, soundFor, heroicFlipMs } from './audio.js?v=v683';
+import { sound, soundFor, heroicFlipMs, enemyDeathCue } from './audio.js?v=v684';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -2241,7 +2241,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         ...(appearsAt?[{scale:1,opacity:0,offset:appearsAt/duration},{scale:1,opacity:1,offset:appearsAt/duration}]:[]),
         {scale:1,opacity:1}
       ],{duration,fill:'both'},removeScene);
-      animateEnemyDeath(sprite,death,motionTime(fadeAt),motionTime(duration-fadeAt),enemyDeathStyle(batch,from));
+      const style=enemyDeathStyle(batch,from);
+      if (from.startsWith('target:enemy-')) scheduleSound(enemyDeathCue(style),fadeAt);
+      animateEnemyDeath(sprite,death,motionTime(fadeAt),motionTime(duration-fadeAt),style);
       resolveThreatAtImpact(from,fadeAt);
       if (from.startsWith('target:enemy-')) {
         enemyDeathAnimations.add(death);

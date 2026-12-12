@@ -24,6 +24,12 @@ export function heroicCue(event,before,after) {
   const source=battle=>battle?.heroes[seat]?.energy.find(card=>card.key===Number(key)&&card.type==='heroic');
   return source(before)?.upgraded===false&&source(after)?.upgraded?{...event,heroicUpgrade:true}:event;
 }
+const attackDeathCues=['death-attack-light','death-attack-medium','death-attack-heavy','death-attack-burst'];
+const otherDeathCues={ability:'death-ability',bleed:'death-bleed',poison:'death-poison'};
+export function enemyDeathCue({cause,tier}) {
+  return cause==='attack'?attackDeathCues[tier]:otherDeathCues[cause];
+}
+
 export function soundFor({mode,art=[],from,to,heroicUpgrade},heroCount) {
   const item=art[0]??{};
   switch(mode){
@@ -119,7 +125,8 @@ export function enableAudio(settings,desktopLayout) {
       master=gain(ctx.destination);sfx=gain(master);music=gain(master);pingOutput=gain(ctx.destination);
       setAudioSettings(prefs);
       for (const name of ['confirm','click','back','transition','draw','play','transfer','energy','slide',
-          'light-throw','heavy-throw','zero-hit','light-hit','medium-hit','heavy-hit','buff','heal','debuff','block','dodge','hex','hover','ping','boss-thud']) buffer(name);
+          'light-throw','heavy-throw','zero-hit','light-hit','medium-hit','heavy-hit','buff','heal','debuff','block','dodge','hex','hover','ping','boss-thud',
+          ...attackDeathCues,...Object.values(otherDeathCues)]) buffer(name);
     }
     if (ctx.state!=='running') ctx.resume().catch(()=>{});
     if (track?.element.paused&&!track.element.error) track.element.play().catch(()=>{});

@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v684',tags:['ux'],notes:[
+    'Enemies have different death sounds for each attack tier, Ability damage, Bleed, and Poison.',
+    'Combat separators stay in place through cleanup and the Enemy Turn, then adjust at the start of the next Hero Turn.'
+  ]},
   {version:'Beta v683',tags:['ux'],notes:[
     'Restoring HP plays the Warm Chime sound in combat and at the campfire.'
   ]},
