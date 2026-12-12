@@ -1,4 +1,5 @@
-import { drawCardAttack, attackPose, cardEffectIndex, POSE_LEAD_MS, SWORD_FLIGHT_MS } from './card-attack-fx.js?v=v700';
+import { attackPose, cardEffectIndex, POSE_LEAD_MS } from './card-attack-fx.js?v=v700';
+import { createAttackSurface } from './attack-surface.js';
 import { sound, soundFor, heroicFlipMs, enemyDeathCue } from './audio.js?v=v699';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
@@ -407,6 +408,19 @@ function attachBattlefieldEffect(node,anchor,box,{badge=false,boardOrigin,scene=
   };
 }
 
+let attackSurface;
+export function prepareCombatAttacks() {
+  if (attackSurface!==undefined) return attackSurface;
+  ensureCombatLayer();
+  attackSurface=createAttackSurface(layer);
+  return attackSurface;
+}
+
+export function releaseCombatAttacks() {
+  attackSurface?.dispose();
+  attackSurface=undefined;
+}
+
 function ensureCombatLayer() {
   if (layer?.isConnected) return;
   layer=document.createElement('div');
@@ -706,6 +720,7 @@ function paintMotionHealth(value,text,holdExhaustion=false) {
 }
 
 export function stopCombatMotion() {
+  releaseCombatAttacks();
   playedAbilityStages.clear();
   focusPlayedAbility(null);
   for (const node of document.querySelectorAll('.motion-play-destination')) node.classList.remove('motion-play-destination');
@@ -1138,48 +1153,12 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   }
 
   function paintCardProjectile(source,destination,delay,duration,attackValue,appearance,launch) {
-    const canvas=document.createElement('canvas');
-    const ctx=canvas.getContext('2d');
     const travel=Math.hypot(destination[0]-source[0],destination[1]-source[1]);
     const baseScale=Math.min(1.35,Math.max(.32,travel/600));
     const options={...appearance,
       from:{x:launch[0],y:launch[1]},to:{x:destination[0],y:destination[1]},elapsedMs:0,
       scale:baseScale*impactMultiplier(attackValue,enhanced?.15:.025),height:325*baseScale};
-    if (!drawCardAttack(ctx,options)) return;
-    // Expand the off-board drawing surface without changing viewport-space launch/contact points.
-    const padding=Math.ceil(Math.max(154*options.scale+14,.8*Math.hypot(options.targetWidth,options.targetHeight)+24));
-    canvas.className='motion-card-attack';
-    Object.assign(canvas.style,{inset:`-${padding}px`,width:`calc(100% + ${padding*2}px)`,
-      height:`calc(100% + ${padding*2}px)`});
-    canvas.dataset.cardAttack=appearance.cardHero.toLowerCase();
-    canvas.hidden=true;
-    layer.append(canvas);
-    let nextFrame;
-    const offset=motionTime(delay), flight=motionTime(duration);
-    const animation=animateBoard(canvas,[{},{}],{delay,duration},()=>{
-      clearTimeout(start);
-      cancelAnimationFrame(nextFrame);
-      canvas.remove();
-    });
-    function paint() {
-      if (!canvas.isConnected||animation.playState==='finished'||animation.playState==='idle') return;
-      nextFrame=requestAnimationFrame(paint);
-      const elapsed=(animation.currentTime??0)-offset;
-      if (elapsed<=0) return;
-      const ratio=Math.min(2,devicePixelRatio||1);
-      const cssWidth=innerWidth+padding*2, cssHeight=innerHeight+padding*2;
-      const width=Math.round(cssWidth*ratio), height=Math.round(cssHeight*ratio);
-      if (canvas.width!==width||canvas.height!==height) {
-        canvas.width=width;
-        canvas.height=height;
-      }
-      canvas.hidden=false;
-      ctx.setTransform(ratio,0,0,ratio,padding*ratio,padding*ratio);
-      ctx.clearRect(-padding,-padding,cssWidth,cssHeight);
-      drawCardAttack(ctx,{...options,elapsedMs:elapsed/flight*SWORD_FLIGHT_MS});
-    }
-    const start=setTimeout(()=>{nextFrame=requestAnimationFrame(paint);}, Math.max(0,now+offset-performance.now()));
-    return true;
+    return prepareCombatAttacks()?.play(options,now+motionTime(delay),motionTime(duration));
   }
 
   function animateAttackPose(tray,{height,dir,value:attackValue},delay,stretch) {
@@ -1193,7 +1172,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     animateBoard(tray,keyframes,{delay:delay-approach,duration:(total-first)*stretch,composite:'add'});
   }
 
-  function attackProjectile(source,destination,breath,delay,duration,attackValue=1,pace,miss=false,appearance,launch=source) {
+  function attackProjectile(source,destination,breath,delay,duration,attackValue=1,pace,miss=false,{appearance,launch=source,heroAttack=false}={}) {
     if (miss) {
       const [dx,dy]=destination.map((value,index)=>value-source[index]);
       const angle=Math.atan2(dy,dx)+(Math.random()<.5?-1:1)*(30+Math.random()*30)*Math.PI/180;
@@ -1205,7 +1184,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     projectile.className=breath?'motion-dragon-breath':'motion-sword';
     if (pace) projectile.classList.add('motion-finisher-focus');
     if (miss) projectile.classList.add('motion-sword-miss');
-    const remove=attachToBoard(projectile,null,null,{clipped:!pace});
+    const remove=attachToBoard(projectile,null,null,{clipped:!pace&&!heroAttack});
     const [dx,dy]=destination.map((value,index)=>value-source[index]);
     const angle=Math.atan2(dy,dx)*180/Math.PI;
     if (breath) {
@@ -2052,17 +2031,19 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       cueSound(event,delay);
       projectileImpact={at:delay+duration,targets:new Set(token.anchors),breath};
       const attack=multiHit(event);
-      const tray=!breath&&from?.startsWith('hero:')&&
-        document.querySelector(`[data-event-anchor="${CSS.escape(from)}"] .hero-mat`);
+      const heroAttack=!breath&&from?.startsWith('hero:');
+      const tray=heroAttack&&document.querySelector(`[data-event-anchor="${CSS.escape(from)}"] .hero-mat`);
       const appearance={cardHero:Object.hasOwn(cards,token.attackCard)?cards[token.attackCard].family:undefined,
         isStrike:token.attackCard==='strike',isEnemy:!tray};
       const cardEffect=cardEffectIndex(appearance)>=0&&!matchMedia('(prefers-reduced-motion: reduce)').matches
         ?appearance:undefined;
       const arrivals=token.anchors.flatMap(target=>{
         const position=effectPosition(target);
-        return position?[{target,point:position.point,value:token.attackValues?.[target],
-          miss:!breath&&token.missedTargets?.includes(target),
-          face:position.face?.width?position.face:position.box}]:[];
+        if (!position) return [];
+        const face=position.face?.width?position.face:position.box;
+        const point=heroAttack&&face?.width?[face.left+face.width/2,face.top+face.height/2]:position.point;
+        return [{target,point,value:token.attackValues?.[target],
+          miss:!breath&&token.missedTargets?.includes(target),face}];
       });
       let launch=origin.point;
       if (cardEffect) {
@@ -2078,7 +2059,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
       for (const {point,value,miss,face} of arrivals) {
         const sizedEffect=cardEffect&&{...cardEffect,targetWidth:face?.width??0,targetHeight:face?.height??0};
-        attackProjectile(origin.point,point,breath,delay,duration,value,pace,miss,sizedEffect,launch);
+        attackProjectile(origin.point,point,breath,delay,duration,value,pace,miss,{appearance:sizedEffect,launch,heroAttack});
       }
       const badgeAnchor=arrivals[0]?.target;
       const arrival=projectileImpact.at;

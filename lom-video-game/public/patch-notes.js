@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v701',tags:['bugfix','visual'],notes:[
+    'Combat prepares one reusable surface for card attack effects before the first attack.',
+    'Attack effects stay in front of defenders, including during finishing blows.'
+  ]},
   {version:'Beta v700',tags:['visual'],notes:[
     'Attacks use the effect of the card being played, even when another hero plays or copies it. Basic Strike and enemy attacks keep the red sword.',
     'Attacking heroes use a quick motion for attack values of 1–9 and step in at 10 or more.',
