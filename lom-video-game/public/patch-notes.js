@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v694',tags:['visual'],notes:[
+    'The total damage badge appears on attacks with three or more hits.'
+  ]},
   {version:'Beta v693',tags:['visual'],notes:[
     'Multi-hit attacks show their total damage above the final target. Each hit after the second shortens the gap by 7%.'
   ]},

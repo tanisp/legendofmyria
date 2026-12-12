@@ -2731,7 +2731,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
   }
   setPartyTiming(null);
-  for (const {lastArrival,lastBadgeEnd,badgeAnchor,damage,pace} of attacks.values()) {
+  for (const {hits,lastArrival,lastBadgeEnd,badgeAnchor,damage,pace} of attacks.values()) {
+    if (hits<3) continue;
     const position=boardPosition(badgeAnchor);
     if (!position) continue;
     const top=pace?position.box.top-6:Math.max(85,position.box.top+23);
