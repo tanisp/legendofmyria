@@ -1763,7 +1763,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const attack=multiHit(event);
       // Overlap successive beats without changing the length of either animation.
       delay=attack?.lastLaunch===undefined?normalStart:
-        attack.lastLaunch+(normalStart-attack.lastLaunch)*.9**(attack.hits-1);
+        attack.lastLaunch+(normalStart-attack.lastLaunch)*.9**(attack.hits-2);
       gainEnds.clear();
       projectileImpact=null;
     }
@@ -2625,7 +2625,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (attack) endsAt=Math.max(endsAt,delay+duration);
       // The sword can launch when the check result is visible. The flip and
       // result still finish their complete animations.
-      delay+=attack?Math.max(showResultAt,duration*.9**(attack.hits-1)):duration;
+      delay+=attack?Math.max(showResultAt,duration*.9**(attack.hits-2)):duration;
     } else if (mode.startsWith('shuffle')) {
       cueSound(event,delay);
       for (let fan=-1;fan<=1;fan++) animatePileFlight(back,origin=>[frame(origin,'scale(.45)',0,0),

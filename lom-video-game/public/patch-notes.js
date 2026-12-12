@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v691',tags:['visual'],notes:[
+    'Two-hit attacks use normal spacing. Each hit beyond the second reduces the gap by 10%.'
+  ]},
   {version:'Beta v690',tags:['visual','ux'],notes:[
     'Multi-hit attacks reduce the gap by 10% per additional hit and show one total damage badge after the final impact.'
   ]},
