@@ -394,12 +394,13 @@ export function createEffects(api) {
       const before=state.cardCheckpoint&&!['commit-play','trigger-card','stage-choice-card','focus-staged-card'].includes(step[0])?resolvedState(state,battle):null;
       const source=battle.contexts[context];
       const automatic=source?.redPhase||source?.untrackedStats;
-      // A Relic can resolve an effect during RED without counting the refresh itself.
-      const trackedRelicEffect=source?.redPhase==='refresh'&&source.relic&&['gain','apply','heal','hit','damage'].includes(step[0]);
+      // Older saves can have card effects queued under the former RED stats pause.
+      const redTrigger=source?.heroic==='tidecaller'||source?.redPhase==='refresh'&&source.relic;
+      const untracked=source?.untrackedStats&&!redTrigger;
       const resolve=()=>withCardLog(state,context,source,()=>run(state,context,step,pumpStart,credits));
       const serial=battle.motionSerial??0;
       try {
-        if (automatic&&!trackedRelicEffect) withoutCombatStats(state,resolve);
+        if (untracked) withoutCombatStats(state,resolve);
         else resolve();
       } finally {
         api.recordForecastSources(state,battle,source,serial);
@@ -450,7 +451,8 @@ export function createEffects(api) {
       .filter(token=>!evaluate(state,context,expr,actor,new Set([token])))
       .map(token=>fundedBy(token)));
     const applyToken=(foe,token,amount,extra=[],origins)=>addToken(state,foe,token,amount,true,sourceFor(extra),undefined,origins);
-    const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count,context.redPhase);
+    const redPhase=source?undefined:context.redPhase;
+    const measure=(name,value,count)=>recordActionValue(state,name,value,context.hero,count,redPhase);
     const handAction=zone=>zone==='loss'?'Lose Ability':zone==='top'?'Topdeck':'Discard';
     const moveHand=(zone,entries)=>combatMotion(state,'hand-to-pile',
       'hand:'+context.hero,zone+':'+context.hero,entries.map(entry=>({...abilityArt(entry.id),id:entry.id,key:entry.key})),context.hero,entries.length);
@@ -642,8 +644,8 @@ export function createEffects(api) {
         const recipientIndices=friendlyScope(state,context,b);
         const drawSource=d?{type:'cards',id:d,seat:context.hero}:source;
         for (const who of recipientIndices) {
-          context.drawn=draw(state,who,val(a),c!==false,context.redPhase,context.hero,drawSource);
-          recordCardEffect(state,drawSource,'cardsDrawn',context.drawn.length,undefined,context.redPhase);
+          context.drawn=draw(state,who,val(a),c!==false,redPhase,context.hero,drawSource);
+          recordCardEffect(state,drawSource,'cardsDrawn',context.drawn.length,undefined,redPhase);
         }
         break;
       }
@@ -844,8 +846,8 @@ export function createEffects(api) {
         break;
       }
       case 'play-energy': {
-        const played=playEnergy(state,context.hero,a??1,context.redPhase);
-        if (!context.redPhase) recordCardEffect(state,source,'energyPlayedOutsideRed',played);
+        const played=playEnergy(state,context.hero,a??1,redPhase);
+        if (!redPhase) recordCardEffect(state,source,'energyPlayedOutsideRed',played);
         break;
       }
       case 'add-energy': {
@@ -873,8 +875,8 @@ export function createEffects(api) {
       }
       case 'ready': {
         const energy=actor.energy[a];
-        if (energy&&!energy.ready) recordCardEffect(state,source,'energyRefreshed',1,undefined,context.redPhase);
-        refreshEnergy(state,context.hero,energy,context.redPhase,b);
+        if (energy&&!energy.ready) recordCardEffect(state,source,'energyRefreshed',1,undefined,redPhase);
+        refreshEnergy(state,context.hero,energy,redPhase,b);
         break;
       }
       case 'discount': actor.discounts[a]=b;break;
@@ -1262,7 +1264,9 @@ export function createEffects(api) {
         break;
       }
       case 'remove-energy':
-        loseEnergy(state,context.hero,a,source,context.redPhase);
+        const lose=()=>loseEnergy(state,context.hero,a,source,redPhase);
+        if (redPhase==='energy') withoutCombatStats(state,lose);
+        else lose();
         if (!actor.energy.length) api.finishDefeatIfNeeded(state);
         break;
       case 'choose-party-energy-loss': {

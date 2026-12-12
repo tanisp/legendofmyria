@@ -1294,8 +1294,8 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   assert.equal(find('relics','R009').energyGenerated,1);
   assert.equal(find('relics','R012').energyGenerated,1);
   assert.equal(find('relics','R012').refreshed,undefined);
-  assert.equal(find('relics','R012').cardsDrawn,undefined);
-  assert.equal(find('relics','R012').cardsDrawnOutsideRed,undefined);
+  assert.equal(find('relics','R012').cardsDrawn,1);
+  assert.equal(find('relics','R012').cardsDrawnOutsideRed,1);
   find('relics','R012').kills=2;
   assert.equal(validOfflineRecap(recap),true);
 
@@ -1311,7 +1311,7 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
     assert.match(gallery,/<dt>Times activated<\/dt><dd>1<\/dd>/);
     assert.match(gallery,/<dt>Tokens created<\/dt><dd>1<\/dd>/);
     assert.deepEqual(gallery.match(/<dt>Enemies defeated<\/dt><dd>\d+<\/dd>/g),['<dt>Enemies defeated</dt><dd>2</dd>']);
-    assert.doesNotMatch(section,/<dt>Cards drawn<\/dt>/);
+    assert.match(section,/<dt>Cards drawn<\/dt><dd>1<\/dd>/);
   }
   assert.doesNotMatch(energySection(1),/Reaver Heroic Energy/);
   const overall=statsView({...options,runs:[recap],filter:{sample:'all',abandoned:'include'}});

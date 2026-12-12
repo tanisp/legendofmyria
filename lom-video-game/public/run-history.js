@@ -2,7 +2,62 @@ import { cards, encounterName, encounters, heroes, negativeTokens, relics } from
 import { abilitiesOnActivate, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v23.45';
 import { replayForSeat } from './run-replay.js?v=v556';
 import { runId } from './seed.js';
-import { summarizePhaseTiming } from './run-stats.js?v=v607';
+import { recordActionValue, recordCardEffect, recordControl, recordDamage, recordEnemy, recordOverkill, summarizePhaseTiming } from './run-stats.js?v=v607';
+
+// Restores the missing Ease effects verified against the saved v663 replay's
+// surviving branch. The original totals guard against reapplying the repair.
+const tidecallerRecapRepairs=[
+  {encounter:'livingarmor',total:37,hits:[
+    ['enemy-19','MA05',2,3],['enemy-18','MA01',2,5],['enemy-16','MA01',2,6],['enemy-16','MA01',1,7,true]
+  ]},
+  {encounter:'hobgoblin',total:58,hits:[
+    ['enemy-135','BG06',2,3],['enemy-135','BG06',2,4],['enemy-136','BG06',2,5],
+    ['location',null,2,6,true],['enemy-134','BG06',2,7],['enemy-133','BG06',2,8]
+  ],pushes:[2,1]},
+  {encounter:'androminusthewarlord',total:106,hits:[
+    ['location',null,2,4,true],['enemy-279','BG01+',2,8],['enemy-279','BG01+',2,9]
+  ]},
+  {encounter:'theheartofcorruption',total:223,hits:[
+    ['enemy-474','Z01',2,3],['enemy-473','Z01',2,5],['enemy-643','Z06',2,10],
+    ['enemy-456','Z18+',2,12],['enemy-697','Z06',1,14,true]
+  ],pushes:[1,1,2]}
+];
+const repairedTidecallerRecaps=new WeakMap();
+
+export function restoreTidecallerRecap(run) {
+  if (run.id!=='3971702016:1797041372335'||run.finishedAt!==1797045209246||
+      run.mode!=='offline'||run.detail?.build!=='Beta v663'||run.party.length!==1) return run;
+  if (repairedTidecallerRecaps.has(run)) return repairedTidecallerRecaps.get(run);
+  const source={type:'hero',id:'tidecaller',seat:0};
+  const party=[{id:run.party[0].id,heroic:[{id:source.id}]}];
+  const fights=run.detail.fights.map((original,index)=>{
+    const repair=tidecallerRecapRepairs[index];
+    if (!repair||original.encounter!==repair.encounter||original.damageDealt!==repair.total) return original;
+    const fight=structuredClone(original);
+    const state={party,node:{location:fight.location},combat:{heroes:[],round:1},stats:{detail:{fights:[fight]}}};
+    fight.result='ongoing';
+    for (const [id,kind,amount,round,defeated=false] of repair.hits) {
+      state.combat.round=round;
+      recordDamage(state,{id,kind},amount,source,defeated);
+      recordActionValue(state,'Deal True Damage',amount,source.seat);
+      if (defeated&&kind) {
+        recordEnemy(state,kind,'defeated');
+        recordOverkill(state,source,2-amount);
+      }
+    }
+    for (const ranks of repair.pushes??[]) {
+      recordActionValue(state,'Push',ranks,source.seat);
+      recordControl(state,'enemiesPushed',1,source.seat);
+      recordCardEffect(state,source,'enemiesPushed');
+      recordCardEffect(state,source,'pushRanks',ranks);
+    }
+    fight.result=original.result;
+    return fight;
+  });
+  const repaired={...run,detail:{...run.detail,fights}};
+  repairedTidecallerRecaps.set(run,repaired);
+  return repaired;
+}
 
 export const runDevices={computer:'Computer',mobile:'Mobile'};
 export const isRunDevice=value=>typeof value==='string'&&Object.hasOwn(runDevices,value);

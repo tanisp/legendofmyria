@@ -10,9 +10,9 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v671';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v672';
 import { cardHoverHelp } from './card-hover-help.js?v=v670';
-import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
+import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, restoreTidecallerRecap, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v672';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
 import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v660';
@@ -30,9 +30,9 @@ import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPai
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v607';
 import { abilitiesOnActivate } from './effects-2027.js?v=v667';
-import { nearbyHeroes } from './effect-runtime.js?v=v666';
+import { nearbyHeroes } from './effect-runtime.js?v=v672';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v670';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v672';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -4103,7 +4103,7 @@ function historyRuns() {
     const device=previous?.device;
     records.set(key,!isRunDevice(run.device)&&isRunDevice(device)?{...run,device}:run);
   }
-  return [...records.values()].map(restoreHistoricalAttackCredit).sort((a,b)=>b.finishedAt-a.finishedAt);
+  return [...records.values()].map(restoreHistoricalAttackCredit).map(restoreTidecallerRecap).sort((a,b)=>b.finishedAt-a.finishedAt);
 }
 
 const selectedHistoryRun=()=>historyRuns().find(run=>run.mode+':'+run.id===selectedRun);
@@ -4367,14 +4367,14 @@ async function onlineReplay(run) {
     if (run.replayAvailable&&!run.replay) {
       const query=new URLSearchParams({run:run.id,mode:run.mode});
       const {run:record}=await playtestHistoryRequest(query);
-      return restoreHistoricalAttackCredit(restoreHistoricalRedDraws(record));
+      return restoreTidecallerRecap(restoreHistoricalAttackCredit(restoreHistoricalRedDraws(record)));
     }
     return run;
   }
   if (!run.imported&&run.replayAvailable&&!run.replay&&!offlineDownload) {
     const query=new URLSearchParams({run:run.id,mode:run.mode,...(historyAccount?{account:historyAccount}:{})});
     const record=(await onlineRequest('history?'+query)).run;
-    return record?restoreHistoricalAttackCredit(restoreHistoricalRedDraws(record)):run;
+    return record?restoreTidecallerRecap(restoreHistoricalAttackCredit(restoreHistoricalRedDraws(record))):run;
   }
   return run;
 }

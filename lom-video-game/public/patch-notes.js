@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v672',tags:['bugfix','stats'],notes:[
+    'Card and Heroic Energy effects triggered during RED now count toward combat and recap stats, including Tidecaller’s Ease damage and kills.',
+    'Routine RED draws and Energy refreshes still stay out of the action totals. Restored replay-verified Tidecaller’s Ease credit in all four fights of the affected recap.'
+  ]},
   {version:'Beta v671',tags:['stats','ux'],notes:[
     'Card and Energy highlights in multi-hero run recaps show which heroes had the highlighted card. Hit records identify the hero who landed the hit when recorded.',
     'Highlights skip metrics with no recorded value or a value of zero.'

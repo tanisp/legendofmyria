@@ -4,7 +4,7 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v670';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v667';
-import { createEffects } from './effect-runtime.js?v=v666';
+import { createEffects } from './effect-runtime.js?v=v672';
 import { createEnemyRules } from './enemy-rules.js?v=v668';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -996,7 +996,7 @@ function draw(state,index,count,showBadge=true,redPhase,performer=index,source) 
   }
   if (drawn.length) {
     if (showBadge) state.combat.motionEvents.at(-1).cardCount=drawn.length;
-    recordActionValue(state,'Draw',drawn.length,index,1,redPhase);
+    if (redPhase!=='draw') recordActionValue(state,'Draw',drawn.length,index,1,redPhase);
     if (!redPhase) recordControl(state,'cardsDrawnOutsideRed',drawn.length,performer);
     visual(state, `${heroes[state.party[index].id].name} drew ${drawn.length === 1 ? 'a card' : drawn.length+' cards'}`, drawn,'action','hero:'+index);
   }
@@ -1017,7 +1017,7 @@ function playEnergy(state,index,count,redPhase) {
     for(const [,token,amount] of relics[id]?.played??[])addToken(state,actor,token,amount,false,{type:'relics',id,seat:index});
   }
   if (dealt.length) {
-    recordActionValue(state,'Play Energy',dealt.length,index);
+    if (redPhase!=='energy') recordActionValue(state,'Play Energy',dealt.length,index);
     if (!redPhase) recordControl(state,'energyOutsideRed',dealt.length,index);
     visual(state, `${heroes[state.party[index].id].name} drew Energy`, dealt.map(id=>energyArt(id)),'action','hero:'+index);
   }
@@ -1876,8 +1876,10 @@ export const canBatchActivate = source => source.ready&&!relics[source.id]?.acti
 function refreshEnergy(state,index,source,redPhase,first=true) {
   if (!source || source.ready) return;
   source.ready=true;
-  recordActionValue(state,'Refresh Energy',1,index,Number(first),redPhase);
-  recordCardEffect(state,energyCardSource(source,index),'refreshed');
+  if (redPhase!=='refresh') {
+    recordActionValue(state,'Refresh Energy',1,index,Number(first),redPhase);
+    recordCardEffect(state,energyCardSource(source,index),'refreshed');
+  }
   if (!redPhase) recordControl(state,'energyOutsideRed',1,index);
   delete source.pendingPayment;
   const relic=relics[source.id];

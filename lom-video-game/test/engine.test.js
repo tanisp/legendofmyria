@@ -3531,6 +3531,32 @@ test('Tidecaller’s Ease stages an Energy copy through targeting and push choic
   assert.ok(resolved.combat.motionEvents.some(event=>event.mode==='play-land'&&event.art[0]?.key===staged.art[0].key));
 });
 
+test('RED reshuffles credit Tidecaller’s Ease damage and final kills without counting the free draw',()=>{
+  const run=encounterFixture('livingarmor','MAL2',[{id:'crow',mentor:'tidecaller'}]);
+  const actor=run.combat.heroes[0];
+  const enemy=run.combat.enemies[0];
+  run.combat.enemies=[enemy];
+  run.combat.location.hp=0;
+  enemy.hp=1;
+  enemy.intentions=[];
+  actor.discard.push(...actor.draw.splice(0));
+  const opening=dispatch(run,{type:'end'});
+  const ended=resolveChoices(opening);
+  assert.equal(ended.phase,'rewards');
+  const fight=ended.stats.detail.fights.at(-1);
+  assert.equal(fight.damageDealt,1);
+  assert.equal(fight.party[0].kills,1);
+  assert.equal(fight.enemies[enemy.kind].defeated,1);
+  assert.equal(fight.enemyInstances[enemy.id].hpLost,1);
+  assert.equal(fight.overkillDamage,1);
+  const ease=fight.heroicUses.find(row=>row.id==='tidecaller');
+  assert.equal(ease.damage,1);
+  assert.equal(ease.kills,1);
+  assert.equal(fight.actionTotals.Draw,undefined);
+  assert.equal(fight.actionTotals['Refresh Energy'],undefined);
+  assert.deepEqual(fight.actionTotals['Deal True Damage'],{count:1,value:1});
+});
+
 test('enemy motion targets an entire rank, including empty ranks, and skips missing Tactical actions', () => {
   const party=[...duo,{id:'adept',rank:0},{id:'crow',rank:2},{id:'lightbringer',rank:1}];
   let state=encounterFixture('hobgoblin','BGL2',party);
@@ -3738,7 +3764,7 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   for (const action of ['Refresh Energy','Refresh Ability','Draw','Play Energy']) {
     assert.equal(totals[action],undefined,action);
   }
-  assert.deepEqual(totals['Gain Token'],{count:2,value:2});
+  assert.deepEqual(totals['Gain Token'],{count:3,value:3});
   assert.equal(totals['Apply Token'],undefined);
   assert.equal(resolved.stats.detail.fights.at(-1).party[0].heroTokenGains.move,1);
   const stats=marked.stats.detail.fights.at(-1);
