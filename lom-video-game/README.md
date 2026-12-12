@@ -6,6 +6,8 @@ Game releases count up from **Beta v1**. Add each release at the top of `public/
 
 ## GitHub checkout
 
+Start with the [project overview](docs/project-overview.md) for the code map, local checks and external workspace dependencies. The [release guide](docs/direct-host-release.md) covers the website and LOM Server distribution.
+
 For a complete offline copy, download **Legend-of-Myria-Local.zip** from the [latest game release](https://github.com/tanisp/legendofmyria/releases/latest). Extract it, then use the included launcher or run `node server.mjs` with Node.js 22 or newer. Use [http://localhost:8787/](http://localhost:8787/) to play. The ZIP includes the art and rulebook, and the source archive on GitHub is the checkout described below.
 
 Run `node --test` from `lom-video-game/` to verify the game engine and online room service. The checkout includes the browser code, generated game data, web artwork, and rulebook. For a fully illustrated local game or web package, point the server or packager at the original Legend of Myria asset workspace.
@@ -39,7 +41,7 @@ Abandoned runs are excluded by default. Set the Abandoned runs filter to Include
 
 The local server also serves the landing page at `/lom/` and the game at `/lom/game/`. The root and mounted game URLs share the same browser save on a given origin. For an Apache staging build, run `node tools/package-web.mjs /tmp/myria-web-staging` with a new output directory. The generated `lom/` directory contains the landing page, game, rendered rulebook, and public assets. Stage those two routes alongside the existing Studio route. Deploying the game does not require copying the Studio checkout, its accounts, or its artwork library.
 
-The static package supports local play. Build with `--public` for the website to disable local Undo and Debug. Enable the room service to expose Online Co-op.
+The static package supports local play. The `--public` flag sets the default developer-tools flag to false. The game and room service apply the current Undo, Debug and account rules.
 
 ## Refreshing the downloadable release
 
@@ -94,7 +96,7 @@ To add a metric, add a rule to `tools/replay-stats-backfill.mjs` and test it aga
 
 Open **Start Adventure** on the main menu. Choose **Offline** and select how many heroes will share the device, or choose **Online** to sign in and open the hero selection lobby. Guests can open the reusable invite link or enter the room code under **Join Adventure**. A guest seat can be resumed in the same browser. The lobby grows up to six players and the host can start solo. Everyone confirms their hero with **Ready**, then the host chooses **Begin Adventure**. Use **Continue Offline** for the account’s save in this browser and **Continue Online** for online runs or lobbies. The host can close the lobby before a run starts. Reopening it clears the previous seats. Each player signs in and chooses their own hero. A two-player room also uses a second Heroic Energy for each hero. The host starts the adventure and advances the party between phases. During combat, the hero tabs show Ready status. The party turn ends when every living hero is ready, and any resulting choice goes to the affected player.
 
-For a local room server, set `MYRIA_DATA_DIR` to a private directory and run `node server.mjs`. Keep that directory outside the public files and back it up to retain rooms and accounts. The public route uses a short-lived CGI process and HTTPS polling every two seconds while the game tab is visible. The room service uses the same engine as local play and controls the seats, commands, and save. The production landing page signs into both online play and Studio for existing Studio users. New player accounts can use online play. Host access covers lobby and phase controls. Signed-in developers have Undo and Debug controls in offline and online runs. The online room service checks developer permissions for each command.
+For a local room server, set `MYRIA_DATA_DIR` to a private directory and run `node server.mjs`. Keep that directory outside the public files and back it up to retain rooms and accounts. The room service uses the same engine as local play and validates seats, commands and permissions. See the [release guide](docs/direct-host-release.md) for the player-hosted package and [multiplayer staging](docs/multiplayer-staging.md) for managed PostgreSQL testing.
 
 Press X to cycle through read-only teammate views during an online run. Press Escape to return to the hero you control. Run `node --test` to exercise the room service through opening Rewards, formation, travel, combat, reconnect, and seat permissions.
 

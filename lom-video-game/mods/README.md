@@ -1,6 +1,6 @@
 # Local Mods
 
-In Legend of Myria, sign in to a Dev account, open **Mods**, and choose this folder. Enable the mods you want to use. The browser can remember the folder and enabled mods when its folder permissions allow. You can also reload the folder from the Mods menu after changing files.
+In Legend of Myria, sign in to a Creator account, open **Mods**, and choose this folder. Enable the mods you want to use. The browser can remember the folder and enabled mods when its folder permissions allow. You can also reload the folder from the Mods menu after changing files.
 
 Each immediate subfolder is a mod. Give it a stable folder name and a `mod.json` containing a display name and the filename of a square image in that folder. See `asset-text-replacer/mod.json` for an example.
 
