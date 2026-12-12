@@ -18,7 +18,7 @@ test('sword launch and actual contact use independent damage values',()=>{
     assert.equal(soundFor({mode:'hp',art:[{previous:1,hp:0,amount}]}),amount<10?'light-hit':amount<30?'medium-hit':'heavy-hit');
   }
   assert.equal(soundFor({mode:'hp',art:[{hp:3,previous:3,amount:0}]}),undefined);
-  assert.equal(soundFor({mode:'hp',art:[{hp:5,previous:3}]}),'buff');
+  assert.equal(soundFor({mode:'hp',art:[{hp:5,previous:3}]}),'heal');
 });
 test('positive and negative token applications, curses and Energy activation',()=>{
   for (const name of ['bleed','weak','mark','poison','blind','vulnerable']) assert.equal(soundFor({mode:'gain',art:[{name}]}),'debuff');
@@ -29,7 +29,7 @@ test('positive and negative token applications, curses and Energy activation',()
   assert.equal(soundFor({mode:'spend'}),undefined);
 });
 test('all locked effects ship as WAV files',async()=>{
-  for(const clip of ['confirm','click','back','transition','draw','play','transfer','energy','slide','light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex','hover','ping']){
+  for(const clip of ['confirm','click','back','transition','draw','play','transfer','energy','slide','light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','heal','debuff','block','dodge','hex','hover','ping']){
     const data=await readFile(new URL('../public/sounds/'+clip+'.wav',import.meta.url));
     assert.equal(data.toString('ascii',8,12),'WAVE');
   }

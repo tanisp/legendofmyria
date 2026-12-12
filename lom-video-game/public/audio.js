@@ -35,7 +35,7 @@ export function soundFor({mode,art=[],from,to,heroicUpgrade},heroCount) {
     case 'dodge': return 'dodge';
     case 'hp': {
       if (item.blocked) return 'block';
-      if (item.hp>item.previous) return 'buff';
+      if (item.hp>item.previous) return 'heal';
       const amount=item.amount??item.previous-item.hp;
       if (amount>0) return amount>=30?'heavy-hit':amount>=10?'medium-hit':'light-hit';
       if (amount===0&&item.hit) return 'zero-hit';
@@ -119,7 +119,7 @@ export function enableAudio(settings,desktopLayout) {
       master=gain(ctx.destination);sfx=gain(master);music=gain(master);pingOutput=gain(ctx.destination);
       setAudioSettings(prefs);
       for (const name of ['confirm','click','back','transition','draw','play','transfer','energy','slide',
-          'light-throw','heavy-throw','zero-hit','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex','hover','ping','boss-thud']) buffer(name);
+          'light-throw','heavy-throw','zero-hit','light-hit','medium-hit','heavy-hit','buff','heal','debuff','block','dodge','hex','hover','ping','boss-thud']) buffer(name);
     }
     if (ctx.state!=='running') ctx.resume().catch(()=>{});
     if (track?.element.paused&&!track.element.error) track.element.play().catch(()=>{});

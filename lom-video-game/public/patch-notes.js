@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v683',tags:['ux'],notes:[
+    'Restoring HP plays the Warm Chime sound in combat and at the campfire.'
+  ]},
   {version:'Beta v682',tags:['ux'],notes:[
     'The hover sound is 3 dB louder.'
   ]},

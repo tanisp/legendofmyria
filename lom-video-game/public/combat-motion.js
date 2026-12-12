@@ -1,4 +1,4 @@
-import { sound, soundFor, heroicFlipMs } from './audio.js?v=v680';
+import { sound, soundFor, heroicFlipMs } from './audio.js?v=v683';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -2912,7 +2912,7 @@ export function playCampfireRest(root,image,healing,delay=0,{
     if (event.key==='Tab'&&!choose) event.preventDefault();
   });
   async function showHealing(changes) {
-    if (changes.some(({before,after})=>after>before)) sound('buff');
+    if (changes.some(({before,after})=>after>before)) sound('heal');
     status.textContent='The heroes rest and restore their HP.';
     flame.classList.add('used');
     const effects=changes.flatMap(({before,after,amount=after-before},index)=>{
