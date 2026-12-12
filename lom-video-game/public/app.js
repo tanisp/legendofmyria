@@ -1,16 +1,16 @@
 import { routeVotePercent, tallyRouteBallots } from './route-vote.js?v=v660';
 import { multiplayerName, playerNameLimit } from './player-name.js';
 import { watchRoom } from './room-socket.js?v=v646';
-import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v663';
-import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v679';
-import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v663';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v665';
+import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v680';
+import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v680';
+import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v680';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v680';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v679';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v680';
 import { cardHoverHelp } from './card-hover-help.js?v=v670';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, restoreTidecallerRecap, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v672';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -32,7 +32,7 @@ import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, sum
 import { abilitiesOnActivate } from './effects-2027.js?v=v667';
 import { nearbyHeroes } from './effect-runtime.js?v=v674';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, difficultyModifierIds, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v677';
+import { protectedByBarricade, createRun, difficultyModifierIds, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v680';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');

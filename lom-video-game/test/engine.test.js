@@ -4632,3 +4632,18 @@ test('every party size starts with four Strikes and the Core tier chosen by Devo
     }
   }
 });
+
+test('a Weak Strike that connects for zero damage emits an impact on its enemy target',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  const [enemy]=state.combat.enemies;
+  enemy.slot=0;
+  enemy.tokens={};
+  state.combat.heroes[0].tokens={weak:1};
+  const serial=state.combat.motionSerial;
+  const next=play(state,'strike',{target:enemy.id});
+  const impact=next.combat.motionEvents.find(event=>event.id>serial&&event.mode==='hp'&&event.from===`target:${enemy.id}`);
+  assert.equal(impact.art[0].amount,0);
+  assert.equal(impact.art[0].hit,true);
+  assert.equal(impact.art[0].blocked,undefined);
+  assert.equal(impact.art[0].hp,enemy.hp);
+});

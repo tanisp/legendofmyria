@@ -1,4 +1,4 @@
-import { sound, soundFor, heroicFlipMs } from './audio.js?v=v663';
+import { sound, soundFor, heroicFlipMs } from './audio.js?v=v680';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -2335,6 +2335,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           screenShakes.set(hitDelay,impact);
         }
       } else if (piece&&change.blocked) glint(from,piece,tokenMotionDuration,hitDelay);
+      else if (piece&&change.hit&&damage===0) {
+        const impact={amount:0,duration:150,delay:hitDelay};
+        followEnemyReaction(shake(piece,impact,2),from,piece);
+      }
       const flashKey=rank?change.impact.id:from;
       if (change.hit&&damage>0&&from.startsWith('hero:')&&!flashed.has(flashKey)) {
         flashed.add(flashKey);

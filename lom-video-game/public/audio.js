@@ -11,8 +11,8 @@ export function buttonSound(action) {
 }
 export const trackFor=(screen,phase,act)=>{
   if (screen!=='run') return 'pia';
-  if (phase==='victory') return 'momento';
-  if (phase==='defeat') return 'no';
+  if (phase==='victory') return 'victory';
+  if (phase==='defeat') return 'defeat';
   if (phase==='combat') return act===4?'zenith':'soso';
   return ['rewards','formation','map'].includes(phase)?'amapolas':'pia';
 };
@@ -38,6 +38,7 @@ export function soundFor({mode,art=[],from,to,heroicUpgrade},heroCount) {
       if (item.hp>item.previous) return 'buff';
       const amount=item.amount??item.previous-item.hp;
       if (amount>0) return amount>=30?'heavy-hit':amount>=10?'medium-hit':'light-hit';
+      if (amount===0&&item.hit) return 'zero-hit';
       break;
     }
     case 'gain': return negativeTokens.includes(item.name)?'debuff':'buff';
@@ -118,7 +119,7 @@ export function enableAudio(settings,desktopLayout) {
       master=gain(ctx.destination);sfx=gain(master);music=gain(master);pingOutput=gain(ctx.destination);
       setAudioSettings(prefs);
       for (const name of ['confirm','click','back','transition','draw','play','transfer','energy','slide',
-          'light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex','hover','ping','boss-thud']) buffer(name);
+          'light-throw','heavy-throw','zero-hit','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex','hover','ping','boss-thud']) buffer(name);
     }
     if (ctx.state!=='running') ctx.resume().catch(()=>{});
     if (track?.element.paused&&!track.element.error) track.element.play().catch(()=>{});

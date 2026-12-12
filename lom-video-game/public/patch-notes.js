@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v680',tags:['ux'],notes:[
+    'The soft hover tap has a little more brightness.',
+    'Attacks that connect for zero damage give the target a small shake and play a softer impact sound.',
+    'Victory and defeat have new music.'
+  ]},
   {version:'Beta v679',tags:['ux','multiplayer'],notes:[
     'The soft hover sound plays on cards, enemies, and buttons across the game.',
     'The map card plays the card movement sound as it slides into place during setup.',

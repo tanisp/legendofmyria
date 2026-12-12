@@ -1552,7 +1552,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const lost=damage(state,target,adjusted,true,statsSource,impact,attackTokens,flags.group);
     const afterHP=target.hp;
     const blocked=adjusted===0&&hasDefense&&attackDamageValue(modified,{strong,weak,vulnerable,tough:0})>0;
-    if (lost===0&&(blocked||index!==undefined)) {
+    if (lost===0&&(blocked||index!==undefined||adjusted===0&&beforeHP!==null)) {
       combatMotion(state,'hp',targetAnchor,null,[{
         previous:beforeHP,hp:afterHP,label:blocked?'Blocked':'0 HP',hit:true,amount:0,
         ...(blocked?{blocked:true}:{}),...(impact?{impact}:{})

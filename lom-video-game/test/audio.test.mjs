@@ -8,8 +8,8 @@ test('audio levels and looping track identity across adjacent phases',()=>{
   assert.equal(trackFor('menu','combat',4),'pia');
   for (const phase of ['map','rewards','formation']) assert.equal(trackFor('run',phase,4),'amapolas');
   for (const act of [1,2,3,4]) assert.equal(trackFor('run','combat',act),act===4?'zenith':'soso');
-  assert.equal(trackFor('run','victory',4),'momento');
-  for (const act of [1,2,3,4]) assert.equal(trackFor('run','defeat',act),'no');
+  assert.equal(trackFor('run','victory',4),'victory');
+  for (const act of [1,2,3,4]) assert.equal(trackFor('run','defeat',act),'defeat');
 });
 test('sword launch and actual contact use independent damage values',()=>{
   for (const amount of [1,9,10,29,30,100]) {
@@ -159,4 +159,10 @@ test('shared pings play in an unfocused game and respect mute and sound effects 
   }
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(played.length,2);
+});
+
+test('zero damage contacts have a hit sound and keep the blocked cue distinct',()=>{
+  assert.equal(soundFor({mode:'hp',art:[{hit:true,amount:0}]}),'zero-hit');
+  assert.equal(soundFor({mode:'hp',art:[{hit:true,amount:0,blocked:true}]}),'block');
+  assert.equal(soundFor({mode:'hp',art:[{hit:false,amount:0}]}),undefined);
 });
