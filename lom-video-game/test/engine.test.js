@@ -4647,3 +4647,24 @@ test('a Weak Strike that connects for zero damage emits an impact on its enemy t
   assert.equal(impact.art[0].blocked,undefined);
   assert.equal(impact.art[0].hp,enemy.hp);
 });
+
+test('an Energy-only activation spends a Relic and records one Energy without resolving its effect',()=>{
+  for (const id of ['R005','R007','R010','R018']) {
+    const state=encounterFixture('thetwins','BGL2');
+    const actor=state.combat.heroes[0];
+    actor.energy=[{id,key:state.nextKey++,type:'relic',ready:true}];
+    actor.focus=2;
+    const next=dispatch(state,{type:'activate',hero:0,index:0,energyOnly:true});
+    const after=next.combat.heroes[0];
+    assert.equal(after.floating,actor.floating+1,id);
+    assert.equal(after.energy[0].ready,false,id);
+    assert.equal(after.focus,actor.focus,id);
+    assert.deepEqual(after.tokens,actor.tokens,id);
+    assert.deepEqual(next.combat.enemies.map(foe=>foe.tokens),state.combat.enemies.map(foe=>foe.tokens),id);
+    assert.equal(next.combat.prompt,null,id);
+    const stats=next.stats.detail.fights.at(-1).relics.find(row=>row.id===id);
+    assert.equal(stats.activated,1,id);
+    assert.equal(stats.energyGenerated,1,id);
+    assert.throws(()=>dispatch(next,{type:'activate',hero:0,index:0,energyOnly:true}),/already spent/);
+  }
+});

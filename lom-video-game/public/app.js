@@ -5,13 +5,13 @@ import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic,
 import { enemyDeathStyle } from './enemy-death.js?v=v614';
 import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v687';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v687';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v687';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v688';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v687';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v688';
 import { cardHoverHelp } from './card-hover-help.js?v=v670';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, restoreTidecallerRecap, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v672';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -34,7 +34,7 @@ import { abilitiesOnActivate } from './effects-2027.js?v=v667';
 import { runArtPreloader } from './run-art-preload.js?v=v686';
 import { nearbyHeroes } from './effect-runtime.js?v=v674';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, difficultyModifierIds, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v680';
+import { protectedByBarricade, createRun, difficultyModifierIds, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v688';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -2140,11 +2140,14 @@ function artButton(item, action = 'card-face', options = {}) {
   });
 }
 function resourceFace(item,identity,{spent,activating,activation,bottomAction,condition,triggerReady,heroicFace,choice}) {
-  const actionLabel=bottomAction?.action==='downgrade'
-    ? '<span class="downgrade-label">Downgrade</span><span class="downgrade-symbol" aria-hidden="true">↓</span>'
-    : bottomAction?.label;
+  const splitActivation=bottomAction?.action==='activate-resource-energy';
+  const actionLabel=splitActivation
+    ? `<span class="activation-energy-label">Activate: Add ${artImage({image:'/art/reference/Combat_Energy_Gem.png',name:''})}</span>`
+    : bottomAction?.action==='downgrade'
+      ? '<span class="downgrade-label">Downgrade</span><span class="downgrade-symbol" aria-hidden="true">↓</span>'
+      : bottomAction?.label;
   const glow=condition||triggerReady?'card-glow-ready':activation?.type==='enhancement'?'card-glow-playable':'';
-  return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${activating?'activating':''} ${bottomAction?'three-actions':''} ${spent&&bottomAction&&!bottomAction.disabled?'spent-action-ready':''} ${condition?'condition-ready':''} ${triggerReady?'trigger-ready':''}" data-resource-card="${identity}"
+  return `<div class="resource-face"><div class="resource-card ${spent?'spent':''} ${activating?'activating':''} ${bottomAction?'three-actions':''} ${splitActivation?'split-activation':''} ${spent&&bottomAction&&!bottomAction.disabled?'spent-action-ready':''} ${condition?'condition-ready':''} ${triggerReady?'trigger-ready':''}" data-resource-card="${identity}"
     ${heroicFace?`data-heroic-face="${heroicFace}"`:''}
     ${activation?`data-drag-activate="${activation.type}" data-resource="${activation.index??activation.key}"`:''}>
     ${button(artImage(item,glow)+(choice?.mark?handChoiceMark(choice.mark,'hand-choice-mark'):''),choice?'effect':'card-face',{
@@ -2152,7 +2155,7 @@ function resourceFace(item,identity,{spent,activating,activation,bottomAction,co
       label:choice?choice.action+' '+item.name:item.name+(triggerReady?' · Effect pending':bottomAction?.action==='downgrade'?' · Can downgrade':spent?' · Spent':condition?' · Condition met':''),
       keyshortcuts:activation?keyShortcut('activateCardKey'):undefined
     })}
-    ${activation||bottomAction?button('Activate','activate-resource',{
+    ${activation||bottomAction?button(splitActivation?'Activation':'Activate','activate-resource',{
       css:'resource-action activation-zone',label:'Activate '+item.name,disabled:!activation
     }):''}
     ${bottomAction?button(actionLabel,bottomAction.action,{
@@ -3864,8 +3867,9 @@ function battlefield() {
           const relic = relics[source.id];
           const item = energyArt(source.id,source.upgraded);
           const ready = source.ready&&!actionsBlocked&&!readOnly;
-          const bottomAction = readOnly||choosingResources?null:relic?.loss
-            ? {action:'lose-relic',label:'Lose',index,disabled:actionsBlocked}
+          const bottomAction = readOnly||choosingResources?null:ready&&relic?.activate
+            ? {action:'activate-resource-energy',label:'Activate for Energy',index}
+            : relic?.loss?{action:'lose-relic',label:'Lose',index,disabled:actionsBlocked}
             : canDowngradeHeroicEnergy(source)&&!actionsBlocked
               ? {action:'downgrade',label:'Downgrade',index}
               : null;
@@ -8901,6 +8905,7 @@ root.addEventListener('click', event => {
       return render({focusHeading:true});
     }
     if (act==='activate-resource') return apply(resourceActivation(control.closest('[data-drag-activate]')));
+    if (act==='activate-resource-energy') return apply({type:'activate',hero:activeHero,index:Number(val),energyOnly:true});
     if (act==='map-view') {
       if (state.phase==='map') {
         root.querySelector('main [data-map-scroll]').focus({preventScroll:true});

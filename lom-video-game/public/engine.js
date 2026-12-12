@@ -1913,14 +1913,14 @@ function gainFloatingEnergy(state,index,amount,source,options={}) {
   return after;
 }
 
-function activate(state,index,source,automatic=false,prepaid=false,priorEnergy) {
+function activate(state,index,source,{automatic=false,prepaid=false,priorEnergy,energyOnly=false}={}) {
   const before=priorEnergy??energySnapshot(state.combat.heroes[index]);
   if (!prepaid) {
     source.ready=false;
     delete source.pendingPayment;
   }
   const relic=relics[source.id];
-  const chooseEnergy=relic?.activationAlternative&&!automatic;
+  const chooseEnergy=relic?.activationAlternative&&!automatic&&!energyOnly;
   if (chooseEnergy) {
     const slot=`energy:${index}:${source.key}`;
     combatMotion(state,'energy-activate',slot,slot,[energyArt(source.id,source.upgraded)]);
@@ -1931,7 +1931,7 @@ function activate(state,index,source,automatic=false,prepaid=false,priorEnergy) 
   recordCardEffect(state,energyCardSource(source,index),'activated');
   const announce=()=>visual(state,`${heroes[state.party[index].id].name} activated ${relic?.name??source.name}`,[energyArt(source.id,source.upgraded)]);
   // Automatic payment must use the Energy branch of an either/or relic.
-  if (relic?.activate&&(!relic.activationAlternative||chooseEnergy)) {
+  if (!energyOnly&&relic?.activate&&(!relic.activationAlternative||chooseEnergy)) {
     const forecast=forecasts.get(state);
     if (forecast) forecast.activations.push({name:relic.name,description:relic.activationPreview,
       ...(source.key===undefined?{}:{slot:`energy:${index}:${source.key}`})});
@@ -1947,7 +1947,7 @@ function activate(state,index,source,automatic=false,prepaid=false,priorEnergy) 
 
 function activateBatch(state,index,sources) {
   if (!sources.length) return;
-  for (const source of sources) activate(state,index,source,true);
+  for (const source of sources) activate(state,index,source,{automatic:true});
   visual(state,`${heroes[state.party[index].id].name} activated ${sources.length} Energy`,
     sources.map(source=>energyArt(source.id,source.upgraded)),'action','hero:'+index);
 }
@@ -2044,14 +2044,14 @@ function playCard(state,command,payment) {
     for (const saved of payment.sources) {
       const source=actor.energy.find(item=>item.key===saved.key);
       if (source?.pendingPayment===key) delete source.pendingPayment;
-      beforeSpend=activate(state,index,saved,true,true,beforeSpend);
+      beforeSpend=activate(state,index,saved,{automatic:true,prepaid:true,priorEnergy:beforeSpend});
     }
     if (payment.sources.length) combatMotion(state,'energy-spend',null,'energy-meter:'+index,
       [{before:beforeSpend,after:energySnapshot(actor)}]);
     delete state.combat.heldCardPayments[key];
   } else {
     if (!actor.infiniteEnergy) {
-      for (const source of orderedPayment(actor,cost)) activate(state,index,source,true);
+      for (const source of orderedPayment(actor,cost)) activate(state,index,source,{automatic:true});
       const beforeSpend=energySnapshot(actor);
       actor.floating-=cost;
       if (cost) combatMotion(state,'energy-spend',null,'energy-meter:'+index,[{before:beforeSpend,after:energySnapshot(actor)}]);
@@ -2248,7 +2248,7 @@ function runCombatAction(state, command, payment) {
     }else if(command.type==='activate'){
       const source=actor.energy[command.index];
       require(source?.ready,'That Energy is already spent.');
-      activate(state,index,source);
+      activate(state,index,source,{energyOnly:command.energyOnly===true});
     }else if(command.type==='activate-energy'){
       const sources=actor.energy.filter(canBatchActivate);
       require(sources.length,'No ready Energy without an activation effect.');

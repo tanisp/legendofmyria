@@ -57,7 +57,7 @@ function actionFace(state,seat,input) {
   const virtue=state.reward?.tasks[seat]?.[input.task];
   const destination=input.type==='travel'?state.route.flat().find(node=>node.id===input.id&&state.revealedNodes.includes(node.id)):null;
   const name=source?({
-    activate:'Activate',downgrade:'Downgrade','lose-relic':'Lose'
+    activate:input.energyOnly===true?'Activate for Energy':'Activate',downgrade:'Downgrade','lose-relic':'Lose'
   }[input.type]+' '+art.name):pair?art.name+' · '+pair.virtue:art?.name??(
     input.type==='resolve-reward'?virtue:input.type==='reveal-add'?'Reveal Add':
     destination&&encounters[destination.encounter]? 'Travel to '+encounterName(destination):null

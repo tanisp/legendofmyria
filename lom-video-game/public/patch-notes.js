@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v688',tags:['feature','visual'],notes:[
+    'Energy cards with activation effects have a separate action that spends the card to add one Energy.',
+    'Normal sword size grows by 2.5% per point of attack value after the first. Enhance Immersion grows it by 15%.'
+  ]},
   {version:'Beta v687',tags:['ux'],notes:[
     'Deck shuffles play the Soft Fan paper sound.'
   ]},

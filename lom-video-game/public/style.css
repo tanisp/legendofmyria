@@ -1632,6 +1632,11 @@ body:has(.combat-viewport) { overflow:hidden; }
 .resource-card .activation-zone { inset-block:50% 0; }
 .resource-card.three-actions .activation-zone { inset-block:33.3333% 33.3333%; border-radius:0; border-bottom:0; }
 .resource-card .bottom-zone { inset-block:66.6667% 0; }
+.resource-card.split-activation .activation-zone { inset-block:50% 25%; }
+.resource-card.split-activation .bottom-zone { inset-block:75% 0; }
+.resource-card.split-activation .resource-action { padding:.15em .25em; }
+.activation-energy-label { display:inline-flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.2em; }
+.activation-energy-label img { width:1.15em; height:1.15em; object-fit:contain; }
 .resource-card:is(:hover,:focus-within) .resource-action { opacity:1; }
 .resource-card:is(:hover,:focus-within) .resource-action:disabled { opacity:.65; cursor:default; }
 .resource-card .resource-action:is(:hover,:focus-visible):not(:disabled) {
