@@ -1,5 +1,6 @@
 // Playback is local to this browser. No audio state is sent with a run.
 import { heroSlot, negativeTokens } from './content.js?v=v449';
+import { createOutcomeDynamics } from './outcome-dynamics.js';
 
 export const audioDefaults={masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false};
 const confirmations=new Set(['begin','new-confirm','advance-rewards','end','travel','effect','hallway','lose-relic',
@@ -84,8 +85,6 @@ export function rewardSound(previous,next) {
 }
 
 const rotations={soso:['soso','god-damn','drive-thru'],zenith:['no','momento','frank']};
-// Keep the outcome boost on its fade node; media element volume is capped at 1.
-const trackGain=name=>name==='victory'||name==='defeat'?2:1;
 let prefs=audioDefaults,ctx,master,sfx,pingOutput,music,track,wanted,fadeTimer;
 const buffers=new Map(),last=new Map();
 const volume=value=>Math.min(100,Math.max(0,Number(value)||0))/100;
@@ -173,7 +172,7 @@ export function selectMusic(name) {
 }
 function stopTrack(old){
   old.element.pause();old.element.removeAttribute('src');old.element.load();
-  old.source.disconnect();old.level.disconnect();
+  old.source.disconnect();old.dynamics?.disconnect();old.level.disconnect();
   track=null;fadeTimer=null;
 }
 function syncTrack(){
@@ -188,7 +187,7 @@ function syncTrack(){
     if (fadeTimer) {
       clearTimeout(fadeTimer);fadeTimer=null;
       track.level.gain.cancelScheduledValues(ctx.currentTime);
-      track.level.gain.setTargetAtTime(trackGain(track.name),ctx.currentTime,.08);
+      track.level.gain.setTargetAtTime(track.gain,ctx.currentTime,.08);
     }
     return;
   }
@@ -218,11 +217,12 @@ function syncTrack(){
   };
   const level=gain(music);
   level.gain.value=0;
+  const dynamics=wanted==='victory'||wanted==='defeat'?createOutcomeDynamics(ctx,level):null;
   const source=ctx.createMediaElementSource(element);
-  source.connect(level);
-  track={name:wanted,element,source,level};
+  source.connect(dynamics?.input??level);
+  track={name:wanted,element,source,level,dynamics,gain:dynamics?.gain??1};
   element.addEventListener('playing',()=>{
-    if (track?.element===element&&!fadeTimer) level.gain.setTargetAtTime(trackGain(track.name),ctx.currentTime,.09);
+    if (track?.element===element&&!fadeTimer) level.gain.setTargetAtTime(track.gain,ctx.currentTime,.09);
   });
   element.addEventListener('ended',()=>{
     if (track?.element!==element||fadeTimer) return;

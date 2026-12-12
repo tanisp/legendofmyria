@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {enemyDeathCue,buttonSound,trackFor,soundFor,audioDefaults,rewardSound,heroicCue,soundtrackBase} from '../public/audio.js';
+import {createOutcomeDynamics,outcomeMusicGain} from '../public/outcome-dynamics.js';
 
 test('audio levels and looping track identity across adjacent phases',()=>{
   assert.deepEqual(audioDefaults,{masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false});
@@ -122,7 +123,36 @@ test('A PC-hosted game loads the soundtrack from the website',()=>{
   assert.equal(soundtrackBase('enabled','https://tanisperez.com/lom/game/').href,website);
 });
 
-test('only outcome music doubles its playback gain through settings, repeats and fade cancellation',async t=>{
+test('outcome dynamics use gentle peak compression and fall back to the previous gain when unavailable',()=>{
+  const nodes=[];
+  const node=()=>({connect(parent){this.parent=parent;},disconnect(){this.disconnected=true;}});
+  const context={
+    createDynamicsCompressor(){const compressor=node();for(const key of ['threshold','knee','ratio','attack','release']) compressor[key]={value:0};nodes.push(compressor);return compressor;},
+    createGain(){const trim={...node(),gain:{value:1}};nodes.push(trim);return trim;}
+  };
+  const level={};
+  const path=createOutcomeDynamics(context,level);
+  const [compressor,trim]=nodes;
+  assert.equal(path.gain,2*10**(3/20));
+  assert.equal(path.input,compressor);
+  assert.equal(compressor.parent,trim);
+  assert.equal(trim.parent,level);
+  assert.deepEqual(['threshold','knee','ratio','attack','release'].map(key=>compressor[key].value),[-10,6,2,.01,.25]);
+  assert.equal(trim.gain.value,10**(-2/20),'compensate native makeup rather than adding another boost');
+  path.disconnect();assert.equal(compressor.disconnected,true);assert.equal(trim.disconnected,true);
+  for(const context of [{},{createDynamicsCompressor(){throw Error('not supported');}}]) {
+    const fallback=createOutcomeDynamics(context,level);
+    assert.equal(fallback.input,level);
+    assert.equal(fallback.gain,2);
+    fallback.disconnect();
+  }
+  nodes.length=0;
+  const failed=createOutcomeDynamics({...context,createGain(){throw Error('cannot allocate');}},level);
+  assert.equal(failed.gain,2);
+  assert.equal(nodes[0].disconnected,true,'clean up partially initialized processing');
+});
+
+test('only outcome music uses its boosted dynamics path through settings, repeats and fade cancellation',async t=>{
   const document=new EventTarget();
   document.hidden=false;
   document.hasFocus=()=>true;
@@ -140,7 +170,7 @@ test('only outcome music doubles its playback gain through settings, repeats and
     cancelScheduledValues() {}
   }
   class AudioContext {
-    state='running';currentTime=10;destination={};nodes=[];sources=[];
+    state='running';currentTime=10;destination={};nodes=[];sources=[];compressors=[];
     constructor() { context=this; }
     createGain() {
       const node={gain:new AudioParam(),connect(parent){this.parent=parent;},disconnect(){this.disconnected=true;}};
@@ -151,6 +181,11 @@ test('only outcome music doubles its playback gain through settings, repeats and
       const source={element,connect(level){this.level=level;},disconnect(){this.disconnected=true;}};
       this.sources.push(source);
       return source;
+    }
+    createDynamicsCompressor() {
+      const node={connect(parent){this.parent=parent;},disconnect(){this.disconnected=true;}};
+      for(const key of ['threshold','knee','ratio','attack','release']) node[key]={value:0};
+      this.compressors.push(node);return node;
     }
     async decodeAudioData(data) { return data; }
   }
@@ -184,17 +219,24 @@ test('only outcome music doubles its playback gain through settings, repeats and
   assert.equal(master.gain.value,.6);
   assert.equal(music.gain.value,.25);
   assert.equal(sfx.gain.value,.5);
-  for (const [name,expected] of [['victory',2],['defeat',2],['pia',1],['amapolas',1],['soso',1],['zenith',1]]) {
+  let previous;
+  for (const [name,expected] of [['victory',outcomeMusicGain],['defeat',outcomeMusicGain],['pia',1],['amapolas',1],['soso',1],['zenith',1]]) {
     selectMusic(name);
     t.mock.timers.tick(820);
-    const source=context.sources.at(-1),level=source.level;
+    if (previous) assert.equal(previous.disconnected,true);
+    const source=context.sources.at(-1);
+    let level=source.level;
+    while(level.parent!==music) level=level.parent;
+    const compressorCount=context.compressors.length;
+    if (expected===1) assert.equal(source.level,level,'ordinary music bypasses compression');
+    else assert.equal(source.level,context.compressors.at(-1));
     assert.equal(level.parent,music);
     assert.equal(source.element.volume,1);
     assert.equal(level.gain.value,expected,name);
     assert.deepEqual(level.gain.events.at(-1),['target',expected,.09]);
     assert.equal(source.element.loop,!['soso','zenith'].includes(name));
     const gain=()=>master.gain.value*music.gain.value*level.gain.value;
-    assert.equal(gain(),.15*expected);
+    assert.ok(Math.abs(gain()-.15*expected)<1e-12);
     setAudioSettings({...prefs,musicVolume:100});
     assert.equal(gain(),.6/3*expected);
     setAudioSettings({...prefs,muteAll:true});
@@ -213,6 +255,8 @@ test('only outcome music doubles its playback gain through settings, repeats and
     assert.deepEqual(level.gain.events.at(-1),['target',expected,.08]);
     t.mock.timers.tick(820);
     assert.equal(context.sources.at(-1),source);
+    assert.equal(context.compressors.length,compressorCount,'settings and same-track resumes keep the processing graph');
+    previous=source;
   }
   layout.matches=false;layout.dispatchEvent(new Event('change'));
   assert.equal(context.sources.at(-1).element.paused,true);
@@ -220,7 +264,9 @@ test('only outcome music doubles its playback gain through settings, repeats and
   selectMusic('victory');
   assert.equal(context.sources.length,count,'mobile layout still does not start music');
   layout.matches=true;layout.dispatchEvent(new Event('change'));
-  assert.equal(context.sources.at(-1).level.gain.value,2);
+  const input=context.sources.at(-1).level;
+  assert.equal(input,context.compressors.at(-1));
+  assert.equal(input.parent.parent.gain.value,outcomeMusicGain);
 });
 
 
