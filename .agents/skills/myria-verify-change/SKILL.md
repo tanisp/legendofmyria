@@ -12,4 +12,6 @@ Start with the [project overview](../../../lom-video-game/docs/project-overview.
 - For saves and reports, use a synthetic checkpoint or recap in a clean browser context. Check both the saved data and the rendered result after reload. When simulating a storage failure, check what persists and which warning appears. Use the [backfill workflow](../../../lom-video-game/README.md#backfill-run-stats-from-saved-replays) when reconstructing historical stats from evidence.
 - For multiplayer, use separate client sessions and verify the confirmed state for both seats. Check online authorization and reconnect behavior if touched. Use the [staging instructions](../../../lom-video-game/docs/multiplayer-staging.md) for PostgreSQL or the [release guide](../../../lom-video-game/docs/direct-host-release.md) for host-package upgrades.
 
+For visible changes, use the [browser QA checklist](references/browser-ui-checks.md) for controlled screenshots and input checks.
+
 Use the focused tests under `test/` and `npm test` when the change spans paths. Report whether verification used a browser viewport emulation, real device, file backend, PostgreSQL or actual package. Call out missing artwork when the fixture uses placeholders.
