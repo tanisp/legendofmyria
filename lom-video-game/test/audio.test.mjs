@@ -11,6 +11,15 @@ test('audio levels and looping track identity across adjacent phases',()=>{
   assert.equal(trackFor('run','victory',4),'victory');
   for (const act of [1,2,3,4]) assert.equal(trackFor('run','defeat',act),'defeat');
 });
+test('only a recap linked to the current result keeps its outcome music',()=>{
+  for (const outcome of ['victory','defeat']) {
+    assert.equal(trackFor('stats',outcome,4,outcome),outcome);
+    assert.equal(trackFor('stats',outcome,4),'pia','History alone does not retain result music');
+    for (const screen of ['menu','players','setup','glossary','replay'])
+      assert.equal(trackFor(screen,outcome,4,outcome),'pia',screen);
+  }
+  assert.equal(trackFor('stats','combat',1,'combat'),'pia');
+});
 test('sword launch and actual contact use independent damage values',()=>{
   for (const amount of [1,9,10,29,30,100]) {
     for (const mode of ['attack','sword-attack'])
@@ -111,6 +120,107 @@ test('A PC-hosted game loads the soundtrack from the website',()=>{
   const website='https://tanisperez.com/lom/game/music/';
   assert.equal(soundtrackBase(website,'http://127.0.0.1:8791/lom/game/').href,website);
   assert.equal(soundtrackBase('enabled','https://tanisperez.com/lom/game/').href,website);
+});
+
+test('only outcome music doubles its playback gain through settings, repeats and fade cancellation',async t=>{
+  const document=new EventTarget();
+  document.hidden=false;
+  document.hasFocus=()=>true;
+  document.baseURI='https://game.example/';
+  document.querySelector=()=>({content:'enabled'});
+  const layout=new EventTarget();
+  layout.matches=true;
+  let context;
+  class AudioParam {
+    value=1;
+    events=[];
+    setTargetAtTime(value,time,constant) { this.value=value;this.events.push(['target',value,constant]); }
+    setValueAtTime(value) { this.value=value; }
+    linearRampToValueAtTime(value,time) { this.value=value;this.events.push(['ramp',value,time]); }
+    cancelScheduledValues() {}
+  }
+  class AudioContext {
+    state='running';currentTime=10;destination={};nodes=[];sources=[];
+    constructor() { context=this; }
+    createGain() {
+      const node={gain:new AudioParam(),connect(parent){this.parent=parent;},disconnect(){this.disconnected=true;}};
+      this.nodes.push(node);
+      return node;
+    }
+    createMediaElementSource(element) {
+      const source={element,connect(level){this.level=level;},disconnect(){this.disconnected=true;}};
+      this.sources.push(source);
+      return source;
+    }
+    async decodeAudioData(data) { return data; }
+  }
+  class Audio extends EventTarget {
+    volume=1;paused=true;
+    play() { this.paused=false;this.dispatchEvent(new Event('playing'));return Promise.resolve(); }
+    pause() { this.paused=true; }
+    removeAttribute(name) { delete this[name]; }
+    load() {}
+  }
+  const window=new EventTarget();
+  window.AudioContext=AudioContext;
+  const restore=new Map();
+  for (const [key,value] of Object.entries({document,window,AudioContext,Audio,location:{origin:'https://game.example'}})) {
+    restore.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+  }
+  t.after(()=>{
+    for (const [key,descriptor] of restore) {
+      if (descriptor) Object.defineProperty(globalThis,key,descriptor);
+      else delete globalThis[key];
+    }
+  });
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(0)}));
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {enableAudio,setAudioSettings,selectMusic}=await import('../public/audio.js?outcome-gain');
+  const prefs={...audioDefaults,masterVolume:60,musicVolume:75};
+  enableAudio(prefs,layout);
+  document.dispatchEvent(new Event('pointerdown'));
+  const [master,sfx,music]=context.nodes;
+  assert.equal(master.gain.value,.6);
+  assert.equal(music.gain.value,.25);
+  assert.equal(sfx.gain.value,.5);
+  for (const [name,expected] of [['victory',2],['defeat',2],['pia',1],['amapolas',1],['soso',1],['zenith',1]]) {
+    selectMusic(name);
+    t.mock.timers.tick(820);
+    const source=context.sources.at(-1),level=source.level;
+    assert.equal(level.parent,music);
+    assert.equal(source.element.volume,1);
+    assert.equal(level.gain.value,expected,name);
+    assert.deepEqual(level.gain.events.at(-1),['target',expected,.09]);
+    assert.equal(source.element.loop,!['soso','zenith'].includes(name));
+    const gain=()=>master.gain.value*music.gain.value*level.gain.value;
+    assert.equal(gain(),.15*expected);
+    setAudioSettings({...prefs,musicVolume:100});
+    assert.equal(gain(),.6/3*expected);
+    setAudioSettings({...prefs,muteAll:true});
+    assert.equal(gain(),0);
+    for (const setting of [{masterVolume:0},{musicVolume:0}]) {
+      setAudioSettings({...prefs,...setting});
+      assert.equal(gain(),0);
+    }
+    setAudioSettings(prefs);
+    source.element.dispatchEvent(new Event('ended'));
+    assert.equal(level.gain.value,expected,'repeat/rotation keeps the cue gain');
+    selectMusic('interrupted-transition');
+    assert.deepEqual(level.gain.events.at(-1),['ramp',0,10.8]);
+    selectMusic(name);
+    assert.equal(context.sources.at(-1),source,'return during fade reuses the same track');
+    assert.deepEqual(level.gain.events.at(-1),['target',expected,.08]);
+    t.mock.timers.tick(820);
+    assert.equal(context.sources.at(-1),source);
+  }
+  layout.matches=false;layout.dispatchEvent(new Event('change'));
+  assert.equal(context.sources.at(-1).element.paused,true);
+  const count=context.sources.length;
+  selectMusic('victory');
+  assert.equal(context.sources.length,count,'mobile layout still does not start music');
+  layout.matches=true;layout.dispatchEvent(new Event('change'));
+  assert.equal(context.sources.at(-1).level.gain.value,2);
 });
 
 

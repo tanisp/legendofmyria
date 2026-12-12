@@ -250,10 +250,20 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
   --result-accent:#e3bff5; --result-highlight:#f7ddff;
   --result-art:var(--mod-defeat,url('./art/defeat-screen.webp'));
 }
+.result-sound {
+  position:fixed; top:max(.5rem,env(safe-area-inset-top)); right:max(.55rem,env(safe-area-inset-right));
+  z-index:2; padding:0;
+}
+.result-sound #menu-audio {
+  inset-block-start:calc(max(.5rem,env(safe-area-inset-top)) + 46px);
+  inset-inline-end:max(.55rem,env(safe-area-inset-right));
+  max-width:calc(100vw - max(.55rem,env(safe-area-inset-left)) - max(.55rem,env(safe-area-inset-right)));
+  max-height:calc(100dvh - max(.5rem,env(safe-area-inset-top)) - 4rem - env(safe-area-inset-bottom));
+}
 .result-inner {
   width:min(100%,52rem); min-height:100%; margin-inline:auto;
   display:flex; flex-direction:column; justify-content:space-between; gap:clamp(3rem,21dvh,15rem);
-  padding:clamp(2.95rem,6.7dvh,3.35rem) .6rem clamp(.6rem,2dvh,1.35rem);
+  padding:max(clamp(2.95rem,6.7dvh,3.35rem),calc(env(safe-area-inset-top) + 3.5rem)) .6rem clamp(.6rem,2dvh,1.35rem);
 }
 .result-title .eyebrow { color:var(--result-accent); margin-block-end:.42rem; }
 .result h1,.motion-result-title {

@@ -1184,15 +1184,19 @@ function audioControls(id) {
       </section>`;
 }
 
+function soundMenu() {
+  return `<button type="button" class="btn menu-icon title-sound" popovertarget="menu-audio"
+      aria-label="Sound options" title="Sound options" data-muted="${settings.muteAll}">${speakerIcon()}</button>
+    <div id="menu-audio" popover>${audioControls('menu-audio')}</div>`;
+}
+
 function titleAccountTools() {
   return `<div class="title-account-tools">${offlineDownload?'':`${online.user?button(escape(online.user.displayName||online.user.name),'online-settings',
         {css:'title-account',nativeTitle:'Account Settings'}):
         button('Sign In','online-account',{css:'title-account'})}
         ${canUseMods()?button(toolbarIcon('mods'),'mods',{css:'menu-icon title-mods',label:'Mods',nativeTitle:'Mods',expanded:panel==='mods'}):''}
       `}
-        <button type="button" class="btn menu-icon title-sound" popovertarget="menu-audio"
-          aria-label="Sound options" title="Sound options" data-muted="${settings.muteAll}">${speakerIcon()}</button>
-        <div id="menu-audio" popover>${audioControls('menu-audio')}</div>
+        ${soundMenu()}
       </div>`;
 }
 
@@ -4011,6 +4015,7 @@ function resultScreen() {
     ?state.debugOutcome?'Run won through Debug.':'The Heart of Corruption has fallen.'
     :encounter?`Your journey ended at ${encounter}.`:'Your journey has ended.';
   return `<main class="result" data-outcome="${state.phase}">
+    <div class="title-toolbar result-sound">${soundMenu()}</div>
     <div class="result-inner">
       <div class="result-title">
         <p class="eyebrow">Legend of Myria</p>
@@ -5443,7 +5448,9 @@ function render(options = {}) {
   recapJump=null;
   scheduleRecapNavigation();
   if (renderedScreen&&screen!==renderedScreen) sound('transition');
-  selectMusic(trackFor(screen,state?.phase,state&&adventureActNumber(state)));
+  const resultRecapPhase=resultRecapOrigin&&selectedRun===currentRunRecap?.mode+':'+currentRunRecap?.id
+    ?resultRecapOrigin.run.phase:undefined;
+  selectMusic(trackFor(screen,state?.phase,state&&adventureActNumber(state),resultRecapPhase));
   renderedScreen=screen;
   root.querySelectorAll('.reward-draft-layout,.reward-draft').forEach((board,index)=>{
     const [left,top]=draftScroll[index]??[Math.max(0,(board.scrollWidth-board.clientWidth)/2),0];
@@ -9458,7 +9465,8 @@ root.addEventListener('click',event=>{
 document.addEventListener('keydown',event=>{
   if (event.isComposing || event.defaultPrevented || resultTransition || activePhaseIntro || phaseBlackout || activeRewardMotion ||
       activeCampfireUse&&!cardSpotlightOpen() || menuNavigation || openingMenu) return;
-  if (document.querySelector('#menu-audio:popover-open')) return;
+  if (document.querySelector('#menu-audio:popover-open')||
+      ['Enter',' '].includes(event.key)&&event.target.closest('[popovertarget="menu-audio"]')) return;
   if (event.key==='Escape'&&mobileRewards.matches&&mapPreview) {
     closeMapPreview();
     event.preventDefault();

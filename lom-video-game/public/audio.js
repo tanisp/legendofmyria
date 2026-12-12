@@ -9,7 +9,8 @@ export function buttonSound(action) {
   if (/^(online-)?confirm-/.test(action)||confirmations.has(action)) return 'confirm';
   return 'click';
 }
-export const trackFor=(screen,phase,act)=>{
+export const trackFor=(screen,phase,act,resultRecapPhase)=>{
+  if (screen==='stats'&&(resultRecapPhase==='victory'||resultRecapPhase==='defeat')) return resultRecapPhase;
   if (screen!=='run') return 'pia';
   if (phase==='victory') return 'victory';
   if (phase==='defeat') return 'defeat';
@@ -83,6 +84,8 @@ export function rewardSound(previous,next) {
 }
 
 const rotations={soso:['soso','god-damn','drive-thru'],zenith:['no','momento','frank']};
+// Keep the outcome boost on its fade node; media element volume is capped at 1.
+const trackGain=name=>name==='victory'||name==='defeat'?2:1;
 let prefs=audioDefaults,ctx,master,sfx,pingOutput,music,track,wanted,fadeTimer;
 const buffers=new Map(),last=new Map();
 const volume=value=>Math.min(100,Math.max(0,Number(value)||0))/100;
@@ -185,7 +188,7 @@ function syncTrack(){
     if (fadeTimer) {
       clearTimeout(fadeTimer);fadeTimer=null;
       track.level.gain.cancelScheduledValues(ctx.currentTime);
-      track.level.gain.setTargetAtTime(1,ctx.currentTime,.08);
+      track.level.gain.setTargetAtTime(trackGain(track.name),ctx.currentTime,.08);
     }
     return;
   }
@@ -219,7 +222,7 @@ function syncTrack(){
   source.connect(level);
   track={name:wanted,element,source,level};
   element.addEventListener('playing',()=>{
-    if (track?.element===element&&!fadeTimer) level.gain.setTargetAtTime(1,ctx.currentTime,.09);
+    if (track?.element===element&&!fadeTimer) level.gain.setTargetAtTime(trackGain(track.name),ctx.currentTime,.09);
   });
   element.addEventListener('ended',()=>{
     if (track?.element!==element||fadeTimer) return;
