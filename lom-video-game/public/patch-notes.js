@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v690',tags:['visual','ux'],notes:[
+    'Multi-hit attacks reduce the gap by 10% per additional hit and show one total damage badge after the final impact.'
+  ]},
   {version:'Beta v689',tags:['visual','ux'],notes:[
     'Multi-hit attacks start each successive hit closer together and show a running damage total above the battlefield.'
   ]},

@@ -1572,7 +1572,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   for (const event of batch) {
     const group=event.art[0]?.group;
     if (event.mode!=='sword-attack'||!event.from?.startsWith('hero:')||group===undefined) continue;
-    const attack=attacks.get(group)??{hits:0,impacts:[]};
+    const attack=attacks.get(group)??{hits:0,damage:0,lastDamageAt:0};
     attack.hits++;
     attacks.set(group,attack);
   }
@@ -1763,7 +1763,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const attack=multiHit(event);
       // Overlap successive beats without changing the length of either animation.
       delay=attack?.lastLaunch===undefined?normalStart:
-        attack.lastLaunch+(normalStart-attack.lastLaunch)*.8**(attack.hits-1);
+        attack.lastLaunch+(normalStart-attack.lastLaunch)*.9**(attack.hits-1);
       gainEnds.clear();
       projectileImpact=null;
     }
@@ -1994,8 +1994,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const arrival=projectileImpact.at;
       if (attack) {
         attack.lastLaunch=delay;
-        attack.firstArrival??=arrival;
         attack.lastArrival=arrival;
+        attack.pace=pace;
       }
       delay+=duration;
       if (from==='target:location') resolveThreatAtImpact(from,arrival);
@@ -2311,7 +2311,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         hitDelay=Math.max(hitDelay,nextHitAt.get(from)??0);
         nextHitAt.set(from,hitDelay+duration);
       }
-      if (attack&&damage>0) attack.impacts.push({at:hitDelay,damage});
+      if (attack&&damage>0) {
+        attack.damage+=damage;
+        attack.lastDamageAt=Math.max(attack.lastDamageAt,hitDelay);
+      }
       cueSound(event,hitDelay);
       if (change.barricade&&brace) animateBoard(brace,[
         {filter:'brightness(1)'},{filter:'brightness(2.6) drop-shadow(0 0 5px #ffbe46)',offset:.2},
@@ -2622,7 +2625,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (attack) endsAt=Math.max(endsAt,delay+duration);
       // The sword can launch when the check result is visible. The flip and
       // result still finish their complete animations.
-      delay+=attack?Math.max(showResultAt,duration*.8**(attack.hits-1)):duration;
+      delay+=attack?Math.max(showResultAt,duration*.9**(attack.hits-1)):duration;
     } else if (mode.startsWith('shuffle')) {
       cueSound(event,delay);
       for (let fan=-1;fan<=1;fan++) animatePileFlight(back,origin=>[frame(origin,'scale(.45)',0,0),
@@ -2726,28 +2729,11 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
     }
   }
   setPartyTiming(null);
-  for (const {firstArrival,lastArrival,impacts} of attacks.values()) {
-    if (firstArrival===undefined) continue;
-    const total=document.createElement('div');
-    total.className='motion-multi-damage';
-    total.style.top=`${Math.max(8,board?.closest('.combat-board-cell')?.getBoundingClientRect().top??0)+8}px`;
-    const label=document.createElement('span');
-    label.textContent='Total damage';
-    const value=document.createElement('strong');
-    value.textContent='0';
-    total.append(label,value);
-    layer.append(total);
-    let sum=0;
-    for (const {at,damage} of impacts.sort((a,b)=>a.at-b.at)) {
-      sum+=damage;
-      const shown=String(sum);
-      animateBoard(total,[{},{}],{duration:1,delay:at}).finished.then(()=>{
-        value.textContent=shown;
-      },()=>{});
-    }
-    const duration=Math.max(lastArrival,impacts.at(-1)?.at??0)-firstArrival+660;
-    animateBoard(total,[{opacity:1,offset:0},{opacity:1,offset:1-180/duration},{opacity:0}],
-      {duration,delay:firstArrival},()=>total.remove());
+  for (const {lastArrival,lastDamageAt,damage,pace} of attacks.values()) {
+    if (lastArrival===undefined) continue;
+    const top=(board?.closest('.combat-board-cell')?.getBoundingClientRect().top??0)+18;
+    impactBadge(`Total damage ${damage}`,null,damage,innerWidth/2,top,760,
+      Math.max(lastArrival,lastDamageAt)+110,{pace});
   }
   if (finalFadeAt) endsAt=Math.max(endsAt,endFinisher(finisherScene,finalFadeAt));
   if (combatEnding&&boardBounds?.width) {
