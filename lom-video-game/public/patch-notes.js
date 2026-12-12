@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v696',tags:['ux','bugfix'],notes:[
+    'Offline adventures keep the five most recent Undo actions and phase snapshots, including when resuming an older save.',
+    'When browser storage is tight, Continue can save just the current adventure progress. The game says whether progress was saved.'
+  ]},
   {version:'Beta v695',tags:['bugfix','visual'],notes:[
     'Mobile hand-card glows outline all four edges of the card.',
     'Lethal cards finish every strike and follow-up effect before combat ends. A defeated Moving Glacier cannot summon.'

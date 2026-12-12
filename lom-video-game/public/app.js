@@ -11,7 +11,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v695';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v696';
 import { cardHoverHelp } from './card-hover-help.js?v=v670';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, restoreTidecallerRecap, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v672';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -71,28 +71,37 @@ function read(key, storage = 'localStorage') {
 }
 const offlineOwnerKey=storageKey('myria-offline-owner');
 const legacySaveOwnerKey=storageKey('myria-legacy-save-owner');
-const undoLimit=40;
+const undoLimit=5;
 let undoHistory=[];
 let phaseHistory=[];
+let saveIssue=null;
 let offlineOwner=read(offlineOwnerKey);
 const offlineSaveKey = owner => owner ? `${saveKey}:${owner}` : saveKey;
 const sandboxSaveKey = owner => `myria-sandbox:${offlineSaveKey(owner)}`;
 function readOfflineSave(owner=offlineOwner,sandbox=false) {
   const saved=sandbox?read(sandboxSaveKey(owner),'sessionStorage'):read(offlineSaveKey(owner));
   if (saved?.version!==saveVersion||Boolean(saved.sandbox)!==sandbox) return null;
-  const {undoHistory:history,phaseHistory:phases,...run}=saved;
+  const {undoHistory:history,phaseHistory:phases,checkpointOnly,...run}=saved;
   restoreBattleState(run);
   const validHistory=entries=>Array.isArray(entries)?entries.slice(-undoLimit).filter(snapshot=>
     snapshot?.version===saveVersion&&snapshot.seed===run.seed&&snapshot.startedAt===run.startedAt&&
     Number.isInteger(snapshot.revision)&&snapshot.revision<run.revision&&Array.isArray(snapshot.party)):[];
   const actions=validHistory(history);
-  return {run,history:actions,phases:Array.isArray(phases)?validHistory(phases):
+  return {run,history:actions,checkpointOnly,phases:Array.isArray(phases)?validHistory(phases):
     actions.filter((snapshot,index)=>snapshot.phase!==(actions[index+1]??run).phase)};
 }
 function restoreOfflineSave(saved=readOfflineSave()) {
   undoHistory=saved?.history??[];
   phaseHistory=saved?.phases??[];
+  saveIssue=saved?.checkpointOnly?'checkpoint':null;
   return saved?.run??null;
+}
+function offlineCheckpoint(run) {
+  const {replay,visualEvents,lastCombatMotion,cardCheckpoint,combat,...checkpoint}=run;
+  if (combat) checkpoint.combat={...combat,motionEvents:[]};
+  else if (combat===null) checkpoint.combat=null;
+  if (cardCheckpoint) checkpoint.cardCheckpoint=offlineCheckpoint(cardCheckpoint);
+  return checkpoint;
 }
 function writeOfflineSave(owner,run,history,phases) {
   const key=run.sandbox?sandboxSaveKey(owner):offlineSaveKey(owner);
@@ -110,11 +119,16 @@ function writeOfflineSave(owner,run,history,phases) {
       else actions=0;
     }
   }
-  try { storage.setItem(key,JSON.stringify(run)); }
+  try { storage.setItem(key,JSON.stringify(run)); return; }
   catch (error) {
-    if (error.name!=='QuotaExceededError'||!run.replay?.frames.some(frame=>frame.evidence)) throw error;
-    storage.setItem(key,JSON.stringify({...run,replay:withoutReplayEvidence(run.replay)}));
+    if (error.name!=='QuotaExceededError') throw error;
   }
+  if (run.replay?.frames.some(frame=>frame.evidence)) {
+    try { storage.setItem(key,JSON.stringify({...run,replay:withoutReplayEvidence(run.replay)})); return; }
+    catch (error) { if (error.name!=='QuotaExceededError') throw error; }
+  }
+  storage.setItem(key,JSON.stringify({...offlineCheckpoint(run),checkpointOnly:true}));
+  return 'checkpoint';
 }
 function clearSandboxSave() {
   try { sessionStorage.removeItem(sandboxSaveKey(offlineOwner)); } catch {}
@@ -479,7 +493,7 @@ let error = '';
 let toastMessage='', toastTimer, toastPinned=false;
 let debugError = '';
 const debugView = {tab:'piles',hero:0,zone:'hand',target:'hero',token:'bleed',filter:''};
-let saveIssue = false;
+let settingsSaveIssue = false;
 let popupEvent = null;
 const visualQueue = [];
 let visualTimer;
@@ -5399,7 +5413,9 @@ function render(options = {}) {
   for (const child of [...root.childNodes]) if (child!==combatChoiceLayer) child.remove();
   root.insertAdjacentHTML('afterbegin',`${showTop?top():''}
     ${screen==='stats'||screen==='glossary'?`<div class="title-toolbar page-tools">${titleAccountTools()}</div>`:''}
-    ${saveIssue ? '<div class="notice" role="alert">Browser storage is unavailable. This adventure can only continue in the current tab.</div>' : ''}
+    ${saveIssue==='checkpoint'?'<div class="notice" role="status">Adventure progress saved. Replay and Undo history may be incomplete after reload.</div>':
+      saveIssue==='failed'?'<div class="notice" role="alert">Latest adventure progress could not be saved. Keep this tab open to continue from here.</div>':''}
+    ${settingsSaveIssue?'<div class="notice" role="alert">Browser storage could not save your settings.</div>':''}
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog(openPatchUpdates)}
     ${screen==='run'?'<section id="party-preview" class="submenu-surface" popover="manual" aria-labelledby="party-preview-title"></section>':''}`);
@@ -5975,11 +5991,10 @@ function persist() {
     return;
   }
   try {
-    writeOfflineSave(offlineOwner,state,undoHistory,phaseHistory);
+    saveIssue=writeOfflineSave(offlineOwner,state,undoHistory,phaseHistory)??null;
     if (!state.sandbox&&terminalRun(state)) recordOfflineRun(state);
-    saveIssue = false;
   }
-  catch { saveIssue = true; }
+  catch { saveIssue = 'failed'; }
 }
 
 function checkpointRunClock() {
@@ -6079,7 +6094,10 @@ function resourceActivation(control) {
 }
 
 function persistSettings() {
-  try { localStorage.setItem(settingsKey,JSON.stringify(settings)); } catch { saveIssue = true; }
+  try {
+    localStorage.setItem(settingsKey,JSON.stringify(settings));
+    settingsSaveIssue=false;
+  } catch { settingsSaveIssue=true; }
 }
 
 function assignKeybind(slot,key) {
@@ -8481,6 +8499,7 @@ function abandonRun() {
     localStorage.removeItem(offlineSaveKey(offlineOwner));
     recordOfflineRun(abandoned,'abandoned');
     state=null;
+    saveIssue=null;
     undoHistory=[];
     phaseHistory=[];
   }
@@ -10007,7 +10026,8 @@ function setOfflineAccount(user) {
   try {
     localStorage.setItem(offlineOwnerKey,JSON.stringify(owner));
     if (adopt) {
-      writeOfflineSave(owner,legacy.run,legacy.history,legacy.phases);
+      const run=legacy.checkpointOnly?{...legacy.run,checkpointOnly:true}:legacy.run;
+      writeOfflineSave(owner,run,legacy.history,legacy.phases);
       localStorage.setItem(legacySaveOwnerKey,JSON.stringify(owner));
     }
   } catch {}
