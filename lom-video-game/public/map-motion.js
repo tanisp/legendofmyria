@@ -1,5 +1,5 @@
 import { routeVotePercent } from "./route-vote.js";
-import { animateMotion } from './combat-motion.js?v=v663';
+import { animateMotion, motionTime } from './combat-motion.js?v=v663';
 import { sound } from './audio.js?v=v663';
 
 function hexContact(animation,tile) {
@@ -56,6 +56,7 @@ export function playMapReveal(board, creating, startDelay=0) {
     {opacity:1,transform:`translate(${innerWidth/2-bounds.x-bounds.width/2}px,${innerHeight/2-bounds.y-bounds.height/2}px) scale(3.1) rotateY(0deg)`,offset:.48},
     {opacity:1,transform:'none'}
   ],{...standardMotion,duration:680,delay:startDelay});
+  setTimeout(()=>{ if (card.isConnected) sound('transfer'); },motionTime(startDelay+680*.48));
   const tiles=[...overview.querySelectorAll('.map-start,.map-hex')].sort((a,b)=>b.offsetTop-a.offsetTop||a.offsetLeft-b.offsetLeft);
   tiles.forEach((tile,index)=>{
     const x=card.offsetLeft+card.offsetWidth/2-tile.offsetLeft-tile.offsetWidth/2;

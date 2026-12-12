@@ -103,6 +103,15 @@ small { font-size: .77rem; }
 .btn.primary[aria-pressed=true] { box-shadow:0 0 0 1px var(--control-active) inset; }
 .btn.quiet { border-color: transparent; background: transparent; }
 .btn:disabled { opacity: .52; cursor: default; }
+.btn.unready-action {
+  background: #36383c;
+  border-color: #585b61;
+  color: #d8d9dc;
+}
+.btn.unready-action:hover:not(:disabled) {
+  background: #42454a;
+  border-color: #70747c;
+}
 .inset { border: 1px solid var(--line); background: var(--panel); }
 .diamond { width: 8px; height: 8px; background: var(--gold); transform: rotate(45deg); display: inline-block; margin-right: .7em; }
 

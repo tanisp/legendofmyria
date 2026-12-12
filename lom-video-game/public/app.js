@@ -2,7 +2,7 @@ import { routeVotePercent, tallyRouteBallots } from './route-vote.js?v=v660';
 import { multiplayerName, playerNameLimit } from './player-name.js';
 import { watchRoom } from './room-socket.js?v=v646';
 import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v663';
-import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v663';
+import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v679';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v663';
 import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v665';
 import { debugPanel } from './debug-panel.js?v=v500';
@@ -10,7 +10,7 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v678';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v679';
 import { cardHoverHelp } from './card-hover-help.js?v=v670';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, restoreTidecallerRecap, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v672';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -537,7 +537,7 @@ function proceedButton(text,action,command,disabled=false) {
     css:'ready-reminder',label:'Remind waiting heroes',nativeTitle:'Remind waiting heroes',proceed:true
   }):'';
   return reminder+button(voting?(ready?'Unready':'Ready'):text,action,{
-    value:command.id,css:voting&&!ready?'primary waiting-ready':'primary',proceed:!remind,disabled:voting?disabled||!canReady(state,activeHero,command):disabled
+    value:command.id,css:ready?'unready-action':voting?'primary waiting-ready':'primary',proceed:!remind,disabled:voting?disabled||!canReady(state,activeHero,command):disabled
   });
 }
 const more = '<span aria-hidden="true">→</span>';
@@ -1546,7 +1546,7 @@ function setupScreen() {
       ${!lobby||lobby.seat===0?`<label class="setup-seed">Seed <input data-run-seed type="text"
         placeholder="Random" autocomplete="off" spellcheck="false" value="${escape(adventureSeed)}" aria-label="Adventure seed, 1 to 12 characters (optional)"></label>`:''}
       <div class="setup-start-actions">
-      ${lobby&&confirmed?button('Unready','online-unready',{css:'quiet'}):''}
+      ${lobby&&confirmed?button('Unready','online-unready',{css:'unready-action'}):''}
       ${button('Random Hero','random-hero',{css:'quiet',disabled:confirmed,keyshortcuts:entry?undefined:'Enter'})}
       ${sharedDifficulty?button('Random Heroes','random-heroes',{css:'quiet'}):''}
       ${lobby?`${canBegin?button('Begin Adventure','online-start',{css:'primary',proceed:true}):
@@ -7377,7 +7377,7 @@ function beginCardHover(next,event,fanTarget=false) {
   shrinkCardHover();
   hoverPointer=[event.clientX,event.clientY];
   hoverCard=next.anchor;
-  if (event.pointerType==='mouse'&&!event.buttons) sound('hover');
+  if (fanTarget) sound('hover');
   const grow=()=>{
     if (hoverCard!==next.anchor||activeDrag||cardSpotlightOpen()) return;
     const pointedAt=document.elementFromPoint(...hoverPointer);
@@ -7399,7 +7399,21 @@ for (const type of ['pointermove','pointerdown']) document.addEventListener(type
     mousePoint=[event.clientX,event.clientY];
   }
 },true);
+function hoverSoundTarget(node) {
+  if (!(node instanceof Element)||node.closest('[inert]')) return null;
+  const button=node.closest('button, summary, a[href], [role="button"], [role="tab"]');
+  const card=node.closest(cardHoverControls+', '+cardImages);
+  return node.closest('.enemy-piece')??(card?button??card:
+    button?.matches(':disabled, [aria-disabled="true"]')?null:button);
+}
+
 function bindCardHover(surface) {
+  surface.addEventListener('pointerover',event=>{
+    if (event.pointerType!=='mouse'||event.buttons||activeDrag||cardSpotlightOpen()) return;
+    const target=hoverSoundTarget(event.target);
+    const previous=cardHoverPreview?.contains(event.relatedTarget)?hoverSoundTarget(hoverCard):hoverSoundTarget(event.relatedTarget);
+    if (target&&target!==previous&&!cardHoverPreview?.contains(event.target)) sound('hover');
+  });
   surface.addEventListener('pointerover',event=>{
     if (!canBeginCardHover(event)) return;
     const next=hoverCardAt(event.target);
@@ -7471,14 +7485,6 @@ function bindCardHover(surface) {
   },{capture:true,passive:false});
 }
 bindCardHover(root);
-root.addEventListener('pointerover',event=>{
-  if (event.pointerType!=='mouse'||event.buttons||activeDrag||cardSpotlightOpen()) return;
-  const control=event.target.closest('button, summary, a[href], [role="tab"]');
-  if (!control||control.matches(':disabled, [aria-disabled="true"]')||
-      !control.closest('.main-menu, dialog, [popover], nav, .setup-frame, .setup-footer, .top-party')||
-      control.contains(event.relatedTarget)||hoverCardAt(event.target)) return;
-  sound('hover');
-});
 root.addEventListener('wheel',event=>{
   if (event.ctrlKey||event.defaultPrevented||!event.cancelable||event.deltaX||!event.deltaY) return;
   const strip=event.target.closest('.resource-cards');

@@ -168,7 +168,7 @@ export function websiteHosting() {
   if (!onGameWebsite()) return '';
   const windows=navigator.platform.startsWith('Win');
   if (!windows&&(!navigator.platform.startsWith('Mac')||navigator.maxTouchPoints>1)) return '';
-  const downloadVersion=document.querySelector('meta[name="lom-windows-download"]')?.content;
+  const downloadVersion=globalThis.document?.querySelector('meta[name="lom-windows-download"]')?.content;
   const version=/^v\d+$/.test(downloadVersion)?downloadVersion:/^Beta (v\d+)$/.exec(patchNotes[0]?.version)?.[1];
   const release='https://github.com/tanisp/legendofmyria/releases/';
   const windowsURL=version

@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v679',tags:['ux','multiplayer'],notes:[
+    'The soft hover sound plays on cards, enemies, and buttons across the game.',
+    'The map card plays the card movement sound as it slides into place during setup.',
+    'The multiplayer Unready button turns gray once your hero is ready and remains available to cancel readiness.'
+  ]},
   {version:'Beta v678',tags:['stats','ux'],notes:[
     'Combat recaps group damage dealt and mitigated for enemies first, followed by locations.'
   ]},
