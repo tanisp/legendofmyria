@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, energyConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, resolvingCards, heroTurnOpen, planEndTurn, canAutoReady } from '../public/engine.js';
+import { createRun, dispatch, availableNodes, rewardOptions, rewardVirtueRack, describeCard, combatTargets, cardCost, cardConditionReady, energyConditionReady, playability, incomingDamage, intentionAttackValues, buildIntentionDeck, curseCardsRemaining, forecastCard, effectChoiceSignature, restoreBattleState, reserveCardPayment, resolvingCards, heroTurnOpen, planEndTurn, canAutoReady, canBatchActivate, supply } from '../public/engine.js';
 import { cards, enemies, encounters, faceURL, heroSlots, heroSlot, locations, mainDeck, regions, relics } from '../public/content.js';
 import { abilitiesOnActivate } from '../public/effects-2027.js';
 import { enemyPromptLabel } from '../public/engine.js';
@@ -3023,6 +3023,7 @@ test('both faces of Shifter’s Cunning draw one after the first Aggressive card
   for (const upgraded of [false,true]) {
     let state=encounterFixture('thetwins','BGL2',[{id:'pathfinder',mentor:'shifter',rank:0}]);
     const actor=()=>state.combat.heroes[0];
+    actor().energy=actor().energy.filter(source=>source.id!=='R012');
     actor().energy.find(source=>source.id==='shifter').upgraded=upgraded;
     actor().draw=Array.from({length:8},()=>({id:'defend',key:state.nextKey++}));
     state=play(state,'defend');
@@ -3134,6 +3135,7 @@ test('Spell Flux waits for manual activation, then discounts one Enhancement and
 
 test('Follow Up clears at this cleanup and Moonstrike clears after the turn it triggers', () => {
   let state = encounterFixture('thetwins','BGL2');
+  state.combat.heroes[0].energy=state.combat.heroes[0].energy.filter(source=>source.id!=='R012');
   state.party[0].rank=1;
   state = play(state,'PF17');
   const handSize = state.combat.heroes[0].hand.length;
@@ -3348,7 +3350,7 @@ test('combat motion records card transfers, hit checks, token costs and the Inte
   assert.ok(block&&hit&&strike.id<block.id&&block.id<hit.id);
   assert.ok(after(end).some(event=>event.mode==='card-trigger'&&event.from===`played:0:${scales.key}`));
   const nextHero=after(end).find(event=>event.mode==='turn-banner'&&event.art[0].team==='hero');
-  const turnDraw=after(end).filter(event=>event.id>nextHero.id&&event.mode==='deal'&&event.from==='draw:0');
+  const turnDraw=after(end).filter(event=>event.id>nextHero.id&&event.partyMotion?.phase==='draw'&&event.mode==='deal'&&event.from==='draw:0');
   assert.equal(turnDraw.length,5);
   assert.ok(turnDraw.every(event=>event.cardCount===undefined));
   const tough=after(end).find(event=>event.mode==='hero-token-update'&&event.art[0].before.tough===1);
@@ -3496,7 +3498,7 @@ test('Auto Ready waits for usable Energy, free cards, activations, and movement'
   assert.equal(canAutoReady(run,0),false);
 });
 
-test('Auto Ready skips unused plain Energy when the hand is empty',()=>{
+test('Auto Ready can close a turn with only plain Energy remaining',()=>{
   const run=encounterFixture('thetwins','MAL2');
   const actor=run.combat.heroes[0];
   actor.hand=[];
@@ -3514,6 +3516,71 @@ test('Auto Ready skips unused plain Energy when the hand is empty',()=>{
 
   actor.tokens.move=1;
   assert.equal(canAutoReady(run,0),false);
+});
+
+test('Turn close activates Warding Web and other plain Energy once before enemy actions',()=>{
+  for (const preference of [false,true]) {
+    const state=encounterFixture('thetwins','BGL2',[{id:'adept',mentor:'shifter'}]);
+    const actor=state.combat.heroes[0];
+    const source=(id,type='relic',ready=true)=>({id,type,ready,key:state.nextKey++});
+    const web=source('R004'), basic=source('basic','basic'), spent=source('R002','relic',false);
+    const alternatives=[source('R005'),source('R007'),source('R010')];
+    actor.energy=[web,basic,spent,...alternatives];
+    actor.energyDeck=[];
+    actor.hand=[];
+    actor.tokens={};
+    actor.floating=2;
+    for (const foe of state.combat.enemies) foe.intentions=[];
+    assert.equal(relics[web.id].name,'Warding Web');
+    assert.equal(canBatchActivate(web),true);
+    assert.deepEqual(relics[web.id].refreshed,[['gain','ward',1,undefined]]);
+    const stats=state.stats.detail.fights.at(-1).party[0];
+    const next=dispatch(state,{type:'end'},{autoActivateEnergy:[preference]});
+    assert.equal(next.combat.round,state.combat.round+1);
+    assert.equal(next.stats.turns,state.stats.turns+1);
+    assert.equal(next.combat.prompt,null);
+    const events=next.combat.motionEvents.filter(event=>event.id>state.combat.motionSerial);
+    const enemyAt=events.findIndex(event=>event.mode==='turn-banner'&&event.art[0].team==='enemy');
+    const heroAt=events.findIndex(event=>event.mode==='turn-banner'&&event.art[0].team==='hero');
+    const gains=events.slice(0,enemyAt).filter(event=>event.mode==='energy-gain');
+    assert.deepEqual(gains.map(event=>event.from),[web,basic].map(card=>`energy:0:${card.key}`));
+    assert.ok(gains.every(event=>event.art[0].activated&&event.art[0].amount===1&&
+      event.art[0].before.available===event.art[0].after.available));
+    const refreshAt=events.findIndex(event=>event.mode==='card-trigger'&&event.from===`energy:0:${web.key}`);
+    assert.ok(enemyAt<heroAt&&heroAt<refreshAt);
+    const current=next.combat.heroes[0];
+    assert.equal(current.tokens.ward,1);
+    assert.equal(current.energy.find(card=>card.key===web.key).ready,!preference);
+    assert.ok(alternatives.every(card=>current.energy.find(source=>source.key===card.key).ready));
+    assert.equal(current.floating,preference?3:0);
+    assert.equal(next.stats.detail.fights.at(-1).party[0].unusedEnergy,(stats.unusedEnergy??0)+supply(actor));
+  }
+});
+
+test('Turn close waits for its end choice and activates each seat’s eligible Energy at party close',()=>{
+  const state=encounterFixture('thetwins','BGL2',duo);
+  const [first,second]=state.combat.heroes;
+  const web=()=>({id:'R004',type:'relic',ready:true,key:state.nextKey++});
+  const firstWeb=web(), secondWeb=web();
+  first.energy.push(firstWeb);
+  second.energy.push(secondWeb);
+  // Exhaustion permits using in-play Energy under the standard rules.
+  state.party[1].hp=0;
+  first.hand=[{id:'strike',key:state.nextKey++}];
+  for (const foe of state.combat.enemies) foe.intentions=[];
+  const waiting=dispatch(state,{type:'end'});
+  assert.equal(waiting.combat.round,state.combat.round);
+  assert.equal(waiting.combat.prompt.source,'Reaver’s Fervor');
+  assert.ok([firstWeb,secondWeb].every((web,seat)=>waiting.combat.heroes[seat].energy.find(source=>source.key===web.key).ready));
+  assert.throws(()=>dispatch(waiting,{type:'end'}),/Resolve the current card choice first/);
+  const next=dispatch(JSON.parse(JSON.stringify(waiting)),{type:'choose-effect',option:waiting.combat.prompt.choices.length-1});
+  const events=next.combat.motionEvents.filter(event=>event.id>waiting.combat.motionSerial);
+  const close=events.findIndex(event=>event.mode==='turn-banner'&&event.art[0].team==='enemy');
+  for (const [seat,web] of [firstWeb,secondWeb].entries()) {
+    assert.equal(events.slice(0,close).filter(event=>event.mode==='energy-gain'&&event.from===`energy:${seat}:${web.key}`).length,1);
+  }
+  assert.equal(next.combat.round,state.combat.round+1);
+  assert.equal(next.stats.turns,state.stats.turns+1);
 });
 
 test('Auto Ready skips a hand with no playable cards even when Energy remains',()=>{
@@ -3596,6 +3663,7 @@ test('Tidecaller’s Ease stages an Energy copy through targeting and push choic
 test('RED reshuffles credit Tidecaller’s Ease damage and final kills without counting the free draw',()=>{
   const run=encounterFixture('livingarmor','MAL2',[{id:'crow',mentor:'tidecaller'}]);
   const actor=run.combat.heroes[0];
+  actor.energy=actor.energy.filter(source=>source.id!=='R012');
   const enemy=run.combat.enemies[0];
   run.combat.enemies=[enemy];
   run.combat.location.hp=0;
@@ -3820,13 +3888,13 @@ test('manual and RED refreshes resolve Relic triggers before later queued effect
   assert.equal(after.tokens.move,1);
   assert.equal(after.tokens.tough,1);
   assert.equal(after.tokens.ward,1);
-  assert.equal(after.focus,before);
+  assert.equal(after.focus,before+1);
   assert.equal(after.hand.length,5);
   const totals=resolved.stats.detail.fights.at(-1).party[0].actionTotals;
   for (const action of ['Refresh Energy','Refresh Ability','Draw','Play Energy']) {
     assert.equal(totals[action],undefined,action);
   }
-  assert.deepEqual(totals['Gain Token'],{count:3,value:3});
+  assert.deepEqual(totals['Gain Token'],{count:4,value:4});
   assert.equal(totals['Apply Token'],undefined);
   assert.equal(resolved.stats.detail.fights.at(-1).party[0].heroTokenGains.move,1);
   const stats=marked.stats.detail.fights.at(-1);
@@ -3839,6 +3907,7 @@ test('Pathfinder’s upgraded Perception draws when Sustains and Enhancements ar
     const state=encounterFixture('thetwins','BGL2',[{id:'pathfinder',mentor:'shifter',rank:1}]);
     for (const foe of state.combat.enemies) foe.intentions=[];
     const actor=state.combat.heroes[0];
+    actor.energy=actor.energy.filter(source=>source.id!=='R012');
     actor.energy.find(source=>source.id==='pathfinder').upgraded=true;
     actor.hand=[];
     actor.draw=['defend',last,'SS03','PF17','mend','defend'].map(id=>({id,key:state.nextKey++}));
@@ -3853,6 +3922,7 @@ test('Crow’s Acuity counts Mark toward two negative tokens for each enemy',()=
     enemy.intentions=[];
     enemy.tokens=index===0?{mark:1,vulnerable:1}:{mark:1};
   });
+  run.combat.heroes[0].energy=run.combat.heroes[0].energy.filter(source=>source.id!=='R012');
   run.party[0].hp=10;
   const serial=run.combat.motionSerial;
   const next=resolveChoices(dispatch(run,{type:'end'}));

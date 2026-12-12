@@ -1323,7 +1323,7 @@ test('Energy recap credits generated Energy and Relic effects by card and hero',
   assert.deepEqual(relics.match(/<dt>Enemies defeated<\/dt><dd>\d+<\/dd>/g),['<dt>Enemies defeated</dt><dd>2</dd>']);
   assert.match(relics,/<dt>Win rate<\/dt><dd>0% \(0\/1\)<\/dd>/);
   assert.doesNotMatch(relics,/Runs owned|Runs used|Win rate owned|Win rate used/);
-  assert.ok(fight.heroicUses.some(row=>row.readyAtCleanup>0));
+  assert.ok(fight.heroicUses.every(row=>!row.readyAtCleanup));
   delete fight.energyTracking;
   delete fight.basicEnergyUses;
   for (const row of [...fight.relics,...fight.heroicUses]) delete row.energyGenerated;

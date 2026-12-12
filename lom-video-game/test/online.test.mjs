@@ -243,7 +243,16 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.equal(room.teammateViews[1].piles.draw,fromGuest.room.run.combat.heroes[1].draw.length);
     assert.equal(room.teammateViews[1].draw,undefined);
     const guestBefore=fromGuest.room.run.combat.heroes[1];
+    const storage=join(directory,'rooms.json');
+    const fixture=JSON.parse(await readFile(storage,'utf8'));
+    const inCombat=fixture.rooms[room.id].run;
+    const web={id:'R004',type:'relic',ready:true,key:inCombat.nextKey++};
+    inCombat.combat.heroes[0].energy.push(web);
+    await writeFile(storage,JSON.stringify(fixture));
+    service=createOnlineService({directory,developers:'test-dev',creators:'test-dev'});
+    room=(await host(path)).room;
     const hostEnergyBefore=room.run.combat.heroes[0].energy;
+    const beforeClose=room.run.combat.motionSerial;
     const fervor=await act(host,{type:'end'});
     const {prompt,planId}=fervor.run.combat;
     const lostByFervor=fervor.run.combat.heroes[0].hand[0];
@@ -261,6 +270,7 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     room=await act(host,{type:'choose-effect',plan:planId,option:0});
     assert.deepEqual(room.ready,[0]);
     assert.equal(room.run.combat.round,firstRound);
+    assert.deepEqual(room.run.combat.heroes[0].energy,hostEnergyBefore);
     assert.ok(room.run.combat.heroes[0].hand.some(card=>card.key===lostByFervor.key));
     assert.ok(!room.run.combat.heroes[0].loss.some(card=>card.key===lostByFervor.key));
     await act(host,{type:'activate',index:0},409);
@@ -272,6 +282,14 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
       room=await act(player,{type:'choose-effect',option:0});
     }
     assert.equal(room.run.combat.round,firstRound+1);
+    const closingEvents=room.run.combat.motionEvents.filter(event=>event.id>beforeClose);
+    const webGains=closingEvents.filter(event=>event.mode==='energy-gain'&&event.from===`energy:0:${web.key}`);
+    assert.equal(webGains.length,1);
+    assert.ok(webGains[0].id<closingEvents.find(event=>event.mode==='turn-banner'&&event.art[0].team==='enemy').id);
+    assert.ok(closingEvents.some(event=>event.mode==='card-trigger'&&event.from===`energy:0:${web.key}`&&event.partyMotion?.phase==='refresh'));
+    const guestAfterClose=(await guest(path)).room.run.combat;
+    assert.equal(guestAfterClose.round,room.run.combat.round);
+    assert.deepEqual(guestAfterClose.heroes[0].energy,room.run.combat.heroes[0].energy);
     assert.ok(!room.run.combat.turnTransition);
     assert.deepEqual(room.ready,[]);
     room=(await host(path)).room;
@@ -288,7 +306,6 @@ test('online seats keep separate decks and share rewards, travel and Ready', asy
     assert.deepEqual((await reconnected(path)).room.run,restored.run);
 
     // Give the host a choice card to reliably exercise concurrent commands mid-turn.
-    const storage=join(directory,'rooms.json');
     const stored=JSON.parse(await readFile(storage,'utf8'));
     const run=stored.rooms[room.id].run;
     const key=run.nextKey++;

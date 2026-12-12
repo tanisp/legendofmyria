@@ -1792,6 +1792,9 @@ function completeHeroTurn(state) {
     }
   }
   for (const [index,actor] of state.combat.heroes.entries()) {
+    // End choices are resolved. Convert the remaining plain Energy before cleanup
+    // so cards with refresh effects can refresh normally in RED.
+    activateBatch(state,index,actor.energy.filter(canBatchActivate));
     recordUnusedEnergy(state,index,supply(actor));
     for (const source of actor.energy) {
       if (source.ready) recordCardEffect(state,energyCardSource(source,index),'readyAtCleanup');

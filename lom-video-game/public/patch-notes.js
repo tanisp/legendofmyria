@@ -17,7 +17,8 @@ export const patchTags = {
 export const patchNotes = [
   {version:'Beta v701',tags:['bugfix','visual'],notes:[
     'Combat prepares one reusable surface for card attack effects before the first attack.',
-    'Attack effects stay in front of defenders, including during finishing blows.'
+    'Attack effects stay in front of defenders, including during finishing blows.',
+    'Unused Energy without an activation effect turns sideways when the Hero Turn closes, so refresh abilities such as Warding Web can trigger next round.'
   ]},
   {version:'Beta v700',tags:['visual'],notes:[
     'Attacks use the effect of the card being played, even when another hero plays or copies it. Basic Strike and enemy attacks keep the red sword.',

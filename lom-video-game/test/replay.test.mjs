@@ -194,12 +194,13 @@ test('structured replay evidence captures causes, survives export, and follows t
   const healed=dispatch(rewound,heal);
   recordDecision(rewound,healed,heal,0);
   healed.combat.heroes[0].hand=[];
+  healed.combat.heroes[0].energy.push({id:'R007',type:'relic',ready:true,key:healed.nextKey++});
   for (const foe of healed.combat.enemies) foe.intentions=[];
   const next=dispatch(healed,{type:'end'});
   recordDecision(healed,next,{type:'end'},0);
   const events=committedReplayEvidence(next.replay);
   assert.ok(events.some(event=>event.kind==='healing'&&event.source?.id==='mend'&&event.amount===0&&event.attempted===1));
-  assert.ok(events.some(event=>event.kind==='card-stat'&&event.field==='readyAtCleanup'&&event.source?.id==='basic'));
+  assert.ok(events.some(event=>event.kind==='card-stat'&&event.field==='readyAtCleanup'&&event.source?.id==='R007'));
   assert.ok(events.some(event=>event.kind==='card-draw'&&event.red&&event.target.seat===0));
   const finish={type:'debug',hero:0,action:'lose'};
   const ended=dispatch(next,finish,{allowDebug:true});
@@ -211,13 +212,13 @@ test('structured replay evidence captures causes, survives export, and follows t
   const {auditReplayStats}=await import('../tools/replay-stats-backfill.mjs');
   const [fight]=summary.detail.fights;
   const mendRow=fight.cards.find(row=>row.id==='mend');
-  const basic=fight.basicEnergyUses.find(row=>row.id==='basic');
-  const ready=basic.readyAtCleanup;
+  const staff=fight.relics.find(row=>row.id==='R007');
+  const ready=staff.readyAtCleanup;
   delete mendRow.overhealing;
-  delete basic.readyAtCleanup;
+  delete staff.readyAtCleanup;
   const restored=auditReplayStats(summary).run;
   assert.equal(restored.detail.fights[0].cards.find(row=>row.id==='mend').overhealing,1);
-  assert.equal(restored.detail.fights[0].basicEnergyUses.find(row=>row.id==='basic').readyAtCleanup,ready);
+  assert.equal(restored.detail.fights[0].relics.find(row=>row.id==='R007').readyAtCleanup,ready);
   assert.equal(auditReplayStats(restored).run,restored);
 
   summary.replay.frames.at(-1).evidence.events[0].amount='bad amount';
