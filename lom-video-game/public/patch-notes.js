@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v669',tags:['balance','visual'],notes:[
+    'Moving Glacier+ starts at 70 HP and uses the revised 70 HP card and tray.'
+  ]},
   {version:'Beta v668',tags:['balance','rules','visual'],notes:[
     'Moving Glacier starts at 50 HP and Moving Glacier+ at 60 HP. Both lose 5 HP before counting how many Glacier Pieces to summon.',
     'Glacier Pieces have regular HP and can take Bleed and Poison damage. Defeat them to clear the combat.',

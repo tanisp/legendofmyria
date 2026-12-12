@@ -1,4 +1,4 @@
-import data from './data-2027.js?v=v645';
+import data from './data-2027.js?v=v669';
 import { programs, relicPrograms } from './effects-2027.js?v=v667';
 
 export const ranks = ['Front', 'Middle', 'Back'];

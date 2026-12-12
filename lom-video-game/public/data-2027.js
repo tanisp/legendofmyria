@@ -3952,7 +3952,7 @@ export default {
     },
     "CR07+": {
       "name": "Moving Glacier+",
-      "hp": 60,
+      "hp": 70,
       "power": 5,
       "large": true,
       "innate": [

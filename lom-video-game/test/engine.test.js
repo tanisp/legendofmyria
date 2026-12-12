@@ -2425,8 +2425,8 @@ test('a saved second combat upgrades living Elites without resetting actions alr
   restoreBattleState(saved);
   const resumed=saved.combat.enemies.find(foe=>foe.id===glacier.id);
   assert.equal(resumed.kind,'CR07+');
-  assert.equal(resumed.hp,53);
-  assert.equal(resumed.max,60);
+  assert.equal(resumed.hp,63);
+  assert.equal(resumed.max,70);
   assert.deepEqual(resumed.tokens,{weak:1,ward:2});
   assert.deepEqual(resumed.intentions,[0]);
   assert.equal(saved.combat.round,round);
@@ -3196,7 +3196,7 @@ test('Moving Glacier spends health before counting summons and Cessario heals be
   let glacier=encounterFixture('movingglacier','CRL1');
   const foe=glacier.combat.enemies.find(actor=>actor.kind==='CR07');
   assert.equal(foe.hp,50);
-  assert.equal(enemies['CR07+'].hp,60);
+  assert.equal(enemies['CR07+'].hp,70);
   const free=glacier.combat.enemies.filter(actor=>actor!==foe);
   for (const actor of free) glacier=dispatch(glacier,{type:'debug',hero:0,action:'kill-enemy',target:actor.id});
   glacier.combat.enemies.find(actor=>actor.id===foe.id).hp=45;

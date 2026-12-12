@@ -32,7 +32,7 @@ const legacyEnergyFaces = [
 const updatedHallway = exports.includes(hallwayExport);
 const revisedFaces = new Set([77,78,161,162,241,259,260,274,275,278,279,285,286,298,300,319,320,322,326,328,331]);
 const revisedEnemyFields = {
-  274:{HP:'35'},275:{HP:'45'},278:{Attack:'4'},279:{Attack:'5'},298:{HP:'10',Attack:'3'}
+  274:{HP:'35'},275:{HP:'45'},278:{Attack:'4'},279:{Attack:'5'},286:{HP:'70'},298:{HP:'10',Attack:'3'}
 };
 // The new combat half-hexes show these enemies from Short to Long.
 const revisedMashOrders = {
