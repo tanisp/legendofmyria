@@ -4,8 +4,8 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v670';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v667';
-import { createEffects } from './effect-runtime.js?v=v674';
-import { createEnemyRules } from './enemy-rules.js?v=v668';
+import { createEffects } from './effect-runtime.js?v=v695';
+import { createEnemyRules } from './enemy-rules.js?v=v695';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
   recordConsumed, recordAction, recordActionValue, recordHit, recordCardFlow, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordAvoidedAttackEffect, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v674';
@@ -851,9 +851,16 @@ function finishDefeatIfNeeded(state) {
   return completeCombat(state,false,reason);
 }
 
-function finishIfNeeded(state) {
+function finishIfNeeded(state, resolvePendingEffects=false) {
   if (finishDefeatIfNeeded(state)) return true;
-  if (active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) return false;
+  if (active(state.combat).some(foe=>foe.hp!==null&&!enemies[foe.kind].grey)) {
+    delete state.combat.victoryPending;
+    return false;
+  }
+  if (resolvePendingEffects) {
+    state.combat.victoryPending=true;
+    return false;
+  }
   // The final enemy's death still triggers Skull Scavenger before the combat closes.
   if (state.combat.queue.some(({context})=>state.combat.contexts[context]?.enemyDefeatTrigger)) return true;
   stopForecast(state,'Combat won');
@@ -1437,13 +1444,14 @@ function attack(state,attacker,from,targets,base,flags={}) {
     return [];
   }
   if (attacker.tokens.keen) recordTokenUse(state,state.combat.heroes.indexOf(attacker),'keen',attacker.tokens.keen);
-  const needsCheck=!flags.guaranteed&&(blind||targets.some(({actor})=>actor.tokens.stealth));
+  const targetHasStealth=actor=>!flags.continuedAttack&&Boolean(actor.tokens.stealth);
+  const needsCheck=!flags.guaranteed&&(blind||targets.some(({actor})=>targetHasStealth(actor)));
   const forecast=forecasts.get(state);
   let forecastIcon;
   if (forecast&&needsCheck) {
     if (forecast.extreme) {
       if (targets.length!==1||targets[0].target.id!==forecast.extremeTarget) throw forecastNeedsBranches;
-      const chance=hitChance(blind,targets[0].actor.tokens.stealth);
+      const chance=hitChance(blind,targetHasStealth(targets[0].actor));
       forecast.checkIndex++;
       forecast.missChance*=1-chance;
       forecastIcon=forecast.extreme==='miss'?'Miss':chance===.16?'Crit':'Hit';
@@ -1451,7 +1459,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
   }
   if(forecast&&needsCheck&&!forecastIcon) {
     if (forecast.checkIndex>5) stopForecast(state,'More attacks follow');
-    const odds=targets.map(({actor})=>hitChance(blind,actor.tokens.stealth));
+    const odds=targets.map(({actor})=>hitChance(blind,targetHasStealth(actor)));
     const crit=odds.includes(.16);
     const hit=odds.includes(.5);
     forecast.nextCheck=crit&&hit?[['Crit',.16],['Hit',.34],['Miss',.5]]:
@@ -1463,7 +1471,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     {type:'location',id:state.node.location}:flags.statsSource;
   if(check){
     const results=targets.map(({target,actor,index})=>{
-      const stealth=Boolean(actor.tokens.stealth);
+      const stealth=targetHasStealth(actor);
       const checked=Boolean(blind||stealth);
       return {anchor:index===undefined?'target:'+target.id:'hero:'+index,checked,
         hit:!checked||passesHitCheck(check.hit,blind,stealth)};
@@ -1488,7 +1496,8 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const anchors=targets.flatMap(({target,index})=>breath&&index!==undefined?[]:
       [index===undefined?'target:'+target.id:'hero:'+index]);
     if (breath) anchors.unshift(...ranks.map((_,index)=>'rank:'+index));
-    combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[{anchors,attackValues,missedTargets,group:flags.group}]);
+    const continuation=flags.continuedAttack?{overkillTargets:anchors}:{};
+    combatMotion(state,breath?'dragon-breath':'sword-attack',heroMotionAnchor(state,attacker),null,[{anchors,attackValues,missedTargets,group:flags.group,...continuation}]);
   }
   const attackerAnchor=heroMotionAnchor(state,attacker);
   showConsumed(attackerAnchor,attackerTokens,attacker);
@@ -1497,7 +1506,7 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const targetAnchor=index===undefined?'target:'+target.id:'hero:'+index;
     const weapon=flags.card?` with ${cards[flags.card].name}`:'';
     const defenderTokens={};
-    const stealth=Boolean(actor.tokens.stealth);
+    const stealth=targetHasStealth(actor);
     const stealthSource=actor.stealthOrigins?.at(-1);
     if (stealth) take(state,actor,'stealth',false,undefined,defenderTokens);
     const hit=flags.guaranteed||(!blind&&!stealth)||passesHitCheck(forecastIcon??check?.hit,blind,stealth);
@@ -1508,6 +1517,16 @@ function attack(state,attacker,from,targets,base,flags={}) {
     const modified=attackBase+keen;
     const attackValue=modifiedAttack(modified,strong,weak);
     attackValues[targetAnchor]=attackValue;
+    if (flags.continuedAttack) {
+      if (!hit) missedTargets.push(targetAnchor);
+      const overkill=hit?attackValue:0;
+      if (overkill>0) {
+        recordOverkill(state,statsSource,overkill);
+        damageMotion(state,targetAnchor,{previous:0,hp:0,displayHP:-overkill,label:`−${overkill} HP`,
+          hit:true,amount:overkill,group:flags.group,continuedAttack:true});
+      }
+      return {target,hit,damage:0,overkill};
+    }
     const bonuses=[...(flags.tokenBonuses??[])];
     if (markBonus) bonuses.push(['mark',markBonus,[flags.targetBonusOrigins?.[target.id]]]);
     if (blindBonus) bonuses.push(['blind',blindBonus,[actor.blindOrigins?.at(-1)]]);

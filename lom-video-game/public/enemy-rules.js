@@ -242,7 +242,7 @@ export function createEnemyRules(api) {
       case 'CR07': case 'CR07+':
         focus();
         loseHP(state,foe,5);
-        summonFromTactical('CR04',{count:Math.floor((foe.max-foe.hp)/10)});
+        if (foe.hp>0) summonFromTactical('CR04',{count:Math.floor((foe.max-foe.hp)/10)});
         break;
       case 'Z01':
         focus();

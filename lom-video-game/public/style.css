@@ -4384,14 +4384,18 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
 
 /* The mobile hand stretches its slots beyond the artwork. Paint the glow on the face. */
 @media (width < 900px), (pointer:coarse) {
+  .battlefield .hand-scroll { padding-inline:5px; }
   .battlefield .hand-scroll .art-button:has(img:is(.card-glow-playable,.card-glow-discounted,.card-glow-warning,.card-glow-ready)) {
-    filter:none; box-shadow:none; animation:none;
+    overflow:visible; filter:none; box-shadow:none; animation:none;
   }
   .battlefield .hand-scroll .art-button img:is(.card-glow-playable,.card-glow-discounted,.card-glow-warning,.card-glow-ready) {
+    outline:1.5px solid var(--card-glow);
+    outline-offset:-1.5px;
     filter:drop-shadow(0 0 var(--glow-edge,1px) var(--card-glow))
       drop-shadow(0 0 var(--glow-halo,2.5px) color-mix(in srgb,var(--card-glow) 60%,transparent));
   }
   .battlefield .hand-scroll .art-button img.card-glow-warning.card-glow-ready {
+    outline-color:#ff4b55;
     filter:drop-shadow(0 0 1px #ff4b55) drop-shadow(0 0 6px #ffd058a6);
   }
   @media (prefers-reduced-motion:no-preference) {

@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v695',tags:['bugfix','visual'],notes:[
+    'Mobile hand-card glows outline all four edges of the card.',
+    'Lethal cards finish every strike and follow-up effect before combat ends. A defeated Moving Glacier cannot summon.'
+  ]},
   {version:'Beta v694',tags:['visual'],notes:[
     'The total damage badge appears on attacks with three or more hits.'
   ]},

@@ -1568,6 +1568,17 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   }
 
   const batch=events.slice(-140);
+  const lastOverkill=new Map();
+  for (const event of batch) {
+    if (event.mode==='sword-attack') {
+      for (const anchor of event.art[0]?.overkillTargets??[]) lastOverkill.set(anchor,event);
+    } else if (event.mode==='hp'&&event.art[0]?.continuedAttack) lastOverkill.set(event.from,event);
+  }
+  // Let every strike in the sequence reach the enemy before its defeat animation.
+  for (const death of batch.filter(event=>event.mode==='death'&&lastOverkill.has(event.from))) {
+    batch.splice(batch.indexOf(death),1);
+    batch.splice(batch.indexOf(lastOverkill.get(death.from))+1,0,death);
+  }
   const attacks=new Map();
   for (const event of batch) {
     const group=event.art[0]?.group;
@@ -1584,7 +1595,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   const finalHit=batch.findLast(event=>event.mode==='hp'&&event.art[0]?.finisher&&finalDeaths.has(event.from));
   const finalGroup=finalHit?.art[0].group;
   const finishingModes=new Set(['check','sword-attack','dragon-breath','hp']);
-  const finishingEvents=finalGroup===undefined?[]:batch.slice(0,batch.indexOf(finalHit)+1)
+  const finishingEvents=finalGroup===undefined?[]:batch
     .filter(event=>finishingModes.has(event.mode)&&event.art[0]?.group===finalGroup);
   if (!finishingEvents.length&&finalHit?.art[0].hit) {
     for (let i=batch.indexOf(finalHit)-1;i>=0;i--) {

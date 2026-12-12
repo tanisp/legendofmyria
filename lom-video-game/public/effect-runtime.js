@@ -390,9 +390,12 @@ export function createEffects(api) {
       if (--remaining===0) throw Error('This card interaction exceeded the resolution limit.');
       const battle=state.combat;
       const {context,step,credits}=battle.queue.shift();
+      const source=battle.contexts[context];
+      const phaseStep=['hero-turn-start','hero-turn-open','end-turn','enemy-stage','next-round'].includes(step[0])||
+        source?.redPhase&&!source.card&&!source.heroic&&!source.relic;
+      if (battle.victoryPending&&phaseStep&&finishIfNeeded(state)) break;
       // Card placement and its payment are reversible until an effect changes play.
       const before=state.cardCheckpoint&&!['commit-play','trigger-card','stage-choice-card','focus-staged-card'].includes(step[0])?resolvedState(state,battle):null;
-      const source=battle.contexts[context];
       const automatic=source?.redPhase||source?.untrackedStats;
       // Older saves can have card effects queued under the former RED stats pause.
       const redTrigger=source?.heroic==='tidecaller'||source?.redPhase==='refresh'&&source.relic;
@@ -427,6 +430,7 @@ export function createEffects(api) {
           !battle.queue.some(job=>job.context===context)) api.landPlayedCards(state,source);
     }
     if (state.phase==='combat'&&!state.combat.prompt&&!state.combat.queue.length) {
+      if (state.combat.victoryPending&&finishIfNeeded(state)) return;
       api.landPlayedCards(state);
       state.combat.contexts={};
     }
@@ -564,7 +568,7 @@ export function createEffects(api) {
       ]));
       if (candidates.length) battle.prompt.targetOptions=candidates.map(foe=>foe.id);
     };
-    const checkDeaths=()=>{resolveDeaths(state);return finishIfNeeded(state);};
+    const checkDeaths=()=>{resolveDeaths(state);return finishIfNeeded(state,true);};
     const recoverable=(zone,type)=>actor[zone].filter(entry=>entry.key!==context.key&&available(entry,type));
     function targetCandidates(range,steps,applicableOnly,selection=context) {
       const targets=targetsInRange(state,range??cards[context.card]?.range??2);
@@ -1055,6 +1059,11 @@ export function createEffects(api) {
         const specification=b??{};
         if (groupScope(specification.scope,scope=>['hit',a,{...specification,scope}])) break;
         const foes=enemyScope(state,context,specification.scope);
+        // Fixed-target follow-ups keep their original target within the same card.
+        const defeated=!specification.scope?target:specification.scope==='highest-hp'?
+          enemyFor(state,{target:context.lastAttackDefeat}):null;
+        const continuedAttack=!foes.length&&defeated?.hp===0&&context.attackDefeats?.includes(defeated.id);
+        if (continuedAttack) foes.push(defeated);
         if(!foes.length) break;
         const spendable=hitSpendResource(specification);
         if (spendable&&canSpend(spendable)&&!specification.decided) {
@@ -1096,13 +1105,19 @@ export function createEffects(api) {
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
           card:context.card,playKey:context.stagedTrigger?.key??context.key,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,
           group:context.stagedTrigger?.key??id,targetBonuses:specification.targetBonuses,targetBonusOrigins:specification.targetBonusOrigins,
-          tokenBonuses,attackerTokens});
+          tokenBonuses,attackerTokens,continuedAttack});
+        for (const result of results) if (result.damage>0&&result.target.hp===0) {
+          (context.attackDefeats??=[]).push(result.target.id);
+          context.lastAttackDefeat=result.target.id;
+        }
         if (adjacent&&target?.hp<=0) context.defeatedTargetNeighbors=adjacent;
         const effects=[];
         const funding=specification.paid&&spendable
           ?mergeTokenCredits([{id:spendable,seat:context.hero}],specification.paidOrigin?.tokenCredits):[];
         for(const result of results) {
           if(result.hit&&specification.paid&&specification.markDamage) effects.push(['credited',funding,[['adjacent-damage',specification.markDamage,adjacent]]]);
+          if(result.hit&&specification.paid&&specification.markSteps) effects.push(['credited',funding,specification.markSteps]);
+          if(specification.focusPerDamage&&!specification.focusOnce&&result.damage) gain(context.hero,'focus',Math.floor(result.damage/specification.focusPerDamage));
           if(!result.hit||result.target.hp===0)continue;
           const foe=result.target;
           if(specification.apply?.length) {
@@ -1119,17 +1134,15 @@ export function createEffects(api) {
             pulseCard(state,context.hero,predator);
             addToken(state,foe,'bleed',1,true,{type:'cards',id:predator.id,seat:context.hero});
           }
-          if(specification.focusPerDamage&&!specification.focusOnce&&result.damage) gain(context.hero,'focus',Math.floor(result.damage/specification.focusPerDamage));
           const pushCount=(specification.push??0)+(specification.paid?(specification.bonusPush??0):0);
           if(pushCount) effects.push(['set','target',foe.id],['push',pushCount],['set','target',context.target]);
           if(specification.paid) {
             if(specification.powerApply||specification.markApply) applyToken(foe,specification.powerApply??specification.markApply,1,funding);
-            if(specification.markSteps) effects.push(['credited',funding,specification.markSteps]);
             if(specification.markReplay) effects.push(['credited',funding,[['neighbor-replay',context.card,adjacent]]]);
           }
         }
         if(specification.focusOnce&&results.some(result=>result.damage>0)) gain(context.hero,'focus',1);
-        if(actor.played.some(entry=>entry.id==='TC03')&&results.some(result=>result.hit&&result.target.hp===0&&result.target.tokens.bleed)) effects.push(['heal',1]);
+        if(actor.played.some(entry=>entry.id==='TC03')&&results.some(result=>result.damage>0&&result.target.hp===0&&result.target.tokens.bleed)) effects.push(['heal',1]);
         if(!checkDeaths()) more(effects);
         break;
       }
@@ -1277,7 +1290,7 @@ export function createEffects(api) {
         break;
       }
       case 'enemy-stage': api.enemyStage(state,a,b,c);break;
-      case 'check-combat-end':finishIfNeeded(state);break;
+      case 'check-combat-end':finishIfNeeded(state,battle.victoryPending);break;
       case 'next-round':api.endEnemyRound(state);break;
       case 'hero-turn-start': api.heroTurnStart(state);break;
       case 'hero-turn-open': api.openHeroTurn(state);break;

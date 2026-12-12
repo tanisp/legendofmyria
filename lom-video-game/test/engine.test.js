@@ -1023,6 +1023,61 @@ test('lethal attacks show full damage and separate hero overkill from HP lost',(
   assert.equal(fight.damageDealt,2);
 });
 
+test('a lethal Flurry finishes every strike before closing combat',()=>{
+  const state=encounterFixture('infusedursine','BGL2');
+  const [foe]=state.combat.enemies;
+  foe.hp=1;
+  foe.tokens={};
+  state.combat.enemies=[foe];
+  state.party[0].rank=cards.AD17.positions[0];
+  const actor=state.combat.heroes[0];
+  actor.focus=actor.mana=0;
+  const result=play(state,'AD17',{target:foe.id,x:4});
+  assert.equal(result.phase,'rewards');
+  const motion=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
+  assert.equal(motion.filter(event=>event.mode==='sword-attack').length,4);
+  assert.equal(motion.filter(event=>event.mode==='death').length,1);
+  assert.ok(!motion.some(event=>event.mode==='turn-banner'));
+  const fight=result.stats.detail.fights.at(-1);
+  assert.equal(fight.damageDealt,1);
+  assert.equal(fight.overkillDamage,3);
+});
+
+test('healing and Focus after a lethal attack are resolved and recorded',()=>{
+  const state=encounterFixture('infusedursine','BGL2');
+  const [foe]=state.combat.enemies;
+  foe.hp=1;
+  foe.tokens={};
+  state.combat.enemies=[foe];
+  state.party[0].hp=4;
+  state.party[0].rank=cards.RV19.positions[0];
+  state.combat.heroes[0].focus=2;
+  const result=play(state,'RV19',{target:foe.id});
+  assert.equal(result.phase,'rewards');
+  assert.equal(result.party[0].hp,7);
+  const motion=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
+  assert.ok(motion.some(event=>event.mode==='gain'&&event.art[0].name==='focus'));
+  assert.ok(!motion.some(event=>event.mode==='turn-banner'));
+});
+
+test('a defeated Moving Glacier cannot summon or start a new round',()=>{
+  for (const tokens of [{bleed:1,poison:2},{}]) {
+    const state=encounterFixture('movingglacier','CRL1');
+    const boss=state.combat.enemies.find(actor=>actor.kind==='CR07');
+    state.combat.enemies=[boss];
+    boss.hp=1;
+    boss.tokens=tokens;
+    boss.intentions=[];
+    const result=resolveChoices(dispatch(state,{type:'end'}));
+    assert.equal(result.phase,'rewards');
+    const motion=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
+    const death=motion.find(event=>event.mode==='death'&&event.from===`target:${boss.id}`);
+    assert.ok(death);
+    assert.ok(!motion.some(event=>event.mode==='summon'||event.mode==='turn-banner'&&event.art[0].team==='hero'));
+    if (tokens.bleed) assert.equal(death.art[0].actor.hp,-3);
+  }
+});
+
 test('Multi-attacks throw separately while area attacks share a launch',()=>{
   const state=encounterFixture('thetwins','CRL3');
   const foe=state.combat.enemies[0];
