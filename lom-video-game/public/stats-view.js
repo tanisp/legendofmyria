@@ -1858,8 +1858,8 @@ function combatRecap(run,fight,index,combatNumber,options,personal,seat) {
   const locationMitigated=personal?null:fight.locationStats?.damageMitigated;
   const damageSplit=[
     ['Damage to enemies',enemyDamage],
-    ['Damage to locations',locationDamage],
     ['Enemy Damage Mitigated',enemyMitigated],
+    ['Damage to locations',locationDamage],
     ['Location Damage Mitigated',locationMitigated]
   ].flatMap(([label,value])=>value>0?[`${label} <b>${number(value)}</b>`]:[]).join(' · ');
   const charts=runSummaryCharts(personal?heroChartFights([personal]):[fight],damage,

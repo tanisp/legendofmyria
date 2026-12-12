@@ -2248,5 +2248,5 @@ test('combat recap keeps enemy and location mitigation separate from hero mitiga
   assert.equal(validOfflineRecap(recap),true);
   const options={button:String,escape:String,preview:()=>''};
   const header=runDetail(recap,options).split('id="recap-combat-0"')[1].split('</header>')[0];
-  assert.match(header,/Damage to locations <b>3<\/b> · Enemy Damage Mitigated <b>4<\/b> · Location Damage Mitigated <b>2<\/b>/);
+  assert.match(header,/Damage to enemies <b>17<\/b> · Enemy Damage Mitigated <b>4<\/b> · Damage to locations <b>3<\/b> · Location Damage Mitigated <b>2<\/b>/);
 });

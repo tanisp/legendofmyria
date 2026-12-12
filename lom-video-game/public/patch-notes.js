@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v678',tags:['stats','ux'],notes:[
+    'Combat recaps group damage dealt and mitigated for enemies first, followed by locations.'
+  ]},
   {version:'Beta v677',tags:['ux'],notes:[
     'Difficulty modifiers are listed in the order Heroic, Corrupted, Legendary, and Devoted.'
   ]},
