@@ -2215,3 +2215,22 @@ test('Virtue rates use recorded draft choices and count overlapping pick thresho
   assert.match(alter,/<dt>Win rate when picked 3\+<\/dt><dd>100% <small>1\/1<\/small><\/dd>/);
   assert.doesNotMatch(alter,/<dt>Applied<\/dt>/);
 });
+
+test('combat recap separates damage to enemies and locations for the party and each hero',()=>{
+  const game=dispatch(createRun([{id:'reaver',mentor:'crow',rank:0},{id:'adept',mentor:'lightbringer',rank:1}],252),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'livingarmor',location:'MAL2'},{allowDebug:true});
+  const recap=summarizeRun(game,'offline','victory');
+  const fight=recap.detail.fights[0];
+  fight.damageDealt=44;
+  fight.party[0].damageDealt=30;
+  fight.party[1].damageDealt=14;
+  fight.locationStats={damageTaken:9,bySeat:{0:{damageTaken:9}}};
+  const options={button:String,escape:String,preview:()=>''};
+  const header=seat=>runDetail(recap,options,seat).split('id="recap-combat-0"')[1].split('</header>')[0];
+  assert.match(header(null),/Damage to enemies <b>35<\/b> · Damage to locations <b>9<\/b>/);
+  assert.match(header(0),/Damage to enemies <b>21<\/b> · Damage to locations <b>9<\/b>/);
+  assert.match(header(1),/Damage to enemies <b>14<\/b>/);
+  assert.doesNotMatch(header(1),/Damage to locations/);
+  delete fight.locationStats;
+  assert.doesNotMatch(header(null),/recap-combat-damage/);
+});

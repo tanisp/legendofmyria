@@ -1848,13 +1848,24 @@ function combatRecap(run,fight,index,combatNumber,options,personal,seat) {
     return `<li>${artImage&&portrait.image?artImage(portrait,'recap-hero-portrait',true):''}
       <div><strong>${escape(hero?.name??'Hero')}</strong><small>HP ${number(member.startHp)} → ${number(member.endHp)}</small></div></li>`;
   }).join('');
-  const charts=runSummaryCharts(personal?heroChartFights([personal]):[fight],personal?.damage??damageDealt(fight),
+  const damage=personal?.damage??damageDealt(fight);
+  const locationDamage=personal
+    ? fight.locationStats?.bySeat && (fight.locationStats.bySeat[seat]?.damageTaken??0)
+    : fight.locationStats?.damageTaken;
+  const completeDamage=personal?personal.tracked:Number.isFinite(fight.damageDealt);
+  const enemyDamage=completeDamage&&Number.isFinite(locationDamage)?damage-locationDamage:null;
+  const damageSplit=[
+    enemyDamage>0?`Damage to enemies <b>${number(enemyDamage)}</b>`:'',
+    locationDamage>0?`Damage to locations <b>${number(locationDamage)}</b>`:''
+  ].filter(Boolean).join(' · ');
+  const charts=runSummaryCharts(personal?heroChartFights([personal]):[fight],damage,
     personal?.kills??total(Object.values(fight.enemies??{}),'defeated'),fight.rounds,{energyFights:[fight],seat,includeControl:true});
   const result={won:'Won',lost:'Lost',ongoing:'Unfinished'}[fight.result]??fight.result;
   return `<article ${jumpTarget('combat-'+index,'recap-fight')} data-result="${escape(fight.result)}">
     ${hex}<div class="recap-fight-details">
       <header><h3>${encounterLabel(`Combat ${combatNumber}`,depth)} · ${escape(name)}</h3>
-        <p>${escape(location)}</p><p><b>${escape(result)}</b> · ${fight.rounds} rounds · ${time(fight.durationMs)}</p></header>
+        <p>${escape(location)}</p><p><b>${escape(result)}</b> · ${fight.rounds} rounds · ${time(fight.durationMs)}</p>
+        ${damageSplit?`<p class="recap-combat-damage">${damageSplit}</p>`:''}</header>
       ${hp?`<ul class="recap-hp" aria-label="Hero starting and ending HP">${hp}</ul>`:''}
       ${charts}
     </div></article>`;
