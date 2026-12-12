@@ -2791,54 +2791,48 @@ test('activation-only targets are deferred and on-play targets still apply', () 
   assert.deepEqual(state.combat.enemies.map(enemy=>enemy.hp),health.map(hp=>hp-1));
 });
 
-test('Poison and conditional Mark cards defer targeting until the effect can resolve',()=>{
+test('Poison and conditional Mark cards select legal targets before play',()=>{
   const fresh=()=>encounterFixture('thetwins','BGL2');
+  const targets=(state,id)=>combatTargets(state,0,cards[id],id);
   for (const [id,prepare] of [['PFb1',actor=>{actor.focus=2;}],['LBb1',actor=>{actor.healed=true;}]]) {
-    const idle=play(fresh(),id);
+    const ready=fresh();
+    assert.deepEqual(targets(ready,id),[null],id);
+    const idle=play(structuredClone(ready),id);
     assert.equal(idle.combat.prompt,null,id);
     assert.ok(idle.combat.enemies.every(foe=>!foe.tokens.mark),id);
-    const ready=fresh();
     prepare(ready.combat.heroes[0]);
-    const choosing=play(ready,id);
-    assert.equal(choosing.combat.prompt.label,'Choose an enemy',id);
-    const marked=dispatch(choosing,{type:'choose-effect',option:0});
+    const enemy=ready.combat.enemies[0].id;
+    assert.ok(targets(ready,id).includes(enemy),id);
+    assert.throws(()=>play(structuredClone(ready),id,{target:null}),/Choose a legal target/);
+    const marked=play(ready,id,{target:enemy});
+    assert.equal(marked.combat.prompt,null,id);
     assert.equal(marked.combat.enemies[0].tokens.mark,1,id);
   }
 
-  const venom=play(fresh(),'SH03');
-  assert.equal(venom.combat.prompt.label,'Choose an enemy');
-  assert.ok(venom.combat.prompt.choices.every(([,target])=>target[2]!=='location'));
-  const distant=fresh();
-  distant.combat.enemies.forEach(foe=>{foe.slot=4;});
-  const noTarget=play(distant,'SH03');
-  assert.equal(noTarget.combat.prompt,null);
-  assert.ok(noTarget.combat.heroes[0].played.some(card=>card.id==='SH03'));
+  const venom=fresh();
+  const [first,second]=venom.combat.enemies;
+  second.slot=4;
+  assert.deepEqual(targets(venom,'SH03'),[first.id]);
+  assert.throws(()=>play(structuredClone(venom),'SH03',{target:null}),/Choose a legal target/);
+  const applied=play(structuredClone(venom),'SH03',{target:first.id});
+  assert.equal(applied.combat.prompt,null);
+  assert.equal(applied.combat.enemies[0].tokens.poison,1);
+  first.kind='UW03';
+  assert.deepEqual(targets(venom,'SH03'),[]);
+  assert.throws(()=>play(venom,'SH03'),/No target in range/);
 
-  const oneTarget=fresh();
-  oneTarget.combat.enemies[1].slot=4;
-  const venomSingle=play(oneTarget,'SH03');
-  assert.equal(venomSingle.combat.prompt.label,'Choose an enemy');
-  assert.equal(venomSingle.combat.prompt.choices.length,1);
-  const venomApplied=dispatch(venomSingle,{type:'choose-effect',option:0});
-  assert.equal(venomApplied.combat.enemies[0].tokens.poison,1);
-
-  assert.equal(play(fresh(),'SH08').combat.prompt,null);
-  const marked=fresh();
-  marked.combat.enemies[1].tokens.mark=1;
-  const dose=play(marked,'SH08');
-  assert.equal(dose.combat.prompt.label,'Choose an enemy');
-  assert.deepEqual(dose.combat.prompt.choices.map(([, target])=>target[2]),[marked.combat.enemies[1].id]);
-  const poisoned=dispatch(dose,{type:'choose-effect',option:0});
+  const dose=fresh();
+  const [unmarked,marked]=dose.combat.enemies;
+  assert.deepEqual(targets(dose,'SH08'),[null]);
+  assert.equal(play(structuredClone(dose),'SH08').combat.prompt,null);
+  marked.tokens.mark=1;
+  assert.deepEqual(targets(dose,'SH08'),[marked.id]);
+  assert.throws(()=>play(structuredClone(dose),'SH08',{target:unmarked.id}),/Choose a legal target/);
+  assert.throws(()=>play(structuredClone(dose),'SH08',{target:null}),/Choose a legal target/);
+  const poisoned=play(dose,'SH08',{target:marked.id});
   assert.equal(poisoned.combat.prompt,null);
   assert.equal(poisoned.combat.enemies[1].tokens.mark,0);
   assert.equal(poisoned.combat.enemies[1].tokens.poison,1);
-
-  marked.combat.enemies[0].tokens.mark=1;
-  const twoTargets=play(marked,'SH08');
-  assert.equal(twoTargets.combat.prompt.choices.length,2);
-  const selected=dispatch(twoTargets,{type:'choose-effect',option:0});
-  assert.equal(selected.combat.enemies[0].tokens.mark,0);
-  assert.equal(selected.combat.enemies[1].tokens.mark,1);
 });
 
 test('either-or abilities automatically use the only branch that can resolve', () => {

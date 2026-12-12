@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v667',tags:['rules','ux'],notes:[
+    'Target an enemy as you play Lethal Venom.',
+    'Lethal Dose, Conceal I and Inner Power I also select their target as you play them when their Mark effect can resolve.'
+  ]},
   {version:'Beta v666',tags:['rules','bugfix'],notes:[
     'Lethal Dose requires a target with Mark in range and spends that Mark to apply Poison. If there is no Mark to spend, it plays without targeting.',
     'Lethal Venom requires a Poison target whenever one is available. Deferred targeting asks for confirmation even with one eligible target.'

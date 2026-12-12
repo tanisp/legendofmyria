@@ -92,11 +92,11 @@ const main = {
   RV17:[hit(1,{bleedDamage:true}),hit(1,{bleedDamage:true})], RV18:[hit(2,{apply:['bleed']}),lose(1)],
   RV19:[hit(3),gain('focus'),heal(tokenAmount('focus'))], RV20:[lose('all'),hit(['sum',3,hpLost])],
 
-  SH01:[], SH02:[gain('stealth')], SH03:[selectApplicableTarget(apply('poison'))], SH04:[gain('stealth'),gain('move')],
+  SH01:[], SH02:[gain('stealth')], SH03:[apply('poison')], SH04:[gain('stealth'),gain('move')],
   SH05:[gain('stealth'),choose('Choose Dark Whispers', ['Keen',gain('keen')],['Heal 1',heal(1)])],
   SH06:[gain('stealth'),gain('move'),draw(2),['hand','top',1]],
   SH07:[gain('stealth'),gain('move'),draw(1),selectAlly(adjacent,draw(1))],
-  SH08:[selectApplicableTarget(spend('mark',apply('poison')))], SH09:[push(3),apply('blind'),apply('poison'),apply('mark')],
+  SH08:[spend('mark',apply('poison'))], SH09:[push(3),apply('blind'),apply('poison'),apply('mark')],
   SH10:[push(5),apply('mark'),when(atLeast('stealth',1),refresh(1))],
   SH11:[hit(1,{apply:['mark']})], SH12:[hit(1,{markSteps:[draw(3),discard(2)]})],
   SH13:[hit(1,{markApply:'poison'})], SH14:[hit(['if',atLeast('stealth',1),4,1])],
@@ -151,13 +151,13 @@ for (let tier = 1; tier <= 4; tier++) {
   core['LBa'+tier] = tier===1 ? [hit(1),spend('power',apply('blind'))] :
     [hit(tier-1,{apply:['blind'],spend:[tier===3?'power':'mark',tier]})];
   core['LBb'+tier] = [...(tier>1?[apply('mark')]:[]),gain('strength'),gain('power'),
-    ...(tier===1?[when(hasHealed,selectApplicableTarget(apply('mark')))]:tier===2?[selectAlly('self-or-adjacent',heal(1))]:
+    ...(tier===1?[when(hasHealed,apply('mark'))]:tier===2?[selectAlly('self-or-adjacent',heal(1))]:
       tier===3?[heal(1),selectAlly(adjacent,heal(1))]:[heal(1,'self-and-adjacent')])];
   core['PFa'+tier] = [hit(tier===3?mod(2,'focus',3,2):Math.max(1,tier-1),{
     ...(tier===1?{conditionalApply:['vulnerable',atLeast('focus',2)]}:{apply:['vulnerable']}),
     ...(tier===2||tier===4?{spend:['mark',tier===4?4:2]}:{})})];
   core['PFb'+tier] = [...(tier>1?[apply('mark')]:[]),gain('stealth'),gain('focus'),
-    ...(tier===1?[when(atLeast('focus',3),selectApplicableTarget(apply('mark')))]:tier===2?[when(atLeast('focus',3),selectAlly(adjacent,gain('stealth')))]:[selectAlly(adjacent,gain('stealth'))]),
+    ...(tier===1?[when(atLeast('focus',3),apply('mark'))]:tier===2?[when(atLeast('focus',3),selectAlly(adjacent,gain('stealth')))]:[selectAlly(adjacent,gain('stealth'))]),
     ...(tier===4?[draw(1)]:[])];
   core['CWa'+tier] = [hit(tier===3?mod(2,'mana',3,2):Math.max(1,tier-1),{
     ...(tier===1?{conditionalApply:['poison',atLeast('mana',2)]}:{apply:['poison']}),

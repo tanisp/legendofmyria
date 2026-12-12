@@ -3,7 +3,7 @@ import { dispatchDebug } from './debug-rules.js?v=v500';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v660';
-import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v666';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v667';
 import { createEffects } from './effect-runtime.js?v=v666';
 import { createEnemyRules } from './enemy-rules.js?v=v605';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
@@ -1821,12 +1821,22 @@ export function cardCost(state,heroIndex,definition,id) {
 }
 const areaOnly = new Set(['RV14','CW14','LB04','LB19','PF04','PF05','PF06','PF18','PF20','SS17','SS20']);
 const targetedOnPlayAndActivatable = new Set(['TC02','SSb2','SSb3','SSb4']);
-const deferredPlayTargets = new Set(['SH03','SH08','LBb1','PFb1']);
 export function combatTargets(state,heroIndex,definition,id) {
-  if (deferredPlayTargets.has(id)) return [null];
   if(definition.range===null || areaOnly.has(id) || stanceTriggers[id] ||
     abilitiesOnActivate[id]&&!targetedOnPlayAndActivatable.has(id))return [null];
-  return targetsInRange(state,definition.range).map(foe=>foe.id);
+
+  const targets=targetsInRange(state,definition.range);
+  if (id==='SH03') {
+    return targets.filter(foe=>foe.kind&&!enemies[foe.kind].immunity?.includes('poison')).map(foe=>foe.id);
+  }
+  if (id==='SH08') {
+    const marked=targets.filter(foe=>foe.tokens.mark>0);
+    return marked.length?marked.map(foe=>foe.id):[null];
+  }
+  if (id==='LBb1'&&(!state.combat.heroes[heroIndex].healed||!targets.length)) return [null];
+  // Conceal I gains 1 Focus before checking its 3 Focus requirement.
+  if (id==='PFb1'&&(state.combat.heroes[heroIndex].focus<2||!targets.length)) return [null];
+  return targets.map(foe=>foe.id);
 }
 export function cardConditionReady(state,hero,entry,inPlay=false) {
   if (entry.id==='LB02') {
@@ -1937,10 +1947,7 @@ function checkCardPlay(state,{hero:index,key,target,x},payment) {
   const entry=actor.hand[position], definition=describeCard(entry);
   const blocked=playability(state,index,entry,Boolean(payment));
   require(!blocked,blocked);
-  // Older recorded plays can carry a target chosen before conditional targeting was deferred.
-  const recordedTarget=target!=null&&deferredPlayTargets.has(entry.id)&&
-    targetsInRange(state,definition.range).some(foe=>foe.id===target);
-  require(recordedTarget||combatTargets(state,index,definition,entry.id).includes(target),'Choose a legal target.');
+  require(combatTargets(state,index,definition,entry.id).includes(target),'Choose a legal target.');
   let cost=payment?.cost??cardCost(state,index,definition,entry.id);
   if(cost==='X'){
     cost=x??0;
@@ -2272,7 +2279,9 @@ export function enemyPromptLabel(state,battle=state.combat) {
 
 export function cardTargetPrompt(state,hero,entry) {
   const card=describeCard(entry);
-  const purpose=effects.describeEnemyEffects(state,{hero,card:entry.id,key:entry.key},card.effects,false);
+  const purpose=entry.id==='SH08'?'consume Mark and apply Poison to':
+    ['LBb1','PFb1'].includes(entry.id)?'apply Mark to':
+    effects.describeEnemyEffects(state,{hero,card:entry.id,key:entry.key},card.effects,false);
   return purpose?`Choose an enemy to ${purpose}`:`Choose an enemy for ${card.name}`;
 }
 
