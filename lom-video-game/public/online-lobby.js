@@ -1,4 +1,4 @@
-import { patchNotes } from './patch-notes.js?v=v651';
+import { patchNotes } from './patch-notes.js?v=v663';
 import { playerNameLimit } from './player-name.js';
 
 export function onlineActionId() {
@@ -168,7 +168,8 @@ export function websiteHosting() {
   if (!onGameWebsite()) return '';
   const windows=navigator.platform.startsWith('Win');
   if (!windows&&(!navigator.platform.startsWith('Mac')||navigator.maxTouchPoints>1)) return '';
-  const version=/^Beta (v\d+)$/.exec(patchNotes[0]?.version)?.[1];
+  const downloadVersion=document.querySelector('meta[name="lom-windows-download"]')?.content;
+  const version=/^v\d+$/.test(downloadVersion)?downloadVersion:/^Beta (v\d+)$/.exec(patchNotes[0]?.version)?.[1];
   const release='https://github.com/tanisp/legendofmyria/releases/';
   const windowsURL=version
     ?release+`download/video-game-${version}/LOM-Server-Windows-x64-${version}.zip`

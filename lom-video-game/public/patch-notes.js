@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v663',tags:['ux'],notes:[
+    'Bosses land with a deep thud on entering combat and after transforming.'
+  ]},
   {version:'Beta v662',tags:['ux'],notes:[
     'Auto Ready can end a turn when all remaining hand cards are unplayable and no other actions remain.'
   ]},

@@ -118,7 +118,7 @@ export function enableAudio(settings,desktopLayout) {
       master=gain(ctx.destination);sfx=gain(master);music=gain(master);pingOutput=gain(ctx.destination);
       setAudioSettings(prefs);
       for (const name of ['confirm','click','back','transition','draw','play','transfer','energy','slide',
-          'light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex','hover','ping']) buffer(name);
+          'light-throw','heavy-throw','light-hit','medium-hit','heavy-hit','buff','debuff','block','dodge','hex','hover','ping','boss-thud']) buffer(name);
     }
     if (ctx.state!=='running') ctx.resume().catch(()=>{});
     if (track?.element.paused&&!track.element.error) track.element.play().catch(()=>{});

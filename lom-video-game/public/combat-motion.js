@@ -1,4 +1,4 @@
-import { sound, soundFor, heroicFlipMs } from './audio.js?v=v660';
+import { sound, soundFor, heroicFlipMs } from './audio.js?v=v663';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 
@@ -204,6 +204,13 @@ function shake(element,{amount,duration,delay,easing},strength,enhanced=false) {
 
 function shakeLanding(board,anchor,delay,enhanced,{boss=true,actorReady=()=>true}={}) {
   if (!board) return;
+  if (boss) {
+    const timer=setTimeout(()=>{
+      turnTimers.delete(timer);
+      sound('boss-thud');
+    },motionTime(delay));
+    turnTimers.add(timer);
+  }
   const strength=boss?8:3.2;
   const boost=enhanced&&boss?5:1;
   const impact={amount:1,duration:landingShakeDuration,delay};
