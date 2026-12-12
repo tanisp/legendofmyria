@@ -4368,6 +4368,32 @@ img.card-glow-warning.card-glow-ready:not(.art-button img) {
   }
 }
 
+/* The mobile hand stretches its slots beyond the artwork. Paint the glow on the face. */
+@media (width < 900px), (pointer:coarse) {
+  .battlefield .hand-scroll .art-button:has(img:is(.card-glow-playable,.card-glow-discounted,.card-glow-warning,.card-glow-ready)) {
+    filter:none; box-shadow:none; animation:none;
+  }
+  .battlefield .hand-scroll .art-button img:is(.card-glow-playable,.card-glow-discounted,.card-glow-warning,.card-glow-ready) {
+    filter:drop-shadow(0 0 var(--glow-edge,1px) var(--card-glow))
+      drop-shadow(0 0 var(--glow-halo,2.5px) color-mix(in srgb,var(--card-glow) 60%,transparent));
+  }
+  .battlefield .hand-scroll .art-button img.card-glow-warning.card-glow-ready {
+    filter:drop-shadow(0 0 1px #ff4b55) drop-shadow(0 0 6px #ffd058a6);
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    html:not(.no-motion) .battlefield .hand-scroll .art-button img:is(.card-glow-playable,.card-glow-discounted,.card-glow-warning,.card-glow-ready) {
+      --shine:color-mix(in srgb,var(--card-glow) 48%,transparent);
+      --dx:calc(var(--radius,0px)*cos(var(--myria-glow-angle)));
+      --dy:calc(var(--radius,0px)*sin(var(--myria-glow-angle)));
+      box-shadow:0 0 2px var(--rim,var(--card-glow)),
+        0 0 7px color-mix(in srgb,var(--pulse-color,var(--card-glow)) calc(var(--myria-glow-alpha)*100%),transparent),
+        var(--dx) var(--dy) 4px var(--shine),calc(-1 * var(--dx)) calc(-1 * var(--dy)) 4px var(--shine);
+      animation:var(--pulse,card-breathe) var(--period,3.6s) ease-in-out infinite,
+        var(--sweep,none) var(--orbit,5s) linear infinite var(--direction,normal);
+    }
+  }
+}
+
 /* Keep the slots stationary for layout, targeting and card-flight anchors. */
 @media (min-width:900px) and (pointer:fine) {
   .battlefield .hand-scroll { justify-content:safe center; overflow-y:hidden; gap:.5rem; }

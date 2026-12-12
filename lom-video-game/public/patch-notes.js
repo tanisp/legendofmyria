@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v675',tags:['visual','bugfix'],notes:[
+    'Mobile hand-card glows follow the card artwork, including while the hand scrolls.'
+  ]},
   {version:'Beta v674',tags:['stats'],notes:[
     'Combat recaps show Enemy Damage Mitigated and Location Damage Mitigated alongside damage dealt to each target type.'
   ]},
