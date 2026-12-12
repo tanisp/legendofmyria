@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v698',tags:['ux','bugfix'],notes:[
+    'Checkpoint-only saves no longer show a success banner. Finished recaps badge incomplete replays and keep existing recordings when resaved.'
+  ]},
   {version:'Beta v697',tags:['bugfix','visual'],notes:[
     'Multi-hit attacks show cumulative negative HP on defeated targets and use normal spacing between strikes.'
   ]},

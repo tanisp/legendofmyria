@@ -132,6 +132,25 @@ export function withoutReplayEvidence(replay) {
   return {...replay,frames:replay.frames.map(({evidence,...frame})=>frame)};
 }
 
+const replayCoverage=replay=>replay?.frames?.length?(replay.summary?1:replay.partial?2:3):0;
+
+export function retainRecordedReplay(run, previous) {
+  if (run.id!==previous?.id||run.mode!==previous.mode||run.outcome!==previous.outcome||
+      run.finishedAt!==previous.finishedAt) return run;
+  const coverage=replayCoverage(run.replay);
+  if (replayCoverage(previous.replay)>coverage) return {...run,replayAvailable:true,replay:previous.replay};
+  if (!coverage&&previous.replayAvailable&&!run.replayAvailable) return {...run,replayAvailable:true};
+  return run;
+}
+
+export function replayRecapBadge(run) {
+  if (run.replay?.frames?.length) {
+    if (run.replay.summary) return 'Replay summary only';
+    return run.replay.partial?'Replay incomplete':'';
+  }
+  return run.replayAvailable?'':'Replay summary only';
+}
+
 export function replayForSeat(replay,seat) {
   if (!replay||seat===null) return replay;
   // The server retains the full journal. Account exports must not reveal

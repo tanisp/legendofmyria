@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRun, dispatch } from '../public/engine.js';
 import { readRunHistoryExport } from '../public/history-validation.js';
 import { summarizeRun } from '../public/run-history.js';
-import { playback, readReplayExport, recordDecision, startReplay } from '../public/run-replay.js';
+import { playback, readReplayExport, recordDecision, replayRecapBadge, retainRecordedReplay, startReplay } from '../public/run-replay.js';
 
 test('recorded decisions keep earlier snapshots and round-trip through a run export',()=>{
   const opening=createRun([{id:'reaver',mentor:'shifter',rank:0}],123,'1.87');
@@ -55,6 +55,22 @@ test('legacy recaps retain their recorded milestones and resumed runs are labele
   assert.equal(next.replay.partial,true);
   assert.equal(next.replay.frames[0].title,'Recording resumed here');
   assert.equal(next.replay.frames.length,2);
+});
+
+test('recap replay badges reflect recorded coverage and a checkpoint keeps the replay from the same finish',()=>{
+  const state=createRun([{id:'adept',mentor:'crow',rank:0}],456,'Beta v698');
+  startReplay(state);
+  const complete=summarizeRun(state,'offline','defeat');
+  const {replay,replayAvailable,...checkpoint}=complete;
+  const partial={...complete,replay:{...replay,partial:true}};
+  assert.equal(replayRecapBadge(complete),'');
+  assert.equal(replayRecapBadge(partial),'Replay incomplete');
+  assert.equal(replayRecapBadge(checkpoint),'Replay summary only');
+  assert.equal(replayRecapBadge({...checkpoint,replayAvailable}),'');
+  assert.deepEqual(retainRecordedReplay(checkpoint,complete),complete);
+  assert.deepEqual(retainRecordedReplay(partial,complete),complete);
+  const laterFinish={...checkpoint,finishedAt:checkpoint.finishedAt+1};
+  assert.equal(retainRecordedReplay(laterFinish,complete),laterFinish);
 });
 
 test('historical RED draw backfill uses confirmed opening hands and remains idempotent',async()=>{

@@ -11,17 +11,17 @@ import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v697';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v698';
 import { cardHoverHelp } from './card-hover-help.js?v=v670';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, restoreTidecallerRecap, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v672';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
 import { parseSeed } from './seed.js';
-import { playback, recordDecision, startReplay, withoutReplayEvidence } from './run-replay.js?v=v660';
+import { playback, recordDecision, replayRecapBadge, retainRecordedReplay, startReplay, withoutReplayEvidence } from './run-replay.js?v=v698';
 import { replayView } from './replay-view.js?v=v449';
 import { abilityTypeHelp, playerReference } from './player-reference.js?v=v634';
 import { heroArt } from './hero-art.js?v=v533';
 import { assignEnemyArt, chosenEnemyArt, localModPresentation, modLibraryPreference, readModFolder, readModLibrary } from './local-mods.js?v=v645';
-import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=host-580';
+import { loadImportedRuns, loadStoredRuns, removeStoredRun, storeImportedRuns, storeRun } from './history-storage.js?v=v698';
 import { readRunHistoryExport } from './history-validation.js?v=v538';
 import { glossaryResults, glossaryTabs, glossaryView } from './glossary.js?v=v556';
 import { allOnlineMode, filterRuns, heroPerformance, statsTabs, statsView } from './stats-view.js?v=v678';
@@ -74,7 +74,7 @@ const legacySaveOwnerKey=storageKey('myria-legacy-save-owner');
 const undoLimit=5;
 let undoHistory=[];
 let phaseHistory=[];
-let saveIssue=null;
+let saveIssue=false;
 let offlineOwner=read(offlineOwnerKey);
 const offlineSaveKey = owner => owner ? `${saveKey}:${owner}` : saveKey;
 const sandboxSaveKey = owner => `myria-sandbox:${offlineSaveKey(owner)}`;
@@ -93,7 +93,7 @@ function readOfflineSave(owner=offlineOwner,sandbox=false) {
 function restoreOfflineSave(saved=readOfflineSave()) {
   undoHistory=saved?.history??[];
   phaseHistory=saved?.phases??[];
-  saveIssue=saved?.checkpointOnly?'checkpoint':null;
+  saveIssue=false;
   return saved?.run??null;
 }
 function offlineCheckpoint(run) {
@@ -128,7 +128,6 @@ function writeOfflineSave(owner,run,history,phases) {
     catch (error) { if (error.name!=='QuotaExceededError') throw error; }
   }
   storage.setItem(key,JSON.stringify({...offlineCheckpoint(run),checkpointOnly:true}));
-  return 'checkpoint';
 }
 function clearSandboxSave() {
   try { sessionStorage.removeItem(sandboxSaveKey(offlineOwner)); } catch {}
@@ -434,6 +433,7 @@ let historyTransferNotice='';
 const historyRecordKey=run=>run.mode+':'+run.id;
 let historyLoading=false;
 let historyError='';
+let recapSaveIssue=null;
 let historyRequest=0;
 let historyAccount='';
 let historyAccounts=[];
@@ -4088,14 +4088,26 @@ async function syncStoredHistory(owner) {
 
 function recordOfflineRun(run,outcome=run.phase) {
   if (run.sandbox||!keepRunHistory(run,outcome)) return Promise.resolve();
-  const entry=summarizeRun(run,'offline',outcome);
+  const summary=summarizeRun(run,'offline',outcome);
   const key=historyKey(), owner=offlineOwner;
-  if (erasedBrowserRuns(owner).has(entry.id)) return Promise.resolve();
+  if (erasedBrowserRuns(owner).has(summary.id)) return Promise.resolve();
+  const entry=retainRecordedReplay(summary,savedRuns().find(old=>old.id===summary.id));
+  let failed=false;
   return storeRun(owner,entry).catch(()=>{
     const saved=read(key)??[];
-    try { localStorage.setItem(key,JSON.stringify([entry,...saved.filter(old=>old.id!==entry.id)])); }
-    catch { historyError='Browser storage could not save this recap.'; }
-  }).finally(()=>syncOfflineRecap(owner,entry));
+    const recap=retainRecordedReplay(entry,saved.find(old=>old.id===entry.id));
+    try { localStorage.setItem(key,JSON.stringify([recap,...saved.filter(old=>old.id!==entry.id)])); }
+    catch { failed=true; }
+    return recap;
+  }).then(recap=>{
+    const sameIssue=Boolean(recapSaveIssue&&recapSaveIssue.owner===owner&&recapSaveIssue.id===entry.id);
+    if (offlineOwner===owner&&sameIssue!==failed) {
+      recapSaveIssue=failed?{owner,id:entry.id}:null;
+      if (screen==='stats'||screen==='menu'||screen==='run'&&terminalRun(state)) render();
+    }
+    syncOfflineRecap(owner,recap);
+    return recap;
+  });
 }
 
 function recap(entry,seat=null) {
@@ -4106,6 +4118,7 @@ function recap(entry,seat=null) {
     entry.mode==='online'?'Online':'Offline',new Date(entry.finishedAt).toLocaleString(),
     entry.detail?.build&&formatGameVersion(entry.detail.build),entry.detail?.assisted&&'Debug used'
   ].filter(Boolean);
+  const replayBadge=replayRecapBadge(entry);
   const facts=[
     ['Encounters cleared',entry.route.length],
     ...(entry.durationMs==null?[]:[[entry.mode==='online'?'Time elapsed':'Time played',time]]),
@@ -4133,7 +4146,8 @@ function recap(entry,seat=null) {
       <div class="recap-identity">
         <strong class="recap-outcome">${result??''}</strong>
         <p class="recap-party-name">${escape(entry.party.map(hero=>hero.name).join(', '))}</p>
-        <p class="recap-run-meta">${runDeviceMark(entry.device)} ${escape(metadata.join(' · '))}</p>
+        <p class="recap-run-meta">${runDeviceMark(entry.device)} ${escape(metadata.join(' · '))}
+          ${replayBadge?`<span class="chip recap-replay-badge">${replayBadge}</span>`:''}</p>
       </div>
       <dl class="recap-header-facts">${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
     </header>
@@ -4159,7 +4173,7 @@ function historyRuns() {
     if (!keepRunHistory(record)) continue;
     const key=historyRecordKey(record);
     const previous=records.get(key);
-    const run=mergeHistoricalRedDraws(restoreHistoricalRedDraws(record),previous);
+    const run=mergeHistoricalRedDraws(restoreHistoricalRedDraws(retainRecordedReplay(record,previous)),previous);
     const device=previous?.device;
     records.set(key,!isRunDevice(run.device)&&isRunDevice(device)?{...run,device}:run);
   }
@@ -4319,13 +4333,15 @@ async function openStatsHistory({keepSelection=false,fromResult=false,account=ke
   const onlineRun=inRoom();
   const completed=terminalRun(state)?state:null;
   if (fromResult&&completed) {
-    resultRecapOrigin={run:completed,room:online.room,activeHero,spectatedHero};
-    currentRunRecap=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?online.room.seat:null,
+    const entry=summarizeRun(completed,onlineRun?'online':'offline',completed.phase,onlineRun?online.room.seat:null,
       {device:onlineRun?online.room.device:completed.device,
         accountNames:onlineRun?online.room.players.map(player=>player.accountName??player.name??player.user):[]});
+    const saved=onlineRun?null:await recordOfflineRun(completed);
+    if (request!==historyRequest||state!==completed) return;
+    resultRecapOrigin={run:completed,room:online.room,activeHero,spectatedHero};
+    currentRunRecap=retainRecordedReplay(entry,saved);
     selectedRun=currentRunRecap.mode+':'+currentRunRecap.id;
     if (onlineRun) leaveRoomView();
-    else void recordOfflineRun(completed);
     screen='stats';
     panel=null;
     return render({focusHeading:true});
@@ -5413,8 +5429,8 @@ function render(options = {}) {
   for (const child of [...root.childNodes]) if (child!==combatChoiceLayer) child.remove();
   root.insertAdjacentHTML('afterbegin',`${showTop?top():''}
     ${screen==='stats'||screen==='glossary'?`<div class="title-toolbar page-tools">${titleAccountTools()}</div>`:''}
-    ${saveIssue==='checkpoint'?'<div class="notice" role="status">Adventure progress saved. Replay and Undo history may be incomplete after reload.</div>':
-      saveIssue==='failed'?'<div class="notice" role="alert">Latest adventure progress could not be saved. Keep this tab open to continue from here.</div>':''}
+    ${saveIssue?'<div class="notice" role="alert">Latest adventure progress could not be saved. Keep this tab open to continue from here.</div>':''}
+    ${recapSaveIssue&&recapSaveIssue.owner===offlineOwner?'<div class="notice" role="alert">Browser storage could not save the run recap.</div>':''}
     ${settingsSaveIssue?'<div class="notice" role="alert">Browser storage could not save your settings.</div>':''}
     ${showingLogDock()?`<div class="run-dock-layout">${body}${adventureLogDock()}</div>`:body}
     ${screen==='run'?'<div data-event-popup></div>':''}${dialog(openPatchUpdates)}
@@ -5991,10 +6007,11 @@ function persist() {
     return;
   }
   try {
-    saveIssue=writeOfflineSave(offlineOwner,state,undoHistory,phaseHistory)??null;
-    if (!state.sandbox&&terminalRun(state)) recordOfflineRun(state);
+    writeOfflineSave(offlineOwner,state,undoHistory,phaseHistory);
+    saveIssue=false;
   }
-  catch { saveIssue = 'failed'; }
+  catch { saveIssue=true; }
+  if (terminalRun(state)&&!state.sandbox) void recordOfflineRun(state);
 }
 
 function checkpointRunClock() {
@@ -8499,7 +8516,7 @@ function abandonRun() {
     localStorage.removeItem(offlineSaveKey(offlineOwner));
     recordOfflineRun(abandoned,'abandoned');
     state=null;
-    saveIssue=null;
+    saveIssue=false;
     undoHistory=[];
     phaseHistory=[];
   }

@@ -1,3 +1,5 @@
+import { retainRecordedReplay } from './run-replay.js?v=v698';
+
 let database;
 
 function openHistory() {
@@ -20,7 +22,24 @@ async function transact(mode,operation) {
   });
 }
 
-export const storeRun = (owner,run) => transact('readwrite',store=>store.put({...run,owner:owner??''}));
+export async function storeRun(owner,run) {
+  const scope=owner??'';
+  let saved;
+  await transact('readwrite',store=>{
+    const request=store.get([scope,run.id]);
+    request.onsuccess=()=>{
+      const {owner:storedOwner,...previous}=request.result??{};
+      saved=retainRecordedReplay(run,previous);
+      if (!run.replay?.frames?.length&&saved.replay?.frames?.length) {
+        saved=previous;
+        return;
+      }
+      store.put({...saved,owner:scope});
+    };
+    return request;
+  });
+  return saved;
+}
 export const removeStoredRun = (owner,id) => transact('readwrite',store=>store.delete([owner??'',id]));
 export async function loadStoredRuns(owner) {
   const scope=owner??'';
