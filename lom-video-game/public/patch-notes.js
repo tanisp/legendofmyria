@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v671',tags:['stats','ux'],notes:[
+    'Card and Energy highlights in multi-hero run recaps show which heroes had the highlighted card. Hit records identify the hero who landed the hit when recorded.',
+    'Highlights skip metrics with no recorded value or a value of zero.'
+  ]},
   {version:'Beta v670',tags:['balance','rules','visual'],notes:[
     'Moving Glacier starts at 60 HP with 1 Ward. Moving Glacier+ starts at 80 HP with 2 Ward.',
     'Glacier Pieces once again have 5 grey HP and immunity to Bleed and Poison. They can remain when you win.',

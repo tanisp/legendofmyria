@@ -603,6 +603,12 @@ function statsValueRows(values,css='') {
     `<div${emptyStat(value)}><dt>${label}</dt><dd>${typeof value==='string'?value:formatNumber(value,digits??1)}</dd></div>`).join('')}</dl>`;
 }
 
+function cardOwnerTags(owners,escape) {
+  return owners.length?`<ul class="stats-card-owners" aria-label="Heroes who had this card">
+    ${owners.map(({id,name})=>`<li${heroColors[id]?` style="--owner-color:${heroColors[id]}"`:''}>${escape(name)}</li>`).join('')}
+  </ul>`:'';
+}
+
 function statsGallery(items,{escape,preview},size) {
   const opponent=['enemy','location','combat-enemy'].includes(size);
   const heading=size==='combat-enemy'?'h5':['enemy','token','action'].includes(size)?'h4':'h3';
@@ -612,9 +618,7 @@ function statsGallery(items,{escape,preview},size) {
       ${assets.some(art=>art.image)?`<div class="stats-gallery-art">${assets.filter(art=>art.image).map(art=>preview?.(art,`stats-asset stats-asset-${artSize}`,count)??'').join('')}</div>`:''}
       ${symbol?`<span class="stats-asset stats-asset-symbol stats-action-glyph" style="--symbol-color:${symbol.color}" aria-hidden="true">${escape(symbol.character)}</span>`:''}
       ${owners.length?`<div class="stats-card-label"><${heading}>${escape(name)}</${heading}>
-        <ul class="stats-card-owners" aria-label="Heroes who had this card">
-          ${owners.map(({id,name})=>`<li${heroColors[id]?` style="--owner-color:${heroColors[id]}"`:''}>${escape(name)}</li>`).join('')}
-        </ul></div>`:`<${heading}>${escape(name)}</${heading}>`}
+        ${cardOwnerTags(owners,escape)}</div>`:`<${heading}>${escape(name)}</${heading}>`}
       ${metricGroups?`<div class="stats-card-type-values">${values.length?statsValueRows(values):''}
         ${metricGroups.map(group=>statsValueRows(group,'stats-card-type-metrics')).join('')}</div>`:statsValueRows(values)}
     </article>`).join('')}</div>`;
@@ -1229,19 +1233,20 @@ function heroHighlightStandings(run,fights,seat) {
   });
 }
 
-function highlightAward({escape,preview,artImage},title,art,values,kind,featured=false) {
+function highlightAward({escape,preview,artImage},title,art,values,kind,featured=false,owners=[]) {
   if (!art) return '';
   const picture=art.image&&(kind==='hero'
     ?artImage?.(art,featured?'recap-award-portrait':'recap-hero-portrait',true)
     :preview?.(art,'stats-asset stats-asset-'+(kind==='token'?'token':'card')));
   return `<article class="recap-award${featured?' recap-award-featured':''}"><h4>${title}</h4><div class="recap-award-body">
     ${picture?`<div class="recap-award-art" data-kind="${kind}">${picture}</div>`:''}
-    <div class="recap-award-stats"><strong>${escape(art.name)}</strong>
-    <dl class="stats-gallery-values">${values.map(([label,value])=>`<div${emptyStat(value)}${typeof value==='string'?' class="recap-award-text"':''}><dt>${label}</dt><dd>${typeof value==='string'?escape(value):number(value)}</dd></div>`).join('')}</dl></div>
+    <div class="recap-award-stats"><strong>${escape(art.name)}</strong>${cardOwnerTags(owners,escape)}
+    <dl class="stats-gallery-values">${values.filter(([,value])=>hasStat(value)).map(([label,value])=>
+      `<div${typeof value==='string'?' class="recap-award-text"':''}><dt>${label}</dt><dd>${typeof value==='string'?escape(value):number(value)}</dd></div>`).join('')}</dl></div>
     </div></article>`;
 }
 
-function hitAward(options,title,hit,area=false) {
+function hitAward(options,title,hit,area=false,owners=[]) {
   if (!hit) return '';
   const {enemiesHit=0,locationsHit=0}=hit;
   const values=[[area?'AOE damage':'Hit damage',area?(hit.totalDamage??hit.amount):hit.amount]];
@@ -1256,18 +1261,19 @@ function hitAward(options,title,hit,area=false) {
     }
   }
   const art=hit.source.type==='hero'&&heroes[hit.source.id]?energyArt(hit.source.id):artFor(hit.source.type,hit.source.id);
-  return highlightAward(options,title,art,values,'card');
+  return highlightAward(options,title,art,values,'card',false,owners);
 }
 
 const highlightMetrics=(row,fields)=>fields.map(([label,key])=>[label,row[key]]);
 
-function sourceHighlightAwards(fights,options,seat=null) {
+function sourceHighlightAwards(fights,options,seat=null,owners={}) {
   const {cardRows,tokenRows}=sourceHighlightStandings(fights,seat);
   const positive=values=>values.filter(([,value])=>value>0);
   const cardAward=(title,key,fields,extra=()=>[])=>{
     const row=bestBy(cardRows,key);
     const art=row&&(row.kind==='cards'?artFor('cards',row.id):energyArt(row.id));
-    return highlightAward(options,title,art,row?[...highlightMetrics(row,fields),...extra(row)]:[],'card');
+    const cardOwners=row&&(row.kind==='cards'?owners.abilities?.(abilityLineage(row.id)):owners.energy?.(row.id));
+    return highlightAward(options,title,art,row?[...highlightMetrics(row,fields),...extra(row)]:[],'card',false,cardOwners??[]);
   };
   const tokenAward=(title,key,values)=>{
     const row=bestBy(tokenRows,key);
@@ -1297,10 +1303,17 @@ function sourceHighlightAwards(fights,options,seat=null) {
   };
 }
 
-function recapHighlights(run,fights,options,seat=null) {
+function recapHighlights(run,fights,options,seat,owners) {
   const heroRows=heroHighlightStandings(run,fights,seat);
   const {single,area}=selectHighlights(fights,seat);
-  const {cardAward,damageCard,damageToken,defenseCard,healingCard,defenseToken}=sourceHighlightAwards(fights,options,seat);
+  const {cardAward,damageCard,damageToken,defenseCard,healingCard,defenseToken}=sourceHighlightAwards(fights,options,seat,owners);
+  const hitOwners=hit=>{
+    if (!hit||run.party.length<2) return [];
+    const {type,id,seat}=hit.source;
+    if (type!=='cards'&&type!=='relics'&&!(type==='hero'&&heroes[id])) return [];
+    const hero=run.party[seat];
+    return hero?[hero]:(type==='cards'?owners.abilities?.(abilityLineage(id)):owners.energy?.(id))??[];
+  };
   const heroAward=(title,key,fields,featured=false)=>{
     const row=bestBy(heroRows,key);
     const art=row&&{...artFor('heroes',row.id),name:row.name};
@@ -1317,7 +1330,8 @@ function recapHighlights(run,fights,options,seat=null) {
   ].join(''):'';
   return (leaders?`<div class="recap-highlight-grid recap-featured-awards">${leaders}</div>`:'')+
     group('Offensive Highlights',[
-      hitAward(options,'Biggest Single-Hit',single),hitAward(options,'Biggest AOE-Hit',area,true),
+      hitAward(options,'Biggest Single-Hit',single,false,hitOwners(single)),
+      hitAward(options,'Biggest AOE-Hit',area,true,hitOwners(area)),
       damageCard,damageToken
     ])+group('Defensive Highlights',[
       defenseCard,
@@ -2153,8 +2167,8 @@ function recapSections(run,options,seat=null) {
   const exhausted=defeats.length||scoped.some(fight=>fight.party.some(member=>member.startHp>0&&member.endHp!=null&&member.endHp<=0));
   const totalDealt=personal?(personal.damage??0):fights.reduce((sum,fight)=>sum+damageDealt(fight),0);
   const rounds=total(fights,'rounds');
-  const highlights=recapHighlights(run,fights,options,seat);
   const owners=recapCardOwners(run,seat);
+  const highlights=recapHighlights(run,fights,options,seat,owners);
   const chip=(art,label)=>`<div class="recap-chip">${show(art)}<div><b>${escape(art.name)}</b><small>${escape(label)}</small></div></div>`;
   const exhaustion=defeats.length?
     `<div class="recap-chips">${defeats.map(row=>chip(sourceArt(row),hero(row.seat)+' · '+row.kills+' KO'+(row.kills===1?'':'s'))).join('')}</div>`:

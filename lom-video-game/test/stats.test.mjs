@@ -1491,7 +1491,7 @@ test('solo recaps keep Highlights without party awards',()=>{
   Object.assign(fight.party[0],{damageDealt:10,damage:3,defenseProvided:2,control:{cardsDrawnOutsideRed:1}});
   fight.cards.push({id:'strike',seat:0,played:1,damage:10,pushRanks:1,enemiesPushed:1,hpSaved:2});
   const markup=runDetail(recap,{button:String,escape:String,preview:art=>art.name});
-  assert.doesNotMatch(markup,/Damage Leader|The Tank|CC King|recap-featured-awards/);
+  assert.doesNotMatch(markup,/Damage Leader|The Tank|CC King|recap-featured-awards|stats-card-owners/);
   assert.match(markup,/<h4>Top Damage Card<\/h4>/);
   assert.doesNotMatch(markup,/<h4>Most Damage Taken<\/h4>/);
   assert.match(markup,/<h4>Battlefield Control<\/h4>/);
@@ -1516,6 +1516,8 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
     {id:'ADa1',seat:0,drawnOutsideRed:1},{id:'mend',seat:1,healed:2},
     {id:'strike',seat:0,played:1,replayed:1,damage:20,damageByType:{attack:12,attackToken:8},energy:1});
   fight.relics.push({id:'R012',seat:0,cardsDrawn:9});
+  fight.heroicUses=[{id:'lightbringer',seat:1,healed:4,overhealing:0}];
+  fight.biggestHit={amount:20,totalDamage:20,enemiesHit:1,overkillDamage:0,target:'BG04',source:{type:'cards',id:'strike',seat:0}};
   fight.tokenDamage={strength:{dealt:8},block:{preventedForHeroes:5}};
   fight.heroTokenImpact={strength:{attackdealt:8},block:{prevented:5}};
   fight.actionTotals['Receive Curse']={value:2,count:1};
@@ -1528,6 +1530,15 @@ test('the recap ranks highlights, groups card categories, and summarizes Campfir
   const award=title=>view.split('<h4>'+title+'</h4>')[1].split('</article>')[0];
   assert.match(award('Damage Leader'),/<strong>Adept<\/strong>.*<dt>Damage Dealt<\/dt><dd>20<\/dd>/s);
   assert.match(award('Top Damage Card'),/<strong>Strike<\/strong>.*<dt>Damage dealt<\/dt><dd>20<\/dd>.*<dt>Attack damage<\/dt><dd>12<\/dd>.*<dt>Attack token damage<\/dt><dd>8<\/dd>.*<dt>Plays<\/dt><dd>2<\/dd>/s);
+  const owners=markup=>[...markup.matchAll(/<li(?: style="--owner-color:[^"]+")?>([^<]+)<\/li>/g)]
+    .map(([,name])=>name);
+  assert.deepEqual(owners(award('Top Damage Card')),['Adept','Reaver']);
+  assert.deepEqual(owners(award('Biggest Single-Hit')),['Adept']);
+  assert.doesNotMatch(award('Biggest Single-Hit'),/Overkill damage/);
+  assert.doesNotMatch(award('Top Healing Card'),/Unused healing/);
+  assert.deepEqual(owners(award('Top Healing Card')),['Reaver']);
+  assert.deepEqual(owners(award('Battlefield Control')),['Reaver']);
+  assert.deepEqual(owners(award('Top Damage Token')),[]);
   assert.match(award('Top Damage Token'),/<strong>Strength<\/strong>.*<dt>Attack token damage<\/dt><dd>8<\/dd>/s);
   assert.match(award('Top Defensive Token'),/<strong>Block<\/strong>.*<dt>Damage blocked<\/dt><dd>5<\/dd>/s);
   assert.match(award('The Tank'),/<strong>Reaver<\/strong>.*<dt>Damage Mitigated<\/dt><dd>7<\/dd>/s);
