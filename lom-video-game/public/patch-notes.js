@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v670',tags:['balance','rules','visual'],notes:[
+    'Moving Glacier starts at 60 HP with 1 Ward. Moving Glacier+ starts at 80 HP with 2 Ward.',
+    'Glacier Pieces once again have 5 grey HP and immunity to Bleed and Poison. They can remain when you win.',
+    'Updated all three cards and their board trays from the new Glacier Pack.'
+  ]},
   {version:'Beta v669',tags:['balance','visual'],notes:[
     'Moving Glacier+ starts at 70 HP and uses the revised 70 HP card and tray.'
   ]},

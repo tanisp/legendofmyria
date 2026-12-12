@@ -6199,8 +6199,9 @@
             "Size": "Large Enemy",
             "Role": "Elite",
             "Card ID": "CR07",
-            "HP": "50",
-            "Attack": "4"
+            "HP": "60",
+            "Attack": "4",
+            "Innate": "Ward"
           },
           "tags": [
             "Enemy",
@@ -6218,7 +6219,7 @@
                 "Size": "Large Enemy",
                 "Role": "Elite",
                 "Card ID": "CR07",
-                "HP": "70",
+                "HP": "80",
                 "Attack": "5",
                 "Innate": "Ward, Ward"
               },

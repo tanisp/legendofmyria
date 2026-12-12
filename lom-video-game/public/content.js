@@ -1,4 +1,4 @@
-import data from './data-2027.js?v=v669';
+import data from './data-2027.js?v=v670';
 import { programs, relicPrograms } from './effects-2027.js?v=v667';
 
 export const ranks = ['Front', 'Middle', 'Back'];
@@ -53,8 +53,8 @@ export const enemies = {
   'UW04+':{...data.foes['UW04+'],tray:'002_Cessario_Eternal_Warden_Back.png'},
   // The unleashed spirit has no HP but can still attack.
   'UW03': {...data.foes.UW03, grey:true, immunity:['bleed','poison']},
-  'UW03+': {...data.foes['UW03+'], hp:null}
-
+  'UW03+': {...data.foes['UW03+'], hp:null},
+  CR04:{...data.foes.CR04,grey:true,immunity:['bleed','poison']}
 };
 // Region bonuses on the combat half-hexes cached by the pinned TTS save.
 const hexBonuses = {

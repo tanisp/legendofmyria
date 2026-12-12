@@ -1,4 +1,4 @@
-import { enemies } from './content.js?v=v669';
+import { enemies } from './content.js?v=v670';
 import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v449';
 import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v556';
 

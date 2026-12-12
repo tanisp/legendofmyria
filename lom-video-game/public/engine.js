@@ -2,7 +2,7 @@ import { beginReplayEvidence } from './replay-evidence.js?v=v556';
 import { dispatchDebug } from './debug-rules.js?v=v500';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
-import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v669';
+import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v670';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v667';
 import { createEffects } from './effect-runtime.js?v=v666';
 import { createEnemyRules } from './enemy-rules.js?v=v668';
@@ -46,6 +46,13 @@ export function restoreBattleState(state) {
   if (battle?.location.intentions?.length&&state.node.location==='UWL3') battle.location.intentions=[];
   for (const foe of battle?.enemies??[]) {
     if (oldEnemyHP[foe.kind]?.includes(foe.max)) reviseMaxHP(foe,enemies[foe.kind].hp);
+    if (foe.kind==='CR04'&&foe.tokens) {
+      // Pieces saved during the brief regular-HP ruleset may still carry these effects.
+      delete foe.tokens.bleed;
+      delete foe.tokens.poison;
+      delete foe.bleedOrigins;
+      delete foe.poisonOrigins;
+    }
   }
   const prompt=battle?.prompt;
   const oldMarkChoice=prompt?.choices?.find(([name,,next])=>name==='mark'&&next?.[0]==='crystal-pick');

@@ -3942,17 +3942,19 @@ export default {
     },
     "CR07": {
       "name": "Moving Glacier",
-      "hp": 50,
+      "hp": 60,
       "power": 4,
       "large": true,
-      "innate": [],
+      "innate": [
+        "ward"
+      ],
       "elite": true,
       "face": 285,
       "alternate": "CR07+"
     },
     "CR07+": {
       "name": "Moving Glacier+",
-      "hp": 70,
+      "hp": 80,
       "power": 5,
       "large": true,
       "innate": [
