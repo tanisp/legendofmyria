@@ -1615,7 +1615,8 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   function paceFinisher(events) {
     const beats=events.filter(event=>event.mode!=='check');
     for (const [index,event] of beats.entries()) {
-      finisherPaces.set(event,finishingPace(1-.75*index/beats.length,1-.75*(index+1)/beats.length));
+      finisherPaces.set(event,multiHit(event)?finishingPace(1,1):
+        finishingPace(1-.75*index/beats.length,1-.75*(index+1)/beats.length));
     }
   }
   paceFinisher(finishingEvents);
@@ -1770,11 +1771,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       energyBatch=null;
     }
     if (sequential) {
-      const normalStart=Math.max(delay,endsAt,...gainEnds.values());
-      const attack=multiHit(event);
-      // Overlap successive beats without changing the length of either animation.
-      delay=attack?.lastLaunch===undefined?normalStart:
-        attack.lastLaunch+(normalStart-attack.lastLaunch)*.93**(attack.hits-2);
+      delay=Math.max(delay,endsAt,...gainEnds.values());
       gainEnds.clear();
       projectileImpact=null;
     }
@@ -2007,7 +2004,6 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       }
       const arrival=projectileImpact.at;
       if (attack) {
-        attack.lastLaunch=delay;
         attack.lastArrival=arrival;
         attack.badgeAnchor=badgeAnchor;
         attack.pace=pace;
@@ -2315,7 +2311,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const statusHit=change.damageParts?.some(({type})=>type==='bleed'||type==='poison');
       let hitDelay=healing||statusHit?Math.max(delay,hpEndAt.get(from)??0):arrivalFor(from)??delay;
       const attack=change.hit?multiHit(event):null;
-      const rapidSequence=!pace&&!healing&&!statusHit&&!serialEnemy&&hitCounts.get(from)>1;
+      const rapidSequence=(!pace||attack)&&!healing&&!statusHit&&!serialEnemy&&hitCounts.get(from)>1;
       const damage=change.amount??Math.max(0,change.previous-change.hp);
       const boardThreshold=enhanced?5:heavyHitThreshold;
       const boosted=enhanced&&damage>0&&!healing;
@@ -2334,7 +2330,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const exhausts=isHeroExhaustion(event);
       const exhaustionActor=pace&&exhaustionScene?.actors.get(from);
       const hp=change.displayHP??change.hp;
-      const hpChange={hp,previous:change.previous,at:hitDelay,anchor:from,holdExhaustion:exhausts||change.displayHP<0};
+      const hpChange={hp,previous:change.displayPreviousHP??change.previous,at:hitDelay,anchor:from,holdExhaustion:exhausts||change.displayHP<0};
       const dying=defeatedAnchors.has(from);
       if (dying) {
         const changes=defeatedHealth.get(from)??[];
@@ -2366,7 +2362,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       const statuses=badges.filter(({type,amount})=>amount>0&&(type==='poison'||type==='bleed')).map(({type})=>type);
       const reactionDuration=statuses.length?tokenMotionDuration+(statuses.length-1)*damageTokenStagger:
         change.blocked?tokenMotionDuration:0;
-      const endAt=hitDelay+Math.max(duration,reactionDuration,healthRollLength(change.previous,hpChange.hp));
+      const endAt=hitDelay+Math.max(duration,reactionDuration,healthRollLength(hpChange.previous,hp));
       hpEndAt.set(from,endAt);
       endsAt=Math.max(endsAt,endAt);
       const piece=exhaustionActor||reactionPiece(from);
@@ -2634,11 +2630,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           stamp(hit?'hit':'miss',point,true);
         }
       }
-      const attack=multiHit(event);
-      if (attack) endsAt=Math.max(endsAt,delay+duration);
-      // The sword can launch when the check result is visible. The flip and
-      // result still finish their complete animations.
-      delay+=attack?Math.max(showResultAt,duration*.93**(attack.hits-2)):duration;
+      delay+=duration;
     } else if (mode.startsWith('shuffle')) {
       cueSound(event,delay);
       for (let fan=-1;fan<=1;fan++) animatePileFlight(back,origin=>[frame(origin,'scale(.45)',0,0),

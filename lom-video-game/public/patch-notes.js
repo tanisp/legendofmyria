@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v697',tags:['bugfix','visual'],notes:[
+    'Multi-hit attacks show cumulative negative HP on defeated targets and use normal spacing between strikes.'
+  ]},
   {version:'Beta v696',tags:['ux','bugfix'],notes:[
     'Offline adventures keep the five most recent Undo actions and phase snapshots, including when resuming an older save.',
     'When browser storage is tight, Continue can save just the current adventure progress. The game says whether progress was saved.'

@@ -1023,24 +1023,31 @@ test('lethal attacks show full damage and separate hero overkill from HP lost',(
   assert.equal(fight.damageDealt,2);
 });
 
-test('a lethal Flurry finishes every strike before closing combat',()=>{
-  const state=encounterFixture('infusedursine','BGL2');
-  const [foe]=state.combat.enemies;
-  foe.hp=1;
-  foe.tokens={};
-  state.combat.enemies=[foe];
-  state.party[0].rank=cards.AD17.positions[0];
-  const actor=state.combat.heroes[0];
-  actor.focus=actor.mana=0;
-  const result=play(state,'AD17',{target:foe.id,x:4});
-  assert.equal(result.phase,'rewards');
-  const motion=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
-  assert.equal(motion.filter(event=>event.mode==='sword-attack').length,4);
-  assert.equal(motion.filter(event=>event.mode==='death').length,1);
-  assert.ok(!motion.some(event=>event.mode==='turn-banner'));
-  const fight=result.stats.detail.fights.at(-1);
-  assert.equal(fight.damageDealt,1);
-  assert.equal(fight.overkillDamage,3);
+test('a lethal Flurry finishes every strike and accumulates overkill before closing combat',()=>{
+  for (const {hp,keen,display} of [{hp:2,keen:0,display:[1,0,-1,-2]},{hp:3,keen:1,display:[1,-1,-3,-5]}]) {
+    const state=encounterFixture('infusedursine','BGL2');
+    const [foe]=state.combat.enemies;
+    foe.hp=hp;
+    foe.tokens={};
+    state.combat.enemies=[foe];
+    state.party[0].rank=cards.AD17.positions[0];
+    const actor=state.combat.heroes[0];
+    actor.focus=actor.mana=0;
+    actor.tokens={keen};
+    const result=play(state,'AD17',{target:foe.id,x:4});
+    assert.equal(result.phase,'rewards');
+    const motion=result.lastCombatMotion.filter(event=>event.id>state.combat.motionSerial);
+    assert.equal(motion.filter(event=>event.mode==='sword-attack').length,4);
+    assert.equal(motion.filter(event=>event.mode==='death').length,1);
+    assert.ok(!motion.some(event=>event.mode==='turn-banner'));
+    const hits=motion.filter(event=>event.mode==='hp'&&event.from===`target:${foe.id}`).map(event=>event.art[0]);
+    assert.deepEqual(hits.map(hit=>hit.displayHP??hit.hp),display);
+    assert.deepEqual(hits.map(hit=>hit.displayPreviousHP??hit.previous),[hp,...display.slice(0,-1)]);
+    assert.deepEqual(hits.map(hit=>hit.hp),[1,0,0,0]);
+    const fight=result.stats.detail.fights.at(-1);
+    assert.equal(fight.damageDealt,hp);
+    assert.equal(fight.overkillDamage,-display.at(-1));
+  }
 });
 
 test('healing and Focus after a lethal attack are resolved and recorded',()=>{

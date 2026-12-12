@@ -1063,6 +1063,7 @@ export function createEffects(api) {
         const defeated=!specification.scope?target:specification.scope==='highest-hp'?
           enemyFor(state,{target:context.lastAttackDefeat}):null;
         const continuedAttack=!foes.length&&defeated?.hp===0&&context.attackDefeats?.includes(defeated.id);
+        const continuedHP=continuedAttack?(context.attackDisplayHP?.[defeated.id]??0):undefined;
         if (continuedAttack) foes.push(defeated);
         if(!foes.length) break;
         const spendable=hitSpendResource(specification);
@@ -1105,10 +1106,15 @@ export function createEffects(api) {
         const results=hit(state,actor,heroes[hero.id].name,foes,power,{...context.flags,
           card:context.card,playKey:context.stagedTrigger?.key??context.key,statsSource:source,guaranteed:specification.guaranteed,blindBonus:specification.blindBonus,
           group:context.stagedTrigger?.key??id,targetBonuses:specification.targetBonuses,targetBonusOrigins:specification.targetBonusOrigins,
-          tokenBonuses,attackerTokens,continuedAttack});
-        for (const result of results) if (result.damage>0&&result.target.hp===0) {
-          (context.attackDefeats??=[]).push(result.target.id);
-          context.lastAttackDefeat=result.target.id;
+          tokenBonuses,attackerTokens,continuedHP});
+        for (const result of results) {
+          if (continuedAttack) {
+            (context.attackDisplayHP??={})[result.target.id]=continuedHP-result.overkill;
+          } else if (result.damage>0&&result.target.hp===0) {
+            (context.attackDefeats??=[]).push(result.target.id);
+            (context.attackDisplayHP??={})[result.target.id]=0-result.overkill;
+            context.lastAttackDefeat=result.target.id;
+          }
         }
         if (adjacent&&target?.hp<=0) context.defeatedTargetNeighbors=adjacent;
         const effects=[];
