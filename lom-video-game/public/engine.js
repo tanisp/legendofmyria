@@ -4,11 +4,11 @@ import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v670';
 import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v667';
-import { createEffects } from './effect-runtime.js?v=v672';
+import { createEffects } from './effect-runtime.js?v=v674';
 import { createEnemyRules } from './enemy-rules.js?v=v668';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
-  recordConsumed, recordAction, recordActionValue, recordHit, recordCardFlow, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordAvoidedAttackEffect, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v607';
+  recordConsumed, recordAction, recordActionValue, recordHit, recordCardFlow, recordOverkill, recordTokenImpact, trackPhaseTiming, recordCardDraw, recordWardBlock, recordAttackCheck, recordAvoidedAttackEffect, recordOpponentEffect, recordTokenUse, recordIndirectTokenImpact, recordAbilityPlay, recordControl, recordCardEffect, energyCardSource, recordUnusedEnergy, recordCardPresence, recordRoundCardPresence, withoutCombatStats } from './run-stats.js?v=v674';
 
 import { abilityArt, actorArt, enemyArt, energyArt, intentionArt, tokenArt, hpChange, visual, combatMotion, pulseCard, heroMotionAnchor, effectSource, logLine as note, withCardLog, cardLogActive } from './visual-events.js?v=v449';
 

@@ -1,7 +1,7 @@
 import { cards, enemies, encounters, encounterLabel, faceURL, heroColors, heroes, locations, negativeTokens, regions, relics, virtueFace } from './content.js?v=v449';
 import { formatGameVersion } from './patch-notes.js?v=v610';
 import { abilityArt, enemyCardArt, energyArt } from './visual-events.js?v=v449';
-import { adventureActNumber, cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, playedCurseLosses, redActionNames } from './run-stats.js?v=v607';
+import { adventureActNumber, cardLossActions, enemyRecapTokens, phaseTimeLabels, phaseTimeRows, playedCurseLosses, redActionNames } from './run-stats.js?v=v674';
 import { enemyAttackToken, enemyCanMitigate, enemyGivesCurses, locationCreatesTokens, locationGivesCurses } from './enemy-rules.js?v=v556';
 import { isRunDevice, keepRunHistory, onlineAccountSeat, runDevices, secondHeroicEnergyHero } from './run-history.js?v=v556';
 import { actionSymbols, abilityTypeHelp } from './player-reference.js?v=v362';
@@ -1854,10 +1854,14 @@ function combatRecap(run,fight,index,combatNumber,options,personal,seat) {
     : fight.locationStats?.damageTaken;
   const completeDamage=personal?personal.tracked:Number.isFinite(fight.damageDealt);
   const enemyDamage=completeDamage&&Number.isFinite(locationDamage)?damage-locationDamage:null;
+  const enemyMitigated=personal?null:total(Object.values(fight.enemies??{}),'damageMitigated');
+  const locationMitigated=personal?null:fight.locationStats?.damageMitigated;
   const damageSplit=[
-    enemyDamage>0?`Damage to enemies <b>${number(enemyDamage)}</b>`:'',
-    locationDamage>0?`Damage to locations <b>${number(locationDamage)}</b>`:''
-  ].filter(Boolean).join(' · ');
+    ['Damage to enemies',enemyDamage],
+    ['Damage to locations',locationDamage],
+    ['Enemy Damage Mitigated',enemyMitigated],
+    ['Location Damage Mitigated',locationMitigated]
+  ].flatMap(([label,value])=>value>0?[`${label} <b>${number(value)}</b>`]:[]).join(' · ');
   const charts=runSummaryCharts(personal?heroChartFights([personal]):[fight],damage,
     personal?.kills??total(Object.values(fight.enemies??{}),'defeated'),fight.rounds,{energyFights:[fight],seat,includeControl:true});
   const result={won:'Won',lost:'Lost',ongoing:'Unfinished'}[fight.result]??fight.result;

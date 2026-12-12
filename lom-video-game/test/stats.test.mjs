@@ -999,7 +999,7 @@ test('a multi-target hit records its total, target count, token bonus and Locati
   const maelstrom=fight.cards.find(card=>card.id==='TC17');
   assert.deepEqual(maelstrom.tokensSpentByType,{power:1});
   assert.equal(maelstrom.tokensConsumedByType,undefined);
-  assert.deepEqual(fight.locationStats,{damageTaken:6,defeated:0,tokensCreated:0,bySeat:{0:{damageTaken:6,defeated:0}}});
+  assert.deepEqual(fight.locationStats,{damageTaken:6,damageMitigated:0,defeated:0,tokensCreated:0,bySeat:{0:{damageTaken:6,defeated:0}}});
   assert.deepEqual(fight.enemyInstances,{
     [first.id]:{kind:first.kind,hpLost:6,bySeat:{0:6}},
     [second.id]:{kind:second.kind,hpLost:6,bySeat:{0:6}}
@@ -2233,4 +2233,20 @@ test('combat recap separates damage to enemies and locations for the party and e
   assert.doesNotMatch(header(1),/Damage to locations/);
   delete fight.locationStats;
   assert.doesNotMatch(header(null),/recap-combat-damage/);
+});
+
+test('combat recap keeps enemy and location mitigation separate from hero mitigation',()=>{
+  const game=dispatch(createRun([{id:'reaver',mentor:'crow',rank:0}],252),
+    {type:'debug',hero:0,action:'jump-encounter',encounter:'livingarmor',location:'MAL2'},{allowDebug:true});
+  const fight=game.stats.detail.fights[0];
+  fight.damageDealt=20;
+  fight.locationStats.damageTaken=3;
+  recordTokenImpact(game,game.combat.enemies[0],'block',4,true);
+  recordTokenImpact(game,game.combat.location,'tough',2,true);
+  recordTokenImpact(game,game.party[0],'block',6,true);
+  const recap=summarizeRun(game,'offline','defeat');
+  assert.equal(validOfflineRecap(recap),true);
+  const options={button:String,escape:String,preview:()=>''};
+  const header=runDetail(recap,options).split('id="recap-combat-0"')[1].split('</header>')[0];
+  assert.match(header,/Damage to locations <b>3<\/b> · Enemy Damage Mitigated <b>4<\/b> · Location Damage Mitigated <b>2<\/b>/);
 });

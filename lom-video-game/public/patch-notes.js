@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v674',tags:['stats'],notes:[
+    'Combat recaps show Enemy Damage Mitigated and Location Damage Mitigated alongside damage dealt to each target type.'
+  ]},
   {version:'Beta v673',tags:['stats'],notes:[
     'Run recaps show damage to enemies and damage to locations beneath each combat title.'
   ]},

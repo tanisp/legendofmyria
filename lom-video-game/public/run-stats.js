@@ -132,7 +132,7 @@ export function openFightStats(state,alternatives=[]) {
     cards:[], relics:[], enemies:{}, enemyInstances:{}, sources:[], damageDealt:0, overkillDamage:0, damageByType:freshDamage(), tokenDamage:{}, tokenImpactByType:{},
     tokenGains:{}, tokensApplied:{}, tokensConsumed:{}, tokenPeaks:{}, appliedTokenPeaks:{},
     heroTokenGains:{},heroTokenPeaks:{},heroTokenUses:{},heroTokenImpact:{},tokensUsed:{},tokensSpent:{},marksConsumed:{},tokenBreakpoints:{},
-    locationStats:{damageTaken:0,defeated:0,bySeat:{},tokensCreated:0,...(location==='CRL3'?{damageToEnemies:0}:{})},
+    locationStats:{damageTaken:0,damageMitigated:0,defeated:0,bySeat:{},tokensCreated:0,...(location==='CRL3'?{damageToEnemies:0}:{})},
     biggestHit:null, actions:{}, actionTotals:{}
   });
 }
@@ -539,6 +539,9 @@ export function recordTokenImpact(state,target,token,value,prevented=false,perfo
       remaining-=saved;
     }
     if (remaining>0) recordEnemy(state,target.kind,'damageMitigated',remaining);
+  }
+  if (prevented&&target.id==='location'&&current.locationStats) {
+    current.locationStats.damageMitigated=(current.locationStats.damageMitigated??0)+value;
   }
   if (prevented&&hero&&current.supportTracking) addCount(current.party[recipient],'prevented',token,value);
   if (prevented&&hero&&token==='tough') recordTokenUse(state,recipient,'tough',Math.ceil(value));
