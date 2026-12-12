@@ -4,13 +4,13 @@ import { watchRoom } from './room-socket.js?v=v646';
 import { audioDefaults, buttonSound, enableAudio, setAudioSettings, selectMusic, trackFor, sound, soundFor, rewardSound, heroicCue, heroicFlipMs } from './audio.js?v=v663';
 import { captureMapTravel, playMapReveal, playMapTravel, playRouteRoll } from './map-motion.js?v=v663';
 import { planRewardMotion, captureRewardCards, captureRewardView, playRewardMotion, playFormationSlide } from './reward-motion.js?v=v663';
-import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v664';
+import { captureCombatAnchors, playCombatMotion, playRewardDeal, playCampfireRest, planCombatIntro, syncBossEntrance, playPhaseTransition, playCombatEnd, pendingIntentions, pendingTraps, stopCombatMotion, setSlowMotion, motionTime, animateMotion, combatPlaybackRemaining, turnPlaybackRemaining, combatTurnOnScreen, syncIntentionPresentation, syncSummonPresentation, syncBoardMovement, syncFlipPresentation, syncPlayedAbilityMotion, repositionPlayedAbilities, promoteSpotlight, syncBattlefieldHoverMotion, paintEnemyDotWarning } from './combat-motion.js?v=v665';
 import { debugPanel } from './debug-panel.js?v=v500';
 import * as access from './access.js?v=1.60';
 import { accountSettingsMarkup, wireAccountSettings } from './account-settings.js?v=v579';
 import { onlineRequest, onlineRoomUpdates, onlineActionId, copyOnlineLink, roomInviteURL, submitOnlineAction, multiplayerDiagnostics, lobbyMarkup, onlineConnection, signInForm, joinForm, openLobbiesMarkup, canCloseHostedLobby, websiteHosting, onGameWebsite, readDirectLobbies } from './online-lobby.js?v=v663';
 import { onlineProtocol } from './online-protocol.js';
-import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v664';
+import { formatGameVersion, groupPatchNotes, patchNotes, patchTags } from './patch-notes.js?v=v665';
 import { cardHoverHelp } from './card-hover-help.js?v=v556';
 import { adventureLogSections, isRunDevice, keepRunHistory, onlineAccountSeat, restoreHistoricalAttackCredit, runDevices, secondHeroicEnergyHero, summarizeRun } from './run-history.js?v=v556';
 import { mergeHistoricalRedDraws, restoreHistoricalRedDraws } from './red-draw-history.js?v=v516';
@@ -29,10 +29,10 @@ import { cards, heroes, heroColors, mainDeck, relicDeck, relics, locations, enem
 import { point,heroRank,enemySlot,enemyRank,locationSlot,intentionPile,rewardPair,mapHex,mapCampfire,mapCard } from './board-layout.js?v=v451';
 import { abilityArt, actorArt, effectSource, enemyArt, enemyCardArt, energyArt, intentionArt, tokenArt } from './visual-events.js?v=v449';
 import { adventureActNumber, heroRunAspects, phaseTimeLabels, phaseTimeRows, summarizePhaseTiming, trackPhaseTiming } from './run-stats.js?v=v607';
-import { abilitiesOnActivate } from './effects-2027.js?v=v660';
-import { nearbyHeroes } from './effect-runtime.js?v=v660';
+import { abilitiesOnActivate } from './effects-2027.js?v=v665';
+import { nearbyHeroes } from './effect-runtime.js?v=v665';
 const supportsActivation = id => Boolean(abilitiesOnActivate[id]);
-import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v664';
+import { protectedByBarricade, createRun, startingLoadout, startingEnemies, dispatch, availableNodes, rewardOptions, rewardVirtueRack, completedRewardAction, holdRewardAdvanceAfterUndo, describeCard, combatTargets, cardCost, playability, cardConditionReady, energyConditionReady, canMoveHero, incomingDamage, enemyStartDamage, intentionAttackValues, supply, maximumX, canBatchActivate, canDowngradeHeroicEnergy, curseCardsRemaining, restoreBattleState, forecastCard, effectChoiceSignature, enemyPromptLabel, cardTargetPrompt, tidecallerEaseChoice, canReady, isProceed, readinessVote, unchangedRewardVotes, planEndTurn, heroTurnOpen, canPushEnemy, resolvingCards, effectChoiceCard, darkPhantasm, campfireNeedsHealing, canAutoReady, saveVersion } from './engine.js?v=v665';
 
 const root = document.querySelector('#app');
 const combatChoiceLayer=document.createElement('div');
@@ -481,6 +481,7 @@ let popupEvent = null;
 const visualQueue = [];
 let visualTimer;
 let pendingCombatMotion=null;
+let threatPlayback=null;
 let autoEnergyPresentation=null;
 let pendingCombatAnnouncement=null;
 let combatPresentationTimer;
@@ -761,12 +762,18 @@ function stageBoardTokens({anchor,before,after,curse,pile},delay,animation) {
     if (heldBoardTokens.get(anchor)!==changes) return;
     changes.splice(changes.indexOf(step),1);
     if (!changes.length) heldBoardTokens.delete(anchor);
+    const playback=threatPlayback?.state.combat;
+    const actor=hero?playback?.heroes[Number(anchor.slice(5))]:location?playback?.location:
+      playback?.enemies.find(foe=>`target:${foe.id}`===anchor);
+    if (actor) Object.assign(actor.tokens,after);
     repaint(after);
+    if (actor) refreshThreatBadges();
   });
   repaint();
 }
 
 function stopRunCombatMotion() {
+  threatPlayback=null;
   clearTimeout(autoEnergyPresentation?.timer);
   autoEnergyPresentation=null;
   combatLayoutHold?.animation.cancel();
@@ -1735,6 +1742,10 @@ function paintCombatTurn(turn) {
   const label=root.querySelector('[data-battle-turn]');
   if (label) label.textContent=turnLabel(turn);
   root.querySelector('main.battlefield')?.toggleAttribute('data-opponent-turn',Boolean(turn.enemyTurn));
+  if (!turn.enemyTurn&&threatPlayback?.state.combat.round<turn.round) {
+    threatPlayback=null;
+    refreshThreatBadges();
+  }
   if (turn.enemyTurn&&root.querySelector('.rank-threat-detail:popover-open')) markThreatSources();
 }
 
@@ -1922,21 +1933,32 @@ function unrevealedIntentions() {
 
 const lethalThreat=(hero,incoming)=>hero?.hp>0&&incoming?.damage>=hero.hp;
 
+function forecastShownThreat(move) {
+  const playback=threatPlayback;
+  return incomingDamage(playback?.state??state,
+    {details:true,move,hiddenIntentions:playback?.resolved??unrevealedIntentions()});
+}
+
+function resolvePlayedThreat(slot) {
+  if (!threatPlayback) return;
+  threatPlayback.resolved.add(slot);
+  refreshThreatBadges();
+}
+
 function refreshThreatBadges() {
-  if (screen!=='run'||state.phase!=='combat') return;
+  if (screen!=='run'||(state.phase!=='combat'&&!threatPlayback)) return;
   const viewer=displayedHero();
   const viewerName=heroes[state.party[viewer].id].name;
   const currentSlot=heroSlot(state.party,state.party[viewer]);
   const slots=heroSlots(state.party.length);
-  const hiddenIntentions=unrevealedIntentions();
-  const threats=incomingDamage(state,{details:true,hiddenIntentions});
+  const threats=forecastShownThreat();
   for (const piece of root.querySelectorAll('.board-hero[data-motion-rank]')) {
     const old=piece.querySelector('.rank-threat');
     if (!old) continue;
     const slot=Number(piece.dataset.heroSlot);
     const hero=state.party.find(hero=>heroSlot(state.party,hero)===slot);
     const incoming=threats[slot];
-    const preview=currentSlot!==slot?incomingDamage(state,{details:true,hiddenIntentions,move:{hero:viewer,slot}})[slot]:null;
+    const preview=currentSlot!==slot?forecastShownThreat({hero:viewer,slot})[slot]:null;
     const template=document.createElement('template');
     template.innerHTML=threatBadge(incoming,preview,slot,heroSlotLabel(slots,slot),hero?.hp>0?heroes[hero.id].name:null,viewerName);
     const next=template.content.firstElementChild;
@@ -1952,8 +1974,7 @@ function refreshThreatBadges() {
 }
 
 function heroPieces(battle=null,boardOptions=null,resolvingEffect=null,awaitingChoice=false) {
-  const hiddenIntentions=battle?unrevealedIntentions():null;
-  const threats = battle ? incomingDamage(state,{details:true,hiddenIntentions}) : null;
+  const threats = battle ? forecastShownThreat() : null;
   const viewer=battle?displayedHero():null;
   const viewerName=battle?heroes[state.party[viewer].id].name:null;
   const currentSlot=battle?heroSlot(state.party,state.party[viewer]):-1;
@@ -1972,7 +1993,7 @@ function heroPieces(battle=null,boardOptions=null,resolvingEffect=null,awaitingC
     const effect = boardOptions?.heroes.get(index);
     const destination=boardOptions?.slots?.get(slot);
     const incoming=threats?.[slot];
-    const preview=battle&&currentSlot!==slot?incomingDamage(state,{details:true,hiddenIntentions,move:{hero:viewer,slot}})[slot]:null;
+    const preview=battle&&currentSlot!==slot?forecastShownThreat({hero:viewer,slot})[slot]:null;
     const canMove=battle&&canMoveHero(inRoom()?combatPlanningState():state,activeHero,slot);
     const canSetRank=formation&&!spectating()&&index!==activeHero;
     const canDrag=hero&&(!inRoom()||index===activeHero)&&(formation||battle&&slots.some((_,dest)=>canMoveHero(inRoom()?combatPlanningState():state,index,dest)));
@@ -2326,6 +2347,14 @@ function presentEvents(previous, reset=false) {
   }
   if (!settings.reduceAnimations && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const before=previous?.combat, after=state.combat;
+    if (sameBoard&&unseen.some(event=>event.mode==='turn-banner'&&event.art[0]?.team==='enemy')) {
+      const cloneTokens=actor=>({...actor,tokens:{...actor.tokens}});
+      threatPlayback={
+        state:{...previous,combat:{...before,heroes:before.heroes.map(cloneTokens),
+          enemies:before.enemies.map(cloneTokens),location:cloneTokens(before.location)}},
+        resolved:new Set()
+      };
+    }
     if (state.phase==='rewards'&&!spectating()) {
       const seat=displayedHero();
       const plan=planRewardMotion(previous,state,seat);
@@ -5108,7 +5137,7 @@ function render(options = {}) {
       }
       deaths=events.filter(event=>event.mode==='death'&&event.from?.startsWith('target:enemy-'));
       playCombatMotion(events,before,captureCombatAnchors(events),gamePath,0,paintCombatTurn,undefined,undefined,stageBoardTokens,
-        {heroCount:state.party.length,flipPiece,combatEnding:true,combatWon:state.phase!=='defeat',bossEncounter:encounters[state.node.encounter].boss,
+        {heroCount:state.party.length,flipPiece,onThreatResolved:resolvePlayedThreat,combatEnding:true,combatWon:state.phase!=='defeat',bossEncounter:encounters[state.node.encounter].boss,
           finisherSeat:activeHero,hoverGrowth:settings.hoverGrowth,intensity:combatIntensity});
     }
     const reveal=()=>{
@@ -5425,7 +5454,7 @@ function render(options = {}) {
         onHandArrival:at=>{handArrival=Math.max(handArrival,at);},
         onHandDraw:(slot,at)=>{ if (slot.startsWith(handPrefix)) handDraw=Math.min(handDraw,at); },
         onPileTransfer:(pile,delta,delay,card,sourcePile)=>stagePileTransfer(pile,delta,delay,card,previousPiles?.get(pile),sourcePile),
-        onIntentionArrival:refreshThreatBadges,onTrapTrigger:refreshTrapMarkers,flipPiece,
+        onIntentionArrival:refreshThreatBadges,onThreatResolved:resolvePlayedThreat,onTrapTrigger:refreshTrapMarkers,flipPiece,
         onTransientHandDone:()=>{ if (root.querySelector('[data-transient-hand]')) render(); },
         bossEncounter:encounters[state.node.encounter].boss,hoverGrowth:settings.hoverGrowth,intensity:combatIntensity});
     if (stagedAutoEnergy) stagedAutoEnergy.timer=setTimeout(()=>{

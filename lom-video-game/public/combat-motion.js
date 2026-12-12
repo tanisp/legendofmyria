@@ -754,7 +754,7 @@ export function stopCombatMotion() {
 }
 
 export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnChange,onRedStart,onAutoEnergy,onBoardTokens,
-  {heroCount,board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false,intensity=1,interactive=false}={}) {
+  {heroCount,board=document.querySelector('main.battlefield .tabletop-mat'),heldStrips,onResourceSlide,onPlayArrival,onHandArrival,onHandDraw,onTransientHandDone,onPileTransfer,onIntentionArrival,onThreatResolved,onTrapTrigger,flipPiece,rewardDeal=false,combatEnding=false,combatWon=false,bossEncounter=false,finisherSeat=0,hoverGrowth=160,turnSequence=false,intensity=1,interactive=false}={}) {
   ensureCombatLayer();
   const enhanced=intensity>1;
   const screen=board?.closest('.combat-viewport');
@@ -1674,6 +1674,10 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
   }
   const nextHitAt=new Map();
   const hpEndAt=new Map();
+  function resolveThreatAtImpact(slot,delay) {
+    if (!onThreatResolved) return;
+    animateBoard(layer,[{},{}],{duration:1,delay}).finished.then(()=>onThreatResolved(slot),()=>{});
+  }
   const cardPulseEnds=new Map();
   const landedPlaySlots=new Set();
   const flashed=new Set();
@@ -1965,6 +1969,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           !breath&&token.missedTargets?.includes(target));
       }
       delay+=duration;
+      if (from==='target:location') resolveThreatAtImpact(from,delay);
       endsAt=Math.max(endsAt,delay);
       continue;
     }
@@ -2237,6 +2242,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
         {scale:1,opacity:1}
       ],{duration,fill:'both'},removeScene);
       animateEnemyDeath(sprite,death,motionTime(fadeAt),motionTime(duration-fadeAt),enemyDeathStyle(batch,from));
+      resolveThreatAtImpact(from,fadeAt);
       if (from.startsWith('target:enemy-')) {
         enemyDeathAnimations.add(death);
         const remove=()=>enemyDeathAnimations.delete(death);
@@ -2614,6 +2620,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (empty) {
         cueSound(event,delay);
         delay+=fade;
+        if (from?.startsWith('intention:')) resolveThreatAtImpact(from,delay);
         endsAt=Math.max(endsAt,delay);
         continue;
       }
@@ -2638,6 +2645,7 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
           frame(b,'scale(.8)',0,1)],365,delay,'board-intention',start?.box.width);
         delay+=365;
       }
+      if (from?.startsWith('intention:')) resolveThreatAtImpact(from,delay);
     } else if (mode==='move'&&from?.startsWith('energy:')&&to?.startsWith('loss:')&&art[0]) {
       const marked=190, flight=390, duration=marked+flight, arrival=delay+duration;
       const resource=start?.resourceCard;

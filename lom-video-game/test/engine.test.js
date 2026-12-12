@@ -2754,25 +2754,23 @@ test('activation-only targets are deferred and on-play targets still apply', () 
   state.combat.enemies[1].tokens.poison=2;
   state = activate('CW01');
   assert.equal(played().ready,false);
-  assert.equal(state.combat.prompt.label,'Creeping Darkness');
+  assert.equal(state.combat.prompt.label,'Choose an enemy');
+  assert.deepEqual(state.combat.prompt.choices[0][1],['set','target',foe().id]);
   const canceled=dispatch(state,{type:'cancel-card'});
   assert.equal(canceled.combat.heroes[0].played.find(card=>card.id==='CW01').ready,true);
-  assert.deepEqual(state.combat.prompt.choices.map(([label])=>label),['Apply Blind','Copy adjacent tokens']);
-  const copyMode = dispatch(state,{type:'choose-effect',option:1});
-  assert.equal(copyMode.combat.prompt.label,'Choose an enemy');
-  const copied=dispatch(copyMode,{type:'choose-effect',option:0});
+  const targeted=activateChoice();
+  assert.equal(targeted.combat.prompt.label,'Creeping Darkness');
+  assert.deepEqual(targeted.combat.prompt.choices.map(([label])=>label),['Apply Blind','Copy adjacent tokens']);
+  const copied=dispatch(targeted,{type:'choose-effect',option:1});
   assert.equal(copied.combat.prompt,null);
   assert.equal(copied.combat.enemies[0].tokens.poison,1);
-  const multiple=structuredClone(copyMode);
+  const multiple=structuredClone(state);
   multiple.combat.enemies[1].tokens.weak=1;
-  const copyTarget=dispatch(multiple,{type:'choose-effect',option:0});
+  const copyTarget=dispatch(dispatch(multiple,{type:'choose-effect',option:0}),{type:'choose-effect',option:1});
   assert.match(copyTarget.combat.prompt.label,/Copy a token from/);
   assert.deepEqual(copyTarget.combat.prompt.choices.map(([label])=>label),['weak','poison']);
 
-  state = activateChoice();
-  assert.equal(state.combat.prompt.label,'Choose an enemy');
-  assert.deepEqual(state.combat.prompt.choices[0][1],['set','target',foe().id]);
-  state = activateChoice();
+  state = dispatch(targeted,{type:'choose-effect',option:0});
   assert.equal(foe().tokens.blind,1);
   assert.equal(played().ready,false);
   assert.throws(()=>dispatch(state,{type:'cancel-card'}),/No unfinished card action/);
@@ -2791,6 +2789,41 @@ test('activation-only targets are deferred and on-play targets still apply', () 
   state = activate('SS04');
   assert.equal(state.combat.prompt,null);
   assert.deepEqual(state.combat.enemies.map(enemy=>enemy.hp),health.map(hp=>hp-1));
+});
+
+test('Poison and conditional Mark cards defer targeting until the effect can resolve',()=>{
+  const fresh=()=>encounterFixture('thetwins','BGL2');
+  for (const [id,prepare] of [['PFb1',actor=>{actor.focus=2;}],['LBb1',actor=>{actor.healed=true;}]]) {
+    const idle=play(fresh(),id);
+    assert.equal(idle.combat.prompt,null,id);
+    assert.ok(idle.combat.enemies.every(foe=>!foe.tokens.mark),id);
+    const ready=fresh();
+    prepare(ready.combat.heroes[0]);
+    const choosing=play(ready,id);
+    assert.equal(choosing.combat.prompt.label,'Choose an enemy',id);
+    const marked=dispatch(choosing,{type:'choose-effect',option:0});
+    assert.equal(marked.combat.enemies[0].tokens.mark,1,id);
+  }
+
+  const venom=play(fresh(),'SH03');
+  assert.equal(venom.combat.prompt.label,'Choose an enemy');
+  assert.ok(venom.combat.prompt.choices.every(([,target])=>target[2]!=='location'));
+  const distant=fresh();
+  distant.combat.enemies.forEach(foe=>{foe.slot=4;});
+  const noTarget=play(distant,'SH03');
+  assert.equal(noTarget.combat.prompt,null);
+  assert.ok(noTarget.combat.heroes[0].played.some(card=>card.id==='SH03'));
+
+  assert.equal(play(fresh(),'SH08').combat.prompt,null);
+  const marked=fresh();
+  marked.combat.enemies[1].tokens.mark=1;
+  const dose=play(marked,'SH08');
+  assert.equal(dose.combat.prompt.label,'Lethal Dose');
+  assert.equal(dispatch(dose,{type:'choose-effect',option:1}).combat.enemies[1].tokens.mark,1);
+  const poisoned=dispatch(dose,{type:'choose-effect',option:0});
+  assert.equal(poisoned.combat.prompt,null);
+  assert.equal(poisoned.combat.enemies[1].tokens.mark,0);
+  assert.equal(poisoned.combat.enemies[1].tokens.poison,1);
 });
 
 test('either-or abilities automatically use the only branch that can resolve', () => {
@@ -2850,8 +2883,9 @@ test('activation choices stay cancelable until a branch actually resolves', () =
   initial.combat.enemies[1].tokens.poison=2;
   const key=initial.combat.heroes[0].played.find(card=>card.id==='CW01').key;
   const pending=dispatch(initial,{type:'enhancement',hero:0,key});
+  assert.equal(pending.combat.prompt.label,'Choose an enemy');
   const targeting=dispatch(pending,{type:'choose-effect',option:0});
-  assert.equal(targeting.combat.prompt.label,'Choose an enemy');
+  assert.equal(targeting.combat.prompt.label,'Creeping Darkness');
   const answers=[pending,targeting].map(step=>({
     signature:effectChoiceSignature(step.combat.prompt),command:{type:'choose-effect',option:0}
   }));

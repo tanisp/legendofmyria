@@ -3,8 +3,8 @@ import { dispatchDebug } from './debug-rules.js?v=v500';
 import { developerTools } from './access.js?v=1.60';
 import { parseSeed, randomSeedValue } from './seed.js';
 import { cards, heroes, ranks, heroSlots, heroSlot, ranges, regions, virtues, relics, mainDeck, relicDeck, encounters, encounterName, enemies, locations, generateRoute, negativeTokens } from './content.js?v=v660';
-import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v660';
-import { createEffects } from './effect-runtime.js?v=v660';
+import { abilitiesOnActivate, discounts, stanceTriggers, startOfTurnAbilities } from './effects-2027.js?v=v665';
+import { createEffects } from './effect-runtime.js?v=v665';
 import { createEnemyRules } from './enemy-rules.js?v=v605';
 import { claimDraftStats, closeFightStats, deckStats, discardDraftStats, freshRunStats, openAddStats,
   openDraftStats, openFightStats, recordCampfire, recordDamage, recordEnemy, recordHealing, recordUse, recordVirtue, recordToken,
@@ -1367,13 +1367,14 @@ export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) 
     }
   };
   const visibleRanks=actor=>actor.intentions.flatMap((rank,index)=>
-    hiddenIntentions?.has(`intention:${actor.id}:${index}`)?[]:[[rank]]);
+    hiddenIntentions?.has(`intention:${actor.id}:${index}`)||
+    battle.returnedIntentions?.includes(`intention:${actor.id}:${index}`)?[]:[[rank]]);
   for (const foe of active(battle)) {
-    if (lethalStartDamage(state,foe)) continue;
+    if (hiddenIntentions?.has('target:'+foe.id)||lethalStartDamage(state,foe)) continue;
     forecast(visibleRanks(foe),foe,enemyRules.attackValue(state,foe),enemyRules.attackToken(foe.kind));
   }
   const location = battle.location;
-  if (location.hp>0&&state.node.location==='UWL3') {
+  if (location.hp>0&&!hiddenIntentions?.has('target:location')&&state.node.location==='UWL3') {
     const {attack,status}=locations.UWL3;
     const hpAfter=(slot,damage)=>state.party[occupants[slot]].hp-damage;
     const hpBounds=defenses.map((outcomes,slot)=>defenders[slot]?{
@@ -1389,7 +1390,7 @@ export function incomingDamage(state, {details=false,move,hiddenIntentions}={}) 
     };
     forecast([ranks.map((_,index)=>index)],location,attack,status,targetChance);
   }
-  if (location.hp>0 && state.node.location==='CRL3') forecast([ranks.map((_,index)=>index)],location,1);
+  if (location.hp>0&&!hiddenIntentions?.has('target:location')&&state.node.location==='CRL3') forecast([ranks.map((_,index)=>index)],location,1);
   totals.forEach((total,slot)=>{
     total.minDamage=Math.min(...defenses[slot].map(outcome=>outcome.minDamage));
     total.damage=Math.max(...defenses[slot].map(outcome=>outcome.damage));
@@ -1820,7 +1821,9 @@ export function cardCost(state,heroIndex,definition,id) {
 }
 const areaOnly = new Set(['RV14','CW14','LB04','LB19','PF04','PF05','PF06','PF18','PF20','SS17','SS20']);
 const targetedOnPlayAndActivatable = new Set(['TC02','SSb2','SSb3','SSb4']);
+const deferredPlayTargets = new Set(['SH03','SH08','LBb1','PFb1']);
 export function combatTargets(state,heroIndex,definition,id) {
+  if (deferredPlayTargets.has(id)) return [null];
   if(definition.range===null || areaOnly.has(id) || stanceTriggers[id] ||
     abilitiesOnActivate[id]&&!targetedOnPlayAndActivatable.has(id))return [null];
   return targetsInRange(state,definition.range).map(foe=>foe.id);
@@ -1934,7 +1937,10 @@ function checkCardPlay(state,{hero:index,key,target,x},payment) {
   const entry=actor.hand[position], definition=describeCard(entry);
   const blocked=playability(state,index,entry,Boolean(payment));
   require(!blocked,blocked);
-  require(combatTargets(state,index,definition,entry.id).includes(target),'Choose a legal target.');
+  // Older recorded plays can carry a target chosen before conditional targeting was deferred.
+  const recordedTarget=target!=null&&deferredPlayTargets.has(entry.id)&&
+    targetsInRange(state,definition.range).some(foe=>foe.id===target);
+  require(recordedTarget||combatTargets(state,index,definition,entry.id).includes(target),'Choose a legal target.');
   let cost=payment?.cost??cardCost(state,index,definition,entry.id);
   if(cost==='X'){
     cost=x??0;

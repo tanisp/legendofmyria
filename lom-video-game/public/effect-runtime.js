@@ -564,7 +564,13 @@ export function createEffects(api) {
     };
     const checkDeaths=()=>{resolveDeaths(state);return finishIfNeeded(state);};
     const recoverable=(zone,type)=>actor[zone].filter(entry=>entry.key!==context.key&&available(entry,type));
-    function canResolve([effect,first,second,scope],selection=context) {
+    function targetCandidates(range,steps,applicableOnly,selection=context) {
+      const targets=targetsInRange(state,range??cards[context.card]?.range??2);
+      if (!applicableOnly) return targets;
+      return targets.filter(foe=>(selection.playedTarget==null||selection.playedTarget===foe.id)&&
+        steps.some(step=>canResolve(step,{...selection,target:foe.id})));
+    }
+    function canResolve([effect,first,second,scope,applicableOnly],selection=context) {
       const value=expression=>evaluate(state,selection,expression);
       switch(effect) {
         case 'recover': return recoverable(first,second).length>0;
@@ -582,8 +588,9 @@ export function createEffects(api) {
         case 'apply': return value(second)>0&&(scope?.[0]==='consecutive'
           ?consecutiveScope(state,selection,scope).flat():enemyScope(state,selection,scope)).some(foe=>
           !enemies[foe.kind]?.immunity?.includes(first)&&!(foe.id==='location'&&['poison','bleed'].includes(first)));
-        case 'choose-target': return targetsInRange(state,first??cards[context.card]?.range??2)
-          .some(foe=>second.some(step=>canResolve(step,{...selection,target:foe.id})));
+        case 'spend': return (first==='mark'?enemyFor(state,selection)?.tokens.mark>0:canSpend(first))&&
+          second.some(step=>canResolve(step,selection));
+        case 'choose-target': return targetCandidates(first,second,true,applicableOnly?selection:{...selection,playedTarget:null}).length>0;
         case 'copy-negative': return first==='in'?enemyScope(state,selection,'neighbors').some(foe=>
           negativeTokens.some(token=>foe.tokens[token])):true;
         default: return true;
@@ -1241,9 +1248,12 @@ export function createEffects(api) {
         }
         break;
       }
-      case 'choose-target':
-        chooseEnemy('Choose an enemy',targetsInRange(state,a??cards[context.card].range).map(foe=>[namedTarget(foe),['set','target',foe.id],...b]),c);
+      case 'choose-target': {
+        const choices=targetCandidates(a,b,d).map(foe=>[namedTarget(foe),['set','target',foe.id],...b]);
+        if (d) chooseTarget('Choose an enemy',choices,c);
+        else chooseEnemy('Choose an enemy',choices,c);
         break;
+      }
       case 'choose-energy-loss': {
         const choices=energyLossChoices(actor);
         if(choices.length===1)more(choices[0].slice(1));

@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v665',tags:['ux','rules'],notes:[
+    'Creeping Darkness chooses its target before choosing Blind or copying adjacent tokens.',
+    'Conceal I and Inner Power I ask for a target only when their Mark effect is ready. Lethal Venom and Lethal Dose can be played without an eligible Poison target.',
+    'The hero DMG meter keeps counting visible intentions until the corresponding attacks land.'
+  ]},
   {version:'Beta v664',tags:['visual','bugfix'],notes:[
     'Enemy HP turns red when the displayed HP and tokens show that Bleed or Poison will defeat the enemy at the start of its turn.'
   ]},
