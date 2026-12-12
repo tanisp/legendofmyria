@@ -15,6 +15,11 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v668',tags:['balance','rules','visual'],notes:[
+    'Moving Glacier starts at 50 HP and Moving Glacier+ at 60 HP. Both lose 5 HP before counting how many Glacier Pieces to summon.',
+    'Glacier Pieces have regular HP and can take Bleed and Poison damage. Defeat them to clear the combat.',
+    'Updated the board trays and standalone art for both Glacier faces and Glacier Piece.'
+  ]},
   {version:'Beta v667',tags:['rules','ux'],notes:[
     'Target an enemy as you play Lethal Venom.',
     'Lethal Dose, Conceal I and Inner Power I also select their target as you play them when their Mark effect can resolve.'

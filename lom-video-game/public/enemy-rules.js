@@ -1,4 +1,4 @@
-import { enemies } from './content.js?v=v449';
+import { enemies } from './content.js?v=v668';
 import { actorArt, enemyArt, tokenArt, hpChange, visual, combatMotion } from './visual-events.js?v=v449';
 import { recordEnemy, recordEnemyInstance } from './run-stats.js?v=v556';
 
@@ -241,8 +241,8 @@ export function createEnemyRules(api) {
       case 'CR05': case 'CR05+': focus(); addToken(state,foe,'strength',1);break;
       case 'CR07': case 'CR07+':
         focus();
-        summonFromTactical('CR04',{count:Math.floor((foe.max-foe.hp)/10)});
         loseHP(state,foe,5);
+        summonFromTactical('CR04',{count:Math.floor((foe.max-foe.hp)/10)});
         break;
       case 'Z01':
         focus();

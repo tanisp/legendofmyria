@@ -2412,7 +2412,7 @@ test('a saved second combat upgrades living Elites without resetting actions alr
   const legacy=encounterFixture('movingglacier','CRL1');
   legacy.node.depth=0;
   const glacier=legacy.combat.enemies.find(foe=>foe.kind.startsWith('CR07'));
-  Object.assign(glacier,{kind:'CR07',hp:53,max:60,tokens:{weak:1},intentions:[0]});
+  Object.assign(glacier,{kind:'CR07',hp:43,max:50,tokens:{weak:1},intentions:[0]});
   delete legacy.combat.eliteFacesReady;
   const round=legacy.combat.round;
   const hand=structuredClone(legacy.combat.heroes[0].hand);
@@ -2425,8 +2425,8 @@ test('a saved second combat upgrades living Elites without resetting actions alr
   restoreBattleState(saved);
   const resumed=saved.combat.enemies.find(foe=>foe.id===glacier.id);
   assert.equal(resumed.kind,'CR07+');
-  assert.equal(resumed.hp,63);
-  assert.equal(resumed.max,70);
+  assert.equal(resumed.hp,53);
+  assert.equal(resumed.max,60);
   assert.deepEqual(resumed.tokens,{weak:1,ward:2});
   assert.deepEqual(resumed.intentions,[0]);
   assert.equal(saved.combat.round,round);
@@ -3192,17 +3192,17 @@ test('a solo opening draft adds four distinct pairs and later drafts use two', (
   assert.deepEqual(state.reward.picks,[[null,null]]);
 });
 
-test('Moving Glacier spends health after its summon and Cessario heals before cursing every hero', () => {
+test('Moving Glacier spends health before counting summons and Cessario heals before cursing every hero', () => {
   let glacier=encounterFixture('movingglacier','CRL1');
   const foe=glacier.combat.enemies.find(actor=>actor.kind==='CR07');
-  assert.equal(foe.hp,60);
-  assert.equal(enemies['CR07+'].hp,70);
+  assert.equal(foe.hp,50);
+  assert.equal(enemies['CR07+'].hp,60);
   const free=glacier.combat.enemies.filter(actor=>actor!==foe);
   for (const actor of free) glacier=dispatch(glacier,{type:'debug',hero:0,action:'kill-enemy',target:actor.id});
-  glacier.combat.enemies.find(actor=>actor.id===foe.id).hp=49;
+  glacier.combat.enemies.find(actor=>actor.id===foe.id).hp=45;
   glacier.combat.enemies.forEach(actor=>actor.intentions=[]);
   glacier=resolveChoices(dispatch(glacier,{type:'end'}));
-  assert.equal(glacier.combat.enemies.find(actor=>actor.id===foe.id).hp,44);
+  assert.equal(glacier.combat.enemies.find(actor=>actor.id===foe.id).hp,40);
   assert.equal(glacier.combat.enemies.filter(actor=>actor.kind==='CR04'&&!actor.dead).length,1);
 
   let cessario=encounterFixture('cessariospiritwarden','UWL1',duo);
@@ -3214,6 +3214,24 @@ test('Moving Glacier spends health after its summon and Cessario heals before cu
   assert.equal(cessario.combat.enemies.find(actor=>actor.id===boss.id).hp,80);
   assert.deepEqual(cessario.combat.heroes.map(hero=>hero.discard.filter(card=>card.id==='curse').length),[3,3]);
   assert.ok(cessario.combat.heroes.every(hero=>![...hero.draw,...hero.hand].some(card=>card.id==='curse')));
+});
+
+test('Glacier Pieces count for victory and can take Bleed and Poison damage',()=>{
+  let state=encounterFixture('movingglacier','CRL1');
+  const boss=state.combat.enemies.find(actor=>actor.kind==='CR07');
+  boss.hp-=5;
+  boss.intentions=[];
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  state=dispatch(state,{type:'debug',hero:0,action:'kill-enemy',target:boss.id});
+  assert.equal(state.phase,'combat');
+  const pieces=state.combat.enemies.filter(actor=>actor.kind==='CR04'&&!actor.dead);
+  assert.ok(pieces.length);
+  for (const piece of pieces) {
+    piece.tokens={bleed:1,poison:3};
+    piece.intentions=[];
+  }
+  state=resolveChoices(dispatch(state,{type:'end'}));
+  assert.equal(state.phase,'rewards');
 });
 
 test('combat motion records card transfers, hit checks, token costs and the Intention cycle', () => {

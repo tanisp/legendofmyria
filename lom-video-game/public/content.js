@@ -13,7 +13,7 @@ export const ranges = ['Short', 'Medium', 'Long'];
 const heartFaces = {288:'front',289:'back'};
 const revisedCardFaces = new Set([77,78,161,162,241,319,320]);
 const revisedTrapFaces = new Set([170,171,172]);
-const revisedEnemyFaces = new Set([259,260,274,275,278,279,298]);
+const revisedEnemyFaces = new Set([259,260,274,275,278,279,285,286,298,300]);
 const revisedLocationFaces = new Set([322,326,328,331]);
 export const faceURL = face => heartFaces[face]?`/art/zenith-heart/${heartFaces[face]}.webp`:'/assets/face/' + face +
   (revisedCardFaces.has(face)?'.webp':face===326?'.webp?v=v449':revisedEnemyFaces.has(face)||revisedLocationFaces.has(face)?'.webp':revisedTrapFaces.has(face)?'?v=v23.47':face<=243||face>=247&&face<=258||face>=305&&face<=320?'?v=v18':
@@ -49,14 +49,11 @@ export const relics = Object.fromEntries(Object.entries(data.relics).map(([id, c
 export const relicDeck = data.relicDeck;
 export const enemies = {
   ...data.foes,
-  CR07:{...data.foes.CR07,hp:60,tray:'001_Moving_Glacier_Front.png'},
-  'CR07+':{...data.foes['CR07+'],hp:70,tray:'002_Moving_Glacier_Back.png'},
   UW04:{...data.foes.UW04,tray:'001_Cessario_Spirit_Warden_Front.png'},
   'UW04+':{...data.foes['UW04+'],tray:'002_Cessario_Eternal_Warden_Back.png'},
   // The unleashed spirit has no HP but can still attack.
   'UW03': {...data.foes.UW03, grey:true, immunity:['bleed','poison']},
-  'UW03+': {...data.foes['UW03+'], hp:null},
-  CR04: {...data.foes.CR04, grey:true, immunity:['bleed','poison']}
+  'UW03+': {...data.foes['UW03+'], hp:null}
 
 };
 // Region bonuses on the combat half-hexes cached by the pinned TTS save.

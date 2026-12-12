@@ -30,7 +30,7 @@ const legacyEnergyFaces = [
   'Charged_Thread','Tome_of_Slicing_Fire','Lunar_Glowstone','Gift_of_the_Waverider'
 ];
 const updatedHallway = exports.includes(hallwayExport);
-const revisedFaces = new Set([77,78,161,162,241,259,260,274,275,278,279,298,319,320,322,326,328,331]);
+const revisedFaces = new Set([77,78,161,162,241,259,260,274,275,278,279,285,286,298,300,319,320,322,326,328,331]);
 const revisedEnemyFields = {
   274:{HP:'35'},275:{HP:'45'},278:{Attack:'4'},279:{Attack:'5'},298:{HP:'10',Attack:'3'}
 };

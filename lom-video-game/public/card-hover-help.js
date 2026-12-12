@@ -1,6 +1,6 @@
 import data from './data-2027.js?v=v448';
-import { cards, enemies, heroes, heroColors, locations, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v449';
-import { enemyAttackToken } from './enemy-rules.js?v=v556';
+import { cards, enemies, heroes, heroColors, locations, ranks, relics, virtueFace, virtues, faceURL } from './content.js?v=v668';
+import { enemyAttackToken } from './enemy-rules.js?v=v668';
 import { abilityTypeHelp, curseDescription, lossHelp, rangeHelp } from './player-reference.js?v=v23.40';
 
 const image = name => '/art/reference/'+name+'.png';
@@ -165,7 +165,7 @@ const enemyEffectNotes={
   MA07:['curse','power','summon'], 'MA07+':['summon'], MA09:['summon',['heal',2]], MA10:['summon'],
   UW01:['summon'], 'UW01+':['summon'], UW03:['curse'], 'UW03+':['curse',['heal',10]],
   'UW04+':[['heal',10],'curse'], UW06:['curse'], UW07:['tough'], 'UW07+':['tough'],
-  CR02:['summon'], 'CR02+':['strength'], CR03:['curse'], CR04:['ward'],
+  CR02:['summon'], 'CR02+':['strength'], CR03:['curse'],
   CR05:['strength'], 'CR05+':['strength','keen'], CR07:['summon'], 'CR07+':['summon'],
   Z01:['keen','tough'], Z18:['keen','power','summon'], 'Z18+':['ward','summon']
 };

@@ -53,7 +53,9 @@ test('enemy and location hover help explains effect keywords, current tokens, an
   assert.ok(notes(enemies.CR07).some(note=>note.title==='Summon'));
   const disrupter = notes(enemies['UW07+'],['tough']);
   assert.equal(disrupter.filter(note=>note.title==='Tough').length,1);
-  for (const piece of [enemies.CR04,enemies.UW03,locations.UWL2,locations.BGL3]) {
+  assert.ok(notes(enemies.CR04).some(note=>note.title==='Weak'));
+  assert.ok(!notes(enemies.CR04).some(note=>note.title==='Grey HP'));
+  for (const piece of [enemies.UW03,locations.UWL2,locations.BGL3]) {
     assert.match(notes(piece).find(note=>note.title==='Grey HP').rule,/win without defeating.*immune to Bleed and Poison/);
   }
   assert.ok(notes(locations.BGL3).some(note=>note.title==='Summon'));
