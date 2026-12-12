@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v692',tags:['ux'],notes:[
+    'Energy cards with two activation options label their effect button Activate.'
+  ]},
   {version:'Beta v691',tags:['visual'],notes:[
     'Two-hit attacks use normal spacing. Each hit beyond the second reduces the gap by 10%.'
   ]},
