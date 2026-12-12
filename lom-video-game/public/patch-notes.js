@@ -15,6 +15,10 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v699',tags:['ux','bugfix'],notes:[
+    'Victory and Defeat music is louder with gentle peak compression, and continues uninterrupted while viewing the result’s Run Recap.',
+    'Victory and Defeat screens include Sound options at the top right.'
+  ]},
   {version:'Beta v698',tags:['ux','bugfix'],notes:[
     'Checkpoint-only saves no longer show a success banner. Finished recaps badge incomplete replays and keep existing recordings when resaved.'
   ]},

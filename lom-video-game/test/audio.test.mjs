@@ -133,7 +133,7 @@ test('outcome dynamics use gentle peak compression and fall back to the previous
   const level={};
   const path=createOutcomeDynamics(context,level);
   const [compressor,trim]=nodes;
-  assert.equal(path.gain,2*10**(3/20));
+  assert.equal(path.gain,2*10**(5/20));
   assert.equal(path.input,compressor);
   assert.equal(compressor.parent,trim);
   assert.equal(trim.parent,level);

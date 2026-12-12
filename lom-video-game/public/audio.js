@@ -1,6 +1,6 @@
 // Playback is local to this browser. No audio state is sent with a run.
 import { heroSlot, negativeTokens } from './content.js?v=v449';
-import { createOutcomeDynamics } from './outcome-dynamics.js';
+import { createOutcomeDynamics } from './outcome-dynamics.js?v=v699';
 
 export const audioDefaults={masterVolume:100,sfxVolume:50,musicVolume:50,muteAll:false};
 const confirmations=new Set(['begin','new-confirm','advance-rewards','end','travel','effect','hallway','lose-relic',

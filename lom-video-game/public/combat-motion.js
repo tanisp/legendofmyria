@@ -1,4 +1,4 @@
-import { sound, soundFor, heroicFlipMs, enemyDeathCue } from './audio.js?v=v687';
+import { sound, soundFor, heroicFlipMs, enemyDeathCue } from './audio.js?v=v699';
 import { cards, enemies, heroes, heroColors, relics } from './content.js?v=v449';
 import { enemySlot, locationSlot } from './board-layout.js?v=1.60';
 

@@ -1,5 +1,5 @@
-// +3 dB over the previous 2x outcome gain. Originals stay at media volume 1.
-export const outcomeMusicGain=2*10**(3/20);
+// +5 dB over the previous 2x outcome gain. Originals stay at media volume 1.
+export const outcomeMusicGain=2*10**(5/20);
 
 export function createOutcomeDynamics(context,level) {
   const fallback=()=>({input:level,gain:2,disconnect(){}});
