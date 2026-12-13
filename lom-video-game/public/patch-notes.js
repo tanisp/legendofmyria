@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v706',tags:['visual'],notes:[
+    'Victory lights the sword in gold as embers drift past. Defeat drains the warmth from the scene, leaving violet eyes in the ash.'
+  ]},
   {version:'Beta v705',tags:['visual'],notes:[
     'Might of the Sea stays on the stack while it heals, draws and grants Power. Multiple copies resolve in sequence.'
   ]},
