@@ -4848,3 +4848,26 @@ test('Refreshing Bracelet offers healing only when injured and still grants Ener
     }
   }
 });
+
+test('whole-hand discards play each Might of the Sea and keep its draws',()=>{
+  for (const id of ['SS01','LB01','TC17']) {
+    const state=encounterFixture('thetwins','BGL2');
+    state.party[0].rank=cards[id].positions[0];
+    state.party[0].hp=6;
+    const actor=state.combat.heroes[0];
+    const entry=id=>({id,key:state.nextKey++});
+    const first=entry('TC06'),second=entry('TC06'),other=entry('defend');
+    actor.hand=[first,other,second];
+    actor.draw=[entry('strike'),entry('TC06')];
+    actor.discard=[];
+    actor.tokens={};
+    const next=play(state,id);
+    const result=next.combat.heroes[0];
+    assert.equal(next.combat.prompt,null,id);
+    assert.deepEqual(result.played.filter(card=>card.id==='TC06').map(card=>card.key),[first.key,second.key],id);
+    assert.deepEqual(result.discard.map(card=>card.key),[other.key],id);
+    assert.deepEqual(result.hand.map(card=>card.id).sort(),['TC06','strike'],id);
+    assert.equal(next.party[0].hp,8,id);
+    assert.equal(result.tokens.power,id==='LB01'?3:id==='TC17'?1:2,id);
+  }
+});

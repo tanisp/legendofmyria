@@ -708,7 +708,9 @@ export function createEffects(api) {
         const which=b==='all'?actor.hand.length:val(b);
         if(!which || !actor.hand.length) break;
         if(b==='all') {
-          if (a==='loss'&&actor.hand.some(entry=>entry.id==='RV06')) {
+          // Snapshot the original hand so replacement plays keep their new draws.
+          if ((a==='loss'&&actor.hand.some(entry=>entry.id==='RV06'))||
+              (a==='discard'&&actor.hand.some(entry=>entry.id==='TC06'))) {
             context.lastCount=0;
             context.handRemovalStarted=false;
             more(actor.hand.map(entry=>['remove-hand',a,entry.key,true]));
@@ -765,6 +767,7 @@ export function createEffects(api) {
         if (offersPlay) prompt('Play Nerves of Steel instead?',[
           ['Play it',['recover-lost-card',entry.key]],['Lose it',['confirm-hand-loss',entry.id,true]]]);
         if (playsInstead) {
+          context.lastCount--;
           playHandTrigger(entry);
           combatMotion(state,'move','hand:'+context.hero,'played:'+context.hero,[abilityArt(entry.id)]);
         } else {

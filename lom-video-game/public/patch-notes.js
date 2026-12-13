@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v704',tags:['bugfix'],notes:[
+    'Might of the Sea now plays instead of being discarded when an effect discards your entire hand. Cards drawn this way stay in hand.'
+  ]},
   {version:'Beta v703',tags:['bugfix'],notes:[
     'Refreshing Bracelet grants Energy without asking you to spend Mana on healing at full HP.'
   ]},
