@@ -3298,7 +3298,7 @@ export async function waitForCombatOutro(battlefield,holdAfterDeath=false) {
   await Promise.all([motion,hold]);
 }
 
-async function revealCombatResult(root,scene,artReady) {
+async function revealCombatResult(root,scene,artReady,onReveal) {
   const heading=root.querySelector('.result h1');
   if (!heading) return;
   const box=heading.getBoundingClientRect();
@@ -3325,6 +3325,7 @@ async function revealCombatResult(root,scene,artReady) {
         {transform:centered,opacity:1},{transform:centered,opacity:1}],{duration:700,easing:'ease-out'}),
       Promise.race([artReady,new Promise(resolve=>setTimeout(resolve,1250))])
     ]);
+    onReveal?.();
     await animate(black,[{opacity:1},{opacity:0}],{duration:750,easing:'ease-out'});
     const details=root.querySelectorAll(':scope > .top,.adventure-log-dock,.result .eyebrow,.result-details');
     await Promise.all([
@@ -3339,7 +3340,7 @@ async function revealCombatResult(root,scene,artReady) {
   }
 }
 
-export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
+export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro,onReveal}) {
   const scene=document.createElement('div');
   scene.className='motion-victory-sweep';
   scene.setAttribute('aria-hidden','true');
@@ -3391,7 +3392,7 @@ export async function playCombatEnd(root,reveal,{deaths,final,defeat,onOutro}) {
       {duration:220,fill:'forwards'}).finished;
     clearCombatOutroCards();
     reveal();
-    if (final) await revealCombatResult(root,scene,artReady);
+    if (final) await revealCombatResult(root,scene,artReady,onReveal);
   } finally {
     root.querySelector('.motion-victory-hidden')?.classList.remove('motion-victory-hidden');
     scene.remove();

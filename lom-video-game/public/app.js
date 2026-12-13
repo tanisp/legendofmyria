@@ -1,3 +1,4 @@
+import { resultArtController } from './result-art.js';
 import { routeVotePercent, tallyRouteBallots } from './route-vote.js?v=v660';
 import { multiplayerName, playerNameLimit } from './player-name.js';
 import { watchRoom } from './room-socket.js?v=v646';
@@ -426,6 +427,7 @@ let menuCodeCopied=false;
 let menuBackdrop=null;
 let menuBackdropTimer;
 const menuMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+const resultArt=resultArtController(menuMotionPreference);
 const portraitMenuLayout=matchMedia('(max-width:850px) and (orientation:portrait)');
 let renderedScreen=null;
 let menuNavigation=null;
@@ -5328,7 +5330,7 @@ function render(options = {}) {
       render({revealResult:true,focusHeading:true});
     };
     const defeat=state.phase==='defeat';
-    const transition=playCombatEnd(root,reveal,{deaths,final:terminal,defeat,onOutro:clearCombatResultOverlays});
+    const transition=playCombatEnd(root,reveal,{deaths,final:terminal,defeat,onOutro:clearCombatResultOverlays,onReveal:resultArt.reveal});
     resultTransition=transition;
     transition.catch(()=>{}).finally(()=>{
       if (resultTransition!==transition) return;
@@ -5519,6 +5521,8 @@ function render(options = {}) {
   if (renderedScreen&&screen!==renderedScreen) sound('transition');
   const resultRecapPhase=resultRecapOrigin&&selectedRun===currentRunRecap?.mode+':'+currentRunRecap?.id
     ?resultRecapOrigin.run.phase:undefined;
+  const result=screen==='run'&&terminalRun(state)?root.querySelector('main.result'):null;
+  resultArt.sync(result,result&&JSON.stringify([state.startedAt,state.phase]),motion,Boolean(options.revealResult));
   selectMusic(trackFor(screen,state?.phase,state&&adventureActNumber(state),resultRecapPhase));
   renderedScreen=screen;
   root.querySelectorAll('.reward-draft-layout,.reward-draft').forEach((board,index)=>{

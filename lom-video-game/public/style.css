@@ -1,3 +1,4 @@
+@import url('./result-art.css');
 :root {
   color-scheme: dark;
   --ink: #f1f3f5;
@@ -243,7 +244,8 @@ body:has(#app[data-menu-opening]) .menu-backdrop,
   --result-accent:#ffe1a3; --result-highlight:#fff0c7;
   --result-art:var(--mod-victory,url('./art/victory-screen.webp'));
   color:#faf1fa; text-align:center; overflow-y:auto;
-  background:linear-gradient(180deg,#150c20d9 0%,#180e2880 22%,transparent 48%,#10091940 61%,#100919f0 92%),
+  --result-shade:linear-gradient(180deg,#150c20d9 0%,#180e2880 22%,transparent 48%,#10091940 61%,#100919f0 92%);
+  background:var(--result-shade),
     var(--result-art) center 50% / cover no-repeat, #170e20;
 }
 .result[data-outcome="defeat"] {
