@@ -15,6 +15,9 @@ export const patchTags = {
 };
 
 export const patchNotes = [
+  {version:'Beta v705',tags:['visual'],notes:[
+    'Might of the Sea stays on the stack while it heals, draws and grants Power. Multiple copies resolve in sequence.'
+  ]},
   {version:'Beta v704',tags:['bugfix'],notes:[
     'Might of the Sea now plays instead of being discarded when an effect discards your entire hand. Cards drawn this way stay in hand.'
   ]},

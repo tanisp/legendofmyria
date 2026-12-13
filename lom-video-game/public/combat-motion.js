@@ -1937,7 +1937,9 @@ export function playCombatMotion(events,before,after,path,minimumDelay=0,onTurnC
       if (mode==='play-stage') {
         const stageDuration=stage.queued?0:token.copy?140:220;
         stage.queued=false;
-        const arriveAt=token.copy?Math.max(delay,endsAt):minimumDelay;
+        // Discard replacements enter in sequence, after the preceding card's effects.
+        const fromHandTrigger=token.origin?.startsWith('played:')&&from?.startsWith('hand:');
+        const arriveAt=token.copy||fromHandTrigger?Math.max(delay,endsAt):minimumDelay;
         const card=before.get(from)??after.get(from);
         const {width,height}=stage.box;
         const origin=card?.element?card.box:stage.box;

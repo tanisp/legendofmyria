@@ -4871,3 +4871,27 @@ test('whole-hand discards play each Might of the Sea and keep its draws',()=>{
     assert.equal(result.tokens.power,id==='LB01'?3:id==='TC17'?1:2,id);
   }
 });
+
+test('each discarded Might of the Sea is on the stack through its own heal, draw and Power gain',()=>{
+  const state=encounterFixture('thetwins','BGL2');
+  state.party[0].hp=6;
+  const actor=state.combat.heroes[0];
+  const entry=id=>({id,key:state.nextKey++});
+  const copies=[entry('TC06'),entry('TC06')];
+  actor.hand=[...copies];
+  actor.draw=[entry('defend'),entry('strike')];
+  actor.tokens={};
+  const next=play(state,'LB01');
+  const events=next.combat.motionEvents.filter(event=>event.id>state.combat.motionSerial);
+  let previous=-1;
+  for(const {key} of copies){
+    const stage=events.findIndex(e=>e.mode==='play-stage'&&e.from==='hand:0:'+key&&e.art[0].key===key);
+    const land=events.findIndex(e=>e.mode==='play-land'&&e.to==='played:0:'+key&&e.art[0].key===key);
+    assert.ok(stage>previous&&land>stage);
+    const effects=events.slice(stage+1,land);
+    assert.ok(effects.some(e=>e.mode==='hp'));
+    assert.ok(effects.some(e=>e.mode==='deal'));
+    assert.ok(effects.some(e=>e.mode==='gain'&&e.art[0].name==='power'));
+    previous=land;
+  }
+});

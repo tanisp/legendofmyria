@@ -470,10 +470,8 @@ export function createEffects(api) {
       recordAbilityPlay(state,context.hero,entry.id);
       const {hero,redPhase}=context;
       const play={hero,card:entry.id,key:entry.key,redPhase};
-      if (from) {
-        play.stagedTrigger={...abilityArt(entry.id),hero,id:entry.id,key:entry.key,origin:`played:${hero}:${entry.key}`};
-        combatMotion(state,'play-stage',from,`hero:${hero}`,[play.stagedTrigger]);
-      }
+      play.stagedTrigger={...abilityArt(entry.id),hero,id:entry.id,key:entry.key,origin:`played:${hero}:${entry.key}`};
+      combatMotion(state,'play-stage',from,`hero:${hero}`,[play.stagedTrigger]);
       const trigger=start(state,play,[]);
       prepend(state,trigger,programs[entry.id],credits);
     };
@@ -768,8 +766,7 @@ export function createEffects(api) {
           ['Play it',['recover-lost-card',entry.key]],['Lose it',['confirm-hand-loss',entry.id,true]]]);
         if (playsInstead) {
           context.lastCount--;
-          playHandTrigger(entry);
-          combatMotion(state,'move','hand:'+context.hero,'played:'+context.hero,[abilityArt(entry.id)]);
+          playHandTrigger(entry,`hand:${context.hero}:${entry.key}`);
         } else {
           const zone=a==='top'?'draw':a;
           actor[zone].push(entry);
